@@ -322,6 +322,7 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
       return later && await ev.editTime(later, to.start) && (!to.end || await ev.editEnd(later, to.end)) ? later : null;
     },
     skipDay: (id, day) => events().addExdate(id, day),
+    taskIn: (title, projectId, area, id) => once(id, () => tasks.createTask(title, { projectId, ...(area ? { category: area } : {}) }, id)),
     endFrom: async (id, day) => !!await events().endBefore(id, day),
     track: async (c) => {
       if (c.side === "owe") return once(c.id, () => tasks.createTask(c.what, { ...(c.due ? { due: c.due } : {}), ...(c.personId ? { personId: c.personId } : { owedTo: c.who }) }, ...(c.id ? [c.id] as const : [])));
@@ -413,12 +414,12 @@ async function makeOther(c: OtherChange, s: OwnServices, once: Once): Promise<{ 
     }
     case "add_sub": return k.tracker ? made(await once(c.id, () => k.tracker!.saveSub(null, { merchantName: c.name, amountCents: c.cents, frequency: c.every, status: "active" }, c.id))) : { no: NOT_HERE };
     case "log_metric": {
-      const m = k.metrics, preset = METRIC_PRESETS.find((p) => p.key === c.key);
+      const m = k.metrics, preset = c.key === "custom" ? { name: c.name, type: "number" as const, unit: c.unit, key: undefined } : METRIC_PRESETS.find((p) => p.key === c.key);
       if (!m || !preset) return { no: NOT_HERE };
-      const defs = await m.listDefs(), def = defs.find((d) => d.data.presetKey === c.key)?.id ?? await m.createDef(newMetricDefData(preset.name, preset.type, preset.unit, preset.key, s.today(), defs.length));
+      const defs = await m.listDefs(), def = defs.find((d) => (preset.key ? d.data.presetKey === preset.key : d.data.name.toLowerCase() === c.name.toLowerCase()))?.id ?? await m.createDef(newMetricDefData(preset.name, preset.type, preset.unit, preset.key, s.today(), defs.length));
       if (!def) return { no: "" };
-      const before = (await m.listLogs()).find((l) => l.data.metricId === def && l.data.date === c.on)?.data;
-      return made(await m.logMetric(def, c.on, { value: c.value }), before ? { value: before.value ?? null } : null);
+      const before = (await m.listLogs()).find((l) => l.data.metricId === def && l.data.date === c.on)?.data, had = c.add ? before?.value ?? 0 : 0;
+      return made(await m.logMetric(def, c.on, { value: Math.round((had + c.value) * 100) / 100 }), before ? { value: before.value ?? null } : null);
     }
     case "protect": {
       if (!k.routine || !c.id) return { no: NOT_HERE };
@@ -462,7 +463,7 @@ async function putOther(c: OtherChange, id: string, was: Record<string, unknown>
     case "log_metric": {
       const l = (await k.metrics?.listLogs())?.find((x) => x.id === id);
       if (!l || !k.metrics) return true;
-      if (l.data.value !== c.value) return "changed";
+      if (l.data.value !== Math.round(((c.add && typeof was?.value === "number" ? was.value : 0) + c.value) * 100) / 100) return "changed";
       if (was && typeof was.value === "number") return !!await k.metrics.logMetric(l.data.metricId, l.data.date, { value: was.value });
       await k.metrics.removeLog(id);
       return true;

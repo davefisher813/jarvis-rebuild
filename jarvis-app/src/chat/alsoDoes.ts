@@ -91,6 +91,47 @@ function rings(t: string, text: string, desk: Desk): Read | null {
   return doing({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, reminder: { time, repeat, startDate: day } }, write: { raw: text } }] });
 }
 
+// ---- A REMINDER HUNG ON SOMETHING ELSE ----
+
+const LONG = "(\\d{1,3}|an?|half\\s+an?|one|two|three|five|ten|fifteen|twenty|thirty)\\s*(minutes?|mins?|hours?|hrs?|days?)";
+const NEAR_IT: [RegExp, (m: RegExpExecArray) => { long?: string; side: string; rest: string; what?: string }][] = [
+  [new RegExp(`^remind\\s+me\\s+(?:about\\s+)?(?:(${LONG})\\s+|right\\s+)?(before|after)\\s+(.+)$`, "i"), (m) => ({ ...(m[1] ? { long: m[1] } : {}), side: m[4]!, rest: m[5]! })],
+  [new RegExp(`^remind\\s+me\\s+(?:to|about)\\s+(.+?)\\s+(?:(${LONG})\\s+|right\\s+)?(before|after)\\s+(.+)$`, "i"), (m) => ({ what: m[1]!, ...(m[2] ? { long: m[2] } : {}), side: m[5]!, rest: m[6]! })],
+  [new RegExp(`^(?:(${LONG})\\s+|right\\s+)?(before|after)\\s+(.+?),?\\s+remind\\s+me\\s+(?:to|about)\\s+(.+)$`, "i"), (m) => ({ ...(m[1] ? { long: m[1] } : {}), side: m[4]!, rest: m[5]!, what: m[6]! })],
+];
+/** "Remind me 30 minutes before dinner with Marco to grab the gift": a reminder with its own words, at an hour his calendar gives. With no words of its
+ *  own ("remind me an hour before practice") it is the event's own alert, which changeWords.ts reads. */
+async function beforeIt(t: string, text: string, desk: Desk): Promise<Read | null> {
+  const hit = NEAR_IT.map(([re, get]) => { const m = re.exec(t); return m ? get(m) : null; }).find(Boolean);
+  if (!hit) return null;
+  const events = await desk.events(), find = (q: string) => eventsNamed(q.replace(/^(?:my|the)\s+/i, ""), events, desk.today)[0];
+  let what = hit.what, on = hit.what ? find(hit.rest) : undefined;
+  // Where the event's name stops and what to do begins: the first "to" with an event of his in front of it.
+  if (!hit.what) for (const m of hit.rest.matchAll(/,?\s+(?:to|about)\s+/gi)) { const e = find(hit.rest.slice(0, m.index)); if (e) { on = e; what = hit.rest.slice(m.index! + m[0].length); break; } }
+  if (!on || !what || on.ev.data.start === "00:00") return null;
+  const e = on.ev.data, mins = hit.long ? minutesIn(hit.long.replace(/^an?\s/i, "1 ").replace(/^half\s+an?\s/i, "30 min ")) ?? 30 : hit.side.toLowerCase() === "before" ? 30 : 0;
+  const base = hit.side.toLowerCase() === "before" ? e.start : e.end ?? addMinutes(e.start, 60), at = Number(base.slice(0, 2)) * 60 + Number(base.slice(3)) + (hit.side.toLowerCase() === "before" ? -mins : mins), day = addDays(on.on, Math.floor(at / 1440)), time = minToHHMM(((at % 1440) + 1440) % 1440), title = titleCase(strip(what));
+  if (day < desk.today || (day === desk.today && time <= desk.now)) return tell(lineCase(`${slotWords({ date: day, start: time })} Has Passed · Nothing Was Saved`));
+  return doing({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, date: day, reminder: { time, repeat: { kind: "once" }, startDate: day } }, write: { raw: text } }] });
+}
+
+const PLACE_WHEN = /\b(?:when|once|as soon as|after|before)\s+(?:i|we)(?:['\u2019]?m|\s+am|\s+are|\s+get|\s+leave|\s+arrive|\s+walk|\s+go|\s+start|\s+finish|\s+see|\s+wake)?\b.*?(?=\s+to\s+[a-z]|$)|\b(?:before|at)\s+bed(?:time)?\b|\b(?:before|after)\s+(?:work|school|church)\b/i;
+/** "Remind me when I get home to take out the trash". The app is not told where he is, so it says so and asks for an hour, a few of them to tap. */
+function whenThere(t: string, text: string, desk: Desk, morning: string): Read | null {
+  if (!/^remind\s+me\b/i.test(t)) return null;
+  const m = PLACE_WHEN.exec(t);
+  if (!m || readWhen(lower(t.replace(m[0], " ")), desk.today).time) return null;
+  const w = readWhen(lower(t), desk.today).day, day = w && !w.past ? w.iso : null, rest = t.replace(m[0], " "), at = w ? rest.toLowerCase().indexOf(w.text) : -1;
+  const what = strip((at >= 0 ? rest.slice(0, at) + " " + rest.slice(at + w!.text.length) : rest).replace(/^remind\s+me\s+(?:to\s+)?/i, "").replace(/\s{2,}/g, " ").trim().replace(/^to\s+/i, ""));
+  if (!what) return null;
+  const said = m[0].toLowerCase(), title = titleCase(what);
+  const hours = /\bwake\b/.test(said) ? [morning] : /\bbed/.test(said) ? ["21:00", "22:00"] : /\b(?:before work|before school|before church)\b/.test(said) ? ["07:00", "08:00"] : /\b(?:after work|after school)\b/.test(said) ? ["15:30", "17:30", "18:30"] : ["17:30", "19:00", "20:30"];
+  const save = (time: string): ProposalContent => { const on = day ?? (time > desk.now ? desk.today : addDays(desk.today, 1)); return { kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, date: on, reminder: { time, repeat: { kind: "once" }, startDate: on } }, write: { raw: text } }] }; };
+  if (hours.length === 1) return doing(save(hours[0]!));
+  const seen = /\b(?:get|leave|arrive|home|there|store|gym|office|walk)\b/.test(said) ? "HAiGEN can’t tell where you are, so give it an hour" : "Which hour is that?";
+  return { kind: "choose", title: "What Time?", lines: [title, seen, "Nothing saved yet"], fill: `remind me to ${what} at `, options: hours.map((h): AskOption => { const c = save(h) as Extract<ProposalContent, { kind: "save" }>; return { key: h, label: slotWords({ date: c.plan[0]!.result!.reminder!.startDate!, start: h }), act: keepAct(c) }; }) };
+}
+
 // ---- TIME KEPT FREE ----
 
 const BLOCK = /^(?:block|hold|protect|guard|reserve|keep|save|clear)\s+(?:(?:off|out)\s+)?(.+)$/i;
@@ -115,7 +156,9 @@ function keptFree(t: string, text: string, desk: Desk): Read | null {
     return doing({ kind: "protect", label, startMin: num(start), endMin: num(end), days });
   }
   const date = w.day && !w.day.past ? w.day.iso : desk.today, title = what ? titleCase(what.replace(/^(?:the|my|our)\s+/i, "")) : "Blocked Off";
-  return doing({ kind: "save", plan: [{ kind: "event", title, result: { kind: "event", title, date, start: start ?? "00:00", ...(start && end && end > start ? { end } : {}) }, write: { raw: text } }] });
+  // "January 10 to 17": every one of those days, not the first.
+  const over = start ? null : classifyLine(`vacation ${words}`, desk.today, {}), through = over?.kind === "event" && over.date === date && over.recurrence === "daily" && over.until ? { recurrence: "daily" as const, until: over.until } : {};
+  return doing({ kind: "save", plan: [{ kind: "event", title, result: { kind: "event", title, date, start: start ?? "00:00", ...(start && end && end > start ? { end } : {}), ...through }, write: { raw: text } }] });
 }
 
 // ---- A LIST BEGUN ----
@@ -140,13 +183,13 @@ const GOAL_IS = /^(?:(?:(?:my|our)\s+(?:(?:new|big|main|next|number one)\s+)?goa
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 /** "By June", "before March 15", "by the end of the year": the day a goal or a project is to be done by. */
 function byWhen(words: string, today: string): { text: string; iso: string } | null {
-  const m = /\s*,?\s*\b(?:by|before|due(?:\s+(?:on|by))?|no later than)\s+(.+)$/i.exec(words);
+  const m = /\s*,?\s*\b(?:by|before|due(?:\s+(?:on|by|in))?|no later than|(?=in\s+(?:january|february|march|april|may|june|july|august|september|october|november|december)$)in)\s+(.+)$/i.exec(words), within = /\bin\s+[a-z]+$/i.test(words);
   if (!m) return null;
   const said = m[1]!.toLowerCase().trim(), end = /^(?:the\s+)?end\s+of\s+(?:the\s+|this\s+)?(year|month|[a-z]+)$/.exec(said), y = Number(today.slice(0, 4)), last = (yy: number, mm: number) => `${yy}-${String(mm).padStart(2, "0")}-${String(new Date(yy, mm, 0).getDate()).padStart(2, "0")}`;
   const month = MONTHS.findIndex((x) => x === (end?.[1] ?? said).replace(/^(?:next|this)\s+/, "")) + 1;
   if (end?.[1] === "year" || /^(?:new year'?s?(?: eve)?|year[- ]end)$/.test(said)) return { text: m[0], iso: `${y}-12-31` };
   if (end?.[1] === "month") return { text: m[0], iso: last(y, Number(today.slice(5, 7))) };
-  if (month) { const yy = `${y}-${String(month).padStart(2, "0")}` > today.slice(0, 7) ? y : y + 1; return { text: m[0], iso: end ? last(yy, month) : `${yy}-${String(month).padStart(2, "0")}-01` }; }
+  if (month) { const yy = `${y}-${String(month).padStart(2, "0")}` > today.slice(0, 7) ? y : y + 1; return { text: m[0], iso: end || within ? last(yy, month) : `${yy}-${String(month).padStart(2, "0")}-01` }; }
   const d = readWhen(lower(m[1]!), today).day;
   return d && !d.past ? { text: m[0], iso: d.iso } : null;
 }
@@ -242,7 +285,7 @@ async function savedUp(t: string, desk: Desk): Promise<Read | null> {
   const accounts = [...(await desk.accounts()).map((a) => ({ id: a.id, where: "typed" as const, name: a.data.name, cents: Math.round(a.data.balance * 100) })), ...(await desk.money()).accounts.filter((a) => !a.data.balanceUnknown).map((a) => ({ id: a.id, where: "tracker" as const, name: a.data.name, cents: a.data.currentBalanceCents }))].filter((a) => namedBy(to, a.name));
   if (!all.length && !accounts.length && !into) return null;
   const done = !!m[1] || /ed$|^put$/i.test(m[2]!) && !!m[1];
-  return { kind: "choose", title: lineCase(`${dollars(cents)} to ${titleCase(to)}`), lines: [NOTHING], options: [
+  return { kind: "choose", title: lineCase(`Put ${dollars(cents)} in ${titleCase(to)}?`), lines: [NOTHING], options: [
     ...all.slice(0, 3).map((g): AskOption => ({ key: g.id, label: `Toward ${g.data.title}`, act: keepAct(put(g)) })),
     ...accounts.slice(0, 1).map((a): AskOption => ({ key: a.id, label: `${a.name} Is Now ${dollars(a.cents + cents)}`, sub: "The Balance, With This in It", act: keepAct({ kind: "set_balance", where: a.where, id: a.id, name: a.name, cents: a.cents + cents, on: desk.today }) })),
     ...(done ? [] : [{ key: "task", label: "Add to My Tasks", act: keepAct({ kind: "create_task", text: titleCase(t) }) } as AskOption]),
@@ -311,8 +354,16 @@ const BODY: [RegExp, string][] = [
   [/^(?:my\s+)?resting\s+(?:heart\s+rate|hr|pulse)\s+(?:is|was)?\s*:?\s*(\d{2,3})(?:\s*bpm)?$/i, "restingHR"],
   [/^(?:my\s+)?(energy|stress|soreness)(?:\s+level)?\s*(?:is|was|:)?\s*(?:a\s+|at\s+(?:a\s+)?)?([1-5])(?:\s*(?:out of|\/)\s*5)?$/i, ""],
 ];
+const WENT = /^(?:i\s+)?(?:just\s+)?(ran|jogged|walked|biked|cycled|rode|swam|hiked|rowed)\s+(?:for\s+)?(\d{1,3}(?:\.\d{1,2})?)\s*(miles?|mi|k|kms?|kilometers?|minutes?|mins?|hours?|hrs?|laps?|yards?|yds?|meters?)$/i;
+const WENT_NAME: Record<string, string> = { ran: "Running", jogged: "Running", walked: "Walking", biked: "Biking", cycled: "Biking", rode: "Biking", swam: "Swimming", hiked: "Hiking", rowed: "Rowing" };
+const LONG_UNIT: [RegExp, string][] = [[/^mi(?:les?)?$/i, "mi"], [/^k/i, "km"], [/^min/i, "min"], [/^h/i, "hrs"], [/^lap/i, "laps"], [/^y/i, "yd"], [/^m/i, "m"]];
+/** What adds up over a day. The rest is one number for the day, and a newer one takes its place. */
+const ADDS_UP = new Set(["hydration", "protein", "caffeine"]);
 function body(t: string, desk: Desk): Read | null {
   if (!desk.has.metrics) return null;
+  const went = WENT.exec(t.replace(DAY_WORDS, " ").replace(/\s+/g, " ").trim());
+  // Miles and minutes are two numbers, so each has its own name.
+  if (went) { const unit = LONG_UNIT.find(([re]) => re.test(went[3]!))![1], name = WENT_NAME[went[1]!.toLowerCase()]!; return doing({ kind: "log_metric", key: "custom", name: unit === "mi" ? name : `${name}, ${({ km: "Kilometers", min: "Minutes", hrs: "Hours", laps: "Laps", yd: "Yards", m: "Meters" } as Record<string, string>)[unit]}`, value: Number(went[2]), unit, on: dayTold(t, desk.today), add: true }); }
   const words = t.replace(DAY_WORDS, " ").replace(/^log\s+(?:my\s+)?/i, "").replace(/\s+/g, " ").trim();
   for (const [re, key] of BODY) {
     const m = re.exec(words);
@@ -321,7 +372,7 @@ function body(t: string, desk: Desk): Read | null {
     if (!p || !Number.isFinite(value) || value <= 0 || (k === "sleep" && value > 24)) return null;
     // Last night's sleep is this morning's number: the page logs it on the day he woke up.
     const on = k === "sleep" && !/\byesterday\b/i.test(t) ? desk.today : dayTold(t, desk.today);
-    return doing({ kind: "log_metric", key: k, name: p.name, value, unit: p.type === "scale5" ? "of 5" : p.unit ?? "", on });
+    return doing({ kind: "log_metric", key: k, name: p.name, value, unit: p.type === "scale5" ? "of 5" : p.unit ?? "", on, ...(ADDS_UP.has(k) ? { add: true as const } : {}) });
   }
   return null;
 }
@@ -506,7 +557,46 @@ async function opens(t: string, desk: Desk): Promise<Read | null> {
 // ---- WHAT HIS MAILBOX NEEDS DONE ----
 
 /** Chores in his mailbox are his agents' work: the conversation reads his mail and writes drafts, and changes nothing in it. */
-const MAIL_JOB = /^(?:(?:can|could|would) you\s+|please\s+)*(?:(?:archive|unarchive|star|flag|snooze|unsubscribe|unsubscribe me|unsubscribe us|label)\b.*|(?:delete|trash|clear out|clean up|clean out|organize|sort|go through|forward|mark)\s+.*\b(?:e-?mails?|inbox|mail|newsletters?|spam|threads?)\b.*|forward\s+.+\s+to\s+.+)$/i;
+const MAIL_JOB = /^(?:(?:can|could|would) you\s+|please\s+)*(?:(?:e-?mail|send|forward)\s+(?:me|us)\b(?!\s+(?:a\s+)?reminder).*|(?:play|pause|resume|skip)\s+(?:some\s+|my\s+|the\s+)?(?:music|songs?|playlist|podcast|video|movie|radio|spotify)\b.*|(?:turn|switch)\s+(?:on|off|up|down)\s+.*\b(?:lights?|lamp|tv|heat|ac|a\/c|air|fan|thermostat|volume|music|alarm system)\b.*|(?:turn|switch)\s+(?:the\s+|my\s+)?.*\b(?:lights?|lamp|tv|heat|ac|a\/c|air|fan|thermostat|volume|music)\b\s+(?:on|off|up|down)\b.*|set\s+(?:the\s+)?(?:thermostat|temperature|heat|ac|volume|lights?)\b.*|(?:lock|unlock)\s+(?:the\s+|my\s+)?(?:doors?|car|house)\b.*|(?:archive|unarchive|star|flag|snooze|unsubscribe|unsubscribe me|unsubscribe us|label)\b.*|(?:delete|trash|clear out|clean up|clean out|organize|sort|go through|forward|mark)\s+.*\b(?:e-?mails?|inbox|mail|newsletters?|spam|threads?)\b.*|forward\s+.+\s+to\s+.+)$/i;
+
+const NOTE_ON = /^(?:(?:please|can you|could you)\s+)*(?:(?:take|make|start|create|write|add|jot(?:\s+down)?|leave|save)\s+(?:me\s+)?(?:an?\s+|some\s+|the\s+)?(?:new\s+|quick\s+)?notes?|(?:new\s+|quick\s+)?notes?)\s+(?:about|on|for|from|regarding|called|titled|named)\s+(.+?)\s*(?::|\s[\u2013\u2014-]\s|,\s*(?:it\s+)?(?:says?|saying)\s)\s*(.+)$/i;
+/** "Take a note about the parents meeting: we agreed on Saturday games": what it is about is its name, and the rest is what it says. */
+async function noteOn(t: string, text: string, desk: Desk): Promise<Read | null> {
+  const m = NOTE_ON.exec(t);
+  if (!m) return null;
+  const about = bare(m[1]!), says = strip(m[2]!), had = whichNamed(about, (await desk.notes()).filter((n) => !n.data.deletedAt), (n) => n.data.title).find((h) => h.exact)?.row;
+  if (had) return doing({ kind: "add_to_note", id: had.id, title: had.data.title, lines: [says[0]!.toUpperCase() + says.slice(1)] });
+  const title = titleCase(about);
+  return doing({ kind: "save", plan: [{ kind: "note", title, result: { kind: "note", title, notes: says[0]!.toUpperCase() + says.slice(1) }, write: { raw: text } }] });
+}
+const IN_PROJECT = /^(?:add|put|file|stick)\s+(?:a\s+(?:new\s+)?task\s+(?:to|called|for|:)?\s*)?["\u201c]?(.+?)["\u201d]?\s+(?:to|on|in|under|into)\s+(?:my\s+|the\s+|our\s+)?(.+?)\s+project$/i, TO_PROJECT = /^(?:add|put)\s+(?:a\s+(?:new\s+)?|some\s+)?tasks?\s+(?:to|under|for|in|on)\s+(?:my\s+|the\s+)?(.+?)(?:\s+project)?\s*(?::|,|-|\u2013)\s*(.+)$/i;
+/** "Add buy posts to the fence repair project": a new task, filed there. */
+async function inProject(t: string, text: string, desk: Desk): Promise<Read | null> {
+  const a = IN_PROJECT.exec(t), b = a ? null : TO_PROJECT.exec(t);
+  if (!a && !b) return null;
+  const name = (a ? a[2]! : b![1]!).trim(), rows = (await desk.projects()).filter((p) => p.data.status !== "done"), hit = whichNamed(name, rows, (p) => p.data.title);
+  const said = (a ? [a[1]!] : b![2]!.split(/\s*[,;]\s*(?:and\s+)?|\s+and\s+/i)).map(strip).filter(Boolean).slice(0, 20);
+  // It names a task he has: that one is filed there (changeWords.ts), not a second one.
+  if (a && (await desk.tasks()).some((x) => !x.data.done && same(x.data.text, said[0]!))) return null;
+  const save = (p: { id: string; area?: string }): ProposalContent => ({ kind: "save", plan: said.map((w) => { const e = classifyLine(w, desk.today, {}), title = e.kind === "task" && e.title ? e.title : titleCase(w); return { kind: "task" as const, title, result: { kind: "task" as const, title, projectId: p.id, ...(p.area ? { category: p.area } : {}), ...(e.kind === "task" && e.date ? { date: e.date } : {}) }, write: { raw: text } }; }) });
+  if (hit.length === 1 || (hit.length > 1 && hit[0]!.exact)) { const p = hit[0]!.row; return doing(save({ id: p.id, ...(p.data.category ? { area: p.data.category } : {}) })); }
+  if (hit.length > 1) return { kind: "choose", title: "Which Project?", lines: [lineCase(titleCase(said[0]!)), "Nothing saved yet"], options: hit.slice(0, 6).map((h): AskOption => ({ key: h.row.id, label: h.row.data.title, act: keepAct(save({ id: h.row.id, ...(h.row.data.category ? { area: h.row.data.category } : {}) })) })) };
+  const title = titleCase(bare(name));
+  return { kind: "choose", title: lineCase(`You have no project called ${title}`), lines: [NOTHING], options: [
+    { key: "make", label: lineCase(`Make ${title}`), sub: lineCase(`${said.length === 1 ? titleCase(said[0]!) : `${said.length} Tasks`} ${said.length === 1 ? "Goes" : "Go"} in It`), act: keepAct({ kind: "create_record", of: "project", title, tasks: said.map(titleCase) }) },
+    { key: "task", label: "Add to My Tasks", act: keepAct(filedAs("task", said.length === 1 ? said[0]! : said)) }] };
+}
+
+/** "Make a project for the camp website and add tasks: pick colors, write the copy, find photos": one thing started, with what it takes. */
+const WITH_TASKS = /^((?:start|create|make|add|set up|begin|new)\s+(?:me\s+)?(?:an?\s+|the\s+|my\s+)?(?:new\s+)?project\b.+?)\s*(?:[,;:.]|\band\b|\bwith\b)\s*(?:and\s+|then\s+)?(?:(?:add|put|include|it\s+needs|that\s+has|has)\s+)?(?:(?:these|the|some|following)\s+)*(?:tasks?|steps?|to-?dos?)(?:\s+(?:to|in|under|for)\s+it)?\s*[:,]?\s+(.+)$/i;
+async function withTasks(t: string, desk: Desk): Promise<Read | null> {
+  const m = WITH_TASKS.exec(t);
+  if (!m) return null;
+  const made = await starts(m[1]!, desk);
+  if (made?.kind !== "do" || made.jobs[0]!.content.kind !== "create_record") return made;
+  const tasks = m[2]!.replace(/[.!]+$/, "").split(/\s*[,;]\s*(?:and\s+)?|\s+and\s+/i).map((x) => titleCase(strip(x))).filter((x) => x.length > 1).slice(0, 20);
+  return tasks.length ? doing({ ...made.jobs[0]!.content, tasks }) : made;
+}
 
 /** What only makes sense whole, before the line is taken apart: a list with what goes on it, and a task with its steps. */
 export async function wholly(text: string, asked: string, desk: Desk, c: LineContext): Promise<Read | null> {
@@ -514,6 +604,8 @@ export async function wholly(text: string, asked: string, desk: Desk, c: LineCon
   if (/^(?:if|unless|when|maybe)\b/i.test(t) || text.length > 1200) return null;
   const list = await newList(t, desk);
   if (list?.kind === "do") return list;
+  const started = (await withTasks(t, desk)) ?? (await inProject(t, text, desk)) ?? (await noteOn(t, text, desk));
+  if (started) return started;
   const under = STEPS.some(([re]) => re.test(t)) ? await steps(t, desk, c) : null;
   if (under) return under;
   return /\bwaiting\b/i.test(text) ? await came(asked, desk, c) : null;
@@ -529,6 +621,6 @@ export async function alsoDoes(text: string, asked: string, desk: Desk, c: LineC
   if (/\?\s*$/.test(text)) return null;
   if (MAIL_JOB.test(t) && !/^(?:mark|label|flag|star|snooze)\b(?!.*\b(?:e-?mails?|inbox|mail|thread|message)\b)/i.test(t)) return { kind: "errand", job: lineCase(titleCase(t)), text };
   if (!t || /^(?:if|unless|when|maybe)\b/i.test(t)) return null;
-  return rings(t, text, desk) ?? keptFree(t, text, desk) ?? (await newList(t, desk)) ?? (await starts(t, desk)) ?? (await came(text, desk, c)) ?? (await onCard(t, text, desk, c))
+  return (await beforeIt(t, text, desk)) ?? whenThere(t, text, desk, c.ctx.morning ?? "08:00") ?? rings(t, text, desk) ?? keptFree(t, text, desk) ?? (await newList(t, desk)) ?? (await starts(t, desk)) ?? (await came(text, desk, c)) ?? (await onCard(t, text, desk, c))
     ?? (await billPaid(t, desk)) ?? (await savedUp(t, desk)) ?? (await budget(t, desk)) ?? (await balance(t, desk)) ?? subscription(t, desk) ?? body(t, desk) ?? ranked(t, desk, c) ?? (await steps(t, desk, c)) ?? (await joins(t, desk));
 }

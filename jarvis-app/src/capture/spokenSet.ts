@@ -44,10 +44,13 @@ const VARIANT = /\b((?:front|reverse|incline|decline|seated|standing|paused|temp
 const singular = (w: string): string => (w.length > 2 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
 const fold = (s: string): string => normalizeExerciseName(s).split(" ").map(singular).join(" ");
 
+/** "I benched 225 for 5": the lift is in the verb. Read as the lift it is, and only with his numbers after it. */
+const DID: [RegExp, string][] = [[/\bbenched\b/, "bench press"], [/\bsquatted\b/, "squat"], [/\bdeadlifted\b/, "deadlift"], [/\b(?:ohp['\u2019]?d|overhead pressed|shoulder pressed)\b/, "overhead press"], [/\bcurled\b/, "curl"], [/\bincline benched\b/, "incline bench press"]];
+const did = (t: string) => t.replace(/^(?:log that i|log that|i just|i) (?=(?:just )?(?:bench|squat|deadlift|ohp|overhead|shoulder|curl|incline)\w* ?\w*ed\b)/, "").replace(/\b(?:incline )?(?:benched|squatted|deadlifted|ohp['\u2019]?d|overhead pressed|shoulder pressed|curled)\b(?= \d)/, (w) => [...DID].reverse().find(([re]) => re.test(w))?.[1] ?? w);
 export function readSpokenSet(raw: string, names: readonly string[]): SpokenSet | null {
   let t = raw.toLowerCase().replace(/[.,;:!?]/g, " ").replace(/\bwarm[ -]up\b/g, "warmup").replace(/\bdrop[ -]set\b/g, "dropset");
   t = t.replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\b/g, (w) => NUM_WORD[w] ?? w);
-  t = t.replace(/\s+/g, " ").trim();
+  t = did(t).replace(/\s+/g, " ").trim();
   if (!t) return null;
   // A set's own words. Without one of these a line naming a lift is talk about the lift, not a set.
   const setWords = /\b(sets?|reps?|log|logged|lbs?|pounds?|kgs?|kilos?|kilograms?)\b|\d+\s*(?:x|for|by)\s*\d+/.test(t);
@@ -109,7 +112,7 @@ function titleWords(s: string): string {
 // command prefix. Do not turn a plan, comparison or question into a set.
 export function reportedLift(raw: string, set: SpokenSet): boolean {
   if (!set.r || !set.w || /[?]|\d[.,]\d/.test(raw)) return false;
-  const line = raw.toLowerCase().replace(/[.,!]/g," ").replace(/\s+/g," ").trim()
+  const line = did(raw.toLowerCase().replace(/[.,!]/g," ").replace(/\s+/g," ").trim())
     .replace(/^(?:i (?:just )?(?:did|logged)|log|logged) /,"");
   const name = set.name.toLowerCase();
   if (!line.startsWith(name+" ")) return false;

@@ -44,7 +44,7 @@ export type AppChange =
   /** `on`: the day of a repeat this is about, and `copyId` the id that one day will have on its own. `instead`: the one repair after a move
    *  ran into something. */
   | { kind: "move_event"; id: string; was: EventFacts; to: Slot; scope?: "one" | "all"; on?: string; copyId?: string; instead?: { clash: string; costs: string[] } }
-  | { kind: "cancel_events"; verb: "cancel" | "delete"; events: { id: string; was: EventFacts }[]; /** How many that day repeat, and so stay. */ stay?: number; /** One day of a repeat. */ on?: string; /** With `on`: that day and every one after it. */ rest?: true }
+  | { kind: "cancel_events"; verb: "cancel" | "delete"; events: { id: string; was: EventFacts }[]; /** How many that day repeat, and so stay. */ stay?: number; /** One day of a repeat. */ on?: string; /** With `on`: that day and every one after it. */ rest?: true; /** The days of one repeat that are off ("no practice for the rest of the month"). */ days?: string[] }
   /** What somebody owes him, or he owes them. `watch`: a reply he asked to be told about. */
   | { kind: "track"; side: "owed" | "owe"; id?: string; what: string; title: string; who: string; personId?: string; due?: string; said?: string; watch?: string; at: string }
   | { kind: "revoke_decision"; id: string; decision: string; says: string }
@@ -137,6 +137,7 @@ export function faceOf(c: AppChange): Face {
     case "cancel_events": {
       const verb = titleCase(c.verb), one = c.events.length === 1 && !c.stay ? c.events[0]! : null;
       if (one && c.rest) return { title: lineCase(`${verb} Every ${one.was.title}?`), rows: [only(`From ${dayOf({ date: c.on!, start: one.was.start })} On`), only("The Ones Before Stay")], yes: `${verb} Every One`, danger: true };
+      if (one && c.days) return { title: lineCase(`${verb} ${one.was.title} on ${n(c.days.length, "Day")}?`), rows: [...c.days.slice(0, 5).map((d) => only(slotWords({ date: d, start: one.was.start }))), ...(c.days.length > 5 ? [only(`${c.days.length - 5} More, Through ${weekdayShortDate(c.days.at(-1)!)}`)] : []), only("The Rest Stay as They Were")], yes: `${verb} ${n(c.days.length, "Day")}`, danger: true };
       if (one) return { title: lineCase(`${verb} ${one.was.title}?`), rows: [only((c.on ? "Just This One · " : "") + slotWords({ date: c.on ?? one.was.date, start: one.was.start }))], yes: c.verb === "delete" ? "Delete Event" : "Approve", danger: true };
       return { title: `${verb} ${n(c.events.length, "Event")}?`, rows: [...c.events.map((e) => only(`${e.was.title} · ${slotWords(e.was)}`)), ...(c.stay ? [only(staying(c.stay))] : [])], yes: `${verb} ${n(c.events.length, "Event")}`, danger: true };
     }
@@ -273,6 +274,7 @@ export function clashesOf(c: { kind: string }, events: readonly EventItem[], hom
 export function withChangeIds(c: AppChange, id: (i: number) => string): AppChange {
   if (c.kind === "save") return { ...c, plan: c.plan.map((p, i) => (p.write?.id ? p : { ...p, write: { raw: p.title, ...p.write, id: id(i) } })) };
   if (c.kind === "track" || (c.kind === "add_to_note" && c.make) || (c.kind === "remember" && !c.was)) return c.id ? c : { ...c, id: id(0) };
+  if (c.kind === "create_record" && c.tasks) return c.id ? c : { ...c, id: id(0), taskIds: c.tasks.map((_t, i) => id(i + 1)) };
   if (c.kind === "create_record" || c.kind === "add_sub" || c.kind === "protect" || (c.kind === "set_balance" && c.where === "new")) return c.id ? c : { ...c, id: id(0) };
   if (c.kind === "pay_bill") return c.txId ? c : { ...c, txId: id(0) };
   if (c.kind === "move_event" && c.scope === "one") return c.copyId ? c : { ...c, copyId: id(0) };

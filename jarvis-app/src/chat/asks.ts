@@ -481,4 +481,4 @@ function bare(a: Ask): Ask {
   return rest;
 }
 /** How many records of its own a change makes. */
-const sizeOf = (c: ProposalContent): number => (c.kind === "save" ? c.plan.length : 1);
+const sizeOf = (c: ProposalContent): number => (c.kind === "save" ? c.plan.length : c.kind === "create_record" && c.tasks ? c.tasks.length + 1 : 1);

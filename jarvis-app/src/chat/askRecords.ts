@@ -13,12 +13,14 @@ import type { Elsewhere, World } from "./records/world";
 import { aboutDays } from "./records/days";
 import { aboutMail } from "./records/mail";
 import { aboutMoney } from "./records/money";
-import { aboutPeople } from "./records/people";
+import { aboutPeople, notTold } from "./records/people";
 import { aboutWork } from "./records/work";
 import { known } from "./records/known";
 import { aboutRest, aboutTheLast, closest, lookedUp, outside, searched } from "./records/found";
+import { clocks } from "./records/clocks";
 import { sum } from "./records/sums";
 import { theWeather } from "./records/weather";
+import { theWeek } from "./records/week";
 
 const MONTH = /^(?:what|which) month (?:is it|are we in)(?: now| right now)?$/, YEAR = /^(?:what|which) year (?:is it|are we in)(?: now| right now)?$/;
 const IS_IT = /^is (?:it|today) (?:a |already |still )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|the weekend|a weekend|weekend|a weekday|weekday)(?: today| already| yet)?$/;
@@ -49,12 +51,14 @@ export async function fromRecords(asked: string, desk: Desk, elsewhere: Elsewher
   if (HELP.test(q)) return answered(CAN);
   if (WHO.test(q)) return answered(["I’m HAiGEN · Your days, your lists and everything you tell me, in one conversation", ...CAN]);
   const sums = sum(q); if (sums) return answered(sums);
+  const there = clocks(q, desk.at); if (there) return answered(there);
   const clock = theClock(w); if (clock) return clock;
   const last = await aboutTheLast(w); if (last) return last;
+  const week = await theWeek(w); if (week) return week;
   const sky = await theWeather(w); if (sky) return sky;
   const live = outside(w); if (live) return live;
   // His next thing is asked in so few words that a list or a person's name could claim it.
   if (readNextAsk(asked)) { const d = await aboutDays(w); if (d) return d; }
-  for (const topic of [searched, known, aboutMail, aboutWork, aboutPeople, aboutMoney, aboutRest, aboutDays, lookedUp]) { const r = await topic(w); if (r) return r; }
+  for (const topic of [searched, known, aboutMail, aboutWork, aboutPeople, aboutMoney, aboutRest, aboutDays, notTold, lookedUp]) { const r = await topic(w); if (r) return r; }
   return null;
 }

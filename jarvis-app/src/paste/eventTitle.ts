@@ -33,6 +33,8 @@ const DOING = new RegExp(`^${I_AM}${KEEP_GOING}\\s+(?:having|doing|hosting|holdi
 const MEETING = new RegExp(`^(?:${I_AM}${KEEP_GOING}\\s+)meeting\\s+(?:up\\s+)?(?:with\\s+)?(?!(?:at|in|on|about|to|for)\\b)(?=\\S)`, "i");
 const GOING_TO = new RegExp(`^${I_AM}${KEEP_GOING}\\s+(?:going|heading|headed)\\s+to\\s+(?=\\S)`, "i");
 const AM = new RegExp(`^(?:${I_AM}|${I_WILL}\\s+be)${KEEP_GOING}\\s+(?=\\S)`, "i");
+/** "We leave for Boston": what is on is the leaving. */
+const I_DO = /^(?:i|we)\s+(?=(?:leave|fly|drive|head|depart|arrive|land|travel|play|start|meet|open|close|race|compete|teach|coach|train|perform|present)\b)/i;
 const NAMED = /^(?:(?:an?|the|new)\s+)*(?:calendar\s+)?(?:event|entry)\s+(?:called|named|titled|for|:)\s*(?=\S)/i;
 const ARTICLE = /^(?:an?|my|our|that|some)\s+(?=\S)/i;
 /** "The dentist" is Dentist; "The Masters" keeps its name. */
@@ -57,7 +59,7 @@ export function eventTitle(line: string): string {
   else if (DOING.test(out)) {
     const rest = out.replace(DOING, "");
     out = ARTICLE.test(rest) || THE.test(rest) || EVENT_WORD.test(rest.split(/\s+/).slice(0, 3).join(" ").toLowerCase()) ? rest : out.replace(AM, "");
-  } else if (!cut(HAVE) && !cut(GOING_TO)) cut(AM);
+  } else if (!cut(HAVE) && !cut(GOING_TO) && !cut(AM)) cut(I_DO);
   cut(NAMED);
   cut(ARTICLE);
   cut(THE);

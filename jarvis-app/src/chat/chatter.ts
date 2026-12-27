@@ -16,13 +16,15 @@ export interface Chatter {
   reply?: string;
 }
 
-const norm = (raw: string) => raw.trim().toLowerCase().replace(/[.!,…]+$/g, "").replace(/\s+/g, " ");
+const norm = (raw: string) => raw.trim().toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[.!,…]+$/g, "").replace(/\s+/g, " ");
 
 const THANKS = /^(thanks|thank you|thx|ty|cheers|much appreciated|appreciate it|thanks (a lot|so much|jarvis)|thank you (so much|jarvis))$/;
 const GREETING = /^(hi|hello|hey|yo|howdy|good (morning|afternoon|evening|night)|morning|evening|sup|what's up|whats up)( there| jarvis)?$/;
 const ACK = /^(ok|okay|k|kk|cool|nice|great|awesome|perfect|sounds good|got it|gotcha|sure|yes|yeah|yep|yup|no|nope|nah|never ?mind|nvm|forget it|forget that|alright|fine|right|i see|makes sense|that makes sense|good job|well done|wow|oh|ah|hmm+|huh|interesting|lol|lmao|haha+|hehe|ha|true|exactly|agreed|same|oops|whoops|sorry|my bad|stop|cancel)$/;
-const FEELING = "tired|exhausted|stressed|overwhelmed|anxious|nervous|worried|happy|sad|bored|hungry|sick|fine|good|great|okay|busy|excited|angry|frustrated|stuck|lost|behind|drained|burned out|burnt out|swamped|annoyed|proud|relieved|calm|sleepy|cold|hot";
-const MOOD = new RegExp(`^(i'?m|i am|im|i feel|i'?m feeling|feeling|so|ugh,? i'?m|ugh,? i feel)\\s+(so |really |very |a bit |kinda |pretty |super |too )?(${FEELING})( (today|right now|lately|again|tonight|this morning))?$`);
+const FEELING = "stressed out|worn out|wiped out|wiped|beat|fried|burnt|toast|dead|down|low|depressed|lonely|scared|afraid|mad|upset|pissed|pissed off|annoyed|over it|over this|pumped|hyped|grateful|thankful|blessed|optimistic|confused|distracted|all over the place|falling behind|running on fumes|starving|thirsty|hurting|sore|in pain|done with this|so done|sick of this|sick of it|losing it|losing my mind|bummed|bummed out|disappointed|in a (?:good|bad|great|weird) mood|having a (?:rough|bad|hard|good|great|long|tough|crazy|weird) (?:day|week|night|morning|time)|not (?:okay|ok|feeling (?:good|great|well|it|this)|happy|great|good|sure|in the mood)|tired|exhausted|stressed|overwhelmed|anxious|nervous|worried|happy|sad|bored|hungry|sick|fine|good|great|okay|busy|excited|angry|frustrated|stuck|lost|behind|drained|burned out|burnt out|swamped|annoyed|proud|relieved|calm|sleepy|cold|hot";
+const MOOD = new RegExp(`^(i'?m|i am|im|i feel|i'?m feeling|feeling|so|ugh,? i'?m|ugh,? i feel)\\s+(so |really |very |a bit |kinda |pretty |super |too )?(${FEELING})( (today|right now|lately|again|tonight|this morning|this week|honestly|man|bro|about (?:it|this|that|everything|work|school|today|tomorrow)|with (?:everything|work|school|this|that)))*$`);
+/** How a day is going, and what he thinks of the app: talk, however it is put. */
+const TALK = /^(?:(?:man|ugh|dude|bro|wow|oh|haha|lol),? )?(?:what a (?:day|night|week|morning|game|mess|joke)|(?:it|that|this|today|tonight|yesterday|work|life|everything)(?:'?s| is| was| has been| went)? (?:(?:so|really|very|pretty|such|just|kind of|kinda|a bit|super|too|been) )*(?:a )?(?:rough|hard|tough|long|great|good|bad|crazy|funny|hilarious|awesome|amazing|terrible|awful|fun|boring|weird|insane|wild|nuts|ridiculous|annoying|perfect|nice|cool|sweet|sad|exhausting|stressful|better|worse|fine|okay|well)(?: (?:day|night|week|one|game|time|idea|job|stuff|today|tonight))?|(?:it|that|this) (?:sucks|sucked|rocks|rocked|works|worked)|i (?:love|hate|like|can'?t stand) (?:it|this|that|you|this app|the app)|i can'?t (?:sleep|believe it|believe this|focus|do this|even|deal)|you(?:'?re| are) (?:the best|great|awesome|amazing|funny|good|smart|dumb|useless|wrong|right|killing it|a lifesaver)|you rock|good (?:bot|stuff|work|one)|nice (?:one|work|job)|love (?:it|this|that|you)|hate (?:it|this|that)|i (?:need|want) a (?:break|nap|vacation|drink|hug)|long day|rough day|big day|here we go|let'?s go|we (?:won|lost)|i'?m (?:back|here|home|up|awake)|just (?:checking|checking in|saying|kidding)|(?:just )?(?:testing|test)|are you (?:there|awake|up|okay|ok)|you (?:there|up|awake))$/;
 const REQUEST = /^(tell me|help me|summari[sz]e|explain|describe|show me|give me|walk me through|talk to me|let'?s talk|can you|could you|would you|will you|please)\b/;
 
 export function readChatter(raw: string): Chatter | null {
@@ -33,7 +35,7 @@ export function readChatter(raw: string): Chatter | null {
   if (THANKS.test(t)) return { kind: "thanks", reply: "Anytime" };
   if (GREETING.test(t)) return { kind: "greeting", reply: "Hi · Ask, tell or paste, and I'll help" };
   if (ACK.test(t)) return { kind: "ack", reply: "Got it · Nothing was saved" };
-  if (MOOD.test(t)) return { kind: "mood" };
+  if (MOOD.test(t) || TALK.test(t)) return { kind: "mood" };
   if (REQUEST.test(t)) return { kind: "request" };
   return null;
 }

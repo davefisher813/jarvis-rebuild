@@ -55,6 +55,7 @@ import { decisionLine } from "../paste/decisionLine";
 import { readMessage } from "./messageWords";
 import { readDelete, readErrand, readNonsense, tasksToDelete } from "./readLine";
 import { decisionWords, inboxTitle } from "./handled";
+import { cancelSpan, cantCome, dayOff, halfRead, isTold, offSpan, ranOut } from "./alsoHeard";
 import { readChatter } from "./chatter";
 import { cancelOf, filedAs, keepAs, moveOf, repeatMove, trackOf } from "./build";
 import { readCommitment } from "./commitments";
@@ -226,6 +227,9 @@ async function deleting(text: string, desk: Desk, c: LineContext): Promise<Read 
   if (del.kind === "other") {
     const day = readCancelDay(text.replace(/^\s*(?:please\s+)?(?:delete|remove|erase|clear(?:\s+out)?|wipe(?:\s+out)?)\b/i, "cancel"), today);
     if (day) return cancelDay(day, desk);
+    const part = readCancelPart(text.replace(/^\s*(?:please\s+)?(?:delete|remove|erase|wipe(?:\s+out)?)\b/i, "clear"), today);
+    if (part === "which") return { kind: "question", title: "Which Day Should I Clear?", fill: "clear my schedule ", lines: ["Nothing Was Changed"] };
+    if (part) return cancelDay(part.day, desk, part);
     return tell("From here I can delete your tasks, or one thing by its name · Nothing was deleted");
   }
   const tasks = await desk.tasks();
@@ -309,6 +313,8 @@ const placedOn = (n: NamedEvent) => (repeats(n.ev) ? { ...n.ev.data, date: n.on 
 /** "Move it to the Home area" is about where it is filed, and "move dinner to Lupa" is about where it is. Neither one is a time. */
 const VAGUE = /\b(?:later|earlier|another|some|sometime|whenever|time|day|week|month|morning|afternoon|evening|night|next|noon|then)\b/i;
 const readsWhen = (words: string, today: string) => { const w = when(words, today); return !!(w.day || w.clock) || VAGUE.test(words) || /^\d/.test(words.trim()); };
+const TOLD_MOVED = /\b(?:moved|pushed|bumped|rescheduled|shifted|switched|postponed|delayed)\b/i;
+const RENAMES = /^(?:please\s+)?(?:change|switch|edit|update)\b/i;
 async function moving(e: EventChange, text: string, desk: Desk, c: LineContext): Promise<Read | null> {
   const today = desk.today, events = await desk.events(), elsewhere = e.kind === "move" && !readsWhen(e.when, today);
   if (elsewhere) {
@@ -331,6 +337,8 @@ async function moving(e: EventChange, text: string, desk: Desk, c: LineContext):
     else if (hits.length && rows.length && !rows.some((r) => r.exact)) rows = [];
     else if (hits.length && rows.some((r) => r.exact) && !hits.some((h) => h.ev.data.title.toLowerCase() === lower(e.query))) hits = [];
   }
+  const stretch = e.kind === "cancel" && !hits.some((h) => h.ev.data.title.toLowerCase() === lower(e.query)) ? offSpan(e.query, today) : null;
+  if (stretch) return cancelSpan(stretch, desk);
   if (e.stated) rows = rows.filter((r) => r.sure);
   if (hits.length + rows.length === 0) return await notThere(e, text, desk, c);
   if (hits.length + rows.length > 1) {
@@ -347,6 +355,8 @@ async function moving(e: EventChange, text: string, desk: Desk, c: LineContext):
   if (rows.length) {
     const t = rows[0]!.row;
     if (e.kind === "cancel") return doing(deleteTasks([t], (await desk.areas()).find((a) => a.id === t.data.category)?.data.name));
+    // "Change buy milk to buy oat milk" is what it is called. A day or a clock in it is when.
+    if (RENAMES.test(text.trim()) && !readsWhen(e.when, today)) return doing({ kind: "edit", of: "task", items: [{ id: t.id, title: t.data.text }], set: { act: "rename", to: titleCase(e.when) } });
     return moveTask(t, e.when, desk) ?? { kind: "question", title: "When To?", fill: `Move ${t.data.text} to `, lines: ["Nothing Changed"] };
   }
   const n = hits[0]!, ev = n.ev, was = ev.data;
@@ -369,7 +379,7 @@ async function notThere(e: EventChange, text: string, desk: Desk, c: LineContext
     const next = await nextFor(e.query, desk);
     if (next) return tell(lineCase(`${next.said} · Next Is ${next.when}`) + `\n${NOTHING}`, [next.ref]);
   }
-  if (e.stated) return null;
+  if (e.stated && !(e.kind === "move" && TOLD_MOVED.test(text))) return null;
   const would = c.entity ?? classifyLine(text, desk.today, c.ctx);
   if (would.kind !== "event" && e.kind === "cancel") return null;
   const to = e.kind === "move" ? when(e.when, desk.today) : { day: null, clock: null };
@@ -678,6 +688,8 @@ async function remembering(text: string, desk: Desk, c: LineContext): Promise<Re
   // A detail about somebody goes on their card, where the rest of the app reads it (paste/personLine.ts).
   const card = told ? null : personLine(oneShot(text)), f = told || (card && card.field !== "note") ? null : readFact(text, today);
   if (!told && !f) return null;
+  // "My flight is delayed to 8" is a change to the flight, not something to know about it.
+  if (!told && (TOLD_MOVED.test(text) || /\b(?:cancell?ed|called off|rained out)\b/i.test(text)) && readEventChange(text)) return null;
   const facts = await desk.facts(), { same, was } = f ? meets(f, facts, today) : { same: facts.find((k) => k.text.toLowerCase() === told!.text.toLowerCase()), was: undefined };
   if (same) return tell(`I have that one already · ${same.text}`, [factRef(same)]);
   return doing({ kind: "remember", ...(told ?? { text: was ? newWords(f!, was.text, today) : f!.text, ...(f!.self ? { self: f!.self } : {}) }), ...(was ? { was: { of: was.of, id: was.id, text: was.text } } : {}) });
@@ -779,6 +791,13 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
   }
   // What somebody told him is worth keeping as they said it, whatever else it may turn out to be.
   if (e.kind === "note" && !e.confident) return keep({ ...e, confident: true });
+  // "The kids are off school January 18" is true of that whole day.
+  const off = dayOff(e);
+  if (off) return keep(off);
+  // A sentence about something is not the name of it: "I moved the session with Kim to Thursday" is never an event called that.
+  if ((e.kind === "event" || e.kind === "task") && isTold(e.title) && !c.part) return null;
+  if ((e.kind === "event" || e.kind === "task") && !e.bill && halfRead(e.title)) return null;
+  if (e.expense && /\b\d[\d,.]*\s+(?:on|for|at|to)\s/i.test(e.expense.merchant)) return null;
   const sure = e.confident && (e.kind === "event" ? !!e.date && (!!e.start || !!e.allDay) : true);
   if (sure) return keep(e);
   // A thing people meet for, on a day, with no clock: his usual time when his calendar has one, or the whole day. Never a guess, never a task.
@@ -825,11 +844,22 @@ export const BY_PHONE = /^(?:please\s+|can you\s+|could you\s+)*(?:call|phone|ri
 /** "Pay 42": who is not said, and it is never the same as "I paid 42". */
 const PAY_WHO = /^(?:please\s+)?(pay|send|give|owe)\s+(\$?\s?\d[\d,]*(?:\.\d{1,2})?)(?:\s*(?:dollars|bucks))?[.!]*$/i;
 
+/** Somebody sent, brought or answered something, and he is not waiting on it: news all the same. */
+const SENT_NEWS = /^(?:the|my|our|[A-Z][\w'\u2019-]*)\s?(?:[\w'\u2019-]+\s+){0,3}(?:sent|gave|brought|returned|replied|answered|called|texted|emailed|dropped off|picked up|delivered|signed|approved|confirmed)\b/;
+/** What gets booked for a person, on whatever day. "Order trophies by Friday" is still his to do. */
+const BOOKED_FOR_HIM = /\b(?:flights?|hotels?|rooms?|tickets?|tables?|reservations?|rental|airbnb|uber|lyft|ride|limo|train|bus|cruise|trip|car service)\b/i;
+
 export async function oneThing(text: string, desk: Desk, c: LineContext, asked: string = text): Promise<Read> {
   const r = await reading(text, desk, c, asked);
   return landed(r) ? r : blind(text, asked, desk) ?? r;
 }
 async function reading(text: string, desk: Desk, c: LineContext, asked: string): Promise<Read> {
+  // Talk that is only talk is answered before anything is looked for in it: "never mind" with no card up was kept as a rule that begins with "never".
+  const hi = c.part ? null : readChatter(text);
+  if (hi?.reply) return { kind: "answer", text: hi.reply, talk: true };
+  // How he feels, or what he thinks of the day, is nothing to look for and nothing to keep. With the AI on he is answered; without it he is heard.
+  const heard: Read = { kind: "unsure", otherwise: { kind: "answer", text: "Got it · Nothing was saved", talk: true } };
+  if (hi?.kind === "mood") return heard;
   const people = await desk.people(), names = people.map((p) => p.data.name);
   const again = (await sameThingAgain(text, desk, c)) ?? (await puttingRight(text, desk, c)) ?? (await factPutRight(text, desk, c)) ?? (await revoking(asked, desk, c)) ?? (await spentRight(tidyAsk(asked), text, desk, c)) ?? (await deleting(text, desk, c)) ?? (await owing(text, desk));
   if (again) return again;
@@ -840,6 +870,8 @@ async function reading(text: string, desk: Desk, c: LineContext, asked: string):
   if (out) return { kind: "errand", job: out.task, text };
   const q = await c.answer(asked);
   if (q) return q;
+  const out_ = c.part ? null : await cantCome(tidyAsk(asked), desk);
+  if (out_) return out_;
   const kept = await remembering(text, desk, c);
   if (kept) return kept;
   if (!c.part && readNonsense(text, names)) return { kind: "choose", title: "What Did You Mean?", options: keepAs(text), lines: ["That doesn't look like a task or a note", "Nothing was saved"], quiet: true };
@@ -850,17 +882,20 @@ async function reading(text: string, desk: Desk, c: LineContext, asked: string):
   const found = (await messaging(asked, desk, c)) ?? (await correcting(text, desk, c)) ?? (await changing(asked, text, desk, c)) ?? (await deciding(text, desk, c));
   if (found) return found;
   const chatter = readChatter(asked);
-  if (chatter?.reply) return { kind: "answer", text: chatter.reply, talk: true };
   if (looksLikeQuestion(asked) || looksLikeQuestion(tidyAsk(asked))) return { kind: "unsure" };
-  if (chatter) return { kind: "unsure", ...(chatter.kind === "mood" ? { otherwise: { kind: "answer" as const, text: "Got it · Nothing was saved", talk: true as const } } : {}) };
+  if (chatter) return { kind: "unsure" };
   const e = c.entity ?? classifyLine(text, desk.today, c.ctx);
   const pay = PAY_WHO.exec(text.trim());
   if (pay) return { kind: "question", title: `${titleCase(pay[1]!)} Who?`, fill: `${pay[1]} ${pay[2]} to `, lines: ["Nothing saved yet"] };
-  if ((EITHER.test(text.trim()) && e.kind === "task" && !e.date && !c.part) || BY_PHONE.test(text.trim())) {
+  if ((EITHER.test(text.trim()) && e.kind === "task" && (!e.date || BOOKED_FOR_HIM.test(text)) && !e.start && !c.part) || BY_PHONE.test(text.trim())) {
     const words = oneShot(tidyAsk(text)), verb = /^\w+/.exec(words)![0].toLowerCase();
     return { kind: "choose", title: lineCase(titleCase(words)), lines: [`Nothing Is ${({ order: "Ordered", book: "Booked", reserve: "Reserved", hire: "Hired", rent: "Rented" } as Record<string, string>)[verb] ?? "Done"} Yet`],
-      options: [{ key: "team", label: "Hand It to the Team", job: words }, { key: "task", label: "Add to My Tasks", act: keepAct(filedAs("task", words)) }] };
+      options: [{ key: "team", label: "Hand It to the Team", job: words }, { key: "task", label: "Add to My Tasks", act: keepAct(e.date ? { kind: "create_task", text: titleCase(e.title), due: e.date } : filedAs("task", words)) }] };
   }
+  const needed = await ranOut(tidyAsk(asked), text, desk, c);
+  if (needed) return needed;
+  // How something went is news. It is not on the calendar because it had a day in it, and not a task because it had none.
+  if (!c.part && (NEWS.test(text) || SENT_NEWS.test(text)) && isTold(e.title) && !/^(?:remember|note|remind)/i.test(text)) return heard;
   const filed = await filing(text, desk, c);
   if (filed) return filed;
   if (c.part && NEWS.test(text) && !/^(?:remember|note|remind)/i.test(text)) return { kind: "talk" };

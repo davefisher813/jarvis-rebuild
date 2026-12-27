@@ -58,6 +58,8 @@ export interface OwnWrites {
   /** A repeat from one day on, at a new time. The id the days ahead belong to now, or null. */
   moveFrom(id: string, day: string, to: Slot): Promise<string | null>;
   skipDay(id: string, day: string): Promise<boolean>;
+  /** A task under a project just made. */
+  taskIn(title: string, projectId: string, area: string | undefined, id?: string): Promise<string | null>;
   /** A repeat stops before this day; every one before it stays as it was. */
   endFrom(id: string, day: string): Promise<boolean>;
   track(c: Extract<AppChange, { kind: "track" }>): Promise<string | null>;
@@ -147,6 +149,19 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
         if (!await own.skipDay(ev.id, c.on)) return failed("Not Saved · Check the Event");
         return done(own, {
           receipt: lineCase(`${verb} ${now.title}, ${dayOf({ date: c.on, start: now.start })}`) + "\nJust This One · The Rest Stay as They Were", toast: lineCase(`${verb} ${now.title}`), refs: [ref("event", ev.id, now.title)],
+          steps: [{ act: "fields", of: "event", id: ev.id, name: now.title, data: { exdates: now.exdates ?? null }, ...(await v(own, "event", ev.id)) }],
+          back: lineCase(`Undone, ${now.title} Is Back`),
+        });
+      }
+      if (c.days) {
+        const ev = c.events[0]!, now = await own.read("event", ev.id) as EventData | null;
+        if (!now) return failed("That Event Is Gone · Nothing Was Changed");
+        if (!sameEvent(eventFacts(now), ev.was)) return failed("That Event Changed Since the Card · Nothing Was Changed");
+        const off: string[] = [];
+        for (const day of c.days) if (await own.skipDay(ev.id, day).catch(() => false)) off.push(day); else break;
+        if (!off.length) return failed("Not Saved · Check the Event");
+        return done(own, {
+          receipt: lineCase(`${verb} ${now.title} on ${count(off.length, "Day")}`) + `\n${off.length === 1 ? weekdayShortDate(off[0]!) : `${weekdayShortDate(off[0]!)} Through ${weekdayShortDate(off.at(-1)!)}`} · The Rest Stay as They Were` + (off.length < c.days.length ? `\n${count(c.days.length - off.length, "Day")} Not Reached` : ""), toast: lineCase(`${verb} ${now.title}`), refs: [ref("event", ev.id, now.title)],
           steps: [{ act: "fields", of: "event", id: ev.id, name: now.title, data: { exdates: now.exdates ?? null }, ...(await v(own, "event", ev.id)) }],
           back: lineCase(`Undone, ${now.title} Is Back`),
         });
@@ -283,6 +298,15 @@ async function other(c: OtherChange, own: OwnWrites): Promise<Executed> {
     if (put.ok && put.kept?.kind === "steps") return done(own, { ...says, refs: [ref("category", r.id, name), ref(c.file.of, c.file.id, c.file.title)], steps: [...put.kept.steps, { act: "drop", of: c.of, id: r.id, name, ...(await v(own, c.of, r.id)) }] });
     const { file, ...bare } = c;
     return done(own, { ...otherSays(bare), receipt: `${otherSays(bare).receipt}\n${file.title} Is Where It Was`, refs: [ref("category", r.id, name)], steps: [{ act: "drop", of: c.of, id: r.id, name, ...(await v(own, c.of, r.id)) }] });
+  }
+  if (c.kind === "create_record" && c.tasks) {
+    const put: { id: string; title: string }[] = [];
+    for (const [i, title] of c.tasks.entries()) { const id = await own.taskIn(title, r.id, c.area, c.taskIds?.[i]).catch(() => null); if (id) put.push({ id, title }); }
+    const lost = c.tasks.length - put.length;
+    return done(own, { ...says, receipt: [says.receipt.split("\n")[0]!, ...put.map((t) => t.title), says.receipt.split("\n").slice(1).join("\n"), lost ? `${count(lost, "Task")} Not Saved` : ""].filter(Boolean).join("\n"),
+      refs: [ref(c.of, r.id, name), ...put.map((t) => ref("task", t.id, t.title))],
+      // Its tasks first. With the project gone they are nobody's, and would look as if he had changed them.
+      steps: [...await Promise.all(put.map(async (t): Promise<UndoStep> => ({ act: "drop", of: "task", id: t.id, name: t.title, ...(await v(own, "task", t.id)) }))), { act: "drop", of: c.of, id: r.id, name, ...(await v(own, c.of, r.id)) }] });
   }
   const step: UndoStep = c.kind === "create_record" ? { act: "drop", of: c.of, id: r.id, name, ...(await v(own, c.of, r.id)) } : { act: "other", change: c, id: r.id, name, was: r.was ?? null };
   return done(own, { ...says, refs: kind ? [ref(kind, r.id, name)] : [], steps: [step] });

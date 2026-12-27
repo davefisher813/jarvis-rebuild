@@ -136,7 +136,7 @@ export function owesAnswer(ask: OwesAsk, r: Records, today: string): { text: str
 /** What a line seems to promise, read from its words alone. It is put to him on a card; nothing is tracked until he taps. */
 export interface Suggested { side: "owed" | "owe"; who: string; what: string; rest: string }
 
-const NAME = "([A-Z][\\p{L}'’-]+(?: [A-Z][\\p{L}'’-]+)?)";
+const NAME = "([A-Z][\\p{L}'’-]+(?: [A-Z][\\p{L}'’-]+)?|(?:[Tt]he|[Mm]y|[Oo]ur) [\\p{L}'’-]+(?: [\\p{L}'’-]+)??)";
 const PRONOUN = /^(?:He|She|They|It|We|You|I|Who|That|This|There)$/;
 /** "Kim said she'd send the contract by Friday", "waiting on Kim for the contract", "I told Kim I'd send the roster Friday",
  *  "I owe Kim the roster by Friday", "I promised Kim I would call her Monday". The person is the name as written, never looked up here. */

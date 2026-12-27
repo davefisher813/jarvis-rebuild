@@ -330,7 +330,7 @@ export async function aboutDays(w: World): Promise<Read | null> {
     if (FIRST.test(q) && (s ? s.from === s.to : true)) return edges(w, s ?? today_, "first");
     if (LAST.test(q) && (s ? s.from === s.to : true)) return edges(w, s ?? today_, "last");
     if (s && (CALENDAR.test(q) || q.split(" ").length <= 4)) return list(w, s);
-    if (/\b(?:schedule|calendar|agenda)\b/.test(q) || /^(?:what|how) (?:is |does )?(?:my )?day\b|\bmy day\b/.test(q)) return list(w, today_);
+    if (/\b(?:schedule|calendar|agenda)\b/.test(q) || /^(?:what|how) (?:is |does )?(?:my )?day\b|\bmy day\b|^(?:what|anything|do i have anything) (?:do i have |have i got |is )?(?:going on|happening|planned|scheduled|coming up|on)$/.test(q)) return list(w, today_);
     return null;
   }
   if (/\b(?:should|why)\b/.test(q) || (!ONE.test(q) && !(s && q.split(" ").length <= 6))) return null;

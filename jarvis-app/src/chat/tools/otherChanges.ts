@@ -15,7 +15,8 @@ export type MadeOf = "project" | "goal" | "area";
 export type Every = "Weekly" | "Monthly" | "Yearly";
 export type OtherChange =
   | { kind: "create_record"; of: MadeOf; id?: string; title: string; /** The area it belongs to. */ area?: string; areaName?: string; due?: string; /** A goal in dollars. */ target?: number;
-      /** The thing that goes in the area being made: "move buy milk to the Home area", when he has no Home yet. */ file?: { of: "task" | "note" | "event" | "project" | "goal"; id: string; title: string } }
+      /** The thing that goes in the area being made: "move buy milk to the Home area", when he has no Home yet. */ file?: { of: "task" | "note" | "event" | "project" | "goal"; id: string; title: string };
+      /** What has to be done for it, said in the same breath. */ tasks?: string[]; taskIds?: string[] }
   /** He says he paid it. `txId`: the payment this puts in his tracker, dated the day he paid. */
   | { kind: "pay_bill"; id: string; vendor: string; amountCents: number; on: string; txId?: string }
   /** One category's limit for one month. Null takes the limit off. */
@@ -24,7 +25,7 @@ export type OtherChange =
   | { kind: "set_balance"; where: "typed" | "tracker" | "new"; id: string; name: string; cents: number; on: string }
   | { kind: "add_sub"; id?: string; name: string; cents: number; every: Every }
   /** Weight, sleep, and the rest of what he can log (gym/metrics.ts, METRIC_PRESETS). */
-  | { kind: "log_metric"; key: string; name: string; value: number; unit: string; on: string }
+  | { kind: "log_metric"; /** "custom": his own, by its name. */ key: string; name: string; value: number; unit: string; on: string; /** On top of what that day has already ("I drank 20 oz", twice). */ add?: true }
   | { kind: "protect"; id?: string; label: string; startMin: number; endMin: number; days: number[] };
 
 export const OTHER_KINDS: readonly string[] = ["create_record", "pay_bill", "set_budget", "set_balance", "add_sub", "log_metric", "protect"] satisfies OtherChange["kind"][];
@@ -46,7 +47,7 @@ const PER: Record<Every, string> = { Weekly: "Every Week", Monthly: "Every Month
 
 export function otherFace(c: OtherChange): { title: string; rows: CardRow[]; yes: string } {
   switch (c.kind) {
-    case "create_record": return { title: lineCase(`Start a New ${MADE_WORD[c.of]}?`), rows: [only(plain(c.title)), ...(c.areaName ? [only(c.areaName)] : []), ...(c.file ? [only(`${c.file.title} Goes in It`)] : []), ...(c.due ? [[{ text: "Due" }, { text: weekdayShortDate(c.due), edit: { key: "due", kind: "day" as const, value: c.due, label: "Change the Day" } }]] : []), ...(c.target ? [only(money(c.target * 100))] : [])], yes: `Add ${MADE_WORD[c.of]}` };
+    case "create_record": return { title: lineCase(`Start a New ${MADE_WORD[c.of]}?`), rows: [only(plain(c.title)), ...(c.areaName ? [only(c.areaName)] : []), ...(c.file ? [only(`${c.file.title} Goes in It`)] : []), ...(c.tasks ?? []).map(only), ...(c.due ? [[{ text: "Due" }, { text: weekdayShortDate(c.due), edit: { key: "due", kind: "day" as const, value: c.due, label: "Change the Day" } }]] : []), ...(c.target ? [only(money(c.target * 100))] : [])], yes: `Add ${MADE_WORD[c.of]}` };
     case "pay_bill": return { title: lineCase(`Mark ${c.vendor} Paid?`), rows: [only(money(c.amountCents)), [{ text: "Paid" }, { text: weekdayShortDate(c.on) }]], yes: "Mark Paid" };
     case "set_budget": return { title: lineCase(`Set the ${c.name} Budget?`), rows: [only(c.cents === null ? "No Limit" : money(c.cents)), only(monthWords(c.month))], yes: "Set It" };
     case "set_balance": return { title: lineCase(c.where === "new" ? "Add This Account?" : `Update ${c.name}?`), rows: [...(c.where === "new" ? [only(c.name)] : []), only(money(c.cents))], yes: c.where === "new" ? "Add Account" : "Update" };
@@ -65,7 +66,7 @@ export function otherSlot(c: OtherChange): string {
     case "set_budget": return `budget:${c.month}:${c.name.toLowerCase()}`;
     case "set_balance": return `balance:${c.id}`;
     case "add_sub": return `sub:${c.name.toLowerCase()}`;
-    case "log_metric": return `metric:${c.key}:${c.on}`;
+    case "log_metric": return `metric:${c.key === "custom" ? c.name.toLowerCase() : c.key}:${c.on}`;
     case "protect": return `protect:${c.label.toLowerCase()}:${c.startMin}`;
   }
 }

@@ -1,0 +1,134 @@
+// WHAT HE SAYS WITHOUT ASKING (Dave, 26 December 2026: "A statement is the instruction."). Some of what a person tells an assistant is not an order:
+// "Marco can't make dinner tomorrow", "we need milk", "the kids are off school January 18", "practice is cancelled for the rest of the month". Each is
+// about something the app keeps, and each is read for what it changes. What only reports how something went ("practice went well", "we won 6 to 2")
+// changes nothing, and is never filed as a task or an event because it had a day in it.
+//
+// Null: it is about none of these. It writes nothing.
+import type { LineContext, Read } from "./oneThing";
+import type { Desk } from "./desk";
+import { keepAct } from "./ask";
+import { cancelOf } from "./build";
+import type { ProposalContent } from "./tools/proposals";
+import { classifyLine, type ParsedEntity } from "../paste/deterministic";
+import { normalizeSpoken } from "../paste/spoken";
+import { readWhen } from "../paste/when";
+import { namePatterns } from "../people/mentions";
+import { addDays, nextOccurrence } from "../schedule/calendar";
+import type { EventItem } from "../schedule/types";
+import { lineCase, titleCase } from "../shared/casing";
+import { weekdayShortDate } from "../shared/dateFormat";
+import { eachDayOf, readSpan } from "./askSpan";
+import { eventsNamed, slotWords } from "./eventChange";
+import { namedBy } from "./matching";
+import { eventFacts } from "./tools/changes";
+
+const NOTHING = "Nothing Was Changed";
+const repeats = (e: EventItem) => !!e.data.recurrence && e.data.recurrence !== "none";
+const lower = (s: string) => normalizeSpoken(s).toLowerCase().trim();
+
+// ---- SOMEBODY CANNOT COME ----
+
+const NOT = "(?:can(?:['\u2019]?t|\\s?not)|won['\u2019]?t(?:\\s+be\\s+able\\s+to)?|(?:is|are|am)(?:n['\u2019]?t|\\s+not)\\s+(?:able\\s+to|going\\s+to(?:\\s+be\\s+able\\s+to)?|gonna)|(?:['\u2019]m|['\u2019]s|['\u2019]re)\\s+not\\s+(?:able\\s+to|going\\s+to(?:\\s+be\\s+able\\s+to)?|gonna)|might\\s+not(?:\\s+be\\s+able\\s+to)?)";
+const CANT = new RegExp(`^(.+?)\\s*${NOT}\\s+(?:make|come(?:\\s+to)?|do|be\\s+at|get\\s+to|attend|be\\s+there\\s+for|be\\s+there)\\b\\s*(?:it\\b\\s*)?(?:(?:to|for)\\s+)?(.*)$`, "i");
+const NOT_COMING = /^(.+?)\s*(?:(?:is|are|am)(?:n['\u2019]?t|\s+not)|['\u2019](?:m|s|re)\s+not)\s+coming(?:\s+(?:to|for))?\s*(.*)$/i;
+/** "Marco can't make dinner tomorrow": the dinner is what it is about, and whether it is off or moved is his to say. */
+export async function cantCome(t: string, desk: Desk): Promise<Read | null> {
+  const m = CANT.exec(t) ?? NOT_COMING.exec(t);
+  if (!m || m[1]!.split(/\s+/).length > 4) return null;
+  const who = m[1]!.trim(), rest = m[2]!.trim().replace(/^(?:the|our|my)\s+/i, ""), events = await desk.events(), w = readWhen(lower(rest), desk.today), bare = rest.toLowerCase().replace(w.day?.text ?? /$^/, " ").replace(/\b(?:it|anymore|any more|after all|either|at all|on|the)\b/g, " ").trim();
+  const names = /^(?:i|we|you)$/i.test(who) ? [] : namePatterns(who, []), his = (e: EventItem) => names.length > 0 && names.some((re) => re.test(e.data.title));
+  const one = bare.length > 1 ? eventsNamed(rest, events, desk.today) : [];
+  let hit = one.find((n) => his(n.ev)) ?? one[0];
+  // "Marco can't make it tomorrow": what the two of them have then.
+  if (!hit && bare.length <= 1 && names.length) {
+    const days = w.day && !w.day.past ? [w.day.iso] : eachDayOf({ from: desk.today, to: addDays(desk.today, 14) });
+    for (const on of days) { const e = (await desk.eventsOn(on)).find((x) => his(events.find((y) => y.id === x.id) ?? x) && (on > desk.today || x.data.start > desk.now)); if (e) { hit = { ev: events.find((y) => y.id === e.id)!, on, named: true }; break; } }
+  }
+  if (!hit) return null;
+  const { ev, on } = hit, at = slotWords({ date: on, start: ev.data.start });
+  return {
+    kind: "choose", title: lineCase(`${ev.data.title} Is ${at}`), lines: [NOTHING],
+    options: [{ key: "off", label: "Cancel It", act: keepAct(cancelOf(ev, "cancel", repeats(ev) ? on : undefined)) }, { key: "move", label: "Move It", say: `move ${ev.data.title}` }],
+  };
+}
+
+// ---- SOMETHING RAN OUT ----
+
+const OUT_OF = "(?:i|we)(?:['\u2019](?:m|re)|\\s+(?:am|are))(?:\\s+(?:all|almost|about|nearly|completely|totally))*\\s+(?:out\\s+of|running\\s+(?:low|out)\\s+(?:on|of)|low\\s+on)|(?:i|we)(?:['\u2019]ve|\\s+have)?\\s+r[au]n\\s+out\\s+of|running\\s+(?:low|out)\\s+(?:on|of)|out\\s+of";
+const NEED = new RegExp(`^(?:(?:i|we)(?:\\s+(?:really|still|also|do|just|definitely))*\\s+need|${OUT_OF})\\s+(.+)$`, "i");
+/** What is needed and cannot be bought, or is somebody. "I need to call Kim" is read as the call it is. */
+const NOT_A_BUY = /^(?:to\b|you\b|your\b|help\b|him\b|her\b|them\b|it\b|that\b|this\b|these\b|those\b|everyone\b|somebody\b|someone\b|advice\b|(?:an?\s+)?(?:answer|idea|break|nap|vacation|hug|favor|minute|moment|second|reminder|plan|summary|list|haircut|ride|job|lawyer|doctor|sub|coach)\b|(?:more\s+)?(?:time|space|room|money|cash|energy|sleep|luck|patience|ideas?|breath|options|motivation|rest|help|practice|steam|juice|gas in)\b|my\b|the\b)/i;
+export async function ranOut(t: string, text: string, desk: Desk, c: LineContext): Promise<Read | null> {
+  const m = NEED.exec(t);
+  if (!m || NOT_A_BUY.test(m[1]!.trim())) return null;
+  const rest = m[1]!.trim().replace(/^(?:some|any|a\s+few|a\s+couple(?:\s+of)?)\s+/i, "");
+  // On the shopping list, when he keeps one.
+  const list = (await desk.notes()).find((n) => !n.data.deletedAt && /\b(?:shopping|grocer(?:y|ies))\b/i.test(n.data.title));
+  const items = rest.replace(/[.!]+$/, "").split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map((x) => x.replace(/^(?:some|an?|the)\s+/i, "").trim()).filter(Boolean);
+  if (list && !readWhen(lower(rest), desk.today).day && items.length <= 8 && items.every((x) => x.split(/\s+/).length <= 4)) return { kind: "do", jobs: [{ content: { kind: "add_to_note", id: list.id, title: list.data.title, lines: items.map(titleCase) }, own: true }] };
+  const e = classifyLine(`get ${rest}`, desk.today, c.ctx);
+  if (e.kind !== "task") return null;
+  const got = await c.planned({ ...e, confident: true, raw: text });
+  return got ? { kind: "do", jobs: [{ content: { kind: "save", plan: [got.plan], ...(got.names ? { names: got.names } : {}) }, own: true }] } : null;
+}
+
+// ---- A DAY OFF ----
+
+const OFF = /\b(?:is|are|will be)\s+(?:off|out|away|closed|gone|visiting|in\s+town|out\s+of\s+town|here|home|on\s+vacation|on\s+leave|travell?ing|back)\b/i;
+const NO = /^no\s+(?:school|work|class|classes|camp|daycare|office)\b/i;
+/** "The kids are off school January 18", "no school Monday": true of the whole day, so it is on the calendar all day. */
+export function dayOff(e: ParsedEntity): ParsedEntity | null {
+  if (!e.date || e.start || e.reminder || (!OFF.test(e.title) && !NO.test(e.title))) return null;
+  const title = titleCase(e.title.replace(/^(?:the|my|our)\s+/i, "").replace(/\s+(?:is|are|will\s+be)\s+/i, " ").replace(/[\s,]+(?:on|from|for|the)$/i, "").trim());
+  return title.split(/\s+/).length > 8 ? null : { ...e, kind: "event", title, start: "00:00", allDay: true, confident: true };
+}
+
+// ---- NEWS ----
+
+/** The name of a thing never reads as a sentence about it. "I Moved the Session with Kim" and "Practice Went Well" were put on the calendar. */
+const HALF_READ = /\b(?:is|was|are|came to|costs?)\s+\$?\d|^(?:add|take|make|put|save|log|track|set|create|new|start|open|show|enter)\s+(?:me\s+)?(?:an?|the|my|some|another)?\s*(?:new\s+)?(?:bill|note|event|reminder|task|list|expense|subscription|goal|project|budget|alarm|timer|contact|decision|area)s?\b|:\s*\S/i;
+const TELLS = /^(?:i|we|you|he|she|they|it|that|this|there)(?:['\u2019](?:m|s|re|ve|ll|d))?\s|\b(?:can(?:['\u2019]?t|not)|won['\u2019]?t|didn['\u2019]?t|doesn['\u2019]?t|don['\u2019]?t|isn['\u2019]?t|aren['\u2019]?t|wasn['\u2019]?t|weren['\u2019]?t|was|were|went|has been|have been|had|said|says|told|thinks|wants|moved|delayed|postponed|cancell?ed|happened|sucks|sucked|rocks|came|left|arrived|showed up|called back|broke|died|quit|texted|emailed|answered|paid me|won|lost|tied|beat|ended|started|finished)\b/i;
+/** "Practice went well" opens on a word that is also something to do. What is said of it right after says which. */
+const SAID_OF = /^\S+(?:\s+(?:today|yesterday|tonight|just))?\s+(?:was|were|went|is|are|has|had|got|came|ended|started|finished|moved|happened|sucked|rocked|ran)\b/i;
+const DOES = /^(?:call|email|text|send|pay|buy|book|get|make|ask|tell|find|check|see|figure|look|write|read|fix|finish|clean|pick|drop|bring|take|cook|order|schedule|plan|remind|remember|don['\u2019]?t|do|go|meet|talk|follow|confirm|return|renew|sign|print|pack|learn|watch|prep|prepare|update|review|submit|register|start|stop|try|use|keep|let|have|help|give|show|put|set|turn|move|work|train|study|practice|visit|wash|walk|feed|water)\b/i;
+/** The name still holds an order to the app, an amount or a colon: it was not read through, and is never saved half read ("Add a Bill: Internet 80"). */
+export const halfRead = (title: string): boolean => HALF_READ.test(title);
+export const isTold = (title: string): boolean => TELLS.test(title) && (!DOES.test(title) || SAID_OF.test(title));
+
+// ---- CALLED OFF FOR A STRETCH ----
+
+const STRETCH = /^(.+?)\s+(?:(?:for|all|during|the)\s+)*((?:the\s+)?rest\s+of\s+(?:the|this)\s+(?:week|month|year)|(?:this|next)\s+(?:week|month)|(?:until|till|through|thru)\s+.+|week|month)$/i;
+export interface OffSpan { name: string; from: string; to: string; label: string }
+/** "Practice for the rest of the month", "practice until January 10": what is off, and from when to when. */
+export function offSpan(query: string, today: string): OffSpan | null {
+  const m = STRETCH.exec(query.trim());
+  if (!m) return null;
+  const words = m[2]!.toLowerCase(), till = /^(until|till|through|thru)\s+(.+)$/.exec(words);
+  if (till) {
+    const d = readWhen(till[2]!, today).day;
+    if (!d || d.past) return null;
+    const to = /^unt|^till/.test(till[1]!) ? addDays(d.iso, -1) : d.iso;
+    return to < today ? null : { name: m[1]!, from: today, to, label: `${/^unt|^till/.test(till[1]!) ? "Before" : "Through"} ${weekdayShortDate(d.iso)}` };
+  }
+  const s = readSpan(/^(?:week|month)$/.test(words) ? `this ${words}` : words, today);
+  return s ? { name: m[1]!, from: s.from < today ? today : s.from, to: s.to, label: s.label } : null;
+}
+/** Every one of them in that stretch, on one card. A repeating event keeps the days outside it. */
+export async function cancelSpan(s: OffSpan, desk: Desk): Promise<Read> {
+  const events = await desk.events(), days = new Map<string, string[]>();
+  for (const on of eachDayOf({ from: s.from, to: s.to }).slice(0, 370)) for (const e of await desk.eventsOn(on)) {
+    if (!namedBy(s.name, e.data.title)?.sure || (on === desk.today && e.data.start !== "00:00" && e.data.start <= desk.now)) continue;
+    days.set(e.id, [...(days.get(e.id) ?? []), on]);
+  }
+  let rows = [...days].map(([id, on]) => ({ ev: events.find((e) => e.id === id), on })).filter((r): r is { ev: EventItem; on: string[] } => !!r.ev);
+  // The one called just that is the one he means, and "practice" with no such one is every kind of practice he has.
+  const exact = rows.filter((r) => namedBy(s.name, r.ev.data.title)?.exact);
+  if (exact.length) rows = exact;
+  if (!rows.length) {
+    const next = eventsNamed(s.name, events, desk.today)[0], on = next ? (repeats(next.ev) ? nextOccurrence(next.ev.data, desk.today) ?? next.on : next.on) : null;
+    return { kind: "answer", text: [lineCase(`No ${titleCase(s.name.replace(/^(?:my|the|our)\s+/i, ""))} ${s.label} · Nothing was cancelled`), on && next ? lineCase(`The Next One Is ${slotWords({ date: on, start: next.ev.data.start })}`) : ""].filter(Boolean).join("\n"), ...(next ? { refs: [{ kind: "event", id: next.ev.id, label: next.ev.data.title }] } : {}) };
+  }
+  const jobs = rows.filter((r) => repeats(r.ev)).map((r): ProposalContent => ({ kind: "cancel_events", verb: "cancel", events: [{ id: r.ev.id, was: eventFacts(r.ev.data) }], days: r.on })), singles = rows.filter((r) => !repeats(r.ev));
+  if (singles.length) jobs.push({ kind: "cancel_events", verb: "cancel", events: singles.map((r) => ({ id: r.ev.id, was: eventFacts(r.ev.data) })) });
+  return { kind: "do", jobs: jobs.map((content) => ({ content, own: true })) };
+}

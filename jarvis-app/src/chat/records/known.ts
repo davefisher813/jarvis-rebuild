@@ -28,7 +28,7 @@ export const toldAbout = (p: Person, facts: readonly Kept[]): Kept[] => { const 
 
 const ALL = /^(?:what (?:do|did|have|can|should) (?:you|we|i) (?:know|remember|remembered|got|have|tell|told|taught|save|saved)(?: (?:you|me|us))?(?: (?:to )?(?:know|remember|keep))?(?: (?:about|on|of) (?:me|myself|my life))?|who am i|(?:show me |list )?(?:everything|all|what) (?:that )?(?:you (?:know|remember)|i (?:have )?told you)(?: about me)?|what is in your (?:memory|brain|head)|what are (?:my|your) (?:facts|memories))$/;
 const RULES = /^(?:what (?:are|is) |list |show me |tell me )?(?:all )?(?:my|our|the) (?:standing |house )?rules?$/;
-const ELSE = /^(?:why|how (?:do|can|should|would|to|come)|should|could|would|explain|is it (?:ok|okay|bad|good))\b/;
+const ELSE = /^(?:why|how (?:do(?! i (?:like|take|want))|can|should|would|to|come)|should|could|would|explain|is it (?:ok|okay|bad|good))\b/;
 /** A question about when is answered by a day or an hour, and by nothing else he told it about that thing. */
 const TIMED = /\d\s*(?:am|pm)\b|\b\d{1,2}:\d{2}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d|\b(?:sun|mon|tues|wednes|thurs|fri|satur)days?\b/i;
 /** Said of a thing itself. The rest are said of somebody, and a question that only has their name in it is not about that. */
@@ -53,8 +53,10 @@ export async function known(w: World): Promise<Read | null> {
   if (!words.length || (!asks && words.length > 5) || (!asks && !/\?\s*$/.test(w.ask.raw)) || readRule(w.ask.raw)) return null;
   const hits = (await desk.facts()).filter((k) => {
     const f = readFact(k.text, today);
-    if (!f || f.rel === "self" || (/^(?:when|(?:what|which) (?:day|date|time))\b/.test(q) && !TIMED.test(f.value))) return false;
-    const about = meaning(f.about), has = [...meaning(k.text), ...about, ...(ALSO[f.rel] ?? "").split(" ").filter(Boolean)];
+    // About him: "what am I allergic to" has nobody else in it, so "I" is who it is about.
+    const mine = !!f && /^(?:me|i)$/i.test(f.about) && /\b(?:i|my|me|mine|myself)\b/.test(q);
+    if (!f || (f.rel === "self" && !mine) || (/^(?:when|(?:what|which) (?:day|date|time))\b/.test(q) && !TIMED.test(f.value))) return false;
+    const about = mine ? [] : meaning(f.about), has = [...meaning(k.text), ...about, ...(ALSO[f.rel] ?? "").split(" ").filter(Boolean)];
     // Every word he asks with is in it, and he asks for all of what it is about: "the code" is not yet "the gate code".
     return words.every((x) => has.some((h) => near(h, x))) && about.every((x) => words.some((y) => near(x, y)) || (f.about === "car" && words.some((y) => /^park/.test(y)))) && (OF_IT.has(f.rel) || words.length > about.length);
   });

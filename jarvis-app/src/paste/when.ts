@@ -517,9 +517,10 @@ export function readWhen(lower: string, today: string): WhenRead {
   // The days a repeat runs on, and the day it ends, are not the day it starts. Blanked, so every other position stands.
   const without = (s: string, text?: string) => (text ? s.replace(text, " ".repeat(text.length)) : s);
   const open = without(without(lower, until?.text), repeat?.days || repeat?.odd ? repeat.text : undefined);
-  const strict = matchTime(open);
+  // "January 3 to 6" is four days. It was read as 3:00 to 6:00.
+  const timed = daysIn(open, today, true).filter((d) => d.through && !/^\s*(?:am|pm|a\.m|p\.m|o'?clock|:)/.test(open.slice(d.end))).reduce((s, d) => s.slice(0, d.at) + " ".repeat(d.end - d.at) + s.slice(d.end), open), strict = matchTime(timed);
   let days = daysIn(open, today, !!strict);
-  const time = strict ?? (days.length || repeat || EVENT_WORD.test(lower) ? matchTime(open, true, days) : null);
+  const time = strict ?? (days.length || repeat || EVENT_WORD.test(lower) ? matchTime(timed, true, days) : null);
   if (!strict && time && !days.length) days = daysIn(open, today, true);
   return { time, day: days.find((d) => !d.past) ?? days[0] ?? null, repeat, until };
 }

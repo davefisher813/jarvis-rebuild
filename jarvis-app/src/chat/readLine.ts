@@ -271,7 +271,9 @@ export async function nextAskAnswer(ask: { day: string; first: boolean }, on: (d
 }
 
 /** "Undo that", "undo", "put it back": the last change, taken back. */
-export const readUndo = (raw: string): boolean => /^(?:undo(?: that| it| the last (?:one|change|thing))?|put (?:it|that) back|take that back)$/i.test(tidy(raw));
+export const readUndo = (raw: string): boolean => /^(?:(?:no|wait|oops|actually|never\s?mind),?\s+)*(?:undo(?: (?:that|it|this|those|these|them|both|everything|all|all of (?:that|it|those|them)|what you (?:just )?did|the last (?:one|change|thing|two|few)))?|put (?:it|that|them|those) back(?: (?:how|the way) (?:it was|they were))?|take (?:that|it) back|change (?:it|that) back|scratch that|reverse (?:that|it)|revert(?: (?:that|it))?|(?:i )?did(?:n['\u2019]?t| not) mean (?:to do )?that)$/i.test(tidy(raw));
+/** "Cancel that", said right under what was just done, is about that. Anywhere else it is about whatever was being talked about. */
+export const readTakeBack = (raw: string): boolean => /^(?:(?:no|wait|oops|actually),?\s+)*(?:cancel (?:that|it)|never\s?mind (?:that|it)|forget (?:that|it)(?: one)?|remove (?:that|it)|delete (?:that|it)|erase (?:that|it))$/i.test(tidy(raw));
 
 /** Does this line belong in the conversation and never in a filing lane, whichever box it was typed in? */
 export const neverFiled = (raw: string, names: readonly string[] = []): boolean =>

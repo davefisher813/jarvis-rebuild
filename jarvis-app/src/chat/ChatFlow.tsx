@@ -1,7 +1,7 @@
 import { holdReload } from "../shared/reloadWhenSafe";
 import { isProviderError } from "../ai/providerFailure";
 import { KindGlyph, kindOf } from "../shared/anatomy";
-import { fitForAI, FIT_PLAIN, FIT_STEPS, FIT_TOOLS, readNeverMind, readUndo } from "./readLine";
+import { fitForAI, FIT_PLAIN, FIT_STEPS, FIT_TOOLS, readNeverMind, readTakeBack, readUndo } from "./readLine";
 import { wholeLine, jobsIn, type Part } from "./wholeLine";
 import type { LineContext, Refs } from "./oneThing";
 import { makeDesk, type Desk } from "./desk";
@@ -160,6 +160,8 @@ const TURN_MS = 15_000, ASK_MS = 60_000, ASK_TOOLS_MS = 150_000;
 const PLAIN_ROOM = 6_000;
 /** "Undo that", in words, is about something just done. A change from this morning is undone on its own line, where it says what it is. */
 const UNDO_WORDS_MS = 30 * 60_000;
+/** "Cancel that" is about what was just done only while it is what he is looking at. */
+const JUST_NOW_MS = 2 * 60_000;
 /** Marks an answer read from his training log, so it can be left out of what the model is sent while his Health area is private. */
 const TRAINING = "training";
 const ROOM = [{ kind: "room", id: "room", label: "Open The Room" }];
@@ -917,11 +919,19 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const open = upThen.current ? history.find((m) => m.id === upThen.current) : undefined, asked = askOf(open);
     if (open && isOpen(asked) && readNeverMind(text)) { await asks.no(open.id, asked); spoke.current = true; return true; }
     if (/^[\s?!.]+$/.test(text)) { await records("What do you want to ask?"); return true; }
-    if (!readUndo(text)) return false;
+    // The last thing said here is the receipt of something just done, and he takes it straight back.
+    const under = askOf([...history].reverse().find((m) => m.data.role === "jarvis")), justDone = !!under && Date.now() - under.at < JUST_NOW_MS && canUndo(under, Date.now());
+    if (!readUndo(text) && !(justDone && readTakeBack(text))) return false;
     // The newest thing done, here or on another page. One from hours ago is not undone on three words.
     const line = [...history].reverse().find((m) => canUndo(askOf(m), Date.now()) && Date.now() - askOf(m)!.at < UNDO_WORDS_MS), took = takeLastUndo(line ? askOf(line)!.at : 0);
     if (took) { await records(`Undoing: ${took}`); return true; }
-    if (line) { spoke.current = true; await asks.undo(line.id); return true; }
+    if (line) {
+      spoke.current = true;
+      // Several things done from one line of his are one thing to take back, as its Undo All is. "Undo the last one" is about the last one.
+      const plan = askOf(line)!.plan?.id, all = plan && !/\blast\b/i.test(text) ? jobsOf(history, plan).filter((j) => canUndo(j.ask, Date.now())) : [];
+      for (const id of all.length > 1 ? all.map((j) => j.id).reverse() : [line.id]) await asks.undo(id);
+      return true;
+    }
     await records("Nothing recent to undo · Tell me what to change back");
     return true;
   };

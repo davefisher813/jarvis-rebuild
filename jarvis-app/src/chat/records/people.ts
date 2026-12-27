@@ -18,7 +18,7 @@ import { eachDayOf, readSpan } from "../askSpan";
 import { owesAnswer, readOwes, type OwesAsk, type Side } from "../commitments";
 import { namedBy } from "../matching";
 import { readRule, ruleAnswer } from "../rules";
-import { answered, several, subjectOf } from "./question";
+import { answered, readQuestion, several, subjectOf } from "./question";
 import { eventRef } from "./days";
 import { localDay, taskRef } from "./work";
 import { nameWords, peopleSaid } from "./who";
@@ -174,6 +174,21 @@ async function details(w: World, p: Person): Promise<Read | null> {
     }
   }
   return null;
+}
+
+const KIN = "mom|mother|mum|dad|father|wife|husband|son|daughter|brother|sister|grandma|grandmother|grandpa|grandfather|aunt|uncle|cousin|niece|nephew|girlfriend|boyfriend|fianc[eé]e?|best friend|boss|coach|dog|cat";
+/** Asked about somebody he has told it nothing of. The answer is that it is not saved, with how to save it, and never a search that comes back empty. */
+const NOT_TOLD = new RegExp(`^(?:when is|when was|what is|do (?:you|i|we) (?:know|have)|how old is|where does|who is) (?:when )?(my|our) (${KIN})(?: is)?(?:'?s)?(?: (birthday|bday|name|(?:phone |cell )?number|email|address|anniversary|age))?(?: (born|live))?$`);
+export async function notTold(w: World): Promise<Read | null> {
+  const { q } = w.ask, m = NOT_TOLD.exec(q);
+  if (!m) return null;
+  // He may have said it without its being kept. Then it is looked for in what he said, and this does not claim it is nowhere.
+  const kin = new RegExp(`\\b${m[2]!}\\b`, "i"), { desk } = w;
+  // On the calendar, on a list or in a note, that is where it is.
+  if ([...(await desk.events()).map((e) => e.data.title), ...(await desk.tasks()).map((t) => t.data.text), ...(await desk.notes()).map((n) => n.data.title)].some((x) => kin.test(x))) return null;
+  if ((await w.allSaid?.().catch(() => []))?.some((x) => x.data.role === "user" && kin.test(x.data.text) && !readQuestion(x.data.text).asks)) return null;
+  const what = m[3] ? titleCase(m[3].replace(/^bday$/, "birthday")) : m[4] === "born" || /^how old/.test(q) ? "Birthday" : m[4] === "live" ? "Address" : /^who/.test(q) ? "Name" : null;
+  return what ? answered([`No ${what} Saved for Your ${titleCase(m[2]!)}`, "Tell me and I’ll keep it"]) : null;
 }
 
 export async function aboutPeople(w: World): Promise<Read | null> {

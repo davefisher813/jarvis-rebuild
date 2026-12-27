@@ -83,7 +83,7 @@ function days(q: string, today: string, past: boolean): AskSpan | null {
   if (/\b(?:rest of|left (?:of|in)|remaining|else) (?:the |my |this )?(?:day|today|tonight)\b|\bleft (?:for )?(?:today|tonight)\b|\b(?:else|remaining)\b.*\b(?:today|tonight)\b/.test(q)) return { ...one(today), label: "The Rest of Today", rest: true };
   if (/\blast week(?!end)\b/.test(q)) return { from: addDays(mon, -7), to: addDays(mon, -1), label: "Last Week" };
   if (/\bnext week(?!end)\b(?!\s+(?:on\s+)?(?:sun|mon|tue|wed|thu|fri|sat))/.test(q)) return { from: addDays(mon, 7), to: addDays(mon, 13), label: "Next Week" };
-  if (/\b(?:this|the|my|rest of the) week(?!end)(?:'s)?\b|\bweek so far\b|\bweekly\b/.test(q)) return past || /\bso far\b/.test(q) ? { from: mon, to: today, label: "This Week" } : { from: today, to: addDays(mon, 6), label: today === mon ? "This Week" : "The Rest of This Week" };
+  if (/\b(?:this|the|my|rest of the) week(?!end)(?:'s)?\b|\bweek so far\b|\bweekly\b/.test(q)) return past || /\bso far\b/.test(q) ? { from: mon, to: today, label: "This Week" } : at(today).getDay() === 0 && !/\brest of\b/.test(q) ? { from: today, to: addDays(today, 7), label: "The Week Ahead" } : { from: today, to: addDays(mon, 6), label: today === mon ? "This Week" : "The Rest of This Week" };
   if (/\blast weekend\b/.test(q)) return { from: addDays(mon, -2), to: addDays(mon, -1), label: "Last Weekend" };
   if (/\bnext weekend\b/.test(q)) return { from: addDays(mon, 12), to: addDays(mon, 13), label: "Next Weekend" };
   if (/\bweekend\b/.test(q)) return at(today).getDay() === 0 ? one(today) : { from: addDays(mon, 5), to: addDays(mon, 6), label: "This Weekend" };

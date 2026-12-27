@@ -106,7 +106,7 @@ function stands(raw: string, today: string, before: string | undefined, seam = "
   const does = (TO_DO.test(lead) || CHANGES.test(lead)) && /^\S+(?:\s+(?:up|off|out|by|to))?\s+\S/.test(lead) && !/^\S+\s+(?:it|that|this|them)$/.test(lead);
   if (before !== undefined && does && ((!w.time && LEANS.test(lead)) || LEANS_ON.test(lead))) return false;
   if (w.time || does) return true;
-  if (/\$\s?\d|\b(?:paid|spent)\s+\d/.test(lower) || (before !== undefined && PAID.test(before) && AMOUNT_FIRST.test(lower))) return true;
+  if (/\$\s?\d|\b(?:paid|spent)\s+\d/.test(lower) || (before !== undefined && (PAID.test(before) || AMOUNT_FIRST.test(lowerOf(before))) && AMOUNT_FIRST.test(lower))) return true;
   if (NEXT_UP.test(seam) && EVENT_WORD.test(lower)) return true;
   // "I have practice", "a game tomorrow": a thing he goes to, said as one. No clock on it is the reader's question, not this one's.
   return EVENT_WORD.test(lower) && (/^(?:i|we)\b|^there\b/.test(lower) || (/^(?:an?|the|my|our)\s/.test(lower) && !!(w.day || w.repeat)));
@@ -123,6 +123,8 @@ function withQuestions(line: string, today: string): Said[] | null {
   return parts.length > 1 && parts.length <= 8 && parts.some((p) => asksIt(p.text)) ? parts.map((p) => ({ ...p, text: p.text.trim() })) : null;
 }
 
+/** "Email Kim about the camp" says who and what about, and no words to send: it is an errand, and what follows it is the next one. */
+const ABOUT_ONLY = /^(?:text|email|e-mail|message|msg|ping|write)\s+\S+(?:\s+[A-Z]\S*)?\s+(?:about|re|regarding)\b/i;
 /** "All due Friday", "everything by tomorrow", "for Monday": the day of a whole list, said once at its end. */
 const ALL_BY = /^(?:(?:they|these|those|it)(?:'re|'s| are| is| all)?\s+)?(?:(?:all|both|each|everything)(?:\s+of\s+(?:them|it|those|these|that))?\s+)?(?:(?:is|are)\s+)?(?:(?:needs?|has|have)\s+to\s+be\s+done\s+)?(?:due\s+)?(?:by|for|on|before)?\s*(?=\S)/i;
 /** What only makes sense hanging on the words before it, so it is never a line of his list. */
@@ -169,7 +171,7 @@ export function splitParts(line: string, today: string): Said[] | null {
     // "Practice went late, remind me to text coach": the news is said, and what follows is a thing by itself.
     if (open && NEWS.test(open.text) && !readWhen(lowerOf(open.text), today).time && stands(p.text, today, before?.text, p.seam)) { parts.push(open, p); open = null; continue; }
     // "Text Marco practice is at 5 and bring the jerseys" is one message; "what do I need to buy and pick up" is one question.
-    if (before && !open && !FRESH.test(p.seam) && ((MESSAGE.test(bare(before.text)) && !ORDER.test(bare(p.text)) && !asksIt(p.text)) || (asksIt(before.text) && !REMIND.test(bare(p.text)) && !asksIt(p.text)))) { before.text += p.seam + p.text; continue; }
+    if (before && !open && !FRESH.test(p.seam) && ((MESSAGE.test(bare(before.text)) && !ORDER.test(bare(p.text)) && !asksIt(p.text) && !(ABOUT_ONLY.test(bare(before.text)) && stands(p.text, today, before.text, p.seam))) || (asksIt(before.text) && !REMIND.test(bare(p.text)) && !asksIt(p.text)))) { before.text += p.seam + p.text; continue; }
     const joined: Said = open ? { text: open.text + p.seam + p.text, seam: open.seam } : p;
     const last = parts[parts.length - 1];
     if (stands(joined.text, today, last?.text, joined.seam)) { parts.push(joined); open = null; continue; }
