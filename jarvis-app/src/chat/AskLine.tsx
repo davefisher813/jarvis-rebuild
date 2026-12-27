@@ -29,6 +29,8 @@ export interface AskActs {
   show(m: ChatMessage, a: Ask): void;
   /** Every job of a plan that can still be taken back, last one first. */
   undoAll(ids: string[]): void;
+  /** What HAiGEN may do, where the setting that stands in the way is his to move. */
+  allow(): void;
 }
 const FLIP_FOR_MS = 24 * 3_600_000;
 /** A quiet way on under a finished line. */
@@ -97,6 +99,7 @@ export default function AskLine({ m, a, open, now, on, line }: {
   }
   const acts: LineAct[] = [
     ...(a.state === "done" && c?.kind === "draft_message" && c.medium ? [{ label: confirmLabel(c), onTap: () => on.show(m, a) }] : []),
+    ...(a.state === "failed" && a.never ? [{ label: "Open AI Permissions", onTap: () => on.allow() }] : []),
     ...(a.state === "failed" ? [{ label: a.look ? "Look Again" : "Try Again", onTap: () => on.retry(m, a) }] : []),
     ...(a.state === "done" && a.rest ? [{ label: "Try the Rest Again", onTap: () => on.retry(m, a) }] : []),
     ...(canUndo(a, now) ? [{ label: "Undo", onTap: () => on.undo(m) }] : []),
@@ -121,10 +124,13 @@ export function PlanLine({ m, plan, jobs, openId, now, on, line, find }: {
   const [shown, setShown] = useState<string | null>(null);
   const done = jobs.filter((j) => j.ask.state === "done"), not = jobs.filter((j) => j.ask.state === "failed" || j.ask.state === "blocked").length, back = jobs.filter((j) => j.ask.state === "undone").length;
   const undo = done.filter((j) => canUndo(j.ask, now)), one = (n: number, w: string) => (n > 0 ? `${n} ${w}` : null);
+  // A message is written, and nobody has it until he sends it: it is counted as that, and never as something done.
+  const isDraft = (a: Ask) => actOf(a.act)?.kind === "draft_message", drafts = done.filter((j) => isDraft(j.ask)).length, did = done.length - drafts, all = done.length === plan.n;
   return <div className="ask-plan" role="group" aria-label="Plan" data-mid={m.id}>
     <div className="ask-plan-title chat-text">{plan.title}</div>
     <div className="facts">
-      <span className={done.length === plan.n ? "fact good" : "fact"}>{done.length === plan.n ? `All ${plan.n} Done` : `${done.length} of ${plan.n} Done`}</span>
+      {(did > 0 || !all) && <span className={all ? "fact good" : "fact"}>{all ? (drafts ? `${did} Done` : `All ${plan.n} Done`) : `${did} of ${plan.n} Done`}</span>}
+      {drafts > 0 && <span className="fact">{drafts === 1 ? "Message Ready, Not Sent" : `${drafts} Messages Ready, Not Sent`}</span>}
       {not > 0 && <span className="fact warn">{one(not, "Not Done")}</span>}
       {back > 0 && <span className="fact">{one(back, "Undone")}</span>}
     </div>
@@ -136,7 +142,7 @@ export function PlanLine({ m, plan, jobs, openId, now, on, line, find }: {
       const [first, ...rest] = x.data.text.split("\n").filter(Boolean);
       return <div key={j.id} className="ask-job">
         <button type="button" className="hg-line ask-row" aria-expanded={shown === j.id} onClick={() => setShown(shown === j.id ? null : j.id)}>
-          <Check className="ic ask-job-done" /><span className="hg-line-words"><span>{first}</span>{rest.length > 0 && <span className="facts">{rest.map((t, i) => <span className="fact" key={i}>{t}</span>)}</span>}</span>
+          {isDraft(a) ? <KindGlyph kind="mail" /> : <Check className="ic ask-job-done" />}<span className="hg-line-words"><span>{first}</span>{rest.length > 0 && <span className="facts">{rest.map((t, i) => <span className="fact" key={i}>{t}</span>)}</span>}</span>
         </button>
         {shown === j.id && whole}
       </div>;

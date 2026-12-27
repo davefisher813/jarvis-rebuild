@@ -37,5 +37,8 @@ export function ruleFor(c: ProposalContent, power: Power, own: boolean): Ruled {
       default: return { rule: "free" };
     }
   })();
-  return own || said.rule === "never" || (c.kind === "draft_message" && !c.medium) ? said : { ...said, rule: "card" };
+  // "Adding an event you typed" set to Never says nothing about words he pasted: those are a card at every setting, and his tap is his own hand.
+  // A change to one already on his calendar is refused under Never whoever's words they are (POWER-MATRIX.md, table 2).
+  const refused = said.rule === "never" && (own || said.by !== "eventAdd");
+  return own || refused || (c.kind === "draft_message" && !c.medium) ? said : { ...said, rule: "card" };
 }

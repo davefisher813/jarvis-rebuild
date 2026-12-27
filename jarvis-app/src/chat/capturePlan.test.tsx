@@ -44,7 +44,8 @@ const paste = async (text: string) => {
   fireEvent.paste(await screen.findByPlaceholderText("Ask, Tell or Paste"), { clipboardData: { getData: () => text } });
   await say(text);
 };
-const undo = async () => { await toast.show.mock.calls.map((c) => c[0] as { actionLabel?: string; onAction?: () => unknown }).filter((x) => x.actionLabel === "Undo").at(-1)!.onAction!(); };
+// Undo is on the line that says what was done, and stays there (the December 22 agreement: "the receipt or the failure shown in that same card").
+const undo = async () => { fireEvent.click((await screen.findAllByRole("button", { name: "Undo" })).at(-1)!); };
 const card = () => screen.findByRole("group", { name: "Approval Required" });
 const emptyCtx = { categories: [], events: [], tasks: [], notes: [] } as unknown as AIContext;
 const free = (user: string) => { expect(storeFor(user).limits.grantInbox(true)).toBe(true); };
@@ -82,11 +83,11 @@ describe("the card", () => {
     await open("cp-area");
     const work = (await cats.create("Work", "blue"))!;
     for (const t of ["Call the Plumber Back", "Pay the Plumber"]) await tasks.createTask(t, { category: work });
-    await paste("Call the plumber back");
+    await paste("Call the plumber about the heater");
     expect(await card()).toHaveTextContent("Work");
     fireEvent.click(screen.getByRole("button", { name: "Not Now" }));
     await waitFor(() => expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull());
-    await say("Call the plumber back");
+    await say("Call the plumber about the sink");
     await screen.findByText(/^Saved: /);
     expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
     const all = await tasks.listTasks();
@@ -106,8 +107,7 @@ describe("free means it does not ask", () => {
     expect(await tasks.listTasks()).toHaveLength(1);
     // His own words do not draw on the grant (26 December 2026): that is for what an assistant proposes.
     expect(storeFor("cp-free").limits.remaining).toBe(5);
-    const t = toast.show.mock.calls.map((c) => c[0] as { actionLabel?: string; onAction?: () => Promise<void> }).find((x) => x.actionLabel === "Undo")!;
-    await t.onAction!();
+    await undo();
     await waitFor(async () => expect(await tasks.listTasks()).toHaveLength(0));
   });
 
@@ -148,8 +148,8 @@ describe("his own words save at once (Dave, 2026-12-22: \"Save Events Right Away
     expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
     expect((await sched.listEvents()).map((e) => [e.data.date, e.data.start])).toEqual([[day, "19:00"]]);
     await undo();
-    expect(await sched.listEvents()).toHaveLength(0);
     expect(await screen.findByText("Undone · Nothing Is Saved")).toBeInTheDocument();
+    expect(await sched.listEvents()).toHaveLength(0);
   });
   // His later word (26 December 2026; his five calls of 21 December: "his own words save tasks, notes, reminders and Waiting items at
   // once"). This held that a reminder and a note he typed still asked.
@@ -190,7 +190,8 @@ describe("the calendar card is locked to what it showed", () => {
       await card();
       await sched.moveDay(id, addDays(today, 2));
       fireEvent.click(screen.getByRole("button", { name: "Approve" }));
-      expect(await screen.findByText("That Event Changed Since the Card · Nothing Was Changed")).toBeInTheDocument();
+      // The line names what it was about, then says why nothing happened.
+      expect(await screen.findByText(/That Event Changed Since the Card · Nothing Was Changed$/)).toHaveTextContent("Dinner with Marco");
       const now = (await sched.event(id))!;
       expect([now.date, now.start]).toEqual([addDays(today, 2), "19:00"]);
     });

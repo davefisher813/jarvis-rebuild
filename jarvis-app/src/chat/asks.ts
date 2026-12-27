@@ -219,8 +219,9 @@ export class Asks {
 
   async no(id: string, shown: Ask): Promise<void> {
     if (!(await this.stands(id, shown))) return;
-    const c = actOf(shown.act);
-    const text = c && isAppChange(c) ? leftAlone(c) : c ? `Left it alone: ${subjectOf(c)}` : `${shown.title}\nLeft It`;
+    // A choice between two ways to do one thing says what was not done, the way a card for it does.
+    const c = actOf(shown.act ?? shown.options?.find((o) => o.act)?.act);
+    const text = c && isAppChange(c) ? leftAlone(c) : c ? `Left it alone: ${subjectOf(c)}` : `${shown.title}\nLeft It Alone`;
     await this.settle(id, { ...shown, state: "declined", at: this.d().now() }, text);
     if (shown.plan) await this.advance(shown.plan.id);
   }
@@ -360,7 +361,7 @@ export class Asks {
           continue;
         }
         const said = ruleFor(c, this.d().power(), !!j.ask.own);
-        if (said.rule === "never") { await this.settle(j.id, { ...j.ask, state: "failed", at: this.d().now(), error: POWER_NEVER[said.by!] }, POWER_NEVER[said.by!]); continue; }
+        if (said.rule === "never") { await this.settle(j.id, { ...bare(j.ask), state: "failed", at: this.d().now(), never: true, error: POWER_NEVER[said.by!] }, `${subjectOf(c)}\n${POWER_NEVER[said.by!]}`); continue; }
         if (said.rule === "free") { await this.free(j.id, j.ask, c); continue; }
         const given = j.ask.own ? await this.d().grant?.(c).catch(() => null) : null;
         if (given) { const end = await this.ended(bare(j.ask), c, given); await this.d().revise(j.id, end.text, { ...end.provenance, ...(given.ok ? { free: true as const } : {}) }); if (given.ok) await this.d().done?.(c, given, j.id, false); continue; }
@@ -467,7 +468,7 @@ const OVER = new Set<Ask["state"]>(["failed", "undone", "declined"]);
 const lost = (): Executed => ({ ok: false, message: "Couldn't Save · Check Your Connection" });
 /** The record without what belongs to a card that is up, or to a try that is over. */
 function bare(a: Ask): Ask {
-  const { yes: _y, clash: _c, error: _e, look: _l, options: _o, ...rest } = a;
+  const { yes: _y, clash: _c, error: _e, look: _l, never: _n, options: _o, ...rest } = a;
   return rest;
 }
 /** How many records of its own a change makes. */

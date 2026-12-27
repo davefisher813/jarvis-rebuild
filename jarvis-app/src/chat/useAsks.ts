@@ -28,6 +28,8 @@ export function useAsks(deps: AskDeps, msgs: readonly ChatMessage[], o: {
   tapped: (a: Ask) => void;
   /** Its finished line is tapped to open what it made again: the text, the draft. */
   show: (a: Ask) => void;
+  /** A setting of his stands in the way of it: open where that is set. */
+  allow: () => void;
   /** He is talking or typing in the box (box/capturing.ts). */
   busy: boolean;
 }): { asks: Asks; openId: string | null; held: ReadonlySet<string>; on: AskActs; now: number; said: () => void; /** The card that was open when he began the line he is on. */ up: () => string | null } {
@@ -86,6 +88,7 @@ export function useAsks(deps: AskDeps, msgs: readonly ChatMessage[], o: {
     retry: (m, a) => { if (asks.tap()) saysSo(asks.retry(m.id, a)); },
     undo: (m) => { saysSo(asks.undo(m.id)); },
     flip: (m, a) => { if (asks.tap()) saysSo(asks.flip(m.id, a)); },
+    allow: () => { latest.current.o.allow(); },
     undoAll: (ids) => { saysSo((async () => { for (const id of [...ids].reverse()) await asks.undo(id); })()); },
   }), [asks, answered, setTapped]);
   const said = useCallback(() => {

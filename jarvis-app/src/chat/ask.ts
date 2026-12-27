@@ -73,6 +73,8 @@ export interface Ask {
   /** Why it failed, or what it waits on. `look`: the record is not what the card showed, so it has to be drawn again first. */
   error?: string;
   look?: true;
+  /** One of his own settings stands in the way, so the line carries the way to that setting. */
+  never?: true;
   /** The way back (tools/jobUndo.ts, as text), and the line once it is undone. */
   undo?: string;
   back?: string;

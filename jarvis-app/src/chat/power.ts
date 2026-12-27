@@ -27,6 +27,9 @@ export const POWER_NEVER: Record<PowerAction, string> = {
   eventMove: "Moving Events From Chat Is Set to Never · Change It in AI Permissions",
 };
 
+/** A line that was turned down by one of them, so the screen can put the way to it beside the words. */
+export const saysNever = (text: string): boolean => Object.values(POWER_NEVER).includes(text);
+
 const ASK: Power = { eventAdd: "ask", eventMove: "ask" };
 const FREE: Power = { eventAdd: "free", eventMove: "free" };
 

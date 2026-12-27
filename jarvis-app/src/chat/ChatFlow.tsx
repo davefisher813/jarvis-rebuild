@@ -97,7 +97,7 @@ import { slotWords } from "./eventChange";
 import { contextFor, plannedFor, smartPasteSave, type PasteDeps, type PlannedSave } from "../paste/smartPaste";
 import { normalizeSpoken } from "../paste/spoken";
 import { onlyWhen } from "../paste/when";
-import { usePower } from "./power";
+import { saysNever, usePower } from "./power";
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
 import { showToast, takeLastUndo } from "../shared/toast";
 import { holdOwed, owe, owes, payOwed, releaseOwed, settleOwed } from "../box/owed";
@@ -552,6 +552,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     answerIn: (m, a) => { setAnswering({ id: m.id, title: a.title }); box.current?.focus(); },
     tapped: (a) => { const c = actOf(a.act); if (c?.kind === "draft_message" && c.medium === "text") openDraft(a); },
     show: (a) => openDraft(a),
+    allow: () => setPanel("tools"),
     busy: capturing,
   });
   // The ask he was answering has been settled, here or on his other device: the box is only the box again.
@@ -993,6 +994,12 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (l.held) { inPlace.current = null; await chat.revise(l.held.id, text, provenance); return "held"; }
     const unmarked = marked.current === l.from;
     marked.current = null;
+    // Said again while the first is still held: it is held once, and he is told so.
+    if (laterOpen(await chat.list().catch(() => [])).some((x) => x.later.why && x.later.day === later.day && x.later.text === later.text)) {
+      if (unmarked) endTurn(boxKey, l.from);
+      await records(`I have that one already\n${heldWords(why)}`);
+      return "held";
+    }
     await chat.append({ role: "jarvis", text, provenance }, draw({ role: "jarvis", text, provenance }), (ok) => {
       if (unmarked) endTurn(boxKey, l.from);
       if (ok) return;
@@ -1256,9 +1263,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         if (long) { await asks.choose(long.title, long.options, { seed: seed(), lines: long.lines }); return "went"; }
         const l = await readied(text, { ...line, history });
         if (o.doc) { ended = await theRest(l, [{ text, read: { kind: "unsure" } }], []); return ended; }
-        // Pasted words are somebody else's until he says otherwise: a question in them is answered, and nothing else in them is acted on here.
-        const answer = pasted && text.length <= 300 && looksLikeQuestion(text) ? await l.c.answer(text) : null;
-        const parts: Part[] = pasted || isLong(text) ? [{ text, read: answer ?? { kind: "unsure" } }] : await wholeLine(text, l.desk, l.c, l.asked);
+        // PASTED WORDS ARE SOMEBODY ELSE'S until he says otherwise. One short line of them is read like any other, so a question is answered and a
+        // move is a move, and every change in it is a card (`own`, in the asks). More than that is one approval for all of it, with nothing acted on.
+        const short = pasted && text.length <= 300 && !text.includes("\n") ? await wholeLine(text, l.desk, l.c, l.asked) : null;
+        const known = short?.length === 1 && ["do", "answer", "choose", "talk"].includes(short[0]!.read.kind) ? short : null;
+        const parts: Part[] = pasted || isLong(text) ? known ?? [{ text, read: { kind: "unsure" } }] : await wholeLine(text, l.desk, l.c, l.asked);
         if (turn.current !== mine) return "went";
         const left = await carry(l, parts);
         if (left.length) ended = await theRest(l, left, parts.filter((p) => !left.includes(p) && p.read.kind !== "talk").map((p) => p.text));
@@ -1683,6 +1692,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const l = later.get(m.id), h = m.data.provenance?.hand;
     // A question is nothing to file.
     if (l) return [...(l.why && !l.going ? [{ label: "Try Now", onTap: () => now.current.goNow(m.id) }] : []), ...(looksLikeQuestion(l.text) || l.doc ? [] : byHand(m))];
+    // Turned down by a setting of his own: the line that says so carries the way to it.
+    if (saysNever(m.data.text)) return [{ label: "Open AI Permissions", onTap: () => setPanel("tools") }];
     if (!h || h.state === "done" || h.state === "answered" || h.state === "back") return undefined;
     const act = (how: "task" | "back" | "all") => () => void now.current.handAct(m, how);
     // What he said to one of them himself is no task of his.

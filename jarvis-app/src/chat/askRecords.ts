@@ -14,7 +14,7 @@ import { aboutMail } from "./records/mail";
 import { aboutMoney } from "./records/money";
 import { aboutPeople } from "./records/people";
 import { aboutWork } from "./records/work";
-import { aboutRest, aboutTheLast, closest, lookedUp, outside } from "./records/found";
+import { aboutRest, aboutTheLast, closest, lookedUp, outside, searched } from "./records/found";
 
 const MONTH = /^(?:what|which) month (?:is it|are we in)(?: now| right now)?$/, YEAR = /^(?:what|which) year (?:is it|are we in)(?: now| right now)?$/;
 const IS_IT = /^is (?:it|today) (?:a |already |still )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|the weekend|a weekend|weekend|a weekday|weekday)(?: today| already| yet)?$/;
@@ -45,6 +45,6 @@ export async function fromRecords(asked: string, desk: Desk, elsewhere: Elsewher
   const live = outside(w); if (live) return live;
   // His next thing is asked in so few words that a list or a person's name could claim it.
   if (readNextAsk(asked)) { const d = await aboutDays(w); if (d) return d; }
-  for (const topic of [aboutMail, aboutWork, aboutPeople, aboutMoney, aboutRest, aboutDays, lookedUp]) { const r = await topic(w); if (r) return r; }
+  for (const topic of [searched, aboutMail, aboutWork, aboutPeople, aboutMoney, aboutRest, aboutDays, lookedUp]) { const r = await topic(w); if (r) return r; }
   return null;
 }

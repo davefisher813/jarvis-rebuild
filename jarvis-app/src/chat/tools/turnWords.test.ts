@@ -82,10 +82,12 @@ describe("taking the claims out of what the model said", () => {
     expect(screenClaims("I put it on a card. Tap Move Task to confirm.", waiting, true)).toEqual({ text: "I put it on a card. Tap Move Task to confirm.", screened: false });
   });
 
-  it("when the person already tapped, the claim goes and no false line takes its place", () => {
-    const made: CardTally = { opened: 1, waiting: 0, made: 1 };
-    expect(screenClaims("I've moved the plumber task to Friday.", made, true)).toEqual({ text: "", screened: true });
-    expect(screenClaims("Here you go. I've moved it.", made, true)).toEqual({ text: "Here you go.", screened: true });
+  // His own words are done as he says them now (26 December 2026), so when every change of the turn is made, saying so is true and stands. While one
+  // is still waiting, or one failed, a sentence that claims it goes.
+  it("a claim is true once everything it asked for is made, and is taken out while any of it is not", () => {
+    expect(screenClaims("I've moved the plumber task to Friday.", { opened: 1, waiting: 0, made: 1 }, true)).toEqual({ text: "I've moved the plumber task to Friday.", screened: false });
+    expect(screenClaims("Here you go. I've moved it.", { opened: 2, waiting: 1, made: 1 }, true)).toEqual({ text: "Here you go.\nWaiting for your OK on the card below", screened: true });
+    expect(screenClaims("Here you go. I've moved it.", { opened: 2, waiting: 0, made: 1, failed: 1 } as CardTally, true).text).toBe("Here you go.");
   });
 });
 

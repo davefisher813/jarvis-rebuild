@@ -80,8 +80,8 @@ describe("shapeReply: what leaves the proxy", () => {
     expect(r.toolCalls).toEqual([{ id: "toolu_dddddddd", name: "search_items", input: { query: "ok" } }]);
   });
 
-  it("returns at most four calls, so the conversation the app carries stays whole", () => {
-    const many = Array.from({ length: 9 }, (_, i) => ({ type: "tool_use", id: `toolu_${String(i).padStart(8, "0")}`, name: "search_items", input: { query: String(i) } }));
+  it("returns at most as many calls as a long list of his needs, so the conversation the app carries stays whole", () => {
+    const many = Array.from({ length: MAX_TOOL_USE_PER_REPLY + 5 }, (_, i) => ({ type: "tool_use", id: `toolu_${String(i).padStart(8, "0")}`, name: "search_items", input: { query: String(i) } }));
     expect(shapeReply(many, ALLOWED).toolCalls).toHaveLength(MAX_TOOL_USE_PER_REPLY);
   });
 

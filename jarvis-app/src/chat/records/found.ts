@@ -11,7 +11,7 @@ import { coverageOf } from "../../search/coverage";
 import { lineCase, titleCase } from "../../shared/casing";
 import { shortDate, weekdayShortDate } from "../../shared/dateFormat";
 import { fmtTime } from "../../schedule/calendar";
-import { readBigger, readNotes } from "../oneDoor";
+import { foundAnswer, readBigger, readFind, readNotes } from "../oneDoor";
 import { briefLife } from "../../today/stackLife";
 import { reachOf } from "../../bigger/reach";
 import { noteBlockText } from "../../search/search";
@@ -62,6 +62,21 @@ export async function closest(w: World, words: string, kinds?: readonly string[]
 
 // ---- LOOKING SOMETHING UP ----
 
+/** "Search lupa", "look up the invoice", "find my passport note": ONE SEARCH (10/10 item 17). Every list of his through one read and one ranker, his mail
+ *  asked where it lives, what he said in every conversation, the exact line that matched with its day, and what could not be covered said beside it. */
+export async function searched(w: World): Promise<Read | null> {
+  const words = /^\s*(?:search|look up|find my)\b/i.test(w.ask.raw) ? readFind(w.ask.raw) : null;
+  if (!words) return null;
+  const [{ src, unread }, lines, mail] = await Promise.all([w.everything(), hisLines(w), w.mail ? w.mail(words).catch(() => null) : null]);
+  const f = find(words, docsOf({ ...src, said: lines.filter(tells), ...(mail ? { mail: mail.rows } : {}) }), src.people);
+  // Two of his people fit the name: neither one's records are shown until he says which, by a tap.
+  if (f.ask) return whichOne(w, f.ask);
+  const a = foundAnswer(f, words, coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, w.desk.today));
+  return { kind: "answer", text: a.text, ...(a.refs.length ? { refs: a.refs } : {}) };
+}
+const whichOne = (w: World, ask: { said: string; people: { id: string; name: string }[] }): Read =>
+  ({ kind: "choose", title: "Which One?", options: ask.people.slice(0, 4).map((p) => ({ key: p.id, label: p.name, say: w.ask.raw.replace(new RegExp(`\\b${ask.said}\\b`, "i"), p.name) })) });
+
 const LOOK = /^(?:(?:what|where|who|which) (?:is|are|was|were|did|do|does|have|had)\b|what (?:emails?|notes?|messages?|files?) (?:do|did|have)\b|did i (?:ever )?(?:say|tell|write|save|mention|note|put|leave|give)|(?:do|did) (?:i|we) (?:have|keep|write|save)|have i (?:ever )?(?:said|told|written|saved|mentioned|noted)|is there (?:a|any)|any (?:notes?|info|details)|anything (?:about|on)|find|search|look up|pull up|show|what (?:size|kind|type|color|brand|model|number)|which)\b/;
 const MINE_ONLY = /^(?:where (?:did|do|have) (?:i|we) (?:put|leave|save|keep|write|store|hide)|did i |have i |(?:do|did) i have |what did i (?:say|tell|write|note|jot|ask|mention|call|name)|is there a(?:ny)? (?:note|record)|any (?:notes?|info)|anything (?:about|on)|find|search|look up|pull up|show)\b|\b(?:my|our) (?:notes?|records?|files?)\b/;
 const LOOK_WORDS = /\b(?:notes?|find|search|look up|pull up|show|saved?|save|keep|kept|wrote|writ(?:e|ten)|jot(?:ted)?|noted?|put|leave|left|store[d]?|hid(?:e|den)?|tell|told|say|said|mention(?:ed)?|record(?:s|ed)?|info|details|open|call(?:ed)?|name of|emails?|messages?|files?|anywhere|down)\b/;
@@ -77,7 +92,7 @@ async function lookUp(w: World): Promise<Read | null> {
   const words = [...new Set([...subjectOf(q, LOOK_WORDS), ...(who.length === 1 ? who[0]!.data.name.toLowerCase().split(/\s+/) : [])])];
   if (!words.length) return notes ? allNotes(w) : null;
   const own = MINE_ONLY.test(q) || notes || mail, r = await search(w, words.join(" "), { mail, ...(notes ? { kinds: ["note"] } : mail ? { kinds: ["thread"] } : {}) });
-  if (r.ask) return { kind: "choose", title: "Which One?", options: r.ask.people.slice(0, 4).map((p) => ({ key: p.id, label: p.name, say: w.ask.raw.replace(new RegExp(`\\b${r.ask!.said}\\b`, "i"), p.name) })) };
+  if (r.ask) return whichOne(w, r.ask);
   const name = titleCase(words.join(" ")), top = r.hits.slice(0, 4);
   if (!top.length) {
     // Not under those words. His mail is looked in before it is called not found, when that was not what he asked.

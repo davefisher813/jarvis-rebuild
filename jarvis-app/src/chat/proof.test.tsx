@@ -45,7 +45,8 @@ const type = async (text: string) => {
 };
 const settle = (ms = 500) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 const titles = async () => (await sched!.listEvents()).map((e) => e.data.title);
-const undo = () => toast.show.mock.calls.map((c) => c[0] as { actionLabel?: string; onAction?: () => unknown }).filter((t) => t.actionLabel === "Undo").at(-1)!;
+// On the line itself, for as long as the change can still be taken back.
+const undo = () => fireEvent.click(screen.getAllByRole("button", { name: "Undo" }).at(-1)!);
 const TOMORROW = addDays(todayISO(), 1);
 
 beforeEach(() => { cleanup(); sched = null; lose = null; ai.available = false; ai.complete.mockReset(); ai.completeTurn.mockReset(); toast.show.mockReset(); localStorage.clear(); });
@@ -90,7 +91,7 @@ describe("Undo after the record was changed somewhere else", () => {
     await screen.findByText(/^Moved Dinner with Marco/);
     // Elsewhere (the Schedule page, another device): he moves it again.
     await act(async () => { await sched!.editTime(id, "21:30"); });
-    await act(async () => { await undo().onAction!(); });
+    await act(async () => { undo(); });
     await screen.findByText(/Dinner with Marco Changed Since · Undo Left It Alone/);
     expect((await sched!.event(id))!.start).toBe("21:30");
   });
@@ -101,7 +102,7 @@ describe("Undo after the record was changed somewhere else", () => {
     await screen.findByText(/^Saved: /);
     const ev = (await sched!.listEvents())[0]!;
     await act(async () => { await sched!.editTime(ev.id, "20:15"); });
-    await act(async () => { await undo().onAction!(); });
+    await act(async () => { undo(); });
     await screen.findByText(/Dinner with Sam Changed Since · Undo Left It Alone/);
     expect((await sched!.event(ev.id))!.start).toBe("20:15");
   });
@@ -112,7 +113,7 @@ describe("Undo after the record was changed somewhere else", () => {
     await act(async () => { id = (await sched!.createEvent("Dinner with Marco", { date: TOMORROW, start: "19:00" }))!; });
     await type("move dinner with Marco to 8pm");
     await screen.findByText(/^Moved Dinner with Marco/);
-    await act(async () => { await undo().onAction!(); });
+    await act(async () => { undo(); });
     await screen.findByText(/^Undone, Dinner with Marco Is Back/);
     expect((await sched!.event(id))!.start).toBe("19:00");
   });
