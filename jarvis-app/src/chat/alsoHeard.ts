@@ -16,7 +16,7 @@ import { namePatterns } from "../people/mentions";
 import { addDays, nextOccurrence } from "../schedule/calendar";
 import type { EventItem } from "../schedule/types";
 import { lineCase, titleCase } from "../shared/casing";
-import { weekdayShortDate } from "../shared/dateFormat";
+import { shortDate, weekdayShortDate } from "../shared/dateFormat";
 import { eachDayOf, readSpan } from "./askSpan";
 import { eventsNamed, slotWords } from "./eventChange";
 import { namedBy } from "./matching";
@@ -77,16 +77,27 @@ export async function ranOut(t: string, text: string, desk: Desk, c: LineContext
 const OFF = /\b(?:is|are|will be)\s+(?:off|out|away|closed|gone|visiting|in\s+town|out\s+of\s+town|here|home|on\s+vacation|on\s+leave|travell?ing|back)\b/i;
 const NO = /^no\s+(?:school|work|class|classes|camp|daycare|office)\b/i;
 /** "The kids are off school January 18", "no school Monday": true of the whole day, so it is on the calendar all day. */
-export function dayOff(e: ParsedEntity): ParsedEntity | null {
+export function dayOff(e: ParsedEntity, today: string): ParsedEntity | null {
   if (!e.date || e.start || e.reminder || (!OFF.test(e.title) && !NO.test(e.title))) return null;
   const title = titleCase(e.title.replace(/^(?:the|my|our)\s+/i, "").replace(/\s+(?:is|are|will\s+be)\s+/i, " ").replace(/[\s,]+(?:on|from|for|the)$/i, "").trim());
-  return title.split(/\s+/).length > 8 ? null : { ...e, kind: "event", title, start: "00:00", allDay: true, confident: true };
+  // "January 3 to 6" is each of those days.
+  const over = e.recurrence || e.until ? undefined : readWhen(e.raw.toLowerCase(), today).day?.through;
+  return title.split(/\s+/).length > 8 ? null : { ...e, kind: "event", title, start: "00:00", allDay: true, confident: true, ...(over ? { recurrence: "daily" as const, until: over } : {}) };
 }
 
 // ---- NEWS ----
 
 /** The name of a thing never reads as a sentence about it. "I Moved the Session with Kim" and "Practice Went Well" were put on the calendar. */
 const HALF_READ = /\b(?:is|was|are|came to|costs?)\s+\$?\d|^(?:add|take|make|put|save|log|track|set|create|new|start|open|show|enter)\s+(?:me\s+)?(?:an?|the|my|some|another)?\s*(?:new\s+)?(?:bill|note|event|reminder|task|list|expense|subscription|goal|project|budget|alarm|timer|contact|decision|area)s?\b|:\s*\S/i;
+/** "Will is coming to practice tomorrow", "Kim is out Friday": where somebody will be on a day, with no hour in it to put on a calendar. */
+const WILL_BE = /^(?!(?:i|we|it|that|this|there|what|who|where|when|how|practice|game|class|dinner|lunch|the\s+(?:game|practice|meeting|event|party))\b)(?:(?:my|our|the)\s+)?[\w'\u2019-]+(?:\s+[\w'\u2019-]+)?\s+(?:is|are|isn['\u2019]?t|aren['\u2019]?t|will\s+be|won['\u2019]?t\s+be)\s+(?:not\s+)?(?:coming|going|bringing|picking\s+up|driving|taking|helping|staying|running\s+late|late|sick|out|away|off|leaving|arriving|working|travell?ing|home|here|in\s+town|out\s+of\s+town|joining|playing|missing|covering|hosting|watching|free|busy)\b/i;
+/** Kept as he said it, with the day written out, because "tomorrow" is not tomorrow for long. */
+export function whereabouts(text: string, today: string): string | null {
+  const t = text.trim().replace(/[.!]+$/, ""), w = readWhen(t.toLowerCase(), today);
+  if (!WILL_BE.test(t) || !w.day || w.day.past || w.time || w.repeat || t.length > 120) return null;
+  const on = w.day.through ? `${shortDate(w.day.iso)} to ${shortDate(w.day.through)}` : weekdayShortDate(w.day.iso), out = `${t.slice(0, w.day.at).replace(/\s+(?:on|from|for)\s*$/i, "").trimEnd()} ${w.day.through ? "from " : ""}${on}${t.slice(w.day.end)}`.replace(/\s+/g, " ").trim();
+  return out[0]!.toUpperCase() + out.slice(1);
+}
 const TELLS = /^(?:i|we|you|he|she|they|it|that|this|there)(?:['\u2019](?:m|s|re|ve|ll|d))?\s|\b(?:can(?:['\u2019]?t|not)|won['\u2019]?t|didn['\u2019]?t|doesn['\u2019]?t|don['\u2019]?t|isn['\u2019]?t|aren['\u2019]?t|wasn['\u2019]?t|weren['\u2019]?t|was|were|went|has been|have been|had|said|says|told|thinks|wants|moved|delayed|postponed|cancell?ed|happened|sucks|sucked|rocks|came|left|arrived|showed up|called back|broke|died|quit|texted|emailed|answered|paid me|won|lost|tied|beat|ended|started|finished)\b/i;
 /** "Practice went well" opens on a word that is also something to do. What is said of it right after says which. */
 const SAID_OF = /^\S+(?:\s+(?:today|yesterday|tonight|just))?\s+(?:was|were|went|is|are|has|had|got|came|ended|started|finished|moved|happened|sucked|rocked|ran)\b/i;

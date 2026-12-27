@@ -423,7 +423,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // "Finish the report in 2 hours", "a lesson with Josh for 1 hour": the length is out, and the word that led to it goes with it.
   if (dur) rest = rest.replace(/\s+(?:in|within|for|about|of)$/i, "").trim() || rest;
   // "Remind me every Monday at 6:30 to lift": the "to" belonged to the words that are out now.
-  const bare = remindMe ? rest.replace(/^[\s,;:-]*(?:to\s+)?(?=\S)/i, "") : rest;
+  const bare = remindMe ? rest.replace(/^[\s,;:-]*(?:to\s+|(?:about|of)\s+)?(?=\S)/i, "").replace(/\s+(?:until|till|unless)\s+(?:it(?:['\u2019]s|\s+is)|i(?:['\u2019]ve)?|they(?:['\u2019]re|\s+are))\s+(?:done|finished|did(?:\s+it)?|do(?:\s+it)?|have\s+done\s+it|complete|gone)$/i, "") : rest;
   // "Gym bag in the car, remind me when I leave tonight": with a clock on it, "when I leave" has said its piece. With none it stays, because it is all there is.
   const words = remindMe && time ? bare.replace(WHEN_I, "").replace(/[\s,]+$/, "").trim() || bare : bare;
   const clocks = (withDay: boolean): Pick<ParsedEntity, "clocks"> => {
@@ -625,12 +625,18 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // Phase 0.5: the follow up opener never claims prose (a pasted message is
   // copied text, kept verbatim), a question (the model may know better), or
   // someone else's doing (followUpOpener above).
-  if (sureOpener(t) || (ctx.followUp && !prose && !/\?\s*$/.test(t) && followUpOpener(t, spans))) {
+  if (!repeat?.interval && (sureOpener(t) || (ctx.followUp && !prose && !/\?\s*$/.test(t) && followUpOpener(t, spans)))) {
     return { kind: "task", title: titleCase(words), ...(date ? { date } : {}), ...(repeat ? { recurrence: repeat.recurrence } : {}), ...taskExtra, confident: true, raw: orig, ...who };
   }
   // A REPEAT WITH NO CLOCK ("water the plants every week"): the repeat is the
   // whole signal, and a repeating thing is a task the app already knows how
   // to roll forward. Confident, because he wrote the word "every".
+  // A task repeats every week and no way every other one, and "trash every other Tuesday" was saved as every Tuesday. What people go to or get on
+  // that day is on the calendar, which can hold it; a thing to do is a reminder every fourteen days.
+  if (repeat?.interval && date) {
+    if (EVENT_WORD.test(words.toLowerCase()) || /\b(?:pay ?day|visit|visitation|weekend|day off|days off)\b/i.test(words)) return { kind: "event", title: titleCase(words), date, start: "00:00", allDay: true, ...series(), ...(area ? { category: area.id } : {}), confident: true, raw: orig, ...who };
+    return { kind: "task", title: titleCase(words), reminder: { time: ctx.morning ?? "08:00", repeat: { kind: "everyNDays", n: 7 * repeat.interval }, startDate: date }, ...taskExtra, confident: true, raw: orig, ...who };
+  }
   if (repeat) {
     return { kind: "task", title: titleCase(words), ...(date ? { date } : {}), recurrence: repeat.recurrence, ...taskExtra, confident: true, raw: orig, ...who };
   }
@@ -673,7 +679,7 @@ function stripDateWords(t: string, spans: string[]): string {
     .replace(/[,.\s]+$/, "")
     .replace(/^\s*(at|on)\s+/i, "");
   // And one left hanging at the end by a day and a time taken out together ("... on the calendar for").
-  if (cut) out = out.replace(/\s+(?:at|on|by|before|until|till|due|for|is due)$/i, "").trim() || out;
+  if (cut) out = out.replace(/\s+(?:at|on|by|before|until|till|due|for|(?:is|are)(?:\s+due)?)$/i, "").trim() || out;
   if (!out) out = t.trim();
   return out;
 }

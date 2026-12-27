@@ -55,6 +55,9 @@ function person(before: string, after: string, names: readonly string[]): string
 
 /** What he means by the end of the line. The line itself when he never changed his mind. */
 const PLAINER: [RegExp, string][] = [
+  // "Add a task to call the bank", "new event: dinner Friday at 7": what it is comes after the word for it.
+  [/^(?:(?:please|can you|could you)\s+)*(?:add|make|create|put\s+in|new|start)\s+(?:an?\s+|another\s+|the\s+)?(?:new\s+)?(?:task|to-?do|to-?do\s+item)\s*(?:\s+(?:to|for|called|named|that\s+says)\s+|\s*[:\u2013-]\s*)(?=\S)/i, ""],
+  [/^(?:(?:please|can you|could you)\s+)*(?:add|make|create|put\s+in|new|schedule|set\s+up)\s+(?:an?\s+|another\s+|the\s+)?(?:new\s+)?(?:event|calendar\s+event|appointment)\s*(?:\s+(?:for|called|named)\s+(?!(?:today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next|this|\d)\b)|\s*[:\u2013-]\s*)(?=\S)/i, ""],
   [/^(?:(?:please|can you|could you)\s+)*(?:i(?:['\u2019]d|\s+would)?\s+(?:need|want|like)\s+to\s+be|i\s+need\s+(?:you\s+)?to\s+be|get\s+me)\s+reminded\s+(?=(?:to|about|of|that)\b)/i, "remind me "],
   [/^(?:(?:please|can you|could you|can i|could i)\s+)*(?:i\s+(?:need|want)|give\s+me|get|set(?:\s+me)?(?:\s+up)?|add|make(?:\s+me)?|create|put\s+in)\s+a(?:nother)?\s+(?:new\s+)?reminder\s+(?=(?:to|about|that)\b)/i, "remind me "],
   [/^(?:(?:please|can you|could you)\s+)*(?:make\s+sure|don['\u2019]?t\s+let\s+me\s+forget|help\s+me\s+remember)\s+(?:that\s+)?(?:i\s+(?:remember\s+to\s+|don['\u2019]?t\s+forget\s+to\s+)?|to\s+)(?=[a-z])/i, "i need to "],
@@ -62,6 +65,10 @@ const PLAINER: [RegExp, string][] = [
 ];
 /** "Venmo'd Marco 20" is what he paid, whatever he paid it with. */
 const SENT = /^((?:i|we)\s+)?(?:just\s+)?(?:venmo(?:['\u2019]?d|ed)|zelle(?:['\u2019]?d|d)|cash\s?app(?:['\u2019]?e?d|ped)|paypal(?:['\u2019]?e?d|led))\s+(?=\S)/i;
+/** "I paid Marco 20 for pizza". */
+const PAID_THEM = /^((?:[Ii]|[Ww]e)\s+)?(?:[Jj]ust\s+)?(?:[Pp]aid|[Gg]ave|[Ss]ent)\s+((?!(?:the|for|on|at|my|off|out|in)\b)[A-Za-z][\w'\u2019-]*(?:\s+[A-Z][\w'\u2019-]*)?)\s+\$?(\d[\d,]*(?:\.\d{1,2})?)(?:\s+(?:dollars|bucks))?(\s+(?:for|on|at|yesterday|today|last|this)\b.*|)[.!]*$/;
+/** "The rent is due on the 1st": the thing is the rent, not "The Rent Is". */
+const IS_DUE = /^(?!remind\b)(?:the\s+|my\s+|our\s+)?([a-z][\w'\u2019 -]{1,50}?)\s+(?:is|are)\s+due\s+((?!to\b)\S.*)$/i;
 const REFUND = /^(?:(?:i|we)\s+)?(?:just\s+)?(?:got\s+|received\s+)?(?:an?\s+|my\s+|the\s+)?(?:\$\s?(\d[\d,]*(?:\.\d{1,2})?)\s+)?refund(?:ed)?\s*(?:of\s+|for\s+)?(?:\$?\s?(\d[\d,]*(?:\.\d{1,2})?)\s*(?:dollars\s+|bucks\s+)?)?(?:back\s+)?(?:from|by|at)\s+(.+)$/i;
 const OWED_FOR = "rent|mortgage|electric(?:ity)?|water|gas|internet|wifi|phone|cable|insurance|car insurance|health insurance|car payment|car note|tuition|day\\s?care|hoa|trash|heat|heating|credit card|student loans?|gym";
 const BILL_LEAD = /^(?:(?:can|could)\s+you\s+|please\s+)*(?:add|new|save|track|put\s+in|log|enter)\s+(?:(?:an?|the|my)\s+)?(?:new\s+)?bill\b\s*(?:for\s+|from\s+|called\s+|[:,\u2013-]\s*)?(?:my\s+|the\s+)?/i;
@@ -72,7 +79,7 @@ function asBill(line: string): string | null {
   if (!m || /\b(?:paid|spent|pay|i|we|budget|balance)\b/i.test(lead ? "" : t.slice(0, t.indexOf(m[2]!)))) return null;
   const said = m[1]!.replace(/\s+(?:is|was|of|for|at)$/i, "").trim(), named = /\bbill$/i.test(said), known = new RegExp(`^(?:${OWED_FOR})$`, "i").test(said.replace(/\s+bill$/i, ""));
   if (!lead && !named && !(known && m[3])) return null;
-  return `${named || known ? said : `${said} bill`} $${m[2]}${m[3] ? ` ${/^due/i.test(m[3]) ? m[3] : `due ${m[3].replace(/^on\s+/i, "")}`}` : " bill"}`;
+  return `${named || known ? said : `${said} bill`} $${m[2]}${m[3] ? ` ${/^due/i.test(m[3]) ? m[3] : `due ${m[3].replace(/^on\s+/i, "")}`}` : named || !known ? "" : " bill"}`;
 }
 const COMMON = new Set("will mark bill may june april august art grace hope joy faith rose drew frank rich chase grant pat rob gene ray jack jean dean lane dale glen cliff penny ruby amber dawn eve summer autumn holly ivy lily daisy violet olive sunny chance hunter mason cooper carter parker porter taylor tyler baker cook miller king prince major guy buddy angel christian max sue barb gay dick peg bud stew wade ford lance skip chip trip van doc coach mom dad love page brook sandy misty stormy star sky west north mercy melody harmony serenity destiny diamond crystal gold silver green brown black white gray young long short small little strong sharp swift hardy wise good best early wright field park hill wood woods stone rock banks rivers waters bridges church temple bishop pope".split(" "));
 /** A contact's name typed small is still that contact. A name that is also a word ("will", "mark") is left as he typed it. */
@@ -84,13 +91,26 @@ export function namesBig(line: string, names: readonly string[]): string {
   }
   return t;
 }
+const ADD_IT = /^(?:(?:please|can you|could you)\s+)*add\s+(?!["\u201c])(.+?)[.!]*$/i;
+/** "Save Kim's email: kim@x.com", "change Kim's number to 555 0134", "Kim's new number is ...": what her card says now. */
+const CARD_SAYS = /^(?:(?:save|add|put\s+in|put|note|store|update|change|set|fix|correct)\s+)?([A-Z][\w.'\u2019-]*(?:\s+[A-Z][\w.'\u2019-]*)?['\u2019]s)\s+(?:(?:new|current|correct|right|cell|work|home)\s+)*(phone(?:\s+number)?|number|cell|mobile|e-?mail(?:\s+address)?|address|birthday)\s*(?:\s+(?:is\s+now|is|to|as|=)\s+|\s*[:,\u2013-]\s*)(\S.*)$/;
 /** The plain way of saying the same thing: "I need a reminder to call the vet" is "remind me to call the vet". */
 export function plainly(line: string): string {
   if (line.length > 400) return line;
   for (const [re, to] of PLAINER) if (re.test(line)) return line.replace(re, to);
-  if (SENT.test(line)) return line.replace(SENT, "$1paid ");
+  // An amount said with no dollar sign is dollars, and what it was for is what it is called.
+  if (SENT.test(line)) return line.replace(SENT, "$1paid ").replace(/(\s)(\d[\d,]*(?:\.\d{1,2})?)(?=\s|$)(?!\s*(?:%|am|pm|people|of us))/i, "$1$$$2");
+  const paid = PAID_THEM.exec(line);
+  if (paid) return `${paid[1] ?? ""}paid ${paid[2]} $${paid[3]}${paid[4] ?? ""}`;
+  const due = IS_DUE.exec(line.trim().replace(/[.!]+$/, ""));
+  if (due && !/\d/.test(due[1]!)) return `${due[1]} due ${due[2]}`;
   const back = REFUND.exec(line.trim().replace(/[.!]+$/, "")), much = back?.[1] ?? back?.[2];
   if (back && much) return `got paid $${much} from ${back[3]}`;
+  // "Add milk" is milk. "Add photos to the website" is a thing to do.
+  const added = ADD_IT.exec(line.trim());
+  if (added && !/\s(?:to|on|in|into|onto|for|as|under|with)\s/i.test(added[1]!) && added[1]!.split(/\s+/).length <= 6 && !/^(?:up|a\s+(?:new\s+)?(?:task|event|note|reminder|bill|contact|person|goal|project|list|decision|area)|(?:task|event|note|reminder|bill|contact|goal|project|decision|area)s?)\b/i.test(added[1]!)) return added[1]!;
+  const card = CARD_SAYS.exec(line.trim().replace(/[.!]+$/, ""));
+  if (card) return `${card[1]} ${card[2]!.replace(/\s+(?:number|address)$/i, (x) => (/^e-?mail/i.test(card[2]!) ? "" : x))} is ${card[3]}`;
   return asBill(line) ?? line;
 }
 

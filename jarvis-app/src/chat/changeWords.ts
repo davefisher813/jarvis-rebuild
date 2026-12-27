@@ -174,6 +174,7 @@ const RULES: Rule[] = [
   [/^(?:add|put)\s+(.+?)\s+(?:to|in|on)\s+(?:my\s+|the\s+|our\s+)?(.+?)\s+note$/i, (m) => ({ act: "note", query: m[2]!, add: m[1]!, of: "note" })],
 
   // ---- the area it belongs to ----
+  [/^(?:tag|label|categorize|file)\s+(.+?)\s+(?:as|under|with)\s+(.+)$/i, (m) => ({ act: "area", query: m[1]!, to: /\b(?:area|category)$/i.test(m[2]!.trim()) ? m[2]! : `${m[2]!.trim()} area`, ...said })],
   [/^(?:put|file|tag|move|mark)\s+(.+?)\s+(?:under|in|into|as|to)\s+(.+)$/i, (m) => ({ act: "area", query: m[1]!, to: m[2]!, ...said })],
 ];
 

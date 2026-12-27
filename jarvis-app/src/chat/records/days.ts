@@ -8,7 +8,8 @@ import type { Read, Refs } from "../oneThing";
 import { addDays, addMinutes, daysBetween, fmtTime, isAllDay, minToHHMM, minutesBetween, nextOccurrence, occursOn } from "../../schedule/calendar";
 import { leaveByOf, leadFor } from "../../schedule/leaveBy";
 import { lineCase, titleCase } from "../../shared/casing";
-import { shortDate } from "../../shared/dateFormat";
+import { mentions } from "../../people/mentions";
+import { shortDate, weekdayShortDate } from "../../shared/dateFormat";
 import { readWhen } from "../../paste/when";
 import { eventsNamed, slotWords, type NamedEvent } from "../eventChange";
 import type { Desk } from "../desk";
@@ -309,6 +310,9 @@ export async function aboutDays(w: World): Promise<Read | null> {
   const about = /\b(?:when|schedule|calendar|agenda|free|next|first|practice|meeting|game)\b/.test(q) || !!s;
   if (about || READY.test(q)) { const down = unread(w); if (down) return down; }
   if (READY.test(q)) return ready(w);
+  const moved = await movedYet(w);
+  if (moved) return moved;
+  if (SEEING.test(q)) { const who = await seeing(w, s ?? { from: today, to: addDays(today, 7), label: "The Next 7 Days" }); if (who) return who; }
   const far = await howFar(w);
   if (far) return far;
   if (OTHER.test(q)) return null;
@@ -340,6 +344,29 @@ export async function aboutDays(w: World): Promise<Read | null> {
   if (hit) return hit;
   return null;
 }
+
+const SEEING = /^who(?:m|se)?\b.*\b(?:am|are|do|will|did|have) (?:i|we)\b.*\b(?:see|seeing|meet|meeting|with|have)\b/;
+/** "Who am I seeing this week": everybody named on what is on his calendar, by contact or by name in the title. */
+async function seeing(w: World, s: AskSpan): Promise<Read | null> {
+  const { desk } = w, people = await desk.people(), lines: string[] = [], refs: Refs = [];
+  for (const on of eachDayOf(s)) for (const e of inOrder(await desk.eventsOn(on))) {
+    const with_ = people.filter((p) => p.id === e.data.personId || mentions(`${e.data.title} ${e.data.notes ?? ""}`, p.data.name, p.data.aliases ?? []));
+    if (!with_.length || lines.length >= 12) continue;
+    lines.push(`${with_.map((p) => p.data.name).join(", ")} · ${e.data.title}, ${on === desk.today ? "Today" : weekdayShortDate(on)}, ${at(e)}`); refs.push(eventRef(e));
+  }
+  return answered(lines.length ? [`${s.label} · ${several(new Set(lines.map((l) => l.split(" · ")[0]!)).size, "Person", "People")}`, ...lines] : [`${s.label} · Nobody Named on Your Calendar`], refs);
+}
+const MOVED = /^(?:did|has|was|is|were|have) (.+?) (?:get |got |been |being |ever )?(?:moved|rescheduled|changed|cancell?ed|called off|pushed(?: back)?|postponed)$/;
+/** "Did practice get moved": where it is now, and what was done to it here, by the receipt that says so. */
+async function movedYet(w: World): Promise<Read | null> {
+  const m = MOVED.exec(w.ask.q.replace(/\?$/, ""));
+  if (!m) return null;
+  const { desk } = w, hits = await eventsNamed(m[1]!, await desk.events(), desk.today), ev = hits[0]?.ev, said = (await w.allSaid?.().catch(() => null)) ?? [];
+  const name = ev?.data.title ?? "", done = [...said].reverse().find((x) => x.data.role === "jarvis" && x.data.provenance?.ask?.state === "done" && /^(?:Moved|Cancelled)\b/.test(x.data.text) && (name ? x.data.text.includes(name) : lower_(x.data.text).includes(m[1]!)));
+  if (!ev && !done) return null;
+  return answered([done ? done.data.text.split("\n").slice(0, 2).join(" · ") : null, ev ? `${ev.data.title} · ${dayLabel(hits[0]!.on, desk.today)}, ${at(ev)}` : null, done ? `Changed Here ${dayLabel(localISO(new Date(done.data.ts)), desk.today)}` : "No Change to It Made Here"], ev ? [eventRef(ev)] : []);
+}
+const lower_ = (s: string) => s.toLowerCase(), localISO = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 async function nextAnswer(w: World, today: string): Promise<Read> {
   const { desk } = w;

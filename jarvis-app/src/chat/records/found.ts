@@ -88,7 +88,7 @@ export async function searched(w: World): Promise<Read | null> {
 const whichOne = (w: World, ask: { said: string; people: { id: string; name: string }[] }): Read =>
   ({ kind: "choose", title: "Which One?", options: ask.people.slice(0, 4).map((p) => ({ key: p.id, label: p.name, say: w.ask.raw.replace(new RegExp(`\\b${ask.said}\\b`, "i"), p.name) })) });
 
-const LOOK = /^(?:(?:what|where|who|which) (?:is|are|was|were|did|do|does|have|had)\b|what (?:emails?|notes?|messages?|files?) (?:do|did|have)\b|did i (?:ever )?(?:say|tell|write|save|mention|note|put|leave|give)|(?:do|did) (?:i|we) (?:have|keep|write|save)|have i (?:ever )?(?:said|told|written|saved|mentioned|noted)|is there (?:a|any)|any (?:notes?|info|details)|anything (?:about|on)|find|search|look up|pull up|show|what (?:size|kind|type|color|brand|model|number)|which)\b/;
+const LOOK = /^(?:(?:what|where|who|which|when) (?:is|are|was|were|did|do|does|have|had|will)\b|who (?!(?:won|invented|wrote|discovered|sang|sings|directed|founded|played|plays in|made)\b)[a-z]+(?:s|ed)\b|what (?:emails?|notes?|messages?|files?) (?:do|did|have)\b|did i (?:ever )?(?:say|tell|write|save|mention|note|put|leave|give)|(?:do|did) (?:i|we) (?:have|keep|write|save)|have i (?:ever )?(?:said|told|written|saved|mentioned|noted)|is there (?:a|any)|any (?:notes?|info|details)|anything (?:about|on)|find|search|look up|pull up|show|what (?:size|kind|type|color|brand|model|number)|which)\b/;
 const MINE_ONLY = /^(?:where (?:did|do|have) (?:i|we) (?:put|leave|save|keep|write|store|hide)|did i |have i |(?:do|did) i have |what did i (?:say|tell|write|note|jot|ask|mention|call|name)|is there a(?:ny)? (?:note|record)|any (?:notes?|info)|anything (?:about|on)|find|search|look up|pull up|show)\b|\b(?:my|our) (?:notes?|records?|files?)\b/;
 const LOOK_WORDS = /\b(?:notes?|find|search|look up|pull up|show|saved?|save|keep|kept|wrote|writ(?:e|ten)|jot(?:ted)?|noted?|put|leave|left|store[d]?|hid(?:e|den)?|tell|told|say|said|mention(?:ed)?|record(?:s|ed)?|info|details|open|call(?:ed)?|name of|emails?|messages?|files?|anywhere|down)\b/;
 /** Things a stranger would be asked, not his records: how to do it, what a word means, what is best. */
@@ -100,7 +100,8 @@ async function lookUp(w: World): Promise<Read | null> {
   if (!asks && !/^(?:find|search|look up|pull up|notes?|anything|any)\b/.test(q)) return null;
   if (!LOOK.test(q) || OUTSIDE.test(q)) return null;
   const notes = /\bnotes?\b/.test(q), mail = /\b(?:emails?|mail|inbox|message)\b/.test(q), people = await w.desk.people(), who = peopleSaid(q, people);
-  const words = [...new Set([...subjectOf(q, LOOK_WORDS), ...(who.length === 1 ? who[0]!.data.name.toLowerCase().split(/\s+/) : [])])];
+  // A person's name as he said it: "Kim is out of town" does not hold her last name.
+  const words = [...new Set([...subjectOf(q, LOOK_WORDS), ...(who.length === 1 ? who[0]!.data.name.toLowerCase().split(/\s+/).filter((n, i) => i === 0 || new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(q)) : [])])];
   if (!words.length) return notes ? allNotes(w) : null;
   const own = MINE_ONLY.test(q) || notes || mail, r = await search(w, words.join(" "), { mail, ...(notes ? { kinds: ["note"] } : mail ? { kinds: ["thread"] } : {}) });
   if (r.ask) return whichOne(w, r.ask);

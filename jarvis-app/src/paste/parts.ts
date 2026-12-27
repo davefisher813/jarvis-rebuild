@@ -72,6 +72,8 @@ const NAME = /^[A-Za-z][\w'\u2019.-]*(?:\s+[A-Za-z][\w'\u2019.-]*){0,2}$/;
 /** The part of a first thing that its neighbours share: "lessons with", "remind me to call". */
 const SHARED = /^(.*?\b(?:with|for|call|text|email|message|see|train|pick up|drop off)\s+)([A-Za-z][\w'\u2019.-]*(?:\s+[A-Z][\w'\u2019.-]*)*)$/i;
 const PLURAL_HEAD = /\b(lesson|session|meeting|call|workout|practice|game|class|appointment|training)e?s\b/i;
+/** "Add a note to the plumber task: ask about the leak" is one thing done to one record, not a list with a heading. */
+const ON_RECORD = /^(?:(?:please|can you|could you)\s+)*(?:add|put|leave|make|write)\s+(?:a\s+|another\s+)?(?:quick\s+)?(?:note|step|comment|detail|line)s?\s+(?:to|on|for|in|about)\b/i;
 const LIST_HEAD = /\b(?:to-?dos?|tasks?|things?|list|reminders?|errands|schedule|plan|calendar)\b/i;
 
 const bare = (s: string) => s.replace(JOINED, "").trim();
@@ -124,6 +126,8 @@ function withQuestions(line: string, today: string): Said[] | null {
 }
 
 /** "Email Kim about the camp" says who and what about, and no words to send: it is an errand, and what follows it is the next one. */
+/** "Email Kim" with nothing said yet, and what can follow it as part of the message. "Email Kim, and pick up the uniforms" is two jobs. */
+const BARE_MESSAGE = /^(?:(?:i|we)\s+(?:need|have|want)\s+to\s+)?(?:please\s+)?(?:text|email|e-mail|message|msg|ping|write)\s+\S+(?:\s+[A-Z]\S*)?$/i, IN_MESSAGE = /^(?:tell|ask|say|let|see|find\s+out|give|check|confirm|remind|send|wish|thank|invite|make\s+sure|have\s+(?:him|her|them))\b/i;
 const ABOUT_ONLY = /^(?:text|email|e-mail|message|msg|ping|write)\s+\S+(?:\s+[A-Z]\S*)?\s+(?:about|re|regarding)\b/i;
 /** "All due Friday", "everything by tomorrow", "for Monday": the day of a whole list, said once at its end. */
 const ALL_BY = /^(?:(?:they|these|those|it)(?:'re|'s| are| is| all)?\s+)?(?:(?:all|both|each|everything)(?:\s+of\s+(?:them|it|those|these|that))?\s+)?(?:(?:is|are)\s+)?(?:(?:needs?|has|have)\s+to\s+be\s+done\s+)?(?:due\s+)?(?:by|for|on|before)?\s*(?=\S)/i;
@@ -153,7 +157,7 @@ function toldList(text: string, today: string): Said[] | null {
 
 /** Where one line is cut, each part in his own words. Null when it is one thing, one question, or something that may not happen. */
 export function splitParts(line: string, today: string): Said[] | null {
-  if (OPEN.test(line)) return null;
+  if (OPEN.test(line) || ON_RECORD.test(line.trim())) return null;
   if (readQuestion(line)) return withQuestions(line, today);
   const text = plainMeridiem(line.trim()).replace(/\?+$/, "");
   // "Tomorrow: call Kim, buy milk, pay rent" names the list first. Everything after the colon is its own line on it.
@@ -171,7 +175,7 @@ export function splitParts(line: string, today: string): Said[] | null {
     // "Practice went late, remind me to text coach": the news is said, and what follows is a thing by itself.
     if (open && NEWS.test(open.text) && !readWhen(lowerOf(open.text), today).time && stands(p.text, today, before?.text, p.seam)) { parts.push(open, p); open = null; continue; }
     // "Text Marco practice is at 5 and bring the jerseys" is one message; "what do I need to buy and pick up" is one question.
-    if (before && !open && !FRESH.test(p.seam) && ((MESSAGE.test(bare(before.text)) && !ORDER.test(bare(p.text)) && !asksIt(p.text) && !(ABOUT_ONLY.test(bare(before.text)) && stands(p.text, today, before.text, p.seam))) || (asksIt(before.text) && !REMIND.test(bare(p.text)) && !asksIt(p.text)))) { before.text += p.seam + p.text; continue; }
+    if (before && !open && !FRESH.test(p.seam) && ((MESSAGE.test(bare(before.text)) && !ORDER.test(bare(p.text)) && !asksIt(p.text) && !(ABOUT_ONLY.test(bare(before.text)) && stands(p.text, today, before.text, p.seam)) && !(BARE_MESSAGE.test(bare(before.text)) && TO_DO.test(bare(p.text)) && !IN_MESSAGE.test(bare(p.text)))) || (asksIt(before.text) && !REMIND.test(bare(p.text)) && !asksIt(p.text)))) { before.text += p.seam + p.text; continue; }
     const joined: Said = open ? { text: open.text + p.seam + p.text, seam: open.seam } : p;
     const last = parts[parts.length - 1];
     if (stands(joined.text, today, last?.text, joined.seam)) { parts.push(joined); open = null; continue; }

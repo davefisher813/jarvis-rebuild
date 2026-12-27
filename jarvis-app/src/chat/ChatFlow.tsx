@@ -3,7 +3,7 @@ import { isProviderError } from "../ai/providerFailure";
 import { KindGlyph, kindOf } from "../shared/anatomy";
 import { fitForAI, FIT_PLAIN, FIT_STEPS, FIT_TOOLS, readNeverMind, readTakeBack, readUndo } from "./readLine";
 import { wholeLine, jobsIn, type Part } from "./wholeLine";
-import type { LineContext, Refs } from "./oneThing";
+import { HEARD, type LineContext, type Refs } from "./oneThing";
 import { makeDesk, type Desk } from "./desk";
 import { fromRecords } from "./askRecords";
 import { PLACE_JOB } from "./records/weather";
@@ -162,6 +162,11 @@ const PLAIN_ROOM = 6_000;
 const UNDO_WORDS_MS = 30 * 60_000;
 /** "Cancel that" is about what was just done only while it is what he is looking at. */
 const JUST_NOW_MS = 2 * 60_000;
+/** What is said back to "ok" or "got it". Right under something he just had done, it is not said that nothing was saved. */
+const heardAfter = (history: readonly ChatMessage[]): string => {
+  const last = [...history].reverse().find((m) => m.data.role === "jarvis"), ask = askOf(last);
+  return ask?.state === "done" && Date.now() - ask.at < JUST_NOW_MS ? "Got it" : HEARD;
+};
 /** Marks an answer read from his training log, so it can be left out of what the model is sent while his Health area is private. */
 const TRAINING = "training";
 const ROOM = [{ kind: "room", id: "room", label: "Open The Room" }];
@@ -921,7 +926,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (/^[\s?!.]+$/.test(text)) { await records("What do you want to ask?"); return true; }
     // The last thing said here is the receipt of something just done, and he takes it straight back.
     const under = askOf([...history].reverse().find((m) => m.data.role === "jarvis")), justDone = !!under && Date.now() - under.at < JUST_NOW_MS && canUndo(under, Date.now());
-    if (!readUndo(text) && !(justDone && readTakeBack(text))) return false;
+    if (!readUndo(text) && !(justDone && (readTakeBack(text) || readNeverMind(text)))) return false;
     // The newest thing done, here or on another page. One from hours ago is not undone on three words.
     const line = [...history].reverse().find((m) => canUndo(askOf(m), Date.now()) && Date.now() - askOf(m)!.at < UNDO_WORDS_MS), took = takeLastUndo(line ? askOf(line)!.at : 0);
     if (took) { await records(`Undoing: ${took}`); return true; }
@@ -970,6 +975,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       switch (r.kind) {
         case "answer":
           if (r.talk && part !== reply) return;
+          // "Got it" under a receipt: something was saved, so nothing here says otherwise.
+          if (r.talk && r.text === HEARD) { await say("jarvis", heardAfter(l.history), { kind: "records" }); return; }
           if (!r.talk) setPrior({ question: text, ...(r.refs ? { refs: r.refs } : {}) });
           logAnswered("records");
           await say("jarvis", r.text, { kind: "records", ...(r.refs?.length ? { refs: r.refs } : {}), ...(r.shown?.length ? { shown: r.shown } : {}), ...(r.card ? { card: r.card } : {}), ...(r.who ? { who: r.who } : {}) });
@@ -990,7 +997,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     });
     if (wrong) throw (wrong as { e: unknown }).e;
     // News and nothing else ("practice went late"): it asks for nothing and files nothing, and he is still answered.
-    if (!more && !reply) return parts.map((p) => ({ ...p, read: { kind: "unsure", otherwise: { kind: "answer", text: "Got it · Nothing was saved", talk: true } } }));
+    if (!more && !reply) return parts.map((p) => ({ ...p, read: { kind: "unsure", otherwise: { kind: "answer", text: HEARD, talk: true } } }));
     return parts.filter((p) => p.read.kind === "unsure" || p.read.kind === "unread");
   };
 

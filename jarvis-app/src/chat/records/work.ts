@@ -92,6 +92,35 @@ async function gotDone(w: World, s: AskSpan): Promise<Read> {
   return answered([head, ...all.slice(0, 10).map((r) => r.text), ...(all.length > 10 ? [`${all.length - 10} More`] : []), ...lines.slice(0, 8)], [...all.map((r) => ({ kind: "task", id: r.id, label: r.text })), ...went]);
 }
 
+// ---- WHO TO CALL, WHAT TO BUY ----
+
+const VERBS: [RegExp, RegExp, string][] = [
+  [/\b(?:call|phone|ring)\b/, /^(?:call|phone|ring|call back)\b/i, "Call"], [/\b(?:e-?mail|write to|reply to)\b/, /^(?:e-?mail|write|reply)\b/i, "Email"], [/\btext\b/, /^text\b/i, "Text"],
+  [/\bpay\b/, /^pay\b/i, "Pay"], [/\b(?:buy|get|pick up|shop for)\b/, /^(?:buy|get|pick up|grab|order)\b/i, "Get"], [/\b(?:order)\b/, /^order\b/i, "Order"], [/\b(?:meet|see|talk to)\b/, /^(?:meet|see|talk to|speak to|visit)\b/i, "See"], [/\b(?:fix|repair)\b/, /^(?:fix|repair)\b/i, "Fix"],
+];
+const HAVE_TO = /^(?:who|whom|what|which|anyone|anybody|anything|is there (?:anyone|anybody|anything)|do i have (?:anyone|anybody|anything)) .*?\b(?:need|have|got|supposed|should|owe|left|want|meant)\b.*?\bto (.+)$/;
+/** "Who do I need to call": the ones on his list that start with it. */
+export async function toDoTo(w: World): Promise<Read | null> {
+  const m = HAVE_TO.exec(w.ask.q), v = m && VERBS.find(([asked]) => new RegExp(`^(?:${asked.source})`).test(m[1]!));
+  if (!m || !v || subjectOf(m[1]!, new RegExp(`${v[0].source}|\\b(?:back|today|tomorrow|this|week|now|still|up|anyone|someone|soon|next)\\b`)).length) return null;
+  const gone = down(w); if (gone) return gone;
+  const s = readSpan(w.ask.q, w.desk.today), rows = rankOpen([...await w.desk.tasks()].filter((t) => !t.data.done && v[1].test(t.data.text) && (!s || (!!t.data.due && t.data.due <= s.to))), w.desk.today), more = (await w.desk.tasks()).filter((t) => !t.data.done && !!t.data.reminder && v[1].test(t.data.text) && !rows.some((r) => r.id === t.id) && !s);
+  const all = [...rows, ...more];
+  return answered(all.length ? [`To ${v[2]} · ${all.length}`, ...all.slice(0, 10).map((t) => `${t.data.text}${t.data.due ? ` · ${dueWord(t.data.due, w.desk.today)}` : ""}`)] : [`Nothing on Your List to ${v[2]}${s ? ` ${s.label}` : ""}`], all.map(taskRef));
+}
+const SPARE = /\b(?:have|got|with|in|spare|only)\b.*?\b(\d{1,3}|an?|half an?|a couple(?: of)?|a few)\s*(?:spare |free |extra |open )?(min(?:ute)?s?|hours?|hrs?)\b/;
+/** "I have 20 minutes, what can I knock out": what he said would take that long or less, then the quick kinds of thing. */
+async function fits(w: World): Promise<Read | null> {
+  const { q } = w.ask, m = SPARE.exec(q);
+  if (!m || !/\b(?:what|which|anything|something)\b.*\b(?:can|could|should|do|knock|get|quick|fit|finish)\b/.test(q)) return null;
+  const n = /^\d/.test(m[1]!) ? Number(m[1]) : /^half/.test(m[1]!) ? 0.5 : /couple/.test(m[1]!) ? 2 : /few/.test(m[1]!) ? 3 : 1, mins = Math.round(n * (/^h/.test(m[2]!) ? 60 : 1));
+  const gone = down(w); if (gone) return gone;
+  const open = rankOpen(await w.desk.tasks(), w.desk.today), sized = open.filter((t) => !!t.data.estimateMin && t.data.estimateMin <= mins), quick = open.filter((t) => !t.data.estimateMin && /^(?:call|text|e-?mail|pay|reply|book|order|buy|send|sign|confirm|cancel|renew|schedule)\b/i.test(t.data.text)), rows = [...sized, ...quick].slice(0, 3);
+  if (!open.length) return answered(["Nothing Open · You're Clear"]);
+  if (!rows.length) return answered([`Nothing on Your List Is Marked ${mins} Min or Less`, `Next Up · ${open[0]!.data.text}`], [taskRef(open[0]!)]);
+  return answered([`For ${mins} Min`, ...rows.map((t) => `${t.data.text}${t.data.estimateMin ? ` · ${t.data.estimateMin} Min` : ""}${t.data.due ? ` · ${dueWord(t.data.due, w.desk.today)}` : ""}`), sized.length ? null : "None Has a Length Set · These Are the Quick Kind"], rows.map(taskRef));
+}
+
 // ---- HIS LIST ----
 
 const TASKS = /\b(?:tasks?|to ?dos?|to ?do list|task list|chores|assignments?|homework|reminders?|remind(?:ed|ing) (?:me )?(?:of|about)|plate|on my list|my list|the list|overdue|past due|late|due|deadlines?|need to (?:do|get done|finish|handle)|have to (?:do|get done|finish|handle)|supposed to (?:do|finish)|left to do|still (?:to do|open|need)|get done|got to do|open)\b/;
@@ -158,11 +187,13 @@ const NOT_TASKS = /\b(?:spen[dt]|spending|cost|weather|bills?|rent|mail|emails?|
 
 export async function aboutWork(w: World): Promise<Read | null> {
   const { q, asks } = w.ask, { desk } = w, today = desk.today;
-  if (!asks && !PRONE.test(q)) return null;
+  if (!asks && !PRONE.test(q) && !SPARE.test(q)) return null;
   const only = (re: RegExp, more = "") => subjectOf(q, new RegExp(`${re.source}|\\b(?:first|next|now|number|top|one|day|morning|my|work|week|today|today's|miss|in|big|main|single|absolute${more})\\b`)).length === 0;
   await desk.tasks();
   if (SLIP.test(q) && asks && only(SLIP, "|important|late|calendar|schedule|through|falling|fall|ball|list")) return down(w) ?? slipping(w);
   if (FIRST.test(q) && asks && only(FIRST, "|thing|priority|urgent")) return down(w) ?? first(w);
+  const by = await fits(w);
+  if (by) return by;
   if (NOT_TASKS.test(q)) return null;
   if (DID.test(q) && asks && only(DID, "|done|far|accomplish")) { const s = readSpan(q, today, { past: true }) ?? { from: today, to: today, label: "Today" }; return down(w) ?? gotDone(w, s); }
   if (asks) { const s = await standing(w); if (s) return s; }

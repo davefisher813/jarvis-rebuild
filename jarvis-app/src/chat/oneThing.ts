@@ -55,7 +55,7 @@ import { decisionLine } from "../paste/decisionLine";
 import { readMessage } from "./messageWords";
 import { readDelete, readErrand, readNonsense, tasksToDelete } from "./readLine";
 import { decisionWords, inboxTitle } from "./handled";
-import { cancelSpan, cantCome, dayOff, halfRead, isTold, offSpan, ranOut } from "./alsoHeard";
+import { cancelSpan, cantCome, dayOff, halfRead, isTold, offSpan, ranOut, whereabouts } from "./alsoHeard";
 import { readChatter } from "./chatter";
 import { cancelOf, filedAs, keepAs, moveOf, repeatMove, trackOf } from "./build";
 import { readCommitment } from "./commitments";
@@ -426,6 +426,10 @@ async function editing(e: RecordEdit, text: string, desk: Desk, c: LineContext):
   if (e.act === "delete") return e.stated && !whichNamed(e.query, open(tasks), (t) => t.data.text).some((h) => h.sure) ? null : deleteNamed(e.query, desk, c.pin, text);
   if (e.act === "note" && (e.of === "note" || e.list)) {
     const notes = (await desk.notes()).filter((n) => !n.data.deletedAt), hits = c.pin ? notes.filter((n) => n.id === c.pin) : whichNamed(e.query, notes, (n) => n.data.title || "").map((h) => h.row);
+    if (e.list && !hits.length && MINE.test(e.list)) {
+      const buys = notes.filter((n) => /\b(?:shopping|groceries|grocery|store)\b/i.test(n.data.title ?? "")), items = e.add.split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map((l) => l.trim()).filter(Boolean);
+      return buys.length === 1 && items.every((i) => !sureTask(i)) ? doing({ kind: "add_to_note", id: buys[0]!.id, title: buys[0]!.data.title, lines: items.map(capital) }) : doing(filedAs("task", items.length === 1 ? items[0]! : items));
+    }
     const lines = (e.list ? e.add.split(/\s*,\s*(?:and\s+)?|\s+and\s+/i) : [e.add]).map((l) => capital(l.trim())).filter(Boolean);
     if (hits.length > 1) return { kind: "choose", title: "Which Note?", options: hits.slice(0, CHOOSE).map((n) => ({ key: n.id, label: n.data.title || "Untitled", act: keepAct({ kind: "add_to_note", id: n.id, title: n.data.title || "Untitled", lines }) })) };
     if (hits[0]) return doing({ kind: "add_to_note", id: hits[0].id, title: hits[0].data.title || "Untitled", lines });
@@ -792,10 +796,12 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
   // What somebody told him is worth keeping as they said it, whatever else it may turn out to be.
   if (e.kind === "note" && !e.confident) return keep({ ...e, confident: true });
   // "The kids are off school January 18" is true of that whole day.
-  const off = dayOff(e);
+  const off = dayOff(e, today);
   if (off) return keep(off);
   // A sentence about something is not the name of it: "I moved the session with Kim to Thursday" is never an event called that.
   if ((e.kind === "event" || e.kind === "task") && isTold(e.title) && !c.part) return null;
+  // "Nothing on Sunday" is not a thing to do.
+  if (/^(?:nothing|something|anything|everything|stuff|things?|it|that|this)$/i.test(e.title)) return null;
   if ((e.kind === "event" || e.kind === "task") && !e.bill && halfRead(e.title)) return null;
   if (e.expense && /\b\d[\d,.]*\s+(?:on|for|at|to)\s/i.test(e.expense.merchant)) return null;
   const sure = e.confident && (e.kind === "event" ? !!e.date && (!!e.start || !!e.allDay) : true);
@@ -833,6 +839,10 @@ export function blind(text: string, asked: string, desk: Desk): Extract<Read, { 
   const lists = on.filter((l) => desk.missed.has(l));
   return lists.length ? { kind: "unread", lists } : null;
 }
+/** Heard, and nothing in it to keep. */
+export const HEARD = "Got it · Nothing was saved";
+/** "Add milk to my list": the one list everybody has. */
+const MINE = /^(?:(?:my|the)\s+)?(?:(?:to[ -]?do|task|main|daily)s?\s+)?list$|^(?:my|the)$/i;
 /** What it found is one of his own records: the rest of what could not be read does not change that. */
 const NEW = new Set(["save", "create_task", "capture_decision"]);
 const landed = (r: Read) => r.kind === "do" && r.jobs.every((j) => !NEW.has(j.content.kind) && j.own !== false);
@@ -858,7 +868,7 @@ async function reading(text: string, desk: Desk, c: LineContext, asked: string):
   const hi = c.part ? null : readChatter(text);
   if (hi?.reply) return { kind: "answer", text: hi.reply, talk: true };
   // How he feels, or what he thinks of the day, is nothing to look for and nothing to keep. With the AI on he is answered; without it he is heard.
-  const heard: Read = { kind: "unsure", otherwise: { kind: "answer", text: "Got it · Nothing was saved", talk: true } };
+  const heard: Read = { kind: "unsure", otherwise: { kind: "answer", text: HEARD, talk: true } };
   if (hi?.kind === "mood") return heard;
   const people = await desk.people(), names = people.map((p) => p.data.name);
   const again = (await sameThingAgain(text, desk, c)) ?? (await puttingRight(text, desk, c)) ?? (await factPutRight(text, desk, c)) ?? (await revoking(asked, desk, c)) ?? (await spentRight(tidyAsk(asked), text, desk, c)) ?? (await deleting(text, desk, c)) ?? (await owing(text, desk));
@@ -894,6 +904,8 @@ async function reading(text: string, desk: Desk, c: LineContext, asked: string):
   }
   const needed = await ranOut(tidyAsk(asked), text, desk, c);
   if (needed) return needed;
+  const there = c.part ? null : whereabouts(text, desk.today);
+  if (there) return doing({ kind: "remember", text: there });
   // How something went is news. It is not on the calendar because it had a day in it, and not a task because it had none.
   if (!c.part && (NEWS.test(text) || SENT_NEWS.test(text)) && isTold(e.title) && !/^(?:remember|note|remind)/i.test(text)) return heard;
   const filed = await filing(text, desk, c);

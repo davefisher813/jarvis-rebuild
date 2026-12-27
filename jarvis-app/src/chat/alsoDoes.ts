@@ -14,7 +14,7 @@ import type { Every, MadeOf } from "./tools/otherChanges";
 import { MADE_WORD } from "./tools/otherChanges";
 import type { ParsedEntity } from "../paste/deterministic";
 import { classifyLine } from "../paste/deterministic";
-import { normalizeSpoken } from "../paste/spoken";
+import { normalizeSpoken, partOfDayTime } from "../paste/spoken";
 import { matchDay, onlyWhen, readWhen } from "../paste/when";
 import { personReceipt, type PersonField } from "../paste/personLine";
 import { birthdayMonthDay } from "../people/birthdays";
@@ -115,6 +115,40 @@ async function beforeIt(t: string, text: string, desk: Desk): Promise<Read | nul
   return doing({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, date: day, reminder: { time, repeat: { kind: "once" }, startDate: day } }, write: { raw: text } }] });
 }
 
+const SO_THAT = /^remind\s+me\s+(?:that\s+)?(?!to\b|about\b|of\b|at\b|on\b|in\b|when\b|every\b|before\b|after\b|the\s+(?:day|night|morning)\b|\d)(.+)$/i;
+const STATES = /^(?:the\s+|my\s+|our\s+)?[\w'\u2019-]+(?:\s+[\w'\u2019-]+){0,4}?\s+(?:is|are|has|have|starts?|needs?|ends?|expires?|closes?|opens?|leaves?|arrives?|gets?|wants?|likes?|said)\b/i;
+/** "Remind me the rent is due on the 1st": what it says is the reminder, on the day it names, at the hour his mornings start. */
+function remindThat(t: string, text: string, desk: Desk, morning: string): Read | null {
+  const m = SO_THAT.exec(t), says = m?.[1]?.trim();
+  if (!says || !STATES.test(says)) return null;
+  const w = readWhen(lower(says), desk.today), day = w.day && !w.day.past ? w.day : null;
+  if (w.repeat || w.time) return null;
+  const rest = strip((day ? `${says.slice(0, day.at)} ${says.slice(day.end)}` : says).replace(/\s{2,}/g, " ").replace(/^(?:the|my|our)\s+/i, "").trim().replace(/\s+(?:on|by|for|at)$/i, "")), title = titleCase(rest);
+  const reminder = day ? { time: morning, repeat: { kind: "once" as const }, startDate: day.iso } : { time: "", scheduleKind: "unscheduled" as const, repeat: { kind: "once" as const }, startDate: desk.today };
+  return doing({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, ...(day ? { date: day.iso } : {}), reminder }, write: { raw: text } }] });
+}
+const CARD_LINE = /^(?:(?:please|can you|could you)\s+)*(?:add|save|new\s+contact|create)\s*:?\s+(?:a\s+(?:new\s+)?contact(?:\s+(?:for|called|named))?\s*:?\s+)?([A-Z][\w.'\u2019-]*(?:\s+[A-Z][\w.'\u2019-]*){0,2})\s*(?:,|:|-|\u2013|\s)\s*(?:(?:his|her|their|the)?\s*(?:phone|number|cell|email)\s*(?:is|:)?\s*)?(\+?[\d(][\d\s().-]{6,}\d|\S+@\S+\.\w+)\s*(?:[,.;]\s*|\s+)?(.*)$/;
+/** "Add Sam Brown, 555 444 3322, he coaches the U12s": a card with the number on it, and the rest kept about him by name. */
+function newCard(t: string, desk: Desk, c: LineContext): Read | null {
+  const m = CARD_LINE.exec(t);
+  if (!m) return null;
+  const name = m[1]!.trim(), value = m[2]!.trim(), about = strip(m[3] ?? "");
+  const raw = `${name}'s ${value.includes("@") ? "email" : "number"} is ${value}`, field = value.includes("@") ? "email" as const : "phone" as const;
+  const card: ProposalContent = { kind: "save", plan: [{ kind: "person", title: raw, write: { raw, person: { name, field, value } } }] };
+  if (!about) return doing(card);
+  const says = /^(?:he|she|they)(?:['\u2019]s|['\u2019]re|\s)/i.test(about) ? about.replace(/^(?:he|she|they)(['\u2019](?:s|re))?/i, (_x, is: string | undefined) => `${name}${is ? " is" : ""}`) : `${name} · ${about}`;
+  return { kind: "do", jobs: [{ content: card, own: true }, { content: { kind: "remember", text: says.replace(/\b(coach|teach|work|live|run|own|play)\b(?=\s)/, (v, _g, at: number) => (/^they/i.test(about) && at === name.length + 1 ? (/ch$/.test(v) ? `${v}es` : `${v}s`) : v)) }, own: true }] };
+}
+const PUT_ON = /^(?:schedule|plan|book|put|set|slot|block)\s+(?:in\s+)?(.+?)\s+(?:for|on|in)?\s*((?:(?:this|next)\s+)?(?:today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\s+(?:in\s+the\s+)?(?:morning|afternoon|evening|night)|tonight|(?:this|tomorrow)\s+(?:morning|afternoon|evening))$/i;
+/** "Schedule the report for Monday morning": on his calendar, at the hour his mornings start. The receipt says the hour, and it is one tap to change. */
+function putOn(t: string, text: string, desk: Desk, morning: string): Read | null {
+  const m = PUT_ON.exec(t);
+  if (!m || /\b(?:free|clear|open|off)\b/i.test(m[1]!)) return null;
+  const said = lower(m[2]!), w = readWhen(said, desk.today), part = partOfDayTime(said, morning), date = w.day?.iso ?? (/tonight|this/.test(said) ? desk.today : null), start = w.time?.hhmm ?? part?.hhmm;
+  if (!date || !start || w.day?.past) return null;
+  const title = titleCase(strip(m[1]!).replace(/^(?:the|my|our|a|an)\s+(?=\S)/i, ""));
+  return doing({ kind: "save", plan: [{ kind: "event", title, result: { kind: "event", title, date, start }, write: { raw: text } }] });
+}
 const PLACE_WHEN = /\b(?:when|once|as soon as|after|before)\s+(?:i|we)(?:['\u2019]?m|\s+am|\s+are|\s+get|\s+leave|\s+arrive|\s+walk|\s+go|\s+start|\s+finish|\s+see|\s+wake)?\b.*?(?=\s+to\s+[a-z]|$)|\b(?:before|at)\s+bed(?:time)?\b|\b(?:before|after)\s+(?:work|school|church)\b/i;
 /** "Remind me when I get home to take out the trash". The app is not told where he is, so it says so and asks for an hour, a few of them to tap. */
 function whenThere(t: string, text: string, desk: Desk, morning: string): Read | null {
@@ -137,6 +171,18 @@ function whenThere(t: string, text: string, desk: Desk, morning: string): Read |
 const BLOCK = /^(?:block|hold|protect|guard|reserve|keep|save|clear)\s+(?:(?:off|out)\s+)?(.+)$/i;
 const PARTS: [RegExp, string, string][] = [[/\bmorning\b/, "08:00", "12:00"], [/\bafternoon\b/, "12:00", "17:00"], [/\bevening\b/, "17:00", "21:00"], [/\b(?:night|tonight)\b/, "18:00", "22:00"]];
 /** "Block off Friday afternoon for family" is one thing on that day. "Protect 6 to 8 every night for the kids" is time nothing is planned into. */
+const WORKS = /^(?:i|we)\s+(?:always\s+|usually\s+)?(work|teach|coach|train|have\s+(?:work|school|class|practice))\s+(?!on\s+the\b|for\b|with\b|at\s+(?!\d))(.+)$/i;
+/** "I work Monday to Friday 9 to 5": those hours are kept, every week, the same as an hour he asks to have kept free. */
+function hisHours(t: string, desk: Desk): Read | null {
+  const m = WORKS.exec(t);
+  if (!m) return null;
+  const w = readWhen(lower(m[2]!), desk.today), week = w.day?.through && w.day.through <= addDays(w.day.iso, 6) ? eachDayOf({ from: w.day.iso, to: w.day.through }).map((d) => new Date(`${d}T12:00:00`).getDay()) : null;
+  const days = w.repeat?.days ?? (w.repeat?.recurrence === "weekdays" || /\bweekdays\b/i.test(m[2]!) ? [1, 2, 3, 4, 5] : w.repeat?.recurrence === "daily" ? [0, 1, 2, 3, 4, 5, 6] : week);
+  // "I work Friday 9 to 5" is this Friday, and that is an event like any other.
+  if (!days || !w.time?.end || w.time.end <= w.time.hhmm || /\d{1,2}(?:st|nd|rd|th)\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(m[2]!)) return null;
+  const num = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3)), verb = m[1]!.toLowerCase().replace(/^have\s+/, "");
+  return doing({ kind: "protect", label: ({ teach: "Teaching", coach: "Coaching", train: "Training" } as Record<string, string>)[verb] ?? titleCase(verb), startMin: num(w.time.hhmm), endMin: num(w.time.end), days: [...new Set(days)].sort() });
+}
 function keptFree(t: string, text: string, desk: Desk): Read | null {
   const m = BLOCK.exec(t);
   if (!m) return null;
@@ -621,6 +667,6 @@ export async function alsoDoes(text: string, asked: string, desk: Desk, c: LineC
   if (/\?\s*$/.test(text)) return null;
   if (MAIL_JOB.test(t) && !/^(?:mark|label|flag|star|snooze)\b(?!.*\b(?:e-?mails?|inbox|mail|thread|message)\b)/i.test(t)) return { kind: "errand", job: lineCase(titleCase(t)), text };
   if (!t || /^(?:if|unless|when|maybe)\b/i.test(t)) return null;
-  return (await beforeIt(t, text, desk)) ?? whenThere(t, text, desk, c.ctx.morning ?? "08:00") ?? rings(t, text, desk) ?? keptFree(t, text, desk) ?? (await newList(t, desk)) ?? (await starts(t, desk)) ?? (await came(text, desk, c)) ?? (await onCard(t, text, desk, c))
+  return newCard(t, desk, c) ?? (await beforeIt(t, text, desk)) ?? remindThat(t, text, desk, c.ctx.morning ?? "08:00") ?? putOn(t, text, desk, c.ctx.morning ?? "08:00") ?? whenThere(t, text, desk, c.ctx.morning ?? "08:00") ?? rings(t, text, desk) ?? hisHours(t, desk) ?? keptFree(t, text, desk) ?? (await newList(t, desk)) ?? (await starts(t, desk)) ?? (await came(text, desk, c)) ?? (await onCard(t, text, desk, c))
     ?? (await billPaid(t, desk)) ?? (await savedUp(t, desk)) ?? (await budget(t, desk)) ?? (await balance(t, desk)) ?? subscription(t, desk) ?? body(t, desk) ?? ranked(t, desk, c) ?? (await steps(t, desk, c)) ?? (await joins(t, desk));
 }
