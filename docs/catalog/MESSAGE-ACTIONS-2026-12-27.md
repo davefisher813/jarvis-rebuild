@@ -66,6 +66,10 @@ Proven in Chromium at 430, light and dark, with a stand-in account and a scripte
 - **Files of a deleted message** are dropped only by Delete Forever (`ChatService.forget`). One that ages out of the Trash after 30 days
   leaves its file in storage. Not cleaned up yet.
 - **Icons come from `shared/icons.tsx`.** A chat file may not import an icon package (the consistency law).
+- **Two faults the walk found in the conversation itself, both mended here.** With Earlier Conversation open, a blank stretch as tall as
+  those days sat under the last line (today's part kept the whole page as its least height): `shell.css`, the rule under `.chat-earlier`.
+  And a jump to an older line was pulled back to the foot some of the time, because the conversation holds itself at its foot until a
+  scroll event says he left and the browser sends that a frame late: the jump says it at once (`ConversationTools`, `dispatchEvent`).
 - **The jump moves only the page.** `scrollIntoView` slid the whole conversation out of its frame in the real app; `ConversationTools`
   sets `.app-scroll`'s own `scrollTop`.
 - **A sheet action that goes on inside the same sheet says `stay`** (`RowAction.stay`), or the sheet closes under it (Translate did).

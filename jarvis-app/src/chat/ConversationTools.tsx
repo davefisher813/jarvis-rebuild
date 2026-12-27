@@ -102,7 +102,14 @@ export default function ConversationTools({ msgs, thread, isEarlier, openEarlier
       if (!el) { if (++tries < 120) requestAnimationFrame(go); return; }
       // Only the page is moved. scrollIntoView also moves every clipped box above the line, and the conversation slid out of its own frame.
       const page = el.closest<HTMLElement>(".app-scroll");
-      if (page) { const r = el.getBoundingClientRect(), p = page.getBoundingClientRect(); page.scrollTop += r.top - p.top - Math.max(0, (p.height - r.height) / 2); }
+      if (page) {
+        const r = el.getBoundingClientRect(), p = page.getBoundingClientRect();
+        page.scrollTop += r.top - p.top - Math.max(0, (p.height - r.height) / 2);
+        // The conversation keeps itself at its foot while he is there (ChatFlow's atFoot), and it learns he has left from a scroll event. The
+        // browser sends that a frame late: the unfolding days resized the thread first, and the page was pulled back to the foot under the
+        // jump, some of the time. Said now, in the same breath as the move.
+        page.dispatchEvent(new Event("scroll"));
+      }
       else el.scrollIntoView({ block: "center" });
       el.classList.add("chat-row-found");
       setTimeout(() => el.classList.remove("chat-row-found"), 1800);

@@ -23,10 +23,10 @@ export const takeOwedJump = (): string | null => { const id = owed; owed = null;
 
 // MARKED TO COME BACK TO. A conversation he marks unread says so on its line in the menu until he opens it again. Kept on the phone, per
 // account (data/phoneOwner.ts: a store that holds a person's work carries the account in its key). It is a mark, never a count.
-const KEY = "jarvis.chat.unread.v1.";
+const KEY = "jarvis.chat.unread.v1";
 const read = (owner: string | null): string[] => {
   if (!owner) return [];
-  try { const v: unknown = JSON.parse(localStorage.getItem(KEY + owner) ?? "[]"); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; }
+  try { const v: unknown = JSON.parse(localStorage.getItem(KEY + ":" + owner) ?? "[]"); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; }
 };
 let cache: { owner: string | null; list: string[] } = { owner: null, list: [] };
 const listFor = (owner: string | null): string[] => { if (cache.owner !== owner) cache = { owner, list: read(owner) }; return cache.list; };
@@ -37,7 +37,7 @@ export function markUnread(owner: string | null, thread: string | null | undefin
   const k = threadKey(thread), had = listFor(owner), next = on ? [...new Set([...had, k])] : had.filter((x) => x !== k);
   if (next.length === had.length && on === had.includes(k)) return;
   cache = { owner, list: next };
-  try { if (next.length) localStorage.setItem(KEY + owner, JSON.stringify(next)); else localStorage.removeItem(KEY + owner); } catch { /* it holds while the app is open */ }
+  try { if (next.length) localStorage.setItem(KEY + ":" + owner, JSON.stringify(next)); else localStorage.removeItem(KEY + ":" + owner); } catch { /* it holds while the app is open */ }
   tell();
 }
 export const useUnread = (owner: string | null): string[] => useSyncExternalStore(subscribe, () => listFor(owner));

@@ -111,6 +111,10 @@
 .app-shell .screen.chat-after-day { min-height: 0; padding-top: 0; }
 .app-shell .screen.chat-after-day .chat-thread { flex: none; overflow: visible; padding-block: 0; }
 .chat-earlier { flex: none; }
+/* With the earlier days open, today's part is only as tall as what is said in it. It kept the whole page's height as its least (the screen
+   rule), measured against a wrapper the earlier days had already made taller, so a blank stretch as tall as those days sat under the last
+   line and the page could be scrolled into nothing (found 27 December 2026 by the message walk). */
+.app-shell .chat-earlier:has(> .chat-thread) + .screen { min-height: 0; }
 .chat-earlier-door { display: block; width: 100%; min-height: 48px; border: 0; background: none; color: var(--tx-2); font: inherit; font-size: var(--t-sub); cursor: pointer; }
 .chat-thread-tools { padding: var(--s-2) var(--screen-x) 0; }
 
@@ -216,7 +220,7 @@ html[data-accents] .core-hero.role-yellow { --role: var(--cat-yellow); }
 .chat-when-chips { padding-inline: 0; flex-wrap: wrap; }
 .chat-marks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); margin-top: var(--s-1); font-size: var(--t-sub); color: var(--tx-3); }
 .chat-marks .chat-reacted { min-height: 28px; padding: 0 var(--s-2); font-size: 16px; line-height: 1; }
-.chat-quote { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px; margin-bottom: var(--s-1); padding: 2px 0 2px var(--s-3); border: 0; border-inline-start: 3px solid var(--tx-3); background: none; color: var(--tx-2); font: inherit; font-size: var(--t-sub); text-align: start; cursor: pointer; }
+.chat-quote { display: flex; flex-direction: column; align-items: flex-start; gap: 0; width: 100%; min-height: 44px; margin-bottom: var(--s-1); padding: 0 0 0 var(--s-3); border: 0; border-inline-start: 3px solid var(--tx-3); background: none; color: var(--tx-2); font: inherit; font-size: var(--t-sub); text-align: start; cursor: pointer; }
 .chat-quote-who { font-weight: var(--w-semi); }
 .chat-quote-words { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-row-found > .chat-bubble { outline: 2px solid var(--focus-ring, var(--tx-1)); outline-offset: 4px; border-radius: var(--r-inner); }
@@ -228,7 +232,7 @@ html[data-accents] .core-hero.role-yellow { --role: var(--cat-yellow); }
 .chat-pinned-more { flex: none; color: var(--tx-3); }
 
 /* The conversation's tools: a field, then lines. */
-.chat-tool-sheet .chat-tool-list { max-height: 52vh; overflow-y: auto; padding: var(--s-2) var(--screen-x) 0; }
+.chat-tool-sheet .chat-tool-list { max-height: 52vh; overflow-y: auto; overscroll-behavior: contain; padding: var(--s-2) var(--screen-x) 0; }
 .chat-tool-list > .row.chat-said-row { width: 100%; min-height: var(--row-h, 56px); padding-inline: 0; border: 0; background: none; color: var(--tx-1); font: inherit; text-align: start; cursor: pointer; }
 .chat-said-line { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .chat-tool-date { display: flex; flex-direction: column; gap: var(--s-1); }

@@ -124,13 +124,13 @@ describe("a message's own menu", () => {
     ai.completeTurn.mockResolvedValue({ text: "About four hundred.", toolCalls: [], stop: "end_turn" });
     ai.complete.mockResolvedValue("About four hundred.");
     await menu("Noted. The electrician is on your list."); await pick("Reply");
-    expect(document.querySelector(".chat-replying")).toHaveTextContent("Replying to HAiGEN: Noted. The electrician is on your list.");
+    expect(document.querySelector("[data-replying]")).toHaveTextContent("Replying to HAiGEN: Noted. The electrician is on your list.");
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "what was the quote he gave me, do you remember it" } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
     await wait(800);
     const sent = await byText("what was the quote he gave me, do you remember it");
     expect(sent.reply).toMatchObject({ role: "jarvis", text: "Noted. The electrician is on your list." });
-    expect(document.querySelector(".chat-replying")).toBeNull();
+    expect(document.querySelector("[data-replying]")).toBeNull();
     expect(row("what was the quote he gave me, do you remember it").querySelector(".chat-quote")).toHaveTextContent("Noted. The electrician is on your list.");
     const sentToModel = JSON.stringify([...ai.completeTurn.mock.calls, ...ai.complete.mock.calls]);
     expect(sentToModel).toContain("Replying to your earlier message");
@@ -142,7 +142,7 @@ describe("a message's own menu", () => {
     ai.complete.mockResolvedValue("Fine.");
     await menu("Noted. The electrician is on your list."); await pick("Reply");
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Stop Replying" })); });
-    expect(document.querySelector(".chat-replying")).toBeNull();
+    expect(document.querySelector("[data-replying]")).toBeNull();
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "how is the weather looking for the weekend ahead" } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
     await wait(800);

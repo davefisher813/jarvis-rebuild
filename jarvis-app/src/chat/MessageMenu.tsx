@@ -13,7 +13,9 @@ import { weekdayShortDate } from "../shared/dateFormat";
 import { copyText, shareText } from "../shared/shareText";
 import { saveFile } from "../shared/saveFile";
 import { canSpeak, speak, stopSpeaking } from "../messages/readAloud";
-import { useOptionalChat, useOptionalNotes, useOptionalSchedule, useOptionalTasks, useOptionalTrash, useUserId } from "../data/NotesProvider";
+import { useOptionalChat, useOptionalNotes, useOptionalSchedule, useOptionalTasks, useOptionalTrash, useStore, useUserId } from "../data/NotesProvider";
+import { heldText, savedToastText } from "../shared/saved";
+import { flagOn } from "../substrate/flags";
 import { withoutTrash } from "../data/trash";
 import { useAI } from "../ai/useAI";
 import { todayISO } from "../tasks/grouping";
@@ -28,7 +30,7 @@ import { lookOf, messagePicture } from "./messagePicture";
 import { openChatTool } from "./chatTools";
 
 // EVERYTHING HE CAN DO WITH ONE MESSAGE (Dave, 26 December 2026, through Alfred: "he wants edit options on messages, and all options like
-// that — every user friendly feature everyone wishes they had at all times"). One menu, the app's own (shared/RowActionSheet), behind the
+// that, every user friendly feature everyone wishes they had at all times"). One menu, the app's own (shared/RowActionSheet), behind the
 // press and the button the message already had. What he reaches for most is on the first sheet; the rest is one tap further, under More.
 //
 // WHAT EACH ONE IS, AND WHAT IT IS NOT:
@@ -66,6 +68,9 @@ export function useMessageMenu(m: ChatMessage, d: {
   room?: { reply: () => void } | undefined;
 }): { open: () => void; copy: () => void; sheets: ReactNode } {
   const chat = useOptionalChat(), tasks = useOptionalTasks(), notes = useOptionalNotes(), schedule = useOptionalSchedule(), trash = useOptionalTrash();
+  // "Added" and "Saved" are said only of what the server has (shared/saved.ts): held on the phone, the toast says Will Sync.
+  const store = useStore();
+  const held = () => flagOn("trust_v1") && (store?.pending() ?? false);
   const owner = useUserId();
   /** The conversation's own store, for marks on its own messages: never for a Room message. */
   const own = d.room ? null : chat;
@@ -86,7 +91,7 @@ export function useMessageMenu(m: ChatMessage, d: {
     if (!tasks) return;
     const id = await tasks.createTask(nameFrom(text)).catch(() => null);
     if (!id) { failed("Couldn't Add the Task · Try Again"); return; }
-    showToast({ message: "Task Added", actionLabel: "Undo", onAction: () => void withoutTrash(() => tasks.deleteTask(id)).catch(() => failed("Couldn't Undo That")) });
+    showToast({ message: savedToastText("Task Added", heldText("Tasks"), held()), actionLabel: "Undo", onAction: () => void withoutTrash(() => tasks.deleteTask(id)).catch(() => failed("Couldn't Undo That")) });
   };
   const makeNote = async () => {
     if (!notes) return;
@@ -94,7 +99,7 @@ export function useMessageMenu(m: ChatMessage, d: {
     const id = await notes.createNote(name, "").catch(() => null);
     if (!id) { failed("Couldn't Save the Note · Try Again"); return; }
     if (text.trim() !== name) await notes.addBlock(id, { type: "text", text: text.trim() }).catch(() => null);
-    showToast({ message: "Note Saved", actionLabel: "Undo", onAction: () => void notes.deleteNote(id).catch(() => failed("Couldn't Undo That")) });
+    showToast({ message: savedToastText("Note Saved", heldText("Notes"), held()), actionLabel: "Undo", onAction: () => void notes.deleteNote(id).catch(() => failed("Couldn't Undo That")) });
   };
   const remove = async () => {
     if (!chat || !trash) return;
@@ -169,7 +174,7 @@ export function useMessageMenu(m: ChatMessage, d: {
         const id = await schedule.createEvent(name, { date: day, start: time }).catch(() => null);
         if (!id) { failed("Couldn't Add the Event · Try Again"); return; }
         close();
-        showToast({ message: `Event Added · ${when(day, time)}`, actionLabel: "Undo", onAction: () => void withoutTrash(() => schedule.deleteEvent(id)).catch(() => failed("Couldn't Undo That")) });
+        showToast({ message: savedToastText(`Event Added · ${when(day, time)}`, heldText("Schedule"), held()), actionLabel: "Undo", onAction: () => void withoutTrash(() => schedule.deleteEvent(id)).catch(() => failed("Couldn't Undo That")) });
       }} />}
     {step === "forward" && chat && <ForwardSheet from={d.room ? "room" : thread} threads={() => chat.threads()} onClose={close}
       toChat={async (to, name) => {
@@ -287,7 +292,7 @@ function TranslateSheet({ text, onClose }: { text: string; onClose: () => void }
   const run = (language: string) => {
     setTo(language); setOut(null);
     try { localStorage.setItem(LANG_KEY, language); } catch { /* it is asked again next time */ }
-    void ai.complete([{ role: "user", content: text }], `Translate the user's message into ${language}. Return only the translation, with the same line breaks. Do not answer it, explain it or add anything.`, { kind: "translate" })
+    void ai.complete([{ role: "user", content: text }], `Translate the user's message into ${language}; return only the translation, with the same line breaks, and do not answer it, explain it or add anything`, { kind: "translate", reads: [] })
       .then((words) => setOut(words.trim() ? { words: words.trim() } : { error: "No Translation Came Back · Try Again" }), (e: unknown) => setOut({ error: chatFailure(e).text }));
   };
   if (!to) {

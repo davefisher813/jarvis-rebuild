@@ -107,14 +107,14 @@ for (const pass of ["light", "dark"]) {
 
     // 4. Reply quoting HAiGEN's line: named above the box, carried on what he sends, and told to the model as a quote.
     await open(theirs); await pick(/^Reply$/);
-    res.replyingLine = await page.locator(".chat-replying").innerText().then((t) => t.replace(/\s+/g, " ").trim()).catch(() => null);
+    res.replyingLine = await page.locator("[data-replying]").innerText().then((t) => t.replace(/\s+/g, " ").trim()).catch(() => null);
     await shot("4-replying");
     const box = page.locator("#chat-dock-host textarea");
     await box.fill("what did that cost again, roughly speaking, do you know");
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await page.locator(".chat-quote").last().waitFor({ timeout: 15000 }); await wait(1500);
     const sent = of("chat_message").find((r) => r.data.text?.startsWith("what did that cost"));
-    res.reply = { stored: sent?.data.reply ?? null, quoteDrawn: (await page.locator(".chat-quote").last().innerText()).replace(/\s+/g, " ").trim(), lineGone: await page.locator(".chat-replying").count(),
+    res.reply = { stored: sent?.data.reply ?? null, quoteDrawn: (await page.locator(".chat-quote").last().innerText()).replace(/\s+/g, " ").trim(), lineGone: await page.locator("[data-replying]").count(),
       modelSaw: asked.map((a) => a.last).find((l) => /Replying to/.test(l)) ?? null };
     await shot("4b-reply-sent");
 
@@ -173,13 +173,26 @@ for (const pass of ["light", "dark"]) {
     await more(doomed, /^Delete$/); await page.getByRole("button", { name: "Delete Message" }).click(); await wait(900);
 
     // 8. Search inside the conversation, with a slip in the word; the hit is in yesterday's folded lines, and a tap goes to it.
+    const gapNow = () => page.evaluate(() => { const p = document.querySelector(".app-scroll"), rows = [...document.querySelectorAll(".app-scroll [data-mid]")]; if (!p || !rows.length) return null; const top = p.getBoundingClientRect().top, foot = Math.max(...rows.map((r) => r.getBoundingClientRect().bottom - top + p.scrollTop)); return { gap: Math.round(p.scrollHeight - foot), scrollHeight: p.scrollHeight, threads: document.querySelectorAll(".chat-thread").length, mids: rows.length, ids: new Set(rows.map((r) => r.getAttribute("data-mid"))).size }; });
+    res.gapFolded = await gapNow();
+    await page.locator(".chat-earlier-door").click(); await wait(600);
+    res.gapOpen = await gapNow();
+    await page.locator(".chat-earlier-door").click(); await wait(400);
     await more(mine, /^Search This Conversation$/);
     await page.getByRole("searchbox", { name: "Search this conversation" }).fill("electrican quoted");
     await wait(500);
     res.search = { near: await page.getByText("These Are Close").count(), hits: await page.locator(".chat-said-row").allInnerTexts().then((l) => l.map((t) => t.replace(/\s+/g, " ").trim().slice(0, 90))) };
     await shot("10-search");
-    await page.locator(".chat-said-row").first().click(); await wait(1500);
-    res.jumped = await row(ids[3]).evaluate((el) => { const r = el.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }).catch(() => false);
+    await page.locator(".chat-said-row").first().click();
+    // The older days unfold first, so the line is looked for until it is on the screen (five seconds at most), never after one fixed wait.
+    res.jumped = false;
+    for (let t = 0; t < 25 && !res.jumped; t++) {
+      await wait(200);
+      res.jumped = await row(ids[3]).evaluate((el) => { const r = el.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }).catch(() => false);
+    }
+    if (!res.jumped) res.jumpState = await page.evaluate((id) => { const p = document.querySelector(".app-scroll"), el = document.querySelector(`[data-mid="${id}"]`), t = document.querySelector(".chat-thread"); const r = (e) => e ? (({ top, bottom, height }) => ({ top: Math.round(top), bottom: Math.round(bottom), height: Math.round(height) }))(e.getBoundingClientRect()) : null; return { scrollTop: p?.scrollTop, scrollHeight: p?.scrollHeight, clientHeight: p?.clientHeight, row: r(el), thread: r(t), page: r(p), rows: document.querySelectorAll("[data-mid]").length, door: document.querySelector(".chat-earlier-door")?.getAttribute("aria-expanded") }; }, ids[3]);
+    // Nothing blank under the last line: the page is as long as what is said, plus the room the box takes.
+    res.footGap = await gapNow();
     res.frameHeld = await page.evaluate(() => [...document.querySelectorAll(".app-shell, .app-shell *")].filter((e) => e.scrollTop > 0 && !e.classList.contains("app-scroll")).map((e) => e.className.toString().slice(0, 40)));
     await shot("11-jumped");
     // 9. Jump to a date: the days that have something said, each with its count.
@@ -205,4 +218,4 @@ for (const pass of ["light", "dark"]) {
   await browser.close(); srv.close();
 }
 console.log(JSON.stringify(results, null, 1));
-if (Object.values(results).some((r) => r.error || r.errors.length || !r.jumped || !r.restored || r.sideways)) process.exit(1);
+if (Object.values(results).some((r) => r.error || r.errors.length || !r.jumped || !r.restored || r.sideways || !r.gapOpen || r.gapOpen.gap > 120)) process.exit(1);
