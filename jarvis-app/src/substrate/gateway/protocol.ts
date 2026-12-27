@@ -143,7 +143,7 @@ export const PROTOCOL_ERRORS: Record<ErrorCode, { status: number; safe_message: 
   LEASE_EXPIRED: { status: 409, safe_message: "Your claim on this work ran out. Claim it again first.", retryable: false },
   OFFER_EXPIRED: { status: 410, safe_message: "This handoff expired.", retryable: false },
   STAGE_SKIPPED: { status: 409, safe_message: "The stage before this one isn't reached yet.", retryable: false },
-  APPROVAL_REQUIRED: { status: 403, safe_message: "Approval is the owner's. It waits on his Approve, unless the job was opened under the ruling you cite or he set you free to start builds.", retryable: false },
+  APPROVAL_REQUIRED: { status: 403, safe_message: "Approval is the owner's. A build you have waits on his Approve unless he set you free to start builds. Citing a ruling approves nothing, and a calendar change is always his.", retryable: false },
   SELF_VERIFY: { status: 403, safe_message: "Work can't be verified by the one who made it.", retryable: false },
   NOT_VERIFIED: { status: 409, safe_message: "This work isn't verified yet. Done needs its proof: record an artifact, or finish its track.", retryable: false },
   POLICY_NEVER: { status: 403, safe_message: "The owner set this to Never for this assistant.", retryable: false },
@@ -268,7 +268,7 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
           known_gap: text(1000), could_fool: text(1000), verified_fact: text(2000), next_step: text(1000),
           changed_files: strings(100, 500), risks: strings(20, 500), uncertain: text(1000),
           // 0102: what the job is, said once when it opens. A build ("software") gets its tracker then, before any stage. The scope is
-          // the ruling it is done under, by scope; an Approved may cite a ruling only on a job opened under that ruling's scope.
+          // the ruling it says it is done under, by scope: a label for his record, which approves nothing.
           track: { type: "string", enum: ["software", "schedule"] }, scope,
           failed_attempts: {
             type: "array", max: 20,

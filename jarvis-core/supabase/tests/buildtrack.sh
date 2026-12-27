@@ -5,8 +5,10 @@
 #
 # Proves, first on the database as it was: the three holes are real (an unrelated ruling approves, a failed first stage is let through
 # as done, a build with no stage is done on a link). Then with 0102: each is closed; a job says what it is once and keeps to it; the
-# tracker's read carries a declared job before any stage; his switch is Ask Me for everyone until he moves it, Free starts a build and
-# says 'standing', Never records no build step, and none of it reaches the calendar track; his own hand and the order of the stages are
+# tracker's read carries a declared job before any stage; a job cannot say it is a build and be done in one call, nor after it is done
+# (Dot's second review, four ways); citing a ruling approves nothing, on a build or on the calendar; his switch is Ask Me for everyone
+# until he moves it, Free starts a build that assistant has and has not put to him, and says 'standing', Never records no build step,
+# and none of it reaches the calendar track; his own hand and the order of the stages are
 # as they were; only the signed-in owner sets his switch; the ops script changes one account and never a choice he made; the rollback
 # puts 0088's functions back word for word and removes what 0102 added; and it is safe to run twice.
 set -euo pipefail
@@ -91,16 +93,34 @@ check "a failed first stage reads not complete" false "$(q -c "select jarvis_tra
 check "and the job is not let through as done" NOT_VERIFIED "$(j error "$(cp $MK $W2 "\"status\":\"done\",$LINK")")"
 check "a build can still be cancelled" "" "$(j error "$(cp $MK $W2 '"status":"cancelled"')")"
 
-echo "-- approval under a ruling is bound to the job"
+echo "-- said and done in one breath (Dot's second review)"
+check "a new job is not opened as a build already done" "NOT_VERIFIED|software|verified" "$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); print(d.get('error'),d.get('track'),d.get('needs'),sep='|')" "$(q -c "select continuity_checkpoint('$A','$MK',null,null,'{\"title\":\"Born done\",\"goal\":\"g\",\"track\":\"software\",\"status\":\"done\",$LINK}'::jsonb)")")"
+check "and nothing was written" 0 "$(q -c "select count(*) from work_item where title = 'Born done'")"
+check "nor as a calendar job already done" NOT_VERIFIED "$(j error "$(q -c "select continuity_checkpoint('$A','$MK',null,null,'{\"title\":\"Born done\",\"goal\":\"g\",\"track\":\"schedule\",\"status\":\"done\",$LINK}'::jsonb)")")"
+WX=$(open $MK "Plain, then both at once")
+check "a plain job cannot say it is a build and be done in one call" NOT_VERIFIED "$(j error "$(cp $MK $WX "\"track\":\"software\",\"status\":\"done\",$LINK")")"
+check "and it is as it was: in hand, no track, same revision" "in_progress||1" "$(q -c "select status || '|' || coalesce(track, '') || '|' || revision from work_item where id = '$WX'")"
+WY=$(open $MK "Done before it said anything"); cp $MK $WY "\"status\":\"done\",$LINK" >/dev/null
+check "a job already done is not called a build after" NOT_VERIFIED "$(j error "$(cp $MK $WY '"track":"software"')")"
+check "and it stays as it was: done, no track" "done|" "$(q -c "select status || '|' || coalesce(track, '') from work_item where id = '$WY'")"
+check "opened again and named in one call, it is a build in hand" "" "$(j error "$(cp $MK $WY '"track":"software","status":"in_progress"')")"
+check "with its word on it" "in_progress|software" "$(q -c "select status || '|' || coalesce(track, '') from work_item where id = '$WY'")"
+check "and then done waits for its track" NOT_VERIFIED "$(j error "$(cp $MK $WY "\"status\":\"done\",$LINK")")"
+check "a wrong id is still not found" NOT_FOUND "$(j error "$(q -c "select continuity_checkpoint('$A','$MK','00000000-0000-0000-0000-0000000000ff',1,'{\"track\":\"software\",\"status\":\"done\"}'::jsonb)")")"
+
+echo "-- citing a ruling approves nothing: the scope a job is opened under is the assistant's own word"
 check "Ask Me: an assistant cannot approve on its own word" APPROVAL_REQUIRED "$(j error "$(st $MK $WB software approved)")"
-check "nor under a ruling the job was not opened under" APPROVAL_REQUIRED "$(j error "$(st $MK $WB software approved ",\"evidence_ref\":\"$RD3\"")")"
-WD4=$(open $MK "Section heads" ',"track":"software","scope":"design.d4"')
-check "nor under a ruling of another scope" APPROVAL_REQUIRED "$(j error "$(st $MK $WD4 software approved ",\"evidence_ref\":\"$RD3\"")")"
-check "a scope is said once" TRACK_SET "$(j error "$(cp $MK $WD4 '"scope":"design.d3"')")"
+check "nor by citing a ruling of his" APPROVAL_REQUIRED "$(j error "$(st $MK $WB software approved ",\"evidence_ref\":\"$RD3\"")")"
 WD3=$(open $MK "Page heads" ',"track":"software","scope":"design.d3"')
-check "under the ruling it was opened under, it is approved" "" "$(j error "$(st $MK $WD3 software approved ",\"evidence_ref\":\"$RD3\"")")"
-check "and the record names that ruling" "$RD3" "$(q -c "select evidence_ref from work_stage where work_item_id='$WD3' and stage='approved'")"
+check "a job keeps the scope it was opened under, for the record" design.d3 "$(q -c "select scope from work_item where id = '$WD3'")"
+check "nor on a job it opened under that ruling's own scope" APPROVAL_REQUIRED "$(j error "$(st $MK $WD3 software approved ",\"evidence_ref\":\"$RD3\"")")"
+check "a scope is said once" TRACK_SET "$(j error "$(cp $MK $WD3 '"scope":"design.d4"')")"
+WS=$(open $MK "A calendar job under a scope" ',"track":"schedule","scope":"design.d3"')
+check "a calendar job is proposed" "" "$(j error "$(st $MK $WS schedule proposed)")"
+check "the calendar's approval is his hand alone, ruling or no ruling" APPROVAL_REQUIRED "$(j error "$(st $MK $WS schedule approved ",\"evidence_ref\":\"$RD3\"")")"
+check "and no approval was written by any of it" 0 "$(q -c "select count(*) from work_stage where stage = 'approved' and work_item_id in ('$WB','$WD3','$WS')")"
 check "his own hand approves any job of his" "" "$(j error "$(his $WB software approved)")"
+check "the calendar one too" "" "$(j error "$(his $WS schedule approved)")"
 
 echo "-- his switch for builds"
 check "every assistant starts at Ask Me" "ask,ask,ask,ask" "$(as_user $A authenticated "select string_agg(g->>'build', ',' order by g->>'name') from jsonb_array_elements(build_grants()->'grants') g")"
@@ -113,13 +133,19 @@ check "the browser cannot write the table" 42501 "$(as_user_state $A authenticat
 WF=$(open $MK "A free build" ',"track":"software"')
 check "free: its build is told so" free "$(q -c "select continuity_resume('$A','$MK','$WF')->>'build'")"
 check "free: his Hub is told the first step is the assistant's" free "$(as_user $A authenticated "select continuity_overview()->'tracks'->'$WF'->>'starts'")"
-check "free: its own first step is approved" "" "$(j error "$(st $MK $WF software approved)")"
+check "free: its own first step is approved" "" "$(j error "$(st $MK $WF software approved ",\"evidence_ref\":\"$RD3\"")")"
 check "and the record says standing, whatever it cited" standing "$(q -c "select evidence_ref from work_stage where work_item_id='$WF' and stage='approved'")"
 check "free is that assistant's, not the next one's" APPROVAL_REQUIRED "$(j error "$(st $CK $WB software approved)")"
 WH=$(open $CK "Opened by one who asks" ',"track":"software"')
 check "a job an asking assistant opened waits on him" ask "$(as_user $A authenticated "select continuity_overview()->'tracks'->'$WH'->>'starts'")"
+check "and a free assistant does not start a job another one has" APPROVAL_REQUIRED "$(j error "$(st $MK $WH software approved)")"
 q -c "update work_item set owner_connection_id = '$MK' where id = '$WH'" >/dev/null
 check "handed to a free one, its first step is that one's" free "$(as_user $A authenticated "select continuity_overview()->'tracks'->'$WH'->>'starts'")"
+check "and that one starts it" standing "$(j error "$(st $MK $WH software approved)")$(q -c "select evidence_ref from work_stage where work_item_id = '$WH' and stage = 'approved'")"
+WN=$(open $MK "Put to him" ',"track":"software","next_owner":"Dave"')
+check "a job a free assistant put to him waits on him" ask "$(as_user $A authenticated "select continuity_overview()->'tracks'->'$WN'->>'starts'")"
+check "and the assistant does not start it" APPROVAL_REQUIRED "$(j error "$(st $MK $WN software approved)")"
+check "his hand does" "" "$(j error "$(his $WN software approved)")"
 q -c "update work_item set owner_connection_id = '$CK' where id = '$WF'" >/dev/null
 check "and a free one's job handed to one who asks waits on him" ask "$(as_user $A authenticated "select continuity_overview()->'tracks'->'$WF'->>'starts'")"
 q -c "update work_item set owner_connection_id = '$MK' where id = '$WF'" >/dev/null
@@ -156,7 +182,7 @@ sed "s/PUT-HIS-SIGN-IN-EMAIL-HERE/a@example.test/" "$OPS" > "$tmp/gone.sql"
 q -f "$DOWN" >/dev/null; q -f "$DOWN" >/dev/null
 check "the rollback puts the old functions back, word for word" "$before" "$(shape)"
 check "and takes what 0102 added with it" "0|0" "$(q -c "select (select count(*) from information_schema.tables where table_schema = 'public' and table_name = 'build_grant') || '|' || (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'work_item' and column_name in ('track', 'scope'))")"
-check "a stage already recorded stays" approved "$(q -c "select stage from work_stage where work_item_id = '$WD3' and stage = 'approved'")"
+check "a stage already recorded stays" approved "$(q -c "select stage from work_stage where work_item_id = '$WB' and stage = 'approved'")"
 check "with 0102 gone the ops script stops and says so" "build_free_on stopped, nothing changed. Migration 0102 is not here." "$(stops "$tmp/gone.sql" 'build_free_on stopped, nothing changed.*')"
 q -f "$UP" >/dev/null
 check "and forward again is what it was" "$once" "$(shape)"
