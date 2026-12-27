@@ -1,5 +1,7 @@
 # The chat, rebuilt (26 and 27 December 2026)
 
+Live on 27 December 2026, build `93292a1`. What landed and how it was checked: `REPORT-2026-12-27-CHAT-REBUILD.md`.
+
 This governs the conversation. Where an older note says something else about how the chat reads, saves, asks, remembers or hands off, this
 one is right. The maps beside it: `POWER-MATRIX.md` (what saves at once and what asks), `docs/jarvis-unified/CHAT-TOOLS.md` (what the AI can
 reach), `AGENT-GUIDE.md` (how an assistant answers a job he handed over).
