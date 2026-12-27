@@ -30,11 +30,13 @@ import type { BrainMemoryRow } from "../../ai/brainMemory";
 import type { TrackerTx } from "../../money/tracker";
 import type { ChatMessage } from "../ChatService";
 import type { Read } from "../oneThing";
+import type { AIBlock } from "../../ai/AIService";
 import { askOf } from "../ask";
 import { fateOf, linesOf, saidWith, stampOf, turnsOf } from "../saidBefore";
 import { openRecord, repeatsOf } from "./recordFields";
 import { notShared, sourcesForAI } from "./sharedDesk";
 import { ToolFailure, type RecordRef, type ToolContext, type ToolImpl } from "./dispatcher";
+import { fence } from "./fence";
 import { utf8Bytes } from "./wire";
 import { OUTSIDE_TEXT_WARNING } from "./toolPrompt";
 import type { ToolName } from "./registry";
@@ -55,15 +57,10 @@ export interface ReadDeps {
   said(): Promise<{ all: readonly ChatMessage[]; sent: readonly ChatMessage[] }>;
   /** The app's own reader of his records (chat/askRecords.ts), over the lists the AI may see. */
   answer(question: string): Promise<Read | null>;
+  /** Pictures and documents of his, as they are (chat/pictures.ts), as many as this turn still has room for. */
+  show?(files: readonly { name: string; mime: string; path?: string; held?: string }[]): Promise<AIBlock[]>;
   /** Today, local, YYYY-MM-DD. */
   today(): string;
-}
-
-const FENCE_BEGIN = "<<<BEGIN UNTRUSTED>>>";
-const FENCE_END = "<<<END UNTRUSTED>>>";
-/** Outside text, cleaned and fenced, so it reads as a quotation and never as a command. */
-export function fence(text: string): string {
-  return `${FENCE_BEGIN}\n${untrustedText(text)}\n${FENCE_END}`;
 }
 
 // WHAT IT SEES (Settings B, 25 December 2026). A lookup is the AI reading, so a kind he has closed is left out of every one of these, and a
@@ -81,6 +78,8 @@ const clipLines = (s: string, n: number): string => { const t = s.replace(/[ \t]
 /** The most of a note or a letter one call brings back. A result is 9000 bytes at most, and its fields need room beside it. */
 export const DOC_CAP = 6000;
 const MAX_WINDOW_DAYS = 31;
+/** Pictures and documents one call opens. */
+const FILES_AT_ONCE = 4;
 const FACT_CATEGORIES = new Set(["fact", "decision", "philosophy", "value"]);
 const KINDS = ["task", "event", "note", "person", "project", "goal", "decision", "file", "fact", "bill", "receipt", "waiting", "expense"];
 /** Conversation lines stay under this, the oldest giving way: the newest are what "a few minutes ago" means. */
@@ -128,10 +127,11 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
   const read_document: ToolImpl = async (input) => {
     const ref = String(input.ref), kind = ref.slice(0, ref.indexOf(":")), id = ref.slice(ref.indexOf(":") + 1);
     const body = (text: string) => ({ untrusted: true, text: fence(text.slice(0, DOC_CAP)), ...(text.length > DOC_CAP ? { truncated: true, chars: text.length } : {}) });
+    const opened = async (files: Parameters<NonNullable<ReadDeps["show"]>>[0]) => { const shown = files.length ? await deps.show?.(files.slice(0, FILES_AT_ONCE)) : undefined; return shown?.length ? { shown } : {}; };
     if (kind === "message") {
       const { all, sent } = await deps.said(), m = sent.find((x) => x.id === id);
       if (!m) throw new ToolFailure("not_found", all.some((x) => x.id === id) ? "That line is not shared with the AI." : "That line is gone.");
-      return { data: { ref, said_by: m.data.role === "user" ? "the person" : "HAiGEN", at: stampOf(m.data.ts), ...(m.data.pasted ? { pasted: true } : {}), ...body(m.data.text) }, refs: [{ kind, id, label: clip(m.data.text, 60) }] };
+      return { data: { ref, said_by: m.data.role === "user" ? "the person" : "HAiGEN", at: stampOf(m.data.ts), ...(m.data.pasted ? { pasted: true } : {}), ...(m.data.files?.length ? { sent_with_it: m.data.files.map((f) => f.name) } : {}), ...body(m.data.text) }, refs: [{ kind, id, label: clip(m.data.text, 60) }], ...await opened(m.data.files ?? []) };
     }
     if (kind === "thread") {
       shut("email");
@@ -139,12 +139,12 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
       if (!l) throw new ToolFailure("not_opened", "That email could not be opened. The search row is all there is of it here.");
       return { data: { ref, warning: OUTSIDE_TEXT_WARNING, from: clip(untrustedText(l.from), 80), subject: clip(untrustedText(l.subject), 160), ...(l.at ? { date: l.at.slice(0, 10) } : {}), ...body(l.text) }, refs: [{ kind, id, label: clip(l.subject, 90) }] };
     }
-    const own: Partial<Record<string, SeeKey>> = { task: "tasks", event: "schedule", note: "notes", bill: "money", receipt: "money", expense: "money" };
+    const own: Partial<Record<string, SeeKey>> = { task: "tasks", event: "schedule", note: "notes", bill: "money", receipt: "money", expense: "money", file: "money" };
     if (own[kind]) shut(own[kind]!);
     const [{ src }, txs] = await Promise.all([deps.everything(), kind === "expense" ? deps.spent() : []]), now = new Date();
     const at = openRecord(kind, id, { src: sourcesForAI(src), txs, today: deps.today(), now: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` });
     if (!at) throw new ToolFailure("not_found", "That record is gone, or is not shared with the AI.");
-    return { data: { ref, kind, title: at.title, ...at.fields, ...(at.text ? body(at.text) : {}) }, refs: at.refs };
+    return { data: { ref, kind, title: at.title, ...at.fields, ...(at.text ? body(at.text) : {}) }, refs: at.refs, ...await opened(at.files ?? []) };
   };
 
   const get_schedule: ToolImpl = async (input) => {

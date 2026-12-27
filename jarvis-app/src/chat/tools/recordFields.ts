@@ -20,7 +20,7 @@ import type { BillData } from "../../money/ledger/types";
 import type { WaitingData } from "../../substrate/waiting/types";
 import type { RecordRef } from "./dispatcher";
 
-export interface Opened { title: string; fields: Record<string, unknown>; /** Its long words, when it has them: outside text more often than not. */ text?: string; refs: RecordRef[] }
+export interface Opened { title: string; fields: Record<string, unknown>; /** Its long words, when it has them: outside text more often than not. */ text?: string; refs: RecordRef[]; /** The pictures and documents in it. */ files?: { name: string; mime: string; path: string }[] }
 export interface Shelf { src: Sources; txs: readonly TrackerTx[]; today: string; now: string }
 
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -68,7 +68,9 @@ export function openRecord(kind: string, id: string, s: Shelf): Opened | null {
     }
     case "note": {
       const d = src.notes.find((n) => n.id === id)?.data as unknown as NoteData | undefined;
-      return d ? made(d.title || "Untitled", { area: area(d.category), pinned: d.pinned, tags: d.tags, person: person(d.connections?.find((c) => c.kind === "person")?.targetId) }, noteText(d)) : null;
+      if (!d) return null;
+      const files = (d.blocks ?? []).flatMap((b) => { const f = b as { type: string; name?: string; mime?: string; path?: string }; return (f.type === "photo" || f.type === "file") && f.path ? [{ name: f.name ?? "Picture", mime: f.mime ?? "", path: f.path }] : []; });
+      return { ...made(d.title || "Untitled", { area: area(d.category), pinned: d.pinned, tags: d.tags, person: person(d.connections?.find((c) => c.kind === "person")?.targetId), files: files.map((f) => f.name) }, noteText(d)), ...(files.length ? { files } : {}) };
     }
     case "person": {
       const d = src.people.find((p) => p.id === id)?.data;
@@ -96,8 +98,8 @@ export function openRecord(kind: string, id: string, s: Shelf): Opened | null {
       return d ? made(d.decision, { why: plain(d.why, 600), ruled_out: d.ruledOut, in_force_from: effectiveDay(d), taken_out_of_force: d.revokedAt?.slice(0, 10), replaced_by_a_newer_one: !!d.supersededById, look_again_on: d.revisitOn, about: linksOf(d).map((l) => l.label).filter(Boolean) }, d.notes) : null;
     }
     case "file": {
-      const d = src.files?.find((f) => f.id === id)?.data as { name?: string; mime?: string; addedAt?: string } | undefined;
-      return d ? made(d.name ?? "File", { type: d.mime, added: d.addedAt?.slice(0, 10), contents: "not readable here: the person can open it" }) : null;
+      const d = src.files?.find((f) => f.id === id)?.data as { name?: string; mime?: string; addedAt?: string; path?: string } | undefined;
+      return d ? { ...made(d.name ?? "File", { type: d.mime, added: d.addedAt?.slice(0, 10) }), ...(d.path ? { files: [{ name: d.name ?? "File", mime: d.mime ?? "", path: d.path }] } : {}) } : null;
     }
     case "fact": {
       const own = src.strands?.find((x) => x.id === id)?.data as { text: string; strength?: string; category?: string; createdAt?: string } | undefined;
@@ -110,7 +112,7 @@ export function openRecord(kind: string, id: string, s: Shelf): Opened | null {
     }
     case "receipt": {
       const d = src.receipts?.find((r) => r.id === id)?.data;
-      return d ? made(d.vendor, { amount: usd(d.amountCents), date: d.transactionDate, category: d.category }) : null;
+      return d ? made(d.vendor, { amount: usd(d.amountCents), date: d.transactionDate, category: d.category, picture: tied("file", (d as { attachmentFileId?: string }).attachmentFileId, src.files ?? [], (f: { data: { name?: string } }) => f.data.name ?? "File") }) : null;
     }
     case "expense": {
       const d = s.txs.find((t) => t.id === id)?.data;

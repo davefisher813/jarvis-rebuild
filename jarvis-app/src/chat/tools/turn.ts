@@ -6,6 +6,10 @@
 // and the tool_results the dispatcher produced. Each step is its own request (its own request id, its own budget reservation), so the
 // dollar cap meters a tool turn exactly as it meters any other calls.
 //
+// WHAT WAS SENT IS NEVER CHANGED, ONLY ADDED TO (26 December 2026). A model that thinks leaves what it had worked out sealed in its turn (wire.ts, OwnBlock),
+// and the seal holds only while everything before it is what it was. So its turn goes back exactly as it came, a line of the app's own that it has
+// answered stays where it was, and an answer put together from several parts goes back as words.
+//
 // What the turn RETURNS is what happened, not what the model said happened: the outcomes are the dispatcher's own, and the thread draws
 // receipts and provenance from them (law 3, "action claims render only from dispatcher states, never from the model's words").
 
@@ -15,8 +19,9 @@ import { MAX_STEPS, dispatch, newBudget, type DispatchDeps, type Outcome, type R
 import { WRAP_UP, EMPTY_AGAIN } from "./toolPrompt";
 
 export interface TurnDeps {
-  /** One model step: the messages so far in, the model's words and its calls out. ChatFlow binds the system prompt, the tool names and the gate. */
-  step(messages: AIMessage[]): Promise<AITurn>;
+  /** One model step: the messages so far in, the model's words and its calls out. ChatFlow binds the system prompt, the tool names and the gate. `last`: it
+   *  may not ask for more. */
+  step(messages: AIMessage[], last?: boolean): Promise<AITurn>;
   dispatch: Omit<DispatchDeps, "budget">;
   /** Told, in words, what is being looked at while a call runs ("Checking your schedule"); null when the turn is over. */
   working?(line: string | null): void;
@@ -81,15 +86,15 @@ export async function runToolTurn(history: AIMessage[], deps: TurnDeps): Promise
   // A long answer that went on to look something up: its words so far, which the last step's words follow.
   let before = "";
   // One step, its answer whole. Each part is its own request, reserved and settled like any other.
-  const ask = async (): Promise<{ turn: AITurn; text: string; joined: boolean; cut: boolean }> => {
-    let turn = await deps.step([...messages]);
+  const ask = async (last: boolean): Promise<{ turn: AITurn; text: string; joined: boolean; cut: boolean }> => {
+    let turn = await deps.step([...messages], last);
     let text = turn.text, joined = false;
     while (turn.stop === "max_tokens" && turn.toolCalls.length === 0 && text.trim()) {
       if (left-- <= 0) return { turn, text, joined, cut: true };
       const head = wholeWords(text);
       let next: AITurn;
       try {
-        next = await deps.step([...messages, { role: "assistant", content: head.trimEnd() }, { role: "user", content: CONTINUE }]);
+        next = await deps.step([...messages, { role: "assistant", content: head.trimEnd() }, { role: "user", content: CONTINUE }], last);
       } catch (e) {
         // What was written is paid for and is his; only his own Stop, or the time limit, ends the turn.
         if (stopped(e)) throw e;
@@ -106,17 +111,17 @@ export async function runToolTurn(history: AIMessage[], deps: TurnDeps): Promise
   try {
     for (let step = 1; step <= max; step++) {
       // A copy: the step's caller may keep what it was handed, and this array grows as the turn goes on.
-      let { turn, text: said, joined, cut } = await ask();
+      let { turn, text: said, joined, cut } = await ask(step === max);
       // AN EMPTY REPLY IS ASKED AGAIN, ONCE (26 December 2026: "I didn't get an answer back · Try again" on a message the server had
       // answered with a 200). The model sometimes ends a turn with no words and no call. Nothing was done with that reply, so the same
-      // step is asked once more, with a line saying what happened; only a second empty one reaches him.
-      if (turn.toolCalls.length === 0 && !said.trim() && !before && emptyLeft-- > 0) {
+      // step is asked once more, with a line saying what happened; only a second empty one reaches him. One that declined would decline again.
+      if (turn.toolCalls.length === 0 && !said.trim() && !before && turn.stop !== "refusal" && emptyLeft-- > 0) {
         const last = messages.at(-1);
         const nudged: AIMessage[] = last && last.role === "user"
           ? [...messages.slice(0, -1), { role: "user", content: typeof last.content === "string" ? `${last.content}\n\n${EMPTY_AGAIN}` : [...last.content, { type: "text", text: EMPTY_AGAIN }] }]
           : [...messages];
-        const again = await deps.step(nudged).catch((e) => { if (stopped(e)) throw e; return null; });
-        if (again && (again.text.trim() || again.toolCalls.length)) { turn = again; said = again.text; joined = false; cut = false; }
+        const again = await deps.step(nudged, step === max).catch((e) => { if (stopped(e)) throw e; return null; });
+        if (again && (again.text.trim() || again.toolCalls.length)) { turn = again; said = again.text; joined = false; cut = false; messages.splice(0, messages.length, ...nudged); }
       }
       const text = said.trim();
       const whole = [before, text].filter(Boolean).join("\n\n");
@@ -126,7 +131,7 @@ export async function runToolTurn(history: AIMessage[], deps: TurnDeps): Promise
       if (joined) before = whole;
 
       // The model's own turn goes back exactly as it asked (a text block only when there is text: an empty one is refused upstream).
-      const asked: AIBlock[] = [
+      const asked: AIBlock[] = turn.raw && !joined ? turn.raw : [
         ...(text ? [{ type: "text" as const, text }] : []),
         ...turn.toolCalls.map((c): AIBlock => ({ type: "tool_use", id: c.id, name: c.name, input: c.input })),
       ];
@@ -138,7 +143,7 @@ export async function runToolTurn(history: AIMessage[], deps: TurnDeps): Promise
         const o = await dispatch(call, { ...deps.dispatch, budget });
         if (o.state === "ran" && !o.talk) await deps.recordRead?.(call.name);
         outcomes.push(o);
-        results.push({ type: "tool_result", tool_use_id: call.id, content: o.content, ...(o.isError ? { is_error: true } : {}) });
+        results.push({ type: "tool_result", tool_use_id: call.id, content: o.shown ? [{ type: "text", text: o.content }, ...o.shown] : o.content, ...(o.isError ? { is_error: true } : {}) });
       }
       // The choices are the question, and nothing more is said until he has picked. What else it asked for in the same breath is done by now.
       if (turn.toolCalls.some((c, i) => c.name === "offer_choices" && outcomes[outcomes.length - turn.toolCalls.length + i]?.talk === "asked")) return { text: whole, outcomes, steps: step, ended: "asked" };

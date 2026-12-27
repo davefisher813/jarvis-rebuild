@@ -28,6 +28,7 @@ import { TOOL_REGISTRY, REF_PATTERN, TALK_TOOL_NAMES, WRITE_TOOL_NAMES, type Rea
 import { validateInput } from "./validate";
 import { ASKED_NOTE, DONE_NOTE, HANDED_NOTE, PARTS_NOTE, PROPOSED_NOTE, REFUSAL_TEXT } from "./toolPrompt";
 import { utf8Bytes, type ToolCall } from "./wire";
+import type { AIBlock } from "../../ai/AIService";
 import { MAX_PROPOSALS_PER_TURN, type ProposalContent, type ProposalStore } from "./proposals";
 import type { Choice, Proposer } from "./propose";
 import type { Placed } from "../asks";
@@ -53,6 +54,8 @@ export interface RecordRef {
 export interface ToolRun {
   data: Record<string, unknown>;
   refs?: RecordRef[];
+  /** A picture or a document it was asked to open, shown behind the result as it is. */
+  shown?: AIBlock[];
 }
 
 export interface ToolContext {
@@ -95,6 +98,8 @@ export interface Outcome {
   content: string;
   isError: boolean;
   refs: RecordRef[];
+  /** What goes behind it (ToolRun). */
+  shown?: AIBlock[];
 }
 
 /** What a turn has spent so far. One per turn; the dispatcher reads and advances it. */
@@ -105,6 +110,8 @@ export interface TurnBudget {
   proposals: number;
   /** Changes this turn has made at once from the person's own words. */
   made: number;
+  /** Which cards those are: several things on one card are one card. */
+  up?: Set<string>;
 }
 
 export function newBudget(): TurnBudget {
@@ -114,7 +121,7 @@ export function newBudget(): TurnBudget {
 /** Changes one turn may make at once from his own words (26 December 2026: he said seven tasks and three went through). A list he dictates is
  *  not three long, and nothing here waits on a tap; the ceiling is only so that a turn cannot run away. A change is never counted against the
  *  turn's lookups, so what he asked for is done whatever else was looked up on the way. */
-export const MAX_MADE_PER_TURN = 20;
+export const MAX_MADE_PER_TURN = 40;
 
 export interface TalkDeps {
   /** Gives the job to his agents and says where it stands ("Handed to your team"). */
@@ -213,7 +220,7 @@ export async function dispatch(call: ToolCall, d: DispatchDeps): Promise<Outcome
   const room = Math.max(256, Math.min(RESULT_BYTES, TURN_RESULT_BYTES - d.budget.bytes));
   const content = boundedJson({ ok: true, ...run.data, asOf: d.ctx.now.toISOString() }, room);
   d.budget.bytes += utf8Bytes(content);
-  return { call, state: "ran", content, isError: false, refs };
+  return { call, state: "ran", content, isError: false, refs, ...(run.shown?.length ? { shown: run.shown } : {}) };
 }
 
 /** A failure in its own words when it chose them, with what it is about, so the next call can name it. A raw error could carry a record's text, so it never is. */
@@ -257,7 +264,8 @@ async function propose(call: ToolCall, def: ToolDef, d: DispatchDeps): Promise<O
     for (const content of all) {
       if (full()) { placed.push({ state: "failed", id: "", text: REFUSAL_TEXT.too_many_cards }); continue; }
       const p = await d.place(def.name as WriteToolName, content).catch((e: unknown): Placed => { if (all.length === 1) throw e; return { state: "failed", id: "", text: e instanceof ToolFailure ? e.message : REFUSAL_TEXT.failed }; });
-      if (p.state === "done") d.budget.made += 1; else if (p.state === "open") d.budget.proposals += 1;
+      const up = d.budget.up ??= new Set();
+      if (p.state === "done") d.budget.made += 1; else if (p.state === "open" && !up.has(p.id)) { up.add(p.id); d.budget.proposals += 1; }
       placed.push(p);
     }
     const refs = placed.flatMap((p) => (p.state === "done" ? p.refs.map((r) => ({ kind: r.kind, id: r.id, label: r.label })) : []));

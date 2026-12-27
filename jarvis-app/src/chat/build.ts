@@ -68,6 +68,14 @@ export function flipOf(c: ProposalContent, made: { kind: string; id: string } | 
   return { label, act: keepAct({ kind: "move_event", id: made.id, was, to: { date: alt.date ?? r.date, start: alt.start, ...(alt.end ? { end: alt.end } : {}) }, ...(r.recurrence ? { scope: "all" as const, on: r.date } : {}) }) };
 }
 
+/** A change that only adds things, as the things it adds. Null for one that touches what is there already: that is always a line of its own. */
+export function addsOf(c: ProposalContent): { plan: PlannedSave[]; names: Record<string, string> } | null {
+  if (c.kind === "save") return { plan: c.plan, names: c.names ?? {} };
+  if (c.kind !== "create_task") return null;
+  const { text: title, due, priority, personId, personName } = c;
+  return { plan: [{ kind: "task", title, result: { kind: "task", title, ...(due ? { date: due } : {}), ...(priority ? { priority } : {}), ...(personId ? { personId } : {}) }, write: { raw: title } }], names: personId && personName ? { [personId]: personName } : {} };
+}
+
 /** His words kept exactly as he said them, as the one thing he says they are. */
 export const filedAs = (kind: "task" | "note", text: string | readonly string[]): AppChange => {
   const one = (words: string): PlannedSave => {

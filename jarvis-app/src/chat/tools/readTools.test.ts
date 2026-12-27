@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import type { Item } from "@core";
-import { fence, makeReadTools, type ReadDeps } from "./readTools";
+import { makeReadTools, type ReadDeps } from "./readTools";
+import { fence } from "./fence";
 import { dispatch, newBudget, type ToolContext } from "./dispatcher";
 import type { ToolCall } from "./wire";
 import type { Sources } from "../../search/find";

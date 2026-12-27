@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "./ChatService";
 import type { ChatProvenance } from "./types";
-import { entryOf, threadFor, transcript, THREAD_ROOM } from "./thread";
+import { entryOf, namedIn, threadFor, transcript, THREAD_ROOM } from "./thread";
 import { keepAct, type Ask } from "./ask";
 
 // What the model and his agents are handed of the conversation (Dave, 26 December 2026: "For me to just tell it to look back a few minutes and it
@@ -79,5 +79,20 @@ describe("the conversation as the model reads it", () => {
     const t = transcript([line("user", "order more baseballs"), line("jarvis", "Added: Order more baseballs", { kind: "action", refs: [{ kind: "task", id: "t1", label: "Order More Baseballs" }], ask: ask({ state: "done" }) })], 10_000);
     expect(t.split("\n")).toHaveLength(2);
     expect(t).toMatch(/^Sat, Dec 26, 2026, .*, him: order more baseballs\n.*HAiGEN: \(Done\) Added: Order more baseballs$/);
+  });
+});
+
+// 26 December 2026: "pictures and files included in what it reads before answering", and one from last week too, when he asks about it.
+describe("what he sent earlier can be opened again", () => {
+  const withFile = (text: string): ChatMessage => { const m = line("user", text); return { ...m, data: { ...m.data, files: [{ name: "Rules.pdf", mime: "application/pdf", path: "u/m/Rules.pdf" }] } }; };
+  it("his line names what came with it, and the ref that opens it", () => {
+    n = 0;
+    const a = withFile("read this"), out = threadFor([a, line("jarvis", "It is the league rulebook."), line("user", "what does rule 4 say")], { text: "what does rule 4 say" });
+    expect(out[0]!.content).toMatch(new RegExp(`Rules\\.pdf[\\s\\S]*\\[message:${a.id}\\]`));
+  });
+  it("a ref the conversation itself names may be used, and no other", () => {
+    n = 0;
+    const a = withFile("read this"), b = line("jarvis", "Saved: Milk", { kind: "action", refs: [{ kind: "task", id: "t1", label: "Milk" }, { kind: "room", id: "r1", label: "The Room" }] });
+    expect(namedIn([a, b, line("user", "ok")])).toEqual([`message:${a.id}`, "task:t1"]);
   });
 });

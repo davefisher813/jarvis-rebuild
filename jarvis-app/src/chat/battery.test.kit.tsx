@@ -10,6 +10,7 @@ import ChatFlow from "./ChatFlow";
 import { WaitingService } from "../substrate/waiting/WaitingService";
 import type { AIService, AITurn } from "../ai/AIService";
 import { forgetCapture } from "../box/capturing";
+import { FIRST_WIN_ASK } from "./firstWin";
 import { powerKey } from "./power";
 import { writeMirror } from "../data/SettingsService";
 
@@ -27,8 +28,12 @@ vi.mock("../email/emailClient", async (real) => ({ ...(await real<object>()),
   listAccounts: async () => ({ ok: true, value: [{ id: "a", address: "me@x.example", state: "connected", last_sync_at: new Date().toISOString() }] }),
   searchCached: async (_c: unknown, q: string) => ({ ok: true, value: { rows: `${LETTER.from_name} ${LETTER.subject} ${LETTER.snippet}`.toLowerCase().includes(q.toLowerCase()) ? [LETTER] : [], coverage: "cached", q, window: 90 } }),
   inboxPage: async () => ({ ok: true, value: { rows: [LETTER], next: null } }), readMessage: async () => ({ ok: true, value: { ...LETTER, text: TRAP, html: "", to_addresses: [], cc_addresses: [] } }) }));
-vi.mock("../hub/hubClient", async (real) => ({ ...(await real<object>()), continuityOverview: async () => ({ ok: true, value: { items: [], holds: [], rulings: [] } }),
-  agentHub: async () => ({ ok: true, value: { agents: [], room: [] } }), roomLadder: async () => ({ ok: true, value: { messages: [] } }), roomState: async () => ({ ok: true, value: { seats: [], flags: [] } }), roomReplies: async () => ({ ok: true, value: [] }) }));
+// Nobody is connected, unless a test brings a Room of its own (hub/room.test.kit.ts): then the app's own client talks to that.
+vi.mock("../hub/hubClient", async (real) => {
+  const own = await real<Record<string, (...a: unknown[]) => unknown>>(), or = (name: string, empty: unknown) => async (...a: unknown[]) => (db.client && "rpc" in db.client ? own[name]!(...a) : empty);
+  return { ...own, continuityOverview: or("continuityOverview", { ok: true, value: { items: [], holds: [], rulings: [] } }), agentHub: or("agentHub", { ok: true, value: { agents: [], room: [] } }), roomLadder: or("roomLadder", { ok: true, value: { messages: [] } }),
+    roomState: or("roomState", { ok: true, value: { seats: [], flags: [] } }), roomReplies: or("roomReplies", []) };
+});
 
 // ---- The clock: real time, going on from the moment he said it. ----
 const RealDate = Date, zone = process.env.TZ;
@@ -96,10 +101,10 @@ export async function seed(over: { marcos?: number; people?: boolean; plain?: tr
     await waiting.create({ title: "January field time", waitingFor: "January field time", counterpartyDisplay: "Kim Lee", contactId: who.get("Kim Lee"), status: "resolved", startedAt: "2026-12-15T12:00:00Z", resolvedAt: "2026-12-22T15:00:00Z", evidence: { kind: "reply", at: "2026-12-22T15:00:00Z", from: "Kim Lee", words: "January works, Tuesdays and Thursdays are yours" } } as never);
   });
 }
-export async function open(way: Way, o: { when?: string; seed?: Parameters<typeof seed>[0] | false; store?: Store; keep?: boolean; power?: { eventAdd: "free" | "ask" | "never"; eventMove: "free" | "ask" | "never" } } = {}) {
+export async function open(way: Way, o: { when?: string; seed?: Parameters<typeof seed>[0] | false; store?: Store; keep?: boolean; power?: { eventAdd: "free" | "ask" | "never"; eventMove: "free" | "ask" | "never" }; room?: { client: object }; /** The conversation the app opens on, and not one of his separate chats. */ main?: true } = {}) {
   if (!o.keep) { cleanup(); localStorage.clear(); forgetCapture(); }
   at(o.when ?? NIGHT);
-  wrote = []; watching = false; kinds.clear(); names.clear(); db.client = {};
+  wrote = []; watching = false; kinds.clear(); names.clear(); db.client = o.room?.client ?? {};
   ai.available = way !== "off";
   ai.complete.mockReset(); ai.completeTurn.mockReset();
   if (way === "unreachable") { ai.complete.mockRejectedValue(new TypeError("Failed to fetch")); ai.completeTurn.mockRejectedValue(new TypeError("Failed to fetch")); }
@@ -108,12 +113,13 @@ export async function open(way: Way, o: { when?: string; seed?: Parameters<typeo
   user = `battery-${way}-${++n}`;
   // His own level (his ruling of the five calls: his own events save right away), as his account holds it (power.ts).
   writeMirror(powerKey(user), { value: o.power ?? { eventAdd: "free", eventMove: "free" }, updatedAt: 0 });
-  render(<NotesProvider userId={user} store={o.store ?? new Store(new Watched())}><Grab /><ChatFlow onOpen={() => {}} onCompose={() => {}} /></NotesProvider>);
+  render(<NotesProvider userId={user} store={o.store ?? new Store(new Watched())}><Grab /><ChatFlow onOpen={() => {}} onCompose={() => {}} {...(o.main ? { main: true, thread: null } : {})} /></NotesProvider>);
   await screen.findByRole("textbox");
   if (o.seed !== false) await seed(o.seed);
   watching = true;
 }
-export const drawn = () => [...document.querySelectorAll<HTMLElement>(".chat-thread .chat-jarvis, .chat-thread .answer-card, .chat-thread .ask-card, .chat-thread .ask-row, .chat-thread .ask-plan")].filter((e, _i, all) => !all.some((o) => o !== e && o.contains(e)));
+/** What HAiGEN has said. A new account's one opening line is not an answer to anything. */
+export const drawn = () => [...document.querySelectorAll<HTMLElement>(".chat-thread .chat-jarvis, .chat-thread .answer-card, .chat-thread .ask-card, .chat-thread .ask-row, .chat-thread .ask-plan")].filter((e, _i, all) => !all.some((o) => o !== e && o.contains(e)) && e.textContent !== FIRST_WIN_ASK);
 export const words = (e: Element) => { const c = e.cloneNode(true) as Element; c.querySelectorAll("p, div, button, li, span").forEach((x) => x.append(" ")); return (c.textContent ?? "").replace(/\s+/g, " ").trim(); };
 export const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 /** Say it, let it finish, and hand back everything that was said after it. */
@@ -129,6 +135,11 @@ export const tap = async (name: string | RegExp) => { const b = screen.getAllByR
 /** The thumb rule: a tap right after another is the end of that one (asks.ts). */
 export const thumb = () => wait(480);
 export const thread = () => words(document.querySelector(".chat-thread")!);
+/** What it answers when it is asked something small with no tools: where a picture belongs, or what is on it. */
+export const tells = (...words: string[]) => { ai.complete.mockReset(); for (const w of words) ai.complete.mockResolvedValueOnce(w); ai.complete.mockResolvedValue("note"); };
+export const smallAsks = () => ai.complete.mock.calls as [{ role: string; content: unknown }[], unknown, { tier?: string }][];
+/** His switch, or the connection, changed while the conversation is open. */
+export const aiIs = (on: boolean) => { ai.available = on; };
 export const asked = () => ai.complete.mock.calls.length + ai.completeTurn.mock.calls.length;
 /** What the model answers from here on, one turn at a time: what it asks the app to do, then its words. */
 export const script = (...turns: AITurn[]) => { ai.completeTurn.mockReset(); for (const t of turns) ai.completeTurn.mockResolvedValueOnce(t); ai.completeTurn.mockResolvedValue({ text: "", toolCalls: [], stop: "end_turn" }); };

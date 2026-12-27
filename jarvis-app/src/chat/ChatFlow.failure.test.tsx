@@ -114,10 +114,11 @@ describe("Try Now", () => {
     fireEvent.click(tryNow()!);
     await screen.findByText("Paris.");
     for (const call of ai.complete.mock.calls) {
-      const sent = call[0] as { role: string; content: string }[];
+      // What the app knows stands in front of his words, in the same message (26 December 2026).
+      const sent = call[0] as { role: string; content: unknown }[];
       expect(sent.map((m) => m.role)).toEqual(["user"]);
-      expect(sent[0]!.content).toContain(Q);
-      expect(sent[0]!.content).not.toMatch(/isn't answering|Holding this/);
+      expect(JSON.stringify(sent[0]!.content)).toContain(Q);
+      expect(JSON.stringify(sent[0]!.content)).not.toMatch(/isn't answering|Holding this/);
     }
   });
 

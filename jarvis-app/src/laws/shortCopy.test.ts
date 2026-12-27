@@ -116,8 +116,6 @@ const EXEMPT_FILES = new Set([
   // rendered string lives in MoneyFlow.tsx, which this law scans normally.
   "money/receiptExtract.ts",
   "brain/docs/BrainDocPage.tsx",
-  // 23 December 2026: what goes in front of a question about a picture he sent. Written for the model, never rendered.
-  "chat/lookPrompt.ts",
   // 24 December 2026: how the model speaks in AI Coach Chat. Written for the model, never rendered.
   "gym/coachPrompt.ts",
   // 24 December 2026 (the workout redesign, Dave: "a new design"): the lines the workout says out loud. Heard, never drawn.

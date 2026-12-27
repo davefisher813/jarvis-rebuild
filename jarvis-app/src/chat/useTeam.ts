@@ -1,7 +1,7 @@
 // THE LINE BETWEEN THIS CHAT AND HIS AGENTS (chat/team.ts says why). It reads the register when the chat opens, sends his words to the Room under his own
 // sign-in, says "has it" only when the server's own delivery record says so, and brings each answer back into the chat it was asked from. It reads
 // when the chat opens, when he comes back to it, when a Room message lands, and a few times just after he sends; never on a standing timer.
-import { postWhole } from "../box/outbox";
+import { fileLine, LINK_S, postWhole } from "../box/outbox";
 import { newId } from "../box/keep";
 import { useCallback, useEffect, useRef } from "react";
 import { agentHub, answerQuestion, continuityOverview, roomLadder, roomReplies, roomState, type RoomMessage, type RpcClient, type WorkQuestion } from "../hub/hubClient";
@@ -39,6 +39,7 @@ function keepRoster(userId: string | null, members: readonly Member[]) {
 
 /** A job of his is looked after for two weeks. After that the Room is where it is. */
 const HAND_FOR_MS = 14 * 86_400_000;
+const FILE_WAIT_MS = 90_000;
 const isJob = (m: ChatMessage): m is ChatMessage & { data: { provenance: { hand: Hand; asked?: Asked & { has?: boolean } } } } => !!m.data.provenance?.hand;
 const OPEN_QUESTION = new Set(["queued", "delivered", "seen"]);
 /** One of them asking him for a decision (0075), as a choice in his conversation. The server's own alternatives, in its order. */
@@ -49,7 +50,7 @@ export function askedBy(q: WorkQuestion): Ask {
     options: q.alternatives.map((a) => ({ key: a.key, label: a.label, ...(a.unblocks ? { sub: a.unblocks } : {}) })) };
 }
 
-export function useTeam(client: RpcClient | null, chat: ChatService, reload: () => Promise<unknown>, userId: string | null = null, o: { /** The main conversation looks after every chat's jobs: he need not open the chat a job came from for its answer to land in it. */ all?: ChatService; /** The conversation as it may be handed on: his private areas are not in it. */ shareable?: (said: ChatMessage[]) => Promise<ChatMessage[]> } = {}) {
+export function useTeam(client: RpcClient | null, chat: ChatService, reload: () => Promise<unknown>, userId: string | null = null, o: { /** The main conversation looks after every chat's jobs: he need not open the chat a job came from for its answer to land in it. */ all?: ChatService; /** The conversation as it may be handed on: his private areas are not in it. */ shareable?: (said: ChatMessage[]) => Promise<ChatMessage[]>; /** A link one of them can open for so many seconds, to a file of his. */ link?: (path: string, seconds: number) => Promise<string | null> } = {}) {
   const opts = useRef(o);
   opts.current = o;
   const team = useRef<Team | null>(null), first = useRef<Promise<Team> | null>(null);
@@ -104,7 +105,11 @@ export function useTeam(client: RpcClient | null, chat: ChatService, reload: () 
       const to = h.to ? now.members.find((x) => x.name === h.to!.name) : undefined;
       if (notConnected(to)) { if (!h.off) await write(m, { ...bare, off: true }); continue; }
       const same = mine.filter((x) => (x.data.chat ?? null) === (m.data.chat ?? null)), said = same.slice(0, same.findIndex((x) => x.id === m.id)), talk = h.why === "asked" ? "" : transcript(await (opts.current.shareable?.(said) ?? Promise.resolve(said)).catch(() => []), HAND_ROOM);
-      const sent = await postWhole(client, handBody(h, talk), to?.connection ?? h.to?.connection ?? null, h.key).catch(() => null);
+      // A picture still on its way up is waited for a little: without it the job is half a job.
+      const his = h.line ? mine.find((x) => x.id === h.line)?.data.files ?? [] : [];
+      if (his.some((f) => !f.path) && Date.now() - Date.parse(m.data.ts) < FILE_WAIT_MS) continue;
+      const files = await Promise.all(his.map(async (f) => { const url = f.path ? await opts.current.link?.(f.path, LINK_S).catch(() => null) : null; return url ? fileLine(f, url) : HAND_JOB.noFile(f.name); }));
+      const sent = await postWhole(client, handBody(h, talk, files), to?.connection ?? h.to?.connection ?? null, h.key).catch(() => null);
       if (!sent) { if (!h.tried) await write(m, { ...bare, tried: true }); continue; }
       const asked: Asked = { id: sent.id, at: sent.at, to: to?.connection ?? null, name: h.to?.name ?? null };
       // What he said to one of them himself reads the way it always has.

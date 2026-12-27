@@ -34,11 +34,11 @@ describe("two events in one sentence, read by the model", () => {
     await open("on", { seed: { plain: true } });
     script(calls(SQUAD, RYAN), answers("Both are on Sunday."));
     await say(HARD);
-    const [first, system, opts] = sent()[0]!;
+    const [first, , opts] = sent()[0]!;
     expect(first.at(-1)).toMatchObject({ role: "user" });
     expect(JSON.stringify(first.at(-1))).toContain("elite squad runs tomorrow");
     expect(opts.tools).toEqual(expect.arrayContaining(["create_event", "update_event", "create_task", "create_reminder", "hand_off", "search_conversation"]));
-    expect(JSON.stringify(system)).toMatch(/December 26, 2026/);
+    expect(JSON.stringify(first.at(-1))).toMatch(/December 26, 2026/);
     const results = (sent()[1]![0].at(-1)!.content as { type: string; content: string; is_error?: boolean }[]).filter((b) => b.type === "tool_result");
     expect(results).toHaveLength(2);
     for (const r of results) expect(JSON.parse(r.content)).toMatchObject({ ok: true, status: "done" });

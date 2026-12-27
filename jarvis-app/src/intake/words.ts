@@ -49,6 +49,7 @@ export const HAND_JOB = {
     "Nothing here is his approval to spend, send, delete or change his calendar. Those still need his own yes.",
   ],
   talk: "The conversation up to here, oldest first:",
+  noFile: (name: string) => `(He sent a file with it that has not come through: ${name})`,
   back: (job: string) => `He took this back: ${JSON.stringify(job)}. Stop work on it.`,
   answer: (question: string, answer: string) => `He answered your question ${JSON.stringify(question)}: ${answer}`,
 } as const;

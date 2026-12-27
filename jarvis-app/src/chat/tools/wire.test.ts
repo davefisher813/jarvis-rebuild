@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { MAX_TOOL_INPUT_BYTES, MAX_TOOL_RESULT_BYTES, MAX_TOOL_USE_PER_REPLY, shapeReply, toolBlockOk, utf8Bytes } from "./wire";
+import { MAX_OWN_BYTES, MAX_TOOL_INPUT_BYTES, MAX_TOOL_RESULT_BYTES, MAX_TOOL_USE_PER_REPLY, ownBlockOk, shapeReply, toolBlockOk, utf8Bytes } from "./wire";
 
 // WHAT A TOOL CALL LOOKS LIKE ON THE WIRE (chat box order, 2026-10-24). This is the door a hostile body would use, so both directions
 // are held here: what the proxy lets in, and what it lets out.
@@ -52,6 +52,16 @@ describe("toolBlockOk: a tool_use may only be the assistant's, a tool_result onl
     expect(utf8Bytes("…")).toBe(3);
   });
 
+  // 26 December 2026: the chat may be handed the picture or the document it asked to open.
+  it("a result may hold what was opened behind its words, judged by whoever asks, and only for the chat", () => {
+    const image = { type: "image", source: {} }, held = result({ content: [{ type: "text", text: "{}" }, image] });
+    expect(toolBlockOk(held, "user", ALLOWED, () => true)).toBe(true);
+    expect(toolBlockOk(held, "user", ALLOWED, () => false)).toBe(false);
+    expect(toolBlockOk(held, "user", ALLOWED)).toBe(false);
+    expect(toolBlockOk(result({ content: [image] }), "user", ALLOWED, () => true)).toBe(false);
+    expect(toolBlockOk(result({ content: [{ type: "text", text: "x".repeat(MAX_TOOL_RESULT_BYTES + 1) }, image] }), "user", ALLOWED, () => true)).toBe(false);
+  });
+
   it("does not judge a block that is not a tool block", () => {
     expect(toolBlockOk({ type: "text", text: "hi" }, "user", ALLOWED)).toBe(false);
     expect(toolBlockOk({ type: "image" }, "user", ALLOWED)).toBe(false);
@@ -83,6 +93,35 @@ describe("shapeReply: what leaves the proxy", () => {
   it("returns at most as many calls as a long list of his needs, so the conversation the app carries stays whole", () => {
     const many = Array.from({ length: MAX_TOOL_USE_PER_REPLY + 5 }, (_, i) => ({ type: "tool_use", id: `toolu_${String(i).padStart(8, "0")}`, name: "search_items", input: { query: String(i) } }));
     expect(shapeReply(many, ALLOWED).toolCalls).toHaveLength(MAX_TOOL_USE_PER_REPLY);
+  });
+
+  // What a thinking model leaves itself goes back exactly as it came, or not at all: one that cannot be read takes the rest with it.
+  const thought = { type: "thinking", thinking: "", signature: "sealed" }, asks = { type: "tool_use", id: "toolu_01AbCdEf", name: "search_items", input: { query: "plumber" } };
+  it("keeps a turn that asked for something whole and in order, without the empty text the provider will not take back", () => {
+    const r = shapeReply([thought, { type: "text", text: "" }, { type: "text", text: "Looking." }, asks], ALLOWED);
+    expect(r).toEqual({ text: "Looking.", toolCalls: [{ id: asks.id, name: asks.name, input: asks.input }], raw: [thought, { type: "text", text: "Looking." }, asks] });
+  });
+  it("with one of them unreadable, none of them goes back, and the words and the call still do", () => {
+    const r = shapeReply([{ type: "thinking", thinking: "" }, thought, asks] as never, ALLOWED);
+    expect(r).not.toHaveProperty("raw");
+    expect(r.toolCalls).toHaveLength(1);
+  });
+  it("an answer in words has nothing to go back with", () => {
+    expect(shapeReply([thought, { type: "text", text: "Friday." }], ALLOWED)).toEqual({ text: "Friday.", toolCalls: [] });
+  });
+  it("what a model asked for before it declined is never run: the one that went on from there is the answer's", () => {
+    const turned = { type: "fallback", from: { model: "a" }, to: { model: "b" } };
+    const r = shapeReply([{ type: "text", text: "First. " }, { ...asks, id: "toolu_01Before1" }, turned, { type: "text", text: "Then." }, asks] as never, ALLOWED);
+    expect(r.text).toBe("First. Then.");
+    expect(r.toolCalls.map((x) => x.id)).toEqual([asks.id]);
+    expect(r.raw).toEqual([{ type: "text", text: "First. " }, turned, { type: "text", text: "Then." }, asks]);
+  });
+  it("only a model's own turn may hold one, whole, with nothing beside it, and under a size", () => {
+    expect(ownBlockOk(thought, "assistant")).toBe(true);
+    expect(ownBlockOk(thought, "user")).toBe(false);
+    expect(ownBlockOk({ ...thought, more: 1 }, "assistant")).toBe(false);
+    expect(ownBlockOk({ type: "redacted_thinking", data: "x".repeat(MAX_OWN_BYTES) }, "assistant")).toBe(false);
+    expect(ownBlockOk({ type: "text", text: "hi" }, "assistant")).toBe(false);
   });
 
   it("an empty or missing reply is empty, not an error", () => {

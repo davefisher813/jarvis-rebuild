@@ -5,9 +5,8 @@ import { onPressKey } from "../../shared/pressable";
 import BackPill from "../../shared/BackPill";
 import { createPortal } from "react-dom";
 import type { AIService } from "../../ai/AIService";
-import { buildVisionMessage } from "../../ai/AIService";
 import { JARVIS_VOICE } from "../../ai/voice";
-import { encodeImageForVision } from "../../shared/imageEncode";
+import { readWhole } from "../../files/readWhole";
 import { todayISO } from "../../tasks/grouping";
 import { scheduleExtractPrompt, parseScheduleExtract, readPlainSentences, buildScheduleRows, type ExtractedEvent, type ScheduleRow } from "../scheduleExtract";
 import { fmtRange } from "../calendar";
@@ -21,6 +20,8 @@ import { weekdayShortDate } from "../../shared/dateFormat";
 
 // How long a read may take before it is called failed. A schedule read normally answers in under ten seconds.
 const READ_DEADLINE_MS = 45_000;
+// A whole document is read by the model that reads one, which thinks first and takes longer.
+const DOCUMENT_DEADLINE_MS = 150_000;
 
 const CHEV = (
   <div className="chev" />
@@ -107,19 +108,19 @@ export default function ScheduleUploadFlow({
     }
   };
 
-  const runExtract = async (message: Parameters<AIService["complete"]>[0][number], source: "photo" | "text" = "photo", pasted = "") => {
+  const runExtract = async (message: Parameters<AIService["complete"]>[0][number], source: "photo" | "text" = "photo", pasted = "", tier?: "chat") => {
     setBusy(true);
     setFailure(null);
     // THE READ HAS A DEADLINE. Without one, a request that never comes back leaves the sheet on "Reading..." for good.
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), READ_DEADLINE_MS);
+    const timer = setTimeout(() => ctl.abort(), tier ? DOCUMENT_DEADLINE_MS : READ_DEADLINE_MS);
     const say = (m: string) => { setFailure(m); showToast({ message: m }); };
     try {
       // Same fix as the gym uploader (audit 2026-08-07): this call had no
       // system prompt at all, the one thing voice.ts says no AI surface may
       // skip. Titles stay the source's own words; the voice rules govern the
       // model's side of the exchange.
-      const out = await ai.complete([message], JARVIS_VOICE, { signal: ctl.signal, reads: [] });
+      const out = await ai.complete([message], JARVIS_VOICE, { signal: ctl.signal, reads: [], ...(tier ? { tier } : {}) });
       // A plain sentence with a day and a time is an event whatever the model's reply looked like; the pasted lines are read directly
       // when it found nothing (readPlainSentences). Photos have no text to fall back on.
       const found = parseScheduleExtract(out) ?? (source === "text" ? readPlainSentences(pasted, todayISO()) : null);
@@ -141,11 +142,11 @@ export default function ScheduleUploadFlow({
 
   const onFile = async (file: File) => {
     try {
-      const img = await encodeImageForVision(file);
-      setThumb(`data:${img.mediaType};base64,${img.data}`);
-      await runExtract(buildVisionMessage(scheduleExtractPrompt(todayISO()), img.data, img.mediaType));
+      const read = await readWhole(scheduleExtractPrompt(todayISO()), file);
+      if (read.thumb) setThumb(read.thumb);
+      await runExtract(read.message, read.words ? "text" : "photo", read.words ?? "", read.tier);
     } catch {
-      showToast({ error: true, message: "Couldn't Open That Image \u00b7 Try Another File" });
+      showToast({ error: true, message: /^image\//.test(file.type) ? "Couldn't Open That Image \u00b7 Try Another File" : "Couldn't Open That File \u00b7 Try Another One" });
     }
   };
 

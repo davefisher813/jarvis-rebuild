@@ -80,7 +80,7 @@ export interface CardTally { opened: number; waiting: number; made: number; fail
 
 /** The same, from each change's own line in the conversation as it is now. A change with no line (his setting refused it) counts as not made. */
 export function tallyOf(outcomes: readonly Pick<Outcome, "state" | "proposalId" | "placed" | "code" | "talk">[], stateOf: (id: string) => AskState | undefined): CardTally {
-  const t = { opened: 0, waiting: 0, made: 0, failed: 0 };
+  const t = { opened: 0, waiting: 0, made: 0, failed: 0 }, counted = new Set<string>();
   for (const o of outcomes) {
     // What was taken back is a change that was made, and its line says so already.
     if (o.talk === "undone") { t.opened++; t.made++; continue; }
@@ -88,6 +88,8 @@ export function tallyOf(outcomes: readonly Pick<Outcome, "state" | "proposalId" 
     const all = o.placed ?? (o.state === "failed" && (o.code === "switched_off" || o.code === "not_saved") ? [{ state: "failed" as const }]
       : o.proposalId && (o.state === "done" || o.state === "proposed") ? [{ id: o.proposalId, state: o.state === "done" ? "done" as const : "open" as const }] : []);
     for (const p of all) {
+      // Everything read off one paper is one card (ChatFlow, the sheet), however many calls it took.
+      if (p.id && p.state === "open") { if (counted.has(p.id)) continue; counted.add(p.id); }
       t.opened++;
       if (p.state === "never" || p.state === "failed") { t.failed++; continue; }
       const now = (p.id ? stateOf(p.id) : undefined) ?? p.state;

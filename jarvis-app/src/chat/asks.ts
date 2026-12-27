@@ -168,6 +168,9 @@ export class Asks {
     }
   }
 
+  /** He has set this to Never: the words that say so and where to change it. */
+  refused(c: ProposalContent, own: boolean): string | null { const r = ruleFor(c, this.d().power(), own); return r.rule === "never" ? POWER_NEVER[r.by!] : null; }
+
   /** Every way on that these offer is one he has set to Never: there is nothing to pick between, and this says where to change it. */
   shut(options: readonly AskOption[]): string | null {
     const all = options.map((o) => { const c = actOf(o.act); return c ? ruleFor(c, this.d().power(), true) : null; });

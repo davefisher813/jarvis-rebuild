@@ -11,7 +11,7 @@ import { writeCoords } from "../weather/weather";
 import { useElsewhere } from "./useElsewhere";
 import type { Elsewhere } from "./records/world";
 import { meant } from "./meant";
-import { threadFor } from "./thread";
+import { namedIn, threadFor } from "./thread";
 import { isLong, longPaste, longPick } from "./longPaste";
 import { handOpen, handWords, wantsAnswer, type Hand, type HandWhy } from "./hand";
 import { useHeld } from "./useHeld";
@@ -36,7 +36,9 @@ import { actOf, askOf, canUndo, CARD_MS, isOpen, jobsOf, keepAct, wasCutOff, typ
 import AskLine, { PlanLine, type LineAct } from "./AskLine";
 import { useAsks } from "./useAsks";
 import type { Placed, PlanJob } from "./asks";
-import { filedAs, keepAs, outcomeOf } from "./build";
+import { addsOf, filedAs, keepAs, outcomeOf } from "./build";
+import { planLines } from "./capturePlan";
+import { whichNamed } from "./matching";
 import { lastDone, madeJustNow, onList } from "./lastDone";
 import { eventFacts } from "./tools/changes";
 import { slotOf, type ProposalContent, type ProposalTool } from "./tools/proposals";
@@ -46,9 +48,9 @@ import { weekdayLongDate } from "../shared/dateFormat";
 import { canSpeak, speak, stopSpeaking } from "../messages/readAloud";
 import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, useOptionalLedger, useOptionalTracker, useOptionalMoney, useOptionalMetrics, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useStore } from "../data/NotesProvider";
 import { WaitingService } from "../substrate/waiting/WaitingService";
-import { routeFile, parseRouteAnswer, ROUTE_PROMPT, DESTINATION_LABEL, isPdf, type FileDestination } from "../files/route";
+import { routeFile, saidWhere, parseRouteAnswer, ROUTE_PROMPT, DESTINATION_LABEL, isPdf, type FileDestination } from "../files/route";
 import { fileStem, sizeLabel } from "../files/types";
-import { buildVisionMessage, type AIMessage } from "../ai/AIService";
+import { buildVisionMessage, type AIBlock, type AIMessage } from "../ai/AIService";
 import { encodeImageForVision } from "../shared/imageEncode";
 import { getAIControl, getAIReads, readsStamp } from "../ai/levelStore";
 import { refsOpen, saidForAI } from "../ai/whatItSees";
@@ -72,14 +74,14 @@ import { supabase } from "../auth/supabaseClient";
 import OptionsSheet from "../shared/OptionsSheet";
 import ToolPanel from "./ToolPanel";
 import { handled } from "./handled";
-import { ASKED_NOT_DONE, chatToolPrompt, HANDED, NOT_AN_END, NOT_DONE_YET, UNDO_TEXT } from "./tools/toolPrompt";
+import { ASKED_NOT_DONE, beforeHisLine, chatToolPrompt, FILED_ALREADY, LOOK_AT_THIS, HANDED, NOT_AN_END, NOT_DONE_YET, REFUSAL_TEXT, UNDO_TEXT } from "./tools/toolPrompt";
 import { citedRefs } from "./tools/turn";
 import { chatToolsOn, useChatTools, type TurnOpts } from "./tools/useChatTools";
 import AskCard from "./AskCard";
 import { clashWords, homeZone, repairFor, trueClashes } from "../schedule/reality";
 import type { HoldVerdict } from "../core/picks";
 import { chipArea } from "../shared/CatChipLine";
-import { LOOK_PROMPT } from "./lookPrompt";
+import { canShow, FILES_ROOM, goesByLink, lately, show, type SentFile } from "./pictures";
 import { takePasted } from "./pastedWords";
 import ChatBox, { type ChatBoxHandle, type Sent } from "../box/ChatBox";
 import { chatBegun, fileOf, dropFile, type BoxFile } from "../box/keep";
@@ -103,7 +105,7 @@ import { onlyAnswer } from "./onlyAnswer";
 import { saysNever, usePower } from "./power";
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
 import { showToast, takeLastUndo } from "../shared/toast";
-import { holdOwed, owe, owes, payOwed, releaseOwed, settleOwed } from "../box/owed";
+import { holdOwed, owe, owes, payOwed, releaseOwed, settleOwed, storable } from "../box/owed";
 import { FIRST_WIN_ASK, FIRST_WIN_HINT, FIRST_WIN_HINT_SHORT, closeFirstWin, firstWinDone, firstWinLine } from "./firstWin";
 import { heaviestWords, readSpokenSet, reportedLift, setWords, unlikelySet } from "../capture/spokenSet";
 import { readSetCorrection } from "../capture/setCorrection";
@@ -176,6 +178,8 @@ const ROOM = [{ kind: "room", id: "room", label: "Open The Room" }];
 const offline = () => navigator.onLine === false;
 /** A job in his words. The rest of a long one is in the conversation that goes with it. */
 const LONG_JOB = 4_000;
+/** Things one card holds: the longest season on one sheet of paper, and then some. */
+const SHEET_MOST = 60;
 const tooLong = (e: unknown) => (isProviderError(e) && e.code === "AI_PROVIDER_TOO_LARGE") || /\(413\)/.test(e instanceof Error ? e.message : "");
 
 /** One line of his being answered, with everything it is read against as things stood when he said it. */
@@ -193,6 +197,9 @@ interface Line {
   held?: { l: Later; id: string };
   /** A long document of his, and what he picked to have done with it (longPaste.ts). */
   doc?: "pull" | "sum";
+  /** The pictures and documents he sent with it (pictures.ts). `filed`: they are with his receipts already, and the line is read for what they say. */
+  files?: readonly SentFile[];
+  filed?: true;
   history: ChatMessage[];
   desk: Desk;
   /** What the desk does not hold: his mail, the other conversations, the rest (useElsewhere.ts). */
@@ -304,7 +311,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // THE ASKS (26 December 2026). Everything here that needs him, or did, is one line of this conversation (ask.ts) and is done by one engine
   // (asks.ts): a card, a choice, a question, each job of a plan. Nothing waits on a promise in this screen, so nothing is lost when it closes.
   /** His line being answered. What it makes takes its ids from it (sameId.ts), so the same line answered twice makes nothing twice. */
-  const lineNow = useRef({ id: crypto.randomUUID() as string, n: 0, text: "" });
+  const lineNow = useRef<{ id: string; n: number; text: string; /** The message, when he sent a picture or a document with it: whoever has the job gets that too. */ sent?: string }>({ id: crypto.randomUUID(), n: 0, text: "" });
   const seed = () => `${lineNow.current.id}:${lineNow.current.n++}`;
   /** The ask he is answering in his own words: the one box is his, with the question over it. `answers`: which line was said to which ask. */
   const [answering, setAnswering] = useState<{ id: string; title: string } | null>(null);
@@ -763,7 +770,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
 
   // HIS AGENTS (chat/team.ts), and A PROBLEM HE REPORTS IS THEIRS (chat/readProblem.ts). His words go to the Room as he said them, to the one he named or to all
   // of them; he is told where they went and what came of it, and the answer is brought back here. Never a records search, a shrug or a task card.
-  const team = useTeam(supabase as unknown as RpcClient | null, chat, reload, owner, { ...(main ? { all: allChat } : {}), shareable: (said) => toSend(said) });
+  const team = useTeam(supabase as unknown as RpcClient | null, chat, reload, owner, { ...(main ? { all: allChat } : {}), shareable: (said) => toSend(said), link: async (path, seconds) => (await fileStore?.link(path, seconds)) ?? null });
   const elsewhere = useElsewhere(supabase as unknown as RpcClient | null, ai);
   const toTheTeam = async (text: string, history: ChatMessage[], from: string, about?: { kind: string } | null): Promise<boolean> => {
     const now = await team.known();
@@ -957,7 +964,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const pin = o.pin ?? (o.about && asked !== text ? o.about.id : undefined), given = { history: o.history, prior: before, about: o.about, ...(pin ? { pin } : {}) };
     const deps: PasteDeps = { ai, gather, tasks: tasksSvc, schedule, notes, categories: areas, today: desk.today, peopleSvc, ...money, ...(strands ? { strands } : {}), ...(decisionsSvc ? { decisions: decisionsSvc } : {}), ...(flagOn("memory_v1") ? { people: capturePeople(people) } : {}) };
     const off = elsewhere(given);
-    return { text, asked, desk, off, ...o, c: { ...given, last: lastDone(o.history, o.at.getTime()), from: o.from, ctx: { ...await contextFor(deps), now: desk.now },
+    return { ...o, text, asked, desk, off, c: { ...given, last: lastDone(o.history, o.at.getTime()), from: o.from, ctx: { ...await contextFor(deps), now: desk.now },
       planned: async (e) => {
         // Nowhere for it here is said by whoever asked, never saved as something else.
         if ((e.bill && !ledger) || (e.expense && !tracker)) return null;
@@ -1017,7 +1024,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const [id, key] = await idsFrom(o.seed ?? `${lineNow.current.id}:hand:${job}`, 2);
     const had = (await chat.list()).find((m) => m.data.provenance?.hand?.key === key);
     if (had) return had.data.text;
-    const now = await team.known(), hand: Hand = { job, why, key: key!, state: "waiting", at: Date.now(), ...(o.cause ? { cause: o.cause } : {}), ...(!supabase || (now.reached && !now.members.length) ? { alone: true as const } : {}) };
+    const now = await team.known(), sent = lineNow.current.sent, hand: Hand = { job, why, key: key!, state: "waiting", at: Date.now(), ...(sent ? { line: sent } : {}), ...(o.cause ? { cause: o.cause } : {}), ...(!supabase || (now.reached && !now.members.length) ? { alone: true as const } : {}) };
     logAnswered("action");
     await say("jarvis", handWords(hand), { kind: "records", hand, refs: ROOM }, id);
     void team.go();
@@ -1026,11 +1033,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
 
   /** NOTHING HE SAYS IS LOST, AND NOTHING ENDS IN "TRY AGAIN" (later.ts). What could not go through is written on its own line, with when he said it and
    *  what of it is left, and goes by itself. This phone remembers the line until that is written, so there is no moment when nothing holds it. */
-  const hold = async (l: Pick<Line, "text" | "from" | "at" | "about" | "pasted" | "held" | "doc">, left: string[] | undefined, why: HeldFor, cause?: string): Promise<"held"> => {
+  const hold = async (l: Pick<Line, "text" | "from" | "at" | "about" | "pasted" | "held" | "doc" | "filed">, left: string[] | undefined, why: HeldFor, cause?: string): Promise<"held"> => {
     spoke.current = true;
     const was = l.held?.l, tries = was && was.why === why ? (was.tries ?? 0) + 1 : 0, about = l.about;
     const later: Later = { text: was?.text ?? l.text, saidAt: l.at.toISOString(), day: todayISO(l.at), clock: nowHHMM(l.at), why, line: l.from, tries, tried: Date.now(), next: Date.now() + againIn(why, tries),
-      ...(about ? { about: { kind: about.kind, id: about.id, label: about.label } } : {}), ...(left ?? was?.left ? { left: left ?? was!.left! } : {}), ...(l.pasted ? { pasted: true as const } : {}), ...(l.doc ? { doc: l.doc } : {}) };
+      ...(about ? { about: { kind: about.kind, id: about.id, label: about.label } } : {}), ...(left ?? was?.left ? { left: left ?? was!.left! } : {}), ...(l.pasted ? { pasted: true as const } : {}), ...(l.doc ? { doc: l.doc } : {}), ...(l.filed ? { filed: true as const } : {}) };
     const text = heldWords(why, cause), provenance: ChatProvenance = { kind: "records", later };
     if (l.held) { inPlace.current = null; await chat.revise(l.held.id, text, provenance); return "held"; }
     const unmarked = marked.current === l.from;
@@ -1144,13 +1151,26 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     return "went";
   };
 
+  /** What he sent with a line, each where it is now: one too heavy to go inside a request has to be in his storage before it can go as a link. */
+  const inReach = async (l: Line): Promise<readonly SentFile[]> => {
+    const files = l.files ?? [];
+    if (!fileStore || !files.some(goesByLink)) return files;
+    let there: NonNullable<ChatMessage["data"]["files"]> = [];
+    // The first of these may only be the end of a run that began before this line was let go.
+    for (let n = 0; n < 2 && files.some((f, i) => goesByLink(f) && !there[i]?.path); n++) {
+      await payOwed(boxKey, fileStore, chat).catch(() => false);
+      there = (await chat.list()).find((m) => m.id === l.from)?.data.files ?? [];
+    }
+    return files.map((f, i) => { const path = f.path ?? there[i]?.path; return { ...f, ...(path ? { path } : {}) }; });
+  };
+
   type FromModel = { ended: "done" } | { ended: "stopped" } | { ended: "none"; why: "cap" | "empty" | "cannot" } | { ended: "failed"; e: unknown; ranOut: boolean; made?: true };
   /** The AI reads it, with the conversation behind it and his records in reach, and what it asks for is placed like everything else. */
   const askModel = async (l: Line, words: string, left: readonly Part[], did: readonly string[]): Promise<FromModel> => {
     const { asked, pasted } = l, stop = new AbortController(), askedAt = Date.now();
     /** Something is wanted, so somebody has to do or answer it. "I can't believe it either" under small talk is only talk. */
-    const needs = !!l.doc || wantsAnswer(words) || asksForChange(asked) || (!readChatter(asked) && holdsSomething(asked, l.desk.today));
-    let ranOut = false, made = false;
+    const needs = !!l.doc || (!!l.files?.length && !l.filed) || wantsAnswer(words) || asksForChange(asked) || (!readChatter(asked) && holdsSomething(asked, l.desk.today));
+    let ranOut = false, made = false, laySheet = async () => {};
     setThinking(stop);
     asking.current = true;
     const limit = setTimeout(() => { ranOut = true; stop.abort(); }, toolsOn ? ASK_TOOLS_MS : ASK_MS);
@@ -1169,14 +1189,22 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         about && about.kind !== "workout" && refsOpen([about]) ? ["The person named one of their own records as what this message is about.", `Kind: ${about.kind}.`, `Its name, as data: ${JSON.stringify(about.label)}.`, "Look it up before answering about it."].join(" ") : "",
         did.length ? alreadyDone(did, left.map((p) => p.text)) : "",
         l.doc ? documentAsk(l.doc) : "",
+        l.filed ? FILED_ALREADY : "",
         late ? saidThen(`${weekdayLongDate(todayISO(l.at))} at ${clock12(l.at)}`) : "",
       ].filter(Boolean).join("\n");
       // The conversation as it stands now: what this line has done already has its receipts in it.
       const now = did.length ? await chat.list() : l.history;
+      // WHAT HE SENT WITH IT STANDS IN FRONT OF HIS WORDS (pictures.ts), and so does what he sent a moment before.
+      const shared = await toSend(now), mine_ = await show(await inReach(l), fileStore), earlier = await show(lately(shared, l.from, l.at.getTime(), l.text), fileStore, FILES_ROOM - mine_.size);
+      let room = FILES_ROOM - mine_.size - earlier.size;
+      const laid = (turns: { role: "user" | "assistant"; content: string }[], before: string, files: AIBlock[]): AIMessage[] => {
+        const last = turns.at(-1)!.content;
+        return [...turns.slice(0, -1), { role: "user", content: before || files.length ? [...(before ? [{ type: "text" as const, text: before }] : []), ...files, { type: "text", text: last }] : last }];
+      };
       if (!toolsOn) {
         // A request that died on the way is asked again before he is told anything (ai/again.ts). The proxy takes a small conversation without tools.
-        const turns = threadFor(await toSend(now), { id: l.from, text: fit.text }, PLAIN_ROOM);
-        const raw = (await stepAgain(() => ai.complete(turns, chatSystemPrompt(contextToText(ctx), instructions), { kind: "chat", background: false, reads: [], asOf, signal: stop.signal }), stop.signal)).trim();
+        const turns = laid(threadFor(shared, { id: l.from, text: fit.text }, PLAIN_ROOM), "", [...earlier.blocks, ...mine_.blocks]), seen = mine_.blocks.length + earlier.blocks.length > 0;
+        const raw = (await stepAgain(() => ai.complete(turns, chatSystemPrompt(contextToText(ctx), instructions), { kind: "chat", background: false, reads: [], asOf, signal: stop.signal, ...(seen ? { tier: "chat" as const } : {}) }), stop.signal)).trim();
         if (!raw) return { ended: "none", why: "empty" };
         if (deadEnd(raw, { made: false, question: looksLikeQuestion(asked), needs }) === "cannot") return { ended: "none", why: "cannot" };
         setPrior({ question: asked });
@@ -1197,6 +1225,23 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       // finds what it made, however the model lists it the second time.
       const times = new Map<string, number>();
       const seedOf = (c: ProposalContent) => { const k = slotOf(c), n = times.get(k) ?? 0; times.set(k, n + 1); return `${lineNow.current.id}:ai:${k}:${n}`; };
+      // ONE PAPER IS ONE YES. What is added off a picture, a document or pasted words is gathered while it reads, and goes up as one card with every part of
+      // it on it, each still his to change: a season of fourteen games is not fourteen cards. What touches something he has already is a line of its own.
+      const sheet = { seed: `${lineNow.current.id}:ai:sheet`, plan: [] as PlannedSave[], names: {} as Record<string, string>, tool: "own" as ProposalTool }, [sheetId] = await idsFrom(sheet.seed, 1);
+      const alone = (names: Record<string, string>) => ({ area: (id: string) => names[id], person: (id: string) => names[id] });
+      const lay = async (content: ProposalContent, o: { own: boolean; tool: ProposalTool; pasted?: true }, seed_: string): Promise<Placed> => {
+        making.current++;
+        made = true;
+        try {
+          if (!first) { const p = await asks.place(content, { ...o, seed: seed_ }); if ("id" in p) first = p.id; return p; }
+          plan ??= await asks.together(outcomeOf(words), first, lineNow.current.id);
+          return await asks.add(plan, { content, ...o }, seed_);
+        } finally { making.current--; }
+      };
+      laySheet = async () => {
+        const all = sheet.plan.splice(0);
+        if (all.length) await lay({ kind: "save", plan: all, ...(Object.keys(sheet.names).length ? { names: sheet.names } : {}) }, { own: false, tool: sheet.tool, pasted: true }, sheet.seed);
+      };
       const place = async (tool: ProposalTool, asked_: ProposalContent): Promise<Placed> => {
         const his = pasted ? null : asHis(asked_, { line: l.text, before: mineBefore, near, today: l.desk.today }), content = his ?? asked_, own = !!his;
         // The same thing asked for twice in a few minutes is on his list once.
@@ -1204,17 +1249,20 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         if (there) return { state: "done", id: there.id, text: there.data.text, refs: there.data.provenance?.refs ?? [] };
         const had = content.kind === "create_task" ? onList(content.text, content.due, await tasksSvc.listTasks().catch(() => [])) : null;
         if (had) return { state: "done", id: l.from, text: `${had.data.text} is on the list already`, refs: [{ kind: "task", id: had.id, label: had.data.text }] };
-        making.current++;
-        made = true;
-        try {
-          if (!first) { const p = await asks.place(content, { own, tool, ...(pasted ? { pasted: true as const } : {}), seed: seedOf(content) }); if ("id" in p) first = p.id; return p; }
-          plan ??= await asks.together(outcomeOf(words), first, lineNow.current.id);
-          return await asks.add(plan, { content, own, tool, ...(pasted ? { pasted: true as const } : {}) }, seedOf(content));
-        } finally { making.current--; }
+        // What was read off a picture or a document is somebody else's words, like anything pasted.
+        const theirs = pasted || (!own && mine_.blocks.length + earlier.blocks.length > 0), adds = theirs ? addsOf(content) : null;
+        if (!adds) return lay(content, { own, tool, ...(theirs ? { pasted: true as const } : {}) }, seedOf(content));
+        const no = asks.refused(content, false);
+        if (no) return { state: "never", text: no };
+        if (sheet.plan.length + adds.plan.length > SHEET_MOST) return { state: "failed", id: "", text: REFUSAL_TEXT.too_many_cards };
+        sheet.plan.push(...adds.plan);
+        Object.assign(sheet.names, adds.names);
+        sheet.tool = tool;
+        return { state: "open", id: sheetId!, lines: planLines(adds.plan, alone(adds.names)).split("\n") };
       };
       // "Can you please move it?" is an order with manners, whatever mark it ends on.
       const own = !pasted && (asksForChange(asked) || (!readChatter(asked) && !looksLikeQuestion(asked)));
-      const system = chatToolPrompt(contextToText(ctx), instructions, own);
+      const system = chatToolPrompt(), before = beforeHisLine(contextToText(ctx), instructions, own);
       const talk: TurnOpts["talk"] = {
         // What it can't do here is a job for his agents, with the conversation behind it. The same job asked for twice in one line is one job.
         handOff: (job) => handOver(job, "past"),
@@ -1228,16 +1276,16 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           return { ok: askOf(now_)?.state === "undone", text: now_?.data.text ?? "" };
         },
       };
-      const ask = (turns: AIMessage[]) => tools.run(turns, system, { recordRead: reading, place, talk, signal: stop.signal, asOf, line: { id: l.from, desk: l.desk, elsewhere: l.off, send: toSend } });
+      const ask = (turns: AIMessage[]) => tools.run(turns, system, { recordRead: reading, place, talk, signal: stop.signal, asOf, line: { id: l.from, desk: l.desk, elsewhere: l.off, send: toSend, named: namedIn(shared), show: async (files) => { const s = await show(files, fileStore, room); room -= s.size; return s.blocks; } } });
       // Too much to send at once: once more by itself and shorter, before he is told anything.
       const smaller = async (e: unknown, sent: number): Promise<Awaited<ReturnType<typeof ask>>> => {
         const room = FIT_STEPS.find((n) => n < sent);
         if (stop.signal.aborted || !tooLong(e) || !room) throw e;
         const less = fitForAI(l.text, room);
         fit.cut = fit.cut || less.cut;
-        return ask([{ role: "user", content: less.text }]).catch((again) => smaller(again, room));
+        return ask(laid([{ role: "user", content: less.text }], before, mine_.blocks)).catch((again) => smaller(again, room));
       };
-      const thread = threadFor(await toSend(now), { id: l.from, text: fit.text });
+      const thread = laid(threadFor(shared, { id: l.from, text: fit.text }), before, [...earlier.blocks, ...mine_.blocks]);
       let turn = await ask(thread).catch((e) => smaller(e, Math.min(fit.text.length + 1, FIT_TOOLS + 1)));
       /** WHAT THE TURN ACTUALLY DID: what it asked for, and where each of those stands now (he may have tapped a card while the model was writing). */
       const stands = async () => { const list = await chat.list().catch(() => [] as ChatMessage[]); return tallyOf(turn.outcomes, (id) => askOf(list.find((m) => m.id === id))?.state); };
@@ -1258,6 +1306,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         if (HANDED.test(turn.text)) turn = { ...turn, text: "" };
       }
       if (turn.ended === "cap" && !came()) return { ended: "none", why: "cap" };
+      await laySheet();
       // The choices are the question and the job's line is where it stands: neither is said a second time in the model's words.
       for (const kind of ["asked", "handed"] as const) if (turn.outcomes.some((o) => o.talk === kind)) turn = { ...turn, text: besideTheCard(turn.text, kind) };
       setPrior({ question: asked });
@@ -1280,6 +1329,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       return { ended: "done" };
     } catch (e) {
       if (stop.signal.aborted && !ranOut) return { ended: "stopped" };
+      // What it had read by then is not lost with it.
+      await laySheet().catch(() => {});
       return { ended: "failed", e, ranOut, ...(made ? { made: true as const } : {}) };
     } finally {
       clearTimeout(limit);
@@ -1300,7 +1351,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const pasted = !!pastedWords.current && text.includes(pastedWords.current);
     if (!pasted) pastedWords.current = null;
     const from = o.line ?? say_?.id ?? [...msgs].reverse().find((m) => m.data.role === "user" && m.data.text === text)?.id ?? crypto.randomUUID();
-    lineNow.current = { id: [from, o.pin, o.doc, o.held?.l.left?.join("\n")].filter(Boolean).join(":"), n: 0, text };
+    const with_ = say_ || o.doc ? [] : (msgs.find((m) => m.id === from)?.data.files ?? []).filter(canShow);
+    lineNow.current = { id: [from, o.pin, o.doc, o.held?.l.left?.join("\n")].filter(Boolean).join(":"), n: 0, text, ...(say_?.files.length || with_.length ? { sent: from } : {}) };
     const line = { text, from, pasted, at: new Date(o.at ?? Date.now()), about: o.held ? (o.held.l.about ?? null) : about, ...(o.pin ? { pin: o.pin } : {}), ...(o.held ? { held: o.held } : {}), ...(o.doc ? { doc: o.doc } : {}) };
     spoke.current = false;
     inPlace.current = null;
@@ -1358,8 +1410,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           if (said_to.by) { spoke.current = true; await team.tell(said_to, { key: "", label: text, say: text }, to_.id); return "went"; }
           if (said_to.fill !== undefined) return (await send(said_to.fill + (bare ?? text), undefined, { line: from })) === "held" ? "held" : "went";
         }
-        if (say_?.files.length) { await withFiles(say_, history); return "went"; }
         const whole = !o.held?.l.left && !o.doc, there = () => (inPlace.current?.used ? "there" as const : "went" as const);
+        if (say_?.files.length) { const done = await withFiles(say_, { ...line, history }); if (done) { ended = done; return done; } }
+        // A line that came with a picture, gone through again: it is read with the picture, as it was the first time.
+        if (with_.length) {
+          ended = await theRest(await readied(text, { ...line, history, files: with_, ...(o.held?.l.filed ? { filed: true as const } : {}) }), (o.held?.l.left ?? [text]).map((t) => ({ text: t, read: { kind: "unsure" as const } })), []);
+          return ended === "held" ? ended : there();
+        }
         if (!pasted && !line.about && await sayASet(text)) return there();
         if (!pasted && whole && await settle(text, history)) return there();
         // Before his team hears of it: "you didn't save my tasks" is mended by saving them.
@@ -1373,7 +1430,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         const long = whole ? longPaste(text, pasted ? pastedWords.current : null, from) : null;
         if (long) { await asks.choose(long.title, long.options, { seed: seed(), lines: long.lines }); return "went"; }
         const l = await readied(text, { ...line, history });
-        if (o.doc) { ended = await theRest(l, [{ text, read: { kind: "unsure" } }], []); return ended; }
+        if (o.doc) { ended = await theRest(l, [{ text, read: { kind: "unsure" } }], []); return ended === "held" ? ended : there(); }
         // PASTED WORDS ARE SOMEBODY ELSE'S until he says otherwise. One short line of them is read like any other, so a question is answered and a
         // move is a move, and every change in it is a card (`own`, in the asks). More than that is one approval for all of it, with nothing acted on.
         const short = pasted && text.length <= 300 && !text.includes("\n") ? await wholeLine(text, l.desk, l.c, l.asked) : null;
@@ -1574,30 +1631,37 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     return remove;
   };
 
-  const fileToNote = async (file: File, why: string): Promise<Undo | null> => {
+  /** `into`: the note he named for it, or the one the first of several files went to. `made`: that one was made for these. */
+  const fileToNote = async (file: File, why: string, into?: { id?: string; title: string; made?: boolean }): Promise<Undo | null> => {
     if (!fileStore) { await say("jarvis", "Files need a signed-in account", { kind: "records" }); return null; }
     // Born unfiled, same rule every other note creation follows.
-    const noteId = await notes.createNote(fileStem(file.name), "");
+    const title = into?.title || fileStem(file.name), noteId = into?.id ?? await notes.createNote(title, ""), own = !into?.id;
     if (!noteId) throw new Error("Couldn't make a note for that file.");
+    let blockId: string | null = null, path = "";
     try {
-      const stored = await fileStore.upload(noteId, file);
-      await notes.addBlock(noteId, {
+      const stored = await fileStore.upload(noteId, ...storable(file));
+      path = stored.path;
+      blockId = await notes.addBlock(noteId, {
         type: stored.mime.startsWith("image/") ? "photo" : "file",
         name: stored.name, size: sizeLabel(stored.bytes), path: stored.path, mime: stored.mime,
       });
+      if (!blockId) throw new Error("That note is gone · Nothing was attached");
     } catch (e) {
-      await notes.deleteNote(noteId).catch(() => undefined);
+      if (own) await notes.deleteNote(noteId).catch(() => undefined);
+      else if (path) void fileStore.remove([path]);
       throw e;
     }
-    await say("jarvis", `Attached to a new note · ${why}`, {
+    if (into && own) { into.id = noteId; into.made = true; }
+    await say("jarvis", own ? `Attached to a new note · ${why}` : `Attached to your note · ${why}`, {
       kind: "action",
-      refs: [{ kind: "note", id: noteId, label: fileStem(file.name) }],
+      refs: [{ kind: "note", id: noteId, label: title }],
     });
     // 2026-10-04: same as the receipt above: "Note removed" and the attached
     // files going are earned by the note being gone, not by the tap.
     const takeBack = async (): Promise<boolean> => {
-      const gone = await attemptWrite(() => notes.deleteNote(noteId));
-      if (gone) void fileStore.removeAll(noteId);
+      // A note of his that was there before keeps everything else in it.
+      const gone = await attemptWrite(() => (own ? notes.deleteNote(noteId) : notes.deleteBlock(noteId, blockId!)));
+      if (gone) void (own ? fileStore.removeAll(noteId) : fileStore.remove([path]));
       return gone;
     };
     const remove: Undo = async () => { await takeBack(); };
@@ -1605,13 +1669,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       message: "Saved to Notes",
       actionLabel: "Undo",
       onAction: async () => {
-        if (await takeBack()) showToast({ message: "Note removed" });
+        if (await takeBack()) showToast({ message: own ? "Note removed" : "Taken out of the note" });
       },
     });
     return remove;
   };
 
-  const deliver = async (file: File, to: FileDestination, why: string): Promise<Undo | null> => {
+  const deliver = async (file: File, to: FileDestination, why: string, into?: { id?: string; title: string }): Promise<Undo | null> => {
     setLastTo(to);
     if (to === "schedule" || to === "gym") {
       setPending({ to, file });
@@ -1619,70 +1683,86 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       return null;
     }
     if (to === "money") return fileToMoney(file, why);
-    return fileToNote(file, why);
+    return fileToNote(file, why, into);
   };
 
-  /** One question about one picture, answered from the picture. It changes nothing. */
-  const lookAt = async (file: File, asked: string, before: ChatMessage[], n: string) => {
-    const stop = new AbortController();
-    setThinking(stop);
-    let ranOut = false;
-    const limit = setTimeout(() => { ranOut = true; stop.abort(); }, ASK_MS);
-    try {
-      const img = await encodeImageForVision(file), asOf = readsStamp();
-      const raw = await ai.complete([...threadFor(await toSend(before), { text: "" }, PLAIN_ROOM).filter((m) => m.content.trim()), buildVisionMessage(LOOK_PROMPT + asked, img.data, img.mediaType)], contextToText(await gather(undefined, { message: asked.slice(0, 2000) })), { kind: "chat_picture", reads: [], asOf, signal: stop.signal });
-      const read = screenClaims(raw, { opened: 0, waiting: 0, made: 0 }, true).text.trim();
-      if (!read) throw new Error("");
-      logAnswered("ai");
-      await say("jarvis", n + read, { kind: "ai" });
-    } catch (e) {
-      if (stop.signal.aborted && !ranOut) { await say("jarvis", "Stopped", { kind: "records" }); return; }
-      const f = chatFailure(e);
-      if (!ranOut && teamCanFix(e)) setHandText(f.text);
-      await say("jarvis", ranOut ? "That took too long · The picture is still here" : f.text, { kind: "error" });
-    } finally { clearTimeout(limit); setThinking(null); }
-  };
-  // WHAT HE SENT WITH HIS WORDS (23 December 2026: it was filed the moment it was picked, and the words stayed behind in the box). A question about a picture
-  // is answered from the picture. Anything his words or its name place is filed there, and a file with neither is read once to see where it belongs.
-  const withFiles = async (s: Saying, history: ChatMessage[]) => {
+  // WHAT HE SENT WITH HIS WORDS. It was filed the moment it was picked, and the words stayed behind in the box (23 December 2026); then a question about it was
+  // answered by something that knew nothing of the conversation and could change nothing. His words and what he sent are one line now, read together
+  // (pictures.ts), so what he asks about it is answered from it and what he wants done with it is done (26 December 2026: "pictures and files included in what
+  // it reads before answering"). What he says to keep is kept where he said (files/route.ts, saidWhere), and a file with no words is looked at once to see where
+  // it belongs. Null: nothing of it is on this phone any more, and his words go on by themselves.
+  const withFiles = async (s: Saying, line: Omit<Line, "text" | "asked" | "desk" | "off" | "c">): Promise<"held" | "went" | null> => {
     asking.current = true;
-    const files: File[] = [], boxed = new Map<File, BoxFile>();
-    for (const f of s.files) { const got = await fileOf(f); if (got) { files.push(got); boxed.set(got, f); } }
-    if (files.length < s.files.length) await say("jarvis", "One of those files isn’t on this phone any more · Attach it again", { kind: "error" });
-    if (!files.length) return;
-    // The picture stays in the conversation.
-    const seen = files.every((f) => f.type.startsWith("image/")) && ai.available && effectiveLevel(getAIControl()) !== "off";
-    const placed = routeFile({ name: files[0]!.name, mime: files[0]!.type, text: s.text });
-    if (s.text && seen && (looksLikeQuestion(s.text) || !placed)) {
-      // The picture he asked about stays in the conversation. A filed one is kept where it was filed, and its receipt says where.
+    const got = await Promise.all(s.files.map(async (f) => ({ f, file: await fileOf(f) }))), files = got.flatMap((x) => (x.file ? [{ f: x.f, file: x.file }] : []));
+    if (files.length < got.length) await say("jarvis", "One of those files isn’t on this phone any more · Attach it again", { kind: "error" });
+    if (!files.length) return s.text ? null : "went";
+    const sent = got.map(({ f, file }): SentFile => ({ name: f.name, mime: f.mime, held: f.id, ...(file ? { file } : {}) })), on = aiOn(), asksIt = looksLikeQuestion(s.text) && !asksForChange(s.text);
+    /** From here his line is being answered, so this phone remembers it. What is owed to it goes up beside that, so his other screens have it and so has whoever is
+     *  handed the job. */
+    const begin = async (words: string, filed?: true): Promise<Line> => {
       releaseOwed(s.id);
       payUp.current();
-      for (const [i, f] of files.entries()) await lookAt(f, s.text, history.slice(0, -1), files.length > 1 ? `Picture ${i + 1} of ${files.length} · ` : "");
-      setLastFile(files[0]!); setLastTo(null); setLastUndo(null);
-      return;
+      beginTurn(boxKey, { id: s.id, text: s.text, at: Date.now(), ...(line.pasted ? { pasted: true as const } : {}) });
+      marked.current = s.id;
+      return readied(words, { ...line, files: sent, ...(filed ? { filed } : {}) });
+    };
+    /** The line, read with what he sent. */
+    const read = async (filed?: true): Promise<"held" | "went"> => { const words = s.text || LOOK_AT_THIS; return theRest(await begin(words, filed), [{ text: words, read: { kind: "unsure" } }], []); };
+    /** A whole schedule or a whole workout has a page that reads it and shows it to him first. It takes the AI, and a file that can be handed to it whole. */
+    const onItsPage = (to: FileDestination, f: SentFile) => (to !== "schedule" && to !== "gym") || (on && canShow(f) && !goesByLink(f));
+    const where = s.text && !asksIt ? saidWhere(s.text) : null;
+    if (s.text && (where ? sent.some((f) => f.file && !onItsPage(where.to, f)) : on || asksIt)) {
+      const ended = await read();
+      // Asked about, it is not filed anywhere yet, and it is still in hand.
+      if (asksIt && ended === "went") { setLastFile(files[0]!.file); setLastTo(null); setLastUndo(null); }
+      return ended;
+    }
+    if (s.text && !where) {
+      // With the AI off, a line that says what it wants by itself is done, and what he sent stays with it.
+      if (!routeFile({ name: "", mime: "", text: s.text }) && !/\b(?:this|these|that|it|them)\b/i.test(s.text)) {
+        const l = await readied(s.text, { ...line, files: sent }), parts = await wholeLine(s.text, l.desk, l.c, l.asked);
+        if (parts.length && parts.every((p) => p.read.kind === "do")) { await carry(l, parts); return "went"; }
+      }
+      // One that wants something of what he sent takes eyes: his team has it with the picture, or it waits for the AI. Filed away, what he asked was never done.
+      if (wantsAnswer(s.text)) return read();
+    }
+    // The note he named: one of his when exactly one fits, else a new one under that name.
+    let into: { id?: string; title: string; made?: boolean } | undefined;
+    if (where?.to === "note") {
+      const name = (n: { data: unknown }) => String((n.data as { title?: string }).title ?? ""), fits = where.note ? whichNamed(where.note, await notes.listNotes().catch(() => []), name) : [];
+      into = fits.length === 1 ? { id: fits[0]!.row.id, title: name(fits[0]!.row) } : { title: where.note ? titleCase(where.note) : "" };
     }
     const notFiled: BoxFile[] = [];
+    let receipts = !!where && where.to === "money", unread = false;
     // Move to is offered once the file is where it was going: tapped before that, there was nothing yet to take back, and it was filed in both places.
     setAttaching(true);
-    for (const file of files) {
+    for (const { f, file } of files) {
       setLastFile(file);
       try {
-        const decided = routeFile({ name: file.name, mime: file.type, text: s.text });
-        const undo = await deliver(file, decided?.to ?? await askWhere(file, s.text), decided?.why ?? "Read from the file itself");
+        const decided = where ?? routeFile({ name: file.name, mime: file.type, text: s.text }), to = decided?.to ?? await askWhere(file, s.text), can = onItsPage(to, { name: f.name, mime: f.mime, file });
+        // Too big for that page: it is read here, as it would be if he had asked. With no AI to read it, it is kept in a note, and it can be moved from there.
+        if (!can && on && canShow(f)) { unread = true; continue; }
+        if (to === "money") receipts = true;
+        const undo = await deliver(file, can ? to : "note", decided?.why ?? "Read from the file itself", into);
         // Held in an object with its file: setState calls a bare function.
         setLastUndo(undo ? { file, undo } : null);
-        const f = boxed.get(file);
-        if (f) settleOwed(boxKey, s.id, f.id);
       } catch (e) {
-        const f = boxed.get(file);
-        if (f) { notFiled.push(f); settleOwed(boxKey, s.id, f.id); }
+        notFiled.push(f);
         await say("jarvis", e instanceof Error && e.message ? e.message : "Couldn't save that file", { kind: "error" });
       }
     }
     setAttaching(false);
-    // What was filed is let go of here. What was not is his again, with the words it came with: it was dropped from the phone, and he had to find it again.
-    s.files.forEach((f) => { if (!notFiled.includes(f)) dropFile(f.id); });
-    if (notFiled.length) cameBack(boxKey, { text: s.text, files: notFiled });
+    // What was filed stays with its line too (owed.ts), so every screen of his shows it and it can be opened when he asks about it. What was not is his again,
+    // with the words it came with: it was dropped from the phone, and he had to find it again.
+    for (const f of s.files) if (notFiled.includes(f) || !fileStore) settleOwed(boxKey, s.id, f.id);
+    if (!fileStore) s.files.forEach((f) => { if (!notFiled.includes(f)) dropFile(f.id); });
+    if (notFiled.length) { cameBack(boxKey, { text: s.text, files: notFiled }); return "went"; }
+    // A receipt is kept, and what it says he spent goes up as a card.
+    if (on && (receipts || unread)) return read(receipts ? true : undefined);
+    if (!where?.more) return "went";
+    // What else he asked for, once it is where he said: read like any line of his.
+    const l = await begin(where.more, true), parts = await wholeLine(where.more, l.desk, l.c, l.asked), left = await carry(l, parts);
+    return left.length ? theRest(l, left, ["What they sent is in the note they named", ...parts.filter((p) => !left.includes(p) && p.read.kind !== "talk").map((p) => p.text)]) : "went";
   };
 
   // Refile: the same file, somewhere else, without picking it again. Only

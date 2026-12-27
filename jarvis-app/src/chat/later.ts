@@ -35,6 +35,8 @@ export interface Later {
   pasted?: true;
   /** It is a long document of his, and this is what he picked to have done with it (longPaste.ts). */
   doc?: "pull" | "sum";
+  /** The picture he sent with it is with his receipts already: what is left is to read it. */
+  filed?: true;
   /** How often it has gone again by itself, when it last went, and when it goes next. */
   tries?: number;
   tried?: number;

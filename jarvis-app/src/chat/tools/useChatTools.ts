@@ -13,7 +13,7 @@ import { todayISO, useAIContext } from "../../ai/useAIContext";
 import { WaitingService } from "../../substrate/waiting/WaitingService";
 import { flagOn } from "../../substrate/flags";
 import type { AIService, AIMessage, AISystem } from "../../ai/AIService";
-import { makeReadTools } from "./readTools";
+import { makeReadTools, type ReadDeps } from "./readTools";
 import { runToolTurn, type TurnResult } from "./turn";
 import { TOOL_NAMES } from "./registry";
 import { ToolFailure, type DispatchDeps, type TalkDeps, type ToolContext } from "./dispatcher";
@@ -64,7 +64,9 @@ export function storeFor(userId: string): ProposalStore {
 export interface TurnOpts {
   place: NonNullable<DispatchDeps["place"]>;
   /** His line, as the app is reading it: its id, the desk it is read against, what lies beyond that, and what of the conversation the AI may be sent. */
-  line: { id: string; desk: Desk; elsewhere: Elsewhere; send(said: ChatMessage[]): Promise<ChatMessage[]> };
+  line: { id: string; desk: Desk; elsewhere: Elsewhere; send(said: ChatMessage[]): Promise<ChatMessage[]>;
+    /** The records the conversation in front of it names already (thread.ts, namedIn). */ named?: readonly string[];
+    /** Opens pictures and documents of his (pictures.ts). */ show?: ReadDeps["show"] };
   /** To his agents, to him, and back again (dispatcher.ts, "the three that talk"). `undo` takes back what one line did and says how it went, and only
    *  where he asked for something to be taken back (`undoes`): the model never undoes a thing on an idea of its own. */
   talk?: Pick<TalkDeps, "handOff" | "choose"> & { undoes: boolean; undo(id: string): Promise<{ ok: boolean; text: string }> };
@@ -118,6 +120,7 @@ export function useChatTools(ai: AIService) {
         const l = line.current;
         return l ? fromRecords(question, deskForAI(l.desk), elsewhereForAI(l.elsewhere, async () => l.send(await heard()))) : null;
       },
+      show: async (files) => (await line.current?.show?.(files)) ?? [],
       today: () => todayISO(),
     });
   }, [everything, tasks, schedule, chat, tracker, google]);
@@ -154,10 +157,11 @@ export function useChatTools(ai: AIService) {
   const run = useCallback(async (history: AIMessage[], system: AISystem, { recordRead, place, line: his, talk, signal, asOf }: TurnOpts): Promise<TurnResult> => {
     ctx.current.now = new Date();
     line.current = his;
+    if (his.named?.length) ctx.current.seen = new Set([...ctx.current.seen, ...his.named]);
     return runToolTurn(history, {
       // A REQUEST THAT DIED ON THE WAY IS ASKED AGAIN (26 December 2026: "Couldn't reach HAiGEN" while the server was answering every
       // request). One step is one request, and nothing has been done with its answer yet, so asking the same step again repeats nothing.
-      step: (messages) => stepAgain(() => ai.completeTurn(messages, system, { tools: TOOL_NAMES, kind: "chat", reads: [], ...(asOf === undefined ? {} : { asOf }), ...(signal ? { signal } : {}) }), signal),
+      step: (messages, last) => stepAgain(() => ai.completeTurn(messages, system, { tools: TOOL_NAMES, ...(last ? { last } : {}), kind: "chat", reads: [], ...(asOf === undefined ? {} : { asOf }), ...(signal ? { signal } : {}) }), signal),
       dispatch: {
         impls, proposers, ...(talk ? { talk: { handOff: talk.handOff, choose: talk.choose, async undo(ids: string[]) {
           if (!talk.undoes) throw new ToolFailure("not_asked", UNDO_TEXT.not_asked);

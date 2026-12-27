@@ -101,7 +101,7 @@ describe("his own tasks save at once", () => {
     const results = second.at(-1)!.content.filter((c) => c.type === "tool_result").map((c) => JSON.parse(c.content!));
     expect(results).toHaveLength(2);
     for (const r of results) expect(r).toMatchObject({ ok: true, status: "done" });
-    expect(String((ai.completeTurn.mock.calls[0]![1] as { instructions: string }).instructions)).toContain("call the tool once for each one, all of them in the same step");
+    expect(JSON.stringify(ai.completeTurn.mock.calls[0]![0])).toContain("call the tool once for each one, all of them in the same step");
     // One Undo for the turn takes both back.
     fireEvent.click(screen.getByRole("button", { name: "Undo All 2" }));
     await waitFor(async () => expect(await tasksRef!.listTasks()).toHaveLength(0));
@@ -276,9 +276,9 @@ describe("a sent message always gets an answer", () => {
     await ask(Q);
     await screen.findByText("He is double booked on Thursdays.");
     expect(screen.queryByText(/didn't get an answer back/)).toBeNull();
-    const again = ai.completeTurn.mock.calls[1]![0] as { role: string; content: string }[];
-    expect(again.at(-1)!.content).toContain(Q);
-    expect(again.at(-1)!.content).toContain("came back empty");
+    const again = JSON.stringify((ai.completeTurn.mock.calls[1]![0] as { role: string; content: unknown }[]).at(-1)!.content);
+    expect(again).toContain(Q);
+    expect(again).toContain("came back empty");
   });
 
   it("tasks saved before a reply failed are still said, with their Undo, and the failure is said after", async () => {

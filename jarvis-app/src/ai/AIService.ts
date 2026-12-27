@@ -8,7 +8,7 @@ import { budgetBlocked, clearBudgetBlock, noteBudgetRefusal } from "./budgetBloc
 import { parseProviderRefusal } from "./providerFailure";
 import { clearProviderBlock, noteProviderFailure, providerBlocked } from "./providerBlock";
 import type { ToolName } from "../chat/tools/registry";
-import type { ToolCall } from "../chat/tools/wire";
+import { isOwnKind, ownBlockOk, type OwnBlock, type RawBlock, type ToolCall } from "../chat/tools/wire";
 
 export type { AISystem } from "./systemPrompt";
 
@@ -22,24 +22,34 @@ export interface AIMessage {
 //
 // A tool turn (chat/tools) adds the two blocks a tool call is made of: the model's own tool_use, and the tool_result the dispatcher answers
 // it with. The proxy judges both (chat/tools/wire.ts) and only on a request that names the tool.
+//
+// The chat's own calls (tier "chat", ai/chatModel.ts) may carry several pictures and his PDFs, and what a thinking model left itself (OwnBlock).
 export type AIBlock =
   | { type: "text"; text: string }
   | { type: "image"; source: { type: "base64"; media_type: string; data: string } }
+  | { type: "document"; source: { type: "base64"; media_type: "application/pdf"; data: string } | { type: "url"; url: string }; title?: string }
+  | OwnBlock
   | { type: "tool_use"; id: string; name: string; input: Record<string, unknown> }
-  | { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean };
+  | { type: "tool_result"; tool_use_id: string; content: string | AIBlock[]; is_error?: boolean };
 
 /** What one step of a tool turn comes back with: the model's words, the calls it asked for, and why it stopped. */
 export interface AITurn {
   text: string;
   toolCalls: ToolCall[];
   stop: string | null;
+  /** Its whole turn as it came, with what it left itself in it. This is what goes back with the results of what it asked for. */
+  raw?: RawBlock[];
 }
 
-// The proxy's reply envelope. { text } for every ordinary call; a tool turn adds the calls and the stop reason.
+// The proxy's reply envelope. { text } for every ordinary call; a tool turn adds the calls and the stop reason. An answer that took a while has begun
+// with a 200 before it was known how it would end, so a refusal in one of those is in here, with the status it would have had (api/ai.ts, inTime).
 interface WireReply {
   text?: string;
   toolCalls?: unknown;
   stop?: unknown;
+  raw?: unknown;
+  error?: unknown;
+  status?: unknown;
 }
 
 // One user message carrying a photo and an instruction, in the exact shape
@@ -104,7 +114,7 @@ export class AIService {
   async complete(
     messages: AIMessage[],
     system?: string | AISystem,
-    opts?: { tier?: "write"; kind?: string; background?: boolean; pin?: AIPinKey; schema?: Record<string, unknown>; reads?: readonly SeeKey[]; asOf?: number; signal?: AbortSignal },
+    opts?: { tier?: "write" | "chat"; kind?: string; background?: boolean; pin?: AIPinKey; schema?: Record<string, unknown>; reads?: readonly SeeKey[]; asOf?: number; signal?: AbortSignal },
   ): Promise<string> {
     return (await this.send(messages, system, opts)).text ?? "";
   }
@@ -113,19 +123,20 @@ export class AIService {
   // names of the tools the model may ask for (never their definitions: the proxy holds those, chat/tools/registry.ts). It returns what the
   // model said and the calls it asked for; running them is the dispatcher's job, never this client's, and the next step carries their
   // results back. A call is re-checked here against the same shape the proxy checked, so a malformed one never reaches the dispatcher.
+  // It is always the chat, so it is always asked of the chat's model. `last`: no more lookups are coming, and it answers in words.
   async completeTurn(
     messages: AIMessage[],
     system: string | AISystem | undefined,
-    opts: { tools: readonly ToolName[]; kind?: string; pin?: AIPinKey; reads?: readonly SeeKey[]; asOf?: number; signal?: AbortSignal },
+    opts: { tools: readonly ToolName[]; last?: boolean; kind?: string; pin?: AIPinKey; reads?: readonly SeeKey[]; asOf?: number; signal?: AbortSignal },
   ): Promise<AITurn> {
-    const r = await this.send(messages, system, opts);
-    return { text: r.text ?? "", toolCalls: sanitizeCalls(r.toolCalls), stop: typeof r.stop === "string" ? r.stop : null };
+    const r = await this.send(messages, system, { ...opts, tier: "chat" }), toolCalls = sanitizeCalls(r.toolCalls), raw = sanitizeRaw(r.raw, toolCalls);
+    return { text: r.text ?? "", toolCalls, stop: typeof r.stop === "string" ? r.stop : null, ...(raw ? { raw } : {}) };
   }
 
   private async send(
     messages: AIMessage[],
     system?: string | AISystem,
-    opts?: { tier?: "write"; kind?: string; background?: boolean; pin?: AIPinKey; schema?: Record<string, unknown>; reads?: readonly SeeKey[]; asOf?: number; signal?: AbortSignal; tools?: readonly ToolName[] },
+    opts?: { tier?: "write" | "chat"; kind?: string; background?: boolean; pin?: AIPinKey; schema?: Record<string, unknown>; reads?: readonly SeeKey[]; asOf?: number; signal?: AbortSignal; tools?: readonly ToolName[]; last?: boolean },
   ): Promise<WireReply> {
     // Every "AI is not available" below is a typed error (aiGate.AIUnavailableError) carrying the same sentence it always did, so a
     // caller that wants to tell "you turned AI off" from "the provider is down" reads a code instead of English.
@@ -178,20 +189,23 @@ export class AIService {
         ...(background ? { background: true } : {}),
         ...(opts?.schema ? { schema: opts.schema } : {}),
         ...(opts?.tools ? { tools: opts.tools } : {}),
+        ...(opts?.last ? { last: true } : {}),
       }),
     });
-    if (!res.ok) {
-      const detail = await res.text().catch(() => "");
+    const reply = res.ok ? (await res.json()) as WireReply : null;
+    const late = reply && reply.text === undefined && typeof reply.error === "string" ? reply : null;
+    if (!res.ok || late) {
+      const detail = late ? JSON.stringify(late) : await res.text().catch(() => ""), status = late ? (typeof late.status === "number" ? late.status : 502) : res.status;
       // The proxy is the authority on the admin switch. A refusal with its code
       // means this session was still offering AI to an account that has had it
       // turned off (the app had not asked yet, or the admin just flipped it):
       // remember it so the rest of the session stops trying, and say why.
-      if (res.status === 403 && adminRefusal(detail)) {
+      if (status === 403 && adminRefusal(detail)) {
         setAdminAiBlocked(true);
         throw new AIUnavailableError(ADMIN_AI_CODE, ADMIN_AI_MESSAGE);
       }
       // The proxy read the stored profile and said no: this client's copy of the level was out of date (changed on another device).
-      const gate = res.status === 403 ? parseGateRefusal(detail) : null;
+      const gate = status === 403 ? parseGateRefusal(detail) : null;
       if (gate) {
         const shut = gate.code === "AI_READ_OFF" ? shutIn(detail) : null;
         if (shut) setAIReads(shut); // so the very next ask is put together without it
@@ -209,11 +223,11 @@ export class AIService {
         noteProviderFailure(provider);
         throw provider;
       }
-      throw new Error(`AI request failed (${res.status}). ${detail}`.trim());
+      throw new Error(`AI request failed (${status}). ${detail}`.trim());
     }
     clearBudgetBlock();
     clearProviderBlock();
-    return (await res.json()) as WireReply;
+    return reply!;
   }
 }
 
@@ -228,6 +242,17 @@ function sanitizeCalls(raw: unknown): ToolCall[] {
     out.push({ id: o.id, name: o.name as ToolName, input: o.input as Record<string, unknown> });
   }
   return out;
+}
+
+/** Its turn as it came, only if every piece of it is what the proxy sends and its calls are the calls. Anything less and the turn is put together from its
+ *  words and its calls, as it always was. */
+function sanitizeRaw(raw: unknown, calls: readonly ToolCall[]): RawBlock[] | null {
+  if (!Array.isArray(raw) || !calls.length) return null;
+  const fine = raw.every((b) => {
+    const o = b as Record<string, unknown> | null;
+    return !!o && (isOwnKind(o.type) ? ownBlockOk(o, "assistant") : o.type === "text" ? typeof o.text === "string" && !!o.text : o.type === "tool_use" && calls.some((c) => c.id === o.id && c.name === o.name));
+  });
+  return fine && raw.filter((b) => (b as { type?: unknown }).type === "tool_use").length === calls.length ? raw as RawBlock[] : null;
 }
 
 function adminRefusal(detail: string): boolean {

@@ -75,12 +75,11 @@ describe("a question is never left hanging", () => {
     await start();
     await act(async () => { await tasks.createTask("Buy eggs"); });
     await ask("Delete all my tasks");
-    await wait(100);
-    expect(screen.getByRole("button", { name: "Delete Task" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Delete Task" })).toBeInTheDocument();
     await ask("What's my schedule tomorrow");
+    expect(await screen.findByRole("button", { name: /^Delete this task\?/ })).toBeInTheDocument();
     await wait(500);
     expect(screen.queryByRole("button", { name: "Delete Task" })).toBeNull();
-    expect(screen.getByRole("button", { name: /^Delete this task\?/ })).toBeInTheDocument();
     expect(thread()).toContain("Practice · 8:30 AM");
     expect(await tasks.listTasks()).toHaveLength(1);
   });

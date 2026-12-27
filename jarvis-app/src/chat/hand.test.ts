@@ -37,6 +37,9 @@ describe("a job for his agents says where it is", () => {
     expect(b).toContain("Nothing here is his approval to spend, send, delete or change his calendar.");
     expect(b.indexOf("him: Book me")).toBeGreaterThan(b.indexOf("Begin with Done:"));
     expect(handBody(hand({ why: "asked", job: "Alfred, what do you think?" }), "x")).toBe("Alfred, what do you think?");
+    // What he sent with it stands right under his words, where they look first.
+    const p = handBody(hand(), "Fri 5:45 PM, him: Book me a flight to Boston", ["Picture: Van.png\nhttps://files.test/van.png"]);
+    expect(p).toContain("Book me a flight to Boston\n\nPicture: Van.png\nhttps://files.test/van.png\n\n");
   });
   it("takes a reply by its mark, and never somebody's unrelated words in the Room", () => {
     const room = { id: "r1", at: new Date(at).toISOString() };

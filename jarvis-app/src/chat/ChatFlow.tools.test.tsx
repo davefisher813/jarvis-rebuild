@@ -77,9 +77,15 @@ describe("a question the model looks up", () => {
 
     // The first step sent the question and the menu; the second carried the model's call and what the dispatcher found.
     const [first, system, firstOpts] = ai.completeTurn.mock.calls[0]!;
-    expect(first).toEqual([{ role: "user", content: Q }]);
+    // What the app knows at that moment stands in front of his words, in the same message (26 December 2026): the rules stay the same letters every time.
+    expect(first).toHaveLength(1);
+    const [app, his] = first[0].content;
+    expect(first[0].content).toHaveLength(2);
+    expect(app.text).toMatch(/^\(From the app, not the person[\s\S]*Open tasks: Call the plumber[\s\S]*Today is 20\d\d-/);
+    expect(his).toEqual({ type: "text", text: Q });
     expect(firstOpts).toMatchObject({ kind: "chat" });
-    expect(String(system.instructions)).toContain("look it up with a tool");
+    expect(String(system.context)).toContain("look it up with a tool");
+    expect(String(system.context)).not.toContain("Call the plumber");
     // The whole menu (Dave, 26 December 2026: "Think about it all now give it all the ability to do everything now"). The roster is the law's (laws/chatTools.test.ts).
     expect([...firstOpts.tools].sort()).toEqual([...TOOL_NAMES].sort());
     const second = ai.completeTurn.mock.calls[1]![0] as { role: string; content: { type: string; content?: string }[] }[];

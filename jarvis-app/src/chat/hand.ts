@@ -41,6 +41,8 @@ export interface Hand {
   body?: string;
   /** Taken back after it had gone: they were told to stop. */
   told?: true;
+  /** The line of his it came from, when he sent a picture or a document with it: they get it too. */
+  line?: string;
 }
 /** What is said on his answer to one of them while it has not gone. */
 export const ANSWER_OWED = "I can’t reach them right now · Your answer goes by itself as soon as I can";
@@ -68,10 +70,11 @@ export function handWords(h: Hand): string {
   return `${head}\n${now}`;
 }
 
-/** What they read. His own words to them go as he said them, with only what they lean on (team.ts, `carry`); a job goes with everything. */
-export function handBody(h: Hand, talk: string): string {
+/** What they read. His own words to them go as he said them, with only what they lean on (team.ts, `carry`); a job goes with everything, and what he sent
+ *  with it as links they can open (`files`, each the way the Room draws one: box/roomBody.ts). */
+export function handBody(h: Hand, talk: string, files: readonly string[] = []): string {
   if (h.why === "asked") return h.body ?? h.job;
-  return [HAND_JOB.lead, "", HAND_JOB.asked, h.job, "", HAND_JOB.why[h.why], ...(h.cause ? [HAND_JOB.cause(h.cause)] : []), "", ...HAND_JOB.how, "", HAND_JOB.talk, talk].join("\n");
+  return [HAND_JOB.lead, "", HAND_JOB.asked, h.job, "", ...files.flatMap((f) => [f, ""]), HAND_JOB.why[h.why], ...(h.cause ? [HAND_JOB.cause(h.cause)] : []), "", ...HAND_JOB.how, "", HAND_JOB.talk, talk].join("\n");
 }
 /** Where the conversation starts in one of those, so his own Room shows the job and keeps the rest folded. */
 export const HAND_TALK = HAND_JOB.talk;
