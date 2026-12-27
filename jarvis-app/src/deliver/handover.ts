@@ -34,7 +34,9 @@ export function useHandover(): Handing | null {
 }
 
 const KEY = (owner: string) => "haigen.handover.v1." + owner;
-interface Kept { off?: boolean; said?: Record<string, { sign: string; day: string }> }
+// `had` was `said` until 27 December 2026. The first build could mark a lead as said without ever drawing it (it took his saved thread
+// loading for him sending a line), so its marks are not read: a thing he was never shown is still owed. His switch is kept as it was.
+interface Kept { off?: boolean; had?: Record<string, { sign: string; day: string }> }
 function read(owner: string): Kept {
   try { const v = JSON.parse(localStorage.getItem(KEY(owner)) ?? "{}") as Kept; return v && typeof v === "object" ? v : {}; } catch { return {}; }
 }
@@ -43,18 +45,25 @@ function write(owner: string, k: Kept): void { try { localStorage.setItem(KEY(ow
 /** HIS SWITCH (Needs You, This Page). On until he turns it off, on this phone, for this account. Off stops the line on an open; a thing
  *  with a clock time that cannot wait is still said, once. */
 export const handoverOn = (owner: string): boolean => !read(owner).off;
-export function setHandoverOn(owner: string, on: boolean): void { const k = read(owner); write(owner, on ? { ...k, off: false } : { ...k, off: true }); ears.forEach((f) => f()); }
+export function setHandoverOn(owner: string, on: boolean): void { const k = read(owner); write(owner, { ...k, off: !on }); ears.forEach((f) => f()); }
 export function useHandoverOn(owner: string): boolean {
   return useSyncExternalStore((f) => { ears.add(f); return () => { ears.delete(f); }; }, () => handoverOn(owner), () => true);
 }
 
 /** Not yet said today as it stands now. */
 export function owedToday(owner: string, h: Pick<Handing, "about" | "sign">, today: string): boolean {
-  const was = read(owner).said?.[h.about];
+  const was = read(owner).had?.[h.about];
   return !(was && was.sign === h.sign && was.day === today);
 }
 /** He has had it: he answered it, swiped it, or went on with something else. Only the last thirty are kept. */
 export function handed(owner: string, h: Pick<Handing, "about" | "sign">, today: string): void {
-  const k = read(owner), said = Object.entries({ ...(k.said ?? {}), [h.about]: { sign: h.sign, day: today } }).sort((a, b) => a[1].day.localeCompare(b[1].day)).slice(-30);
-  write(owner, { ...k, said: Object.fromEntries(said) });
+  const k = read(owner), had = Object.entries({ ...(k.had ?? {}), [h.about]: { sign: h.sign, day: today } }).sort((a, b) => a[1].day.localeCompare(b[1].day)).slice(-30);
+  write(owner, { off: k.off, had: Object.fromEntries(had) });
+}
+
+/** When his newest own line in a thread was said, for the line in the conversation: only his own send ends an open, never a thread
+ *  that loads or an answer that lands (chat/HandoverLine.tsx). */
+export function lastSaid(msgs: readonly { data: { role: string; ts: string } }[]): string | undefined {
+  for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i]!.data.role === "user") return msgs[i]!.data.ts;
+  return undefined;
 }

@@ -24,6 +24,12 @@ for (const pass of ["light", "dark"]) {
   put("task", { text: "pay the electrician", done: false, due: iso(2) });
   put("task", { text: "send the league schedule", done: false, due: iso(0) });
   put("task", { text: "book the court for saturday", done: false, due: iso(0) });
+  // A SAVED THREAD (Alfred's check on Dave's account, 27 December 2026: no line on three loads). The first walk had an empty one, and the
+  // line was cancelled by a real thread arriving from the server. Forty lines from yesterday, his and HAiGEN's, longer than the screen.
+  // Half from yesterday (the main conversation folds those away) and half from the last few minutes, which are drawn.
+  const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+  const then = (i) => i < 20 ? Date.now() - 26 * 3_600_000 + i * 60_000 : Math.max(midnight.getTime() + 1000 + i, Date.now() - 300_000 + i * 5000);
+  for (let i = 0; i < 40; i++) put("chat_message", { role: i % 2 ? "jarvis" : "user", text: i % 2 ? `Saved. That is line ${i} of the saved thread, and it runs long enough to wrap onto a second line.` : `note ${i} about the league`, ts: new Date(then(i)).toISOString() });
   const page = await context.newPage();
   const errors = []; page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
   const load = async () => {
@@ -40,6 +46,8 @@ for (const pass of ["light", "dark"]) {
     await page.waitForTimeout(600);
     res.said = (await line.innerText()).replace(/\s+/g, " ").replace(/ ?Dismiss$/, "").trim();
     res.lines = await line.count();
+    res.threadLines = await page.locator(".chat-thread .chat-row").count();
+    res.newestInThread = await page.evaluate(() => { const l = document.querySelector("[data-handover]"), rows = [...document.querySelectorAll(".chat-thread .chat-row")]; return !!l && rows.length > 0 && rows.every((r) => r.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING); });
     const box = await line.boundingBox();
     res.inView = !!box && box.y > 0 && box.y + box.height < 932;
     res.sideways = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
@@ -94,3 +102,5 @@ for (const pass of ["light", "dark"]) {
   await browser.close(); srv.close();
 }
 console.log(JSON.stringify(results, null, 1));
+// A walk that could not find the line has failed, and says so to whatever ran it.
+if (Object.values(results).some((r) => r.error || r.lines !== 1 || !r.newestInThread || !r.inView || r.errors.length)) process.exit(1);

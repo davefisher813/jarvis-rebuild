@@ -34,11 +34,17 @@ import { todayISO } from "../tasks/grouping";
 // HIS REDESIGN OF 23 DECEMBER 2026 says nothing is stacked on the conversation: no greeting, no day card, no Needs You block. This is
 // read as inside that: one quiet line in the flow of the thread that leaves on a swipe, and one switch on
 // Needs You (This Page) takes it out for good. If he reads it as stacking, it is one switch for him and one import for the build.
-export default function HandoverLine({ hold, turn, open }: {
+//
+// WHAT ENDS AN OPEN IS HIS OWN SEND, NEVER THE THREAD GETTING LONGER (found 27 December 2026 by Alfred, signed in on Dave's account: the
+// line was not there on three loads). It first watched how many messages the thread held, and a saved thread arriving from the server
+// (none, then two hundred) read as "he sent something": the open was over before the list had answered. It was only ever walked on an
+// empty thread. Now it is told when his newest own line was said, and only a line said after this one was put on the page is a send. A
+// thread that loads, an answer that lands, an agent's reply and a line from his other phone end nothing.
+export default function HandoverLine({ hold, said, open }: {
   /** He is talking or typing, a turn is in hand, or a card is up. */
   hold: boolean;
-  /** How many messages the thread holds: when he sends, the line has done its work. */
-  turn: number;
+  /** When his newest own line in this thread was said (ISO), if he has one. A later one than the open is a send: the line has done its work. */
+  said: string | undefined;
   /** Opens Needs You. */
   open: () => void;
 }) {
@@ -58,15 +64,15 @@ export default function HandoverLine({ hold, turn, open }: {
     if (showing || hold || !h || !owedToday(owner, h, today)) return;
     if (h.lane === "interrupt" || (armed && on)) { show(h); arm(false); }
   }, [h, hold, armed, on, showing, owner, today]);
-  // He sent something: the open is over, and a line that was up has been read past.
-  const was = useRef(turn);
+  // He sent something: the open is over, and a line that was up has been read past. Only a line of his said since this was put up.
+  const since = useRef(Date.now()), was = useRef(said);
   useEffect(() => {
-    if (turn === was.current) return;
-    const grew = turn > was.current; was.current = turn;
-    if (!grew) return;
+    if (said === was.current) return;
+    was.current = said;
+    if (!said || !(Date.parse(said) >= since.current)) return;
     arm(false);
     if (showing) { handed(owner, showing, today); show(null); }
-  }, [turn, showing, owner, today]);
+  }, [said, showing, owner, today]);
   // The line says what the list says now. The thing done or gone, the line goes with it.
   const line = showing && h && h.about === showing.about ? h : null;
   useEffect(() => { if (showing && !line) show(null); }, [showing, line]);

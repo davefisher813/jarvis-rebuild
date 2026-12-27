@@ -16,7 +16,9 @@ import { todayISO } from "../tasks/grouping";
 const LEAD: Handing = { about: "task:1", sign: "Pay the Electrician", kind: "task", title: "pay the electrician", why: "2 Days Late", lane: "handover" };
 const CLOCK: Handing = { about: "question:9", sign: "123", kind: "decision", title: "Which Venue for Saturday", why: "Answer by Dec 27", lane: "interrupt" };
 const line = () => document.querySelector("[data-handover]");
-const draw = (p: Partial<{ hold: boolean; turn: number; open: () => void }> = {}) => render(<HandoverLine hold={p.hold ?? false} turn={p.turn ?? 4} open={p.open ?? (() => {})} />);
+// His newest own line: one from an hour ago (the saved thread), and one he says now.
+const OLD = () => new Date(Date.now() - 3_600_000).toISOString(), NOW = (n = 1) => new Date(Date.now() + n * 1000).toISOString();
+const draw = (p: Partial<{ hold: boolean; said: string | undefined; open: () => void }> = {}) => render(<HandoverLine hold={p.hold ?? false} said={"said" in p ? p.said : OLD()} open={p.open ?? (() => {})} />);
 
 beforeEach(() => { localStorage.clear(); h.waiting = 3; act(() => setHandover(null)); });
 afterEach(() => { cleanup(); act(() => setHandover(null)); });
@@ -45,19 +47,20 @@ describe("one line when he opens the conversation", () => {
     expect(document.body.textContent).toBe("");
   });
   it("is never drawn while he is talking or typing or a card is up, and comes up when he has stopped", () => {
-    const v = draw({ hold: true });
+    const old = OLD();
+    const v = draw({ hold: true, said: old });
     act(() => setHandover(LEAD));
     expect(line()).toBeNull();
-    v.rerender(<HandoverLine hold={false} turn={4} open={() => {}} />);
+    v.rerender(<HandoverLine hold={false} said={old} open={() => {}} />);
     expect(line()).not.toBeNull();
     // Once drawn it stays put while he types: a line that left would move the page.
-    v.rerender(<HandoverLine hold={true} turn={4} open={() => {}} />);
+    v.rerender(<HandoverLine hold={true} said={old} open={() => {}} />);
     expect(line()).not.toBeNull();
   });
   it("leaves when he sends, and is not said again that day; a different lead is said at the next open", () => {
     const v = draw();
     act(() => setHandover(LEAD));
-    v.rerender(<HandoverLine hold={false} turn={5} open={() => {}} />);
+    v.rerender(<HandoverLine hold={false} said={NOW()} open={() => {}} />);
     expect(line()).toBeNull();
     v.unmount();
     draw();
@@ -69,10 +72,29 @@ describe("one line when he opens the conversation", () => {
   });
   it("he sent before the list had answered: the open is over and nothing arrives late under his words", () => {
     const v = draw();
-    v.rerender(<HandoverLine hold={false} turn={5} open={() => {}} />);
+    v.rerender(<HandoverLine hold={false} said={NOW()} open={() => {}} />);
     act(() => setHandover(LEAD));
     expect(line()).toBeNull();
     expect(owedToday("u-hand", LEAD, todayISO())).toBe(true);
+  });
+  it("his saved thread arriving is not him sending: the line is said after the thread loads, and stays through an answer and a line from his other phone", () => {
+    // Alfred's check on Dave's account, 27 December 2026: three loads and no line. The thread went from nothing to its whole history.
+    const v = draw({ said: undefined });
+    v.rerender(<HandoverLine hold={false} said={OLD()} open={() => {}} />);
+    act(() => setHandover(LEAD));
+    expect(line()).toHaveTextContent("Start with Pay the Electrician");
+    // The list answered first, then the thread: the line that is up stays up and is still owed.
+    cleanup(); localStorage.clear();
+    const w = draw({ said: undefined });
+    act(() => setHandover(LEAD));
+    expect(line()).not.toBeNull();
+    w.rerender(<HandoverLine hold={false} said={OLD()} open={() => {}} />);
+    expect(line()).not.toBeNull();
+    expect(owedToday("u-hand", LEAD, todayISO())).toBe(true);
+    // Only his own line, said now, ends it.
+    w.rerender(<HandoverLine hold={false} said={NOW()} open={() => {}} />);
+    expect(line()).toBeNull();
+    expect(owedToday("u-hand", LEAD, todayISO())).toBe(false);
   });
   it("swiped away, it is gone for the day and the thing itself is untouched", () => {
     draw(); act(() => setHandover(LEAD));
@@ -100,13 +122,14 @@ describe("his switch, and what cannot wait", () => {
   it("a thing with a clock time that cannot wait is said at once, mid-visit and with the switch off, once, and still never over his typing", () => {
     setHandoverOn("u-hand", false);
     const v = draw();
-    v.rerender(<HandoverLine hold={true} turn={5} open={() => {}} />);
+    const sent = NOW();
+    v.rerender(<HandoverLine hold={true} said={sent} open={() => {}} />);
     act(() => setHandover(CLOCK));
     expect(line()).toBeNull();
-    v.rerender(<HandoverLine hold={false} turn={5} open={() => {}} />);
+    v.rerender(<HandoverLine hold={false} said={sent} open={() => {}} />);
     expect(line()).toHaveTextContent("Start with Which Venue for Saturday, Answer by Dec 27.");
     expect(line()!.getAttribute("data-lane")).toBe("interrupt");
-    v.rerender(<HandoverLine hold={false} turn={6} open={() => {}} />);
+    v.rerender(<HandoverLine hold={false} said={NOW(2)} open={() => {}} />);
     expect(line()).toBeNull();
     act(() => setHandover({ ...CLOCK }));
     expect(line()).toBeNull();
