@@ -82,7 +82,7 @@ record the first stage. His own Approve on a job with no step yet starts it (`hu
 
 ## A build says it is a build (0102, 27 December 2026)
 
-Status: built and proved locally (`tests/buildtrack.sh`, 76 checks on a real local Postgres 16). **NOT applied live** by the session
+Status: built and proved locally (`tests/buildtrack.sh`, 95 checks on a real local Postgres 16). **NOT applied live** by the session
 that wrote it. Applying it is Alfred's step, below.
 
 **Why.** Dave, in the Room, 26 December: "We should make it so users automatically get progress trackers for builds." On 27 December
@@ -107,8 +107,16 @@ Then Dave, 27 December, in reply to a report asking for his approval of one job:
   waits under Waiting on You and his Approve is one tap, words optional. You're Free: the assistant's own Approved is taken, the record's
   `evidence_ref` is `standing` whatever it cited, and the sheet says "Free to Start Builds" on that stage. Never: it opens no build and
   records no build step. The migration gives Free to nobody. The calendar track is not touched by the switch: its approval is his alone.
-- A cited ruling approves only a job whose `scope` equals the ruling's scope (hole 3). A job that said it is a build is never done
-  until its track is finished, stage or no stage (hole 2). `complete` is never null, and the gate reads "is not true" (hole 4). The
+- **Citing a ruling approves nothing** (hole 3, and Dot's second review). The first form of this file bound a cited ruling to the
+  job's `scope`; but the scope is the assistant's own word, so an assistant could open any job, a calendar job included, under
+  `design.d3` and approve it itself. Now an assistant's Approved is taken one way only: on a build, under his switch, on a job that
+  assistant has (`owner_connection_id`, else the one that opened it) and has not put to him (`next_owner` is not Dave). The Hub's
+  `starts` follows the same rule, so the screen and the database never disagree about whose step it is. `scope` stays as a label.
+  This is a change from 0088, where "cited from his ruling" approved: after 0102 it does not.
+- **A job is never named and done in one call** (Dot's second review): a new job with `track` and `status: done`, a plain job
+  given both at once, and a job already done given `track`, each answer `NOT_VERIFIED` and write nothing. The done gate reads the
+  job's row, and the word was not on the row yet. A job already done is opened again in the call that names it.
+- A job that said it is a build is never done until its track is finished, stage or no stage (hole 2). `complete` is never null, and the gate reads "is not true" (hole 4). The
   sheet offers Approve only on a job that said it is a build (hole 1); against a database without 0102 it offers it only on a job the
   assistant put in front of him (`StageSheet`'s `startsHere`), which is how the one live job stands today.
 - An assistant is told its own tier: `checkpoint` answers `build` when it opens a build, and `resume` carries `track`, `scope`, `build`.
@@ -141,9 +149,12 @@ select
   (select prosrc like '%is distinct from true%' from pg_proc where proname = 'jarvis_checkpoint_0085') as done_gate_closed,
   to_regprocedure('public.jarvis_overview_0101()') is not null as old_read_kept,
   has_function_privilege('authenticated', 'build_grant_set(uuid,text)', 'execute') as he_can_set_it,
-  not has_function_privilege('service_role', 'build_grant_set(uuid,text)', 'execute') as the_server_cannot;
+  not has_function_privilege('service_role', 'build_grant_set(uuid,text)', 'execute') as the_server_cannot,
+  (select prosrc not like '%source_kind%' from pg_proc where proname = 'jarvis_stage_write') as citing_approves_nothing,
+  (select prosrc like '%here and w.track is null%' from pg_proc where proname = 'continuity_checkpoint') as named_and_done_refused;
 ```
 
-Expected: 2, true, 0, true, true, true, true, true. Then record it in `schema_migrations` as the others are.
+Expected: 2, true, 0, true, true, true, true, true, true, true. Do not run it until Dot has passed the file: the first form of it was
+merged with four holes Dot then found, and the sha256 of the file to run is the one posted in the Room after that review. Then record it in `schema_migrations` as the others are.
 
 `ops/build_free_on.sql` is a separate step and only on Dave's own order for it.
