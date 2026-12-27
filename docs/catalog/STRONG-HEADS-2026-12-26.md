@@ -132,6 +132,14 @@ two records: a job on the board (an assistant's `checkpoint` with no `work_id` m
 assistant's `stage`, or his own tap on the job's stage sheet). The overview sends a track only for a job that has a stage row (0077,
 `jarvis_overview`), so a job with no stage is a plain line.
 
+**The first stage is his approval** (corrected 27 December 2026, later the same night). 0088 is applied live. Its rule: an assistant
+records Approved only by citing one of his direct rulings by id. Three exist, the D3, D4 and D5 design picks. The app gave him no
+Approve on a job with no step yet, so on any other build nobody could start a track, 0088 or not. Fixed: the sheet of a job with no
+step yet gives him Approve (`hub/StageSheet.tsx`, `hub/stages.test.tsx`), which the database already allowed his hand. His words are
+required, as on every stage he gives. A standing approval that needs no tap would be one direct ruling of his that every build cites;
+only he can record one, and no screen but Design Picks records a ruling today. That is NOT built, and it is a power-level choice for
+the team to settle inside his settings frame, never a default.
+
 Not built, because each needs a server record or a ruling: a tracker made by itself the moment a build is asked for in chat (a job
 record has to exist first, and only an assistant or the Hub makes one today), a copy of the tracker inside the chat thread or on
 Projects (his balance rule names four places), who is on it by name, and the age of the last real update on the line.
@@ -144,10 +152,12 @@ Two did not.
 1. **The tracker is nowhere on the live app.** It is not a drawing fault. The live board, read through the assistant door the same hour,
    holds no job at all, so there is no line for a tracker to stand on. "Alfred CLI, Working" is who is here, not a job. And by this
    repo's own record a stage cannot be recorded on a live job until 0088 is applied; nothing here says it has been. So the tracker is
-   in the live code and cannot appear until 0088 is live and an assistant records a build as a job with its stages. The first report
+   in the live code and cannot appear until an assistant records a build as a job with its stages. The first report
    said "every job with a track wears one" and did not say that live has no such job. That was the miss.
-   To catch one live: with 0088 applied, `checkpoint` a build (title and goal), then `stage` it `software` / `approved` citing his
-   ruling. The line then reads "1 of 6" over the meter with "Building". `AGENT-GUIDE.md` now says a build is a job, so every seat does it.
+   Corrected the same night: 0088 IS applied (Alfred's answer). The first job was opened on the live board and its first stage was
+   refused, `APPROVAL_REQUIRED`: no direct ruling of his covers it, and none was cited falsely. See "The first stage is his approval"
+   above for the gate and the fix. To catch one live: he opens AI Hub, Assistants, the Agents tab, the job under Waiting on You,
+   types what he is approving and taps Approve. The line then reads "1 of 6" over the meter with "Building".
 2. **The monthly review could not be found.** No screen calls it that. It is the month's report: menu, What HAiGEN Knows, Insights, then
    This Month ("December, So Far") or a closed month under Your Months ("November 2026"). The page's title is the month's name. A new
    closed month is also offered once on Full Day. Its tiles were restyled in ced6043 without being looked at; they were looked at on

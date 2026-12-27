@@ -112,6 +112,28 @@ describe("the proof sheet", () => {
     fireEvent.click(save());
     expect(calls.some((c) => c.fn === "stage_record")).toBe(false);
   });
+
+  // Found live on 27 December 2026: an assistant's Approved is refused unless it cites one of his direct rulings, and the sheet gave him
+  // no Approve on a job with no step yet, so a build could never start its steps. His own hand starts them.
+  it("a job with no step yet is his to approve, and his words go as the work's first step", () => {
+    const given: Array<[string, string, string]> = [];
+    render(<StageSheet work={item()} tracks={[]} onGive={(t, st, w) => { given.push([t, st, w]); }} onCancel={() => {}} />);
+    expect(save().textContent).toBe("Approve");
+    fireEvent.click(save());
+    expect(given, "nothing is given without his words").toEqual([]);
+    fireEvent.change(screen.getByLabelText("Your words"), { target: { value: "go ahead" } });
+    fireEvent.click(save());
+    expect(given).toEqual([["software", "approved", "go ahead"]]);
+  });
+
+  it("finished work with no step has nothing to give", () => {
+    for (const status of ["done", "cancelled"] as const) {
+      const { unmount } = render(<StageSheet work={item({ status })} tracks={[]} onGive={() => {}} onCancel={() => {}} />);
+      expect(save().textContent, status).toBe("Done");
+      expect(screen.queryByLabelText("Your words"), status).toBeNull();
+      unmount();
+    }
+  });
 });
 
 describe("proof keeps its evidence exact", () => {
