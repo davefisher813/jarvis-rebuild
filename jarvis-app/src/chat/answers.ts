@@ -5,6 +5,7 @@
 // guess: a fuzzy title match below the floor is a null, not a shrug.
 
 import type { ChatProvenance } from "./types";
+import { doThis } from "../paste/doThis";
 import { capAfterNumber, lineCase } from "../shared/casing";
 import { shortDate } from "../shared/dateFormat";
 import { namePatterns, openWith } from "../people/mentions";
@@ -413,7 +414,7 @@ export async function answerQuestion(
 // reversible.
 export function looksLikeQuestion(raw: string): boolean {
   const t = raw.trim().toLowerCase();
-  return t.endsWith("?") || /^(what|when|where|who|how|why|is|are|do|does|did|can|should)\b/.test(t);
+  return t.endsWith("?") || (/^(what|when|where|who|how|why|is|are|do|does|did|can|should)\b/.test(t) && !doThis(t));
 }
 
 // --- DECISIONS (C-52, Astra, 2026-09-12) ---

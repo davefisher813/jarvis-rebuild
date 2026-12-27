@@ -6,6 +6,7 @@
 // What is set, what the receipt says of it, and which fields the Undo puts back. The writes themselves are the services' own (writeDeps.ts), so a
 // tick here rolls a repeating task and counts a run exactly as the tick on the page does. Pure.
 import { fmtTime } from "../../schedule/calendar";
+import { againWords, type Again } from "../../shared/rhythm";
 import { lineCase } from "../../shared/casing";
 import { weekdayShortDate } from "../../shared/dateFormat";
 import { formatMoney } from "../../money/types";
@@ -38,6 +39,13 @@ export type RecordSet =
   /** What something he bought really cost, and what it was for. */
   | { act: "amount"; cents: number }
   | { act: "category"; to: string }
+  /** How often it comes back from `day` on (again.ts). Null: it does not any more, and `day` is the last of it. `cut`: where a repeat that has
+   *  begun is parted, so the days gone keep what they had. */
+  | { act: "repeat"; again: Again | null; day: string; cut?: string; start?: string; end?: string; until?: string }
+  /** The last day it runs. */
+  | { act: "until"; day: string }
+  /** One day of it left out. `next`: where a task that holds one day at a time goes. */
+  | { act: "skip"; day: string; next?: string }
   /** Money put toward a goal, on a day. */
   | { act: "saved"; cents: number; on: string };
 
@@ -66,6 +74,9 @@ export function fieldsOf(of: EditOf, set: RecordSet, reminder: boolean): string[
     case "place": return ["location"];
     case "length": return ["end"];
     case "alert": return ["remindMin"];
+    case "repeat": return of === "task" ? ["recurrence", "due", "reminder"] : ["date", "start", "end", "recurrence", "days", "interval", "nth", "until"];
+    case "until": return of === "task" ? ["recurrence", "due", "reminder"] : ["until"];
+    case "skip": return ["due", "reminder"];
   }
 }
 
@@ -89,6 +100,9 @@ export function saysOf(set: RecordSet): string {
     case "place": return `At ${plain(set.to)}`;
     case "length": return `Ends at ${at(set.end)}`;
     case "alert": return `Alert ${spanWords(set.mins)} Before`;
+    case "repeat": return set.again ? againWords(set.again, set.day) : "Does Not Repeat";
+    case "until": return `Through ${weekdayShortDate(set.day)}`;
+    case "skip": return `Skipped ${weekdayShortDate(set.day)}`;
     case "hold": return set.on ? "On Hold" : "Active Again";
     case "person": return set.person ? `With ${set.name}` : "No Person";
     case "steps": return set.add.length === 1 ? `Step: ${plain(set.add[0]!)}` : `Steps: ${set.add.map(plain).join(", ")}`;
@@ -118,6 +132,8 @@ export function editReceipt(set: RecordSet, names: string[], next?: string, of: 
     case "due": return set.due ? (many ? `Moved ${count} to ${weekdayShortDate(set.due)}${list}` : `Moved to ${weekdayShortDate(set.due)}: ${one}`) : `Cleared the date: ${many ? count + list : one}`;
     case "rename": return `Renamed: ${plain(set.to)}\nWas ${one}`;
     case "note": return `Added to ${one}\n${plain(set.add)}`;
+    case "repeat": return `${lineCase(`${one} · ${saysOf(set)}`)}\n${set.again ? `From ${weekdayShortDate(set.day)}${set.start ? `, ${at(set.start)}` : ""}${set.until ? ` · Through ${weekdayShortDate(set.until)}` : ""}` : `The Last One Is ${weekdayShortDate(set.day)}`}`;
+    case "skip": return `${lineCase(`${one} · ${saysOf(set)}`)}${set.next ? `\nNext Is ${weekdayShortDate(set.next)}` : ""}`;
     default: return many ? `${saysOf(set)}: ${count}${list}` : lineCase(`${one} · ${saysOf(set)}`);
   }
 }

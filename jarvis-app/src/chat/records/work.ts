@@ -4,13 +4,14 @@
 import type { Read, Refs } from "../oneThing";
 import type { TaskItem } from "../../tasks/TasksService";
 import { addDays, daysBetween, isAllDay } from "../../schedule/calendar";
-import { missedReminders, scheduleKindOf, todaysReminders } from "../../tasks/reminders";
+import { describeRepeat, missedReminders, nextOccurrence, repeatRuleOf, scheduleKindOf, todaysReminders } from "../../tasks/reminders";
 import { pickNext, rankOpen, reasonFor } from "../../upnext/upnext";
 import { mergedBills, billAmount } from "../../money/billView";
 import { billStatus } from "../../money/ledger/status";
 import { formatMoney } from "../../money/types";
 import { homeZone, trueClashes, clashWords } from "../../schedule/reality";
 import { lineCase } from "../../shared/casing";
+import { againWords, type Again } from "../../shared/rhythm";
 import { shortDate, weekdayShortDate } from "../../shared/dateFormat";
 import { doneToday } from "../../today/stackLife";
 import { readSpan, type AskSpan } from "../askSpan";
@@ -18,7 +19,7 @@ import { whichNamed } from "../matching";
 import { taskListAnswer, whatNowAnswer } from "../oneDoor";
 import { answered, several, subjectOf } from "./question";
 import { nameWords, peopleSaid } from "./who";
-import { clock } from "./days";
+import { clock, OFTEN } from "./days";
 import type { World } from "./world";
 
 export const taskRef = (t: TaskItem) => ({ kind: "task", id: t.id, label: t.data.text });
@@ -185,6 +186,19 @@ export const localDay = (ms: number): string => { const d = new Date(ms); return
 
 const NOT_TASKS = /\b(?:spen[dt]|spending|cost|weather|bills?|rent|mail|emails?|notes?|goals?|projects?|decide|decided|talk(?:ed)?|spoke|gym|workouts?|train(?:ed|ing)?|lift(?:ed)?|sleep|slept|money|balance)\b/;
 
+/** "How often do I take vitamins", "what days is trash": one of his that comes back, and how. */
+async function comesBack(w: World): Promise<Read | null> {
+  const { q } = w.ask, { desk } = w, words = OFTEN.test(q) ? subjectOf(q, /\b(?:often|days?|times|repeat\w*|recur\w*|weekly|monthly|daily|every|other|week|month|year|per|supposed|reminder|task)\b/) : [];
+  if (!words.length) return null;
+  const rows = whichNamed(words.join(" "), (await desk.tasks()).filter((t) => !t.data.done && (t.data.recurrence || (t.data.reminder && repeatRuleOf(t.data.reminder).kind !== "once"))), (t) => t.data.text).map((h) => h.row).slice(0, 4);
+  if (!rows.length) return null;
+  const how = (t: TaskItem) => (t.data.recurrence === "weekdays" ? "Every Weekday" : againWords({ recurrence: t.data.recurrence as Again["recurrence"] }, t.data.due ?? desk.today));
+  return answered(rows.map((t) => {
+    const r = t.data.reminder, next = r ? nextOccurrence(r, desk.today, desk.now)?.date : t.data.due;
+    return [t.data.text, `${r ? describeRepeat(repeatRuleOf(r)) : how(t)}${r?.time ? `, ${clock(r.time)}` : ""}`, r?.paused ? "Off for Now" : next ? `Next ${weekdayShortDate(next)}` : ""].filter(Boolean).join(" · ");
+  }), rows.map((t) => ({ kind: "task", id: t.id, label: t.data.text })));
+}
+
 export async function aboutWork(w: World): Promise<Read | null> {
   const { q, asks } = w.ask, { desk } = w, today = desk.today;
   if (!asks && !PRONE.test(q) && !SPARE.test(q)) return null;
@@ -196,7 +210,7 @@ export async function aboutWork(w: World): Promise<Read | null> {
   if (by) return by;
   if (NOT_TASKS.test(q)) return null;
   if (DID.test(q) && asks && only(DID, "|done|far|accomplish")) { const s = readSpan(q, today, { past: true }) ?? { from: today, to: today, label: "Today" }; return down(w) ?? gotDone(w, s); }
-  if (asks) { const s = await standing(w); if (s) return s; }
+  if (asks) { const s = (await comesBack(w)) ?? (await standing(w)); if (s) return s; }
   if (/^(?:is|are) .*\bopen\b/.test(q) && readSpan(q, today) && !/\b(?:tasks?|reminders?)\b/.test(q)) return null;
   if (TASKS.test(q) && (asks || /^(?:my|all|open|late|overdue|due|tasks|reminders|high|low|important|urgent|undated)\b.*\b(?:tasks?|to dos?|reminders?|list)\b/.test(q) || /^(?:tasks|reminders)$/.test(q))) { const l = await list(w); if (l) return down(w) ?? l; }
   return null;

@@ -8,6 +8,7 @@ import type { Read, Refs } from "../oneThing";
 import { addDays, addMinutes, daysBetween, fmtTime, isAllDay, minToHHMM, minutesBetween, nextOccurrence, occursOn } from "../../schedule/calendar";
 import { leaveByOf, leadFor } from "../../schedule/leaveBy";
 import { lineCase, titleCase } from "../../shared/casing";
+import { againWords, type Again } from "../../shared/rhythm";
 import { mentions } from "../../people/mentions";
 import { shortDate, weekdayShortDate } from "../../shared/dateFormat";
 import { readWhen } from "../../paste/when";
@@ -190,6 +191,13 @@ function lastDay(e: EventItem, today: string): string | null {
   for (let i = 0; i < 60; i++) { const d = addDays(today, -i); if (occursOn(e.data, d)) return d; }
   return null;
 }
+/** The last day it is really on, which is not always the day it was told to stop. */
+function lastOne(e: EventItem["data"]): string | null {
+  for (let i = 0; e.until && i < 400; i++) { const d = addDays(e.until, -i); if (d < e.date) break; if (occursOn(e, d)) return d; }
+  return e.until ?? null;
+}
+/** "How often is piano", "what days do I have piano", "does it repeat". */
+export const OFTEN = /\bhow often\b|\b(?:what|which) days\b|\bhow many (?:times|days) (?:a|per|every) (?:week|month|year)\b|^(?:does|do|is|are)\b.*\b(?:repeat|recur|repeating|recurring|weekly|monthly|daily|every (?:other )?(?:day|week|month|\w+day))\b/;
 const ENDS = /^(?:when|what time|is|are|will|does|do)\b.*\b(?:ends?|over|let(?:s)? out|get(?:s)? out|finish(?:es)?|done|wrap(?:s)? up)\b/;
 async function oneEvent(w: World, words: string[], s: AskSpan | null, past: boolean): Promise<Read | null> {
   const { q } = w.ask, { desk } = w, hits = await named(w, words, s, past);
@@ -201,8 +209,11 @@ async function oneEvent(w: World, words: string[], s: AskSpan | null, past: bool
     return answered([`No · Nothing ${who.length ? `With ${who.map((p) => p.data.name).join(" or ")}` : `Called ${name}`} ${past ? "Was on" : "Is on"} Your Calendar ${s.label}`, ...(s.from === s.to ? rows.slice(0, 6).map((x) => `${x.data.title} · ${at(x)}`) : [])], rows.map(eventRef));
   }
   const day = dayLabel(e.on, desk.today), ev = e.ev, more = hits.length - 1;
+  const again = ev.data.recurrence && ev.data.recurrence !== "none", ends = again ? lastOne(ev.data) : null, last = ends ? `The Last One Is ${weekdayShortDate(ends)}` : null;
+  if (OFTEN.test(q)) return answered([again ? `${ev.data.title} · ${againWords(ev.data as Again, ev.data.date)}${isAllDay(ev.data) ? "" : `, ${clock(ev.data.start)}`}` : `${ev.data.title} Does Not Repeat`, last, again ? `Next Is ${day}` : `${day} · ${at(ev)}`], [eventRef(ev)]);
   if (LENGTH.test(q)) return answered([ev.data.end ? `${ev.data.title} · ${span(lengthOf(ev))}` : `${ev.data.title} Has No End Time · Starts ${clock(ev.data.start)}`, `${day} · ${at(ev)}`], [eventRef(ev)]);
-  if (ENDS.test(q) && !LENGTH.test(q)) return answered([ev.data.end ? `${ev.data.title} Ends at ${clock(ev.data.end)}` : `${ev.data.title} Has No End Time · Starts ${clock(ev.data.start)}`, `${day} · ${at(ev)}`], [eventRef(ev)]);
+  if (ENDS.test(q) && last && !/^what time\b/.test(q)) return answered([lineCase(`${ev.data.title} · ${last}`), `Next Is ${day}, ${at(ev)}`], [eventRef(ev)]);
+  if (ENDS.test(q) && !LENGTH.test(q)) return answered([ev.data.end ? `${ev.data.title} Ends at ${clock(ev.data.end)}` : `${ev.data.title} Has No End Time · Starts ${clock(ev.data.start)}`, `${day} · ${at(ev)}`, last], [eventRef(ev)]);
   if (WHERE.test(q)) return answered([ev.data.location ? `${ev.data.title} · ${ev.data.location}` : `${ev.data.title} Has No Place on It`, `${day} · ${at(ev)}`], [eventRef(ev)]);
   const far = past ? "" : farOff(e.on, ev.data.start, w), leave = e.on === desk.today || e.on === addDays(desk.today, 1) ? leaveByOf(ev.data) : null;
   const head = [`${YESNO.test(q) && !past ? "Yes · " : YESNO.test(q) ? "Yes · " : ""}${ev.data.title}`, `${day}, ${at(ev)}`, UNTIL.test(q) || (far && far !== day) ? far : ""].filter(Boolean).join(" · ");
@@ -300,7 +311,7 @@ async function ready(w: World): Promise<Read | null> {
 const CALENDAR = /\b(?:schedule|calendar|agenda|events?|meetings?|appointments?|plans?|going on|happening|planned|scheduled|booked|coming up|plate|on|look(?:s|ing)? like|look(?:s|ing)?|have|doing|do|anything|what|be|day|left|else|remaining)\b/;
 const OTHER = /\b(?:tasks?|to dos?|due|overdue|reminders?|bills?|spen[dt]|spending|cost|paid|pay|money|weather|forecast|notes?|emails?|goals?|projects?|get done|got done|finish(?:ed)?|accomplish(?:ed)?|(?:how many|how much|last) .*\bworkouts?|worked out|decide|decided|weigh)\b/;
 /** What is asked of one thing on a calendar: when, where, how long, whether it is there. "What should I get Marco" is not that. */
-const ONE = /^(?:when|where|what (?:time|day|date)|how long|how (?:many|much) .*\b(?:till|until|to|before)\b|(?:do|did|will) (?:i|we)(?: still| already)? (?:have|see|meet)|(?:is|are|was|were) |have (?:i|we)|any|anything|what (?:do|did|am|are) (?:i|we) .*\b(?:with|have|doing)\b|what .*\b(?:do|did) (?:i|we) have\b|who (?:am|are|is|do|did)|which|what is (?:the )?(?:time|location|address|next))\b|^how .*\bbefore\b/;
+const ONE = /^(?:when|where|what (?:time|days?|date)|how long|how often|(?:does|do) .*\b(?:repeat|recur)|how (?:many|much) .*\b(?:till|until|to|before)\b|(?:do|did|will) (?:i|we)(?: still| already)? (?:have|see|meet)|(?:is|are|was|were) |have (?:i|we)|any|anything|what (?:do|did|am|are) (?:i|we) .*\b(?:with|have|doing)\b|what .*\b(?:do|did) (?:i|we) have\b|who (?:am|are|is|do|did)|which|what is (?:the )?(?:time|location|address|next))\b|^how .*\bbefore\b/;
 
 /** "Plan my week": what is on it already is where planning it starts. */
 const PLAN_AHEAD = /^(?:please )?(?:help me )?(?:plan|map out|lay out|organize) (?:out )?(?:my|the|our|this|next) (?:next )?(?:week|weekend|month)$/;
@@ -330,7 +341,7 @@ export async function aboutDays(w: World): Promise<Read | null> {
     const told = next ? (await desk.facts()).some((k) => said.every((x) => k.text.toLowerCase().includes(x))) : false;
     if (next && !told) return answered([`No ${titleCase(said.join(" "))} ${s.label}`, `Next Is ${dayLabel(next.on, today)}, ${at(next.ev)}`], [eventRef(next.ev)]);
   }
-  const words = subjectOf(q, DROP), who = peopleSaid(q, await desk.people()), today_: AskSpan = { from: today, to: today, label: "Today" };
+  const words = subjectOf(q, OFTEN.test(q) ? new RegExp(`${DROP.source}|\\b(?:often|days?|times|repeat\\w*|recur\\w*|weekly|monthly|daily|every|other|week|month|year|per|\\w+days?)\\b`) : DROP), who = peopleSaid(q, await desk.people()), today_: AskSpan = { from: today, to: today, label: "Today" };
   // Whether somebody else is free is on their calendar, not his. What his says about that time is what can be said.
   if (who.length && FREE.test(q) && /^(?:is|are|will|when (?:is|are)) (?!i\b|we\b)/.test(q)) {
     const mine = await free(w, s ?? today_, "when am i free");

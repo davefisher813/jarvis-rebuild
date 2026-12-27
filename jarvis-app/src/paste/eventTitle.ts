@@ -22,7 +22,7 @@ const ORDER = new RegExp("^(?:" + [
   "(?:schedule|book|set\\s+up|pencil(?:\\s+in)?|add|put|throw|create|log|enter|mark)(?:\\s+(?:me|us))?(?:\\s+(?:in|down))?(?:\\s+for)?",
 ].join("|") + ")\\s+(?=\\S)", "i");
 /** "Plan lunch with Marco Thursday" is Lunch with Marco. "Plan the banquet" is the planning. */
-const PLAN_A = /^(?:plan|do|grab|get)\s+(?=(?:an?\s+)?(?:lunch|dinner|breakfast|brunch|supper|coffee|drinks|call|meeting)\b)/i;
+const PLAN_A = /^(?:plan|do|grab|get)\s+(?=(?:an?\s+)?(?:lunch|dinner|breakfast|brunch|supper|coffee|drinks|call|meeting|run|walk|jog|hike|ride|swim|lift|workout|session|lesson|class|practice)\b)|^go(?:ing)?\s+(?:for|on)\s+(?=an?\s+\S)/i;
 const HAVE = new RegExp("^(?:" + [
   `(?:i|we)${KEEP_GOING}\\s+(?:have|had|got)(?:\\s+got)?`,
   `(?:i|we)['\\u2019]ve${KEEP_GOING}(?:\\s+got)?`,
@@ -42,7 +42,7 @@ const ARTICLE = /^(?:an?|my|our|that|some)\s+(?=\S)/i;
 /** "The dentist" is Dentist; "The Masters" keeps its name. */
 const THE = /^[Tt]he\s+(?=[a-z0-9])/;
 /** What was said about it, not what it is: "practice is", "my flight leaves", "the game starts". */
-const SAYS = /[\s,]+(?:is|are|was|will be|starts?|begins?|kicks? off|tips? off|runs?|goes|leaves?|happens?|(?:is|are|has been|got)\s+(?:set|scheduled|booked|on|going|now))$/i;
+const SAYS = /[\s,]+(?:is|are|was|will be|starts?|begins?|kicks? off|tips? off|runs|goes|leaves?|happens?|(?:is|are|has been|got)\s+(?:set|scheduled|booked|on|going|now))$/i;
 /** "The first Friday is the kickoff": with the day out, what is left opens on the "is". */
 const IS = /^(?:is|are|will be|it'?s)\s+(?=\S)/i;
 /** "Start practice at 5" is practice, at 5, and "have lunch with Kim" is Lunch with Kim. */

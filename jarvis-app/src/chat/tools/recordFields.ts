@@ -2,6 +2,8 @@
 // say it back, the assistant needs what is in it. Every kind he keeps is laid out here as plain fields with their own names, from the lists it may see
 // (sharedDesk.ts), so a name it is linked to that is private or closed to it is simply not there. Pure.
 import { minutesBetween } from "../../schedule/calendar";
+import { cadenceOf } from "../../schedule/repeats";
+import type { EventData } from "../../schedule/types";
 import { describeRepeat, isDone, nextOccurrence, repeatRuleOf, scheduleKindOf } from "../../tasks/reminders";
 import { emailsOf, phonesOf } from "../../people/contactMethods";
 import { linksOf } from "../../decisions/types";
@@ -21,15 +23,13 @@ import type { RecordRef } from "./dispatcher";
 export interface Opened { title: string; fields: Record<string, unknown>; /** Its long words, when it has them: outside text more often than not. */ text?: string; refs: RecordRef[] }
 export interface Shelf { src: Sources; txs: readonly TrackerTx[]; today: string; now: string }
 
-const DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const full = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== "" && v !== false && !(Array.isArray(v) && !v.length)));
 const plain = (s: string | undefined, n = 300) => (s ? untrustedText(s).replace(/\s+/g, " ").trim().slice(0, n) : undefined);
 /** A note as he reads it, its lists line by line with what is checked off. A template page is its own records, one to a line. */
 const noteText = (d: NoteData) => (d.page ? noteBlockText(d).split(" \u241f ").map((x) => x.trim()).filter(Boolean).join("\n") : docToPlainText(d.doc ?? blocksToDoc(d.blocks ?? [])));
 /** How an event repeats: "every week on Tuesday, Thursday, until 2026-06-01". */
-export const repeatsOf = (e: { recurrence?: string; days?: number[]; interval?: number; until?: string }): string | undefined =>
-  e.recurrence ? `${e.interval === 2 ? "every other week" : e.recurrence === "daily" ? "every day" : e.recurrence === "monthly" ? "every month" : e.recurrence === "weekdays" ? "every weekday" : "every week"}${e.days?.length ? ` on ${e.days.map((d) => DAY[d]).join(", ")}` : ""}${e.until ? `, until ${e.until}` : ""}` : undefined;
+export const repeatsOf = (e: EventData): string | undefined => { const how = cadenceOf(e); return how ? `${how[0]!.toLowerCase()}${how.slice(1)}${e.until ? `, until ${e.until}` : ""}` : undefined; };
 
 export function openRecord(kind: string, id: string, s: Shelf): Opened | null {
   const { src, today } = s, refs: RecordRef[] = [];
@@ -51,7 +51,7 @@ export function openRecord(kind: string, id: string, s: Shelf): Opened | null {
       if (!d) return null;
       const r = d.reminder, next = r && !r.paused ? nextOccurrence(r, today, s.now) : null, timed = !!r && scheduleKindOf(r) === "timed";
       return made(d.text, {
-        ...(r ? { reminder: true, time: timed ? r.time : undefined, repeats: describeRepeat(repeatRuleOf(r)).toLowerCase(), next: next ? `${next.date}${timed ? ` ${next.time}` : ""}` : undefined, paused: r.paused, ticked_today: isDone(r, today) } : { done: d.done, due: d.due, repeats: d.recurrence }),
+        ...(r ? { reminder: true, time: timed ? r.time : undefined, repeats: `${describeRepeat(repeatRuleOf(r)).toLowerCase()}${r.until ? `, until ${r.until}` : ""}`, next: next ? `${next.date}${timed ? ` ${next.time}` : ""}` : undefined, paused: r.paused, ticked_today: isDone(r, today) } : { done: d.done, due: d.due, repeats: d.recurrence }),
         priority: d.priority, area: area(d.category), also_in: d.extraCategories?.map(area).filter(Boolean), person: person(d.personId), owed_to: plain(d.owedTo), project: project(d.projectId), goal: goal(d.goalId),
         event: tied("event", d.eventId, src.events, (e: { data: { title: string } }) => e.data.title), minutes: d.estimateMin, blocked_by: plain(d.blockedBy?.what), times_put_off: d.slips, last_done: d.lastDone,
         bill: d.bill ? full({ amount: d.bill.amount }) : undefined, steps: d.steps?.map((x) => ({ text: plain(x.text, 200), done: x.done })),

@@ -66,6 +66,8 @@ const CORRECTS = /^\s*(?:no|nope|not|actually|wait|sorry|oops|scratch that|i mea
 const WHEN = /\b(?:today|tonight|tomorrow|noon|midnight|morning|afternoon|evening|night|weeks?|weekend|months?|years?|quarter|days?|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:this|next|on|by|due)\s+(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)|jan(?:uary)?|feb(?:ruary)?|march|apr(?:il)?|(?:in|by|of|this|next|early|late|mid)\s+may|may\s+\d|june|july|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|christmas|thanksgiving|easter|halloween|new year'?s?|\d{1,2}(?:st|nd|rd|th)|\d{1,2}\/\d{1,2}|\d{1,2}\s*(?:am|pm)|\d{1,2}:\d{2})\b/i;
 /** Day words the app's own reader can take too plainly: "the Friday after next", "end of the week". */
 const TRICKY = /\b(?:after|before|next|following|end|weeks?|months?|other|coming|upcoming|eve|until|from now)\b/i;
+/** A last day said some way other than as a day: "through February", "for six weeks". */
+const LASTLY = /\b(?:through|thru|until|till|ends?|stops?|last|for)\b/i;
 const PRIORITY = /\b(?:high|low|important|urgent|priority|asap|top)\b/i;
 
 const asked = (line: string) => asksForChange(line) || CORRECTS.test(line) || /^(?:please\s+|can you\s+|could you\s+)?(?:complete|finish|check\s+off|tick|cross\s+off|undo|reopen|drop|switch|shift|swap|make|update|set)/i.test(line.trim()) || /\b(?:is|are|'s)\s+(?:done|finished|complete)\b/i.test(line) || /\bI\s+(?:did|finished|completed|already)\b/i.test(line);
@@ -133,6 +135,9 @@ export function asHis(c: ProposalContent, s: Said): ProposalContent | null {
         case "remind": { const on = due(set.date); return (time(set.time) || WHEN.test(said)) && (!set.date || on) ? { ...c, set: { ...set, ...(on ? { date: on } : {}) } } : null; }
         case "snooze": return time(set.to) || LENGTH.test(said) ? c : null;
         case "length": return time(set.end) || LENGTH.test(said) ? c : null;
+        case "repeat": return (set.again ? REPEATS.test(said) : /\b(?:stop|end|quit|once|repeat\w*|recur\w*|any ?more|no longer|one[- ]?time)\b/i.test(said)) && time(set.start) && (!set.until || !!due(set.until)) ? c : null;
+        case "until": return WHEN.test(said) && (when().days.has(set.day) || TRICKY.test(said) || LASTLY.test(said)) ? c : null;
+        case "skip": return /\b(?:skip|not|no|off|miss|without|except)\b/i.test(said) && !!due(set.day) ? c : null;
         case "alert": return LENGTH.test(said) ? c : null;
         case "person": return !set.person || hisWords(set.name.split(/\s+/)[0]!, said) ? c : null;
         case "amount": case "saved": return amounts(said).has(set.cents) ? c : null;
@@ -168,9 +173,9 @@ export function asHis(c: ProposalContent, s: Said): ProposalContent | null {
     if (p.kind === "note") return hisWords(p.title, said) && (!r?.notes || hisWords(r.notes, said)) || WRITE_ME.test(s.line) ? p : null;
     if (!r) return hisWords(p.title, said) ? p : null;
     // A name in his words never picks a person, so none is filed without his tap; and a repeat, a place or an alert he never said is not his.
-    const { personId: _who, recurrence, days, interval, until, place, alertMin, end, priority, ...rest } = r, again = REPEATS.test(said);
+    const { personId: _who, recurrence, days, interval, nth, until, place, alertMin, end, priority, ...rest } = r, again = REPEATS.test(said);
     const kept: typeof r = { ...rest,
-      ...(again && recurrence ? { recurrence, ...(days ? { days } : {}), ...(interval ? { interval } : {}) } : !again && recurrence === "daily" && until && THROUGH.test(said) ? { recurrence } : {}),
+      ...(again && recurrence ? { recurrence, ...(days ? { days } : {}), ...(interval ? { interval } : {}), ...(nth ? { nth } : {}) } : !again && recurrence === "daily" && until && THROUGH.test(said) ? { recurrence } : {}),
       ...((again || THROUGH.test(said)) && until ? { until } : {}), ...(place && hisWords(place, said) ? { place } : {}), ...(alertMin !== undefined && LENGTH.test(said) ? { alertMin } : {}),
       ...(end && (time(end) || LENGTH.test(said)) ? { end } : {}), ...(priority && PRIORITY.test(said) ? { priority } : {}) };
     if (!hisWords(p.title, said)) return null;
@@ -193,7 +198,7 @@ export function asHis(c: ProposalContent, s: Said): ProposalContent | null {
 /** The names still in use, so a card never shows one that was taken off. */
 const named_ = (names: Record<string, string>, plan: readonly PlannedSave[]) => Object.fromEntries(Object.entries(names).filter(([id]) => plan.some((p) => p.result?.personId === id || p.result?.category === id)));
 
-const REPEATS = /\b(?:every|each|daily|weekly|monthly|yearly|weekdays|weekends|(?:mon|tues|wednes|thurs|fri|satur|sun)days|once a (?:week|month|day)|twice a)\b/i;
+const REPEATS = /\b(?:every|each|daily|(?:bi-?)?weekly|(?:bi-?)?monthly|yearly|annual(?:ly)?|quarterly|nightly|weekdays|weekends|(?:mon|tues|wednes|thurs|fri|satur|sun)days|(?:once|twice|\w+ times|\w+ days) (?:a|an|per) (?:day|week|month|year)|(?:first|1st|second|2nd|third|3rd|fourth|4th|last) (?:mon|tues|wednes|thurs|fri|satur|sun)day of)\b/i;
 const THROUGH = /\b(?:through|thru|until|till|to|for (?:\d+|two|three|four|five|six|a) (?:days?|nights?|weeks?))\b|\d\s*[-\u2013]\s*\d/i;
 /** A length of time in his words: "2 hours before", "for an hour and a half", "in 20 minutes". */
 const LENGTH = /\b(?:\d+|an?|half|one|two|three|four|five|six|ten|fifteen|twenty|thirty|forty|sixty|couple)\b[\w\s-]{0,14}\b(?:min(?:ute)?s?|h(?:ou)?rs?|days?|weeks?)\b|\b(?:starts?|starting)\b/i;

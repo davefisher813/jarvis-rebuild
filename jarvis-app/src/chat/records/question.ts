@@ -6,6 +6,7 @@
 // A line that tells him something is never a question: "do laundry", "read chapter 5", "when I get home, remind me", "Will called".
 //
 // Pure.
+import { doThis } from "../../paste/doThis";
 import { normalizeSpoken } from "../../paste/spoken";
 import type { AnswerCard } from "../types";
 import type { Refs } from "../oneThing";
@@ -55,7 +56,7 @@ export function readQuestion(raw: string): Question {
   q = q.replace(FRONT, "$2 $1");
   q = q.replace(TURNED, "$1 $3 $2$4").replace(/^i am (?=(?:free|busy|available|booked|open|late|behind|forgetting|missing|waiting|sleeping)\b)/, "am i ").replace(/\s+(?:please|thanks|thank you|again|real quick|for me|haigen|jarvis|bro|man|dude)$/g, "").replace(/\s+/g, " ").trim();
   if (led) q = q.replace(MINE, (_m, w: string, who: string) => `${w} ${who} `);
-  return { raw, q, asks: (marked && !/^(?:right|ok|okay|yes|no|really|huh)$/.test(q)) || led || (ASKS.test(q) && !GET_DONE.test(q)) };
+  return { raw, q, asks: (marked && !/^(?:right|ok|okay|yes|no|really|huh)$/.test(q)) || led || (ASKS.test(q) && !GET_DONE.test(q) && !doThis(q)) };
 }
 
 const GLUE = new Set("a an the my our your his her their its mine i we you me us he him she they them it is are was were am be been being do does did done have has had having got get getting can could should would will shall may might must to of for on in at by with from about around and or but if any some all every each that this these those there here what when where who whom whose which why how much many long far just still also so please right now again ever even really actually currently already yet up out off over there's then not no yes one ones else thing things stuff anything something everything nothing someone anyone anybody somebody everyone us exactly supposed want need like know going go went come coming".split(" "));

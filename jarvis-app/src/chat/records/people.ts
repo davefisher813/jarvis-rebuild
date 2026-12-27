@@ -33,7 +33,7 @@ const quote = (s: string) => `“${short(s)}”`;
 /** Two of his people fit the name he said. His own question is asked again with the whole name in it, by one tap. */
 export function whichPerson(raw: string, who: readonly Person[]): Read {
   const say = (p: Person) => { const re = namePatterns(p.data.name, p.data.aliases ?? []).find((r) => r.test(raw)); return re ? raw.replace(re, p.data.name) : `${raw} (${p.data.name})`; };
-  return { kind: "choose", title: "Which One?", options: who.slice(0, 4).map((p, i) => ({ key: `p${i}`, label: p.data.name, ...(p.data.relationship || p.data.org ? { sub: titleCase((p.data.relationship ?? p.data.org)!) } : {}), say: say(p) })) };
+  return { kind: "choose", title: "Which One?", options: who.slice(0, 4).map((p, i) => ({ key: `p${i}`, label: p.data.name, ...(p.data.relationship || p.data.org ? { sub: titleCase((p.data.relationship ?? p.data.org)!) } : {}), say: say(p), pin: p.id })) };
 }
 
 // ---- WHO OWES WHAT ----

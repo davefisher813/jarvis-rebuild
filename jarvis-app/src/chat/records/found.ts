@@ -177,9 +177,9 @@ function gotWrong(w: World): Read {
   const a = theirs?.data.provenance?.ask, did = a?.state === "done", what = theirs ? cut(said(theirs).split("\n")[0]!, 90) : "";
   if (!did && !his) return { kind: "question", title: "What Should It Say?", fill: "" };
   return { kind: "choose", title: "Which Part?", ...(what ? { lines: [`I Said · ${what}`] } : {}), options: [
-    ...(did ? [{ key: "undo", label: "Undo It", sub: "Puts It Back as It Was", say: "undo that" }] : []),
-    ...(!did && his ? [{ key: "again", label: "Look Again", sub: cut(said(his), 70), say: said(his) }] : []),
-    ...(did && his ? [{ key: "redo", label: "Undo It and Tell Me Again", sub: "Then Say It the Right Way", say: "undo that" }] : []),
+    ...(did ? [{ key: "undo", label: "Undo It", sub: "Puts It Back as It Was", say: "undo that", pin: "" }] : []),
+    ...(!did && his ? [{ key: "again", label: "Look Again", sub: cut(said(his), 70), say: said(his), pin: "" }] : []),
+    ...(did && his ? [{ key: "redo", label: "Undo It and Tell Me Again", sub: "Then Say It the Right Way", say: "undo that", pin: "" }] : []),
   ], fill: "" };
 }
 

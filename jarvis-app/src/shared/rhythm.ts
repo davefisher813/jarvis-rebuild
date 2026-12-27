@@ -2,6 +2,9 @@
 // year" were each saved as every week, because a repeat could only be a day, a week, every other week or a month. One place for what a repeat
 // that counts means and for how it is said, read by the calendar, the reminders and the chat, so the three never disagree. Pure.
 
+/** A repeat as the calendar keeps one: of days, weeks or months, every so many of them, on these weekdays or on the first or the last of one. */
+export interface Again { recurrence: "daily" | "weekly" | "monthly"; days?: number[]; interval?: number; nth?: number[] }
+
 const parts = (iso: string) => iso.split("-").map(Number) as [number, number, number];
 const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const weekdayOf = (iso: string): number => { const [y, m, d] = parts(iso); return new Date(y, m - 1, d, 12).getDay(); };
@@ -48,3 +51,14 @@ export function stepWords(n: number, unit: Unit): string {
 /** A monthly one in words: "Every Month", "Every Year", "First Monday of the Month", "First Monday, Every Other Month". */
 export const monthlyWords = (n: number, nth?: readonly number[], weekday?: number): string =>
   nth?.length && weekday !== undefined ? nthWords(nth, weekday) + (n > 1 ? `, ${everyWords(n, "month")}` : " of the Month") : everyWords(n, "month");
+/** How often something comes back, on a line of its own: "Every Weekday", "Every Other Tuesday", "Every Mon, Wed, Fri", "Every 3 Weeks on Tuesday".
+ *  `from` is a day it falls on, which says the weekday when nothing else does. */
+export function againWords(a: Again, from: string): string {
+  const n = Math.max(1, a.interval ?? 1), days = a.days?.length ? [...a.days].sort((x, y) => x - y) : [weekdayOf(from)];
+  if (a.recurrence === "daily") return everyWords(n, "day");
+  if (a.recurrence === "monthly") return monthlyWords(n, a.nth, weekdayOf(from));
+  if (n === 1 && days.length === 7) return everyWords(1, "day");
+  if (n === 1 && days.join("") === "12345") return "Every Weekday";
+  const on = days.length === 1 ? DAY[days[0]!]! : days.map((d) => DAY[d]!.slice(0, 3)).join(", ");
+  return n === 1 ? `Every ${on}` : n === 2 ? `Every Other ${on}` : `${everyWords(n, "week")} on ${on}`;
+}

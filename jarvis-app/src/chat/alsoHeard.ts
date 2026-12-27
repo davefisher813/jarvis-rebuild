@@ -48,7 +48,7 @@ export async function cantCome(t: string, desk: Desk): Promise<Read | null> {
   const { ev, on } = hit, at = slotWords({ date: on, start: ev.data.start });
   return {
     kind: "choose", title: lineCase(`${ev.data.title} Is ${at}`), lines: [NOTHING],
-    options: [{ key: "off", label: "Cancel It", act: keepAct(cancelOf(ev, "cancel", repeats(ev) ? on : undefined)) }, { key: "move", label: "Move It", say: `move ${ev.data.title}` }],
+    options: [{ key: "off", label: "Cancel It", act: keepAct(cancelOf(ev, "cancel", repeats(ev) ? on : undefined)) }, { key: "move", label: "Move It", say: `move ${ev.data.title}`, pin: ev.id }],
   };
 }
 

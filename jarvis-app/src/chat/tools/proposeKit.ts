@@ -7,6 +7,8 @@ import type { Desk } from "../desk";
 import { whichNamed } from "../matching";
 import { addDays } from "../../schedule/calendar";
 import { nextDue } from "../../tasks/grouping";
+import { firstDay } from "../../paste/when";
+import type { Again } from "../../shared/rhythm";
 import { ToolFailure } from "./dispatcher";
 import { plain } from "./plain";
 import type { ProposalContent } from "./proposals";
@@ -56,6 +58,23 @@ export function checkPast(s: string, today: string): string {
   return s;
 }
 export const dayOr = (v: unknown, today: string): string | undefined => (v === undefined ? undefined : checkDay(String(v), today));
+
+const NTH: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, last: -1 };
+export const weekOf = (v: unknown): number[] => (Array.isArray(v) ? [...new Set(v as number[])].sort((a, b) => a - b) : []);
+/** The repeat a call asks for, or nothing. What does not add up is said, never made into another one. */
+export function againOf(input: Record<string, unknown>): Again | undefined {
+  const week = weekOf(input.days), n = (input.every as number | undefined) ?? 1, said = input.repeat as string | undefined, nth = [...new Set(((input.which_week as string[] | undefined) ?? []).map((k) => NTH[k]!))];
+  if (nth.length) {
+    if (week.length !== 1) throw new ToolFailure("bad_input", "For which_week, give the one weekday it is about in days.");
+    return { recurrence: "monthly", days: week, nth, ...(said === "yearly" ? { interval: 12 * n } : n > 1 ? { interval: n } : {}) };
+  }
+  if (!said && !week.length) { if (n > 1) throw new ToolFailure("bad_input", "Say what it is every so many of, with repeat."); return undefined; }
+  if (said === "yearly" || said === "monthly") return { recurrence: "monthly", ...(said === "yearly" ? { interval: 12 * n } : n > 1 ? { interval: n } : {}) };
+  if (said === "daily" && !week.length) return { recurrence: "daily", ...(n > 1 ? { interval: n } : {}) };
+  return { recurrence: "weekly", ...(said === "weekdays" ? { days: [1, 2, 3, 4, 5] } : week.length ? { days: week } : {}), ...(n > 1 && said !== "daily" ? { interval: n } : {}) };
+}
+/** The first day from `from` on that a repeat falls on: a Tuesday one said on a Friday starts on the Tuesday. */
+export const startsOn = (a: Again | undefined, from: string): string => (a?.days ? firstDay({ ...a, text: "" }, from) ?? from : from);
 
 // New words are made plain before they are hashed (proposals.ts, plain): the card shows exactly what would be saved.
 export function clean(s: unknown): string {

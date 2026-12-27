@@ -329,6 +329,9 @@ const TASK_OPENERS = /^(call|email|text|send|pay|buy|book|schedule|renew|cancel|
 // plain things to do, each held for the AI because its verb was not one of the forty above. Words that open an event ("practice", "train", "play",
 // "meet"), that are said to the app ("show", "open the ...", "add", "move", "put ... on my calendar") or that ask it to write something are not here.
 const MORE_OPENERS = new RegExp(`^(?:${[
+  // "Do laundry every Sunday". "Do I have", "do that" and "do a comparison" are asked of the app.
+  "do(?!\\s+(?:i|you|we|they|it|that|this|those|these|not|me|us|what|whatever|he|she|nothing|something|anything|everything|everyone|people|your|better|well|good|ok|okay|so)\\b)(?!\\s+(?:an?|the|some)\\s+(?:\\S+\\s+)?(?:search|math|dive|comparison|breakdown|summary|recap|analysis|research|lookup|look)\\b)",
+  "drop\\s+(?:the|my|our|his|her)\\s+(?:\\S+\\s+){1,3}?(?:at|off|by|to)",
   "give|change|charge|recharge|vacuum|mop|sweep|dust|scrub|iron|fold|sew|hem|paint|patch|repair|assemble|build|unload|load|refill|fill|empty|deposit|withdraw|wrap|unwrap|post|hang|cut|trim|rake|shovel|plant|weed|salt",
   "defrost|thaw|marinate|bake|grill|chop|tidy|straighten|declutter|sort|organi[sz]e|purge|unpack|collect|gather|borrow|lend|exchange|donate|recycle|throw|toss|dump|haul|tow|wax|detail|fuel|swap|switch|tighten|oil|inspect",
   "test|scan|copy|fax|shred|laminate|label|turn|stop\\s+(?:by|at|in)|swing|talk\\s+(?:to|with)|speak\\s+(?:to|with)|double[\\s-]check|verify|invoice|reimburse|settle|split|transfer|update|upgrade|upload|install|uninstall|back\\s?up|reset",

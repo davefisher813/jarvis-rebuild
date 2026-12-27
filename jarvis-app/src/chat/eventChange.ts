@@ -98,8 +98,8 @@ export function readEventChange(raw: string): EventChange | null {
   const now = /^(.+?)(?:\s+(?:is|are|will be|starts|start)|['\u2019]s)\s+now\s+(?:at\s+|on\s+|from\s+)?(.+)$/i.exec(t) ?? (/\bnow[.!]*$/i.test(raw.trim()) ? /^(.+?)\s+(?:is|are|will be|starts|start)\s+(?:at\s+|on\s+|from\s+)?(.+?)(?:\s+now)?$/i.exec(t) : null) ?? /^(.+?)(?:\s+(?:is|are|will be|starts|start)|['\u2019]s)\s+(?:at\s+|on\s+|from\s+)?(.+?)\s+instead(?:\s+of\s+.+)?$/i.exec(t);
   if (now && onlyWhen(normalizeSpoken(now[2]!).toLowerCase(), "2026-01-05")) return out({ kind: "move", query: naming(now[1]!), when: now[2]!.trim() }, true);
 
-  const cancel = /^(?:cancel|call off|scratch|scrap|nix|skip)\s+(.+)$/i.exec(t) ?? /^take\s+(.+?)\s+off\s+(?:of\s+)?(?:my\s+|the\s+)?(?:calendar|schedule)$/i.exec(t);
-  if (cancel) return out({ kind: "cancel", query: naming(cancel[1]!.replace(/\s+(?:from|on|off)\s+(?:my\s+|the\s+)?(?:calendar|schedule)$/i, "")) }, /^skip/i.test(t));
+  const cancel = /^(?:cancel|call off|scratch|scrap|nix|skip|drop(?!\s+off\b)|kill|axe)\s+(.+)$/i.exec(t) ?? /^take\s+(.+?)\s+off\s+(?:of\s+)?(?:my\s+|the\s+)?(?:calendar|schedule)$/i.exec(t);
+  if (cancel) return out({ kind: "cancel", query: naming(cancel[1]!.replace(/\s+(?:from|on|off)\s+(?:my\s+|the\s+)?(?:calendar|schedule)$/i, "")) }, /^(?:skip|drop|kill|axe)/i.test(t));
   const off = /^(.+?)(?:\s+(?:is|was|are|were|has been|have been|got|gets)|['\u2019]s(?:\s+been)?)\s+(?:now\s+|officially\s+|been\s+)?(?:cancell?ed|called off|scrapped|rained out|off)(?:\s+(.+))?$/i.exec(t);
   if (off && !/^(?:i|we|he|she|they|it|that|this|who|what|when|if)\b/i.test(off[1]!)) return out({ kind: "cancel", query: naming(off[1]! + (off[2] ? " " + off[2] : "")) }, true);
   const none = /^(?:there(?:['\u2019]s|\s+is|\s+isn['\u2019]?t)\s+|(?:i|we)\s+(?:have|don['\u2019]?t\s+have|no longer have)\s+)?(?:no\s+(?:more\s+)?|any\s+|a\s+)?(.+)$/i.exec(t);

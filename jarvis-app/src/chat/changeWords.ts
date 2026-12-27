@@ -7,7 +7,8 @@
 //
 // Moving and cancelling events is eventChange.ts. Pure.
 import { normalizeSpoken } from "../paste/spoken";
-import { onlyWhen, readWhen } from "../paste/when";
+import { matchRepeat, onlyWhen, readWhen } from "../paste/when";
+import { readAgain } from "./again";
 import { tidyAsk } from "./eventChange";
 
 export type Which = "task" | "event" | "note" | "reminder" | "project" | "goal";
@@ -30,7 +31,12 @@ export type Edit =
   /** How long an event runs ("2 hours"), or when it ends ("until 7"). */
   | { act: "length"; when: string }
   /** Told this many minutes before an event. */
-  | { act: "alert"; mins: number };
+  | { act: "alert"; mins: number }
+  /** How often it comes back from now on, in his words; null: not any more. `already`: only for one that comes back now. `ask`: his words leave
+   *  it open, which days or at what other times. `days`: these besides the ones it has, or not these (again.ts). */
+  | { act: "repeat"; how: string | null; already?: true; ask?: "often" | "times"; days?: "plus" | "less" }
+  /** The last day it runs, and one day of it left out, in his words. */
+  | { act: "until"; when: string } | { act: "skip"; when: string };
 export type RecordEdit = Edit & {
   query: string;
   of?: Which;
@@ -210,10 +216,24 @@ export function readRecordEdit(raw: string): RecordEdit | null {
   if (all) return all;
   for (const [re, build] of RULES) {
     const m = re.exec(t), e = m && build(m);
-    if (!e) continue;
-    const n = e.query === "it" || new RegExp(`^${IT}$`, "i").test(e.query.trim()) ? { query: e.query.trim().toLowerCase() } : named(e.query);
-    if (!n.query) return null;
-    return { ...e, ...n, ...(e.of ? { of: n.of === "reminder" ? "reminder" : e.of } : n.of ? { of: n.of } : {}), ...("to" in e && typeof e.to === "string" && e.act !== "priority" ? { to: strip(e.to) } : {}) } as RecordEdit;
+    if (e) return about(e);
   }
   return null;
+}
+/** What it is about, said the way his records are looked through. */
+function about(e: Built): RecordEdit | null {
+  // "Stop reminding me to stretch every day": how often is not part of its name.
+  const often = e.act === "pause" ? matchRepeat(e.query.toLowerCase()) : null;
+  if (often) e = { ...e, query: e.query.toLowerCase().replace(often.text, " ").trim() || e.query };
+  const n = e.query === "it" || new RegExp(`^${IT}$`, "i").test(e.query.trim()) ? { query: e.query.trim().toLowerCase() } : named(e.query);
+  if (!n.query) return null;
+  return { ...e, ...n, ...(e.of ? { of: n.of === "reminder" ? "reminder" : e.of } : n.of ? { of: n.of } : {}), ...("to" in e && typeof e.to === "string" && e.act !== "priority" ? { to: strip(e.to) } : {}) } as RecordEdit;
+}
+/** How often something of his comes back, changed: another way, no more, a last day, or one day left out (again.ts). It is asked before the ones
+ *  that read a day, because "every other Tuesday" holds one. */
+export function readComesBack(raw: string): RecordEdit | null {
+  if (raw.length > 200 || /\n/.test(raw.trim()) || /\?\s*$/.test(raw)) return null;
+  // "Practice is every other Tuesday NOW" is said of one he has, so that word is kept.
+  const tidy = tidyAsk(raw), t = /\bnow[.!\s]*$/i.test(raw) && !/\bnow$/i.test(tidy) ? `${tidy} now` : tidy, e = !tidy || /^(?:if|unless|maybe|when)\b/i.test(t) ? null : readAgain(t);
+  return e && about(e);
 }

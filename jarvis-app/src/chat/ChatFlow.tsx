@@ -555,7 +555,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       const long = longPick(key);
       if (long) { void withDocument(long, m); return; }
       const line = [...msgs.slice(0, Math.max(0, msgs.findIndex((x) => x.id === m.id)))].reverse().find((x) => x.data.role === "user")?.id;
-      setPicked({ words, key, ...(line ? { line } : {}) });
+      setPicked({ words, key: askOf(m)?.options?.find((o) => o.key === key)?.pin ?? key, ...(line ? { line } : {}) });
     },
     // His tap on Hand It to the Team, and his answer to one of them.
     hand: (job, m) => {

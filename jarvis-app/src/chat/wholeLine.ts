@@ -55,7 +55,7 @@ async function chained(text: string, steps: PlanStep[], desk: Desk, c: LineConte
   // with that said in it, and the message and the watch still stand on the change.
   if (to && repeats(ev) && !change.scope) {
     const r = repeatMove(ev, on, to);
-    return alone({ kind: "choose", title: r.title, lines: r.lines, clash: clashesOf(moveOf(ev, to), events, homeZone()), options: r.options.map((o): AskOption => ({ key: `${ev.id}:${o.key}`, label: o.label, say: scoped(text, o.key as "one" | "all") })) });
+    return alone({ kind: "choose", title: r.title, lines: r.lines, clash: clashesOf(moveOf(ev, to), events, homeZone()), options: r.options.map((o): AskOption => ({ key: `${ev.id}:${o.key}`, label: o.label, say: scoped(text, o.key as "one" | "all"), pin: ev.id })) });
   }
   const one = repeats(ev) ? { scope: change.scope ?? ("one" as const), on } : undefined;
   const refs: Refs = [{ kind: "event", id: ev.id, label: was.title }];

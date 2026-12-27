@@ -7,6 +7,7 @@ import type { TaskData } from "../../notes/types";
 import { addMinutes, isAllDay, minutesBetween, nextOccurrence, occursOn, shiftFitsDay } from "../../schedule/calendar";
 import { isPaid } from "../../money/ledger/status";
 import { titleCase } from "../../shared/casing";
+import { eventRepeat, skipOf, taskComesBack, taskRepeat } from "../again";
 import { alertFor, repeats } from "../alertFor";
 import { cancelOf, moveOf, repeatMove } from "../build";
 import { revokePreview } from "../rules";
@@ -15,7 +16,7 @@ import { ToolFailure } from "./dispatcher";
 import { taskFacts, type DeletedOf } from "./changes";
 import type { EditOf, RecordSet } from "./edits";
 import type { Priority, ProposalContent } from "./proposals";
-import { above, areaNamed, centsOf, checkDay, checkPast, clean, cleanLines, cleanList, contact, dayOr, deskOf, gone, idOf, refOf, rollOf, type Proposed, type ProposeDeps, type Proposer } from "./proposeKit";
+import { above, againOf, areaNamed, centsOf, checkDay, checkPast, clean, cleanLines, cleanList, contact, dayOr, deskOf, gone, idOf, refOf, rollOf, type Proposed, type ProposeDeps, type Proposer } from "./proposeKit";
 
 export type ChangeName = "update_task" | "capture_decision" | "update_event" | "add_to_note" | "update_record" | "delete_items";
 
@@ -38,7 +39,7 @@ export function makeChanges(deps: ProposeDeps): Record<ChangeName, Proposer> {
     if (input.due !== undefined && input.clear_due === true) throw new ToolFailure("bad_input", "Give a new due date or clear it, not both.");
     if (input.mark_done === false || input.mark_open === false) throw new ToolFailure("bad_input", "mark_done and mark_open can only be true.");
     if (input.mark_done === true && input.mark_open === true) throw new ToolFailure("bad_input", "Mark it done or open it again, not both.");
-    const old = !t.done && !t.reminder && !t.bill && !["mark_open", "time", "reminder_on", "area", "person_ref", "add_note", "add_steps"].some((k) => input[k] !== undefined);
+    const old = !t.done && !t.reminder && !t.bill && !["mark_open", "time", "reminder_on", "area", "person_ref", "add_note", "add_steps", "repeat", "every", "days", "which_week", "until", "stop_repeating", "skip_day"].some((k) => input[k] !== undefined);
     return old ? onTask(taskId, t, input) : onRow(taskId, t, input);
   };
 
@@ -90,8 +91,18 @@ export function makeChanges(deps: ProposeDeps): Record<ChangeName, Proposer> {
       out.push(set({ act: "done" }));
     }
     const due = dayOr(input.due, day);
+    // How often it comes back takes the day it begins and its hour with it.
+    const rule = againOf(input), until = dayOr(input.until, day), stop = input.stop_repeating === true, skip = dayOr(input.skip_day, day), often = rule || until || stop || skip;
+    if (often) {
+      if ([stop, !!rule || (!!until && !stop), !!skip].filter(Boolean).length > 1) throw new ToolFailure("bad_input", "Change how often it comes back, stop it, or leave one day out: one of the three.");
+      const m = { today: day, now: deps.desk?.().now ?? "00:00" };
+      const again = stop ? taskRepeat(t, null, m) : rule ? taskRepeat(t, { ...rule, text: "" }, m, { ...(due ? { from: due } : {}), ...(clock ? { start: clock } : {}), ...(until ? { until } : {}) })
+        : skip ? skipOf(t, skip) : until && taskComesBack(t) && until >= day ? { act: "until" as const, day: until } : null;
+      if (!again) throw new ToolFailure("nothing_to_change", skip ? "It does not come round on that day." : rule ? `${NOTHING_NEW} task.` : "It does not repeat. To make it, say how often with repeat.");
+      out.push(set(again));
+    }
     // A reminder is moved by when it rings. One that repeats moves that one day; the rest ring as they did.
-    if (r && (due || clock)) {
+    if (often) { /* said above */ } else if (r && (due || clock)) {
       const on = due ?? (r.repeat?.kind === "once" && r.startDate ? r.startDate : undefined), at = clock ?? r.time ?? deps.morning?.() ?? "08:00", now = deps.desk?.().now ?? "00:00";
       if (on && (on < day || (on === day && at <= now))) throw new ToolFailure("past_time", `That has gone already: it is ${now} on ${day}. Take the next time that fits what they said, or ask.`);
       if (!(at === r.time && (!on || on === r.startDate))) out.push(set({ act: "remind", time: at, ...(on ? { date: on, from: r.repeat?.kind === "once" || !r.repeat && !r.days ? r.startDate ?? on : day } : {}) }));
@@ -137,6 +148,17 @@ export function makeChanges(deps: ProposeDeps): Record<ChangeName, Proposer> {
     const scope = input.scope as "this_one" | "every_one" | undefined, change = editOf("event", id, e.title), one = again && scope !== "every_one" && (scope === "this_one" || input.on !== undefined) ? on : undefined;
     const date = dayOr(input.date, t) ?? on, start = (input.start as string | undefined) ?? e.start, end = input.end as string | undefined, moves = date !== on || start !== e.start;
     const out: ProposalContent[] = [];
+    // How often it comes back is a change of its own: what the days gone keep, and where the new way begins, are worked out as they are for his words.
+    const rule = againOf(input), until = dayOr(input.until, t), stop = input.stop_repeating === true;
+    if (rule || until || stop) {
+      if (stop && (rule || until)) throw new ToolFailure("bad_input", "Stop it or change how often it comes back, not both.");
+      if (["title", "location", "alert_minutes", "person_ref", "add_note", "scope", "on"].some((k) => input[k] !== undefined)) throw new ToolFailure("one_at_a_time", "Change how often it comes back in a call of its own, then use the ref that comes back for the rest.");
+      const m = { today: t, now: desk.now }, from = dayOr(input.date, t);
+      const set = stop ? eventRepeat(e, null, m) : rule ? eventRepeat(e, { ...rule, text: "" }, m, { ...(from ? { from } : {}), ...(input.start !== undefined ? { start, ...(end ? { end } : !isAllDay(e) && e.end && shiftFitsDay(start, start, minutesBetween(e.start, e.end)) ? { end: addMinutes(start, minutesBetween(e.start, e.end)) } : {}) } : {}), ...(until ? { until } : {}) })
+        : again && until! >= e.date ? { act: "until" as const, day: until! } : null;
+      if (!set) throw new ToolFailure("nothing_to_change", rule ? `${NOTHING_NEW} event.` : "It is on their calendar once. To make it repeat, say how often with repeat.");
+      return change(set);
+    }
     if (moves) {
       // It keeps how long it is unless they said otherwise. All day stays all day until it is given an hour.
       const long = !isAllDay(e) && e.end ? minutesBetween(e.start, e.end) : null;

@@ -9,6 +9,7 @@
 //   A WORKOUT SET is logged into training (capture/spokenSet.ts).
 //
 // Everything else goes on to the lanes exactly as it did.
+import { doThis } from "../paste/doThis";
 
 // A wh-question names what it asks about in its second word: "what time", "when is", "how much". "When I get home call
 // Mom" does not, and stays a capture.
@@ -24,5 +25,5 @@ export function readQuestion(raw: string): boolean {
   if (!t || REQUEST.test(t) || /^remind me\b/.test(t)) return false;
   // A line that is clearly a note with a question in it (long prose) is kept as written.
   if (t.length > 200) return false;
-  return /\?\s*$/.test(t) || WH.test(t) || YESNO.test(t);
+  return /\?\s*$/.test(t) || WH.test(t) || (YESNO.test(t) && !doThis(t));
 }

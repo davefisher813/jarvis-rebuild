@@ -60,6 +60,8 @@ export interface OwnWrites {
   skipDay(id: string, day: string): Promise<boolean>;
   /** A task under a project just made. */
   taskIn(title: string, projectId: string, area: string | undefined, id?: string): Promise<string | null>;
+  /** An event comes back another way from one day on; the days gone stay as they were. The id the days ahead belong to now, or null. */
+  repeatFrom(id: string, set: Extract<RecordSet, { act: "repeat" }>): Promise<string | null>;
   /** A repeat stops before this day; every one before it stays as it was. */
   endFrom(id: string, day: string): Promise<boolean>;
   track(c: Extract<AppChange, { kind: "track" }>): Promise<string | null>;
@@ -316,6 +318,7 @@ async function other(c: OtherChange, own: OwnWrites): Promise<Executed> {
 }
 /** One change to one record or to several. Each is read again just before it is touched; what could not be changed is said, and is `rest`. */
 async function edit(c: Extract<AppChange, { kind: "edit" }>, own: OwnWrites): Promise<Executed> {
+  if (c.of === "event" && c.set.act === "repeat" && c.set.again) return comeBack(c.items[0]!, c.set, own);
   const made: { id: string; name: string; was: Record<string, unknown> }[] = [], missed: typeof c.items = [], already: string[] = [];
   let why = "", next: string | undefined;
   for (const item of c.items) {
@@ -341,6 +344,21 @@ async function edit(c: Extract<AppChange, { kind: "edit" }>, own: OwnWrites): Pr
   });
 }
 
+/** How often an event comes back, from its next day on. What has been keeps the way it had, so a season of practices is not rewritten. */
+async function comeBack(item: { id: string; title: string }, set: Extract<RecordSet, { act: "repeat" }>, own: OwnWrites): Promise<Executed> {
+  const now = await own.read("event", item.id).catch(() => null) as EventData | null;
+  if (!now) return failed(GONE.event);
+  if (now.title !== item.title) return failed("That Event Changed Since · Nothing Was Changed");
+  const series = await own.repeatFrom(item.id, set).catch(() => null);
+  if (!series) return failed(OFFLINE);
+  const words = editReceipt(set, [now.title], undefined, "event"), was = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, (now as unknown as Record<string, unknown>)[k] ?? null]));
+  return done(own, {
+    receipt: words, toast: words.split("\n")[0]!, refs: [ref("event", series, now.title)],
+    steps: series === item.id ? [{ act: "fields", of: "event", id: item.id, name: now.title, data: was(fieldsOf("event", set, false)), ...(await v(own, "event", item.id)) }]
+      : [{ act: "drop", of: "event", id: series, name: now.title, ...(await v(own, "event", series)) }, { act: "fields", of: "event", id: item.id, name: now.title, data: was(["until"]) }],
+    back: `Undone · ${now.title} Is as It Was`,
+  });
+}
 /** One day of a repeat, changed by itself ("Thursday's practice is at Lincoln Park instead"): it leaves the repeat for that day and stands on its own
  *  with the change in it, as "Just This One" does on the calendar. The rest stay as they were. */
 async function editOne(c: Extract<AppChange, { kind: "edit" }>, day: string, own: OwnWrites): Promise<Executed> {

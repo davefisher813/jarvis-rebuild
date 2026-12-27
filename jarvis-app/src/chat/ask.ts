@@ -30,6 +30,8 @@ export interface AskOption {
   act?: string;
   /** Or the words it stands for, answered as if he had typed them. */
   say?: string;
+  /** The record those words are about. Left out, the key is that record's own id; "" when it is about none. */
+  pin?: string;
   /** Or a job for his agents, in his words (chat/hand.ts). */
   job?: string;
 }

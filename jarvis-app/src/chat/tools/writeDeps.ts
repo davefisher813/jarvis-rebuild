@@ -38,6 +38,8 @@ import { METRIC_PRESETS, newMetricDefData } from "../../gym/metrics";
 import { shortDate } from "../../shared/dateFormat";
 import { refileProject, unfileProject } from "../../projects/unfile";
 import { refileGoal, unfileGoal } from "../../life/unfileGoal";
+import { morningTime } from "../../tasks/quickReminder";
+import { taskFields } from "../again";
 import type { OwnWrites } from "./carryOut";
 import type { DeletedOf } from "./changes";
 import type { OtherChange } from "./otherChanges";
@@ -223,6 +225,7 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
           case "area": return ok(ev.editCategory(id, set.area));
           case "note": return ok(ev.editMeeting(id, { notes: [(await ev.event(id))?.notes, set.add].filter(Boolean).join("\n") }));
           case "person": return ok(ev.editPerson(id, set.person));
+          case "until": case "repeat": { const now = await ev.event(id); return !now || (set.act === "repeat" && set.again) ? no : (now.until ?? "") === set.day ? same : ok(ev.editUntil(id, set.day)); }
           default: return no;
         }
       }
@@ -249,6 +252,7 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
         case "snooze": return t.reminder ? ok(tasks.snoozeReminder(id, set.to, today)) : no;
         case "pause": return t.reminder ? (!!t.reminder.paused === set.paused ? same : ok(tasks.pauseReminder(id, set.paused))) : no;
         case "person": return ok(tasks.setPerson(id, set.person));
+        case "repeat": case "until": case "skip": { const put = taskFields(t, set, { today, morning: morningTime() }); return put ? ok(tasks.putBack(id, put as Parameters<typeof tasks.putBack>[1])) : no; }
         case "steps": return ok(tasks.setSteps(id, [...(t.steps ?? []), ...set.add.map((text) => ({ text, done: false }))]));
         case "tick": {
           const i = (t.steps ?? []).findIndex((x) => x.text.trim().toLowerCase() === set.line.trim().toLowerCase());
@@ -323,6 +327,13 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
       const made = await once(copyId, () => ev.createEvent(copy.title, copy.opts, ...(copyId ? [copyId] as const : []))).catch(() => null);
       if (!made) await ev.removeExdate(id, day);
       return made;
+    },
+    repeatFrom: async (id, set) => {
+      const ev = events(), e = await ev.event(id), a = set.again;
+      if (!e || !a) return null;
+      const series = set.cut ? await ev.splitFrom(id, set.cut) : id;
+      return series && await ev.putBack(series, { date: set.day, recurrence: a.recurrence, days: a.recurrence === "weekly" && (a.days?.length ?? 0) > 1 ? a.days! : null, interval: a.interval ?? null, nth: a.nth ?? null,
+        ...(set.until ? { until: set.until } : {}), ...(set.start ? { start: set.start, end: set.end ?? null } : {}) }) ? series : null;
     },
     moveFrom: async (id, day, to) => {
       const ev = events(), later = await ev.splitFrom(id, day);

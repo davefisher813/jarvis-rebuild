@@ -22,13 +22,13 @@ import { ToolFailure } from "./dispatcher";
 import type { Every } from "./otherChanges";
 import type { Priority, ProposalContent } from "./proposals";
 import type { WriteToolName } from "./registry";
-import { above, areaNamed, called, centsOf, checkDay, checkPast, clean, cleanLines, cleanList, contact, dayOr, deskOf, idOf, type ProposeDeps, type Proposer } from "./proposeKit";
+import { reminderRule } from "../../paste/when";
+import { above, againOf, areaNamed, called, centsOf, checkDay, checkPast, clean, cleanLines, cleanList, contact, dayOr, deskOf, idOf, startsOn, weekOf, type ProposeDeps, type Proposer } from "./proposeKit";
 
 export type NewName = Exclude<WriteToolName, "update_task" | "capture_decision" | "update_event" | "add_to_note" | "update_record" | "delete_items">;
 
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
 const dow = (iso: string) => new Date(iso + "T12:00:00Z").getUTCDay();
-const days = (v: unknown): number[] => (Array.isArray(v) ? [...new Set(v as number[])].sort((a, b) => a - b) : []);
 /** What adds up over a day; the rest is one number for the day, and a newer one takes its place. */
 const ADDS_UP = new Set(["hydration", "protein", "caffeine"]);
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -63,35 +63,36 @@ export function makeNew(deps: ProposeDeps): Record<NewName, Proposer> {
   };
 
   const create_reminder: Proposer = async (input) => {
-    const text = clean(input.text), t = today(), on = dayOr(input.date, t), week = days(input.days), n = input.every_n_days as number | undefined, repeat = input.repeat as string | undefined;
+    const text = clean(input.text), t = today(), on = dayOr(input.date, t), rule = againOf(input), until = dayOr(input.until, t);
     if (!text) throw new ToolFailure("bad_input", "The reminder has no words.");
     if (on && on < t) throw new ToolFailure("bad_input", `That day has gone, and today is ${t}.`);
     const time = (input.time as string | undefined) ?? deps.morning?.() ?? "08:00", now = deps.desk?.().now ?? "00:00";
     // Said for today at an hour that has gone, it could never go off.
-    if (on === t && input.time !== undefined && time <= now && !repeat && !n) throw new ToolFailure("past_time", `It is ${now} already, so ${time} today has gone. Take the next time that fits what they said, or ask.`);
-    const from = on ?? (time > now ? t : addDays(t, 1));
-    const reminder: Pick<ReminderInfo, "days" | "repeat" | "startDate"> & { time: string } = n ? { time, repeat: { kind: "everyNDays", n }, startDate: from }
-      : week.length ? { time, days: week, ...(on ? { startDate: on } : {}) }
-        : repeat === "weekdays" ? { time, days: [1, 2, 3, 4, 5], ...(on ? { startDate: on } : {}) }
-          : repeat === "daily" ? { time, ...(on ? { repeat: { kind: "daily" as const }, startDate: on } : {}) }
-            : repeat === "weekly" ? { time, days: [dow(from)], ...(on ? { startDate: on } : {}) }
-              : repeat === "monthly" ? { time, repeat: { kind: "monthly" }, startDate: from }
-                : { time, repeat: { kind: "once" }, startDate: from };
+    if (on === t && input.time !== undefined && time <= now && !rule) throw new ToolFailure("past_time", `It is ${now} already, so ${time} today has gone. Take the next time that fits what they said, or ask.`);
+    const from = startsOn(rule, on ?? (time > now ? t : addDays(t, 1))), days = rule?.recurrence === "weekly" ? rule.days ?? [dow(from)] : undefined;
+    if (until && until < from) throw new ToolFailure("bad_input", "The last day is before the first one.");
+    // One that counts keeps the day it counts from; one on weekdays, or every day, only when they said when it starts or ends.
+    const last = until && rule ? { until } : {}, starts = on || until ? { startDate: from } : {};
+    const reminder: Pick<ReminderInfo, "days" | "repeat" | "startDate" | "until"> & { time: string } = !rule ? { time, repeat: { kind: "once" }, startDate: from }
+      : rule.interval || rule.recurrence === "monthly" ? { time, repeat: reminderRule(rule), startDate: from, ...last }
+        : days ? { time, days, ...starts, ...last }
+          : { time, ...(on || until ? { repeat: { kind: "daily" as const } } : {}), ...starts, ...last };
     const who = input.person_ref === undefined ? null : await contact(input.person_ref, deskOf(deps));
     return save([thing("task", text, { reminder, ...(who ? { personId: who.id } : {}) }, text)], who ? { [who.id]: who.data.name } : {});
   };
 
   const create_event: Proposer = async (input) => {
-    const title = clean(input.title), t = today(), desk = deskOf(deps), week = days(input.days), until = dayOr(input.until, t);
+    const title = clean(input.title), t = today(), desk = deskOf(deps), until = dayOr(input.until, t);
     if (!title) throw new ToolFailure("bad_input", "The event has no name.");
     let date = checkDay(String(input.date), t);
     const start = input.start as string | undefined, whole = input.all_day === true && !start;
     // A day and no hour is not a reason to make one up, and it is never a reason to call it a task.
     if (!start && !whole) throw new ToolFailure("no_time", "It has a day and no time. If it lasts the whole day, say all_day. Otherwise ask them what time with offer_choices: likely times, and All Day.");
     // A stay of several days is one day after another; so is anything with a last day and no repeat said.
-    const repeat = (input.repeat as "daily" | "weekly" | "monthly" | undefined) ?? (week.length || input.every_other_week === true ? "weekly" : until && until > date ? "daily" : undefined);
+    const rule = againOf(input) ?? (until && until > date ? { recurrence: "daily" as const } : undefined);
+    date = startsOn(rule, date);
     if (until && until < date) throw new ToolFailure("bad_input", "The last day is before the first one.");
-    if (repeat === "weekly" && week.length) for (let i = 0; i < 7 && !week.includes(dow(date)); i++) date = addDays(date, 1);
+    const again = rule ? { recurrence: rule.recurrence, ...(rule.recurrence === "weekly" && (rule.days?.length ?? 0) > 0 ? { days: rule.days } : {}), ...(rule.interval ? { interval: rule.interval } : {}), ...(rule.nth ? { nth: rule.nth } : {}) } : {};
     // The calendar holds one day at a time, so an end past midnight is left off, as it is when the app reads his words itself.
     const given = input.end as string | undefined, end = whole ? undefined : given && start && minutes(given) > minutes(start) ? given : start === "00:00" ? "01:00" : undefined;
     const at = whole ? "00:00" : start!;
@@ -99,10 +100,10 @@ export function makeNew(deps: ProposeDeps): Record<NewName, Proposer> {
     if (had) throw new ToolFailure("already_there", `${had.data.title} is on their calendar at that time already. Nothing was added.`, [{ kind: "event", id: had.id, label: had.data.title }]);
     const place = clean(input.location), mins = input.alert_minutes as number | undefined, who = input.person_ref === undefined ? null : await contact(input.person_ref, desk);
     // An event's own alert reaches back a day at most. Further back, or on something that lasts the whole day, it is a reminder beside it (alertFor.ts).
-    const alert = mins === undefined ? null : alertFor({ id: "new", data: { title, date, start: at, category: "", ...(end ? { end } : {}), ...(repeat ? { recurrence: repeat, ...(week.length ? { days: week } : {}), ...(input.every_other_week === true ? { interval: 2 as const } : {}) } : {}) } }, date, mins, { today: t, now: desk.now, morning: deps.morning?.() ?? "08:00" });
+    const alert = mins === undefined ? null : alertFor({ id: "new", data: { title, date, start: at, category: "", ...(end ? { end } : {}), ...again } }, date, mins, { today: t, now: desk.now, morning: deps.morning?.() ?? "08:00" });
     if (alert && "past" in alert) throw new ToolFailure("past_alert", `${alert.past}, so that alert can never go off. Add the event without alert_minutes and say so, or ask when they want to hear.`);
     const beside = alert && alert.change.kind !== "edit" ? alert.change : null, made = save([thing("event", title, {
-      date, start: at, ...(end ? { end } : {}), ...(repeat ? { recurrence: repeat, ...(repeat === "weekly" && week.length ? { days: week } : {}), ...(repeat === "weekly" && input.every_other_week === true ? { interval: 2 as const } : {}), ...(until ? { until } : {}) } : {}),
+      date, start: at, ...(end ? { end } : {}), ...again, ...(rule && until ? { until } : {}),
       ...(place ? { place } : {}), ...(alert && !beside ? { alertMin: mins } : {}), ...(who ? { personId: who.id } : {}),
     }, title)], who ? { [who.id]: who.data.name } : {});
     return beside ? [made, beside] : made;
@@ -140,9 +141,9 @@ export function makeNew(deps: ProposeDeps): Record<NewName, Proposer> {
   };
 
   const add_bill: Proposer = async (input) => {
-    const vendor = titleCase(clean(input.vendor)).replace(/\s+Bill$/, ""), cents = above(centsOf(input.amount)), due = dayOr(input.due, today()), repeat = input.repeat as "weekly" | "monthly" | undefined;
+    const vendor = titleCase(clean(input.vendor)).replace(/\s+Bill$/, ""), cents = above(centsOf(input.amount)), due = dayOr(input.due, today()), repeat = input.repeat as string | undefined, months = { every_2_months: 2, quarterly: 3, every_6_months: 6, yearly: 12 }[repeat ?? ""];
     if (!vendor) throw new ToolFailure("bad_input", "Say who the bill is paid to.");
-    return save([thing("bill", vendor, { bill: { amount: cents / 100 }, ...(due ? { date: due } : {}), ...(repeat ? { recurrence: repeat } : {}) }, vendor)]);
+    return save([thing("bill", vendor, { bill: { amount: cents / 100 }, ...(due ? { date: due } : {}), ...(repeat ? { recurrence: repeat === "weekly" ? "weekly" as const : "monthly" as const, ...(months ? { interval: months } : {}) } : {}) }, vendor)]);
   };
 
   const set_money: Proposer = async (input) => {
@@ -225,7 +226,7 @@ export function makeNew(deps: ProposeDeps): Record<NewName, Proposer> {
     const label = titleCase(clean(input.label)), startMin = minutes(String(input.start)), endMin = minutes(String(input.end));
     if (!label) throw new ToolFailure("bad_input", "Say what the time is for.");
     if (endMin <= startMin) throw new ToolFailure("bad_input", "It has to end after it starts, on the same day.");
-    return { kind: "protect", label, startMin, endMin, days: days(input.days) };
+    return { kind: "protect", label, startMin, endMin, days: weekOf(input.days) };
   };
 
   return { create_task, create_reminder, create_event, create_note, remember, log_expense, add_bill, set_money, track_waiting, save_contact, draft_message, start_project, log_health, keep_free };

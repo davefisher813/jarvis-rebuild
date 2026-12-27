@@ -100,6 +100,14 @@ const yes = (description: string): ToolSchema => ({ type: "boolean", description
 const amount = (description: string): ToolSchema => ({ type: "number", minimum: 0, maximum: 100000000, description });
 const weekdays = (description: string): ToolSchema => ({ type: "array", minItems: 1, maxItems: 7, items: { type: "integer", minimum: 0, maximum: 6 }, description: `${description} 0 is Sunday and 6 is Saturday.` });
 const list = (maxItems: number, maxLength: number, description: string): ToolSchema => ({ type: "array", minItems: 1, maxItems, items: { type: "string", minLength: 1, maxLength }, description });
+/** Every kind of repeat the calendar and the reminders hold (shared/rhythm.ts), asked for the same way by both. */
+const again = (first: string): Record<string, ToolSchema> => ({
+  repeat: oneOf(["daily", "weekdays", "weekly", "monthly", "yearly"], first),
+  every: { type: "integer", minimum: 2, maximum: 90, description: "Every so many of those: weekly and 2 is every other week, weekly and 6 is every six weeks, monthly and 3 is every quarter." },
+  days: weekdays("The weekdays of a weekly one, or the one weekday that which_week is about."),
+  which_week: { type: "array", minItems: 1, maxItems: 4, items: { type: "string", enum: ["first", "second", "third", "fourth", "last"] }, description: "For \"the first Monday of the month\": first, with that weekday in days." },
+  until: day("The last day it runs, when they said one."),
+});
 const takes = (properties: Record<string, ToolSchema>, required: string[] = []): ToolSchema => ({ type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false });
 
 export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
@@ -292,6 +300,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
     description: [
       "Change one of the person's open tasks or reminders, by a `ref` that a lookup returned: a new due date, clearing it, marking it done or open again, new words, a priority, an area, a person, words or steps added, and for a reminder when it goes off or turning it off and on.",
       "Change only what they asked for. A repeating task that is marked done is done for today and moves to its next day.",
+      "How often it comes back can be changed too: repeat and its fields for a new way, until for a last day, stop_repeating for no more of it, skip_day to leave one day out.",
     ].join(" "),
     input_schema: takes({
       ref: ref("The task or reminder."),
@@ -307,6 +316,9 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
       person_ref: ref("Who it is about."),
       add_note: words(2000, "Words to add to it."),
       add_steps: list(20, 200, "Steps to add under it."),
+      ...again("A new way of coming back, only when they asked for one."),
+      stop_repeating: yes("It does not come back after the next one."),
+      skip_day: day("For one that repeats: leave out this one day."),
     }, ["ref"]),
   },
   capture_decision: {
@@ -336,9 +348,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
       text: words(200, "What to be reminded of, short, in their words."),
       time: clock("When it goes off."),
       date: day("The day, for one that goes off once, or the first day of one that repeats."),
-      repeat: oneOf(["daily", "weekdays", "weekly", "monthly"], "Leave it out for one that goes off once."),
-      days: weekdays("The weekdays of a weekly one."),
-      every_n_days: { type: "integer", minimum: 2, maximum: 365, description: "For one every so many days: 14 is every other week." },
+      ...again("How often it comes back. Leave it out for one that goes off once."),
       person_ref: ref("The contact it is about."),
     }, ["text"]),
   },
@@ -350,6 +360,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
       "Put an event on the person's calendar: anything that happens on a day, at a time or all day. A practice, a lesson, a session, a meeting, a dinner, a flight, a game, an appointment, a day off.",
       "When they say what they have on (\"tomorrow I have a workout from 10:30 to 12:30 and then a lesson from 12:30 to 1:30\"), that is the instruction: call this once for each one, all in the same step, with the times they gave. Do not ask first and never save an event as a task.",
       "Work out the date from today's date. Give an end only when they gave one or said how long it is.",
+      "A stay or time off of several days is one event with `until` as its last day.",
       "Leave `start` out only for something that is all day. When they gave a day but no time for something that has one, ask what time.",
     ].join(" "),
     input_schema: takes({
@@ -359,10 +370,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
       end: clock("When it ends."),
       all_day: yes("It takes the whole day."),
       location: words(120, "Where, when they said."),
-      repeat: oneOf(["daily", "weekly", "monthly"], "How often it comes back."),
-      days: weekdays("The weekdays of a weekly one."),
-      every_other_week: yes("Every second week."),
-      until: day("The last day of one that repeats, or of a stay."),
+      ...again("How often it comes back."),
       alert_minutes: { type: "integer", minimum: 0, maximum: 40320, description: "How long before it to alert them, only when they asked." },
       person_ref: ref("The contact it is with, when a lookup returned them."),
     }, ["title", "date"]),
@@ -375,6 +383,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
       "Change an event already on the person's calendar, by a `ref` that a lookup returned: its day, its time, when it ends, its name, its place, who it is with, how long before it they are alerted, or a note on it.",
       "For one that repeats, `on` is the day they mean and `scope` is this_one or every_one. When which they mean is not plain, leave `scope` out and the app asks them.",
       "Change one thing at a time on a single day of a repeat: that day becomes an event of its own, and the ref that comes back is the one to use for the rest.",
+      "How often it comes back is changed in a call of its own: repeat and its fields for a new way (with date for the first day of it, and start for a new hour), until for a last day, stop_repeating for no more of it. The days gone stay as they were.",
       "Use this for an event that exists, never a second create_event.",
     ].join(" "),
     input_schema: takes({
@@ -389,6 +398,8 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
       add_note: words(2000, "Words to add to it."),
       on: day("For one that repeats: which day of it they mean."),
       scope: oneOf(["this_one", "every_one"], "For one that repeats."),
+      ...again("A new way of coming back, only when they asked for one."),
+      stop_repeating: yes("It does not come back after the next one."),
     }, ["ref"]),
   },
   create_note: {
@@ -455,7 +466,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
       vendor: words(80, "Who it is paid to."),
       amount: amount("In dollars."),
       due: day("When it is due."),
-      repeat: oneOf(["weekly", "monthly"], "How often it comes back."),
+      repeat: oneOf(["weekly", "monthly", "every_2_months", "quarterly", "every_6_months", "yearly"], "How often it comes back."),
     }, ["vendor", "amount"]),
   },
   set_money: {

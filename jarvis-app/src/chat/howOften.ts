@@ -16,6 +16,7 @@ const WEEK: Record<number, string[]> = {
 
 /** The ways of saying it that can be kept, likeliest first. */
 export function waysToSay(often: string): string[] {
+  if (!often) return ["every week", "every other week", "every month"];
   const o = often.toLowerCase(), n = countOf(o), nth = /\b(third|3rd|fourth|4th|fifth|5th)\s+(\w+day)/.exec(o);
   if (nth) {
     const k = /third|3/.test(nth[1]!) ? 3 : /fourth|4/.test(nth[1]!) ? 4 : 5;
@@ -36,14 +37,15 @@ export function waysToSay(often: string): string[] {
 
 /** His line with that part said whole. */
 const saidWhole = (text: string, often: string, how: string): string => {
-  const at = text.toLowerCase().indexOf(often.toLowerCase());
+  const at = often ? text.toLowerCase().indexOf(often.toLowerCase()) : -1;
   return at < 0 ? `${text} ${how}` : text.slice(0, at) + how + text.slice(at + often.length);
 };
-export function howOften(text: string, often: string): { title: string; options: AskOption[]; fill: string } {
+/** `about`: the record it is said about, when it is one he has. */
+export function howOften(text: string, often: string, about = "", ways = waysToSay(often)): { title: string; options: AskOption[]; fill: string } {
   const which = /\bweek/.test(often) && !/\bfew\b|every\s+\S+\s+\w+day/.test(often);
   return {
     title: which ? "Which Days?" : "How Often?",
-    options: waysToSay(often).map((how, i) => ({ key: `often${i}`, label: titleCase(how), say: saidWhole(text, often, how) })),
+    options: ways.map((how, i) => ({ key: `often${i}`, label: titleCase(how), say: saidWhole(text, often, how), pin: about })),
     // What he types finishes the same line.
     fill: `${saidWhole(text, often, "").replace(/\s{2,}/g, " ").trim().replace(/[.!]+$/, "")} every `,
   };

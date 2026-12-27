@@ -399,6 +399,26 @@
   + event Out of the Office
   “Saved: Out of the Office Sat, Dec 26, All Day Every Day Through Sun, Dec 27 Done Undo Out of the Office”
 
+> morning run at 6am tomorrow
+  + event Morning Run
+  “Saved: Morning Run Sun, Dec 27, 6:00 AM Done Undo Morning Run”
+
+> trail run at 7 Saturday
+  + event Trail Run
+  “Saved: Trail Run Sat, Jan 2, 7:00 AM Done Undo Make It 7:00 PM Trail Run”
+
+> go for a run at 6 tomorrow
+  + event Run
+  “Saved: Run Sun, Dec 27, 6:00 PM Done Undo Make It 6:00 AM Run”
+
+> do a run at 6am tomorrow
+  + event Run
+  “Saved: Run Sun, Dec 27, 6:00 AM Done Undo Run”
+
+> camp runs 9 to 3 Monday
+  + event Camp
+  “Saved: Camp Mon, Dec 28, 9:00 AM to 3:00 PM Done Undo Camp”
+
 ## Moved, Changed or Called Off
 
 *> move practice to 5
@@ -548,6 +568,422 @@
 *> complete the plumber task
   ~ task Call the plumber
   “Done: Call the plumber Undo Call the plumber”
+
+*> make practice weekly
+  ~ event Team Practice
+  “Team Practice · Every Monday From Mon, Dec 28 Done Undo Team Practice”
+
+> make practice every Tuesday
+  ~ event Team Practice
+  “Team Practice · Every Tuesday From Tue, Dec 29 Done Undo Team Practice”
+
+> practice is every other Tuesday now
+  ~ event Team Practice
+  “Team Practice · Every Other Tuesday From Tue, Dec 29 Done Undo Team Practice”
+
+> practice is on Tuesdays and Thursdays from now on
+  ~ event Team Practice
+  “Team Practice · Every Tue, Thu From Tue, Dec 29 Done Undo Team Practice”
+
+*> make the session with Kim repeat every week
+  ~ event Session with Kim
+  “Session with Kim · Every Sunday From Sun, Dec 27 Done Undo Session with Kim”
+
+> repeat the session with Kim every Monday
+  ~ event Session with Kim
+  “Session with Kim · Every Monday From Mon, Dec 28 Done Undo Session with Kim”
+
+> repeat dinner with Marco every month until June
+  ~ event Dinner with Marco
+  “Dinner with Marco · Every Month From Sun, Dec 27 · Through Wed, Jun 30 Done Undo Dinner with Marco”
+
+> I want the session with Kim to be every other week
+  ~ event Session with Kim
+  “Session with Kim · Every Other Sunday From Sun, Dec 27 Done Undo Session with Kim”
+
+> stop repeating practice
+  “Team Practice · Does Not Repeat Nothing Was Changed Team PracticeOpen Event”
+
+> practice only until March 20
+  “Team Practice · Does Not Repeat Nothing Was Changed Team PracticeOpen Event”
+
+> make practice repeat
+  “How Often? Team Practice Nothing Changed Yet Every Week Every Other Week Every Month Something Else Not Now”
+> {Every Week}
+  ~ event Team Practice
+  “Team Practice · Every Monday From Mon, Dec 28 Done Undo Team Practice”
+
+*> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> make it every other week
+  ~ event Piano
+  “Piano · Every Other Tuesday From Tue, Dec 29 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> make it biweekly
+  ~ event Piano
+  “Piano · Every Other Tuesday From Tue, Dec 29 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> actually every Thursday
+  ~ event Piano
+  “Piano · Every Thursday From Thu, Dec 31 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> every other week instead
+  ~ event Piano
+  “Piano · Every Other Tuesday From Tue, Dec 29 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> make it monthly
+  ~ event Piano
+  “Piano · Every Month From Tue, Dec 29 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> make it the first Tuesday of the month
+  ~ event Piano
+  “Piano · First Tuesday of the Month From Tue, Jan 5 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> make piano every other Tuesday starting January 5
+  + event Piano
+  ~ event Piano
+  “Piano · Every Other Tuesday From Tue, Jan 5 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> make piano every Tuesday and Thursday
+  ~ event Piano
+  “Piano · Every Tue, Thu From Tue, Dec 29 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> move piano to Thursdays
+  ~ event Piano
+  “Piano · Every Thursday From Thu, Dec 31 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> switch piano from Tuesdays to Wednesdays at 5
+  ~ event Piano
+  “Piano · Every Wednesday From Wed, Dec 30, 5:00 PM Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> make that twice a week
+  “Which Days? Piano Nothing Changed Yet Something Else Every Monday and Thursday Every Tuesday and Friday Not Now”
+> {Every Tuesday and Friday}
+  ~ event Piano
+  “Piano · Every Tue, Fri From Tue, Dec 29 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> piano is every Tuesday
+  “Piano · Every Tuesday Already Nothing Was Changed PianoOpen Event”
+
+*> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> end it on March 1
+  ~ event Piano
+  “Piano · Through Mon, Mar 1 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> piano ends March 1
+  ~ event Piano
+  “Piano · Through Mon, Mar 1 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> stop piano after February
+  ~ event Piano
+  “Piano · Through Sun, Feb 28 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> only for 6 weeks
+  ~ event Piano
+  “Piano · Through Mon, Feb 8 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> until June
+  ~ event Piano
+  “Piano · Through Wed, Jun 30 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> run it through March
+  ~ event Piano
+  “Piano · Through Wed, Mar 31 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> the last piano is March 16
+  ~ event Piano
+  “Piano · Through Tue, Mar 16 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> make it a one time thing
+  ~ event Piano
+  “Piano · Does Not Repeat The Last One Is Tue, Dec 29 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> piano doesn't repeat anymore
+  ~ event Piano
+  “Piano · Does Not Repeat The Last One Is Tue, Dec 29 Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> skip piano next week
+  “Cancel Piano on 1 Day? Tue, Dec 29, 4:00 PM The Rest Stay as They Were Cancel 1 Day Not Now”
+> {Cancel 1 Day}
+  ~ event Piano
+  “Cancelled Piano on 1 Day Tue, Dec 29 · The Rest Stay as They Were Done Undo Piano”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> skip it this week
+  “No Piano The Rest of This Week · Nothing Was Cancelled The Next One Is Tue, Dec 29, 4:00 PM PianoOpen Event”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> make it every other week
+  ~ event Piano
+  “Piano · Every Other Tuesday From Tue, Dec 29 Done Undo Piano”
+> undo that
+  ~ event Piano
+
+*> practice every Monday and Wednesday at 5
+  + event Practice
+  “Saved: Practice Mon, Dec 28, 5:00 PM Every Mon, Wed Overlaps Team Practice at 5:00 PM Done Undo Practice”
+> add Fridays too
+  ~ event Practice
+  “Practice · Every Mon, Wed, Fri From Mon, Dec 28 Done Undo Practice”
+
+> practice every Monday and Wednesday at 5
+  + event Practice
+  “Saved: Practice Mon, Dec 28, 5:00 PM Every Mon, Wed Overlaps Team Practice at 5:00 PM Done Undo Practice”
+> add Friday to practice
+  ~ event Practice
+  “Practice · Every Mon, Wed, Fri From Mon, Dec 28 Done Undo Practice”
+
+> practice every Monday and Wednesday at 5
+  + event Practice
+  “Saved: Practice Mon, Dec 28, 5:00 PM Every Mon, Wed Overlaps Team Practice at 5:00 PM Done Undo Practice”
+> no more Wednesdays
+  ~ event Practice
+  “Practice · Every Monday From Mon, Dec 28 Done Undo Practice”
+
+> practice every Monday and Wednesday at 5
+  + event Practice
+  “Saved: Practice Mon, Dec 28, 5:00 PM Every Mon, Wed Overlaps Team Practice at 5:00 PM Done Undo Practice”
+> drop Wednesdays from practice
+  ~ event Practice
+  “Practice · Every Monday From Mon, Dec 28 Done Undo Practice”
+
+> practice every Monday and Wednesday at 5
+  + event Practice
+  “Saved: Practice Mon, Dec 28, 5:00 PM Every Mon, Wed Overlaps Team Practice at 5:00 PM Done Undo Practice”
+> drop the Wednesday practice
+  “Cancel Practice? Just This One · Wed, Dec 30, 5:00 PM Approve Not Now”
+
+> camp Monday through Friday
+  + event Camp
+  “Saved: Camp Mon, Dec 28, All Day Every Day Through Fri, Jan 1 Done Undo Camp”
+> camp ends Thursday
+  ~ event Camp
+  “Camp · Through Thu, Dec 31 Done Undo Camp”
+
+*> make the plumber task repeat every month
+  ~ task Call the plumber
+  “Call the Plumber · Every Month From Sat, Dec 26 Done Undo Call the plumber”
+
+> run payroll every other Friday
+  + task Run Payroll
+  “Saved: Run Payroll Fri, Jan 1, 8:00 AM Every Other Week Done Undo Run Payroll”
+> make it every Friday
+  ~ task Run Payroll
+  “Run Payroll · Every Friday From Fri, Jan 1 Done Undo Run Payroll”
+
+> trash every Tuesday night
+  + task Trash
+  “Saved: Trash Due Tue, Dec 29 Every Week Done Undo Trash”
+> change trash to Wednesday
+  ~ task Trash
+  “Moved to Wed, Dec 30: Trash Done Undo Trash”
+
+> take out the trash every Tuesday
+  + task Take Out the Trash
+  “Saved: Take Out the Trash Due Tue, Dec 29 Every Week Done Undo Take Out the Trash”
+> add Fridays too
+  ~ task Take Out the Trash
+  “Take Out the Trash · Every Tue, Fri From Tue, Dec 29 Done Undo Take Out the Trash”
+
+> take out the trash every Tuesday
+  + task Take Out the Trash
+  “Saved: Take Out the Trash Due Tue, Dec 29 Every Week Done Undo Take Out the Trash”
+> stop repeating the trash task
+  ~ task Take Out the Trash
+  “Take Out the Trash · Does Not Repeat The Last One Is Tue, Dec 29 Done Undo Take Out the Trash”
+
+> take out the trash every Tuesday
+  + task Take Out the Trash
+  “Saved: Take Out the Trash Due Tue, Dec 29 Every Week Done Undo Take Out the Trash”
+> skip trash next Tuesday
+  ~ task Take Out the Trash
+  “Take Out the Trash · Skipped Tue, Dec 29 Next Is Tue, Jan 5 Done Undo Take Out the Trash”
+
+> water the plants every Sunday
+  + task Water the Plants
+  “Saved: Water the Plants Due Sun, Dec 27 Every Week Done Undo Water the Plants”
+> make it every other Sunday
+  ~ task Water the Plants
+  “Water the Plants · Every Other Sunday From Sun, Dec 27 Done Undo Water the Plants”
+
+> water the plants every Sunday
+  + task Water the Plants
+  “Saved: Water the Plants Due Sun, Dec 27 Every Week Done Undo Water the Plants”
+> only until March
+  ~ task Water the Plants
+  “Water the Plants · Through Wed, Mar 31 Done Undo Water the Plants”
+
+> water the plants every Sunday
+  + task Water the Plants
+  “Saved: Water the Plants Due Sun, Dec 27 Every Week Done Undo Water the Plants”
+> skip it this week
+  ~ task Water the Plants
+  “Water the Plants · Skipped Sun, Dec 27 Next Is Sun, Jan 3 Done Undo Water the Plants”
+
+> water the plants every Sunday
+  + task Water the Plants
+  “Saved: Water the Plants Due Sun, Dec 27 Every Week Done Undo Water the Plants”
+> skip watering the plants next week
+  ~ task Water the Plants
+  “Water the Plants · Skipped Sun, Jan 3 Done Undo Water the Plants”
+
+> water the plants every Sunday
+  + task Water the Plants
+  “Saved: Water the Plants Due Sun, Dec 27 Every Week Done Undo Water the Plants”
+> skip the plants on January 11
+  “Water the Plants Is Not on Mon, Jan 11 Nothing Was Changed Water the PlantsOpen Task”
+
+> water the plants every Sunday
+  + task Water the Plants
+  “Saved: Water the Plants Due Sun, Dec 27 Every Week Done Undo Water the Plants”
+> I finished watering the plants
+  ~ task Water the Plants
+  “Done for today: Water the Plants · Next Sun, Jan 3 Undo Water the Plants”
+
+*> remind me every day at 9 to stretch
+  + task Stretch
+  “Saved: Stretch 9:00 AM Every Day Done Undo Make It 9:00 PM Stretch”
+> make it every weekday
+  ~ task Stretch
+  “Stretch · Every Weekday From Mon, Dec 28 Done Undo Stretch”
+
+> remind me every day at 9 to stretch
+  + task Stretch
+  “Saved: Stretch 9:00 AM Every Day Done Undo Make It 9:00 PM Stretch”
+> make the stretch reminder every other day
+  ~ task Stretch
+  “Stretch · Every Other Day From Sun, Dec 27 Done Undo Stretch”
+
+> remind me every day at 9 to stretch
+  + task Stretch
+  “Saved: Stretch 9:00 AM Every Day Done Undo Make It 9:00 PM Stretch”
+> skip stretch tomorrow
+  ~ task Stretch
+  “Stretch · Skipped Sun, Dec 27 Done Undo Stretch”
+
+> remind me every day at 9 to stretch
+  + task Stretch
+  “Saved: Stretch 9:00 AM Every Day Done Undo Make It 9:00 PM Stretch”
+> stop the stretch reminder
+  ~ task Stretch
+  “Stretch · Reminder Off Done Undo Stretch”
+
+> remind me every day at 9 to stretch
+  + task Stretch
+  “Saved: Stretch 9:00 AM Every Day Done Undo Make It 9:00 PM Stretch”
+> stop reminding me to stretch every day
+  ~ task Stretch
+  “Stretch · Reminder Off Done Undo Stretch”
+
+> remind me every day at 8 to take vitamins
+  + task Take Vitamins
+  “Saved: Take Vitamins 8:00 AM Every Day Done Undo Make It 8:00 PM Take Vitamins”
+> only on weekdays
+  ~ task Take Vitamins
+  “Take Vitamins · Every Weekday From Mon, Dec 28 Done Undo Take Vitamins”
+
+> remind me every day at 8 to take vitamins
+  + task Take Vitamins
+  “Saved: Take Vitamins 8:00 AM Every Day Done Undo Make It 8:00 PM Take Vitamins”
+> change it to weekdays only
+  ~ task Take Vitamins
+  “Take Vitamins · Every Weekday From Mon, Dec 28 Done Undo Take Vitamins”
+
+> remind me every day at 8 to take vitamins
+  + task Take Vitamins
+  “Saved: Take Vitamins 8:00 AM Every Day Done Undo Make It 8:00 PM Take Vitamins”
+> make it twice a day
+  “At What Other Time? Take Vitamins · 8:00 AM Nothing Changed Yet Answer Not Now”
+> 8pm
+  + task Take Vitamins
+  “Saved: Take Vitamins 8:00 PM Every Day Done Undo Take Vitamins”
+
+> remind me every day at 8 to take vitamins
+  + task Take Vitamins
+  “Saved: Take Vitamins 8:00 AM Every Day Done Undo Make It 8:00 PM Take Vitamins”
+> stop the vitamins reminder after January 15
+  ~ task Take Vitamins
+  “Take Vitamins · Through Fri, Jan 15 Done Undo Take Vitamins”
+
+> remind me tomorrow at 8 to take vitamins
+  + task Take Vitamins
+  “Saved: Take Vitamins Sun, Dec 27, 8:00 AM Just Once Done Undo Make It 8:00 PM Take Vitamins”
+> make it every day
+  ~ task Take Vitamins
+  “Take Vitamins · Every Day From Sun, Dec 27 Done Undo Take Vitamins”
+
+> remind me every day at 8 to take vitamins
+  + task Take Vitamins
+  “Saved: Take Vitamins 8:00 AM Every Day Done Undo Make It 8:00 PM Take Vitamins”
+> make it repeat
+  “How Often? Take Vitamins Nothing Changed Yet Every Day Every Week Every Month Something Else Not Now”
 
 ## To Do
 
@@ -1226,6 +1662,50 @@
 *> let Marco know I'm late and remind me to bring the cones
   + task Bring the Cones
   “Let Marco know I'm late and remind me to bring the cones 1 of 2 Done Text Marco Diaz? To (555) 201-3344 I'm late. Open in Messages Not Now Saved: Bring the Cones No Time Set”
+
+*> do the dishes tonight
+  + task Do the Dishes
+  “Saved: Do the Dishes Due Sat, Dec 26 Done Undo Do the Dishes”
+
+> do laundry
+  + task Do Laundry
+  “Saved: Do Laundry Done Undo Do Laundry”
+
+> do laundry every Sunday
+  + task Do Laundry
+  “Saved: Do Laundry Due Sun, Dec 27 Every Week Done Undo Do Laundry”
+
+> do my homework by Thursday
+  + task Do My Homework
+  “Saved: Do My Homework Due Thu, Dec 31 Done Undo Do My Homework”
+
+> do yoga every morning at 6
+  + task Do Yoga
+  “Saved: Do Yoga 6:00 AM Every Day Done Undo Do Yoga”
+
+> make dinner every night
+  + task Make Dinner
+  “Saved: Make Dinner Every Day Done Undo Make Dinner”
+
+> make the bed every morning
+  + task Make the Bed
+  “Saved: Make the Bed Every Day Done Undo Make the Bed”
+
+> finish the taxes by April 15
+  + task Finish the Taxes
+  “Saved: Finish the Taxes Due Thu, Apr 15 Done Undo Finish the Taxes”
+
+> the lease ends March 1
+  + task The Lease Ends
+  “Saved: The Lease Ends Due Mon, Mar 1 Done Undo The Lease Ends”
+
+> drop the kids at school tomorrow
+  + task Drop the Kids at School
+  “Saved: Drop the Kids at School Due Sun, Dec 27 Done Undo Drop the Kids at School”
+
+> drop off the kids at 8
+  + event Drop Off the Kids
+  “Saved: Drop Off the Kids Sat, Dec 26, 8:00 PM Done Undo Drop Off the Kids”
 
 ## Notes and Lists
 
@@ -2575,6 +3055,45 @@
 
 > plan out next week
   “Next Week · 1 Event Mon · Team Practice · 5:00 PM Team PracticeOpen Event”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> what days is piano?
+  “Piano · Every Tuesday, 4:00 PM Next Is Tuesday, Dec 29 PianoOpen Event”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> how often do I have piano?
+  “Piano · Every Tuesday, 4:00 PM Next Is Tuesday, Dec 29 PianoOpen Event”
+
+> piano every Tuesday at 4
+  + event Piano
+  “Saved: Piano Tue, Dec 29, 4:00 PM Every Week Done Undo Piano”
+> end it on March 1
+  ~ event Piano
+  “Piano · Through Mon, Mar 1 Done Undo Piano”
+> when does piano end?
+  “Piano · The Last One Is Tue, Feb 23 Next Is Tuesday, Dec 29, 4:00 PM PianoOpen Event”
+
+> how often is practice?
+  “Team Practice Does Not Repeat Monday, Dec 28 · 5:00 PM Team PracticeOpen Event”
+
+> do the kids have practice Tuesday
+  “No · Nothing Called Kids Practice Is on Your Calendar Tuesday, Dec 29”
+
+*> remind me every day at 8 to take vitamins
+  + task Take Vitamins
+  “Saved: Take Vitamins 8:00 AM Every Day Done Undo Make It 8:00 PM Take Vitamins”
+> how often do I take vitamins?
+  “Take Vitamins · Every Day, 8:00 AM · Next Sun, Dec 27 Take VitaminsOpen Task”
+
+> take out the trash every Tuesday
+  + task Take Out the Trash
+  “Saved: Take Out the Trash Due Tue, Dec 29 Every Week Done Undo Take Out the Trash”
+> what days is trash?
+  “Take Out the Trash · Every Tuesday · Next Tue, Dec 29 Take Out the TrashOpen Task”
 
 ## Put to Him First
 

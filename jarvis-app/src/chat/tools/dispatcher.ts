@@ -288,7 +288,7 @@ async function talk(call: ToolCall, def: ToolDef, d: DispatchDeps): Promise<Outc
   try {
     if (def.name === "hand_off") return say("handed", { status: "handed_off", says: await t.handOff(String(call.input.job)), note: HANDED_NOTE });
     if (def.name === "offer_choices") {
-      const options = (call.input.choices as { label: string; means: string }[]).map((c, i) => ({ key: `c${i + 1}`, label: c.label.trim(), say: c.means.trim(), ...(c.means.trim().toLowerCase() === c.label.trim().toLowerCase() ? {} : { sub: c.means.trim() }) }));
+      const options = (call.input.choices as { label: string; means: string }[]).map((c, i) => ({ key: `c${i + 1}`, label: c.label.trim(), say: c.means.trim(), pin: "", ...(c.means.trim().toLowerCase() === c.label.trim().toLowerCase() ? {} : { sub: c.means.trim() }) }));
       await t.choose({ title: String(call.input.question).trim(), options });
       return say("asked", { status: "asked" });
     }
