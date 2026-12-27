@@ -17,7 +17,7 @@ import { handOpen, handWords, wantsAnswer, type Hand, type HandWhy } from "./han
 import { useHeld } from "./useHeld";
 import { beginTurn, endTurn, unfinished } from "./turnMark";
 import { idsFrom } from "./sameId";
-import { deadEnd } from "./tools/deadEnds";
+import { deadEnd, holdsSomething } from "./tools/deadEnds";
 import { undoRecord } from "./record";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -1106,7 +1106,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const askModel = async (l: Line, words: string, left: readonly Part[], did: readonly string[]): Promise<FromModel> => {
     const { asked, pasted } = l, stop = new AbortController(), askedAt = Date.now();
     /** Something is wanted, so somebody has to do or answer it. "I can't believe it either" under small talk is only talk. */
-    const needs = !!l.doc || wantsAnswer(words) || asksForChange(asked);
+    const needs = !!l.doc || wantsAnswer(words) || asksForChange(asked) || (!readChatter(asked) && holdsSomething(asked, l.desk.today));
     let ranOut = false;
     setThinking(stop);
     asking.current = true;
@@ -1135,7 +1135,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         const turns = threadFor(await toSend(now), { id: l.from, text: fit.text }, PLAIN_ROOM);
         const raw = (await stepAgain(() => ai.complete(turns, chatSystemPrompt(contextToText(ctx), instructions), { kind: "chat", background: false, reads: [], asOf, signal: stop.signal }), stop.signal)).trim();
         if (!raw) return { ended: "none", why: "empty" };
-        if (needs && deadEnd(raw, { made: false, question: looksLikeQuestion(asked) }) === "cannot") return { ended: "none", why: "cannot" };
+        if (deadEnd(raw, { made: false, question: looksLikeQuestion(asked), needs }) === "cannot") return { ended: "none", why: "cannot" };
         setPrior({ question: asked });
         logAnswered("ai");
         await say("jarvis", raw, { kind: "ai" });
@@ -1202,7 +1202,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       // else's job, and never his to say again.
       /** Something came of the turn: a change made or up for his tap, a question put to him, a job his agents have. */
       const talked = () => turn.outcomes.some((o) => o.talk), came = () => cards.made > 0 || cards.opened > 0 || talked();
-      const end = needs ? deadEnd(turn.text, { made: came(), question: !own }) : null;
+      const end = deadEnd(turn.text, { made: came(), question: !own, needs });
       if (end) {
         const before = turn, once = await ask([...thread, { role: "assistant", content: turn.text }, { role: "user", content: end === "claimed" ? NOT_DONE_YET : NOT_AN_END[end] }]);
         turn = { ...once, outcomes: [...before.outcomes, ...once.outcomes] };

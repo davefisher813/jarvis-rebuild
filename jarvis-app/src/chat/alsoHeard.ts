@@ -76,10 +76,18 @@ export async function ranOut(t: string, text: string, desk: Desk, c: LineContext
 
 const OFF = /\b(?:is|are|will be)\s+(?:off|out|away|closed|gone|visiting|in\s+town|out\s+of\s+town|here|home|on\s+vacation|on\s+leave|travell?ing|back)\b/i;
 const NO = /^no\s+(?:school|work|class|classes|camp|daycare|office)\b/i;
+/** "Picture day", "Mother's Day", "a rest day": the day is what it is. A game day has an hour in it, and that is asked for. */
+const A_DAY = /^(?:(?:an?|the|my|our)\s+)?(?!(?:all|every|each|any|some|one|other|whole|half|good|bad|great|long|big|busy|first|last|next|game|match|meet|race|that|this)\s)(?:[\w'\u2019-]+\s+){1,3}day$|^(?:(?:an?|the|my|our)\s+)?(?:(?!(?:all|every|each|any)\s)[\w'\u2019-]+\s+){0,2}holiday$|^(?:(?:an?|the|my|our)\s+)?(?:personal\s+|sick\s+)?days?\s+off$/i;
+/** People, whoever they are to him: when one of them is off, it is their day, and nothing on his calendar is called off. */
+const SOMEBODY = /^(?:(?:my|our|the)\s+)?(?:mom|mother|mum|dad|father|wife|husband|son|daughter|brother|sister|grandma|grandpa|aunt|uncle|cousin|girlfriend|boyfriend|fianc[e\u00e9]e?|partner|kids?|children|boys|girls|baby|parents|family|coach(?:es)?|boss|team|staff|crew|sitter|babysitter|nanny|assistant|everyone|everybody|nobody|he|she|they|we|i)$/i;
+export function somebodyOff(text: string, names: readonly string[]): boolean {
+  const who = /^(.+?)(?:['\u2019](?:s|re|m)|\s+(?:is|are|am|was|were|will\s+be))\s+off\b/i.exec(text.trim())?.[1]?.trim();
+  return !!who && (SOMEBODY.test(who) || names.some((n) => n.toLowerCase() === who.toLowerCase() || n.split(/\s+/)[0]!.toLowerCase() === who.toLowerCase()));
+}
 /** "The kids are off school January 18", "no school Monday": true of the whole day, so it is on the calendar all day. */
 export function dayOff(e: ParsedEntity, today: string): ParsedEntity | null {
-  if (!e.date || e.start || e.reminder || (!OFF.test(e.title) && !NO.test(e.title))) return null;
-  const title = titleCase(e.title.replace(/^(?:the|my|our)\s+/i, "").replace(/\s+(?:is|are|will\s+be)\s+/i, " ").replace(/[\s,]+(?:on|from|for|the)$/i, "").trim());
+  if (!e.date || e.start || e.reminder || (!OFF.test(e.title) && !NO.test(e.title) && !(A_DAY.test(e.title) && !DOES.test(e.title) && !e.recurrence))) return null;
+  const title = titleCase(e.title.replace(/^(?:i|we)(?:['\u2019]ve(?:\s+got)?|\s+(?:have|got|have\s+got))\s+/i, "").replace(/^(?:the|my|our|an?)\s+/i, "").replace(/^off$/i, "Day Off").replace(/\s+(?:is|are|will\s+be)\s+/i, " ").replace(/[\s,]+(?:on|from|for|the)$/i, "").trim());
   // "January 3 to 6" is each of those days.
   const over = e.recurrence || e.until ? undefined : readWhen(e.raw.toLowerCase(), today).day?.through;
   return title.split(/\s+/).length > 8 ? null : { ...e, kind: "event", title, start: "00:00", allDay: true, confident: true, ...(over ? { recurrence: "daily" as const, until: over } : {}) };
@@ -90,7 +98,21 @@ export function dayOff(e: ParsedEntity, today: string): ParsedEntity | null {
 /** The name of a thing never reads as a sentence about it. "I Moved the Session with Kim" and "Practice Went Well" were put on the calendar. */
 const HALF_READ = /^(?:please\s+)?(?:move|change|push|bump|shift|cancel|delete|remove|erase|rename|resched\w+|postpone|delay|mark|undo|snooze|skip|finish|complete|reopen|(?:check|cross)\s+off)\s+(?:it|that|this|them|those|these)(?:\s+(?:to|on|for|at|by|from|until|till|off|back|up|out|down|now|today|tomorrow|tonight|please|as|done|again|and)\b.*)?$|\b(?:is|was|are|came to|costs?)\s+\$?\d|^(?:add|take|make|put|save|log|track|set|create|new|start|open|show|enter)\s+(?:me\s+)?(?:an?|the|my|some|another)?\s*(?:new\s+)?(?:bill|note|event|reminder|task|list|expense|subscription|goal|project|budget|alarm|timer|contact|decision(?!\s+(?:about|on))|area)s?\b|:\s*\S|\b(?:every|each)\s+(?:other\s+|\d+\s+)?(?:day|night|morning|evening|week|weekday|weekend|month|quarter|year|(?:mon|tues|wednes|thurs|fri|satur|sun)day)s?\b|\b(?:and|until|from)$/i;
 /** "Will is coming to practice tomorrow", "Kim is out Friday": where somebody will be on a day, with no hour in it to put on a calendar. */
-const WILL_BE = /^(?!(?:i|we|it|that|this|there|what|who|where|when|how|practice|game|class|dinner|lunch|the\s+(?:game|practice|meeting|event|party))\b)(?:(?:my|our|the)\s+)?[\w'\u2019-]+(?:\s+[\w'\u2019-]+)?\s+(?:is|are|isn['\u2019]?t|aren['\u2019]?t|will\s+be|won['\u2019]?t\s+be)\s+(?:not\s+)?(?:coming|going|bringing|picking\s+up|driving|taking|helping|staying|running\s+late|late|sick|out|away|off|leaving|arriving|working|travell?ing|home|here|in\s+town|out\s+of\s+town|joining|playing|missing|covering|hosting|watching|free|busy)\b/i;
+const WILL_BE = /^(?!(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day|i|we|it|that|this|there|what|who|where|when|how|practice|game|class|dinner|lunch|the\s+(?:game|practice|meeting|event|party))\b)(?:(?:my|our|the)\s+)?[\w'\u2019-]+(?:\s+[\w'\u2019-]+)?\s+(?:is|are|isn['\u2019]?t|aren['\u2019]?t|will\s+be|won['\u2019]?t\s+be)\s+(?:not\s+)?(?:coming|going|bringing|picking\s+up|driving|taking|helping|staying|running\s+late|late|sick|out|away|off|leaving|arriving|working|travell?ing|home|here|in\s+town|out\s+of\s+town|joining|playing|missing|covering|hosting|watching|free|busy)\b/i;
+const CLOSE = /\b(?:today|tonight|tomorrow|yesterday|this|next|last|in\s+[\w-]+\s+(?:days?|weeks?))\b/i, NEAR = new RegExp(`${CLOSE.source}|\\b(?:sun|mon|tues|wednes|thurs|fri|satur)day\\b`, "i");
+/** Something he wants kept, with its day written out: "the deposit goes out tomorrow" read next week has to say which day that was. "Trash day is
+ *  Tuesday" is every Tuesday, and stays as he said it. */
+export function onItsDate(text: string, today: string): string {
+  const w = readWhen(text.toLowerCase(), today);
+  if (!w.day || w.repeat || !CLOSE.test(w.day.text)) return text;
+  return `${text.slice(0, w.day.at)}${w.day.through ? `${shortDate(w.day.iso)} to ${shortDate(w.day.through)}` : weekdayShortDate(w.day.iso)}${text.slice(w.day.end)}`;
+}
+/** "Kim's birthday is tomorrow" is the day it falls on every year, and that is what is kept: on her card, or as he said it of somebody else. */
+export function bornOn(text: string, today: string): string {
+  const m = /^(?!(?:who|when|what|is|was|does|do)\b)(.*?\b(?:birthday|b-?day|anniversary))\s+is\s+(?:on\s+|coming\s+up\s+)?(.+?)[.!]*$/i.exec(text.trim()), w = m && readWhen(m[2]!.toLowerCase(), today);
+  if (!m || !w?.day || w.time || w.repeat || w.day.through || !NEAR.test(w.day.text) || m[2]!.toLowerCase().replace(w.day.text, "").trim()) return text;
+  return `${m[1]} is ${new Date(`${w.day.iso}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric" })}`;
+}
 /** Kept as he said it, with the day written out, because "tomorrow" is not tomorrow for long. */
 export function whereabouts(text: string, today: string): string | null {
   const t = text.trim().replace(/[.!]+$/, ""), w = readWhen(t.toLowerCase(), today);

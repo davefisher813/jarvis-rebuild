@@ -61,7 +61,7 @@ import { decisionLine } from "../paste/decisionLine";
 import { readMessage } from "./messageWords";
 import { readDelete, readErrand, readNonsense, tasksToDelete } from "./readLine";
 import { decisionWords, inboxTitle } from "./handled";
-import { cancelSpan, cantCome, dayOff, halfRead, isTold, offSpan, PASSED, ranOut, whereabouts } from "./alsoHeard";
+import { cancelSpan, cantCome, dayOff, halfRead, isTold, offSpan, onItsDate, PASSED, ranOut, somebodyOff, whereabouts } from "./alsoHeard";
 import { readChatter } from "./chatter";
 import { cancelOf, filedAs, keepAs, moveOf, repeatMove, trackOf } from "./build";
 import { alertFor } from "./alertFor";
@@ -711,7 +711,7 @@ async function changing(asked: string, text: string, desk: Desk, c: LineContext)
   if (all && c.may("update_task")) { const r = await editing(all, text, desk, c); if (r) return r; }
   const back = readComesBack(asked), put = back && (await onRecord(back, text, desk, c, (row) => setOf(back, row, desk)));
   if (put) return put;
-  const e = readEventChange(said);
+  const said_ = readEventChange(said), e = said_?.kind === "cancel" && said_.stated && somebodyOff(said, (await desk.people()).map((p) => p.data.name)) ? null : said_;
   if (e) { const r = await moving(e, text, desk, c); if (r) return r; }
   const to = e ? null : await toWhen(asked, desk);
   if (to) return to;
@@ -816,7 +816,7 @@ async function remembering(text: string, desk: Desk, c: LineContext): Promise<Re
   if (!told && (TOLD_MOVED.test(text) || /\b(?:cancell?ed|called off|rained out)\b/i.test(text)) && ((e) => !!e && (e.kind !== "move" || readsWhen(e.when, today)))(readEventChange(text))) return null;
   const facts = await desk.facts(), { same, was } = f ? meets(f, facts, today) : { same: facts.find((k) => k.text.toLowerCase() === told!.text.toLowerCase()), was: undefined };
   if (same) return tell(`I have that one already · ${same.text}`, [factRef(same)]);
-  return doing({ kind: "remember", ...(told ?? { text: was ? newWords(f!, was.text, today) : f!.text, ...(f!.self ? { self: f!.self } : {}) }), ...(was ? { was: { of: was.of, id: was.id, text: was.text } } : {}) });
+  return doing({ kind: "remember", ...(told ?? { text: onItsDate(was ? newWords(f!, was.text, today) : f!.text, today), ...(f!.self ? { self: f!.self } : {}) }), ...(was ? { was: { of: was.of, id: was.id, text: was.text } } : {}) });
 }
 
 // ---- A DECISION, OR SOMETHING FOR HIS INBOX ----

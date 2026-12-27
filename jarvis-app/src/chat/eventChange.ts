@@ -131,8 +131,10 @@ export function readMoveAgain(raw: string): string | null {
 /** "Cancel everything Friday", "clear my schedule tomorrow": the day it names, never one thing called Everything. */
 export function readCancelDay(raw: string, today: string): string | null {
   const m = /^(?:please\s+)?(?:cancel|clear|call off|wipe)\s+(?:out\s+)?(?:everything|all(?:\s+of)?(?:\s+my)?(?:\s+(?:events|meetings|plans|appointments))?|my\s+(?:whole\s+|entire\s+)?(?:day|schedule|calendar|plans))\s*(?:on|for|i have|i've got)?\s+(.+)$/i.exec(raw.trim().replace(/[.!?]+$/, ""));
-  if (!m) return null;
-  const w = readWhen(normalizeSpoken(m[1]!).toLowerCase(), today);
+  // "Take Friday off my calendar", "clear my Friday": nothing is named but the day.
+  const bare = m ? null : /^(?:please\s+|can\s+you\s+|could\s+you\s+)*(?:take|get|clear|wipe)\s+(?:out\s+|off\s+)?(?:my\s+|all\s+of\s+)*(.+?)(\s+off\s+(?:of\s+)?(?:my\s+|the\s+)?(?:calendar|schedule)|\s+out)?$/i.exec(raw.trim().replace(/[.!?]+$/, ""));
+  if (!m && !(bare && (bare[2]?.trim().toLowerCase().startsWith("off") || /^(?:please\s+|can\s+you\s+|could\s+you\s+)*(?:clear|wipe)\b/i.test(raw)) && onlyWhen(normalizeSpoken(bare[1]!).toLowerCase(), today))) return null;
+  const w = readWhen(normalizeSpoken((m ?? bare)![1]!).toLowerCase(), today);
   return w.day && !w.day.past && !w.time ? w.day.iso : null;
 }
 

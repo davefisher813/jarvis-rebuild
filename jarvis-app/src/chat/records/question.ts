@@ -32,7 +32,11 @@ const PRO = "(?:i|we|you|they|he|she|it|there|this|that|these|those|the|my|our|h
 const ASKS = new RegExp(`^(?:what\\b(?! an? )(?! (?:i|we) (?:need|want|have|like)\\b)|(?:when|where|how) (?:is|are|was|were|do|does|did|will|would|should|can|could|am|have|has|much|many|long|old|far|late|early|soon|often|come|about)\\b|who\\b|whom\\b|whose\\b|which\\b|why\\b|am i\\b|(?:is|are|was|were|does) \\w|(?:do|did|have|has|had|can|could|should|would|will|may|might) ${PRO}\\b|(?:did|has) [a-z]+ \\w|any(?:thing|one|body|where)?\\b|anything\\b|list (?:my|the|all|everything)\\b|show\\b)`);
 /** "What the gate code is" asks what the gate code is: the verb goes where a question has it. */
 const TURNED = new RegExp(`^(what|when|where|who|which \\w+|how (?:much|many|long|old|far)(?: \\w+)?)\\s+(?!is\\b|are\\b|was\\b|were\\b|do\\b|does\\b|did\\b|am\\b)(.{2,70}?)\\s+(is|are|was|were)((?: (?:due|open|over|free|done|on|at|happening|supposed to be))?)$`);
-const FRONT = /^((?:(?:on|for|this|next|last|past) )*(?:today|tonight|tomorrow|yesterday|week|weekend|month|(?:sun|mon|tues|wednes|thurs|fri|satur)day)(?: (?:morning|afternoon|evening|night))?),? ((?:what|when|where|who|how|which|do|does|did|am|is|are|was|were|have|any|anything|can|will)\b.+)$/;
+const FRONT = /^((?:(?:on|for|this|next|last|past) )*(?:today|tonight|tomorrow|yesterday|week|weekend|month|(?:sun|mon|tues|wednes|thurs|fri|satur)day)(?: (?:morning|afternoon|evening|night))?)(,?) ((?:what|when|where|who|how|which|do|does|did|am|is|are|was|were|have|any|anything|can|will)\b.+)$/;
+/** "Tomorrow is elite squad at 10:30" asks nothing: it says what is on that day. The verb asks when he put a mark on it, when he stopped after the day
+ *  ("tomorrow, is dinner still on"), or when who or what it asks about comes right after it ("tomorrow am I free", "Friday is there practice"). */
+const HOW_FULL = /^((?:(?:this|next) )?(?:today|tonight|tomorrow|week|weekend|(?:sun|mon|tues|wednes|thurs|fri|satur)day)(?: (?:morning|afternoon|evening|night))?) (?:is|looks|will be|is going to be)(?: looking)?(?: (?:pretty|really|so|very|kind of|kinda|super|completely|totally|wide))* (busy|packed|full|booked|slammed|jammed|open|free|clear|light|empty)$/;
+const TELLS_DAY = /^(?:am|is|are|was|were|have|can|will) (?!(?:i|we|you|he|she|they|it|there|any|anyone|anybody|anything|everyone|everybody|someone|somebody)\b)(?!.*\b(?:still (?:on|happening|a go)|on or off|or not)$)/;
 /** "What I decided about the logo", said after "tell me": his own question, turned round. */
 const MINE = /^(what|when|where|who|how (?:much|many|long))\s+(i|we)\s+(?=(?:have|am|need|owe|spent|decided|said|told|talked|spoke|saw|put|paid|wrote|did|had)\b)/;
 
@@ -52,8 +56,10 @@ export function readQuestion(raw: string): Question {
     if (lead) { led = true; q = q.slice(lead.length); if (/\b(?:know|remember|recall|tell)\b/.test(lead) && /^(?:the|my|our|his|her|their) /.test(q)) q = "what is " + q; }
     if (q === was) break;
   }
+  // "Tomorrow is looking busy", "Friday is wide open": how full the day is, and his calendar says.
+  q = q.replace(HOW_FULL, (_m, day: string, how: string) => `is ${day} ${/^(?:open|free|clear|light|empty)$/.test(how) ? "free" : "busy"}`);
   // "Last Tuesday, what did I have": the day said first.
-  q = q.replace(FRONT, "$2 $1");
+  q = q.replace(FRONT, (all: string, day: string, stop: string, rest: string) => (!marked && !led && !stop && TELLS_DAY.test(rest) ? all : `${rest} ${day}`));
   q = q.replace(TURNED, "$1 $3 $2$4").replace(/^i am (?=(?:free|busy|available|booked|open|late|behind|forgetting|missing|waiting|sleeping)\b)/, "am i ").replace(/\s+(?:please|thanks|thank you|again|real quick|for me|haigen|jarvis|bro|man|dude)$/g, "").replace(/\s+/g, " ").trim();
   if (led) q = q.replace(MINE, (_m, w: string, who: string) => `${w} ${who} `);
   return { raw, q, asks: (marked && !/^(?:right|ok|okay|yes|no|really|huh)$/.test(q)) || led || (ASKS.test(q) && !GET_DONE.test(q) && !doThis(q)) };

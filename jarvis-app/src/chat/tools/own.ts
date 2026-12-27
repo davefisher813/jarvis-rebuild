@@ -9,6 +9,7 @@
 // It answers one question only. Whether his own words go through is his setting (chat/ownRule.ts), and a delete, a cancel, a bill and a
 // send ask whatever this says.
 import { classifyLine } from "../../paste/deterministic";
+import { normalizeSpoken } from "../../paste/spoken";
 import type { PlannedSave } from "../../paste/smartPaste";
 import type { ProposalContent } from "./proposals";
 import { asksForChange } from "./turnWords";
@@ -41,7 +42,8 @@ const PIECES = /\s*(?:[,;.\n]+|\band\b|\bthen\b|\balso\b)\s*/i;
 /** Every day and time his lines can be read to name, by the app's own reader. */
 function named(lines: readonly string[], today: string): { days: Set<string>; times: Set<string> } {
   const days = new Set<string>(), times = new Set<string>();
-  for (const l of lines) for (const part of [l, ...l.split(PIECES)]) {
+  // "Half past twelve" is 12:30 to anybody who heard it, so what he said is read with its clocks written out as well.
+  for (const l of [...new Set(lines.flatMap((x) => [x, normalizeSpoken(x)]))]) for (const part of [l, ...l.split(PIECES)]) {
     if (!part.trim()) continue;
     const e = classifyLine(part, today);
     for (const d of [e.date, e.reminder?.startDate]) if (d) days.add(d);

@@ -8,7 +8,7 @@ import { InMemoryAdapter, Store } from "@core";
 import { NotesProvider, useDecisions, useLedger, useNotes, usePeople, useSchedule, useStore, useStrands, useTasks, useTracker } from "../data/NotesProvider";
 import ChatFlow from "./ChatFlow";
 import { WaitingService } from "../substrate/waiting/WaitingService";
-import type { AIService } from "../ai/AIService";
+import type { AIService, AITurn } from "../ai/AIService";
 import { forgetCapture } from "../box/capturing";
 import { powerKey } from "./power";
 import { writeMirror } from "../data/SettingsService";
@@ -96,7 +96,7 @@ export async function seed(over: { marcos?: number; people?: boolean; plain?: tr
     await waiting.create({ title: "January field time", waitingFor: "January field time", counterpartyDisplay: "Kim Lee", contactId: who.get("Kim Lee"), status: "resolved", startedAt: "2026-12-15T12:00:00Z", resolvedAt: "2026-12-22T15:00:00Z", evidence: { kind: "reply", at: "2026-12-22T15:00:00Z", from: "Kim Lee", words: "January works, Tuesdays and Thursdays are yours" } } as never);
   });
 }
-export async function open(way: Way, o: { when?: string; seed?: Parameters<typeof seed>[0] | false; store?: Store; keep?: boolean } = {}) {
+export async function open(way: Way, o: { when?: string; seed?: Parameters<typeof seed>[0] | false; store?: Store; keep?: boolean; power?: { eventAdd: "free" | "ask" | "never"; eventMove: "free" | "ask" | "never" } } = {}) {
   if (!o.keep) { cleanup(); localStorage.clear(); forgetCapture(); }
   at(o.when ?? NIGHT);
   wrote = []; watching = false; kinds.clear(); names.clear(); db.client = {};
@@ -107,7 +107,7 @@ export async function open(way: Way, o: { when?: string; seed?: Parameters<typeo
   else { ai.complete.mockResolvedValue("(the model)"); ai.completeTurn.mockResolvedValue({ text: "(the model)", toolCalls: [], stop: "end_turn" }); }
   user = `battery-${way}-${++n}`;
   // His own level (his ruling of the five calls: his own events save right away), as his account holds it (power.ts).
-  writeMirror(powerKey(user), { value: { eventAdd: "free", eventMove: "free" }, updatedAt: 0 });
+  writeMirror(powerKey(user), { value: o.power ?? { eventAdd: "free", eventMove: "free" }, updatedAt: 0 });
   render(<NotesProvider userId={user} store={o.store ?? new Store(new Watched())}><Grab /><ChatFlow onOpen={() => {}} onCompose={() => {}} /></NotesProvider>);
   await screen.findByRole("textbox");
   if (o.seed !== false) await seed(o.seed);
@@ -130,6 +130,14 @@ export const tap = async (name: string | RegExp) => { const b = screen.getAllByR
 export const thumb = () => wait(480);
 export const thread = () => words(document.querySelector(".chat-thread")!);
 export const asked = () => ai.complete.mock.calls.length + ai.completeTurn.mock.calls.length;
+/** What the model answers from here on, one turn at a time: what it asks the app to do, then its words. */
+export const script = (...turns: AITurn[]) => { ai.completeTurn.mockReset(); for (const t of turns) ai.completeTurn.mockResolvedValueOnce(t); ai.completeTurn.mockResolvedValue({ text: "", toolCalls: [], stop: "end_turn" }); };
+/** The model asks for these, all at once. */
+let call = 0;
+export const calls = (...c: [string, Record<string, unknown>][]): AITurn => ({ text: "", toolCalls: c.map(([name, input]) => ({ id: `toolu_01${String(++call).padStart(6, "0")}`, name: name as never, input })), stop: "tool_use" });
+export const answers = (text: string): AITurn => ({ text, toolCalls: [], stop: "end_turn" });
+/** What was sent to the model: every turn of it, whole. */
+export const sent = () => ai.completeTurn.mock.calls as [{ role: string; content: unknown }[], unknown, { tools?: string[] }][];
 /** No answer of any kind may say it can't, offer something less, or ask to do what he just said to do. */
 export const NEVER = /\bI (?:don.t have a way|can.t (?:add|do that|help|see any))|want me to|only tasks|as tasks if you want|(?:didn.t get an answer back|try again)$/i;
 /** The same account open on a second screen. */

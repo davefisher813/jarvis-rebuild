@@ -7,6 +7,7 @@
 // and a plain sentence never waits on a model.
 //
 // It reads and says nothing by itself, and writes nothing: what comes back is what to do (ChatFlow carries it, asks.ts does it).
+import { bornOn } from "./alsoHeard";
 import type { Desk } from "./desk";
 import type { EventItem } from "../schedule/types";
 import type { ParsedEntity } from "../paste/deterministic";
@@ -118,7 +119,7 @@ const LEANS = /^(?:(?:and|then|also|please)\s+)*[a-z]+(?:\s+[a-z]+)?\s+(?:it|the
 /** What he said, each thing by itself, in the order he said it. */
 export async function wholeLine(said_: string, desk: Desk, c: LineContext, asked_: string = said_): Promise<Part[]> {
   // What he means by the end of it. The words in the conversation are his, as he said them.
-  const today = desk.today, names = (await desk.people()).map((p) => p.data.name), text = plainly(finalMeaning(namesBig(said_, names), today, names)), asked = asked_ === said_ ? text : plainly(finalMeaning(namesBig(asked_, names), today, names));
+  const today = desk.today, names = (await desk.people()).map((p) => p.data.name), means = (s: string) => bornOn(plainly(finalMeaning(namesBig(s, names), today, names)), today), text = means(said_), asked = asked_ === said_ ? text : means(asked_);
   const steps = readPlan(text, today);
   if (steps && steps.length > 1) { const chain = await chained(text, steps, desk, c); if (chain) return chain; }
   // "Kim sent the contract, take it off my waiting list" is one thing said twice, and a list with its lines is one list.

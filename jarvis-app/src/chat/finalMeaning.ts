@@ -65,6 +65,8 @@ const PLAINER: [RegExp, string][] = [
   [/^(?:(?:please|can you|could you)\s+)*(?:i(?:['\u2019]d|\s+would)?\s+(?:need|want|like)\s+to\s+be|i\s+need\s+(?:you\s+)?to\s+be|get\s+me)\s+reminded\s+(?=(?:to|about|of|that)\b)/i, "remind me "],
   [/^(?:(?:please|can you|could you|can i|could i)\s+)*(?:i\s+(?:need|want)|give\s+me|get|set(?:\s+me)?(?:\s+up)?|add|make(?:\s+me)?|create|put(?:\s+in)?)\s+a(?:nother)?\s+(?:new\s+)?reminder\s+(?=(?:to|about|that)\b)/i, "remind me "],
   [/^(?:(?:please|can you|could you)\s+)*(?:make\s+sure|don['\u2019]?t\s+let\s+me\s+forget|help\s+me\s+remember)\s+(?:that\s+)?(?:i\s+(?:remember\s+to\s+|don['\u2019]?t\s+forget\s+to\s+)?|to\s+)(?=[a-z])/i, "i need to "],
+  // "I have tomorrow off", "I'm taking Friday off": the day is what he has.
+  [/^(?:(?:i|we)(?:['\u2019](?:ve|m|re|ll))?\s+(?:(?:have|got|am|are|will|just|also)\s+)*(?:take|taking|took|get|getting|have|got|having)?|take|taking)\s*((?:this\s+|next\s+)?(?:today|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)(?:\s+(?:and|through|to)\s+(?:tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day))?)\s+off[.!]*$/i, "day off $1"],
   [/^(i|we)\s+(?:(?:still|also|really|just|definitely|probably|kinda|kind of)\s+)+(?=(?:need|have|got|gotta|should|must|want)\b)/i, "$1 "],
 ];
 /** "Venmo'd Marco 20" is what he paid, whatever he paid it with. */
@@ -88,6 +90,18 @@ function asBill(line: string): string | null {
   if (!lead && !named && !(known && m[3])) return null;
   return `${named || known ? said : `${said} bill`} $${m[2]}${m[3] ? ` ${/^due/i.test(m[3]) ? m[3] : `due ${m[3].replace(/^on\s+/i, "")}`}` : named || !known ? "" : " bill"}`;
 }
+/** "Tomorrow is elite squad at 10:30", "Friday is picture day", "Monday looks like practice at 5 then dinner": what is on that day, said from the day's end.
+ *  A clock, or a thing people keep a day for, says so. "Tomorrow is going to be crazy" and "tomorrow is Monday" are about the day itself. */
+const DAY_HOLDS = /^(?:(?:so|and|ok|okay|well|looks\s+like)[,\s]+)?((?:this\s+|next\s+)?(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)(?:\s+(?:morning|afternoon|evening|night))?)(?:['\u2019]s\s+looking\s+like|['\u2019]s|\s+(?:looks\s+like|(?:is\s+)?looking\s+like|is\s+(?:going\s+to|gonna)\s+be|will\s+be|is|are))\s+(?!(?:what|when|where|who|how|if|not|the\s+(?:day|big\s+day|deadline|last\s+day)|good|great|fine|better|best|bad|busy|crazy|packed|full|open|free|clear|light|slow|out|off)\b)(.{3,200})$/i;
+const KEPT_DAY = /^(?:an?\s+|the\s+|my\s+|our\s+)?(?:[\w'\u2019-]+\s+){1,4}(?:day|birthday|b-?day|anniversary|wedding|graduation|party|tournament|game|recital|concert)\b|^(?:an?\s+|the\s+|my\s+|our\s+)?(?:birthday|holiday|graduation|tournament|wedding|recital|concert|funeral)\b/i;
+function dayHolds(line: string): string | null {
+  const m = DAY_HOLDS.exec(line.trim().replace(/[.!]+$/, ""));
+  if (!m || /\?/.test(line)) return null;
+  const day = m[1]!, what = m[2]!, born = /^((?:.+?['\u2019]s?|my|our)\s+(?:birthday|b-?day|anniversary))$/i.exec(what);
+  if (born) return `${born[1]} is ${day}`;
+  return CLOCKED.test(normalizeSpoken(what)) ? `${day} i have ${what}` : KEPT_DAY.test(what) && !/^(?:an?\s+)?(?:long|big|good|bad|great|busy|hard|rough|tough|fun|slow|crazy|nice|full|special)\b/i.test(what) ? `${what} ${day}` : null;
+}
+const CLOCKED = /\b(?:at|from|by)\s+(?:noon|midnight|\d{1,2}(?::\d{2})?)\b|\b\d{1,2}:\d{2}\b|\b\d{1,2}\s*(?:am|pm|a\.m|p\.m)\b|\b\d{1,2}(?::\d{2})?\s*(?:to|till?|until|-|\u2013)\s*\d{1,2}(?::\d{2})?\b/i;
 const COMMON = new Set("will mark bill may june april august art grace hope joy faith rose drew frank rich chase grant pat rob gene ray jack jean dean lane dale glen cliff penny ruby amber dawn eve summer autumn holly ivy lily daisy violet olive sunny chance hunter mason cooper carter parker porter taylor tyler baker cook miller king prince major guy buddy angel christian max sue barb gay dick peg bud stew wade ford lance skip chip trip van doc coach mom dad love page brook sandy misty stormy star sky west north mercy melody harmony serenity destiny diamond crystal gold silver green brown black white gray young long short small little strong sharp swift hardy wise good best early wright field park hill wood woods stone rock banks rivers waters bridges church temple bishop pope".split(" "));
 /** A contact's name typed small is still that contact. A name that is also a word ("will", "mark") is left as he typed it. */
 export function namesBig(line: string, names: readonly string[]): string {
@@ -118,7 +132,7 @@ export function plainly(line: string): string {
   if (card) return `${card[1]} ${card[2]!.replace(/\s+(?:number|address)$/i, (x) => (/^e-?mail/i.test(card[2]!) ? "" : x))} is ${card[3]}`;
   const added = ADD_IT.exec(line.trim());
   if (added && !/\s(?:to|on|in|into|onto|for|as|under|with)\s/i.test(added[1]!) && added[1]!.split(/\s+/).length <= 6 && !/\bsubscription\b/i.test(added[1]!) && !/^(?:up|a\s+(?:new\s+)?(?:task|event|note|reminder|bill|contact|person|goal|project|list|decision|area)|(?:task|event|note|reminder|bill|contact|goal|project|decision|area)s?)\b/i.test(added[1]!)) return added[1]!;
-  return asBill(line) ?? line;
+  return asBill(line) ?? dayHolds(line) ?? line;
 }
 
 export function finalMeaning(line: string, today: string, names: readonly string[] = []): string {

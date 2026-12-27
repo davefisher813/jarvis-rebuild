@@ -419,6 +419,104 @@
   + event Camp
   “Saved: Camp Mon, Dec 28, 9:00 AM to 3:00 PM Done Undo Camp”
 
+*> tomorrow is elite squad at 10:30
+  + event Elite Squad
+  “Saved: Elite Squad Sun, Dec 27, 10:30 AM Overlaps Session with Kim at 10:00 AM Done Undo Make It 10:30 PM Elite Squad”
+
+*> tomorrow is looking like elite squad 10:30 to 12:30 and after that Ryan Lem from 12:30 to 1:30
+  + event Elite Squad
+  + event Ryan Lem
+  “Tomorrow is looking like elite squad 10:30 to 12:30 and after that Ryan Lem from 12:30… All 2 Done Saved: Elite Squad Sun, Dec 27, 10:30 AM to 12:30 PM Overlaps Session with Kim at 10:00 AM Saved: Ryan Lem Sun, Dec 27, 12:30 PM to 1:30 PM Undo All 2”
+
+> tomorrow looks like elite squad 10:30 to 12:30 then a lesson with Ryan Lem 12:30 to 1:30
+  + event Elite Squad
+  + event Lesson with Ryan Lem
+  “Tomorrow looks like elite squad 10:30 to 12:30 then a lesson with Ryan Lem 12:30 to 1:30 All 2 Done Saved: Elite Squad Sun, Dec 27, 10:30 AM to 12:30 PM Overlaps Session with Kim at 10:00 AM Saved: Lesson with Ryan Lem Sun, Dec 27, 12:30 PM to 1:30 PM Undo All 2”
+
+*> tomorrow I've got elite squad half past ten to half past twelve and then Ryan Lem half past twelve to half past one
+  + event Elite Squad
+  + event Ryan Lem
+  “Tomorrow I've got elite squad half past ten to half past twelve and then Ryan Lem half… All 2 Done Saved: Elite Squad Sun, Dec 27, 10:30 AM to 12:30 PM Overlaps Session with Kim at 10:00 AM Saved: Ryan Lem Sun, Dec 27, 12:30 PM to 1:30 PM Undo All 2”
+
+> my schedule tomorrow: elite squad 10:30 to 12:30, lesson with Ryan Lem 12:30 to 1:30
+  + event Elite Squad
+  + event Lesson with Ryan Lem
+  “My schedule tomorrow: elite squad 10:30 to 12:30, lesson with Ryan Lem 12:30 to 1:30 All 2 Done Saved: Elite Squad Sun, Dec 27, 10:30 AM to 12:30 PM Overlaps Session with Kim at 10:00 AM Saved: Lesson with Ryan Lem Sun, Dec 27, 12:30 PM to 1:30 PM Undo All 2”
+
+*> Monday is practice at 5 and then dinner with Sam at 7
+  + event Dinner with Sam
+  “Saved: Dinner with Sam Mon, Dec 28, 7:00 PM Done Undo Dinner with Sam”
+  “Team Practice Is on Your Calendar Already · Mon, Dec 28, 5:00 PM Team PracticeOpen Event”
+
+*> Friday is picture day
+  + event Picture Day
+  “Saved: Picture Day Fri, Jan 1, All Day Done Undo Picture Day”
+
+> picture day is Friday
+  + event Picture Day
+  “Saved: Picture Day Fri, Jan 1, All Day Done Undo Picture Day”
+
+> Friday is picture day at 9
+  + event Picture Day
+  “Saved: Picture Day Fri, Jan 1, 9:00 AM Done Undo Make It 9:00 PM Picture Day”
+
+> Friday I have picture day
+  + event Picture Day
+  “Saved: Picture Day Fri, Jan 1, All Day Done Undo Picture Day”
+
+> tomorrow is a holiday
+  + event Holiday
+  “Saved: Holiday Sun, Dec 27, All Day Done Undo Holiday”
+
+> tomorrow is a rest day
+  + event Rest Day
+  “Saved: Rest Day Sun, Dec 27, All Day Done Undo Rest Day”
+
+> Friday is game day
+  “What Time? Game Day · Fri, Jan 1 Nothing saved yet Something Else All Day Not Now”
+
+> Saturday is the tournament
+  “What Time? The Tournament · Sat, Jan 2 Nothing saved yet Something Else All Day Not Now”
+
+> Friday is my dentist appointment at 3
+  + event Dentist Appointment
+  “Saved: Dentist Appointment Fri, Jan 1, 3:00 PM Done Undo Dentist Appointment”
+
+> Thursday is Marco's birthday dinner at 7
+  + event Marco's Birthday Dinner
+  “Saved: Marco's Birthday Dinner Thu, Dec 31, 7:00 PM Done Undo Marco's Birthday Dinner”
+
+> next week is spring break
+  + event Spring Break
+  “Saved: Spring Break Mon, Dec 28, All Day Every Day Through Sun, Jan 3 Done Undo Spring Break”
+
+*> I have tomorrow off
+  + event Day Off
+  “Saved: Day Off Sun, Dec 27, All Day Done Undo Day Off”
+
+> I'm taking Friday off
+  + event Day Off
+  “Saved: Day Off Fri, Jan 1, All Day Done Undo Day Off”
+
+> take Friday off
+  + event Day Off
+  “Saved: Day Off Fri, Jan 1, All Day Done Undo Day Off”
+
+> Friday is my day off
+  + event Day Off
+  “Saved: Day Off Fri, Jan 1, All Day Done Undo Day Off”
+
+> Marco is off tomorrow
+  + event Marco Off
+  “Saved: Marco Off Sun, Dec 27, All Day Done Undo Marco Off”
+
+> the kids are off Monday
+  + event Kids Off
+  “Saved: Kids Off Mon, Dec 28, All Day Done Undo Kids Off”
+
+> practice is off Tuesday
+  “No Practice Tuesday, Dec 29 · Next Is Mon, Dec 28, 5:00 PM Nothing Was Changed Team PracticeOpen Event”
+
 ## Moved, Changed or Called Off
 
 *> move practice to 5
@@ -1298,6 +1396,15 @@
   ~ task Take Vitamins
   “Take Vitamins · Reminds You Tue, Dec 29, 10:00 AM Done Undo Take Vitamins”
 
+> take tomorrow off my calendar
+  “Cancel 2 Events? Session with Kim · Sun, Dec 27, 10:00 AM Dinner with Marco · Sun, Dec 27, 7:00 PM Cancel 2 Events Not Now”
+
+> take Friday off my calendar
+  “Nothing scheduled that day · Nothing was cancelled”
+
+> clear my Friday
+  “Nothing scheduled that day · Nothing was cancelled”
+
 ## To Do
 
 *> Move the plumber task to Friday
@@ -1388,8 +1495,8 @@
   “Saved: Text Coach No Time Set Done Undo Text Coach”
 
 *> rest day tomorrow
-  + task Rest Day
-  “Saved: Rest Day Due Sun, Dec 27 Done Undo Rest Day”
+  + event Rest Day
+  “Saved: Rest Day Sun, Dec 27, All Day Done Undo Rest Day”
 
 > call mom and book the flight
   + task Call Mom
@@ -2810,6 +2917,30 @@
 > where is my passport
   “I moved my passport to the safe · You Told Me, Dec 26 I moved my passport to the safeOpen Fact”
 
+*> tomorrow is Kim's birthday
+  ~ person Kim Lee
+  “Saved Kim's birthday Done Undo Saved Kim's birthday”
+
+> my mom's birthday is next Friday
+  + brain_memory My mom's birthday is January 1
+  “HAiGEN will remember that: My mom's birthday is January 1 Done Undo My mom's birthday is January 1”
+
+> today is my anniversary
+  + brain_memory My anniversary is December 26
+  “HAiGEN will remember that: My anniversary is December 26 Done Undo My anniversary is December 26”
+
+> remember Kim is out of town tomorrow
+  + brain_memory Kim is out of town Sun, Dec 27
+  “HAiGEN will remember that: Kim is out of town Sun, Dec 27 Done Undo Kim is out of town Sun, Dec 27”
+
+> remember that the deposit goes out today
+  + brain_memory The deposit goes out Sat, Dec 26
+  “HAiGEN will remember that: The deposit goes out Sat, Dec 26 Done Undo The deposit goes out Sat, Dec 26”
+
+> remember that trash day is Tuesday
+  + brain_memory Trash day is Tuesday
+  “HAiGEN will remember that: Trash day is Tuesday Done Undo Trash day is Tuesday”
+
 ## Waiting On Somebody
 
 *> Kim said she'd send the contract by Friday
@@ -3609,6 +3740,21 @@
 > when is the plumber
   “Call the plumber · No Date Call the plumberOpen Task”
 
+> tomorrow, is dinner still on
+  “Yes · Dinner with Marco · Tomorrow, 7:00 PM Dinner with MarcoOpen Event”
+
+> tomorrow am I free
+  “Partly · Tomorrow Session with Kim · 10:00 AM Dinner with Marco · 7:00 PM Free 8:00 AM to 10:00 AM · 11:00 AM to 7:00 PM · 8:00 PM to 9:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+
+> tomorrow is looking busy
+  “Yes · Tomorrow Session with Kim · 10:00 AM Dinner with Marco · 7:00 PM Free 8:00 AM to 10:00 AM · 11:00 AM to 7:00 PM · 8:00 PM to 9:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+
+> Friday is wide open
+  “Yes · Nothing on Your Calendar Friday, Jan 1”
+
+> is Monday a holiday
+  “No · Nothing Called Holiday Is on Your Calendar Monday, Dec 28 Team Practice · 5:00 PM Team PracticeOpen Event”
+
 ## Put to Him First
 
 > Move the dentist task to Friday
@@ -4024,3 +4170,15 @@
 
 > it's cancelled
   “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
+
+> tomorrow is going to be crazy
+  “Got it · Nothing was saved”
+
+> tomorrow is going to be a long day
+  “Got it · Nothing was saved”
+
+> today is a good day
+  “Got it · Nothing was saved”
+
+> this week is going to be nuts
+  “Got it · Nothing was saved”
