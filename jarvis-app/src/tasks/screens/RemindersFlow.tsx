@@ -32,12 +32,15 @@ import type { LinkCandidate } from "./LinkedItemSheet";
 // thing and stay in step. Every write says what it did, and the ones that
 // can be undone offer Undo on the toast.
 
-export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, pageless }: {
+export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, pageless, editId, onEditDone }: {
   chrome?: PageChrome;
   onOpenEntity?: (kind: string, id: string) => void;
   /** Arrive with this reminder's details up (Today's strip, a banner). */
   openId?: string;
   onOpened?: () => void;
+  /** Straight to this reminder's editor (Edit on its record), and what to do once it is saved or left. */
+  editId?: string;
+  onEditDone?: () => void;
   /** Mount only the sheets (detail, snooze, edit, settings, delete-confirm)
    * over whatever screen is already showing, with no Reminders Home
    * underneath and no navigation away from it. Today mounts RemindersFlow
@@ -119,6 +122,7 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
     if (items.some((t) => t.id === openId)) setDetailId(openId);
     onOpened?.();
   }, [openId, items.length]);
+  useEffect(() => { if (editId && items.some((t) => t.id === editId)) setSheet({ mode: "edit", id: editId }); }, [editId, items.length > 0]);
 
   const prefs: ReminderPrefs = {
     ...DEFAULT_REMINDER_PREFS,
@@ -206,6 +210,7 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
       });
     }
     await reload();
+    if (s.mode === "edit" && s.id === editId) onEditDone?.();
     if (ok) {
       showToast({ message: extra.receipt });
       if (s.mode === "new") setTab(r.scheduleKind === "unscheduled" || (r.startDate && r.startDate > today) ? "upcoming" : "today");
@@ -296,7 +301,7 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
           nowHHMM={now}
           onOpenLinked={onOpenEntity ? openLinked : undefined}
           onSave={(text, r, extra) => void saveReminder(text, r, extra)}
-          onCancel={() => setSheet(null)}
+          onCancel={() => { setSheet(null); if (editId) onEditDone?.(); }}
         />
       )}
       {settingsOpen && (

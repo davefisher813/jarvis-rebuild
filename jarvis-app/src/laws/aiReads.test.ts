@@ -82,7 +82,8 @@ describe("law: what the AI may read", () => {
   });
 
   it("every call built from what is gathered about him carries when the gathering began", () => {
-    for (const [f, n] of [["chat/ChatFlow.tsx", 2], ["today/TodaySuggestions.tsx", 1], ["paste/smartPaste.ts", 1], ["today/TodayFlow.tsx", 1], ["schedule/ScheduleFlow.tsx", 1]] as const)
+    // The conversation gathers once a turn. It was twice until 26 December 2026: a picture was looked at by a call of its own, and now it goes with his words.
+    for (const [f, n] of [["chat/ChatFlow.tsx", 1], ["today/TodaySuggestions.tsx", 1], ["paste/smartPaste.ts", 1], ["today/TodayFlow.tsx", 1], ["schedule/ScheduleFlow.tsx", 1]] as const)
       expect(readFileSync(join(SRC, f), "utf8").match(/asOf = readsStamp\(\)/g)?.length, f).toBe(n);
   });
 

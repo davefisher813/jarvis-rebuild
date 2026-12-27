@@ -1,5 +1,6 @@
 import type { EventItem, EventData, EventRecurrence } from "./types";
 import { occursOn, weekdaysOf } from "./calendar";
+import { everyWords, nthWords } from "../shared/rhythm";
 
 // THE REPEATS VIEW AND ITS PLAIN ENGLISH (W1/W2/N3, wave 4).
 //
@@ -32,7 +33,8 @@ export function monthDay(iso: string): string {
 export function cadenceOf(e: EventData): string {
   const rec = e.recurrence;
   if (!rec || rec === "none") return "";
-  if (rec === "daily") return "Every Day";
+  const n = Math.max(1, e.interval ?? 1);
+  if (rec === "daily") return everyWords(n, "day");
   const d = new Date(e.date + "T12:00:00");
   if (rec === "weekly") {
     // UP-CORE-11 (2026-09-05): a weekly series can name several weekdays and
@@ -40,15 +42,16 @@ export function cadenceOf(e: EventData): string {
     // say both. One day on every week is still "Every Tuesday", exactly as
     // it read before.
     const days = weekdaysOf(e);
-    const every2 = e.interval === 2;
     const names = days.map((n) => DAYS[n]!);
     const list = names.length === 1 ? names[0]!
       : names.length === 2 ? names.join(" and ")
       : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
-    if (every2) return "Every 2 Weeks on " + list;
+    if (n > 1) return `Every ${n} Weeks on ` + list;
     return names.length === 1 ? "Every " + list : list + " Every Week";
   }
-  return "Monthly on the " + ordinal(d.getDate());
+  if (e.nth?.length) return n > 1 ? `${everyWords(n, "month")} on the ${nthWords(e.nth, d.getDay())}` : `Monthly on the ${nthWords(e.nth, d.getDay())}`;
+  if (n > 1 && n % 12 === 0) return `${everyWords(n, "month")} on ${monthDay(e.date)}`;
+  return `${n > 1 ? everyWords(n, "month") : "Monthly"} on the ${ordinal(d.getDate())}`;
 }
 
 export function ordinal(n: number): string {

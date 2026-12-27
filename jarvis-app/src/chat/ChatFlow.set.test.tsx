@@ -36,7 +36,7 @@ describe("Chat: a set he says is logged, corrected and taken back", () => {
     expect(await screen.findByText("Changed to Front Hack Squat Warm-Up 270 lb × 6")).toBeInTheDocument();
     expect(await sets()).toEqual(["Front Hack Squat 270x6 warm-up"]);
 
-    toasts.at(-1)!.onAction!();
+    fireEvent.click((await screen.findAllByRole("button", { name: "Undo" })).at(-1)!);
     expect(await screen.findByText("Back to Front Hack Squat Warm-Up 270 lb × 5")).toBeInTheDocument();
     expect(await sets()).toEqual(["Front Hack Squat 270x5 warm-up"]);
 

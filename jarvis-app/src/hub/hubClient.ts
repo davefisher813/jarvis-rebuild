@@ -433,6 +433,18 @@ export async function roomPostOnce(client: RpcClient, body: string, to: string |
   return plain(client, body, to);
 }
 /** The delivery record of each recent message: who it was for, and whether they have it (0083). */
+/** What was written back to these Room messages, however far back the Room has moved on since. Read under his own sign-in (0078's select policy).
+ *  Null: it could not be read. A client that has no tables to read (a test's) has nothing to say. */
+export async function roomReplies(client: RpcClient, ids: readonly string[]): Promise<RoomMessage[] | null> {
+  const from = (client as unknown as { from?: (t: string) => { select(c: string): { in(c: string, v: readonly string[]): PromiseLike<{ data: unknown; error: unknown }> } } }).from;
+  if (!ids.length || typeof from !== "function") return [];
+  try {
+    const { data, error } = await from.call(client, "agent_room_message").select("id, author_display, author_kind, author_connection, author_seat, to_kind, to_connection, to_seat, work_item_id, body, purpose, reply_to, created_at").in("reply_to", ids);
+    if (error || !Array.isArray(data)) return null;
+    return (data as Record<string, never>[]).map((m) => ({ id: m.id, from: m.author_display, from_kind: m.author_kind, from_connection: m.author_connection, to: m.to_kind, to_connection: m.to_connection, to_name: m.to_seat ?? null,
+      work_item_id: m.work_item_id, body: m.body, at: m.created_at, author_seat: m.author_seat, to_seat: m.to_seat, purpose: m.purpose, reply_to: m.reply_to } as unknown as RoomMessage));
+  } catch { return null; }
+}
 export interface RoomLadder { at: string; messages: { id: string; at: string; to: { name: string; seat: string; state: "queued" | "delivered" | "acknowledged" | "answered" }[] }[] }
 export function roomLadder(client: RpcClient, since: string): Promise<CommandResult<RoomLadder>> {
   return callCommand<RoomLadder>(client, "room_ladder", { p_since: since });

@@ -203,17 +203,15 @@ describe("Astra's pass test, in the conversation", () => {
   });
 });
 
-describe("a suggestion is tracked only when he says so", () => {
-  it("'Kim said she'd send the contract by Friday': a card, nothing kept; Track keeps it with his words and the day", async () => {
+// HIS LATER WORD (26 December 2026: "his own words save tasks, notes, reminders, paid expenses and Waiting items at once"). These held that what he
+// says somebody owes him waited on a card. It is tracked as he says it, the line names what was kept, and one tap takes it back.
+describe("what he says is owed is tracked as he says it", () => {
+  it("'Kim said she'd send the contract by Friday': kept with his words and the day, with no card", async () => {
     await open();
     await people!.create({ name: "Kim Lee", group: "friend" } as never);
     await type("Kim said she'd send the contract by Friday");
-    const c = await card();
-    expect(c).toHaveTextContent("Waiting on Kim Lee");
-    expect(c).toHaveTextContent("The Contract");
-    expect(await waiting().list()).toHaveLength(0);
-    fireEvent.click(within(c).getByRole("button", { name: "Track" }));
-    await screen.findByText(/^Tracking: The Contract/);
+    expect(await screen.findByText(/^Tracking: The Contract/)).toHaveTextContent("Waiting on Kim Lee");
+    expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
     const [w] = await waiting().list();
     expect(w!.data).toMatchObject({ counterpartyDisplay: "Kim Lee", status: "open", said: "Kim said she'd send the contract by Friday", waitingFor: "The Contract" });
     expect(w!.data.dueOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -221,11 +219,12 @@ describe("a suggestion is tracked only when he says so", () => {
     expect(await tasks!.listTasks()).toHaveLength(0);
   });
 
-  it("Not Now keeps nothing and says so", async () => {
+  it("Undo keeps nothing and says so", async () => {
     await open();
     await type("Kim said she'd send the contract by Friday");
-    fireEvent.click(within(await card()).getByRole("button", { name: "Not Now" }));
-    await screen.findByText("Not tracked · Nothing saved");
+    await screen.findByText(/^Tracking: The Contract/);
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await screen.findByText(/^Undone/);
     expect(await waiting().list()).toHaveLength(0);
     expect(await tasks!.listTasks()).toHaveLength(0);
   });
@@ -238,10 +237,7 @@ describe("a suggestion is tracked only when he says so", () => {
       await open();
       const kim = await people!.create({ name: "Kim Lee", group: "friend" } as never);
       await type("I told Kim I'd send the roster Friday");
-      const c = await card();
-      expect(c).toHaveTextContent("You owe Kim Lee");
-      fireEvent.click(within(c).getByRole("button", { name: "Track" }));
-      await screen.findByText(/^Tracking: Send the Roster/);
+      expect(await screen.findByText(/^Tracking: Send the Roster/)).toHaveTextContent("You owe Kim Lee");
       const [t] = await tasks!.listTasks();
       expect(t!.data).toMatchObject({ text: "Send the Roster", personId: kim });
       await type("what do I owe this week");
@@ -253,11 +249,9 @@ describe("a suggestion is tracked only when he says so", () => {
     await open();
     await people!.create({ name: "Kim Lee", group: "friend" } as never); await people!.create({ name: "Kim Park", group: "friend" } as never);
     await type("I owe Kim the budget numbers tomorrow");
-    const c = await card();
-    expect(c).toHaveTextContent("You owe Kim");
-    expect(c).not.toHaveTextContent("Kim Lee");
-    fireEvent.click(within(c).getByRole("button", { name: "Track" }));
-    await screen.findByText(/^Tracking: /);
+    const line = await screen.findByText(/^Tracking: /);
+    expect(line).toHaveTextContent("You owe Kim");
+    expect(line).not.toHaveTextContent("Kim Lee");
     const [t] = await tasks!.listTasks();
     expect(t!.data.personId).toBeUndefined();
     expect(t!.data.owedTo).toBe("Kim");

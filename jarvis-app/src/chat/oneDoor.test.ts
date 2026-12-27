@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import { readWhatNow, whatNowAnswer, readFind, findAnswer } from "./oneDoor";
 import { runSearch } from "../search/search";
 import type { TaskItem } from "../tasks/TasksService";
+import { daysBetween } from "../schedule/calendar";
+import { weekdayShortDate } from "../shared/dateFormat";
 
 // The remodel, stage 1 (Alfred's audit on Dave's order, 2026-12-19): "What should I do now is the Briefing's job and the talk
 // bar's job." "Asking is searching now. The talk bar does it." Both answer from the records, with no model.
@@ -64,7 +66,11 @@ describe("the task lists and the bigger picture fold into the talk bar (remodel 
   });
   it("answers each list from the records, every task a ref, done ones left out", () => {
     const tasks = [tk("late", "2030-03-01"), tk("due", today), tk("later", "2030-04-01"), tk("none", null), tk("done", "2030-03-01", true)];
-    expect(taskListAnswer("late", tasks, today)).toEqual({ text: "1 Late", refs: [{ kind: "task", id: "late", label: "Task late" }] });
+    // Each says when it is due or how late it is: "2 Due Today" with nothing under it is a count, and he asked what they are (27 December 2026).
+    expect(taskListAnswer("late", tasks, today)).toEqual({ text: "1 Late", refs: [{ kind: "task", id: "late", label: "Task late", when: `${daysBetween("2030-03-01", today)} Days Late` }] });
+    expect(taskListAnswer("due", tasks, today).refs.find((r) => r.id === "due")).toMatchObject({ when: "Due Today" });
+    expect(taskListAnswer("open", tasks, today).refs.find((r) => r.id === "later")).toMatchObject({ when: `Due ${weekdayShortDate("2030-04-01")}` });
+    expect(taskListAnswer("open", tasks, today).refs.find((r) => r.id === "none")).not.toHaveProperty("when");
     expect(taskListAnswer("due", tasks, today).refs.map((r) => r.id).sort()).toEqual(["due", "late"]);
     expect(taskListAnswer("open", tasks, today).refs).toHaveLength(4);
     // Thirteen late are thirteen links: the list says the count and opens in full.

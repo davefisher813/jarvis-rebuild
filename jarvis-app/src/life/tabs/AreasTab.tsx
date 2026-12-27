@@ -183,7 +183,7 @@ export default function AreasTab({ onOpenCategory, onManage, onOpenTask }: {
         {!unfiled.length && <p>All items have an area.</p>}
         {unfiled.map(item => <label key={item.kind+item.id} className="row">
           <KindGlyph kind={kindOf(item.kind)} />
-          <span className="row-grow">{item.label}<span className="sub"> · {item.kind}</span></span>
+          <span className="row-grow">{item.label}<span className="conn-meta">{item.kind}</span></span>
           <select className="chip" value="" disabled={busy} onChange={e=>void assign(item,e.target.value)}>
             <option value="">Assign area</option>
             {all.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}

@@ -1,0 +1,45 @@
+// WHICH OF HIS THINGS THE WORDS NAME (26 December 2026). "The plumber thing", "the monthly report", "take my vitamins": matched against the names
+// he gave them, by the words that carry meaning. Never a guess: more than one fits and the caller asks; none fits and there is none.
+//
+// `sure` is what a thing told as news needs before anything of his is touched ("I made dinner" is not "Make Dinner Reservation"): his words are
+// the whole name, or they stop where the name's own thought stops.
+//
+// Pure.
+export interface Named<T> { row: T; sure: boolean; exact: boolean }
+
+const FILLER = new Set("my the that this our a an thing task tasks todo note notes reminder event one ones with w for at on of from about to in into and or by up out off some his her their your please all item list again just also".split(" "));
+/** Words after which a name goes on about something else: "Call Mom About the Trip" is still calling mom. */
+const TAIL = new Set("about for to with at on by and before after from in of re regarding because so if when until".split(" "));
+
+const plain = (s: string) => s.toLowerCase().replace(/[\u2019']s\b/g, "").replace(/[\u2019']/g, "").replace(/[^a-z0-9$#.]+/g, " ").replace(/\.(?!\d)/g, " ").trim();
+const every = (s: string) => plain(s).split(/\s+/).filter(Boolean);
+export const meaning = (s: string): string[] => every(s).filter((w) => (w.length > 1 || /\d/.test(w)) && !FILLER.has(w));
+const stem = (w: string) => (w.length > 4 ? w.replace(/(?:ies)$/, "y").replace(/(?:ing|es|s|ed)$/, "") : w);
+const same = (a: string, b: string) => a === b || stem(a) === stem(b) || (a.length > 3 && b.length > 3 && (a.startsWith(b) || b.startsWith(a)));
+
+/** How `query` names `name`, or null when it does not. */
+export function namedBy(query: string, name: string): { sure: boolean; exact: boolean } | null {
+  const q = meaning(query), n = every(name), nm = meaning(name);
+  if (!q.length || !nm.length) return null;
+  const all = (words: string[]) => words.length > 0 && words.every((w) => n.some((x) => same(w, x)));
+  if (q.length === nm.length && q.every((w, i) => same(w, nm[i]!))) return { sure: true, exact: true };
+  const ends = (words: string[]) => {
+    let at = -1;
+    for (const w of words) at = Math.max(at, n.findIndex((x) => same(w, x)));
+    const next = n[at + 1];
+    return !next || TAIL.has(next);
+  };
+  if (all(q)) return { sure: ends(q), exact: false };
+  // Said with a word of his own in front ("take my vitamins" for Vitamins, "send Josh the email about Friday" for Email Josh About Friday).
+  const rest = q.slice(1);
+  if (rest.length && rest.length === nm.length && rest.every((w, i) => same(w, nm[i]!))) return { sure: true, exact: false };
+  if (rest.length >= 2 && all(rest)) return { sure: ends(rest), exact: false };
+  return null;
+}
+
+/** The rows his words name: the ones that are exactly it when there are any, else every one that fits. */
+export function whichNamed<T>(query: string, rows: readonly T[], name: (r: T) => string): Named<T>[] {
+  const hits = rows.flatMap((row) => { const m = namedBy(query, name(row)); return m ? [{ row, ...m }] : []; });
+  const exact = hits.filter((h) => h.exact);
+  return exact.length ? exact : hits;
+}

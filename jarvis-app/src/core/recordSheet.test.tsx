@@ -76,6 +76,18 @@ describe("what a record says", () => {
     const home = eventView({ id: "e", data: { title: "Call", date: todayISO(), start: "10:00", zone: mine } } as never, { ...base, tasks: [] }, { edit: () => {} });
     expect(home.facts.some((f) => f.label.startsWith("In "))).toBe(false);
   });
+  it("a reminder says when it goes off, how often, and until when, in its own page's words", () => {
+    // 27 December 2026: "remind me every morning at 8 to stretch until June 1" opened as "8:00 AM" and nothing else.
+    const until = addDays(todayISO(), 90);
+    const t = { id: "r", data: { text: "stretch", done: false, reminder: { time: "08:00", repeat: { kind: "daily" }, startDate: addDays(todayISO(), 1), until } } } as never;
+    const open = vi.fn(), v = taskView(t, { ...base, tasks: [t] }, { edit: () => {}, editReminder: open });
+    const said = Object.fromEntries(v.facts.map((f) => [f.label, f.value]));
+    expect(said).toMatchObject({ Reminder: "Tomorrow, 8:00 AM", Repeats: "Every Day" }); expect(said.Until).toBeTruthy();
+    v.facts.find((f) => f.label === "Reminder")!.onOpen!(); expect(open).toHaveBeenCalledWith("r");
+    // Once is not a rhythm, and one with no end has no end to say.
+    const once = { id: "o", data: { text: "stretch", done: false, reminder: { time: "08:00", repeat: { kind: "once" }, startDate: addDays(todayISO(), 1) } } } as never;
+    expect(taskView(once, { ...base, tasks: [once] }, { edit: () => {} }).facts.map((f) => f.label)).toEqual(["Reminder"]);
+  });
   it("an event leads with its day and its time, said once and never again among its lines", () => {
     // The hierarchy sweep, 26 December 2026: "The date and time, what he came for, are the size of everything else."
     const v = eventView({ id: "e", data: { title: "Standup", date: todayISO(), start: "08:30", end: "09:00" } } as never, { ...base, tasks: [] }, { edit: () => {} });

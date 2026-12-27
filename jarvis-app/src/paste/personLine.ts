@@ -15,7 +15,10 @@
 //     time, where the People list is, and an ambiguous name asks rather
 //     than picking.
 
-export type PersonField = "relationship" | "phone" | "email" | "note";
+import { birthdayMonthDay } from "../people/birthdays";
+
+/** "name": a card with nothing on it yet ("new contact Dana Reyes"). */
+export type PersonField = "relationship" | "phone" | "email" | "birthday" | "note" | "name";
 
 export interface PersonLine {
   /** The name exactly as typed, for the caller to resolve against Contacts. */
@@ -33,6 +36,8 @@ const SHAPES: { re: RegExp; field: PersonField }[] = [
   { re: new RegExp("^" + NAME + "(?:'s|s')\\s+(?:phone|number|cell|mobile)\\s+is\\s+(.+)$"), field: "phone" },
   // "Marco's email is marco@example.com"
   { re: new RegExp("^" + NAME + "(?:'s|s')\\s+email\\s+is\\s+(.+)$"), field: "email" },
+  // "Marco's birthday is March 3": a day the app can read, or it is not this (people/birthdays.ts).
+  { re: new RegExp("^" + NAME + "(?:'s|s')\\s+(?:birthday|b-?day)\\s+is\\s+(?:on\\s+)?(.+)$"), field: "birthday" },
   // "Marco is my dentist" / "Nadia is our accountant"
   { re: new RegExp("^" + NAME + "\\s+is\\s+(?:my|our)\\s+(.+)$"), field: "relationship" },
   // "Mike moved to Acme" / "Mike works at Acme"
@@ -43,7 +48,8 @@ const MAX = 160;
 const QUESTION = /\?\s*$/;
 
 export function personLine(raw: string): PersonLine | null {
-  const t = (raw ?? "").trim();
+  // An iPhone types a curly apostrophe ("Marco’s number is ...").
+  const t = (raw ?? "").trim().replace(/[\u2019]/g, "'");
   if (!t || t.length > MAX) return null;
   if (QUESTION.test(t)) return null;
   for (const s of SHAPES) {
@@ -52,7 +58,8 @@ export function personLine(raw: string): PersonLine | null {
     const name = (m[1] ?? "").trim();
     const value = (m[2] ?? "").trim().replace(/[.]+$/, "");
     // A single letter is not a name, and an empty value is not a fact.
-    if (name.length < 2 || !value) continue;
+    if (name.length < 2 || !value || (s.field === "birthday" && !birthdayMonthDay(value.replace(/,?\s+\d{4}$/, "")))) continue;
+    if (s.field === "birthday") return { name, field: s.field, value: value.replace(/,?\s+\d{4}$/, "") };
     return { name, field: s.field, value };
   }
   return null;
@@ -63,5 +70,7 @@ export function personReceipt(p: PersonLine): string {
   if (p.field === "relationship") return `${p.name} is your ${p.value}`;
   if (p.field === "phone") return `Saved ${p.name}'s number`;
   if (p.field === "email") return `Saved ${p.name}'s email`;
+  if (p.field === "birthday") return `Saved ${p.name}'s birthday`;
+  if (p.field === "name") return `Added ${p.name}`;
   return `Noted on ${p.name}'s card`;
 }

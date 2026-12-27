@@ -7,6 +7,7 @@ import { useTasks, useSchedule, useNotes, useCategories, useOptionalRules, useOp
 import FilingSheet from "../ai/FilingSheet";
 import { STRAND_CATEGORY_LABEL, STRAND_TYPE_LABEL, type StrandCategory } from "../brain/strands/types";
 import { aliasTrigger } from "../rules/triggers";
+import { isAllDay } from "../schedule/calendar";
 import { useAIContext, todayISO } from "../ai/useAIContext";
 import type { AIService } from "../ai/AIService";
 import type { Category } from "../categories/types";
@@ -97,7 +98,7 @@ function whenParts(s: SavedEntity): { text: string; tone: ReturnType<typeof dayT
   // A bill's date is its due date, so it wears the due window a task's does.
   // A payment made today says nothing of the day: the date is only drawn when he named one.
   if (s.date && !(s.expense && s.inferred?.includes("date"))) parts.push({ text: weekdayLongDate(s.date), tone: s.kind === "task" || s.kind === "bill" ? dayTone(s.date, todayISO()) : "date" });
-  if (s.start) parts.push({ text: fmtClock(s.start), tone: "date" });
+  if (s.start) parts.push({ text: isAllDay({ start: s.start, end: s.end }) ? "All Day" : fmtClock(s.start), tone: "date" });
   return parts;
 }
 
@@ -163,7 +164,7 @@ function receiptFacts(s: SavedEntity, names: { person?: string; project?: string
   // A ONE-TIME REMINDER SAYS ITS DAY (the speech box, 2026-10-31): "Once" and the date, never "Daily".
   const once = s.reminder?.repeat?.kind === "once";
   if (once && s.reminder?.startDate) out.push(<span className="fact date" key="onday">{weekdayLongDate(s.reminder.startDate)}</span>);
-  const repeat = s.recurrence ? (REPEAT_WORD[s.recurrence] ?? s.recurrence) : s.reminder ? (once ? "Once" : reminderDays(s.reminder.days)) : "";
+  const repeat = s.recurrence === "weekly" && s.days?.length ? reminderDays(s.days) : s.recurrence ? (REPEAT_WORD[s.recurrence] ?? s.recurrence) : s.reminder ? (once ? "Once" : reminderDays(s.reminder.days)) : "";
   if (repeat) out.push(<span className="fact date" key="repeat">{repeat}</span>);
   if (s.bill) out.push(<span className="fact" key="bill">Bill <b>{formatMoney(s.bill.amount)}</b>{who ? " for " + who : ""}</span>);
   else if (s.expense) out.push(<span className="fact" key="expense">Expense <b>{formatMoney(s.expense.amountCents / 100)}</b></span>);

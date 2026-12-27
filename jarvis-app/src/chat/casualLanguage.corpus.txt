@@ -1,4 +1,9 @@
 # domain ; line ; expected with the AI off ; (optional) expected with the AI on when it differs
+# HIS SENTENCE, 26 December 2026, word for word: the app told him it had no way to add events.
+cal ; Tomorrow I have an elite squad workout from 10:30 to 12:30 and then a lesson with Ryan Lem from 12:30 to 1:30. ; event|Elite Squad Workout|tomorrow|10:30 + event|Lesson with Ryan Lem|tomorrow|12:30
+cal ; tomorrow I've got elite squad 10:30 to 12:30 then Ryan Lem 12:30 to 1:30 ; event|Elite Squad|tomorrow|10:30 + event|Ryan Lem|tomorrow|12:30
+cal ; dinner with Sam Friday at 7, no wait 8 ; event|Dinner with Sam|fri|20:00
+cal ; dentist tomorrow at 9, actually make that Thursday at 10 ; event|Dentist|thu|10:00
 cal ; Dinner with Sam Friday at 7 ; event|Dinner with Sam|fri|19:00
 cal ; dinner w/ sam fri 7pm ; event|Dinner w/ Sam|fri|19:00
 cal ; Add dinner with Sam to my calendar Friday at 7 ; event|Dinner with Sam|fri|19:00
@@ -93,7 +98,8 @@ task ; add buy stamps to my inbox ; task|Buy Stamps
 task ; call the vet ; task|Call the Vet ; talk
 task ; email the landlord about the lease ; task|Email the Landlord About the Lease ; talk
 task ; pick up dry cleaning ; task|Pick Up Dry Cleaning ; talk
-task ; order new cleats for the team ; task|Order New Cleats for the Team ; talk
+# He may want it done for him or want to be reminded of it: both are one tap, and nothing is written until he says.
+task ; order new cleats for the team ; nowrite
 task ; renew car registration by 1/15 ; task|Renew Car Registration|1/15 ; talk
 task ; return the library books tomorrow ; task|Return the Library Books|tomorrow ; talk
 task ; fix the gate this saturday ; task|Fix the Gate|this sat ; talk
@@ -120,11 +126,20 @@ task ; never mind ; nowrite
 task ; hmm not sure ; nowrite
 task ; undo ; nowrite
 task ; finish ; nowrite
-task ; Finish the monthly report and email it to Josh ; nowrite ; talk
+# One thing with two halves that lean on each other: kept as he said it, and the one he already has is not ticked off.
+task ; Finish the monthly report and email it to Josh ; task|Finish the Monthly Report and Email It to Josh
 task ; call the plumber and buy milk ; nowrite ; talk
 task ; if it rains, cancel practice ; nowrite ; talk
 task ; maybe call mom later ; nowrite ; talk
-task ; don't add anything yet ; nowrite ; talk
+task ; don't add anything yet ; nowrite
+task ; don't save that ; nowrite
+task ; don't touch my calendar ; nowrite
+task ; don't call the plumber ; deltask|Call the plumber
+task ; don't let me forget the milk ; task|Don't Forget the Milk
+task ; tasks about the plumber ; answer
+task ; receipts from Target ; answer
+task ; everything about Marco ; answer
+task ; get notes from Kim ; task|Get Notes from Kim
 mail ; email Josh about Friday ; nowrite || task|Email Josh About Friday
 mail ; text Josh that I'm running late ; nowrite || task|Text Josh That I'm Running Late
 mail ; draft an email to Marco about the invoice ; nowrite
@@ -149,7 +164,7 @@ train ; bench 225 for 5 ; nowrite || set
 train ; squat 315x3 ; nowrite || set
 train ; I just did deadlift, 225 pounds for 8 reps ; nowrite || set
 train ; log bench press 185 for 8 ; nowrite || set
-train ; ran 3 miles ; nowrite || task|Ran 3 Miles
+train ; ran 3 miles ; health
 train ; leg day tomorrow at 6am ; event|Leg Day|tomorrow|06:00
 train ; workout friday 5pm ; event|Workout|fri|17:00
 train ; gym tomorrow 6am ; event|Gym|tomorrow|06:00
@@ -159,7 +174,7 @@ train ; how's my squat going ; nowrite
 train ; start my workout ; nowrite
 train ; log my workout ; nowrite
 train ; add 5 pounds to my bench ; nowrite
-train ; rest day tomorrow ; nowrite || task|Rest Day|tomorrow
+train ; rest day tomorrow ; event|Rest Day|tomorrow|00:00
 train ; remind me to stretch at 9pm ; remind|Stretch|21:00
 train ; remind me to take creatine every day at 8am ; remind|Take Creatine|08:00
 train ; 90 for 8 ; nowrite
@@ -177,9 +192,11 @@ note ; note, Kim prefers mornings ; note
 note ; note to self call the bank about the fee ; note
 note ; show my notes ; answer
 note ; notes about camp ; answer
+note ; my notes about camp ; answer
+note ; camp notes ; answer
 note ; find camp ideas ; nowrite
 note ; search plumber ; answer
-note ; delete the camp ideas note ; nowrite
+note ; delete the camp ideas note ; delnote|Camp ideas
 note ; jot down that Kim prefers mornings ; nowrite || note || task|Jot Down That Kim Prefers Mornings
 note ; idea: canoe day for camp ; nowrite || note || task|Idea: Canoe Day for Camp
 note ; remember that Marco is allergic to shellfish ; nowrite || note || fact || task|That Marco Is Allergic to Shellfish
@@ -202,3 +219,26 @@ note ; summarize my week ; nowrite
 note ; why is the sky blue ; nowrite
 mail ; tell Marco about the plan tomorrow ; nowrite || task|Tell Marco About the Plan|tomorrow
 cal ; tell me what's on tomorrow ; answer
+# An amount in a line does not make it a bill (26 December 2026: "Add Bill? Ask Josh About The"). It is something to do, something spent, a price told, or a bill he names.
+task ; bring $20 for the gift Friday ; task|Bring $20 for the Gift|fri
+task ; collect $50 from each parent by Friday ; task|Collect $50 from Each Parent|fri
+task ; venmo Josh $15 ; task|Venmo Josh $15
+task ; pay the ref $40 ; task|Pay the Ref $40
+task ; call the bank about the $35 fee ; task|Call the Bank About the $35 Fee
+note ; lunch $12 ; expense|Lunch
+note ; $60 at Target ; expense|Target
+note ; log $40 for gas ; expense|Gas
+note ; camp costs $450 a kid ; fact
+note ; pay Geico $214 ; bill
+note ; the electric bill is $95 due Friday ; bill
+# A reminder says when he wants to hear it, or when the thing is, and a question put as one is answered.
+cal ; remind me that the meeting is at 3 tomorrow ; event|Meeting|tomorrow|15:00
+task ; remind me to ask Josh about the $40 tomorrow at 9am ; remind|Ask Josh About the $40|09:00
+task ; remind me that I need to call Kim at 7pm ; remind|Call Kim|19:00
+cal ; remind me when practice is ; answer
+task ; remind me who Kim is ; nowrite
+# "It" and "that" with nothing before them are asked about, and never the name of anything.
+task ; put it on my list ; nowrite
+note ; save that ; nowrite
+task ; remind me about it ; nowrite
+note ; never mind, I'll do it myself ; nowrite

@@ -86,5 +86,8 @@ this pass adds is made ready once per address, then at most every half minute, s
   out of credit or at its limit, a refused key or model, a request turned down, a build with no AI behind it) carries Hand It to the Team
   under it, beside where Try Again stands for the kind a second try can fix (`chat/failureWords.ts` `teamCanFix`, `ChatFlow.failure.test.tsx`).
   His own spending limit and his own AI switch carry neither: their words say where he moves them.
-  Walked in the real app at 430 (`tools/speech/chatHandOff.mjs`, a stand-in model and Room): out of credit shows the button and no Try
+  **Changed the next day, when the chat was rebuilt** (`CHAT-REBUILD-2026-12-26.md`): his order was "no 'try again' dead ends". What only the
+  team can mend goes to them by itself, his words and all, and says so; what a second try can mend is held and goes again by itself. The
+  walk is `tools/speech/chatRebuild.mjs`. What stood here on the 26th:
+  Walked in the real app at 430 (a stand-in model and Room): out of credit shows the button and no Try
   Again, the tap posts the problem's words once and none of his, the button goes; a busy provider shows Try Again and nothing to hand over.

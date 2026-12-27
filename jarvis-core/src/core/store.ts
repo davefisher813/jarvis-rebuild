@@ -243,6 +243,20 @@ export class Store {
     this.listCache.clear();
   }
 
+  /**
+   * One type's lists, because a fresher copy of them has just landed behind the
+   * one held here: the app's own background refresh, or another device's change
+   * over realtime (27 December 2026). The page is told to list again at that
+   * moment, and without this it was answered from the very copy it was being
+   * told is old, for up to three seconds, and nothing told it a second time: a
+   * card answered on his computer stood open on his phone.
+   */
+  invalidateType(entityType: string): void {
+    for (const key of this.listCache.keys()) {
+      if (key.endsWith("|" + entityType) || key.endsWith("|*")) this.listCache.delete(key);
+    }
+  }
+
   // HMN-F-15 (2026-09-05): `id` lets a caller put a record back under the id
   // it had. The adapter has accepted one since the offline queue's replay
   // (S3-Q14); this exposes it for the one caller that needs it, Undo after a

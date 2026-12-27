@@ -1,24 +1,34 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { useOptionalTasks, useOptionalDecisions, useTasks, useSchedule, useNotes, usePeople, useProjects, useMoney, useGoals, useCategories, useDecisions, useChat, useUserId, useOptionalFiles, useOptionalStrands, useOptionalBrainMemory } from "../../data/NotesProvider";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useStore, useOptionalGym, useOptionalMetrics, useOptionalRoutine, useOptionalLedger, useOptionalTracker, useOptionalTasks, useOptionalDecisions, useTasks, useSchedule, useNotes, usePeople, useProjects, useMoney, useGoals, useCategories, useDecisions, useChat, useUserId, useOptionalStrands, useOptionalBrainMemory } from "../../data/NotesProvider";
 import { useOptionalGoogle } from "../../connections/google/GoogleSession";
-import { noteBlockText } from "../../search/search";
-import { todayISO } from "../../ai/useAIContext";
+import { useEverything } from "../../search/everything";
+import { morningTime } from "../../tasks/quickReminder";
+import { fromRecords } from "../askRecords";
+import type { ChatMessage } from "../ChatService";
+import type { Desk } from "../desk";
+import type { Elsewhere } from "../records/world";
+import { deskForAI, elsewhereForAI } from "./sharedDesk";
+import { UNDO_TEXT } from "./toolPrompt";
+import { todayISO, useAIContext } from "../../ai/useAIContext";
+import { WaitingService } from "../../substrate/waiting/WaitingService";
 import { flagOn } from "../../substrate/flags";
 import type { AIService, AIMessage, AISystem } from "../../ai/AIService";
-import { makeReadTools } from "./readTools";
-import { proposeDecision, proposeInboxTask, runToolTurn, type TurnResult } from "./turn";
+import { makeReadTools, type ReadDeps } from "./readTools";
+import { runToolTurn, type TurnResult } from "./turn";
 import { TOOL_NAMES } from "./registry";
-import type { ToolContext } from "./dispatcher";
+import { ToolFailure, type DispatchDeps, type TalkDeps, type ToolContext } from "./dispatcher";
 import { ProposalStore } from "./proposals";
 import { makeProposers } from "./propose";
 import { makeWriteDeps } from "./writeDeps";
 import { ToolLimits, watchLimits } from "./limits";
-import { approveAndRun, approveRequestAndRun, saveOwnAdd, saveOwnFix, type Approved, type RequestVerdict } from "./approval";
+import { approveAndRun, approveRequestAndRun, runOwnWords, type RequestVerdict } from "./approval";
+import { asItStands } from "./asItStands";
 import { agentCard, asked, landed, type AgentCard, type AgentOperation } from "./agentRequests";
-import type { ProposalContent } from "./proposals";
-import { playUndo, undoSpec, type JobUndo } from "./jobUndo";
+import type { ProposalContent, ProposalTool } from "./proposals";
+import type { Executed } from "./execute";
+import { eligible } from "./freedom";
+import { playUndo, readLineUndo, undoSpec, type JobUndo } from "./jobUndo";
 import { stepAgain } from "../../ai/again";
-import { alreadyMade, justMade, noteFixed, noteMade } from "./justMade";
 
 // THE CHAT'S TOOLS, WIRED TO THE APP'S OWN SERVICES (chat box order, 2026-10-24).
 //
@@ -26,15 +36,18 @@ import { alreadyMade, justMade, noteFixed, noteMade } from "./justMade";
 // tools plain functions over them (never the services, so a read cannot reach a write), and returns one `run` that carries a turn through
 // the dispatcher. `working` is the one honest line of what is being looked at while it does.
 //
+// THE MODEL READS WHAT THE APP READS (26 December 2026: "it should have the same specs that Muse does"). A turn is handed his line as the app has it
+// (`line`): the same desk of records, the same mail and conversations, the same reader of questions, less what he has closed to the AI or made
+// private (sharedDesk.ts). So an answer with the AI on and one with it off come from one place.
+//
 // `seen` is the dispatcher's memory of the records it has handed back in this conversation. It lives as long as the screen does and no
 // longer: a ref from last week is not a ref the model may use, it searches again.
 //
-// THE CARDS. A write the model asks for becomes a proposal in a ProposalStore (proposals.ts), and the screen draws one card for each. The
-// store outlives the screen for the five minutes a card is good for, so leaving Chat for another tab and coming back does not lose a card
-// the thread still says is waiting; it is keyed to the SIGNED-IN USER, so another account never sees it. (Not to the task service: the
-// provider rebuilds every service whenever the session's token refreshes, which happens on its own, and a card must not vanish then, nor a
-// turn already in flight file its card where nobody is looking.) The hook hands the screen three things to do with a card: approve (the only
-// road to a write, approval.ts), cancel, and settle (the receipt is written; the card goes).
+// THE CARDS are lines of the conversation (chat/ask.ts), so they are on every device he has and outlive the screen. What is kept here is the
+// approval of one: a ProposalStore (proposals.ts), keyed to the SIGNED-IN USER, that says yes to one exact content, once, inside its five
+// minutes. (Not keyed to a service: the provider rebuilds every service whenever the session's token refreshes, which happens on its own.)
+// The hook hands the conversation's engine (chat/asks.ts) its roads to a write and no others: `answer`, from a tap on a card; `ownWords`,
+// for his own words under his own setting; `granted`, his free grant for his own inbox; and `playBack`, an Undo he taps.
 
 /** Is the model's tool layer switched on in this build? (VITE_JARVIS_FLAGS, per deploy; unset means the chat is exactly what it was.) */
 export const chatToolsOn = (): boolean => flagOn("chat_tools_v1");
@@ -47,75 +60,93 @@ export function storeFor(userId: string): ProposalStore {
   return s;
 }
 
+/** What a turn is given besides the conversation. `place` is the engine's (chat/asks.ts): the one thing a change it asks for is handed to. */
+export interface TurnOpts {
+  place: NonNullable<DispatchDeps["place"]>;
+  /** His line, as the app is reading it: its id, the desk it is read against, what lies beyond that, and what of the conversation the AI may be sent. */
+  line: { id: string; desk: Desk; elsewhere: Elsewhere; send(said: ChatMessage[]): Promise<ChatMessage[]>;
+    /** The records the conversation in front of it names already (thread.ts, namedIn). */ named?: readonly string[];
+    /** Opens pictures and documents of his (pictures.ts). */ show?: ReadDeps["show"] };
+  /** To his agents, to him, and back again (dispatcher.ts, "the three that talk"). `undo` takes back what one line did and says how it went, and only
+   *  where he asked for something to be taken back (`undoes`): the model never undoes a thing on an idea of its own. */
+  talk?: Pick<TalkDeps, "handOff" | "choose"> & { undoes: boolean; undo(id: string): Promise<{ ok: boolean; text: string }> };
+  recordRead?: (tool: string) => Promise<void>; signal?: AbortSignal; asOf?: number;
+}
+
+/** The writes a card may make, over the app's own services, and the playing back of one. Handed to the approval path and to an Undo he taps (the
+ *  conversation's, and useUndo.ts for the pages that list what was done), and to nothing else. */
+export function useWrites(ai: AIService) {
+  const tasks = useTasks(), schedule = useSchedule(), notes = useNotes(), people = usePeople(), projects = useProjects(), money = useMoney(), goals = useGoals(), categories = useCategories(), decisions = useDecisions();
+  const strands = useOptionalStrands(), brainMemory = useOptionalBrainMemory(), ledger = useOptionalLedger(), tracker = useOptionalTracker(), gym = useOptionalGym(), metrics = useOptionalMetrics(), routine = useOptionalRoutine();
+  const userId = useUserId(), store0 = useStore(), gather = useAIContext();
+  const writes = useMemo(() => makeWriteDeps({ tasks, decisions, own: {
+    schedule, today: todayISO,
+    async paste() {
+      const none = () => [] as never[], whole = flagOn("memory_v1");
+      const [cats, who, plans] = await Promise.all([categories.list().catch(none), whole ? people.list().catch(none) : [], whole ? projects.list().catch(none) : []]);
+      return {
+        ai, gather, tasks, schedule, notes, categories: cats, today: todayISO(), peopleSvc: people, decisions,
+        ...(strands ? { strands } : {}), ...(ledger ? { ledger } : {}), ...(tracker ? { tracker } : {}),
+        ...(whole ? { people: who.map((p) => ({ id: p.id, name: p.data.name })), projects: plans.map((p) => ({ id: p.id, title: p.data.title })) } : {}),
+      };
+    },
+    gym: () => gym,
+    kept: { notes, projects, goals, people, areas: categories, accounts: money, ...(ledger ? { ledger } : {}), ...(tracker ? { tracker } : {}), ...(strands ? { strands } : {}), ...(brainMemory ? { memory: brainMemory } : {}), ...(metrics ? { metrics } : {}), ...(routine ? { routine } : {}) },
+    waiting: () => (store0 && userId ? new WaitingService(store0, userId) : null),
+  } }), [tasks, decisions, schedule, notes, categories, people, projects, goals, money, metrics, routine, strands, brainMemory, ledger, tracker, gym, store0, userId, ai, gather]);
+  const playBack = useCallback(async (kept: string): Promise<{ left: string[] }> => {
+    const u = readLineUndo(kept);
+    if (!u) throw new Error("no way back");
+    return playUndo(u, writes);
+  }, [writes]);
+  return { writes, playBack };
+}
+
 export function useChatTools(ai: AIService) {
   const tasks = useTasks();
   const schedule = useSchedule();
-  const notes = useNotes();
   const people = usePeople();
-  const projects = useProjects();
-  const money = useMoney();
-  const goals = useGoals();
-  const categories = useCategories();
-  const decisions = useDecisions();
   const chat = useChat();
-  const files = useOptionalFiles();
-  const strands = useOptionalStrands();
-  const brainMemory = useOptionalBrainMemory();
   const google = useOptionalGoogle();
   const userId = useUserId();
+  const tracker = useOptionalTracker();
+  const { writes, playBack } = useWrites(ai);
 
   const [working, setWorking] = useState<string | null>(null);
   const ctx = useRef<ToolContext>({ seen: new Set(), now: new Date() });
+  const everything = useEverything();
+  /** The line being answered. A turn is one at a time, and nothing here is asked for outside one. */
+  const line = useRef<TurnOpts["line"] | null>(null);
 
-  // The cards. A subscription redraws the screen when one changes; a timer marks the next one that runs out of time.
   const store = useMemo(() => storeFor(userId ?? "signed-out"), [userId]);
   useEffect(() => {
     const sync = () => store.invalidate();
     return watchLimits(sync);
   }, [store]);
-  const [version, bump] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => { store.sweep(); return store.subscribe(bump); }, [store]);
-  useEffect(() => {
-    const next = store.list().filter((p) => p.state === "open").map((p) => p.expiresAt).sort((a, b) => a - b)[0];
-    if (next === undefined) return;
-    const t = setTimeout(() => store.sweep(), Math.max(0, next - Date.now()) + 25);
-    return () => clearTimeout(t);
-  }, [store, version]);
+  const impls = useMemo(() => {
+    // Everything said, in every conversation: the line being answered is not something he said before.
+    const heard = async () => (await chat.list()).filter((m) => m.id !== line.current?.id && !m.data.receipt);
+    return makeReadTools({
+      everything: () => everything(true),
+      events: () => schedule.listDisplayEvents(),
+      tasks: () => tasks.listTasks(),
+      spent: async () => (tracker ? (await tracker.load()).txs : []),
+      async mail() {
+        const api = google?.apis("mail")[0]?.api;
+        return api ? { searchThreads: (q, max) => api.searchThreads(q, max) } : null;
+      },
+      letter: async (id) => (await line.current?.elsewhere.letter?.(id)) ?? null,
+      async said() { const all = await heard(), l = line.current; return { all, sent: l ? await l.send(all) : [] }; },
+      async answer(question) {
+        const l = line.current;
+        return l ? fromRecords(question, deskForAI(l.desk), elsewhereForAI(l.elsewhere, async () => l.send(await heard()))) : null;
+      },
+      show: async (files) => (await line.current?.show?.(files)) ?? [],
+      today: () => todayISO(),
+    });
+  }, [everything, tasks, schedule, chat, tracker, google]);
 
-  const impls = useMemo(() => makeReadTools({
-    // Every list Search reads, each answering with nothing on its own failure so a broken read cannot blank the rest.
-    async searchData() {
-      const none = () => [] as never[];
-      const [t, e, n, p, pr, ac, g, c, dec, fl, st] = await Promise.all([
-        tasks.listTasks().catch(none), schedule.listEvents().catch(none), notes.listNotes().catch(none), people.list().catch(none),
-        projects.list().catch(none), money.list().catch(none), goals.list().catch(none), categories.list().catch(none), decisions.list().catch(none),
-        files ? files.list("money").catch(none) : Promise.resolve([]),
-        strands ? strands.list().catch(none) : Promise.resolve([]),
-      ]);
-      return { tasks: t, events: e, notes: n, people: p, projects: pr, accounts: ac, goals: g, categories: c, decisions: dec, files: fl, strands: st };
-    },
-    async note(id) {
-      const d = await notes.note(id);
-      return d ? { title: d.title, text: noteBlockText(d), ...(d.category ? { category: d.category } : {}) } : null;
-    },
-    events: () => schedule.listDisplayEvents(),
-    tasks: () => tasks.listTasks(),
-    async mail() {
-      const api = google?.apis("mail")[0]?.api;
-      return api ? { searchThreads: (q, max) => api.searchThreads(q, max) } : null;
-    },
-    facts: async () => (brainMemory ? brainMemory.list() : []),
-    async activity(sinceMs) {
-      return (await chat.list())
-        .filter((m) => m.data.role === "jarvis" && m.data.provenance?.kind === "action" && Date.parse(m.data.ts) >= sinceMs)
-        .reverse()
-        .map((m) => ({ at: m.data.ts, text: m.data.text, ...(m.data.provenance?.refs ? { refs: m.data.provenance.refs } : {}) }));
-    },
-    today: () => todayISO(),
-    links: flagOn("memory_v1"),
-  }), [tasks, schedule, notes, people, projects, money, goals, categories, decisions, chat, files, strands, brainMemory, google]);
-
-  // What turns a write the model asked for into the content of a card. Two reads and nothing else (propose.ts).
+  // What turns a change the model asked for into its exact content. Reads and nothing else (propose.ts).
   const proposers = useMemo(() => makeProposers({
     task: (id) => tasks.task(id),
     async person(id) {
@@ -123,71 +154,59 @@ export function useChatTools(ai: AIService) {
       return p ? { name: p.data.name } : null;
     },
     today: () => todayISO(),
+    desk: () => { if (!line.current) throw new Error("no line"); return deskForAI(line.current.desk); },
+    morning: morningTime,
   }), [tasks, people]);
 
-  // The writes a tap may make. Handed to the approval path and to nothing else.
-  const writes = useMemo(() => makeWriteDeps({ tasks, decisions }), [tasks, decisions]);
-
-  // `own`: this turn is his own line, and a new task in it is saved at once. It is handed the saved task and answers the receipt's line.
-  const run = useCallback(async (history: AIMessage[], system: AISystem, recordRead?: (tool: string) => Promise<void>, signal?: AbortSignal, asOf?: number,
-    own?: (done: Extract<Approved, { ok: true }>, content: ProposalContent) => void): Promise<TurnResult> => {
+  const run = useCallback(async (history: AIMessage[], system: AISystem, { recordRead, place, line: his, talk, signal, asOf }: TurnOpts): Promise<TurnResult> => {
     ctx.current.now = new Date();
+    line.current = his;
+    if (his.named?.length) ctx.current.seen = new Set([...ctx.current.seen, ...his.named]);
     return runToolTurn(history, {
       // A REQUEST THAT DIED ON THE WAY IS ASKED AGAIN (26 December 2026: "Couldn't reach HAiGEN" while the server was answering every
       // request). One step is one request, and nothing has been done with its answer yet, so asking the same step again repeats nothing.
-      step: (messages) => stepAgain(() => ai.completeTurn(messages, system, { tools: TOOL_NAMES, kind: "chat", reads: [], ...(asOf === undefined ? {} : { asOf }), ...(signal ? { signal } : {}) }), signal),
-      dispatch: { impls, proposers, proposals: store, limitVersion: store.limits.version, ctx: ctx.current,
-        ...(own ? { own: async (p) => {
-          const who = userId ?? "signed-out";
-          const c = p.content;
-          // Asked for a second time in a row, in the same words: it is on his list already, and is not put there again.
-          if (c.kind === "create_task" && alreadyMade(who, c.text, c.due)) { store.cancel(p.id); return { saved: `Already on the list: ${c.text}` }; }
-          const done = c.kind === "create_task" ? await saveOwnAdd(store, p.id, writes) : await saveOwnFix(store, p.id, writes, (id) => justMade(who, id));
-          if (done.ok) {
-            const id = done.refs.find((r) => r.kind === "task")?.id;
-            if (id && c.kind === "create_task") noteMade(who, id, c.text, c.due);
-            if (id && c.kind === "update_task") noteFixed(who, id, c.change);
-            store.finish(p.id, true);
-            own(done, c);
-            return { saved: done.receipt, ...(id ? { ref: `task:${id}` } : {}) };
-          }
-          // The write itself failed: the card is spent and the failure is said. Anything else (adding tasks is switched off here, or
-          // a change to a task he did not just add) leaves the card up.
-          if (done.reason === "failed") { store.finish(p.id, false); throw new Error(done.message); }
-          return null;
-        } } : {}) },
-      recordRead,
+      step: (messages, last) => stepAgain(() => ai.completeTurn(messages, system, { tools: TOOL_NAMES, ...(last ? { last } : {}), kind: "chat", reads: [], ...(asOf === undefined ? {} : { asOf }), ...(signal ? { signal } : {}) }), signal),
+      dispatch: {
+        impls, proposers, ...(talk ? { talk: { handOff: talk.handOff, choose: talk.choose, async undo(ids: string[]) {
+          if (!talk.undoes) throw new ToolFailure("not_asked", UNDO_TEXT.not_asked);
+          const out: { id: string; ok: boolean; text: string }[] = [];
+          for (const id of ids) out.push({ id, ...await talk.undo(id) });
+          his.desk.fresh();
+          return out;
+        } } } : {}), proposals: store, limitVersion: store.limits.version, ctx: ctx.current,
+        // What it does next is worked out from the records as they are after this one.
+        place: async (tool, content) => { const p = await place(tool, content); if (p.state === "done") his.desk.fresh(); return p; },
+      },
+      ...(recordRead ? { recordRead } : {}),
       working: setWorking,
     });
-  }, [ai, impls, proposers, store, writes, userId]);
+  }, [ai, impls, proposers, store]);
 
   /** The person tapped a card, which drew `shownHash`. The one road to a write. */
   const approve = useCallback((id: string, shownHash: string) => approveAndRun(store, id, shownHash, writes), [store, writes]);
-  const delegated = useCallback((id: string, hash: string, version: number) =>
-    approveAndRun(store, id, hash, writes, version), [store, writes]);
-  /** His own words, said outside a model turn ("add X to my inbox"): the same save at once. */
-  const own = useCallback(async (id: string) => {
-    const p = store.get(id);
-    const done = await saveOwnAdd(store, id, writes);
-    const made = done.ok ? done.refs.find((r) => r.kind === "task")?.id : undefined;
-    if (made && p?.content.kind === "create_task") noteMade(userId ?? "signed-out", made, p.content.text, p.content.due);
+  /** A card kept in the conversation, answered: put up under its own id with the time it was drawn, approved with its hash, and made. */
+  const answer = useCallback(async (card: string, tool: ProposalTool, content: ProposalContent, drawnAt: number): Promise<Executed> => {
+    const p = await store.adopt(card, tool, content, drawnAt);
+    const done = await approve(p.id, p.hash);
+    store.finish(p.id, done.ok);
     return done;
-  }, [store, writes, userId]);
-  const cancel = useCallback((id: string) => store.cancel(id), [store]);
-  const dismiss = useCallback((id: string) => store.dismiss(id), [store]);
-  /** The receipt is written (or the failure said): the card has done its job. */
-  const settle = useCallback((id: string, ok: boolean) => store.finish(id, ok), [store]);
-  /** Where this turn's cards stand NOW (still waiting, already made), for the line the thread writes when the turn ends. */
-  const tally = useCallback((ids: readonly string[]) => store.tally(ids), [store]);
-
-  const inbox = (text: string, due?: string) => proposeInboxTask(text, {
-    impls, proposers, proposals: store, ctx: { seen: new Set(), now: new Date() },
-  }, due);
-
-  const decision = (words: string) => proposeDecision(words, {
-    impls, proposers, proposals: store, ctx: { seen: new Set(), now: new Date() },
-  });
-  return { store, delegated, own, decision, inbox, run, working, proposals: store.list(), approve, cancel, dismiss, settle, tally };
+  }, [store, approve]);
+  /** His own words under his own setting, with no card (approval.ts). */
+  const ownWords = useCallback((content: ProposalContent, allowed: () => boolean) => runOwnWords(content, writes, allowed), [writes]);
+  /** His live free grant for his own inbox (18 December 2026; limits.ts, freedom.ts): one plain add, move or completion, inside its count and its
+   *  thirty days. Null when it does not cover this, and then it is a card like any other. */
+  const granted = useCallback(async (content: ProposalContent): Promise<Executed | null> => {
+    const limits = store.limits, free = limits.version;
+    if (!userId || !limits.remaining || (content.kind !== "create_task" && content.kind !== "update_task")) return null;
+    if (!eligible(content, content.kind === "update_task" ? await tasks.task(content.taskId) : null)) return null;
+    const p = await store.open(content.kind, content, free);
+    const done = await approveAndRun(store, p.id, p.hash, writes, free);
+    if (!done.ok) store.cancel(p.id);
+    store.finish(p.id, done.ok);
+    return done.ok || done.reason === "failed" ? done : null;
+  }, [store, userId, tasks, writes]);
+  const again = useCallback((content: ProposalContent) => asItStands(content, writes, todayISO()), [writes]);
+  return { store, run, working, answer, ownWords, granted, playBack, again };
 }
 
 // AN OUTSIDE AGENT'S REQUEST, MADE ON THE AI HUB (the agent layer, Phase 3, migration 0076). The Hub draws the card and asks the server
@@ -225,7 +244,7 @@ export function useAgentRequests() {
       return landed(content, { taskBySource: list.some((t) => t.data.source?.type === "agent" && t.data.source.ref === requestId) });
     }
     if (content.kind === "capture_decision") return landed(content, { decisionTexts: (await decisions.list()).map((d) => d.data.decision) });
-    return landed(content, { task: await tasks.task(content.taskId) });
+    return landed(content, { task: content.kind === "update_task" ? await tasks.task(content.taskId) : null });
   }, [tasks, decisions]);
   return { ready: !!writes, card, run, check, undo };
 }

@@ -56,8 +56,10 @@ function selectionInside(el: HTMLElement | null): boolean {
 const KIND_WORDS: Record<string, string> = { category: "Area", fact: "Fact", account: "Account", file: "File", task: "Task", person: "Contact", event: "Event", note: "Note", decision: "Decision", email: "Email", project: "Project", goal: "Goal", reminder: "Reminder", bill: "Bill", waiting: "Waiting", schedule: "Schedule", thread: "Email", receipt: "Receipt", said: "Chat Line", job: "Job", workout: "Workout" };
 const kindWord = (k: string) => KIND_WORDS[k] ?? "Record";
 
-export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, holdCheck, onEdit, onAgain }: {
+export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, holdCheck, onEdit, onAgain, acts: ways }: {
   m: ChatMessage;
+  /** What can still be done with a finished change, on the line that says what was done: Undo, Try Again (chat/AskLine.tsx). */
+  acts?: readonly { label: string; onTap: () => void }[];
   // The provenance line's words, worked out by ChatFlow (it owns the wording).
   prov: string | null;
   refs: Found[];
@@ -73,13 +75,19 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
 }) {
   // An answer FROM records (or the AI citing them) shows its evidence; a receipt and a "Which one?" keep their chips.
   const kind = m.data.provenance?.kind;
-  // The Room is a place, not a record: one plain door to it, never quoted as evidence.
-  const room = given.find((r) => r.kind === "room"), refs = given.filter((r) => r !== room);
-  // A search answer is always drawn as its list, however short: each hit shows the line that matched and its day (10/10 item 17).
-  const grouped = kind === "records" && LISTED.test(m.data.text) && (refs.length > 3 || refs.some((r) => r.sub || r.when));
+  // The Room is a place, not a record, and so is any page he asks for by name (chat/doors.ts): one plain door to it, never quoted as evidence.
+  const room = given.find((r) => r.kind === "room" || r.kind === "door"), refs = given.filter((r) => r !== room);
+  // His pills at 8 AM and 8 PM are two reminders of one name: one door to it, never the same word twice.
+  const doors = refs.filter((r, i) => refs.findIndex((x) => x.kind === r.kind && x.label === r.label) === i);
+  // A search answer is drawn as its list, however short: each hit shows the line that matched and its day (10/10 item 17). So is a list of his own he asked for
+  // (27 December 2026): "2 Due Today" over one name in quotes and "1 More Source" is a count, and he asked what they are.
+  const search = / found\b/i.test(m.data.text);
+  const grouped = kind === "records" && LISTED.test(m.data.text) && (refs.length > (search ? 3 : 1) || refs.some((r) => r.sub || r.when));
   const evidence = m.data.role === "jarvis" && (kind === "records" || kind === "ai") && m.data.text !== "Which one?";
   // F5 A: an answer that shows a place is a card with the door on it, and an answer that lists its things carries the way to their page.
   const card = m.data.provenance?.card;
+  // One record behind a receipt, whose name its words already say: the way to it is one more quiet act, never a line of its own.
+  const sole = onOpen && kind === "action" && !grouped && doors.length === 1 ? doors[0] : undefined;
   const place = evidence && onOpen ? placeOf(refs) : null;
   const bubble = useRef<HTMLDivElement | null>(null);
   // What one of his agents wrote can run long, and several may answer: the opening, then the rest on a tap.
@@ -89,6 +97,8 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
   const canFile = m.data.text.trim() !== "";
   const mine = m.data.role === "user";
   const newest = onAgain !== undefined && !mine;
+  // A question he answered in words is the question and then his words, as he said them.
+  const answered = mine ? undefined : m.data.provenance?.ask?.answer?.words;
   const what = mine ? "Your Message" : "HAiGEN Message";
   // EVERYTHING HE CAN DO WITH IT is one menu (chat/MessageMenu.tsx, 26 December 2026): this row only opens it.
   const acts = useMessageMenu(m, { el: () => bubble.current, onEdit, onAgain, onFile });
@@ -119,7 +129,7 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
       {kind === "team" && <div className="chat-who">{m.data.provenance?.who}</div>}
       <MessageQuote m={m} onOpen={onOpen} />
       {m.data.files?.map((f, i) => <RowFile key={i} f={f} />)}
-      {!(m.data.files?.length && m.data.text === m.data.files.map((f) => f.name).join(", ")) && <div className="chat-text"><MessageText text={shownText} {...(mine ? {} : { marks: true })} /></div>}
+      {!(m.data.files?.length && m.data.text === m.data.files.map((f) => f.name).join(", ")) && <div className="chat-text" {...(mine ? { "data-user-text": "" } : {})}>{answered && shownText.endsWith(answered) ? <>{shownText.slice(0, -answered.length)}<span data-user-text="">{answered}</span></> : <MessageText text={shownText} {...(mine ? {} : { marks: true })} />}</div>}
       {long && <button type="button" className="answer-door chat-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show Less" : "Read All"}</button>}
       {/* C-50: an AI answer can be remembered; the star leads its
           provenance line and writes the answer's first line. */}
@@ -134,6 +144,11 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
             : prov}
         </div>
       )}
+      {(!!ways?.length || !!sole || (onOpen && room)) && <div className="chat-acts">
+        {ways?.map((a) => <button key={a.label} type="button" className="answer-door" onClick={a.onTap}>{a.label}</button>)}
+        {sole && <button type="button" className="answer-door" onClick={() => onOpen!(sole.kind, sole.id)}>{"Open " + kindWord(sole.kind)}</button>}
+        {onOpen && room && <button type="button" className="answer-door" onClick={() => onOpen(room.kind, room.id)}>{room.label}</button>}
+      </div>}
       {/* i · Hold card: the outcome could not be confirmed. Checks at 30 seconds and 5 minutes; never sent again. */}
       {m.data.provenance?.hold && <HoldCard what={m.data.provenance.hold.what} since={m.data.provenance.hold.since}
         clock={(ms) => new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
@@ -141,14 +156,13 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
         {...(onOpen && m.data.provenance.hold.taskId ? { onOpen: () => onOpen("task", m.data.provenance!.hold!.taskId!), record: "Open the Task" } : {})} />}
       {/* g · Sources, C, Quoted evidence: "Show one excerpt of up to 64 characters with a 3px rule and one source link." An answer
           drawn from records quotes the first record and links to it; any further records stay one tap away. */}
-      {onOpen && room && <button type="button" className="answer-door chat-more" onClick={() => onOpen(room.kind, room.id)}>{room.label}</button>}
       {onOpen && card && <div className="answer-card">
         <div className="answer-card-head"><span>{card.title}</span><button type="button" className="answer-door" onClick={() => onOpen(card.door.kind, card.door.id)}>{card.door.label}</button></div>
         {card.rows.map((r) => <button type="button" className="answer-row" key={r.kind + r.id} onClick={() => onOpen(r.kind, r.id)}>
           <span className="answer-time">{r.when}</span><EdgeMark category={r.area} />
           <span className="answer-words"><EdgeLabel category={r.area} />{r.label}{r.sub && <span className="answer-sub">{r.sub}</span>}</span></button>)}
       </div>}
-      {onOpen && grouped && <FoundGroups hits={refs} open={onOpen} />}
+      {onOpen && grouped && <FoundGroups hits={refs} open={onOpen} {...(search ? {} : { most: 8 })} />}
       {onOpen && grouped && place && <button type="button" className="hg-line answer-place" onClick={() => onOpen(place.kind, place.id)}><KindGlyph kind={kindOf(place.id)} /><span className="hg-line-words">{place.label}</span></button>}
       {onOpen && !card && !grouped && refs.length > 0 && evidence && (<>
         <QuotedEvidence quote={refs[0]!.label} source={"Open " + kindWord(refs[0]!.kind)} onOpen={() => onOpen(refs[0]!.kind, refs[0]!.id)} />
@@ -157,9 +171,9 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
         </details>}
         {place && <button type="button" className="hg-line answer-place" onClick={() => onOpen(place.kind, place.id)}><KindGlyph kind={kindOf(place.id)} /><span className="hg-line-words">{place.label}</span></button>}
       </>)}
-      {onOpen && !grouped && refs.length > 0 && !evidence && (
+      {onOpen && !grouped && refs.length > 0 && !evidence && !sole && (
         <div className="chip-row chat-refs">
-          {refs.map((r) => (
+          {doors.map((r) => (
             <button
               key={r.kind + ":" + r.id}
               type="button"
@@ -199,8 +213,8 @@ function RowFile({ f }: { f: NonNullable<ChatMessage["data"]["files"]>[number] }
 type Found = { id: string; kind: string; label: string; area?: string; sub?: string; when?: string };
 const plural = (w: string) => (w === "Waiting" || w === "Schedule" ? w : w + "s");
 /** Every match, grouped by what it is, the best group open with three links and its full list one tap away (search-overflow C), narrowed
- *  to one area where the matches live in more than one (M095, fine:31). */
-export function FoundGroups({ hits, open }: { hits: Found[]; open: (kind: string, id: string) => void }) {
+ *  to one area where the matches live in more than one (M095, fine:31). Three are his pick for a search; a list of his own he asked for shows a day's worth. */
+export function FoundGroups({ hits, open, most = 3 }: { hits: Found[]; open: (kind: string, id: string) => void; most?: number }) {
   const [active, setActive] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const [area, setArea] = useState<string | null>(null);
@@ -225,9 +239,9 @@ export function FoundGroups({ hits, open }: { hits: Found[]; open: (kind: string
       <button type="button" className="chip" key={k} aria-pressed={k === shown} onClick={() => { setActive(k); setAll(false); }}>
         {items.length === 1 ? kindWord(k) : plural(kindWord(k))} · {items.length}
       </button>)}</div>}
-    {rows.slice(0, all ? undefined : 3).map((r) => <button type="button" className="row" key={r.kind + r.id} onClick={() => open(r.kind, r.id)}><KindGlyph kind={kindOf(r.kind)} />
+    {rows.slice(0, all ? undefined : most).map((r) => <button type="button" className="row" key={r.kind + r.id} onClick={() => open(r.kind, r.id)}><KindGlyph kind={kindOf(r.kind)} />
       {/* The day, then the exact line that matched with the field it came from. A hit found by its own name says nothing more. */}
-      {r.sub || r.when ? <span className="hg-line-words"><span>{r.label}</span><span className="facts rep-facts">{r.when && <span className="fact date">{r.when}</span>}{r.sub && <span className="fact">{r.sub}</span>}</span></span> : r.label}</button>)}
-    {rows.length > 3 && <button type="button" className="see-all" onClick={() => setAll(!all)}>{all ? "Show Less" : `Show All ${rows.length}`}</button>}
+      {r.sub || r.when ? <span className="hg-line-words"><span>{r.label}</span><span className="facts rep-facts">{r.when && <span className={/ Late$/.test(r.when) ? "fact red" : "fact date"}>{r.when}</span>}{r.sub && <span className="fact">{r.sub}</span>}</span></span> : r.label}</button>)}
+    {rows.length > most && <button type="button" className="see-all" onClick={() => setAll(!all)}>{all ? "Show Less" : `Show All ${rows.length}`}</button>}
   </div>;
 }

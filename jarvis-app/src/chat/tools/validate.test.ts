@@ -36,11 +36,11 @@ describe("validateInput", () => {
     expect(validateInput(search, { query: "x", limit: 0 })).toBe("input.limit is too small");
     expect(validateInput(search, { query: "x", limit: 11 })).toBe("input.limit is too large");
     expect(validateInput(search, { query: "x", limit: 2.5 })).toBe("input.limit must be a whole number");
-    expect(validateInput(search, { query: "x", kinds: new Array(10).fill("task") })).toBe("input.kinds has too many items");
+    expect(validateInput(search, { query: "x", kinds: new Array(14).fill("task") })).toBe("input.kinds has too many items");
   });
 
   it("checks enums and patterns", () => {
-    expect(validateInput(search, { query: "x", kinds: ["task", "bill"] })).toBe("input.kinds[1] is not one of the allowed values");
+    expect(validateInput(search, { query: "x", kinds: ["task", "password"] })).toBe("input.kinds[1] is not one of the allowed values");
     expect(validateInput(schedule, { from: "next week", to: "2026-10-30" })).toBe("input.from is not the shape this tool takes");
   });
 

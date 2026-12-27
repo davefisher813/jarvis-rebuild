@@ -11,6 +11,8 @@ import { isRemind } from "./eventRemind";
 
 // 0=Sun..6=Sat, de-duped and ordered. Anything else is dropped rather than
 // clamped: a weekday nobody chose is worse than no weekday at all.
+/** Every so many of the repeat's own unit. One is every one, which is what absent means. */
+const step = (n: number | undefined): number | undefined => (n && Number.isFinite(n) && Math.round(n) > 1 ? Math.min(120, Math.round(n)) : undefined);
 function cleanDays(days: number[] | undefined): number[] {
   return [...new Set((days ?? []).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b);
 }
@@ -36,7 +38,9 @@ export class ScheduleService {
 
   async createEvent(
     title: string,
-    opts: { date: string; start: string; category?: string; end?: string; location?: string; recurrence?: EventRecurrence; until?: string; gcalId?: string; gcalHash?: string; bookingId?: string; clientId?: string; sourceTaskId?: string; sitting?: number; taskIds?: string[]; source?: import("../shared/provenance").Source; gym?: boolean; travelMin?: number; bufferMin?: number; url?: string; notes?: string; attendees?: { email: string; name?: string }[]; days?: number[]; interval?: 1 | 2; projectId?: string; personId?: string; remindMin?: number; zone?: string },
+    opts: { date: string; start: string; category?: string; end?: string; location?: string; recurrence?: EventRecurrence; until?: string; gcalId?: string; gcalHash?: string; bookingId?: string; clientId?: string; sourceTaskId?: string; sitting?: number; taskIds?: string[]; source?: import("../shared/provenance").Source; gym?: boolean; travelMin?: number; bufferMin?: number; url?: string; notes?: string; attendees?: { email: string; name?: string }[]; days?: number[]; interval?: number; nth?: number[]; projectId?: string; personId?: string; remindMin?: number; zone?: string },
+    // The id a waiting card already chose for it (chat/ask.ts), so a second yes or a retry is the same event and never a twin.
+    id_?: string,
   ): Promise<string | null> {
     if (!title || !title.trim() || !opts.date || !opts.start) return null;
     const data: EventData = {
@@ -79,7 +83,8 @@ export class ScheduleService {
     // UP-CORE-11 (2026-09-05): weekday sets and the every-other-week cadence
     // only mean something on a weekly series, so they are stored only there.
     if (data.recurrence === "weekly" && opts.days?.length) data.days = cleanDays(opts.days);
-    if (data.recurrence === "weekly" && opts.interval === 2) data.interval = 2;
+    if (data.recurrence && data.recurrence !== "none" && step(opts.interval)) data.interval = step(opts.interval);
+    if (data.recurrence === "monthly" && opts.nth?.length) data.nth = opts.nth;
     if (opts.url?.trim()) data.url = opts.url.trim();
     if (opts.notes?.trim()) data.notes = opts.notes.trim();
     // UP-CORE-10 / UP-MIND-24 (2026-09-05): who else is on it, from the
@@ -93,7 +98,7 @@ export class ScheduleService {
     if (opts.personId) data.personId = opts.personId;
     if (isRemind(opts.remindMin)) data.remindMin = opts.remindMin;
     if (opts.zone) data.zone = opts.zone;
-    const id = await this.store.create(this.ownerId, ENTITY_EVENT, data as unknown as ItemData);
+    const id = await this.store.create(this.ownerId, ENTITY_EVENT, data as unknown as ItemData, id_);
     this.onEvent({ type: "entity.created", entityType: ENTITY_EVENT, entityId: id });
     return id;
   }
@@ -121,6 +126,11 @@ export class ScheduleService {
     await this.store.update(this.ownerId, id, patch as unknown as ItemData);
     this.onEvent({ type: "entity.updated", entityType: ENTITY_EVENT, entityId: id });
     return true;
+  }
+
+  /** Undo: fields put back as they were just before a change. null takes a field off again. */
+  putBack(id: string, fields: { [K in keyof EventData]?: EventData[K] | null }): Promise<boolean> {
+    return this.patch(id, fields as Partial<EventData>);
   }
 
   // 2026-09-29: a rescheduled appointment, reviewed and applied to the event
@@ -153,24 +163,30 @@ export class ScheduleService {
     // not weekly, for the same reason: "Mon and Wed" on a monthly series is a
     // fact about a cadence that no longer exists.
     return this.patch(id, recurrence === "none"
-      ? { recurrence: undefined, until: undefined, days: undefined, interval: undefined }
+      ? { recurrence: undefined, until: undefined, days: undefined, interval: undefined, nth: undefined }
       : recurrence === "weekly"
-        ? { recurrence }
-        : { recurrence, days: undefined, interval: undefined });
+        ? { recurrence, nth: undefined }
+        : { recurrence, days: undefined, interval: undefined, nth: undefined });
   }
 
   // UP-CORE-11: which weekdays a weekly series lands on, and whether it runs
   // every week or every other. An empty list clears back to the anchor's own
   // weekday, which is what weekly meant before this existed.
-  async editWeekdays(id: string, days: number[], interval: 1 | 2 = 1): Promise<boolean> {
+  async editWeekdays(id: string, days: number[], interval = 1): Promise<boolean> {
     const e = await this.get(id);
     if (!e) return false;
     if (e.recurrence !== "weekly") return false;
     const clean = cleanDays(days);
     return this.patch(id, {
       days: clean.length ? clean : undefined,
-      interval: interval === 2 ? 2 : undefined,
+      interval: step(interval),
     });
+  }
+  /** How many of its own unit a daily or a monthly series skips, and which weekday of the month. Called after editRecurrence, which clears both. */
+  async editEvery(id: string, o: { interval?: number; nth?: number[] }): Promise<boolean> {
+    const e = await this.get(id);
+    if (!e || (e.recurrence !== "daily" && e.recurrence !== "monthly")) return false;
+    return this.patch(id, { interval: step(o.interval), nth: e.recurrence === "monthly" && o.nth?.length ? o.nth : undefined });
   }
   // N3: set or clear the series end. Empty clears it back to forever, and an
   // end before the start is refused rather than stored as a lie.

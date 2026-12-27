@@ -4,7 +4,7 @@ import { fingerprintOf } from "./fingerprint";
 import { appended, diffFields, entry, isoNow, type Clock } from "./history";
 import { isPaid } from "./status";
 import { checkCore, optionalDate, type Checked } from "./validate";
-import type { BillData, BillRecurrence, BillSource, HistoryEntry, PaidEvidence } from "./types";
+import { isBillRecurrence, type BillData, type BillRecurrence, type BillSource, type HistoryEntry, type PaidEvidence } from "./types";
 
 // BILL OPERATIONS, PURE (spec section 3). Each one takes a bill and answers
 // with the next bill or the reason it refuses. Nothing here touches a store,
@@ -23,7 +23,6 @@ export interface BillInput {
   recurrence?: BillRecurrence | null;
 }
 
-const RECURRENCES: readonly BillRecurrence[] = ["weekly", "monthly", "yearly"];
 const BILL_FIELDS = ["vendor", "amountCents", "currency", "dueDate", "notes", "autopay", "payUrl", "recurrence"] as const;
 /** Changing any of these on a paid bill asks for the paid state again. */
 const MONEY_FACTS = ["vendor", "amountCents", "currency", "dueDate"] as const;
@@ -50,7 +49,7 @@ export function buildBill(
   const payUrl = input.payUrl?.trim();
   // Recurrence is the person's call. A pipeline cannot schedule a bill by
   // inferring it (spec: "never inferred into a schedule").
-  const recurrence = by === "user" && input.recurrence && RECURRENCES.includes(input.recurrence) ? input.recurrence : undefined;
+  const recurrence = by === "user" && isBillRecurrence(input.recurrence) ? input.recurrence : undefined;
   const data = sealed({
     ...core.value,
     ...(due.value ? { dueDate: due.value } : {}),
@@ -112,7 +111,7 @@ export function correctBill(
   if (c.payUrl !== undefined) { const u = c.payUrl?.trim(); if (u) draft.payUrl = u; else delete draft.payUrl; }
   if (c.autopay !== undefined) { if (c.autopay) draft.autopay = true; else delete draft.autopay; }
   if (c.recurrence !== undefined) {
-    if (by === "user" && c.recurrence && RECURRENCES.includes(c.recurrence)) draft.recurrence = c.recurrence;
+    if (by === "user" && isBillRecurrence(c.recurrence)) draft.recurrence = c.recurrence;
     else delete draft.recurrence;
   }
 

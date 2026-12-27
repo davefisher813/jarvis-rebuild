@@ -30,6 +30,7 @@ import { answerSearchAll } from "../shared/searchAll";
 import { askThread, useAboutAsks } from "../chat/aboutRecord";
 import { COACH_THREAD } from "../chat/coachThread";
 import { effectiveKind } from "../categories/kinds";
+import { doorBy } from "../chat/doors";
 import Sidebar, { type SideDoors } from "./Sidebar";
 import FrontSwitch from "./FrontSwitch";
 import { useAgentsUnread } from "../hub/useAgentsUnread";
@@ -837,7 +838,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
 
   // THE DAY'S FLOW, NEVER TWICE AT ONCE. As Needs You and as Full Day it is a page; on the opening screen only its once-a-day jobs run (the sweep,
   // autopay, the draft), because the chat stands alone there (Dave, 23 December 2026, 12:41 AM: "Nothing stacked on top of it").
-  const dayFlow = (home: HomeDoors | undefined, jobsOnly = false) => <TodayFlow home={home} jobsOnly={jobsOnly} remindersOpen={remindersIntent.value} remindersNonce={remindersIntent.nonce} onRemindersOpened={remindersIntent.clear} onOpenAgents={() => jump(() => { brainIntent.fire("aihub"); setActive("brain"); })} onReviewChat={() => jump(() => { setThread(null); setActive("chat"); })} key={dayKey} focusOpen={focusIntent.value === true} focusNonce={focusIntent.nonce} onFocusOpened={focusIntent.clear} onStartNow={(id) => jump(() => { startIntent.fire(id); goLife("tasks"); })} reminderOpenId={reminderIntent.value} reminderNonce={reminderIntent.nonce} onReminderOpened={reminderIntent.clear} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onGoSchedule={() => jump(() => setActive("schedule"))} onGoTasks={() => askTalkBar("What's due today?")} onGoTasksAll={() => askTalkBar("What's open?")} onGoTasksOverdue={() => askTalkBar("What's late?")} onProfile={() => { setMoreRoute("account"); setActive("more"); }} onEditRoutine={goToRoutine} onGoEmail={(threadId?: string, draftId?: string) => jump(() => { if (threadId) mailIntent.fire(threadId); else mailIntent.clear(); if (draftId) draftIntent.fire(draftId); else draftIntent.clear(); setActive("messages"); })} onGoEmailFocus={(focus) => jump(() => { emailFocusIntent.fire(focus); setActive("messages"); })} onGoConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenNote={navigateToNote} onOpenProject={(id) => void navigateToEntity("project", id)} onRestoreSpot={(kind, id) => { if (kind === "note") navigateToNote(id); else if (kind === "gym") { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); } else void navigateToEntity(kind, id); }}
+  const dayFlow = (home: HomeDoors | undefined, jobsOnly = false) => <TodayFlow home={home} jobsOnly={jobsOnly} remindersOpen={remindersIntent.value} remindersNonce={remindersIntent.nonce} onRemindersOpened={remindersIntent.clear} onOpenAgents={() => jump(() => { brainIntent.fire("aihub"); setActive("brain"); })} key={dayKey} focusOpen={focusIntent.value === true} focusNonce={focusIntent.nonce} onFocusOpened={focusIntent.clear} onStartNow={(id) => jump(() => { startIntent.fire(id); goLife("tasks"); })} reminderOpenId={reminderIntent.value} reminderNonce={reminderIntent.nonce} onReminderOpened={reminderIntent.clear} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onGoSchedule={() => jump(() => setActive("schedule"))} onGoTasks={() => askTalkBar("What's due today?")} onGoTasksAll={() => askTalkBar("What's open?")} onGoTasksOverdue={() => askTalkBar("What's late?")} onProfile={() => { setMoreRoute("account"); setActive("more"); }} onEditRoutine={goToRoutine} onGoEmail={(threadId?: string, draftId?: string) => jump(() => { if (threadId) mailIntent.fire(threadId); else mailIntent.clear(); if (draftId) draftIntent.fire(draftId); else draftIntent.clear(); setActive("messages"); })} onGoEmailFocus={(focus) => jump(() => { emailFocusIntent.fire(focus); setActive("messages"); })} onGoConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenNote={navigateToNote} onOpenProject={(id) => void navigateToEntity("project", id)} onRestoreSpot={(kind, id) => { if (kind === "note") navigateToNote(id); else if (kind === "gym") { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); } else void navigateToEntity(kind, id); }}
           /* UP-MIND-24 (2026-09-05): the meeting line's two taps. Both go to
              screens that already answer the question: the person's own card
              for what is open, and Chat for what you told them. */
@@ -873,6 +874,12 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     setting: (r) => open(() => { setMoreRoute(r); setActive("more"); }, r === "settings" ? undefined : "Settings"),
     note: navigateToNote,
     record: (kind, id) => { if (kind === "category") open(() => { brainIntent.fire(id); setActive("brain"); }, "Brain"); else void navigateToEntity(kind, id); },
+  };
+
+  /** A page he asked the conversation for by name (chat/doors.ts), opened the way its line in the sidebar opens it. */
+  const openDoor = (key: string) => {
+    const door = doorBy(key), go = (health?: string) => door?.open(sideDoors, health);
+    void categories.list().then((l) => go(l.find((c) => effectiveKind(c.data) === "health")?.id), () => go());
   };
 
   // The shell's own doors a settings page asks for, wherever that page is opened from (more/doors.tsx): Settings itself, or the page of its
@@ -967,7 +974,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
           askText={chatQuestionIntent.value}
           askTextNonce={chatQuestionIntent.nonce}
           onAskTextConsumed={chatQuestionIntent.clear}
-          onOpen={(kind, id) => { if (kind === "room") setWithAgents(true); else if (kind === "needs") sideDoors.needs(); else void navigateToEntity(kind, id); }}
+          onOpen={(kind, id) => { if (kind === "room") setWithAgents(true); else if (kind === "door") openDoor(id); else if (kind === "needs") sideDoors.needs(); else void navigateToEntity(kind, id); }}
           // UP-MIND-22: the draft is already written and stored; this opens
           // the composer on it. Nothing sends without the user's tap there.
           onCompose={() => jump(() => { composeIntent.fire("chat"); setActive("messages"); })}

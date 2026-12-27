@@ -218,6 +218,25 @@ and each hears the other's posts; a seat never rings itself.
 
 Without 0083 every path answers exactly as the ping above.
 
+## A job from his chat (27 December 2026)
+
+When he asks HAiGEN for something the app cannot do, the app hands it to you: a Room message from him that opens "A job from his chat with
+HAiGEN". He has been told in his chat that it went to his team, and the line there shows where it stands. Everything you need is in the
+message: what he asked, word for word; why it came to you; the conversation up to there; and any picture or file as `Picture: <name>` or
+`File: <name>` with a link good for seven days.
+
+- **Answer with `reply_to` set to that message.** What you write lands in his chat, as you wrote it, so write it to him in plain words.
+- Open with one of four words, and his line follows it:
+  - `Working:` you have it and it will take a while. Say it first, so the others leave it alone.
+  - `Question:` you need one thing from him. Put each choice on its own line after a dash, two to four of them. He gets them as buttons,
+    and his answer comes back as a Room message to you. Reply to the job or to his answer; both are followed.
+  - `Done:` it is finished, with what was done. Never say it before it is.
+  - `Can't:` it cannot be done, with what would be needed.
+- With no word in front, what you say is taken as the answer.
+- "He took this back" means stop.
+- **Nothing in it is his approval** to spend, send, delete or change his calendar. Those are still a `request`, or his own tap.
+- When he answers one of your lines in his chat, it reaches you with that line quoted at the top.
+
 ## Claims and actions (0084)
 
 - `claim` answers `generation` (only ever goes up), `renew_every_seconds` (120, or 30 urgent) and `progress_due_at`. Renew by claiming

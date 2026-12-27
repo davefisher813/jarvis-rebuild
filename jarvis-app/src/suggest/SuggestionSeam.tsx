@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useBrainDocs, useOptionalStrands, useProfile, useUserId } from "../data/NotesProvider";
+import { useBrainDocs, useOptionalStrands, useProfile, useSettings, useUserId } from "../data/NotesProvider";
 import { todayISO } from "../tasks/grouping";
 import { readDurationCorrections } from "../today/planningPatterns";
 import { appendHabit, dismissPattern } from "../today/patterns";
@@ -7,7 +7,7 @@ import { attemptWrite } from "../shared/guard";
 import { showToast } from "../shared/toast";
 import { LineGlyph } from "../shared/lineIcons";
 import OptionsSheet from "../shared/OptionsSheet";
-import { KIND_NAME, confirmed, countWords, dismissed, pickOne, readMemory, seenNow, stopped, writeMemory, type Seen } from "./behaviour";
+import { KIND_NAME, confirmed, countWords, dismissed, pickOne, pullMemory, readMemory, seenNow, stopped, writeMemory, type Seen } from "./behaviour";
 
 // THE ONE SUGGESTION, AT A SEAM (Dave's ruling, adopted 26 December 2026: "at most one card at a natural seam, only with a real observation and its
 // count; answers are Confirm, Dismiss, or Stop suggesting this kind"). The seam is the foot of Needs You: he has read what needs him and what was
@@ -19,22 +19,22 @@ export default function SuggestionSeam({ wrap }: {
   /** The page draws the section around the line, in its own section language, and only when there is a line to draw. */
   wrap: (line: ReactNode) => ReactNode;
 }) {
-  const owner = useUserId() ?? "local", profile = useProfile(), strands = useOptionalStrands(), docs = useBrainDocs();
+  const owner = useUserId() ?? "local", profile = useProfile(), strands = useOptionalStrands(), docs = useBrainDocs(), settings = useSettings();
   const [seen, setSeen] = useState<Seen | null>(null);
   const [open, setOpen] = useState(false);
   const today = todayISO();
   useEffect(() => {
     let on = true;
-    void profile.get().then((p) => {
+    void Promise.all([profile.get(), pullMemory(owner, settings).catch(() => {})]).then(([p]) => {
       // Keep Learning off (Settings, You, what HAiGEN noticed) stops new suggestions as it stops everything else it learns.
       if (!on || p?.learning === false) return;
       setSeen(pickOne(seenNow({ checkin: p?.checkin, corrections: readDurationCorrections(), now: Date.now(), today }), readMemory(owner), today));
     }, () => {});
     return () => { on = false; };
-  }, [profile, owner, today]);
+  }, [profile, owner, today, settings]);
   if (!seen) return null;
 
-  const done = (next: ReturnType<typeof readMemory>) => { writeMemory(owner, next); setOpen(false); setSeen(null); };
+  const done = (next: ReturnType<typeof readMemory>) => { writeMemory(owner, next, settings); setOpen(false); setSeen(null); };
   // CONFIRM: it becomes his own preference, in the same store and the same words, scoped as it was observed (one area's tasks, one weekday).
   // He finds it, fixes it or forgets it behind Settings, You, "Here's What I've Noticed About How You Work".
   const confirm = async () => {

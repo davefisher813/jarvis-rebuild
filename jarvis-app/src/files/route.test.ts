@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { routeFile, parseRouteAnswer, isPdf, DESTINATION_LABEL } from "./route";
+import { routeFile, saidWhere, parseRouteAnswer, isPdf, DESTINATION_LABEL } from "./route";
 
 // UP-PLAT-08 (2026-09-06), A23. Chat deferred file routing from the day it
 // shipped (chat/types.ts's own note), so a photo of a receipt had to be
@@ -77,5 +77,32 @@ describe("the small facts", () => {
   it("names each destination the way the app names it", () => {
     // Title Case: these name places in the app.
     expect(Object.values(DESTINATION_LABEL)).toEqual(["Money", "Schedule", "Gym", "Notes"]);
+  });
+});
+
+// WITH THE AI ON, HIS WORDS ARE READ WITH WHAT HE SENT (26 December 2026: "pictures and files included in what it reads before answering"). A line is taken here only
+// when it says where the file itself goes; everything else is the AI's to read with the file in front of it.
+describe("where his own line says the file goes", () => {
+  const to = (t: string) => { const w = saidWhere(t); return w && [w.to, w.note ?? "", w.more ?? ""].join("|"); };
+  it("a note, one he names, and what else he asked for", () => {
+    for (const [line, want] of [
+      ["save this", "note||"], ["keep this for later", "note||"], ["Save this in a note", "note||"], ["put this in my camp note", "note|camp|"], ["save this to my camp ideas note", "note|camp ideas|"],
+      ["add this to a note called Uniforms", "note|Uniforms|"], ["save this to my camp note and remind me Friday to call them", "note|camp|remind me Friday to call them"], ["file this in my notes", "note||"], ["attach this picture to the field note", "note|field|"],
+    ] as const) expect(to(line), line).toBe(want);
+  });
+  it("his receipts", () => {
+    for (const line of ["receipt", "here's the receipt from lunch", "this is the invoice for the uniforms", "electric bill", "the refund slip"]) expect(to(line)?.split("|")[0], line).toBe("money");
+    // A man named Bill is not a bill.
+    expect(to("Bill sent me this")).toBeNull();
+  });
+  it("a schedule or a workout, when that is all he says", () => {
+    for (const line of ["season schedule", "here's the spring schedule", "the team calendar", "our itinerary"]) expect(to(line), line).toBe("schedule||");
+    for (const line of ["this week's workout", "my new program"]) expect(to(line), line).toBe("gym||");
+  });
+  it("what to do with what it SAYS is not a place for the file: that is read", () => {
+    for (const line of [
+      "put these on my calendar", "add all of these games to my calendar", "what time is the second game on this schedule?", "does this schedule conflict with practice?", "which of these workouts is hardest", "what does this say?", "is this more than last month?",
+      "remind me about the first game on this schedule", "text Marco the times on this", "", "Look at this", "the season schedule but skip the away games please",
+    ]) expect(to(line), line).toBeNull();
   });
 });

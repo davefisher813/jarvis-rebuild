@@ -40,7 +40,9 @@ function encodeAt(img: HTMLImageElement, maxDim: number, quality: number): strin
 // now, so every dimension is tried at 0.85 first and the drop to 0.7 only
 // happens once even 480px will not fit at 0.85. Same passes, same worst case,
 // the order the policy actually asks for.
-export async function encodeImageForVision(file: File): Promise<EncodedImage> {
+//
+// `budget`: several pictures in one request share its room (chat/pictures.ts).
+export async function encodeImageForVision(file: File, budget: number = IMAGE_BYTE_BUDGET): Promise<EncodedImage> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -55,7 +57,7 @@ export async function encodeImageForVision(file: File): Promise<EncodedImage> {
         const dataUrl = encodeAt(img, maxDim, q);
         const data = dataUrl.split(",")[1] ?? "";
         smallest = data;
-        if (data.length <= IMAGE_BYTE_BUDGET) return { data, mediaType: "image/jpeg" };
+        if (data.length <= budget) return { data, mediaType: "image/jpeg" };
       }
     }
     return { data: smallest, mediaType: "image/jpeg" };

@@ -44,7 +44,7 @@ const UPLOAD_MS = 90_000;
 const STALE_MS = 60 * 60_000;
 export const ROOM_MAX = 4000;
 /** A signed link lives a week: long enough for an assistant that checks in once a week. */
-const LINK_S = 7 * 24 * 3600;
+export const LINK_S = 7 * 24 * 3600;
 
 const KEY = "haigen.outbox.v1:";
 let who: string | null = null;
@@ -159,6 +159,9 @@ export async function postWhole(client: RpcClient, body: string, to: string | nu
   return last;
 }
 
+/** A file of his as a message says it: what it is, and a link that opens it. */
+export const fileLine = (f: { name: string; mime: string }, url: string): string => `${/^image\//.test(f.mime) ? "Picture" : "File"}: ${f.name}\n${url}`;
+
 type Try = { ok: true; id: string } | { ok: false; why: string; again: boolean };
 async function put(o: Outgoing, body: string, key: string): Promise<Try> {
   // Only a Room without 0090, which cannot tell a second try from a second message, has to be read first.
@@ -198,7 +201,7 @@ async function deliver(id: string): Promise<Try> {
     }
     const url = await inTime(store.link(path, LINK_S), TRY_MS);
     if (!url) return { ok: false, why: "UNAVAILABLE", again: true };
-    keep({ line: `${/^image\//.test(mime) ? "Picture" : "File"}: ${f.name}\n${url}` });
+    keep({ line: fileLine({ name: f.name, mime }, url) });
   }
   if (left()) return { ok: false, why: "UNAVAILABLE", again: true };
   o = list.find((x) => x.id === id)!;

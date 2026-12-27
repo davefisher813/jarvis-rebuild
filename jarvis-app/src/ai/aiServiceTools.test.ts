@@ -72,6 +72,36 @@ describe("completeTurn", () => {
     await s.completeTurn(turn, undefined, { tools: ["search_items"] });
     expect(bodies[0]!.messages).toEqual(turn);
   });
+
+  // 26 December 2026: the chat is asked of the strongest model there is (chatModel.ts).
+  it("is always asked of the chat's model, and says when it is the last step", async () => {
+    const { s } = svc([reply({ text: "ok" }), reply({ text: "ok" })]);
+    await s.completeTurn(MSG, undefined, { tools: ["search_items"] });
+    await s.completeTurn(MSG, undefined, { tools: ["search_items"], last: true });
+    expect(bodies[0]).toMatchObject({ tier: "chat" });
+    expect(bodies[0]).not.toHaveProperty("last");
+    expect(bodies[1]).toMatchObject({ tier: "chat", last: true });
+  });
+
+  it("hands back its turn whole, with what it left itself, and only when every piece of it is what was sent", async () => {
+    const call = { id: "toolu_01AAAAAA", name: "search_items", input: { query: "plumber" } }, use = { type: "tool_use", ...call }, thought = { type: "thinking", thinking: "", signature: "sealed" };
+    const { s } = svc([
+      reply({ text: "", toolCalls: [call], stop: "tool_use", raw: [thought, use] }), reply({ text: "", toolCalls: [call], stop: "tool_use", raw: [{ ...thought, more: 1 }, use] }),
+      reply({ text: "", toolCalls: [call], stop: "tool_use", raw: [thought] }), reply({ text: "hi", toolCalls: [], raw: [thought] }),
+    ]);
+    const ask = () => s.completeTurn(MSG, undefined, { tools: ["search_items"] });
+    expect((await ask()).raw).toEqual([thought, use]);
+    for (let i = 0; i < 3; i++) expect(await ask()).not.toHaveProperty("raw");
+  });
+
+  // A model that thinks may take longer than the edge waits for a first byte, so the reply is opened early and what goes wrong after that is in it.
+  it("a failure that came inside an answer already begun is the same failure", async () => {
+    const { s } = svc([new Response(`   ${JSON.stringify({ error: "The AI account is out of credit", code: "AI_PROVIDER_CREDIT", retryable: false, status: 402 })}`, { status: 200 }), new Response(`  ${JSON.stringify({ text: "Friday." })}`, { status: 200 })]);
+    const e = await s.completeTurn(MSG, undefined, { tools: ["search_items"] }).catch((x) => x);
+    expect(isProviderError(e)).toBe(true);
+    expect((e as AIProviderError).code).toBe("AI_PROVIDER_CREDIT");
+    expect((await s.completeTurn(MSG, undefined, { tools: ["search_items"] })).text).toBe("Friday.");
+  });
 });
 
 describe("the same gate and the same failure words as every other call", () => {
@@ -103,5 +133,6 @@ describe("complete() is exactly what it was", () => {
     const { s } = svc([reply({ text: "plain", toolCalls: [{ id: "toolu_01AAAAAA", name: "search_items", input: {} }] })]);
     expect(await s.complete(MSG, "x", { kind: "chat" })).toBe("plain");
     expect(bodies[0]).not.toHaveProperty("tools");
+    expect(bodies[0]).not.toHaveProperty("tier");
   });
 });

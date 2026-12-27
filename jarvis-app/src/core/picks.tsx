@@ -30,9 +30,10 @@ export function AreaAbove({ category, area }: { category?: string | null; /** Th
 export function ChooseRows({ rows, onPick }: { rows: readonly { id: string; label: string; sub?: string }[]; onPick: (id: string) => void }): ReactNode {
   // Three at a time; a fourth match is one tap away rather than dropped (the chooser has always offered up to four).
   const [more, setMore] = useState(false);
-  return <div className="hg-choose" role="list" aria-label="Choose One">
+  // Each one is a button and says so: as list items they lost their names to a screen reader, and "tap Marco" found nothing (26 December 2026).
+  return <div className="hg-choose" role="group" aria-label="Choose One">
     {rows.length > 3 && !more && <button type="button" className="hg-choose-more" onClick={() => setMore(true)}>Show {rows.length - 3} More</button>}
-    {(more ? rows : rows.slice(0, 3)).map((r) => <button key={r.id} type="button" role="listitem" className="hg-choose-row" onClick={() => onPick(r.id)}>
+    {(more ? rows : rows.slice(0, 3)).map((r) => <button key={r.id} type="button" className="hg-choose-row" onClick={() => onPick(r.id)}>
       <span className="hg-choose-name">{r.label}</span>{r.sub && <span className="hg-choose-sub">{r.sub}</span>}
     </button>)}
   </div>;

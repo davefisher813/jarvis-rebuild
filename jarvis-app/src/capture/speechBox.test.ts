@@ -21,8 +21,9 @@ describe("speech is read as written", () => {
     expect(normalizeSpoken("meet at 7 30 pm")).toBe("meet at 7:30 pm");
   });
 
-  it("never invents a value: a bare seven stays seven", () => {
-    expect(normalizeSpoken("meet Marco at seven")).toBe("meet Marco at seven");
+  // VOICE EQUALS TYPING (Dave, 26 December 2026): "at seven" is what a keyboard writes as "at 7". No am or pm is invented by it.
+  it("never invents a value: a bare seven is a bare 7", () => {
+    expect(normalizeSpoken("meet Marco at seven")).toBe("meet Marco at 7");
     expect(normalizeSpoken("I read a.m. radio")).toBe("I read a.m. radio");
   });
 

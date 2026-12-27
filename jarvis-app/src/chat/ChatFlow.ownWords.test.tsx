@@ -8,8 +8,6 @@ import { todayISO } from "../ai/useAIContext";
 import type { AIService, AITurn } from "../ai/AIService";
 import { setAgainWaits } from "../ai/again";
 import { forgetCapture } from "../box/capturing";
-import { forgetJustMade } from "./tools/justMade";
-import { MAX_PROPOSALS_PER_TURN } from "./tools/proposals";
 
 // HIS OWN TASKS SAVE AT ONCE, AND NOTHING INTERRUPTS HIM (Dave, 26 December 2026, on his phone, adding his list by voice: "It was asking me
 // to sign off and approve on adding tasks but I was still speaking and trying to let it know what I needed to get done. There has to be
@@ -34,8 +32,12 @@ vi.mock("../substrate/flags", async (orig) => {
 const plus = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return todayISO(d); };
 const FRIDAY = plus(6), TOMORROW = plus(1);
 
-const LIST = ["Finish modules (Lifetime)", "Meet with all the trainers (Lifetime)", "Create a game plan for pickleball (Lifetime)",
-  "Front desk process", "Workout app", "Screening and intro", "Closing leads game plan"];
+const LIST = ["Finish Modules for Lifetime", "Meet with All the Trainers", "Create a Game Plan for Pickleball",
+  "Front Desk Process", "Workout App", "Screening and Intro", "Closing Leads Game Plan"];
+/** The Friday "this upcoming Friday" means, worked out here and not by the code under test. */
+const comingFriday = plus(((5 - new Date().getDay() + 7) % 7) || 7);
+/** Told as news, in words only the AI can make tasks of. */
+const TOLD = "Lifetime for Friday is really the modules getting finished and the workout app", MODEL = ["Finish the modules", "Workout app"];
 const SAID = "I need to finish modules for Lifetime, meet with all the trainers, create a game plan for pickleball, the front desk process, the workout app, screening and intro, and a closing leads game plan, all due this upcoming Friday";
 const Q = "Why does the plumber keep rescheduling?";
 
@@ -54,60 +56,75 @@ async function open(user: string) {
 const box = () => screen.findByPlaceholderText("Ask, Tell or Paste");
 async function type(text: string) { fireEvent.change(await box(), { target: { value: text } }); }
 async function ask(text: string) { await type(text); fireEvent.click(screen.getByRole("button", { name: "Send" })); }
-const undo = () => toast.show.mock.calls.map((c) => c[0] as { actionLabel?: string; onAction?: () => Promise<void> }).filter((x) => x.actionLabel === "Undo").at(-1)!;
 const texts = async () => (await tasksRef!.listTasks()).map((t) => t.data.text).sort();
 const cards = () => screen.queryAllByRole("button", { name: "Add Task" });
 
 beforeEach(() => {
   ai.complete.mockReset(); ai.completeTurn.mockReset(); ai.available = true; toast.show.mockReset();
-  tasksRef = null; chatRef = null; calls = 0; forgetCapture(); forgetJustMade(); localStorage.clear();
+  tasksRef = null; chatRef = null; calls = 0; forgetCapture(); localStorage.clear();
 });
 
 describe("his own tasks save at once", () => {
-  it("a list of seven he says is seven tasks on his list with the day he gave, one receipt, and no card at all", async () => {
-    await open("own-seven");
-    ai.completeTurn.mockResolvedValueOnce(asks(...LIST.map((text) => call("create_task", { text, due: FRIDAY })))).mockResolvedValueOnce(says("All seven are on your list."));
+  // One line for what he asked, and a line of its own under it for each thing that was done (Dave, 26 December 2026: "Multi-job asks are a
+  // plan ... each with its own permission, order and receipt"). It was one receipt for all seven, with one Undo; Undo All is still one tap.
+  // Read by the app itself, so it lands the same with the AI on, off or out of reach ("lists in one sentence all landing").
+  it.each([["on", true], ["off", false]] as const)("a list of seven he says is seven tasks on his list with the day he gave, a line for each, and no card at all, with the AI %s", async (way, on) => {
+    ai.available = on;
+    await open("own-seven-" + way);
     await ask(SAID);
-    await screen.findByText(/^Added 7 tasks/);
-    expect(LIST.length).toBeGreaterThan(MAX_PROPOSALS_PER_TURN);
+    const plan = await screen.findByRole("group", { name: "Plan" });
+    await waitFor(() => expect(plan).toHaveTextContent("All 7 Done"));
+    for (const t of LIST) expect(plan).toHaveTextContent(`Saved: ${t}`);
     expect(cards()).toHaveLength(0);
     expect(screen.queryByRole("button", { name: "Not Now" })).toBeNull();
     expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
     const all = await tasksRef!.listTasks();
     expect(all.map((t) => t.data.text).sort()).toEqual([...LIST].sort());
-    expect(new Set(all.map((t) => t.data.due))).toEqual(new Set([FRIDAY]));
+    expect(new Set(all.map((t) => t.data.due))).toEqual(new Set([comingFriday]));
+    expect(ai.completeTurn).not.toHaveBeenCalled();
+    // One Undo for the line takes all seven back.
+    fireEvent.click(screen.getByRole("button", { name: "Undo All 7" }));
+    await waitFor(async () => expect(await tasksRef!.listTasks()).toHaveLength(0));
+  });
+
+  // A line only the AI can read goes the same way: what it reads out of his own words is his, a line for each.
+  it("what the AI reads out of his own line is saved at once too, and it is told each one is done", async () => {
+    await open("own-model");
+    ai.completeTurn.mockResolvedValueOnce(asks(...MODEL.map((text) => call("create_task", { text, due: FRIDAY })))).mockResolvedValueOnce(says("Both are on your list."));
+    await ask(TOLD);
+    const plan = await screen.findByRole("group", { name: "Plan" });
+    await waitFor(() => expect(plan).toHaveTextContent("Both Done"));
+    for (const t of MODEL) expect(plan).toHaveTextContent(`Added: ${t}`);
+    expect(screen.queryByRole("button", { name: "Not Now" })).toBeNull();
     // The model was told each one is saved, so it has nothing to ask him.
     const second = ai.completeTurn.mock.calls[1]![0] as { content: { type: string; content?: string }[] }[];
     const results = second.at(-1)!.content.filter((c) => c.type === "tool_result").map((c) => JSON.parse(c.content!));
-    expect(results).toHaveLength(7);
-    for (const r of results) expect(r).toMatchObject({ ok: true, status: "saved" });
-    expect(String((ai.completeTurn.mock.calls[0]![1] as { instructions: string }).instructions)).toContain("call create_task once for each one");
-    // One Undo for the turn takes all seven back.
-    expect(undo()).toMatchObject({ message: "7 Tasks Added" });
-    await undo().onAction!();
+    expect(results).toHaveLength(2);
+    for (const r of results) expect(r).toMatchObject({ ok: true, status: "done" });
+    expect(JSON.stringify(ai.completeTurn.mock.calls[0]![0])).toContain("call the tool once for each one, all of them in the same step");
+    // One Undo for the turn takes both back.
+    fireEvent.click(screen.getByRole("button", { name: "Undo Both" }));
     await waitFor(async () => expect(await tasksRef!.listTasks()).toHaveLength(0));
   });
 
   it("a person the model picked from his words is not filed on a task saved with no tap", async () => {
     await open("own-nobody");
-    ai.completeTurn.mockResolvedValueOnce(asks(call("create_task", { text: "Call Marco about the roster", due: FRIDAY }))).mockResolvedValueOnce(says("Saved."));
-    await ask("I need to call Marco about the roster by Friday and sort the rest out");
-    await screen.findByText(/^Added: Call Marco about the roster/);
+    ai.completeTurn.mockResolvedValueOnce(asks(call("create_task", { text: "Roster for Marco", due: FRIDAY }))).mockResolvedValueOnce(says("Saved."));
+    await ask("Marco's been on me about the roster so that's Friday");
+    await screen.findByText(/^Added: Roster for Marco/);
     expect((await tasksRef!.listTasks())[0]!.data.personId).toBeUndefined();
   });
 
   it("right after, \"the due date is Friday, not tomorrow\" changes those tasks with no card", async () => {
+    ai.available = false;
     await open("own-fix");
-    ai.completeTurn.mockResolvedValueOnce(asks(call("create_task", { text: "Finish modules", due: TOMORROW }), call("create_task", { text: "Meet with all the trainers", due: TOMORROW })))
-      .mockResolvedValueOnce(says("Both are saved."));
-    await ask("I need to finish modules and meet with all the trainers");
-    await screen.findByText(/^Added 2 tasks/);
-    const made = await tasksRef!.listTasks();
-    ai.completeTurn.mockResolvedValueOnce(asks(...made.map((t) => call("update_task", { ref: `task:${t.id}`, due: FRIDAY })))).mockResolvedValueOnce(says("Both are due Friday now."));
+    await ask("I need to finish modules and meet with all the trainers tomorrow");
+    await screen.findByText("Both Done");
+    expect(new Set((await tasksRef!.listTasks()).map((t) => t.data.due))).toEqual(new Set([TOMORROW]));
     await ask("The due date is this upcoming Friday, not tomorrow");
-    await screen.findByText(/^Changed 2 tasks/);
+    await screen.findByText(/^Moved 2 Tasks to /);
     expect(screen.queryByRole("button", { name: "Not Now" })).toBeNull();
-    expect(new Set((await tasksRef!.listTasks()).map((t) => t.data.due))).toEqual(new Set([FRIDAY]));
+    expect((await tasksRef!.listTasks()).map((t) => t.data.due)).toEqual([comingFriday, comingFriday]);
   });
 
   it("a change to a task he did not just add is still a card", async () => {
@@ -121,14 +138,24 @@ describe("his own tasks save at once", () => {
 
   it("the same list asked for twice in a row is not put on his list twice", async () => {
     await open("own-twice");
-    const turn = () => asks(call("create_task", { text: "Finish modules", due: FRIDAY }), call("create_task", { text: "Workout app", due: FRIDAY }));
+    const turn = () => asks(...MODEL.map((text) => call("create_task", { text, due: FRIDAY })));
     ai.completeTurn.mockResolvedValueOnce(turn()).mockResolvedValueOnce(says("Saved."));
-    await ask("I need to finish modules and the workout app by Friday");
-    await screen.findByText(/^Added 2 tasks/);
+    await ask(TOLD);
+    await screen.findByText("Both Done");
     ai.completeTurn.mockResolvedValueOnce(turn()).mockResolvedValueOnce(says("They are already there."));
-    await ask("I need to finish modules and the workout app by Friday, did you get that");
+    await ask(TOLD + ", did you get that");
     await screen.findByText("They are already there.");
-    expect(await texts()).toEqual(["Finish modules", "Workout app"]);
+    expect(await texts()).toEqual([...MODEL].sort());
+  });
+
+  it("and read by the app itself, it says so in place of a second one", async () => {
+    ai.available = false;
+    await open("own-twice-off");
+    await ask("call the plumber back");
+    await screen.findByText(/^Saved: Call the Plumber Back/);
+    await ask("Call the plumber back.");
+    await screen.findByText(/^Call the Plumber Back Is on Your List Already/);
+    expect(await texts()).toEqual(["Call the Plumber Back"]);
   });
 
   it("what the model proposes off a question is still a card, three at most", async () => {
@@ -191,7 +218,9 @@ describe("nothing interrupts him", () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it("a card set aside by his next line keeps its words: nothing is lost, and nothing reads Left It Alone", async () => {
+  // The card itself waits now, folded to one row here and in Needs You (the team's agreement of 22 December 2026: "unanswered ones collapse to
+  // compact rows and also live in Needs You without duplicating the record"). It was turned into a kept line, "Kept for later".
+  it("a card he goes past keeps its words: it folds to one row and opens again as it was, and nothing reads Left It Alone", async () => {
     ai.available = false;
     await open("hold-aside");
     const pasted = "Dinner with Marco tomorrow at 7pm";
@@ -199,12 +228,14 @@ describe("nothing interrupts him", () => {
     await ask(pasted);
     await screen.findByRole("group", { name: "Approval Required" });
     await ask("Call the plumber back");
-    await screen.findByText("Kept for later · Nothing is saved yet");
-    expect(screen.queryByText("Left It Alone · Nothing Was Saved")).toBeNull();
     await screen.findByText(/^Saved: Call the Plumber Back/);
-    // When he has stopped it is offered again, and it still asks before it saves.
-    expect(await screen.findByRole("group", { name: "Saved for Later" })).toHaveTextContent("Dinner with Marco");
-    expect((await chatRef!.list()).filter((m) => m.data.provenance?.later?.text === pasted)).toHaveLength(1);
+    expect(screen.queryByText("Left It Alone · Nothing Was Saved")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
+    // It is still one record, still waiting, and it still asks before it saves.
+    const row = await screen.findByRole("button", { name: /^Add to Your Calendar\?/ });
+    expect((await chatRef!.list()).filter((m) => m.data.provenance?.ask?.state === "open")).toHaveLength(1);
+    fireEvent.click(row);
+    expect(await screen.findByRole("group", { name: "Approval Required" })).toHaveTextContent("Dinner with Marco");
   });
 });
 
@@ -222,19 +253,21 @@ describe("a sent message always gets an answer", () => {
     expect(screen.getAllByText(Q)).toHaveLength(1);
   });
 
-  it("when every try fails he is told once, his words stay in the thread, and Try Again asks them again", async () => {
+  // No "try again" to be told: his line is held, goes by itself, and Try Now is there when he does not want to wait.
+  it("when every try fails he is told once, his words stay in the thread, and they go again by themselves", async () => {
     setAgainWaits([0, 0, 0]);
     await open("again-down");
     ai.completeTurn.mockRejectedValue(new TypeError("Load failed"));
     await ask(Q);
-    await screen.findByText("Couldn't reach HAiGEN · Check your connection, then try again");
+    expect(await screen.findByText(/^Couldn't reach HAiGEN/)).toHaveTextContent("Holding this");
     expect(ai.completeTurn).toHaveBeenCalledTimes(4);
     expect(screen.getAllByText(Q)).toHaveLength(1);
     ai.completeTurn.mockReset();
     ai.completeTurn.mockResolvedValueOnce(says("He is double booked on Thursdays."));
-    fireEvent.click(screen.getByText("Try Again"));
+    fireEvent.click(screen.getByRole("button", { name: "Try Now" }));
     await screen.findByText("He is double booked on Thursdays.");
     expect(screen.getAllByText(Q)).toHaveLength(1);
+    expect(screen.queryByText(/Holding this/)).toBeNull();
   });
 
   it("an empty reply is asked again by the app before he hears of it", async () => {
@@ -243,18 +276,24 @@ describe("a sent message always gets an answer", () => {
     await ask(Q);
     await screen.findByText("He is double booked on Thursdays.");
     expect(screen.queryByText(/didn't get an answer back/)).toBeNull();
-    const again = ai.completeTurn.mock.calls[1]![0] as { role: string; content: string }[];
-    expect(again.at(-1)!.content).toContain(Q);
-    expect(again.at(-1)!.content).toContain("came back empty");
+    const again = JSON.stringify((ai.completeTurn.mock.calls[1]![0] as { role: string; content: unknown }[]).at(-1)!.content);
+    expect(again).toContain(Q);
+    expect(again).toContain("came back empty");
   });
 
   it("tasks saved before a reply failed are still said, with their Undo, and the failure is said after", async () => {
     await open("again-half");
-    ai.completeTurn.mockResolvedValueOnce(asks(call("create_task", { text: "Finish modules", due: FRIDAY }), call("create_task", { text: "Workout app", due: FRIDAY })))
-      .mockRejectedValueOnce(new TypeError("Load failed"));
-    await ask("I need to finish modules and the workout app by Friday");
-    await screen.findByText(/^Added 2 tasks/);
-    expect(await texts()).toEqual(["Finish modules", "Workout app"]);
-    expect(undo()).toMatchObject({ message: "2 Tasks Added" });
+    const turn = () => asks(...MODEL.map((text) => call("create_task", { text, due: FRIDAY })));
+    ai.completeTurn.mockResolvedValueOnce(turn()).mockRejectedValueOnce(new TypeError("Load failed"));
+    await ask(TOLD);
+    await screen.findByText("Both Done");
+    expect(await texts()).toEqual([...MODEL].sort());
+    expect(screen.getByRole("button", { name: "Undo Both" })).toBeInTheDocument();
+    expect(await screen.findByText(/^Couldn't reach HAiGEN/)).toHaveTextContent("Holding this");
+    // It goes again, and whatever it asks for the second time is not made a second time.
+    ai.completeTurn.mockResolvedValueOnce(turn()).mockResolvedValueOnce(says("Both are on your list for Friday."));
+    fireEvent.click(screen.getByRole("button", { name: "Try Now" }));
+    await screen.findByText("Both are on your list for Friday.");
+    expect(await texts()).toEqual([...MODEL].sort());
   });
 });

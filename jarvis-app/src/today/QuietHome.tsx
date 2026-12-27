@@ -1,11 +1,14 @@
 import { PageHero } from "../core/CorePage";
 import { HomeDoor } from "./Remodel";
-import { KindGlyph } from "../shared/anatomy";
+import { KindGlyph, kindOf, type RowKind } from "../shared/anatomy";
 import { Fragment, useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
-import { useChat, useTasks, useUserId } from "../data/NotesProvider";
+import { useChat, useUserId } from "../data/NotesProvider";
 import { chatToolsOn, storeFor } from "../chat/tools/useChatTools";
-import { cardLines } from "../chat/tools/proposals";
-import { recordRows, undoRecord } from "../chat/record";
+import { askOf } from "../chat/ask";
+import { kindOfAsk } from "../chat/askRow";
+import { goToAsk } from "../chat/askOpen";
+import { doneGroups, type DoneRow } from "../chat/record";
+import { useUndo } from "../chat/useUndo";
 import type { ChatMessage } from "../chat/ChatService";
 import ToolPanel from "../chat/ToolPanel";
 import OptionsSheet from "../shared/OptionsSheet";
@@ -34,6 +37,22 @@ const clock = (s: string) => {
   return time + " " + ap;
 };
 
+const whenDone = (at: number) => new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** What a result is about, for its icon: an ask names it itself, a job is his agents', and an older receipt has the record it cites. */
+const doneKind = (r: DoneRow): RowKind => { const a = askOf(r.m); return a ? kindOfAsk(a) : r.m.data.provenance?.hand ? "assistant" : kindOf(r.m.data.provenance?.refs?.[0]?.kind ?? "task"); };
+/** One result, or the thing he asked that several came of: a line like every other on this page. Its words open its receipt where it stands in the
+ *  conversation, or unfold the several; its Undo stands at the right. */
+function DoneLine({ row, kind, title, facts, onTap, open, undo }: { row: DoneRow | null; kind: RowKind; title: string; facts: readonly string[]; onTap?: (() => void) | undefined; open?: boolean; undo?: (() => void) | undefined }) {
+  const his = !row || !!row.m.data.provenance?.hand || !!askOf(row.m);
+  const words = <><span {...(his ? { "data-user-text": "" } : {})}>{title}</span>{facts.length > 0 && <span className="detail">{facts.map((f, i) => <span className="core-fact" key={i}>{f}</span>)}</span>}</>;
+  return <div className="hg-line away-line">
+    <KindGlyph kind={kind} />
+    {onTap ? <button type="button" className="hg-line-words" onClick={onTap} {...(open === undefined ? {} : { "aria-expanded": open })}>{words}</button> : <div className="hg-line-words">{words}</div>}
+    {undo && <button type="button" className="hg-line-act" onClick={undo}>Undo</button>}
+  </div>;
+}
+
 export interface HomeDoors {
   full: () => void;
   visit: (key: string) => void;
@@ -60,7 +79,6 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
 }) {
   const owner = useUserId();
   const chat = useChat();
-  const tasks = useTasks();
   const store = owner ? storeFor(owner) : null;
   const enabled = chatToolsOn() && !!store;
   const [panel, setPanel] = useState<"tools" | "arrange" | null>(null);
@@ -73,7 +91,7 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   const [history, setHistory] = useState<ChatMessage[] | null>(null);
   const [error, failed] = useState(false);
   const [all, expand] = useState(false);
-  const [tick, refresh] = useReducer((n: number) => n + 1, 0);
+  const [, refresh] = useReducer((n: number) => n + 1, 0);
   const live = useRef(false);
   const sequence = useRef(0);
   const reload = useCallback(async () => {
@@ -101,19 +119,16 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
     window.addEventListener("storage", changed);
     return () => { unsub(); window.removeEventListener("storage", changed); };
   }, [enabled, store]);
-  useEffect(() => {
-    if (!enabled) return;
-    store.sweep();
-    const next = Math.min(...store.list().filter(p => p.state === "open").map(p => p.expiresAt));
-    const id = setTimeout(() => { store.sweep(); refresh(); }, Math.max(50, Math.min(60000, next - Date.now() + 10)));
-    return () => clearTimeout(id);
-  }, [store, enabled, tick]);
-  const waiting = enabled ? store.list().filter(p => p.state === "open" && p.expiresAt > Date.now() && store.allowed(p)) : [];
-  const records = recordRows(history ?? []);
-  // W1, "Until reviewed": a result stands here until he says he has seen it. Opening the page changes nothing.
+  const undo = useUndo(useCallback(() => live.current, []), reload);
+  // What was done, one group for each thing he asked (his pick W3). W1, "Until reviewed": a result stands here until its receipt is opened or he says he
+  // has seen it, and opening the page changes nothing. What he watched happen in the conversation was in front of him as it was done (record.ts, `news`):
+  // it is on the record, behind View All.
+  const records = doneGroups(history ?? []);
   const [seen, setSeen] = useState(() => reviewed(owner ?? ""));
-  const fresh = records.filter((r) => !seen.has(r.m.id));
+  const [unfolded, unfold] = useState<string | null>(null);
+  const fresh = records.filter((g) => g.news && g.rows.some((r) => r.news && !seen.has(r.m.id)));
   const shown = all ? records : fresh.slice(0, 3);
+  const see = (rows: readonly DoneRow[]) => setSeen(markReviewed(owner ?? "", rows.map((r) => r.m.id)));
   const { order, up, reset } = useDayOrder();
   const clash = imminentClash(events, time);
   // ONE LEAD (10/10 item 18): a collision leads; then the list's own most pressing line; then his next task (his Today pick).
@@ -141,23 +156,19 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   const next = upcoming[0]?.data;
   const leave = next && leaveByOf(next);
   const greet = greetingFor(now).replace(/ [A-Z]/, s => s.toLowerCase());
-  const openChat = () => doors.visit("chat");
-  const quiet = !clash && !grantSoon && !waiting.length && !needing && !parked;
+  const quiet = !clash && !grantSoon && !needing && !parked;
   // What an all-clear cannot vouch for: mail that is not connected or not read lately, assistants that could not be read.
   const [unread, setUnread] = useState(false);
   const doubt = cannotVouch({ mail: mail ?? null, assistantsUnread: unread }, now.getTime());
   const close = () => setPanel(null);
-  const line = waiting.length === 1 ? "One decision needs you. Nothing else is waiting on you." :
-    waiting.length ? "You have " + waiting.length + " decisions waiting." : needing ? needsSays(needing) : doubt.length ? "Nothing needs you that HAiGEN can see. " + doubt.join(" ") : "Nothing needs you right now.";
+  const line = needing ? needsSays(needing) : doubt.length ? "Nothing needs you that HAiGEN can see. " + doubt.join(" ") : "Nothing needs you right now.";
   const status = error ? "Couldn’t load the conversation" : !history ? "Loading…" : "";
   const parts: Record<DayPart, ReactNode> = {
     needs: !quiet && <section className="sect" id="needs-you" aria-label="Waiting on You">{/* First on the page, the page's own name is its heading; saying Needs You twice said nothing (25 December 2026). */ order[0] !== "needs" && <h2>Waiting on You</h2>}
       {clash && <button className="hg-line" onClick={() => event(clash.second.id)}><KindGlyph kind="event" /><span className="hg-line-words">{clashTitle}<span className="detail">{clash.drive && clash.leaveBy ? `Leave by ${clock(clash.leaveBy)} · ${clash.drive} Min Drive` : `Starts at ${clock(clash.second.data.start)}`}</span></span></button>}
       {grantSoon && <button className="hg-line" onClick={() => setPanel("tools")}><KindGlyph kind="assistant" /><span className="hg-line-words">Free Inbox Changes End Soon<span className="detail">{new Date(grantEnds).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}</span></span></button>}
-      {waiting.map((item) => { const l = cardLines(item.content);
-        return <button className="hg-line" key={item.id} onClick={openChat}><KindGlyph kind="decision" /><span className="hg-line-words">{l[1] ?? l[0]}<span className="detail"><span className="core-fact">{l[1] ? l[0] : "Decision"}</span><span className="core-fact">Tap to Review</span></span></span></button>; })}
       {parked}
-      {needs?.(Math.max(3, 8 - waiting.length), { above, onLead: setPressing, onUnread: setUnread })}
+      {needs?.(8, { above, onLead: setPressing, onUnread: setUnread })}
       </section>,
     brief: <section className="sect"><h2>The Briefing</h2>
       {briefSays && <p className="hg-brief-says">{briefSays}</p>}
@@ -170,11 +181,14 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
         <div className="secthead"><h2>While You Were Away</h2>{(records.length > shown.length || all) && <button className="quietbtn" onClick={() => expand(!all)}>{all ? "Show less" : "View all " + records.length}</button>}</div>
         {away}
         {!records.length && (error || status) && <div className={"detail" + (error || status ? "" : " away-none")}>{error ? <button onClick={() => void reload()}>Retry</button> : status}</div>}
-        {shown.map(({m,text,undo}) => <div key={m.id} className="away">
-          <div><strong>{text}</strong><div className="sub">HAiGEN · {new Date(m.data.ts).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</div></div>
-          {undo && <button onClick={() => void undoRecord(m,chat,tasks,() => live.current,reload)}>Undo</button>}
-        </div>)}
-        {fresh.length > 0 && <HomeDoor kind="insight" onClick={() => setSeen(markReviewed(owner ?? "", records.map((r) => r.m.id)))}>Mark These Reviewed</HomeDoor>}
+        {shown.map((g) => { const one = g.rows.length === 1 ? g.rows[0]! : null, open = unfolded === g.id;
+          return <Fragment key={g.id}>
+            <DoneLine row={one} kind={one || g.rows.every((r) => doneKind(r) === doneKind(g.rows[0]!)) ? doneKind(g.rows[0]!) : "insight"} title={one ? one.text : g.title}
+              onTap={one ? (one.m.data.receipt ? undefined : () => { see(g.rows); goToAsk(one.m.id, one.m.data.chat ?? null); }) : () => unfold(open ? null : g.id)} {...(one ? {} : { open })}
+              facts={[...(one ? one.rest : [`${g.rows.length} Changes`]), whenDone(g.at)]} undo={one?.undo ? () => void undo(one.m) : undefined} />
+            {open && g.rows.map((r) => <DoneLine key={r.m.id} row={r} kind={doneKind(r)} title={r.text} facts={r.rest} undo={r.undo ? () => void undo(r.m) : undefined} />)}
+          </Fragment>; })}
+        {fresh.length > 0 && <HomeDoor kind="insight" onClick={() => see(fresh.flatMap((g) => g.rows))}>Mark These Reviewed</HomeDoor>}
       </section>,
   };
   if (interrupts) return <SettingsGuest route="notifsettings" back="Needs You" onLeave={() => setInterrupts(false)} />;

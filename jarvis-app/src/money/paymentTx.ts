@@ -10,12 +10,15 @@ import { lastCategoryFor } from "./categoryDefault";
 export async function fileTrackerPayment(
   tracker: Pick<TrackerService, "saveTx" | "load">,
   p: { merchant: string; amountCents: number; date: string },
+  given?: string,
 ): Promise<string | null> {
-  let category = "Other";
+  // Money in is a minus, and it is income whoever it came from; it never takes the category of what was spent there.
+  const came = p.amountCents < 0;
+  let category = came ? "Income" : "Other";
   let account = "";
   try {
     const data = await tracker.load();
-    category = lastCategoryFor(p.merchant, data.txs, []) ?? category;
+    if (!came) category = lastCategoryFor(p.merchant, data.txs, []) ?? category;
     account = data.accounts[0]?.data.name ?? "";
   } catch {
     /* defaults only */
@@ -23,5 +26,5 @@ export async function fileTrackerPayment(
   return tracker.saveTx(null, {
     date: p.date, month: p.date.slice(0, 7), merchant: p.merchant, name: p.merchant,
     amountCents: p.amountCents, category, account,
-  });
+  }, ...(given ? [given] as const : []));
 }

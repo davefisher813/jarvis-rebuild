@@ -128,8 +128,7 @@ describe("one occurrence versus the series", () => {
     expect(occursOn(series, TODAY)).toBe(false);
     expect(occursOn(series, addDays(TODAY, 7))).toBe(true);
     expect(all.find((e) => e.id !== id)!.data).toMatchObject({ title: "Staff Meeting", date: TODAY, start: "14:00", end: "15:00" });
-    const undo = showToast.mock.calls.at(-1)![0] as { onAction: () => void };
-    undo.onAction();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await screen.findByText(/Undone, Staff Meeting Is Back/);
     expect(await s.listEvents()).toHaveLength(1);
     expect(occursOn((await s.event(id))!, TODAY)).toBe(true);
@@ -147,8 +146,7 @@ describe("one occurrence versus the series", () => {
     expect(old).toMatchObject({ start: "09:00", until: addDays(TODAY, -1) });
     expect(later).toMatchObject({ date: TODAY, start: "14:00", end: "15:00", recurrence: "weekly" });
     expect(occursOn(later, addDays(TODAY, 14))).toBe(true);
-    const undo = showToast.mock.calls.at(-1)![0] as { onAction: () => void };
-    undo.onAction();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await screen.findByText(/Undone, Every Staff Meeting Is Back/);
     expect(await s.listEvents()).toHaveLength(1);
     const back = (await s.event(id))!;

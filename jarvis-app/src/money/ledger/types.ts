@@ -53,7 +53,13 @@ export type PaidEvidence =
   | { type: "confirmation"; fingerprint: string; ref?: string };
 
 /** Set only after the user confirms a recurring-bill suggestion. */
-export type BillRecurrence = "weekly" | "monthly" | "yearly";
+export type BillRecurrence = "weekly" | "monthly" | "every_2_months" | "quarterly" | "every_6_months" | "yearly";
+/** How many months apart each comes round (26 December 2026: water is every two or three months and car insurance every six, and a card said so
+ *  over a bill that never came back). Weekly has none. */
+export const BILL_MONTHS: Record<Exclude<BillRecurrence, "weekly">, number> = { monthly: 1, every_2_months: 2, quarterly: 3, every_6_months: 6, yearly: 12 };
+export const isBillRecurrence = (r: unknown): r is BillRecurrence => r === "weekly" || (typeof r === "string" && Object.hasOwn(BILL_MONTHS, r));
+/** The word for it on his bills: "Monthly", "Every 6 Months". */
+export const billEvery = (r: string): string => ({ every_2_months: "Every 2 Months", every_6_months: "Every 6 Months" })[r] ?? r.charAt(0).toUpperCase() + r.slice(1);
 
 export interface BillData {
   vendor: string;

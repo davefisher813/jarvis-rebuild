@@ -7,6 +7,7 @@
 // The proposal is not finished here. The thread has still to write its receipt, and the card stays on screen, working, until it has, so
 // the person never sees the card vanish before the line that says what happened. The screen ends it (the hook's `settle`) once it has.
 
+import { alwaysAsks } from "../ownRule";
 import { eligible } from "./freedom";
 import { executeProposal, type Executed, type WriteDeps } from "./execute";
 import type { ApprovalVerdict, ProposalContent, ProposalStore } from "./proposals";
@@ -25,31 +26,6 @@ export const REFUSED_WORDS: Record<Refused, string> = {
 export type Approved =
   | (Extract<Executed, { ok: true }> & { proposalId: string })
   | { ok: false; reason: Refused | "failed"; message: string };
-
-/** HIS OWN TASK, SAVED AT ONCE (Dave, 26 December 2026; his five calls of 21 December: his own words save a task at once). A new task,
- *  and only a new task, asked for in his own typed or spoken line. It takes the same road a tap takes (the store's approve, bound to the
- *  content's hash, once), so it carries the same receipt and Undo, and it needs no grant and spends none: the five-a-grant inbox limit
- *  (18 December) was written for what an assistant proposes, and it is what put a card in front of him while he was still talking. Chat
- *  Tools switched off for adding tasks is still his no. Never a change to a task, never a decision, never a task that names a contact. */
-export async function saveOwnAdd(store: ProposalStore, id: string, deps: WriteDeps): Promise<Approved> {
-  const p = store.get(id);
-  if (!p || p.state !== "open" || !store.allowed(p) || p.content.kind !== "create_task" || p.content.personId || p.content.origin) {
-    return { ok: false, reason: "changed", message: REFUSED_WORDS.changed };
-  }
-  return approveAndRun(store, id, p.hash, deps);
-}
-
-/** HE CORRECTS WHAT HE JUST SAID ("the due date is this Friday, not tomorrow"). A correction edits, it never creates (27 October 2026), and
- *  right after a set "Actually six" changes that set: the same for a task. `justMade` is the tasks his own words added in the last few
- *  minutes on this phone, and only one of those is changed this way, and only its day, its words or its priority. Ticking a task off,
- *  and any change to a task he did not just add, is a card as before. */
-export async function saveOwnFix(store: ProposalStore, id: string, deps: WriteDeps, justMade: (taskId: string) => boolean): Promise<Approved> {
-  const p = store.get(id);
-  if (!p || p.state !== "open" || !store.allowed(p) || p.content.kind !== "update_task" || p.content.change.done || !justMade(p.content.taskId)) {
-    return { ok: false, reason: "changed", message: REFUSED_WORDS.changed };
-  }
-  return approveAndRun(store, id, p.hash, deps);
-}
 
 /** The person tapped a card. `shownHash` is the hash of the content that card drew. */
 export async function approveAndRun(store: ProposalStore, id: string, shownHash: string, deps: WriteDeps, freeVersion?: number): Promise<Approved> {
@@ -87,5 +63,13 @@ export type RequestVerdict = { ok: true } | { ok: false; message: string };
 export async function approveRequestAndRun(decide: () => Promise<RequestVerdict>, content: ProposalContent, deps: WriteDeps): Promise<Executed> {
   const verdict = await decide();
   if (!verdict.ok) return { ok: false, message: verdict.message };
+  return executeProposal(content, deps);
+}
+
+/** HIS OWN WORDS, DONE AT ONCE (Dave, 26 December 2026). What he said himself, under a setting of his own that says free (chat/ownRule.ts):
+ *  no card, the same executor, the same receipt and Undo. `allowed` reads his setting at this moment, so one he changed a second ago holds.
+ *  What always asks can never come in by this door, whoever calls it. */
+export async function runOwnWords(content: ProposalContent, deps: WriteDeps, allowed: () => boolean): Promise<Executed> {
+  if (alwaysAsks(content) || !allowed()) return { ok: false, message: "That one needs your OK · Nothing was changed" };
   return executeProposal(content, deps);
 }

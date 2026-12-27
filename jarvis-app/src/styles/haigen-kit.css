@@ -132,7 +132,7 @@ html[data-theme][data-palette] .hdr-search { background: var(--hg-quiet); box-sh
 .hg-freedom-n { color: var(--hg-secondary); font-weight: var(--w-normal); }
 .hg-freedom-acct { padding: 0 0 12px; }
 .hg-freedom-acct-name { padding: 8px 0 var(--s-1); font-size: calc(10px * var(--type-scale)); letter-spacing: 0.08em; text-transform: uppercase; color: var(--hg-secondary); font-weight: var(--w-medium); }
-.hg-freedom-act { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0; border: 0; border-top: 1px solid var(--hg-border);
+.hg-freedom-act { display: flex; align-items: center; width: 100%; min-height: 44px; padding: var(--s-2) 0; border: 0; border-top: 1px solid var(--hg-border);
   background: none; text-align: left; color: var(--hg-ink); font-size: var(--t-body); }
 .hg-freedom-none { padding: 0 0 var(--s-3h); color: var(--hg-secondary); font-size: var(--t-sub); }
 

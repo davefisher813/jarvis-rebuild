@@ -74,12 +74,14 @@ function SaidRow({ m, line, where, onPick }: { m: ChatMessage; line: string; whe
   </button>;
 }
 
-export default function ConversationTools({ msgs, thread, isEarlier, openEarlier }: {
+export default function ConversationTools({ msgs, thread, isEarlier, openEarlier, left }: {
   /** Every message of the conversation on the screen, the folded earlier days included. */
   msgs: readonly ChatMessage[];
   thread: string | null | undefined;
   isEarlier: (m: ChatMessage) => boolean;
   openEarlier: () => void;
+  /** He is being taken up the page: the conversation stops holding itself at its foot. Kept the same between draws. */
+  left?: () => void;
 }) {
   const tool = useChatTool();
   const chat = useOptionalChat();
@@ -96,19 +98,21 @@ export default function ConversationTools({ msgs, thread, isEarlier, openEarlier
     if (!m) return false;
     const folded = isEarlier(m);
     if (folded) openEarlier();
-    let tries = 0;
+    let tries = 0, again = true;
     const go = () => {
-      const el = document.querySelector<HTMLElement>(`[data-mid="${CSS.escape(id)}"]`);
+      const find = () => document.querySelector<HTMLElement>(`[data-mid="${CSS.escape(id)}"]`), el = find();
       if (!el) { if (++tries < 120) requestAnimationFrame(go); return; }
       // Only the page is moved. scrollIntoView also moves every clipped box above the line, and the conversation slid out of its own frame.
       const page = el.closest<HTMLElement>(".app-scroll");
       if (page) {
         const r = el.getBoundingClientRect(), p = page.getBoundingClientRect();
+        // The conversation keeps itself at its foot while he is there (ChatFlow's atFoot), and it learnt he had left from a scroll event. The
+        // browser sends that a frame late, and the unfolding days or a card that opens resize the thread first: the page was pulled back to the foot
+        // under the jump. So it is told, before the move.
+        left?.();
         page.scrollTop += r.top - p.top - Math.max(0, (p.height - r.height) / 2);
-        // The conversation keeps itself at its foot while he is there (ChatFlow's atFoot), and it learns he has left from a scroll event. The
-        // browser sends that a frame late: the unfolding days resized the thread first, and the page was pulled back to the foot under the
-        // jump, some of the time. Said now, in the same breath as the move.
-        page.dispatchEvent(new Event("scroll"));
+        // A card gone to from Needs You opens as he lands on it, and is taller than the line it was: the whole of it is brought into sight, once.
+        if (again) { again = false; setTimeout(() => { const now = find(); if (now && Math.abs(now.getBoundingClientRect().height - r.height) > 4) go(); }, 250); }
       }
       else el.scrollIntoView({ block: "center" });
       el.classList.add("chat-row-found");
@@ -117,7 +121,7 @@ export default function ConversationTools({ msgs, thread, isEarlier, openEarlier
     // A line already on the page is gone to at once; one in the folded days waits for them to be drawn.
     if (folded) requestAnimationFrame(go); else go();
     return true;
-  }, [msgs, isEarlier, openEarlier]);
+  }, [msgs, isEarlier, openEarlier, left]);
   useEffect(() => { setJumper(jump); return () => setJumper(null); }, [jump]);
   // A message picked in another conversation's Starred list: this is the conversation it is in.
   useEffect(() => { if (msgs.length) { const id = takeOwedJump(); if (id && !jump(id)) oweJump(id); } }, [msgs.length, jump]);

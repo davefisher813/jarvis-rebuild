@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { setDraftOwner } from "../shared/draftStore";
 import { NotesService } from "../notes/NotesService";
 import { TasksService } from "../tasks/TasksService";
@@ -29,7 +29,7 @@ import { FilesService } from "../files/FilesService";
 import { MemoryFileStore, SupabaseFileStore, type FileStore } from "../files/FileStore";
 import { supabase } from "../auth/supabaseClient";
 import { rememberedSession } from "../auth/keepSession";
-import { makeStore } from "./store";
+import { makeStore, tellFresh } from "./store";
 import type { Store } from "@core";
 import { wireOfflineSync } from "./offlineSync";
 import KeptVersions from "./KeptVersions";
@@ -186,7 +186,10 @@ export function NotesProvider({
   // to `store` for the same reason wireOfflineSync is: a token refresh builds
   // a new Store, and a listener left on the old one is a leak.
   useEffect(() => wireResumeRefresh(store), [store]);
-  useEffect(() => wireRealtime(supabase, userId), [userId]);
+  // The store of the moment, not the one the channel was opened with: a token refresh builds a new one and the channel stays.
+  const storeNow = useRef(store);
+  storeNow.current = store;
+  useEffect(() => wireRealtime(supabase, userId, tellFresh(() => storeNow.current)), [userId]);
   return (
     <UserIdContext.Provider value={userId}>
     <TokenContext.Provider value={accessToken}>

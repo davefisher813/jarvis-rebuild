@@ -2555,7 +2555,7 @@ export default function CategoryDetail({
               made = await schedule.createEvent(d.title, {
                 date: d.date, start: d.start, end: d.end || undefined, category: d.category,
                 location: d.location || undefined, recurrence: d.recurrence === "none" ? undefined : d.recurrence,
-                until: d.until || undefined, days: d.days, interval: d.interval,
+                until: d.until || undefined, days: d.days, interval: d.interval, nth: d.nth,
                 travelMin: d.travelMin ?? undefined, bufferMin: d.bufferMin ?? undefined,
                 url: d.url, notes: d.notes,
                 projectId: d.projectId || undefined,

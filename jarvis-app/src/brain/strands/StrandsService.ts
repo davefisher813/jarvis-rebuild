@@ -124,10 +124,11 @@ export class StrandsService {
   // The user typed one sentence themselves: source told, the highest rank,
   // because it was deliberate. strength stays influence unless they made it
   // a rule on purpose.
-  async add(text: string, category: StrandCategory, today: string, strength: "influence" | "rule" = "influence", type?: StrandType, link?: { entityType: string; entityId: string }): Promise<string | null> {
+  async add(text: string, category: StrandCategory, today: string, strength: "influence" | "rule" = "influence", type?: StrandType, link?: { entityType: string; entityId: string }, given?: string): Promise<string | null> {
     const t = text.trim();
     if (!t) return null;
     const all = await this.list();
+    if (given && all.some((s) => s.id === given)) return given;
     if (all.length >= STRAND_CAP_TOTAL) return null;
     if (all.filter((s) => s.data.category === category).length >= STRAND_CAP_PER_CATEGORY) return null;
     const data: StrandData = {
@@ -139,7 +140,7 @@ export class StrandsService {
       // C-50 / C-54: the row or record this strand was written from.
       ...(link ? { link } : {}),
     };
-    const id = await this.store.create(this.ownerId, ENTITY_STRAND, data as unknown as ItemData);
+    const id = await this.store.create(this.ownerId, ENTITY_STRAND, data as unknown as ItemData, given);
     this.emit?.({ type: "strand.created", entityType: ENTITY_STRAND, entityId: id, props: { category } });
     return id;
   }
