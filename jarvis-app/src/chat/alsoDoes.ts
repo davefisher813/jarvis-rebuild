@@ -16,7 +16,7 @@ import { MADE_WORD } from "./tools/otherChanges";
 import type { ParsedEntity } from "../paste/deterministic";
 import { classifyLine, sureTask } from "../paste/deterministic";
 import { normalizeSpoken, partOfDayTime } from "../paste/spoken";
-import { EVENT_WORD, matchDay, onlyWhen, readWhen } from "../paste/when";
+import { EVENT_WORD, matchDay, readWhen } from "../paste/when";
 import { readFact } from "./memory";
 import { personReceipt, type PersonField } from "../paste/personLine";
 import { birthdayMonthDay } from "../people/birthdays";

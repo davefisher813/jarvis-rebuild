@@ -73,23 +73,44 @@ export interface TurnOpts {
   recordRead?: (tool: string) => Promise<void>; signal?: AbortSignal; asOf?: number;
 }
 
+/** The writes a card may make, over the app's own services, and the playing back of one. Handed to the approval path and to an Undo he taps (the
+ *  conversation's, and useUndo.ts for the pages that list what was done), and to nothing else. */
+export function useWrites(ai: AIService) {
+  const tasks = useTasks(), schedule = useSchedule(), notes = useNotes(), people = usePeople(), projects = useProjects(), money = useMoney(), goals = useGoals(), categories = useCategories(), decisions = useDecisions();
+  const strands = useOptionalStrands(), brainMemory = useOptionalBrainMemory(), ledger = useOptionalLedger(), tracker = useOptionalTracker(), gym = useOptionalGym(), metrics = useOptionalMetrics(), routine = useOptionalRoutine();
+  const userId = useUserId(), store0 = useStore(), gather = useAIContext();
+  const writes = useMemo(() => makeWriteDeps({ tasks, decisions, own: {
+    schedule, today: todayISO,
+    async paste() {
+      const none = () => [] as never[], whole = flagOn("memory_v1");
+      const [cats, who, plans] = await Promise.all([categories.list().catch(none), whole ? people.list().catch(none) : [], whole ? projects.list().catch(none) : []]);
+      return {
+        ai, gather, tasks, schedule, notes, categories: cats, today: todayISO(), peopleSvc: people, decisions,
+        ...(strands ? { strands } : {}), ...(ledger ? { ledger } : {}), ...(tracker ? { tracker } : {}),
+        ...(whole ? { people: who.map((p) => ({ id: p.id, name: p.data.name })), projects: plans.map((p) => ({ id: p.id, title: p.data.title })) } : {}),
+      };
+    },
+    gym: () => gym,
+    kept: { notes, projects, goals, people, areas: categories, accounts: money, ...(ledger ? { ledger } : {}), ...(tracker ? { tracker } : {}), ...(strands ? { strands } : {}), ...(brainMemory ? { memory: brainMemory } : {}), ...(metrics ? { metrics } : {}), ...(routine ? { routine } : {}) },
+    waiting: () => (store0 && userId ? new WaitingService(store0, userId) : null),
+  } }), [tasks, decisions, schedule, notes, categories, people, projects, goals, money, metrics, routine, strands, brainMemory, ledger, tracker, gym, store0, userId, ai, gather]);
+  const playBack = useCallback(async (kept: string): Promise<{ left: string[] }> => {
+    const u = readLineUndo(kept);
+    if (!u) throw new Error("no way back");
+    return playUndo(u, writes);
+  }, [writes]);
+  return { writes, playBack };
+}
+
 export function useChatTools(ai: AIService) {
   const tasks = useTasks();
   const schedule = useSchedule();
-  const notes = useNotes();
   const people = usePeople();
-  const projects = useProjects();
-  const money = useMoney();
-  const goals = useGoals();
-  const categories = useCategories();
-  const decisions = useDecisions();
   const chat = useChat();
-  const strands = useOptionalStrands();
-  const brainMemory = useOptionalBrainMemory();
   const google = useOptionalGoogle();
   const userId = useUserId();
-  const ledger = useOptionalLedger(), tracker = useOptionalTracker(), gym = useOptionalGym(), metrics = useOptionalMetrics(), routine = useOptionalRoutine(), store0 = useStore();
-  const gather = useAIContext();
+  const tracker = useOptionalTracker();
+  const { writes, playBack } = useWrites(ai);
 
   const [working, setWorking] = useState<string | null>(null);
   const ctx = useRef<ToolContext>({ seen: new Set(), now: new Date() });
@@ -136,23 +157,6 @@ export function useChatTools(ai: AIService) {
     desk: () => { if (!line.current) throw new Error("no line"); return deskForAI(line.current.desk); },
     morning: morningTime,
   }), [tasks, people]);
-
-  // The writes a card may make. Handed to the approval path and to nothing else.
-  const writes = useMemo(() => makeWriteDeps({ tasks, decisions, own: {
-    schedule, today: todayISO,
-    async paste() {
-      const none = () => [] as never[], whole = flagOn("memory_v1");
-      const [cats, who, plans] = await Promise.all([categories.list().catch(none), whole ? people.list().catch(none) : [], whole ? projects.list().catch(none) : []]);
-      return {
-        ai, gather, tasks, schedule, notes, categories: cats, today: todayISO(), peopleSvc: people, decisions,
-        ...(strands ? { strands } : {}), ...(ledger ? { ledger } : {}), ...(tracker ? { tracker } : {}),
-        ...(whole ? { people: who.map((p) => ({ id: p.id, name: p.data.name })), projects: plans.map((p) => ({ id: p.id, title: p.data.title })) } : {}),
-      };
-    },
-    gym: () => gym,
-    kept: { notes, projects, goals, people, areas: categories, accounts: money, ...(ledger ? { ledger } : {}), ...(tracker ? { tracker } : {}), ...(strands ? { strands } : {}), ...(brainMemory ? { memory: brainMemory } : {}), ...(metrics ? { metrics } : {}), ...(routine ? { routine } : {}) },
-    waiting: () => (store0 && userId ? new WaitingService(store0, userId) : null),
-  } }), [tasks, decisions, schedule, notes, categories, people, projects, goals, money, metrics, routine, strands, brainMemory, ledger, tracker, gym, store0, userId, ai, gather]);
 
   const run = useCallback(async (history: AIMessage[], system: AISystem, { recordRead, place, line: his, talk, signal, asOf }: TurnOpts): Promise<TurnResult> => {
     ctx.current.now = new Date();
@@ -201,11 +205,6 @@ export function useChatTools(ai: AIService) {
     store.finish(p.id, done.ok);
     return done.ok || done.reason === "failed" ? done : null;
   }, [store, userId, tasks, writes]);
-  const playBack = useCallback(async (kept: string): Promise<{ left: string[] }> => {
-    const u = readLineUndo(kept);
-    if (!u) throw new Error("no way back");
-    return playUndo(u, writes);
-  }, [writes]);
   const again = useCallback((content: ProposalContent) => asItStands(content, writes, todayISO()), [writes]);
   return { store, run, working, answer, ownWords, granted, playBack, again };
 }

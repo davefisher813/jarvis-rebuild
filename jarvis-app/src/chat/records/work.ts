@@ -185,7 +185,7 @@ function listOf(w: World, which: "due" | "late" | "open", tasks: readonly TaskIt
 /** "Did I finish the report", "is the plumber done", "when is the report due", "did I call the plumber": where one thing of his stands. */
 const STATUS = /^(?:did i|have i|is|are|when is|when are|was|did we|has)\b.*\b(?:done|finish(?:ed)?|complete(?:d)?|due|call(?:ed)?|send|sent|email(?:ed)?|text(?:ed)?|buy|bought|order(?:ed)?|book(?:ed)?|submit(?:ted)?|pick(?:ed)? up|drop(?:ped)? off|sign(?:ed)?|fix(?:ed)?|clean(?:ed)?|take|took|do|did|check(?:ed)?|open|still|start(?:ed)?|remember(?:ed)?|mail(?:ed)?|return(?:ed)?|schedule(?:d)?|write|wrote|make|made|reply|replied|respond(?:ed)?|get|got)\b/;
 async function standing(w: World): Promise<Read | null> {
-  const { desk } = w, { q } = w.ask, today = desk.today;
+  const { desk } = w, { q } = w.ask;
   if (!STATUS.test(q)) return null;
   const tasks = await desk.tasks(), base = q.replace(/^(?:did i|have i|is|are|when is|when are|was|did we|has)\s+/, "").replace(/\b(?:done|finished|completed?|due|yet|already|still|open|remember to|ever|over|finish)\b/g, " ").replace(/\b(?:called)\b/g, "call").replace(/\b(?:sent)\b/g, "send").replace(/\bbought\b/g, "buy").replace(/\bwrote\b/g, "write").replace(/\bmade\b/g, "make").replace(/\btook\b/g, "take");
   if (!subjectOf(base).length) return null;

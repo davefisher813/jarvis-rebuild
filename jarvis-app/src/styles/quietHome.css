@@ -115,3 +115,11 @@
 }
 .quietHome .brand img {border-radius:var(--r-sm)}
 body.sheet-open .quietHome.inputbar {visibility:hidden}
+
+/* WHILE YOU WERE AWAY, BY WHAT HE ASKED (his picks W1 to W4; chat/record.ts). The words of a row are the way to its receipt, or unfold the several things
+   that came of one ask: they read as the page's own words, never as the underlined Undo beside them. */
+.quietHome .away .away-words{flex:1;min-width:0;text-align:left}
+.quietHome .away button.away-words{color:inherit;text-decoration:none;font-size:inherit;line-height:inherit;font-family:inherit}
+.quietHome .away .away-words strong,.quietHome .away .away-words .sub{display:block}
+.quietHome .away .away-words .sub.facts{display:flex;flex-wrap:wrap;white-space:normal;overflow:visible}
+.quietHome .away-of{padding-inline-start:var(--s-4)}

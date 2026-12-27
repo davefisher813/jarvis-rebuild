@@ -7,7 +7,7 @@ import type { Desk } from "./desk";
 import type { LineContext, Read, Refs } from "./oneThing";
 import type { Shown } from "./pointing";
 import type { ProposalContent } from "./tools/proposals";
-import { askOf, keepAct, type AskOption } from "./ask";
+import { askOf, keepAct } from "./ask";
 import { handOpen } from "./hand";
 import { filedAs } from "./build";
 import { isAllDay, addDays, fmtTime, nextOccurrence } from "../schedule/calendar";

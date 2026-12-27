@@ -6,7 +6,7 @@ import { TOOL_GROUPS } from "./tools/toolGroups";
 import type { ProposalStore } from "./tools/proposals";
 import { showToast } from "../shared/toast";
 import { ByFreedom, CoreSheet, type FreedomRow } from "../core/picks";
-import { POWER_ACTIONS, POWER_WORDS, usePower, type PowerAction } from "./power";
+import { HIS_OWN_FREE, POWER_ACTIONS, POWER_WORDS, usePower, WHOSE, type PowerAction } from "./power";
 import { InboxGrantSheet, TierSheet } from "./powerSheets";
 
 export default function ToolPanel({ store, history, close, agents }: {
@@ -41,13 +41,11 @@ export default function ToolPanel({ store, history, close, agents }: {
   const inboxFree = (allowed("create_task") || allowed("update_task")) && !!limits.remaining;
   const freedom: FreedomRow[] = [
     ...TOOL_GROUPS.filter((g) => g.reads).map((g): FreedomRow => ({ key: g.key, account: acct, action: g.label, freedom: on(g.tools) ? "free" : "never", onTap: () => setTarget({ keys: g.tools, block: on(g.tools) }) })),
-    // HIS OWN WORDS ARE DONE AT ONCE (Dave, 26 December 2026: "his own words save tasks, notes, reminders, paid expenses and Waiting items at once"),
-    // with a receipt and an Undo. Only his calendar has a tier of its own below.
-    { key: "own-rest", account: "Your own words", action: "Tasks, Reminders, Notes, Facts, Decisions, What You Spent and What You’re Waiting On", freedom: "free" },
+    { key: "own-rest", account: WHOSE.his, action: HIS_OWN_FREE, freedom: "free" },
     ...(inboxFree ? [{ key: "inbox", account: acct, action: "Add, Move or Complete My Own Inbox Tasks · " + limits.remaining + " Left", freedom: "free" as const, onTap: () => setGrant(true) }] : []),
     // The same kinds of work when the idea is not his: a card, always.
-    ...TOOL_GROUPS.filter((g) => !g.reads).map((g): FreedomRow => ({ key: "w-" + g.key, account: "What HAiGEN thinks of by itself", action: g.label + (inboxFree && g.key === "tasks" ? " Outside My Inbox" : ""), freedom: on(g.tools) ? "ask" : "never", onTap: () => setTarget({ keys: g.tools, block: on(g.tools) }) })),
-    ...POWER_ACTIONS.map((k): FreedomRow => ({ key: "own-" + k, account: "Your own words", action: POWER_WORDS[k], freedom: power.power[k], onTap: () => setOwn(k) })),
+    ...TOOL_GROUPS.filter((g) => !g.reads).map((g): FreedomRow => ({ key: "w-" + g.key, account: WHOSE.its, action: g.label + (inboxFree && g.key === "tasks" ? " Outside My Inbox" : ""), freedom: on(g.tools) ? "ask" : "never", onTap: () => setTarget({ keys: g.tools, block: on(g.tools) }) })),
+    ...POWER_ACTIONS.map((k): FreedomRow => ({ key: "own-" + k, account: WHOSE.his, action: POWER_WORDS[k], freedom: power.power[k], onTap: () => setOwn(k) })),
     ...["Delete Anything", "Anything That Contacts Another Person", "Anything That Spends Money"].map((a): FreedomRow => ({ key: a, account: "Always the approval card", action: a, freedom: "ask" })),
     // W15 (Alfred, 2026-12-19, under Dave's "Anything you can decide on, do it"): the calendar row is a proposal right only. "His rule
     // stands that any calendar change takes the approval card unless he orders it himself in plain words, so the card must not claim a

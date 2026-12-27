@@ -109,6 +109,12 @@ export const actOf = (text: string | undefined): ProposalContent | null => {
   try { const v = JSON.parse(text) as ProposalContent; return v && typeof v.kind === "string" ? v : null; } catch { return null; }
 };
 export const keepAct = (c: ProposalContent): string => JSON.stringify(c);
+/** Is this line a receipt: something was changed or made ready, and whether it was taken back since? A question answered, or a choice that only led
+ *  on to something else, is not. */
+export const didThings = (m: ChatMessage): boolean => {
+  const p = m.data.provenance, a = askOf(m);
+  return m.data.role === "jarvis" && !p?.plan && (a ? (a.state === "done" || a.state === "undone") && !!(a.act || a.undo || a.back) : p?.kind === "action");
+};
 
 /** Is it waiting on him? */
 export const isOpen = (a: Ask | null): a is Ask => a?.state === "open";

@@ -2,7 +2,7 @@
 // already” ends with the thing found, or a plain “I can't find it,” never a guess"). One finder (search/find.ts) over everything of his, this
 // conversation and every other. A thing found is given in its own words with where it lives and its day. A thing not found is said to be not
 // found, with what was not looked at. Someone else's words are read out as theirs, and nothing in them is done.
-import { actOf, askOf } from "../ask";
+import { actOf, askOf, didThings } from "../ask";
 import { readFact } from "../memory";
 import { asksHandled } from "../handled";
 import { readWhy, whyAnswer } from "../rules";
@@ -194,7 +194,7 @@ async function toldAlready(w: World): Promise<Read> {
 /** "What did you do today": what it did, from the receipts on the lines that did it, in every chat. */
 async function whatWasDone(w: World): Promise<Read> {
   const today = w.desk.today, s = readSpan(w.ask.q, today, { past: true }) ?? { from: today, to: today, label: "Today" }, all = (await w.allSaid?.().catch(() => null)) ?? w.history;
-  const rows = all.filter((m) => { const a = m.data.provenance?.ask, on = localDay(Date.parse(m.data.ts)); return m.data.role === "jarvis" && on >= s.from && on <= s.to && (a ? a.state === "done" || a.state === "undone" : m.data.provenance?.operation?.state === "saved"); }).sort((a, b) => a.data.ts.localeCompare(b.data.ts));
+  const rows = all.filter((m) => { const a = m.data.provenance?.ask, on = localDay(Date.parse(m.data.ts)); return m.data.role === "jarvis" && on >= s.from && on <= s.to && (a ? didThings(m) : m.data.provenance?.operation?.state === "saved"); }).sort((a, b) => a.data.ts.localeCompare(b.data.ts));
   // One he took back is said as that, and is not one of the things done.
   const stands = rows.filter((m) => m.data.provenance?.ask?.state !== "undone").length;
   return answered([stands ? `${s.label} · ${several(stands, "Thing")} Done` : `${s.label} · Nothing Done Here${rows.length ? "" : " Yet"}`, ...rows.slice(-10).map((m) => `${clockOf(m.data.ts)} · ${cut(said(m).replace(/\n+/g, ", "), 110)}`), rows.length > 10 ? `${rows.length - 10} More Before That` : null], rows.filter((m) => m.data.provenance?.ask?.state !== "undone").flatMap((m) => m.data.provenance?.refs?.slice(0, 1).map(({ kind, id, label }) => ({ kind, id, label })) ?? []));

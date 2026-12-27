@@ -1,3 +1,4 @@
+import { useAskNeeds } from "../chat/askNeeds";
 import QuietHome, { type HomeDoors } from "./QuietHome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { focusStarted } from "../events/focus";
@@ -427,6 +428,8 @@ export default function TodayFlow({
   // The fix for a connection problem (see "EVERY PROBLEM CARRIES ITS FIX" where the rows are built). These are hooks, so they stand
   // here with the other hooks: this page returns early for an open event, the gym and the month's report.
   const incidentModels = conn.answer ? bannerModels(conn.answer.accounts, incidentsOnToday.ledger) : [];
+  // Every card still waiting on him in a conversation (chat/askNeeds.ts): a line in Needs You, and one door on Full Day.
+  const waitingInChat = useAskNeeds();
   const mend = useConnectionFix({ token: authSession?.access_token, refresh: conn.refresh, fallback: onGoConnections, where: "Needs You" });
   const worstFix = conn.worst ? fixFor(conn.worst.view) ?? "check_again" : null;
   useWarmReconnect(mend.google, [
@@ -4571,7 +4574,7 @@ export default function TodayFlow({
   const clashNow = imminentClash(todayEvents, nhm);
   const handClash = clashNow ? {about:`clash:${[clashNow.first.id, clashNow.second.id].sort().join("+")}`,title:clashWords(clashNow),at:new Date(`${today}T${clashNow.leaveBy ?? clashNow.second.data.start}:00`).getTime()} : null;
   if (jobsOnly) { const hit = clashNow;
-    return <>{watch}<Needs countOnly owner={userId} limit={0} tasks={todaysTasks(taskItems,today,emailAsNormal)} {...namesForNeeds} open={()=>{}} hub={()=>{}} more={()=>{}} waiting={waitingSvc} today={today}
+    return <>{watch}<Needs countOnly asks={waitingInChat} owner={userId} limit={0} tasks={todaysTasks(taskItems,today,emailAsNormal)} {...namesForNeeds} open={()=>{}} hub={()=>{}} more={()=>{}} waiting={waitingSvc} today={today}
       above={hit ? [`clash:${[hit.first.id, hit.second.id].sort().join("+")}`] : []} also={parked.length}
       clash={handClash}
       addressesOf={(id)=>emailsOf(peopleList.find(p=>p.id===id)?.data ?? {}).map(m=>m.value)}/></>; }
@@ -4584,7 +4587,7 @@ export default function TodayFlow({
     {home ? <QuietHome key={userId} note={onOpenEntity ? (id) => onOpenEntity("note", id) : undefined} first={first ? { title: first.data.text, open: () => readTask(first.id) } : null} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
       parked={parked.length === 0 ? null : <>{parked.map((p) => <button key={p.notice} className="hg-line" onClick={() => void p.action.run()}><KindGlyph kind={p.key === "connection" ? "mail" : "task"} /><span className="hg-line-words">{p.parts[0]}<span className="detail">{p.parts[1]}</span></span><span className="hg-line-act">{p.action.label}</span></button>)}</>}
       mail={conn.answer?.accounts ?? null}
-      needs={(limit,x)=><Needs owner={userId} limit={limit} also={parked.length} clash={handClash} {...(x ? {above:x.above,onLead:x.onLead,onUnread:x.onUnread,...(x.countOnly ? {countOnly:true} : {})} : {})} {...namesForNeeds} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full}
+      needs={(limit,x)=><Needs asks={waitingInChat} owner={userId} limit={limit} also={parked.length} clash={handClash} {...(x ? {above:x.above,onLead:x.onLead,onUnread:x.onUnread,...(x.countOnly ? {countOnly:true} : {})} : {})} {...namesForNeeds} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full}
         waiting={waitingSvc} today={today} openWaiting={(id)=>setReading({kind:"waiting",id})} addressesOf={(id)=>emailsOf(peopleList.find(p=>p.id===id)?.data ?? {}).map(m=>m.value)}/>}
       briefSays={pushSays(pushed)}
       briefing={<>
@@ -4600,7 +4603,7 @@ export default function TodayFlow({
       </>}
       events={todayEvents} event={readEvent}
       problem={problems.length > 0 ? <ProblemRow problems={problems} /> : null} /> : <TodayPage
-      pendingReviews={flagOn("chat_tools_v1") && onReviewChat ? <PendingReviews open={onReviewChat} /> : null}
+      pendingReviews={waitingInChat?.length ? <PendingReviews waiting={waitingInChat} /> : null}
       greeting={name ? `${greetingFor(now)}, ${name}` : greetingFor(now)}
       dateLong={longDate(now)}
       summary={daySummary(todayEvents, taskItems, today, movesCount(goalIdx, todaysTasks(taskItems, today, emailAsNormal)), emailAsNormal)}

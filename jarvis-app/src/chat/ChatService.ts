@@ -2,6 +2,7 @@ import { isDuplicateKey, type Store, type Item, type ItemData } from "@core";
 import { ENTITY_CHAT, type ChatMessageData } from "./types";
 import { COACH_THREAD } from "./coachThread";
 import { waitingAsks } from "./ask";
+import { bareOf } from "./bare";
 
 export interface ChatMessage {
   id: string;
@@ -104,14 +105,13 @@ export class ChatService {
   private async drop(rows: { id: string; data: unknown }[]) {
     const last = new Map<string, string>();
     for (const i of rows) {
-      const d = i.data as ChatMessageData, op = d.provenance?.kind === "action" ? d.provenance.operation : undefined;
-      if (op && !d.receipt) last.set(op.id, op.state === "undone" ? "undone" : last.get(op.id) ?? i.id);
+      const op = bareOf(i.id, i.data as ChatMessageData)?.operation;
+      if (op) last.set(op.id, op.state === "undone" && op.id !== i.id ? "undone" : last.get(op.id) ?? i.id);
     }
     for (const i of rows) {
-      const d = i.data as ChatMessageData, op = d.provenance?.operation;
-      if (op && last.get(op.id) === i.id) {
-        const text = op.tool === "create_task" ? "Task Added" : op.tool === "update_task" ? "Task Changed" : "Change Saved";
-        await this.store.create(this.ownerId, ENTITY_CHAT, { role: "jarvis", receipt: true, text, ts: d.ts, provenance: { kind: "action", operation: op } } as unknown as ItemData);
+      const d = i.data as ChatMessageData, bare = bareOf(i.id, d);
+      if (bare && last.get(bare.operation.id) === i.id) {
+        await this.store.create(this.ownerId, ENTITY_CHAT, { role: "jarvis", receipt: true, text: bare.text, ts: d.ts, provenance: { kind: "action", operation: bare.operation } } as unknown as ItemData);
       }
       await this.store.delete(this.ownerId, i.id);
       if (d.files?.length) void this.dropFiles?.(i.id).catch(() => {});
@@ -235,10 +235,9 @@ export class ChatService {
   async remove(id: string): Promise<ChatMessage | null> {
     const row = await this.store.read(this.ownerId, id);
     if (!row || row.entityType !== ENTITY_CHAT) return null;
-    const d = row.data as unknown as ChatMessageData, op = d.provenance?.kind === "action" ? d.provenance.operation : undefined;
-    if (op && !d.receipt) {
-      const text = op.tool === "create_task" ? "Task Added" : op.tool === "update_task" ? "Task Changed" : "Change Saved";
-      await this.store.create(this.ownerId, ENTITY_CHAT, { role: "jarvis", receipt: true, stoodFor: id, text, ts: d.ts, ...(d.chat ? { chat: d.chat } : {}), provenance: { kind: "action", operation: op } } as unknown as ItemData);
+    const d = row.data as unknown as ChatMessageData, bare = bareOf(id, d);
+    if (bare) {
+      await this.store.create(this.ownerId, ENTITY_CHAT, { role: "jarvis", receipt: true, stoodFor: id, text: bare.text, ts: d.ts, ...(d.chat ? { chat: d.chat } : {}), provenance: { kind: "action", operation: bare.operation } } as unknown as ItemData);
     }
     await this.store.delete(this.ownerId, id);
     LAST.set(this.store, (LAST.get(this.store) ?? []).filter((i) => i.id !== id));

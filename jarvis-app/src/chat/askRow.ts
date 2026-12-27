@@ -1,0 +1,52 @@
+// A WAITING CARD AS ONE LINE (Dave's order, 26 December 2026: unanswered ones "collapse to compact rows and also live in Needs You without
+// duplicating the record"). The row in the conversation and the line in Needs You are the same record, so what they say is worked out once, here.
+// Pure.
+import type { RowKind } from "../shared/anatomy";
+import { actOf, type Ask } from "./ask";
+import type { IdeaKind } from "./ideas";
+import { subjectOf } from "./tools/proposals";
+import type { DeletedOf } from "./tools/changes";
+import type { EditOf } from "./tools/edits";
+
+const OF: Record<EditOf | DeletedOf, RowKind> = { task: "task", event: "event", note: "note", project: "project", goal: "goal", person: "person", waiting: "person", bill: "money", expense: "money", strand: "insight", memory: "insight" };
+const IDEA_OF: Record<IdeaKind, RowKind> = { clash: "event", bill: "money", follow: "person", late: "task", moved: "task", birthday: "person" };
+
+/** The kind of thing it is about, for its icon. */
+export function kindOfAsk(a: Ask): RowKind {
+  if (a.idea) return IDEA_OF[a.idea.kind];
+  const c = actOf(a.act);
+  switch (c?.kind) {
+    case "move_event": case "cancel_events": return "event";
+    case "track": return c.side === "owe" ? "task" : "person";
+    case "revoke_decision": case "capture_decision": return "decision";
+    case "log_set": case "amend_set": return "gym";
+    case "draft_message": return "mail";
+    case "edit": case "delete_record": return OF[c.of];
+    case "pay_bill": case "set_budget": case "set_balance": case "add_sub": return "money";
+    case "create_record": return c.of === "area" ? "insight" : c.of;
+    case "log_metric": return "health";
+    case "protect": return "event";
+    case "add_to_note": return "note";
+    case "remember": return "insight";
+    case "save": {
+      const k = c.plan[0]?.kind;
+      return k === "event" || k === "note" || k === "person" || k === "decision" ? k : k === "bill" || k === "expense" ? "money" : k === "fact" ? "insight" : "task";
+    }
+    case "create_task": case "update_task": case "delete_tasks": case "correct": return "task";
+    default: return a.question || a.by ? "assistant" : "insight";
+  }
+}
+
+/** A line of a card that only says nothing has happened yet: true of every waiting card, so it says nothing about this one. */
+const NOTHING_YET = /^(?:nothing (?:was |is |has )?(?:changed|saved)|it is not on your)/i;
+
+/** What it is about, where its title alone does not say: "Delete this task?" is about one task, and "What Time?" is about one thing. Null when the
+ *  title says it. In parts, each a fact of its own. */
+export function underAsk(a: Ask): string[] | null {
+  if (a.by) return [`From ${a.by}`];
+  const c = actOf(a.act), about = c ? subjectOf(c) : "";
+  if (about) return a.title.toLowerCase().includes(about.toLowerCase()) ? null : [about];
+  const line = (a.lines ?? []).find((l) => l && !NOTHING_YET.test(l));
+  if (line) return line.split(" \u00b7 ");
+  return a.options?.length ? a.options.slice(0, 3).map((o) => o.label) : null;
+}

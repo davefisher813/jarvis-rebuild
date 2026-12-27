@@ -1,8 +1,8 @@
 // THE BENCH BOTH BATTERIES STAND ON: the real conversation over a store in memory, on a night that does not move (Saturday, December 26, 2026,
 // 5:45 PM in New York), with the AI on, off or out of reach. A test file imports this before anything else, because the stand-ins below have to be
 // in place before the conversation is read in.
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterAll, afterEach, beforeAll, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { InMemoryAdapter, Store } from "@core";
 import { NotesProvider, useDecisions, useLedger, useNotes, usePeople, useSchedule, useStore, useStrands, useTasks, useTracker } from "../data/NotesProvider";
@@ -164,3 +164,5 @@ export const secondScreen = (store: Store) => render(<NotesProvider userId={user
 /** Every write as it was made, and what the server holds of one kind for whoever is signed in. */
 export const allWrites = () => wrote;
 export const held = (store: Store, type: string) => store.listForUser(user, type);
+/** Whoever is signed in. */
+export const me = () => user;

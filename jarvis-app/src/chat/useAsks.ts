@@ -59,8 +59,8 @@ export function useAsks(deps: AskDeps, msgs: readonly ChatMessage[], o: {
   useEffect(() => { for (const id of held) unseen.current.add(id); }, [held]);
   useEffect(() => { if (!busy) drawn.current = new Set(open); });
 
-  // A line in Needs You opens the card it is about.
-  useEffect(() => { const look = () => { const id = takeOpen(); if (id) setTapped(id); }; look(); return hearOpen(look); }, [setTapped]);
+  // A line in Needs You opens the card it is about, once this conversation has it in hand.
+  useEffect(() => { const look = () => { const id = takeOpen((x) => msgs.some((m) => m.id === x)); if (id) setTapped(id); }; look(); return hearOpen(look); }, [setTapped, msgs]);
 
   const shown = msgs.filter((m) => !held.has(m.id));
   const openId = busy ? (tap && tap.at > from.current ? tap.id : null) : whichOpen(shown, tapped, last, now, unseen.current);

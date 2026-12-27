@@ -1,3 +1,4 @@
+import type { AskNeed } from "../chat/askNeeds";
 import { KindGlyph, type RowKind } from "../shared/anatomy";
 import MailJobs from "../email/MailJobs";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -49,7 +50,10 @@ export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[
 type Line=Need&{open:()=>void;follow?:string};
 const DAY_MS=86_400_000;
 
-export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,more,waiting,today,openWaiting,addressesOf,above,onLead,clash,countOnly,also,onUnread}:{limit:number;tasks:TaskItem[];open:(id:string)=>void;owner:string;hub:()=>void;more:()=>void;
+export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,more,waiting,today,openWaiting,addressesOf,above,onLead,clash,countOnly,also,onUnread,asks}:{limit:number;
+  /** WHAT HE LEFT WAITING IN A CONVERSATION (Dave's order, 26 December 2026: "anything needing him parks in Needs You"): each card still open in any of
+   *  his chats is one line here, the card itself and never a copy of it. Null: not read yet, so nothing is said about the count. */
+  asks?:readonly AskNeed[]|null;tasks:TaskItem[];open:(id:string)=>void;owner:string;hub:()=>void;more:()=>void;
   /** EVERY ROW NAMES THE ACTUAL THING (Dave, 26 December 2026). What a flagged line is about is named from all he has: `everyTask` is every
    *  task and reminder (a reminder is never one of today's `tasks`, which is why seven rows once said "A Reminder"), `events` his calendar.
    *  Absent means not read, and then nothing is hidden on the strength of it. */
@@ -218,13 +222,15 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   const known=(kind:string)=>kind==="task"||kind==="reminder" ? !!everyTask : kind==="event" ? !!events : !!waitNames;
   const raised=raisedAll.filter(f=>!said.has(f.key) && stillThere(f,titleOf,known));
   if(raised.length) lines.push({key:"raised",about:"raised",cls:"blocker",kind:"assistant",title:raisedHead(raised.length),why:raisedNames(raised,titleOf),always:true,list:"raised",open:()=>{fail("");setRaisedOpen(true);}});
+  for(const a of asks ?? []) lines.push({key:"ask:"+a.id,about:a.about,cls:"decision",kind:a.kind,title:a.title,...(a.why ? {why:a.why.join(" \u00b7 ")} : {}),half:true,list:"ask",open:a.open});
   const {queue}=rankNeeds(lines,now);
   const byKey=new Map(lines.map(l=>[l.key,l]));
   const {shown,left}=fit(queue,limit);
   const listedTasks=queue.filter(n=>n.list==="task").length;
   // THE COUNTS ON ONE SCREEN AGREE (Dave, 26 December 2026: the page said "Eight things need you" over a line that said "Flagged 9 Things").
   // The one line for what his assistants flagged was counted as one thing. Each thing it holds is a thing that needs him.
-  const asked=queue.length-listedTasks+(above?.length ?? 0)+(also ?? 0)+Math.max(0,raised.length-1);
+  // The cards in his conversations are counted where every page can see them (shell/useWaiting.ts), so they are left out of this number.
+  const asked=Math.max(0,queue.length-listedTasks-(asks?.length ?? 0))+(above?.length ?? 0)+(also ?? 0)+Math.max(0,raised.length-1);
   const clearRaised=(gone:RaisedFinding[])=>{
     const keys=gone.map(g=>g.key);
     setRaised(rs=>rs.filter(r=>!keys.includes(r.key)));
@@ -236,7 +242,8 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
     if(id && (kind==="task"||kind==="reminder") && (everyTask ?? tasks).some(t=>t.id===id)) open(id); else if(id && kind==="event" && openEvent) openEvent(id);
     else if(id && kind==="waiting" && openWaiting) openWaiting(id); else if(kind==="question"||kind==="request"||kind==="flag") hub();
   };
-  useEffect(()=>{ if(seen) setAsked(asked); },[asked,seen]);
+  const ready=seen && asks!==null;
+  useEffect(()=>{ if(ready) setAsked(asked); },[asked,ready]);
   useEffect(()=>{setListed(listedTasks);},[listedTasks]);
   useEffect(()=>()=>setListed(null),[]);
   // The line that leads, when it is more pressing than his next task: the page's opening sentence names it.
@@ -247,17 +254,18 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   // THE HANDOVER AND THE FOUR LANES (deliver/lanes.ts). The one thing that leads, in the page's own order: a clash, then the line that
   // presses, then his next task. It is left where the conversation can say it in one line, with its lane; everything else stays a line
   // here. A thing seen on this page has been handed over: the conversation does not say it again today.
-  const top:Need|null=clash ? {key:"clash",about:clash.about,cls:"conflict",kind:"event",title:clash.title,due:clash.at,clock:true,list:"clash"} : lead ?? queue.find(n=>n.list==="task") ?? queue[0] ?? null;
+  const top:Need|null=clash ? {key:"clash",about:clash.about,cls:"conflict",kind:"event",title:clash.title,due:clash.at,clock:true,list:"clash"} : lead ?? queue.find(n=>n.list==="task") ?? queue.find(n=>!n.half) ?? null;
   const lane=top ? laneOf(top,{now,nextOpen:nextLikelyOpen(owner,now),lead:true}) : "needs";
   // Its condition is the thing and its clock, never "2 Days Late": a day turning over is not news.
-  const handing:Handing|null=top && seen && (lane==="handover"||lane==="interrupt") ? {about:top.about,sign:top.clock && top.due!==undefined ? String(top.due) : top.title,kind:top.kind,title:top.title,...(top.why ? {why:top.why} : {}),lane} : null;
+  const handing:Handing|null=top && ready && (lane==="handover"||lane==="interrupt") ? {about:top.about,sign:top.clock && top.due!==undefined ? String(top.due) : top.title,kind:top.kind,title:top.title,...(top.why ? {why:top.why} : {}),lane} : null;
   const handKey=handing ? [handing.about,handing.sign,handing.title,handing.why,handing.lane].join("|") : "";
   useEffect(()=>{ setHandover(handing); if(handing && !countOnly) handed(owner,handing,day); },[handKey,countOnly,owner,day]);
   useEffect(()=>()=>setHandover(null),[]);
   if(countOnly) return null;
   return <>
     {shown.map(n=>{ const l=byKey.get(n.key)!; return <button className="hg-line" key={n.key} {...(l.follow ? {"data-follow":l.follow} : {})} onClick={l.open}><KindGlyph kind={n.kind} /><span className="hg-line-words">{n.title}
-      {n.why && <span className="detail">{n.tone ? <span className={"fact "+n.tone}>{n.why}</span> : n.why}</span>}</span></button>; })}
+      {n.why && <span className="detail">{n.tone ? <span className={"fact "+n.tone}>{n.why}</span> : n.why.includes(" \u00b7 ") ? n.why.split(" \u00b7 ").map((w,i)=><span className="core-fact" key={i}>{w}</span>) : n.why}</span>}</span></button>; })}
+    {!!left.ask && <HomeDoor kind="decision" onClick={()=>byKey.get(queue.filter(n=>n.list==="ask" && !shown.includes(n))[0]!.key)?.open()} left={left.ask}>All Waiting in the Chat</HomeDoor>}
     {!!left.follow && <HomeDoor kind="mail" onClick={more} left={left.follow}>All You’re Waiting On</HomeDoor>}
     {!!left.look && <HomeDoor kind="assistant" onClick={hub} left={left.look}>{STATE_WORDS.all}</HomeDoor>}
     {!!left.question && <HomeDoor kind="decision" onClick={hub} left={left.question}>All Questions</HomeDoor>}

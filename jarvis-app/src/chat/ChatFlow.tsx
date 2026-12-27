@@ -18,7 +18,7 @@ import { useHeld } from "./useHeld";
 import { beginTurn, endTurn, unfinished } from "./turnMark";
 import { idsFrom } from "./sameId";
 import { deadEnd, holdsSomething } from "./tools/deadEnds";
-import { undoRecord } from "./record";
+import { doneGroups, recordRows, undoRecord } from "./record";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { refileWith, type Undo } from "./refile";
@@ -40,7 +40,7 @@ import { useFreshLists } from "../data/useFreshLists";
 import { COACH_THREAD } from "./coachThread";
 import { COACH_PRIVATE, COACH_UNREAD, coachInstructions, coachScene } from "../gym/coach";
 import { healthIsPrivate } from "../categories/privateAreas";
-import { actOf, askOf, canUndo, CARD_MS, filledIn, isOpen, jobsOf, keepAct, wasCutOff, type Ask, type AskOption } from "./ask";
+import { actOf, askOf, canUndo, CARD_MS, didThings, filledIn, isOpen, jobsOf, keepAct, wasCutOff, type Ask, type AskOption } from "./ask";
 import AskLine, { PlanLine, type LineAct } from "./AskLine";
 import { useAsks } from "./useAsks";
 import { useIdeas } from "./useIdeas";
@@ -58,7 +58,7 @@ import { eventFacts } from "./tools/changes";
 import { slotOf, type ProposalContent, type ProposalTool } from "./tools/proposals";
 import type { Executed } from "./tools/execute";
 import { asHis, asksBack } from "./tools/own";
-import { weekdayLongDate } from "../shared/dateFormat";
+import { shortDate, weekdayLongDate } from "../shared/dateFormat";
 import { canSpeak, speak, stopSpeaking } from "../messages/readAloud";
 import { useUserId, useSettings, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, useOptionalLedger, useOptionalTracker, useOptionalMoney, useOptionalMetrics, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useStore } from "../data/NotesProvider";
 import { WaitingService } from "../substrate/waiting/WaitingService";
@@ -87,14 +87,12 @@ import { clock12 } from "../shared/clock";
 import { supabase } from "../auth/supabaseClient";
 import OptionsSheet from "../shared/OptionsSheet";
 import ToolPanel from "./ToolPanel";
-import { handled } from "./handled";
 import { ASKED_NOT_DONE, beforeHisLine, chatToolPrompt, FILED_ALREADY, LOOK_AT_THIS, HANDED, NOT_AN_END, NOT_DONE_YET, REFUSAL_TEXT, UNDO_TEXT } from "./tools/toolPrompt";
 import { citedRefs } from "./tools/turn";
 import { chatToolsOn, useChatTools, type TurnOpts } from "./tools/useChatTools";
 import AskCard from "./AskCard";
 import { clashWords, homeZone, repairFor, trueClashes } from "../schedule/reality";
 import type { HoldVerdict } from "../core/picks";
-import { chipArea } from "../shared/CatChipLine";
 import { canShow, FILES_ROOM, goesByLink, lately, show, type SentFile } from "./pictures";
 import { takePasted } from "./pastedWords";
 import ChatBox, { type ChatBoxHandle, type Sent } from "../box/ChatBox";
@@ -115,7 +113,7 @@ const going = (msgs: readonly ChatMessage[], m: ChatMessage): boolean => {
 /** What is said today in the main conversation, or everything in a separate chat. */
 const shownOf = (msgs: ChatMessage[], today: boolean) => { if (!today) return msgs; const d = new Date(); d.setHours(0, 0, 0, 0); return msgs.filter((m) => Date.parse(m.data.ts) >= d.getTime()); };
 
-import { asksForChange, besideTheCard, looksLikeEdit, notDoneLine, screenClaims, tallyOf } from "./tools/turnWords";
+import { asksForChange, besideTheCard, notDoneLine, screenClaims, tallyOf } from "./tools/turnWords";
 import { WRITE_TOOL_NAMES } from "./tools/registry";
 import { nowHHMM } from "../today/todayData";
 import { looksLikeQuestion, type Prior } from "./answers";
@@ -1171,7 +1169,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   /** "LOOK BACK A FEW MINUTES AND ADD THE TASKS I ASKED FOR" (lookBack.ts; it could not see any, 26 December 2026). His own lines in that stretch, in every
    *  conversation; the ones nothing came of are read again as he meant them when he said them, and done the way they would have been then. */
   const goBack = async (text: string, line: Omit<Line, "text" | "asked" | "desk" | "off" | "c">, of: Quoted | null): Promise<"held" | "went" | null> => {
-    const read = readLookBack(text, todayISO(line.at), line.at), own = of?.turn[0]?.data.role === "user" ? of.turn[0] : null;
+    // "Did you get this?", said to a line, is "did you get that?".
+    const read = readLookBack(of ? text.replace(/\b(?:this|that)(?: (?:one|line|message))?\b/i, "that") : text, todayISO(line.at), line.at), own = of?.turn[0]?.data.role === "user" ? of.turn[0] : null;
     // Said to one line, it is that line, however long ago it was: "you didn't add this", "did you get that?", and to a line of his own, "do this".
     const asked: LookBack | null = own && (read ? read.label === "The Last Day" : of!.to === own && THIS_ONE.test(text)) ? { want: read?.want ?? "add", label: "That Message", only: own.id, ...(read?.soft ? { soft: true as const } : {}) } : read;
     if (!asked) return null;
@@ -1965,8 +1964,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const later = new Map(laterOpen(msgs).map((l) => [l.id, l.later] as const));
   const byHand = (m: ChatMessage): LineAct[] => keepAs("").map((o) => ({ label: o.label, onTap: () => void now.current.fileByHand(m, o.key as "task" | "note") }));
   /** What is under a line that says something is waiting: a held line goes now if he says so, and a job is his to take back or keep for himself. */
+  // A receipt an older build wrote keeps its Undo on its line for its seven days, like every other.
+  const olderUndo = useMemo(() => (msgs.some((m) => m.data.provenance?.inverse) ? new Set(recordRows(msgs).filter((r) => r.undo && !askOf(r.m)).map((r) => r.m.id)) : null), [msgs]);
   const waysOn = (m: ChatMessage): LineAct[] | undefined => {
     const l = later.get(m.id), h = m.data.provenance?.hand;
+    if (olderUndo?.has(m.id)) return [{ label: "Undo", onTap: () => void reverseReceipt(m) }];
     // A question is nothing to file.
     if (l) return [...(l.why && !l.going ? [{ label: "Try Now", onTap: () => now.current.goNow(m.id) }] : []), ...(looksLikeQuestion(l.text) || l.doc ? [] : byHand(m))];
     // Turned down by a setting of his own: the line that says so carries the way to it.
@@ -2000,12 +2002,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       {toolsOn && panel === "tools" && <ToolPanel store={tools.store} history={() => setPanel("history")} close={() => setPanel(null)} />}
       {toolsOn && panel === "history" && <OptionsSheet title="Recent Receipts" onClose={() => setPanel(null)}
         rows={[
-          ...handled(msgs, false).text.split("\n").map((label, i) => ({ key: String(i), icon: "check" as const, label })),
-          ...msgs.filter(m => m.data.provenance?.inverse && Date.now() - Date.parse(m.data.ts) < 7 * 86400000 &&
-            !msgs.some(a => a.data.provenance?.operation?.state === "undone" && a.data.provenance.operation.id === m.data.provenance?.operation?.id))
-            .reverse().map(m => ({ key: "undo" + m.id, icon: "redo" as const, label: "Undo · " + m.data.text, onClick: () => void reverseReceipt(m) })),
-          ...msgs.filter(m => canUndo(askOf(m), Date.now())).reverse().map(m => ({ key: "undo" + m.id, icon: "redo" as const, label: "Undo · " + m.data.text.split("\n")[0], onClick: () => { setPanel(null); on.undo(m); } })),
-          ...msgs.filter(m => m.data.reads?.length).slice(-5).reverse().map(m => ({ key: m.id, icon: "read" as const, label: "Read · " + m.data.reads!.join(", ").replaceAll("_", " "), value: new Date(m.data.ts).toLocaleDateString() })),
+          // A tap goes to the line itself, where what it did, and its Undo, stand.
+          ...doneGroups(msgs).filter((g) => g.rows[0]!.m.data.role === "jarvis").slice(0, 25).map((g) => ({ key: g.id, icon: "check" as const, label: g.title, value: shortDate(todayISO(new Date(g.at))), onClick: () => { setPanel(null); jumpToMessage(g.id); } })),
+          ...(msgs.some((m) => didThings(m)) ? [] : [{ key: "none", icon: "info" as const, label: "Nothing Changed in This Chat Yet" }]),
+          ...msgs.filter(m => m.data.reads?.length).slice(-5).reverse().map(m => ({ key: m.id, icon: "read" as const, label: "Read · " + m.data.reads!.join(", ").replaceAll("_", " "), value: shortDate(todayISO(new Date(m.data.ts))) })),
         ]} />}
       {/* The shell's own bar names the conversation, so only a chat drawn without one (a separate chat's tools stay with it) has a head. */}
       {thread === undefined ? <PageHeader title="Chat" headActions={toolsOn && <button type="button" className="nav-action-text" onClick={() => setPanel("tools")}>Chat Tools</button>} hero={<div className="pagehead-title">HAiGEN</div>} />

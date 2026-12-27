@@ -1,14 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { ChooseRows } from "../core/picks";
-import { KindGlyph, type RowKind } from "../shared/anatomy";
+import { KindGlyph } from "../shared/anatomy";
 import { Check } from "../shared/icons";
 import AskCard from "./AskCard";
 import { actOf, canUndo, isStale, type Ask, type Job, type Plan } from "./ask";
+import { kindOfAsk, underAsk } from "./askRow";
 import type { ChatMessage } from "./ChatService";
-import type { IdeaKind } from "./ideas";
 import { CANCEL_LABEL, cardFace, confirmLabel, subjectOf } from "./tools/proposals";
-import type { DeletedOf } from "./tools/changes";
-import type { EditOf } from "./tools/edits";
 
 // ONE LINE OF THE CONVERSATION THAT NEEDS HIM, OR DID (Dave's order, 26 December 2026; the team's agreement, 22 December 2026). The same
 // record in every state it has: a card while it is the one open, one plain row while another is, a card that takes no second tap while it is
@@ -50,33 +48,6 @@ export function askName(a: Ask): string {
   if (a.kind === "choice") return "Choice";
   return a.tool ? "Proposed Change" : "Approval Required";
 }
-const OF: Record<EditOf | DeletedOf, RowKind> = { task: "task", event: "event", note: "note", project: "project", goal: "goal", person: "person", waiting: "person", bill: "money", expense: "money", strand: "insight", memory: "insight" };
-const IDEA_OF: Record<IdeaKind, RowKind> = { clash: "event", bill: "money", follow: "person", late: "task", moved: "task", birthday: "person" };
-const glyphFor = (a: Ask): RowKind => {
-  if (a.idea) return IDEA_OF[a.idea.kind];
-  const c = actOf(a.act);
-  switch (c?.kind) {
-    case "move_event": case "cancel_events": return "event";
-    case "track": return c.side === "owe" ? "task" : "person";
-    case "revoke_decision": case "capture_decision": return "decision";
-    case "log_set": case "amend_set": return "gym";
-    case "draft_message": return "mail";
-    case "edit": case "delete_record": return OF[c.of];
-    case "pay_bill": case "set_budget": case "set_balance": case "add_sub": return "money";
-    case "create_record": return c.of === "area" ? "insight" : c.of;
-    case "log_metric": return "health";
-    case "protect": return "event";
-    case "add_to_note": return "note";
-    case "remember": return "insight";
-    case "save": {
-      const k = c.plan[0]?.kind;
-      return k === "event" || k === "note" || k === "person" || k === "decision" ? k : k === "bill" || k === "expense" ? "money" : k === "fact" ? "insight" : "task";
-    }
-    case "create_task": case "update_task": case "delete_tasks": case "correct": return "task";
-    default: return a.question || a.by ? "assistant" : "insight";
-  }
-};
-
 export default function AskLine({ m, a, open, now, on, line }: {
   m: ChatMessage;
   a: Ask;
@@ -108,9 +79,10 @@ export default function AskLine({ m, a, open, now, on, line }: {
     return <AskCard {...words} no={CANCEL_LABEL} yes={a.yes ?? (c ? confirmLabel(c) : "Yes")} onYes={() => on.yes(m, a)} onEdit={(key, value) => on.edit(m, a, key, value)} />;
   }
   if (a.state === "open") {
-    // Folded: what it asks, on one row, and a tap opens it where it stands.
+    // Folded: what it asks and what about, on one row, and a tap opens it where it stands.
+    const under = underAsk(a);
     return <button type="button" className="hg-line ask-row" data-mid={m.id} onClick={() => on.open(m, a)}>
-      <KindGlyph kind={glyphFor(a)} /><span className="hg-line-words"><span>{a.title}</span>{c && !a.title.includes(subjectOf(c)) && <span className="facts"><span className="fact">{subjectOf(c)}</span></span>}</span>
+      <KindGlyph kind={kindOfAsk(a)} /><span className="hg-line-words"><span>{a.title}</span>{under && <span className="facts">{under.map((f, i) => <span className="fact" key={i}>{f}</span>)}</span>}</span>
     </button>;
   }
   if (a.state === "queued") {

@@ -90,6 +90,20 @@ export interface PlanJob { content: ProposalContent; own: boolean; after?: numbe
 /** A tap this soon after a card was answered, or was opened, is the end of the last tap and not a new one. */
 export const THUMB_MS = 450;
 
+/** ONE ROAD BACK. The kept way back is played and the line says so: from the conversation, and from every other page that lists what was done
+ *  (useUndo.ts). What was edited since is left as it is, and said. */
+export async function takeBack(d: Pick<AskDeps, "now" | "list" | "undo" | "revise" | "undone">, id: string): Promise<void> {
+  const m = (await d.list()).find((x) => x.id === id), a = askOf(m);
+  if (!m || !a?.undo || a.state !== "done") return;
+  const { left } = await d.undo(a.undo);
+  const c = actOf(a.act);
+  const said = left.map((t) => `${t} Changed Since · Undo Left It Alone`);
+  const whole = left.length > 0 && !(c?.kind === "save" && c.plan.length > left.length) && !(c?.kind === "delete_tasks" && c.tasks.length > left.length);
+  const { undo: _u, rest: _r, flip: _f, ...kept } = a;
+  await d.revise(id, (whole ? said : [a.back ?? "Undone", ...said]).join("\n"), { kind: "records", ...(m.data.provenance?.refs ? { refs: m.data.provenance.refs } : {}), ask: { ...kept, state: whole ? "done" : "undone", at: d.now() } });
+  if (!whole && c) await d.undone?.(c, a, id);
+}
+
 export class Asks {
   private tapAt = 0;
   private at = new Set<string>();
@@ -346,18 +360,9 @@ export class Asks {
   }
 
   async undo(id: string): Promise<void> {
-    const m = (await this.d().list()).find((x) => x.id === id), a = askOf(m);
-    if (!m || !a?.undo || a.state !== "done" || this.at.has(id)) return;
+    if (this.at.has(id)) return;
     this.at.add(id);
-    try {
-      const { left } = await this.d().undo(a.undo);
-      const c = actOf(a.act);
-      const said = left.map((t) => `${t} Changed Since · Undo Left It Alone`);
-      const whole = left.length > 0 && !(c?.kind === "save" && c.plan.length > left.length) && !(c?.kind === "delete_tasks" && c.tasks.length > left.length);
-      const { undo: _u, rest: _r, flip: _f, ...kept } = a;
-      await this.d().revise(id, (whole ? said : [a.back ?? "Undone", ...said]).join("\n"), { kind: "records", ...(m.data.provenance?.refs ? { refs: m.data.provenance.refs } : {}), ask: { ...kept, state: whole ? "done" : "undone", at: this.d().now() } });
-      if (!whole && c) await this.d().undone?.(c, a, id);
-    } finally { this.at.delete(id); }
+    try { await takeBack(this.d(), id); } finally { this.at.delete(id); }
   }
 
   // ---- A PLAN ----

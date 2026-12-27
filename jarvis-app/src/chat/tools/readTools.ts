@@ -31,11 +31,11 @@ import type { TrackerTx } from "../../money/tracker";
 import type { ChatMessage } from "../ChatService";
 import type { Read } from "../oneThing";
 import type { AIBlock } from "../../ai/AIService";
-import { askOf } from "../ask";
+import { askOf, didThings } from "../ask";
 import { fateOf, linesOf, saidWith, stampOf, turnsOf } from "../saidBefore";
 import { openRecord, repeatsOf } from "./recordFields";
 import { notShared, sourcesForAI } from "./sharedDesk";
-import { ToolFailure, type RecordRef, type ToolContext, type ToolImpl } from "./dispatcher";
+import { ToolFailure, type RecordRef, type ToolImpl } from "./dispatcher";
 import { fence } from "./fence";
 import { utf8Bytes } from "./wire";
 import { OUTSIDE_TEXT_WARNING } from "./toolPrompt";
@@ -203,8 +203,6 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
     };
   };
 
-  /** A line that did something: made at once, made after his tap, or taken back since. */
-  const didThings = (m: ChatMessage) => { const p = m.data.provenance, a = askOf(m); return m.data.role === "jarvis" && !p?.plan && (a ? (a.state === "done" || a.state === "undone") && !!(a.act || a.undo || a.back) : p?.kind === "action"); };
   const openRefs = (m: ChatMessage) => closedKinds().length === 0 || (!!m.data.provenance?.refs?.length && refsOpen(m.data.provenance.refs));
   const get_activity: ToolImpl = async (input, ctx) => {
     const days = typeof input.days === "number" ? input.days : 3, since = ctx.now.getTime() - days * 86_400_000, { all } = await deps.said();
