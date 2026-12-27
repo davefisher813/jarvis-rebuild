@@ -92,6 +92,13 @@ describe("plateauFlag", () => {
     expect(setsRow!.flat).toBe(3);
   });
 
+  it("lists only what differed: three sets before and three after is not a change (2026-12-26)", () => {
+    const h = [100, 110, 120, 115, 118, 120, 112, 119, 117].map((r, i) => pushups(i, r));
+    const flag = plateauFlag(liftSessions(h, "Pushups", "reps"), "reps", "Pushups", h);
+    expect(flag).not.toBeNull();
+    expect(flag!.whatChanged).toEqual([]);
+  });
+
   // GYM-F-30 (2026-09-05): setsOn took the FIRST workout on a date and
   // stopped, so a day with two sessions had half its work invisible to the
   // "Sets a Session" row.
