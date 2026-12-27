@@ -63,7 +63,7 @@ const PLAINER: [RegExp, string][] = [
   [/^(?:(?:please|can you|could you)\s+)*(?:add|make|create|put\s+in|new|start)\s+(?:an?\s+|another\s+|the\s+)?(?:new\s+)?(?:task|to-?do|to-?do\s+item)\s*(?:\s+(?:to|for|called|named|that\s+says)\s+(?!(?:my|the|our)\s+(?:[\w'\u2019-]+\s+){0,4}(?:inbox|list|tasks|to-?dos?|project|area)\b)|\s*[:\u2013-]\s*)(?=\S)/i, ""],
   [/^(?:(?:please|can you|could you)\s+)*(?:add|make|create|put\s+in|new|schedule|set\s+up)\s+(?:an?\s+|another\s+|the\s+)?(?:new\s+)?(?:event|calendar\s+event|appointment)\s*(?:\s+(?:for|called|named)\s+(?!(?:today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next|this|\d)\b)|\s*[:\u2013-]\s*)(?=\S)/i, ""],
   [/^(?:(?:please|can you|could you)\s+)*(?:i(?:['\u2019]d|\s+would)?\s+(?:need|want|like)\s+to\s+be|i\s+need\s+(?:you\s+)?to\s+be|get\s+me)\s+reminded\s+(?=(?:to|about|of|that)\b)/i, "remind me "],
-  [/^(?:(?:please|can you|could you|can i|could i)\s+)*(?:i\s+(?:need|want)|give\s+me|get|set(?:\s+me)?(?:\s+up)?|add|make(?:\s+me)?|create|put\s+in)\s+a(?:nother)?\s+(?:new\s+)?reminder\s+(?=(?:to|about|that)\b)/i, "remind me "],
+  [/^(?:(?:please|can you|could you|can i|could i)\s+)*(?:i\s+(?:need|want)|give\s+me|get|set(?:\s+me)?(?:\s+up)?|add|make(?:\s+me)?|create|put(?:\s+in)?)\s+a(?:nother)?\s+(?:new\s+)?reminder\s+(?=(?:to|about|that)\b)/i, "remind me "],
   [/^(?:(?:please|can you|could you)\s+)*(?:make\s+sure|don['\u2019]?t\s+let\s+me\s+forget|help\s+me\s+remember)\s+(?:that\s+)?(?:i\s+(?:remember\s+to\s+|don['\u2019]?t\s+forget\s+to\s+)?|to\s+)(?=[a-z])/i, "i need to "],
   [/^(i|we)\s+(?:(?:still|also|really|just|definitely|probably|kinda|kind of)\s+)+(?=(?:need|have|got|gotta|should|must|want)\b)/i, "$1 "],
 ];

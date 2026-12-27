@@ -88,7 +88,7 @@ export function dayOff(e: ParsedEntity, today: string): ParsedEntity | null {
 // ---- NEWS ----
 
 /** The name of a thing never reads as a sentence about it. "I Moved the Session with Kim" and "Practice Went Well" were put on the calendar. */
-const HALF_READ = /\b(?:is|was|are|came to|costs?)\s+\$?\d|^(?:add|take|make|put|save|log|track|set|create|new|start|open|show|enter)\s+(?:me\s+)?(?:an?|the|my|some|another)?\s*(?:new\s+)?(?:bill|note|event|reminder|task|list|expense|subscription|goal|project|budget|alarm|timer|contact|decision|area)s?\b|:\s*\S|\b(?:every|each)\s+(?:other\s+|\d+\s+)?(?:day|night|morning|evening|week|weekday|weekend|month|quarter|year|(?:mon|tues|wednes|thurs|fri|satur|sun)day)s?\b|\b(?:and|until|from)$/i;
+const HALF_READ = /\b(?:is|was|are|came to|costs?)\s+\$?\d|^(?:add|take|make|put|save|log|track|set|create|new|start|open|show|enter)\s+(?:me\s+)?(?:an?|the|my|some|another)?\s*(?:new\s+)?(?:bill|note|event|reminder|task|list|expense|subscription|goal|project|budget|alarm|timer|contact|decision(?!\s+(?:about|on))|area)s?\b|:\s*\S|\b(?:every|each)\s+(?:other\s+|\d+\s+)?(?:day|night|morning|evening|week|weekday|weekend|month|quarter|year|(?:mon|tues|wednes|thurs|fri|satur|sun)day)s?\b|\b(?:and|until|from)$/i;
 /** "Will is coming to practice tomorrow", "Kim is out Friday": where somebody will be on a day, with no hour in it to put on a calendar. */
 const WILL_BE = /^(?!(?:i|we|it|that|this|there|what|who|where|when|how|practice|game|class|dinner|lunch|the\s+(?:game|practice|meeting|event|party))\b)(?:(?:my|our|the)\s+)?[\w'\u2019-]+(?:\s+[\w'\u2019-]+)?\s+(?:is|are|isn['\u2019]?t|aren['\u2019]?t|will\s+be|won['\u2019]?t\s+be)\s+(?:not\s+)?(?:coming|going|bringing|picking\s+up|driving|taking|helping|staying|running\s+late|late|sick|out|away|off|leaving|arriving|working|travell?ing|home|here|in\s+town|out\s+of\s+town|joining|playing|missing|covering|hosting|watching|free|busy)\b/i;
 /** Kept as he said it, with the day written out, because "tomorrow" is not tomorrow for long. */
@@ -128,7 +128,9 @@ export function offSpan(query: string, today: string): OffSpan | null {
   return s ? { name: m[1]!, from: s.from < today ? today : s.from, to: s.to, label: s.label } : null;
 }
 /** Every one of them in that stretch, on one card. A repeating event keeps the days outside it. */
-export async function cancelSpan(s: OffSpan, desk: Desk): Promise<Read> {
+/** "No school next week": with none on his calendar to call off, it is something he is telling, and those days are off. */
+export const NO_SUCH = /^(?:school|work|class|classes|daycare|office)$/i;
+export async function cancelSpan(s: OffSpan, desk: Desk): Promise<Read | null> {
   const events = await desk.events(), days = new Map<string, string[]>();
   for (const on of eachDayOf({ from: s.from, to: s.to }).slice(0, 370)) for (const e of await desk.eventsOn(on)) {
     if (!namedBy(s.name, e.data.title)?.sure || (on === desk.today && e.data.start !== "00:00" && e.data.start <= desk.now)) continue;
@@ -138,6 +140,7 @@ export async function cancelSpan(s: OffSpan, desk: Desk): Promise<Read> {
   // The one called just that is the one he means, and "practice" with no such one is every kind of practice he has.
   const exact = rows.filter((r) => namedBy(s.name, r.ev.data.title)?.exact);
   if (exact.length) rows = exact;
+  if (!rows.length && NO_SUCH.test(s.name.trim())) return null;
   if (!rows.length) {
     const next = eventsNamed(s.name, events, desk.today)[0], on = next ? (repeats(next.ev) ? nextOccurrence(next.ev.data, desk.today) ?? next.on : next.on) : null;
     return { kind: "answer", text: [lineCase(`No ${titleCase(s.name.replace(/^(?:my|the|our)\s+/i, ""))} ${s.label} · Nothing was cancelled`), on && next ? lineCase(`The Next One Is ${slotWords({ date: on, start: next.ev.data.start })}`) : ""].filter(Boolean).join("\n"), ...(next ? { refs: [{ kind: "event", id: next.ev.id, label: next.ev.data.title }] } : {}) };

@@ -41,6 +41,28 @@ export function asSent(words: string): string {
   return /[.!?…]$/.test(t) ? t : t + (/^(?:can|could|would|are|do|did|is|what|when|where|who|how|will)\b/i.test(t) ? "?" : ".");
 }
 
+const DAY_WORD = /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december|i)\b/i;
+const YOUR = (s: string) => s.replace(/\bher\b(?=\s+(?:up|down|at|on|in|to|for|about|back|off|out|over|there|here|later|soon|so|too|today|tonight|tomorrow|and|or|when|if|that|by|before|after|with|again|asap|know|the|a|an|my|our|some|all|this|next)\b|\s*[.,!?]|\s*$)/gi, "you").replace(/\b(?:her|his)\b/gi, "your").replace(/\bhim\b/gi, "you");
+const plainVerb = (v: string) => ({ has: "have", does: "do", goes: "go", is: "are", was: "were" } as Record<string, string>)[v] ?? (/(?:ss|sh|ch|x|z)es$/.test(v) ? v.slice(0, -2) : /[^su]s$/.test(v) ? v.slice(0, -1) : v);
+/** "I'll pick her up at 5", said to Kim, is "I'll pick you up at 5", and "she can come at 5" is "you can come at 5". Only what is plainly about them:
+ *  said by him, or with them as the one doing it, and nobody else named. */
+export function facing(words: string, many: boolean): string {
+  const t = words.trim(), rest = t.split(/\s+/).slice(1);
+  if (rest.some((w) => /^[A-Z][a-z]/.test(w) && !DAY_WORD.test(w)) || /\b(?:said|says|told)\b/i.test(t)) return words;
+  const they = many ? "he|she|they" : "he|she", led = new RegExp(`^(${they})(['\u2019](?:s|re|ll|d|ve))?\\b\\s*(\\S*)(.*)$`, "i").exec(t);
+  const turn = (s: string) => (many ? YOUR(s).replace(/\bthem\b/gi, "you").replace(/\btheir\b/gi, "your") : YOUR(s));
+  if (led) {
+    const own = led[2] ? led[2].replace(/^(['\u2019])s$/, "$1re") : "", verb = own ? led[3]! : /^(?:always|never|also|still|really|just|only|already)$/i.test(led[3]!) ? led[3]! : plainVerb(led[3]!.toLowerCase());
+    return `you${own} ${verb}${turn(led[4]!)}`.replace(/\b(isn|wasn)(['\u2019]t)\b/i, (_m, v: string, n: string) => `${/^i/i.test(v) ? "aren" : "weren"}${n}`).replace(/\bdoesn(['\u2019]t)\b/i, "don$1");
+  }
+  // "Text Kim is she still coming" asks her, and "his check is ready" is about the one it is sent to.
+  const asked = new RegExp(`^(is|are|was|were|does|do|did|can|could|will|would|has|have)\\s+(?:${they})\\b(.*)$`, "i").exec(t);
+  if (asked) return `${({ is: "are", was: "were", does: "do", has: "have" } as Record<string, string>)[asked[1]!.toLowerCase()] ?? asked[1]!.toLowerCase()} you${turn(asked[2]!)}`;
+  const whose = new RegExp(`^(?:his|her${many ? "|their" : ""})\\s+(?=\\S)`, "i");
+  if (whose.test(t)) return `your ${turn(t.replace(whose, ""))}`;
+  return /^(?:i|we|i['\u2019]|im\b|ill\b|ive\b|thanks|thank|happy|sorry)/i.test(t) ? turn(t) : words;
+}
+
 /** The people `words` opens with the name of, and what is left after the name. The longest name wins; a first name fits everyone who has it. */
 function opensWith(words: string, people: readonly Person[]): { people: Person[]; to: string; rest: string } | null {
   const toks = words.split(/\s+/);
@@ -101,17 +123,23 @@ export function readMessage(raw_: string, people: readonly Person[], o: { change
   rest = rest.trim().replace(/^[,:]\s*/, "").replace(reply ? /^by\s+(?:text|e-?mail)\s*/i : /$^/, "");
   // A reply goes the way they can be reached: by email where there is an address, unless he says text.
   const medium: MessageAsk["medium"] = kind === "email" || (reply && !/\btext\b/i.test(t) && (who?.people ?? []).some((p) => p.data.email)) ? "email" : "text";
-  if (asks) { const q = askedOf(rest); return q ? { medium: (who?.people ?? []).some((p) => p.data.phone) || !(who?.people ?? []).some((p) => p.data.email) ? "text" : "email", people: who?.people ?? [], to: titleCase(to), body: q } : null; }
+  // "The parents" stands in the middle of what is said about it: Text the Parents.
+  const name = group ? titleCase(`to ${to.trim()}`).replace(/^To\s+/, "") : titleCase(to);
+  if (asks) { const q = askedOf(rest); return q ? { medium: (who?.people ?? []).some((p) => p.data.phone) || !(who?.people ?? []).some((p) => p.data.email) ? "text" : "email", people: who?.people ?? [], to: name, body: q } : null; }
   if (reply && !rest) return who ? { medium, people: who.people, to: titleCase(to), write: true } : null;
-  const base = { medium, people: who?.people ?? [], to: titleCase(to), ...(write ? { write: true as const } : {}) };
+  // "Text Marco to bring the cones" is said to Marco. "Text Marco to confirm" is what the text is for, and that is his to do.
+  const order = /^to\s+(?!(?:confirm|ask|say|see|check|thank|invite|set|schedule|follow|let|get|find|make|discuss|talk|go|congratulate|apologi[sz]e|arrange|plan|coordinate|reschedule|cancel|remind|wish|explain|update|request)\b)/i.test(rest) ? askedOf(rest) : null;
+  if (order && !/^(?:send|shoot|write|draft)$/i.test(t.split(/\s+/)[0]!)) return { medium, people: who?.people ?? [], to: name, body: order };
+  const base = { medium, people: who?.people ?? [], to: name, ...(write ? { write: true as const } : {}) };
+  const many = !!group && /(?:s|team|staff|group|chat|crew|class|squad|board|committee|everyone|everybody|people)$/i.test(to.trim()), sent = (words: string) => asSent(facing(words, many));
   // "Send Marco the invoice" is a thing he has to do: it is not a message.
   if (/^(?:send|shoot)\s/i.test(t) && !m[2]) return null;
   if (!rest) return write ? base : null;
   const said = SAYS.exec(rest);
   if (reply && !said && !CLAUSE.test(rest)) return null;
-  if (said) return { ...base, body: asSent(said[1]!) };
+  if (said) return { ...base, body: sent(said[1]!) };
   if (/^(?:about\s+)?(?:the\s+)?(?:new\s+(?:time|day|date|place)|change|update|move|cancell?ation)$/i.test(rest)) return o.changed || write ? { ...base, about: rest.replace(/^about\s+/i, "") } : null;
   if (/^(?:about|re|regarding)\s+/i.test(rest)) return write ? { ...base, about: rest.replace(/^(?:about|re|regarding)\s+/i, "") } : null;
-  if (kind !== "let" && (CLAUSE.test(rest) || (kind === "tell" && !/^to\b/i.test(rest)))) return { ...base, body: asSent(rest) };
+  if (kind !== "let" && (CLAUSE.test(rest) || (kind === "tell" && !/^to\b/i.test(rest)))) return { ...base, body: sent(rest) };
   return write ? { ...base, about: rest } : null;
 }

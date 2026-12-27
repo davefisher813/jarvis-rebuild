@@ -126,7 +126,8 @@ function rawDays(lower: string, today: string, hasTime: boolean): Raw[] {
   });
   each(`\\btomorrow(?:['\\u2019]s)?\\b${PART}`, () => ({ iso: addDays(today, 1), kind: "near" }));
   each(`\\b(?:today|tonight)(?:['\\u2019]s)?\\b|\\bthis (?:morning|afternoon|evening)(?:['\\u2019]s)?\\b`, () => ({ iso: today, kind: "near" }));
-  each(`\\b(?:(this|next|the)\\s+)?weekend\\b(?!\\s+(?:bag|trip))`, (m) => {
+  // "The tournament weekend" is what it is called, and no day anybody said.
+  each(`(?:\\b(this|next|the)\\s+|(?<=^|\\b(?:by|on|over|for|until|till|before|after|all|each|and|or|coming)\\s))weekend\\b(?!\\s+(?:bag|trip))`, (m) => {
     const now = dow(today), sat = m[1] === "next" ? weekdayDate(today, 6, "next") : now === 0 ? today : addDays(today, 6 - now);
     return { iso: sat, kind: "near", through: now === 0 && m[1] !== "next" ? today : addDays(sat, 1) };
   });
@@ -153,7 +154,7 @@ function rawDays(lower: string, today: string, hasTime: boolean): Raw[] {
   });
   each("\\b(20\\d{2})-(\\d{2})-(\\d{2})\\b", (m) => { const on = dateOf(Number(m[1]), Number(m[2]) - 1, Number(m[3])); return on ? { iso: on, kind: "date" } : null; });
   // "On the 1st", "the 30th at 2": a day of the month, the next time it comes round. Rent is written this way.
-  each("\\bthe\\s+(\\d{1,2})(?:st|nd|rd|th)\\b(?:\\s+of\\s+(this|next)\\s+month)?", (m) => {
+  each("\\bthe\\s+(\\d{1,2})(?:st|nd|rd|th)\\b(?:\\s+of\\s+(this|next|the)\\s+month)?", (m) => {
     const before = lower.slice(0, m.index), after = lower.slice(m.index! + m[0].length);
     const led = /\b(?:on|by|until|till|through|thru|before|due|is|it['\u2019]?s|day)\s+$/.test(before) && !ORDINAL_THING.test(after);
     if (!led && !/^\s*(?:$|[,.;!?)\-\u2013]|\d|(?:at|from|to|through|thru|until|till|and|with|for|around|by|of)\b)/.test(after)) return null;
@@ -442,7 +443,7 @@ export const EVENT_WORD = /\b(?:practices?|practise|games?|scrimmages?|try-?outs
 // AM OR PM, WHEN NOBODY SAID (22 December 2026). The words settle it where they can: dinner is evening, breakfast is morning, and 12:30 is
 // lunchtime. One to six with nothing else said is the afternoon, because nobody books a haircut for 3:45 in the morning.
 const AM_WORDS = /\b(?:breakfast|mornings?|sunrise|wake ?up|alarm|church|mass|sunday school|before (?:work|school))\b/;
-const PM_WORDS = /\b(?:dinner|supper|evenings?|tonight|nights?|afternoons?|happy hour|drinks|bedtime|after (?:work|school|practice)|lunch|party|concert|movie|banquet)\b/;
+const PM_WORDS = /\b(?:to bed|lock(?:ing)? (?:up|the)|reservations?|table for|dinner|supper|evenings?|tonight|nights?|afternoons?|happy hour|drinks|bedtime|after (?:work|school|practice)|lunch|party|concert|movie|banquet)\b/;
 /** "Weekday mornings at 7 to pack lunch": the part of the day he said comes before what the thing puts anybody in mind of. */
 const SAID_AM = /\bmornings?\b/, SAID_PM = /\b(?:afternoons?|evenings?|nights?|tonight)\b/;
 function halves(h: number, lower: string): { likely: "am" | "pm"; sure: boolean } {
@@ -504,7 +505,9 @@ function matchRange(lower: string, loose: boolean): TimeHit | null {
 
 const COUNTED_AT = "(?!\\s*(?:%|:|\\/|-|\\d|st\\b|nd\\b|rd\\b|th\\b|people|players|kids|fields|spots|places|locations|games|of\\b|per\\b|items|miles?|percent|reps?|sets?|pounds?|lbs?|dollars?|bucks|x\\b|mph|weeks?|months?|days?|years?|hours?|minutes?|mins?|(?:[a-z]+\\s+)?(?:street|avenue|road|blvd|drive|lane)\\b))";
 const AT_HOUR = new RegExp(`(?:\\bat|@)\\s*(\\d{1,2})(?:ish)?\\b${COUNTED_AT}`);
-const NEAR_HOUR = new RegExp(`\\b(?:around|about|by|for)\\s+(\\d{1,2})(?:ish)?\\b${COUNTED_AT}(?=\\s*(?:$|[,.;!?]|(?:on|with|and|then|today|tonight|tomorrow|this|next|every|${FULL}|${MONTH})\\b))`);
+const NEAR_HOUR = new RegExp(`\\b(?:around|about|by|before|for)\\s+(\\d{1,2})(?:ish)?\\b${COUNTED_AT}(?=\\s*(?:$|[,.;!?]|(?:on|with|and|then|today|tonight|tomorrow|this|next|every|${FULL}|${MONTH})\\b))`);
+/** "Turn in the timesheet by 5": the hour a thing to do is due by. "We won by 5" and "cut it by 5" are not one. */
+const BY_HOUR = /(?<!\b(?:won|win|lost|lose|beat|raise[ds]?|lower(?:ed)?|reduced?|increased?|divided?|multipl(?:y|ied)|grew|(?:cut|drop(?:ped)?)\s+(?:the\s+|my\s+|our\s+)?(?:budget|cost|costs|price|prices|spending|rent|rate|limit|hours|time))\b.{0,40})(?<!\b(?:up|down|ahead|behind|short|off)\s)\b(?:by|before)\s+\d{1,2}\s*(?:$|[,.;!?])/;
 /** "In the morning", "at night": the half of the day said after the clock. Those words are part of the time. */
 const SAID_AFTER = /^\s+(?:in the (?:morning|afternoon|evening)|at night|sharp)\b/;
 
@@ -663,9 +666,52 @@ export function readWhen(lower: string, today: string): WhenRead {
   // "January 3 to 6" is four days. It was read as 3:00 to 6:00.
   const timed = daysIn(open, today, true).filter((d) => d.through && !/^\s*(?:am|pm|a\.m|p\.m|o'?clock|:)/.test(open.slice(d.end))).reduce((s, d) => s.slice(0, d.at) + " ".repeat(d.end - d.at) + s.slice(d.end), open), strict = matchTime(timed);
   let days = daysIn(open, today, !!strict);
-  const time = strict ?? (days.length || repeat || EVENT_WORD.test(lower) ? matchTime(timed, true, days) : null);
+  const time = strict ?? (days.length || repeat || EVENT_WORD.test(lower) || BY_HOUR.test(lower) ? matchTime(timed, true, days) : null);
   if (!strict && time && !days.length) days = daysIn(open, today, true);
   return { time, day: days.find((d) => !d.past) ?? days[0] ?? null, repeat, until };
+}
+
+// NEXT WEEK, BY THE END OF THE DAY, THIS MONTH (26 December 2026). No one day, and still when it is to be done by: "call the plumber next week" had
+// no date at all and those words in its name. Next week is its Monday, as the app's own Next Week chip has it (shared/dayChips.ts); this week is
+// its Friday, or Sunday once Friday has gone; next month is its first and this month its last. Only for a thing to do: a meeting next week has no
+// day yet, and is asked which.
+const monthEnd = (today: string, ahead: number) => { const d = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) + ahead, 0, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const nextMonday = (today: string) => addDays(today, ((8 - dow(today)) % 7) || 7);
+const DUE_BY: readonly [RegExp, (today: string) => string][] = [
+  [/\b(?:by|before)\s+(?:the\s+)?end\s+of\s+(?:the\s+|my\s+)?day\b|\bby\s+(?:eod|cob|close\s+of\s+business)\b/, (t) => t],
+  [/\b(?:(?:by|before)\s+)?(?:the\s+)?end\s+of\s+next\s+week\b|\blater?\s+next\s+week\b/, (t) => addDays(nextMonday(t), 4)],
+  [/\b(?:(?:some\s?time|at\s+some\s+point|early|by|before|during|in)\s+)*next\s+week\b/, nextMonday],
+  [/\b(?:(?:by|before|at)\s+)?(?:the\s+)?end\s+of\s+(?:the\s+|this\s+)?week\b|\bby\s+eow\b|\b(?:(?:some\s?time|at\s+some\s+point|later|by|before|during)\s+)*this\s+week\b/, (t) => addDays(t, dow(t) === 6 ? 1 : 5 - dow(t))],
+  [/\b(?:(?:by|before)\s+)?(?:the\s+)?end\s+of\s+next\s+month\b/, (t) => monthEnd(t, 1)],
+  [/\b(?:(?:some\s?time|at\s+some\s+point|early|by|before|during|in)\s+)*next\s+month\b/, (t) => addDays(monthEnd(t, 0), 1)],
+  [/\b(?:(?:by|before|at)\s+)?(?:the\s+)?end\s+of\s+(?:the\s+|this\s+)?month\b|\bby\s+eom\b|\b(?:(?:some\s?time|at\s+some\s+point|later|by|before|during)\s+)*this\s+month\b/, (t) => monthEnd(t, 0)],
+  [/\b(?:by|before)\s+(?:the\s+)?end\s+of\s+(?:the\s+|this\s+)?year\b|\bby\s+(?:year[\s-]end|eoy)\b/, (t) => `${t.slice(0, 4)}-12-31`],
+];
+/** The day a stretch of time means for a thing to do, with the words that said it. "Next week's roster" and "the plan for next week" are what it is about. */
+export function matchDue(lower: string, today: string): { iso: string; text: string } | null {
+  for (const [re, day] of DUE_BY) {
+    const m = re.exec(lower);
+    if (m && !/^['\u2019]s\b/.test(lower.slice(m.index + m[0].length)) && !/\b(?:for|about|of|from|on|regarding|is|are)\s+(?:the\s+)?$/.test(lower.slice(0, m.index))) return { iso: day(today), text: m[0] };
+  }
+  return null;
+}
+
+/** Every day of it: "next week", "the rest of the week", "the first week of March". A week off work is its five days. */
+export function matchStretch(lower: string, today: string): { from: string; through: string; text: string } | null {
+  const mon = nextMonday(today), work = /\b(?:off|pto|school|work|class|classes|daycare|office|on leave)\b/.test(lower);
+  const of = new RegExp(`\\b(?:the\\s+)?(first|1st|second|2nd|third|3rd|fourth|4th|last)\\s+week\\s+(?:of|in)\\s+(${MONTH})\\b`).exec(lower);
+  if (of) {
+    const month = MONTHS.findIndex((n) => n.includes(of[2]!)), n = { f: 0, "1": 0, s: 1, "2": 1, t: 2, "3": 2 }[of[1]![0]!] ?? 3, first = comingDate(today, month, 1);
+    if (!first) return null;
+    const last = monthEnd(first, 0), from = of[1] === "last" ? addDays(last, -6) : of[1]![0] === "f" && of[1] !== "first" ? addDays(first, 21) : addDays(first, n * 7);
+    return { from, through: addDays(from, 6), text: of[0] };
+  }
+  const m = /\b(?:(?:for|all(?:\s+of)?)\s+)?next\s+week\b(?!['\u2019]s)/.exec(lower);
+  if (m) return { from: mon, through: addDays(mon, work ? 4 : 6), text: m[0] };
+  const rest = /\b(?:for\s+)?(?:the\s+rest\s+of\s+(?:the|this)\s+week|all\s+(?:this\s+)?week|this\s+(?:whole\s+)?week)\b(?!['\u2019]s)/.exec(lower);
+  if (rest) { const sun = addDays(today, (7 - dow(today)) % 7 || 7), end = dow(today) === 0 ? addDays(today, work ? 5 : 6) : addDays(sun, work && dow(today) < 6 ? -2 : 0); return { from: today, through: end < today ? today : end, text: rest[0] }; }
+  const month = /\b(?:for\s+)?(?:all\s+(?:of\s+)?)?next\s+month\b(?!['\u2019]s)/.exec(lower);
+  return month ? { from: addDays(monthEnd(today, 0), 1), through: monthEnd(today, 1), text: month[0] } : null;
 }
 
 /** Nothing in it but when: "tomorrow", "at 5 on friday", "8", "6 to 8". */

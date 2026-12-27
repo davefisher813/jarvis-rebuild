@@ -23,7 +23,7 @@ export function onlyAnswer(a: Pick<Ask, "title" | "fill">, text: string, today: 
   if (/^(?:Which Days|How Often)\?$/.test(a.title)) return saidHowOften(plain);
   // "What Was the Score of the Game?" and he says "6 to 2", which is no time of day here.
   const tells = /^What (?:Was|Were)\b/.test(a.title);
-  if (!tells && onlyWhen(normalizeSpoken(plain).toLowerCase(), today)) return /\b(?:When|Time)\b/.test(a.title) ? plain.replace(/^(?:at|on|for)\s+/i, "") : null;
+  if (!tells && onlyWhen(normalizeSpoken(plain).toLowerCase(), today)) return /\b(?:When|Time|Day)\b/.test(a.title) ? plain.replace(/^(?:at|on|for)\s+/i, "") : null;
   if (tells) return next && !readNeverMind(plain) && !readUndo(plain) && !looksLikeQuestion(plain) && !ORDER.test(plain) ? plain.replace(/^(?:it|they)\s+(?:was|were)\s+/i, "") : null;
   if (!next || readChatter(plain) || readNeverMind(plain) || readUndo(plain) || looksLikeQuestion(plain)) return null;
   if (/\bWho\b/.test(a.title)) { const m = NAME.exec(plain); return m && !ORDER.test(m[1]!) ? m[1]! : null; }

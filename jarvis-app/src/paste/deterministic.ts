@@ -117,7 +117,7 @@ import { normalizeSpoken, partOfDayTime } from "./spoken";
 import { exactMentions } from "../people/mentions";
 import { readDuration, readAreaTag, cutWords } from "../tasks/quickWords";
 import { addDays, minToHHMM, todayISO } from "../schedule/calendar";
-import { EVENT_WORD, clocksOf, endAfter, firstDay, firstOf, matchSoon, nextDate, readWhen, reminderRule, sameNight, settle, type TimeHit } from "./when";
+import { EVENT_WORD, clocksOf, endAfter, firstDay, firstOf, matchDue, matchSoon, matchStretch, nextDate, readWhen, reminderRule, sameNight, settle, type TimeHit } from "./when";
 import { eventTitle } from "./eventTitle";
 import { readParts } from "./parts";
 export { resolveDay, resolveRepeat, resolveTime } from "./when";
@@ -334,14 +334,17 @@ const MORE_OPENERS = new RegExp(`^(?:${[
   "test|scan|copy|fax|shred|laminate|label|turn|stop\\s+(?:by|at|in)|swing|talk\\s+(?:to|with)|speak\\s+(?:to|with)|double[\\s-]check|verify|invoice|reimburse|settle|split|transfer|update|upgrade|upload|install|uninstall|back\\s?up|reset",
   "restart|plug|unplug|set\\s+(?:up|out|aside)|lay\\s+out|thank|congratulate|apologi[sz]e|enroll|apply|study|memori[sz]e|rehearse|groom|bathe|brush|prep|prepare|start|complete|wipe|measure|pick|choose|decide|work\\s+on|hand\\s+(?:out|in)",
   "pass\\s+out|clear|close|lock|unlock|shut|respond|interview|evaluate|grade|watch(?!\\s+for\\b)|read|go\\s+(?:to|get|by|buy|pick|see|through|over)|head\\s+(?:to|over)|run\\s+(?:to|by)|drive\\s+to|open\\s+an?|remind",
-  "put\\s+(?:out|away|up|together|back|gas|air)|put\\s+(?:the|my|our|some|all)\\s+(?:\\S+\\s+){1,4}?(?:out|away|together|back|in\\s+the)|have\\s+(?:the|my|our)\\s+(?:\\S+\\s+){1,3}?\\w+ed",
+  "put\\s+(?:out|away|up|together|back|gas|air)|put\\s+(?:the|my|our|some|all)\\s+(?:\\S+\\s+){1,4}?(?:out|away|together|back|in\\s+the)|have\\s+(?:the|my|our)\\s+(?:\\S+\\s+){1,3}?\\w+(?:ed|ut|ne)",
+  "put\\s+(?:the|my|our)\\s+(?:\\S+\\s+){1,2}?to\\s+bed|leave\\s+(?:the|an?|my|our|some)|find\\s+(?:an?|some|someone|somebody)|look\\s+(?:into|up|for)|shop\\s+for|research|compare|plan\\s+(?!(?:lunch|dinner|breakfast|brunch|supper|coffee|drinks|an?\\s+(?:call|meeting|lunch|dinner))\\b)(?=\\S)\\S+|figure\\s+out",
+  // "Make copies of the roster", "make a dentist appointment": made by him. "Make a list" is made by the app, and "make the meeting at 5" is a change.
+  "make\\s+(?:(?:an?|some|more|extra|\\d+)(?!\\s+(?:new\\s+|quick\\s+)?(?:list|note|event|task|to-?do|reminder|project|goal|area|contact|bill|calendar|timer|alarm|rule|habit|poem|joke|story|song)\\b)|copies|dinner|lunch|breakfast|brunch|cookies|(?:the|my|our)\\s+(?:beds?|roster|line-?up|cake|signs?|flyers?|posters?|food|salad|dessert|coffee|costumes?|arrangements|payment|deposit|lunch(?:es)?|dinner|breakfast))",
 ].join("|")})\\s+(?!(?:it|them|me|us)\\b|(?:that|this|those|these)\\s*(?:$|[.!,]|(?:to|in|out|off|up|back|down|on|at|for|by|today|tonight|tomorrow|now|later)\\b)|(?:in|out|off|up|down|on)\\s*(?:$|[.!,]))`
   // Said about the app itself, it is an order to the app and never a line on his list.
   + "(?!(?:\\S+\\s+){0,2}(?:my|the|all|your)\\s+(?:calendar|inbox|(?:to-?do|task)\\s+list|tasks|reminders|notifications|alerts|settings|app|ai|chat)\\b|(?:\\S+\\s+){0,2}my\\s+(?:schedule|day|week|list|afternoon|morning|evening)\\b|(?:\\S+\\s+){0,2}(?:dark|light)\\s+mode\\b)\\S", "i");
-/** "Start practice at 5" is the practice, and not something to start. */
-const startsOne = (t: string): boolean => /^start\b/i.test(t) && EVENT_WORD.test(t.toLowerCase());
+/** "Start practice at 5" is the practice, and not something to start; "set up a call with Kim tomorrow" is the call. */
+const startsOne = (t: string): boolean => ((/^start\b/i.test(t) && !/^start\s+(?:the\s+)?(?:coffee|dinner|lunch|breakfast|supper|brunch)\b/i.test(t)) || (/^set\s+up\s+an?\s/i.test(t) && /\b(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i.test(t))) && EVENT_WORD.test(t.toLowerCase());
 /** "Cut the grass yesterday" is done. The word is the same either way, and the day says which. */
-const DID_IT = /^(?:read|cut|put|set|split|shut|spread|hit|let)\s.*\b(?:yesterday|last\s+(?:night|week|month|year|\w+day)|already|earlier|this\s+morning|(?:an?|\d+|two|three)\s+\w+\s+ago)\b/i;
+const DID_IT = /^(?:(?:i|we)\s+(?:just\s+|already\s+|finally\s+)?)?(?:read|cut|put|set|split|shut|spread|hit|let|\w+ed(?:\s+(?:up|out|off|in|down))?|took|made|got|went|ran|did|sent|paid|bought|brought|gave|wrote|built|sold|swept|met|saw|drove|told|spoke|fed|hung|swam|rode|slept|ate)\s.*\b(?:yesterday|last\s+(?:night|week|weekend|month|year|\w+day)|already|earlier|this\s+morning|(?:an?|\d+|two|three)\s+\w+\s+ago)\b/i;
 /** The same, for whoever would otherwise file it. */
 export const didIt = (t: string): boolean => DID_IT.test(t.trim());
 // AN OPENER WITH NOTHING TO DO IT TO IS NOT A THING TO DO (10/10 item 07). "Finish" alone was saved as a task called Finish and
@@ -351,7 +354,7 @@ const ASKED_OF_THE_APP = /^\S+\s+me\b/i;
 /** It opens with something to do, and says what. */
 export const sureTask = (t: string) => sureOpener(plainWords(t)) || SAID_TODO.test(t.trim());
 /** "I need to meet with all the trainers": he said it is something he has to do, whatever the verb. Not "I need to know", which asks. */
-const SAID_TODO = /^(?:(?:ok(?:ay)?|so|and|also|oh)[,\s]+)*(?:(?:(?:i|we)(?:['’]ve)?\s+)?(?:(?:really|still|also|just)\s+)*(?:need\s+to|have\s+to|got\s+to|gotta|must)|(?:please\s+)?(?:don['’]?t\s+(?:let\s+me\s+)?forget|remember|make\s+sure)\s+(?:to|i|we)|to-?do\s*:)\s+(?!(?:know|say|admit|be|think|sleep|rest|relax|breathe|vent|cry|believe|feel|understand|hear|see|stop|talk to you|ask you|tell you|show you|do (?:it|that|this|better|more|something))\b)[a-z]+\s+(?!(?:it|that|this|them)\s*[.!]*$)\S/i;
+const SAID_TODO = /^(?:(?:ok(?:ay)?|so|and|also|oh)[,\s]+)*(?:(?:(?:i|we)(?:['’]ve)?\s+)?(?:(?:really|still|also|just)\s+)*(?:need\s+to|have\s+to|got\s+to|gotta|must)|(?:please\s+)?(?:don['’]?t\s+(?:let\s+me\s+)?forget|remember|make\s+sure)\s+(?:to|i|we)|make\s+sure|be\s+sure\s+to|to-?do\s*:)\s+(?!(?:know|say|admit|be|think|sleep|rest|relax|breathe|vent|cry|believe|feel|understand|hear|see|stop|talk to you|ask you|tell you|show you|do (?:it|that|this|better|more|something))\b)[a-z]+\s+(?!(?:it|that|this|them)\s*[.!]*$)\S/i;
 const sureOpener = (t: string) => (TASK_OPENERS.test(t) || (MORE_OPENERS.test(t) && !startsOne(t))) && !NO_OBJECT.test(t.trim()) && !ASKED_OF_THE_APP.test(t.trim()) && !DID_IT.test(t.trim());
 // Phase 0.5: "Need to follow up with Mike" puts the to-do mid line. Only these
 // four phrases (follow up spelt open, hyphenated or closed), and only with
@@ -390,6 +393,12 @@ const MET = /\b(?:meetings?|class(?:es)?|practices?|camps?|calls?|stand-?up|shif
 const HAS = /^(?:i|we)(?:['\u2019]ve(?:\s+got)?|['\u2019]ll have|\s+(?:also\s+)?(?:have|got|will have))\s+(?!to\b)|^there(?:['\u2019]s|\s+is|\s+are|\s+will be)\b/i;
 /** "Send the report by 5pm tomorrow": a clock something is due by is a deadline, not an appointment. */
 const DEADLINE = /\b(?:by|before|no later than)\s+$/i;
+/** "Pick up the kids by 3", "go to bed by 10": where he has to be by then, so it stands on the calendar at that hour. */
+const GOING = /^(?:pick\s+up|drop\s+off|take|bring|get\s+to|go|leave|head|drive|run|be|meet|arrive)\b/i;
+/** Somebody off, out or away, whoever it is: "Marco is out next week", "the kids are off school". */
+const OUT = /\b(?:is|are|will be|['\u2019](?:s|re))\s+(?:also\s+|still\s+)?(?:off|out|away|gone|closed|visiting|in town|out of town|on (?:vacation|leave|pto))\b|^no\s+(?:school|work|class|classes|daycare|office)\b/i;
+/** What takes the whole of a week when it is said to be that week. */
+const LASTS = /\b(?:vacation|trip|camp|holidays?|retreat|(?:spring|winter|summer|fall|christmas)\s+break|tour|cruise|pto|time off)\b/i;
 
 // One line, one verdict.
 export function classifyLine(line: string, today: string, ctx: CaptureContext = {}): ParsedEntity {
@@ -411,7 +420,9 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // "EMAIL JOSH ABOUT FRIDAY" IS ABOUT FRIDAY (10/10 item 07): a day that is what the thing is about is not when it is due. It was
   // filed as "Email Josh About", due Friday. With a clock beside it the day is a time again ("call Kim about the trip Friday at 5").
   const dayHit = anyDay && !heard && new RegExp(`\\b(?:about|regarding|re:?)\\s+(?:this\\s+|next\\s+)?${anyDay.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[.!?]*$`).test(lower) ? null : anyDay;
-  const named = soon?.date ?? dayHit?.iso ?? null;
+  // "Call the plumber next week": a stretch, and for a thing to do it is a day. A meeting next week has no day yet, and "I'm off next week" is all of it.
+  const due = !heard && !anyDay && !repeat && (remindLead || sureOpener(t) || SAID_TODO.test(t) || !(AWAY.test(t) || OUT.test(t) || EVENT_WORD.test(lower) || /\?\s*$/.test(t))) ? matchDue(lower, today) : null;
+  const named = soon?.date ?? dayHit?.iso ?? due?.iso ?? null;
   // AM OR PM NOBODY SAID is settled from the sentence, the clock now and his own calendar before it is ever called open (when.ts).
   const timeHit = heard ? settle(heard, lower, { today, date: named ?? ctx.day, ...(repeat ? {} : { now: ctx.now, after: ctx.after, before: ctx.before }), habit: ctx.habit }) : null;
   const time = timeHit?.hhmm ?? null;
@@ -422,7 +433,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
     ? firstDay({ ...rule!, ...(onDays ? { days: onDays } : {}) }, said ?? (time && ctx.now && time <= ctx.now ? addDays(today, 1) : today)) : said;
   const money = matchAmount(lower);
   const remindMe = remindLead ? REMIND_RE.exec(t) : null;
-  const spans = [dayHit?.text, timeHit?.text, repeat && !repeat.odd ? repeat.text : null, when.until?.text, money?.text, remindMe?.[0]].filter(Boolean) as string[];
+  const spans = [dayHit?.text, due?.text, timeHit?.text, repeat && !repeat.odd ? repeat.text : null, when.until?.text, money?.text, remindMe?.[0]].filter(Boolean) as string[];
 
   // WHO AND WHICH PROJECT. Attached to whatever the line turns out to be,
   // because "call Marco about the Kitchen remodel invoice" is one line with
@@ -566,10 +577,11 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // Any repeat, a monthly one too: "remind me monthly on the 1st at 9 to pay rent" was put on the calendar (26 December 2026).
   const again = !!repeat;
   // "Send the report by 5pm tomorrow" is due tomorrow. The clock is how late it can be, so it stays in his words.
-  const led = timeHit && !remindMe ? DEADLINE.test(lower.slice(0, lower.indexOf(timeHit.text))) : false;
-  if (time && date && led && sureOpener(t)) {
-    const whole = stripDateWords(t, spans.filter((s) => s !== timeHit!.text));
-    return { kind: "task", title: titleCase(whole), date, ...taskExtra, confident: settled, raw: orig, ...who };
+  const led = timeHit && !remindMe ? DEADLINE.test(lower.slice(0, lower.indexOf(timeHit.text))) || /^(?:by|before)\b/.test(timeHit.text) || (!!dayHit && DEADLINE.test(lower.slice(0, dayHit.at))) : false;
+  if (time && led && !again && sureOpener(t) && (date || !GOING.test(t))) {
+    // "Submit the grant by January 31 at 5pm": the day is when it is due, and the hour stays in his words.
+    const apart = !!dayHit && !DEADLINE.test(lower.slice(0, lower.indexOf(timeHit!.text))) && !/^(?:by|before)\b/.test(timeHit!.text), whole = apart ? `${stripDateWords(t, spans)} by ${timeHit!.text.replace(/^(?:at|around|for)\s+/, "")}` : stripDateWords(t, spans.filter((s) => s !== timeHit!.text));
+    return { kind: "task", title: titleCase(whole), date: date ?? nextTime(time), ...taskExtra, confident: settled, raw: orig, ...who };
   }
   // A thing people meet for, or one he says he has, is an appointment on every day it runs. A habit with a clock is a reminder (below).
   const met = !!repeat && !remindMe && (!!timeHit?.end || HAS.test(t) || MET.test(t));
@@ -578,10 +590,16 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
     return { kind: "event", title: titleCase(eventTitle(words)), date: starts, start: time, ...eventExtra(time, starts), ...clocks(true), ...clash, confident: settled, raw: orig, ...who };
   }
   // The whole day is his, or a stretch of days is ("camp Monday through Wednesday"): nothing is missing, so nothing is asked.
-  const whole = !time && date && !remindMe && !money && !repeat ? ALL_DAY.test(t) || AWAY.test(t) || (!!dayHit?.through && EVENT_WORD.test(lower)) : false;
+  const whole = !time && date && !remindMe && !money && !repeat ? ALL_DAY.test(t) || AWAY.test(t) || (!!dayHit?.through && (EVENT_WORD.test(lower) || LASTS.test(lower))) : false;
   if (whole && date && !sureOpener(t)) {
     const title = eventTitle(words.replace(ALL_DAY, " ").replace(/\s{2,}/g, " ").trim() || words);
     return { kind: "event", title: titleCase(title), date, start: "00:00", allDay: true, ...series(date), ...(area ? { category: area.id } : {}), ...clash, confident: settled, raw: orig, ...who };
+  }
+  // "I'm off next week", "vacation the first week of March": all of those days.
+  const stretch = !heard && !anyDay && !repeat && !remindMe && !money && (AWAY.test(t) || OUT.test(t) || LASTS.test(t)) && !sureOpener(t) && !/\?\s*$/.test(t) ? matchStretch(lower, today) : null;
+  if (stretch) {
+    const title = eventTitle(stripDateWords(words, [stretch.text]) || words).replace(/^(?:the|my|our)\s+/i, "").replace(/\s+(?:is|are|will\s+be)\s+/i, " ");
+    return { kind: "event", title: titleCase(title), date: stretch.from, start: "00:00", allDay: true, recurrence: "daily", until: stretch.through, ...(area ? { category: area.id } : {}), confident: true, raw: orig, ...who };
   }
   // QUICK ADD (handoff 5.0): a standing fact about the user, before the
   // to-do reads. It sits here and not lower because "I never work out on

@@ -14,7 +14,7 @@ import type { ProposalContent } from "./tools/proposals";
 import type { Every, MadeOf } from "./tools/otherChanges";
 import { MADE_WORD } from "./tools/otherChanges";
 import type { ParsedEntity } from "../paste/deterministic";
-import { classifyLine } from "../paste/deterministic";
+import { classifyLine, sureTask } from "../paste/deterministic";
 import { normalizeSpoken, partOfDayTime } from "../paste/spoken";
 import { matchDay, onlyWhen, readWhen } from "../paste/when";
 import { readFact } from "./memory";
@@ -143,11 +143,12 @@ function newCard(t: string, desk: Desk, c: LineContext): Read | null {
   const says = /^(?:he|she|they)(?:['\u2019]s|['\u2019]re|\s)/i.test(about) ? about.replace(/^(?:he|she|they)(['\u2019](?:s|re))?/i, (_x, is: string | undefined) => `${name}${is ? " is" : ""}`) : `${name} · ${about}`;
   return { kind: "do", jobs: [{ content: card, own: true }, { content: { kind: "remember", text: says.replace(/\b(coach|teach|work|live|run|own|play)\b(?=\s)/, (v, _g, at: number) => (/^they/i.test(about) && at === name.length + 1 ? (/ch$/.test(v) ? `${v}es` : `${v}s`) : v)) }, own: true }] };
 }
-const PUT_ON = /^(?:schedule|plan|book|put|set|slot|block)\s+(?:in\s+)?(.+?)\s+(?:for|on|in)?\s*((?:(?:this|next)\s+)?(?:today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\s+(?:in\s+the\s+)?(?:morning|afternoon|evening|night)|tonight|(?:this|tomorrow)\s+(?:morning|afternoon|evening))$/i;
+const PUT_ON = /^(?:schedule|plan|book|put|set\s+up|set|slot|block)\s+(?:in\s+)?(.+?)\s+(?:for|on|in)?\s*((?:(?:this|next)\s+)?(?:today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\s+(?:in\s+the\s+)?(?:morning|afternoon|evening|night)|tonight|(?:this|tomorrow)\s+(?:morning|afternoon|evening))$/i;
 /** "Schedule the report for Monday morning": on his calendar, at the hour his mornings start. The receipt says the hour, and it is one tap to change. */
 function putOn(t: string, text: string, desk: Desk, morning: string): Read | null {
   const m = PUT_ON.exec(t);
-  if (!m || /\b(?:free|clear|open|off)\b/i.test(m[1]!)) return null;
+  // "Put the bins out tonight" is a thing to do tonight, and never an event called Bins Out.
+  if (!m || /\b(?:free|clear|open|off)\b/i.test(m[1]!) || (/^(?:put|set)\b/i.test(t) && sureTask(t))) return null;
   const said = lower(m[2]!), w = readWhen(said, desk.today), part = partOfDayTime(said, morning), date = w.day?.iso ?? (/tonight|this/.test(said) ? desk.today : null), start = w.time?.hhmm ?? part?.hhmm;
   if (!date || !start || w.day?.past) return null;
   const title = titleCase(strip(m[1]!).replace(/^(?:the|my|our|a|an)\s+(?=\S)/i, ""));

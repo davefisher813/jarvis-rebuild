@@ -112,7 +112,8 @@ const RULES: Rule[] = [
   // ---- finished ----
   [/^(?:mark|check|tick|cross|set)\s+(.+?)\s+(?:as\s+|to\s+)?(?:done|complete|completed|finished|off)(?:\s+(?:my|the)\s+list)?$/i, (m) => ({ act: "done", query: m[1]! })],
   [/^(?:mark(?:\s+as)?\s+(?:done|complete|finished)|(?:check|tick|cross)\s+off|done\s*:|done\s+with)\s+(.+?)(?:\s+(?:off\s+)?(?:from\s+)?(?:my|the)\s+list)?$/i, (m) => ({ act: "done", query: m[1]! })],
-  [/^(?:finish|complete)\s+(.+)$/i, (m) => ({ act: "done", query: m[1]!, todo: true })],
+  // "Complete the plumber task" names it as one, and says it is done. "Finish the report" may be the thing to do itself.
+  [/^(?:finish|complete)\s+(.+)$/i, (m) => ({ act: "done", query: m[1]!, ...(/\btask$/i.test(m[1]!) ? {} : { todo: true as const }) })],
   [new RegExp(`^(.+?)(?:\\s+(?:is|are|has been|have been)|['\\u2019]s)\\s+(?:now\\s+|already\\s+|finally\\s+)?${DONE}(?:\\s+(?:now|already))?$`, "i"), (m) => (/^(?:i|we|he|she|they|what|who|how|when|if)$/i.test(m[1]!) ? null : { act: "done", query: m[1]!, ...said })],
   [/^(?:i['\u2019]?m|i am|we['\u2019]?re|we are|all)\s+(?:all\s+)?(?:done|finished|through)\s+with\s+(.+)$/i, (m) => ({ act: "done", query: m[1]!, ...said })],
   [new RegExp(`^${HAVE}(?:did|done|finished(?:\\s+up)?|completed|took care of|taken care of|handled|knocked out|wrapped up|got through)\\s+(.+)$`, "i"), (m) => ({ act: "done", query: m[1]!, ...said })],

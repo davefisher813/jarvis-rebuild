@@ -179,8 +179,11 @@ describe("what is not said is not invented", () => {
     expect(r.confident).toBe(false);
     expect(r.entities[0]!.dayClash).toEqual(["2027-01-01", "2027-01-02"]);
   });
-  it("a repeat the calendar has no shape for is never quietly made into another one", () => {
-    for (const line of ["Practice every other day at 5", "Meeting the first Monday of every month at 9am", "Practice every third Tuesday at 5"]) expect(read(line).confident, line).toBe(false);
+  it("a repeat that counts is kept as he counted it, never made into every week", () => {
+    expect(said("Practice every other day at 5").things).toEqual(["event ; Practice ; 2026-12-27 ; 17:00 ; daily other"]);
+    expect(said("Meeting the first Monday of every month at 9am").things).toEqual(["event ; Meeting ; 2027-01-04 ; 09:00 ; monthly"]);
+    // The third one of the month, or every three weeks: two different things, so it is asked.
+    expect(read("Practice every third Tuesday at 5").confident).toBe(false);
   });
   it("what may not happen is not split into sure things", () => {
     for (const line of ["if it rains, cancel practice", "maybe practice at 5 and a game at 7 tomorrow", "practice at 5 or 6 tomorrow"]) expect(read(line).entities.length, line).toBe(1);

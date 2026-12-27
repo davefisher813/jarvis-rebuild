@@ -21,6 +21,8 @@ const ORDER = new RegExp("^(?:" + [
   // "Schedule me a lesson", "book a haircut", "pencil in a call", "add a new event called Team Dinner"
   "(?:schedule|book|set\\s+up|pencil(?:\\s+in)?|add|put|throw|create|log|enter|mark)(?:\\s+(?:me|us))?(?:\\s+(?:in|down))?(?:\\s+for)?",
 ].join("|") + ")\\s+(?=\\S)", "i");
+/** "Plan lunch with Marco Thursday" is Lunch with Marco. "Plan the banquet" is the planning. */
+const PLAN_A = /^(?:plan|do|grab|get)\s+(?=(?:an?\s+)?(?:lunch|dinner|breakfast|brunch|supper|coffee|drinks|call|meeting)\b)/i;
 const HAVE = new RegExp("^(?:" + [
   `(?:i|we)${KEEP_GOING}\\s+(?:have|had|got)(?:\\s+got)?`,
   `(?:i|we)['\\u2019]ve${KEEP_GOING}(?:\\s+got)?`,
@@ -43,8 +45,10 @@ const THE = /^[Tt]he\s+(?=[a-z0-9])/;
 const SAYS = /[\s,]+(?:is|are|was|will be|starts?|begins?|kicks? off|tips? off|runs?|goes|leaves?|happens?|(?:is|are|has been|got)\s+(?:set|scheduled|booked|on|going|now))$/i;
 /** "The first Friday is the kickoff": with the day out, what is left opens on the "is". */
 const IS = /^(?:is|are|will be|it'?s)\s+(?=\S)/i;
-/** "Start practice at 5" is practice, at 5. */
-const START = new RegExp(`^(?:start|begin|kick off)\\s+(?:the\\s+)?(?=${EVENT_WORD.source})`, "i");
+/** "Start practice at 5" is practice, at 5, and "have lunch with Kim" is Lunch with Kim. */
+const START = new RegExp(`^(?:start|begin|kick off|have)\\s+(?:(?:the|an?)\\s+)?(?=${EVENT_WORD.source})`, "i");
+/** "Put the kids to bed at 8", "set up the projector at 5": the doing is the whole of it. "Set up a call" and "put dinner on Friday" are how one is added. */
+const ITS_OWN = new RegExp(`^(?:(?:put|throw|hold|mark)\\s+(?:the|my|our|some|all|his|her|their)\\s+(?:\\S+\\s+){1,4}?(?:out|away|together|back|down|up|to\\s+bed|in\\s+the|on\\s+the)\\b|set\\s+up\\s+(?:the|my|our|his|her|their|some|all)\\s+(?!.*${EVENT_WORD.source}))`, "i");
 const HANGING = /[\s,]+(?:for|from|at|on|by|until|till|of|about|around|to|and|then|is|are)$/i;
 
 /** The name a line gives an event, or the line itself when nothing would be left. */
@@ -58,13 +62,14 @@ export function eventTitle(line: string): string {
   let out = t;
   const cut = (re: RegExp) => { const next = out.replace(re, "").trim(); if (!next) return false; const was = out; out = next; return was !== next; };
   if (/^(?:block|hold|save|reserve)(?:\s+(?:off|out))?$/i.test(out)) return "Blocked Off";
-  if (cut(ORDER)) { cut(NAMED); }
+  if (!ITS_OWN.test(out) && cut(ORDER)) { cut(NAMED); }
   if (MEETING.test(out)) out = "Meeting with " + out.replace(MEETING, "");
   else if (DOING.test(out)) {
     const rest = out.replace(DOING, "");
     out = ARTICLE.test(rest) || THE.test(rest) || EVENT_WORD.test(rest.split(/\s+/).slice(0, 3).join(" ").toLowerCase()) ? rest : out.replace(AM, "");
   } else if (!cut(HAVE) && !cut(GOING_TO) && !cut(AM)) cut(I_DO);
   cut(IS);
+  cut(PLAN_A);
   cut(START);
   cut(NAMED);
   cut(ARTICLE);

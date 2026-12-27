@@ -302,8 +302,12 @@ const OTHER = /\b(?:tasks?|to dos?|due|overdue|reminders?|bills?|spen[dt]|spendi
 /** What is asked of one thing on a calendar: when, where, how long, whether it is there. "What should I get Marco" is not that. */
 const ONE = /^(?:when|where|what (?:time|day|date)|how long|how (?:many|much) .*\b(?:till|until|to|before)\b|(?:do|did|will) (?:i|we)(?: still| already)? (?:have|see|meet)|(?:is|are|was|were) |have (?:i|we)|any|anything|what (?:do|did|am|are) (?:i|we) .*\b(?:with|have|doing)\b|what .*\b(?:do|did) (?:i|we) have\b|who (?:am|are|is|do|did)|which|what is (?:the )?(?:time|location|address|next))\b|^how .*\bbefore\b/;
 
+/** "Plan my week": what is on it already is where planning it starts. */
+const PLAN_AHEAD = /^(?:please )?(?:help me )?(?:plan|map out|lay out|organize) (?:out )?(?:my|the|our|this|next) (?:next )?(?:week|weekend|month)$/;
+
 export async function aboutDays(w: World): Promise<Read | null> {
   const { q, asks } = w.ask, { desk } = w, today = desk.today;
+  if (PLAN_AHEAD.test(q)) { const ahead = readSpan(q, today); return unread(w) ?? list(w, ahead ?? { from: today, to: addDays(today, 6), label: "The Week Ahead" }); }
   if (!asks && !READY.test(q)) return null;
   const past = PAST.test(q) && !/\b(?:did i (?:say|tell))\b/.test(q), s = readSpan(q, today, { past, early: desk.now < "05:00" });
   await desk.events();

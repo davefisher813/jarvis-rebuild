@@ -69,7 +69,8 @@ export function readEventChange(raw: string): EventChange | null {
   // "Push practice back an hour", "start practice 30 minutes earlier", "practice is an hour later tomorrow".
   const by = new RegExp(`^(${MOVES}|start|make)\\s+(.+?)\\s+(?:(${LATER}|${SOONER})\\s+)?(?:by\\s+)?(${LENGTH})(?:\\s+(${LATER}|${SOONER}))?$`, "i").exec(t)
     ?? new RegExp(`^(${MOVES})\\s+(?:(${LATER}|${SOONER})\\s+)(.+?)\\s+(?:by\\s+)?(${LENGTH})$`, "i").exec(t)?.reduce((_a, _b, _i, m) => [m[0]!, m[1]!, m[3]!, m[2]!, m[4]!] as unknown as RegExpExecArray, null as unknown as RegExpExecArray);
-  if (by) {
+  // "Push camp to next week" is to next week, and not a week later than "camp to next".
+  if (by && !/\b(?:next|this|following)$/i.test(by[2]!)) {
     const way = by[3] ?? by[5] ?? (/^(?:push|bump|postpone|delay|put\s+off)$/i.test(by[1]!) ? "later" : null);
     if (way) return out({ kind: "move", query: naming(by[2]!), when: shift(by[4]!, new RegExp(`^(?:${LATER})$`, "i").test(way) ? "later" : "earlier") });
   }

@@ -67,7 +67,8 @@ export function readFact(raw: string, today: string): Fact | null {
   const said = raw.trim().replace(LEAD, "").replace(/(?<!\S*\d\S*)!+$/, "").replace(/[.\s]+$/, "").trim();
   // "I actually like Fridays" says he likes them; the word is how he talks, and it stays in what is kept.
   const t = said.replace(/^(i)\s+(?:actually|really|honestly|still|also|just|kinda|kind of|always)\s+(?=(?:like|love|hate|prefer|enjoy|can['\u2019]?t stand)\b)/i, "$1 ");
-  if (t.length < 5 || t.length > 200 || /\n|\?/.test(raw.trim()) || looksLikeQuestion(t)) return null;
+  // "Make sure the gate is locked" is something to do, and not something true of the gate.
+  if (t.length < 5 || t.length > 200 || /\n|\?/.test(raw.trim()) || looksLikeQuestion(t) || /^(?:(?:make|be)\s+sure|double[\s-]check|check|see)\b/i.test(t)) return null;
   const text = capital(said), made = (f: Omit<Fact, "text" | "self">): Fact => ({ text, ...f, about: strip(f.about), value: f.value.trim() });
   const bare = BARE.exec(t);
   if (bare && /\d/.test(bare[2]!)) return made({ about: bare[1]!, rel: "is", value: bare[2]!, one: true });
