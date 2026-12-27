@@ -517,6 +517,10 @@
 > practice is off Tuesday
   “No Practice Tuesday, Dec 29 · Next Is Mon, Dec 28, 5:00 PM Nothing Was Changed Team PracticeOpen Event”
 
+> the kids need to be picked up tomorrow at 3
+  + event Get the Kids Picked Up
+  “Saved: Get the Kids Picked Up Sun, Dec 27, 3:00 PM Done Undo Get the Kids Picked Up”
+
 ## Moved, Changed or Called Off
 
 *> move practice to 5
@@ -1405,6 +1409,28 @@
 > clear my Friday
   “Nothing scheduled that day · Nothing was cancelled”
 
+*> practice needs to be moved to 6
+  ~ event Team Practice
+  “Moved Team Practice, Now Mon, Dec 28, 6:00 PM Was Mon, Dec 28, 5:00 PM Done Undo Team Practice”
+
+*> dinner with Marco has to be moved to 8
+  ~ event Dinner with Marco
+  “Moved Dinner with Marco, Now Sun, Dec 27, 8:00 PM Was Sun, Dec 27, 7:00 PM Done Undo Dinner with Marco”
+
+> dinner with Marco needs to be cancelled
+  “Cancel Dinner with Marco? Sun, Dec 27, 7:00 PM Approve Not Now”
+> {Approve}
+  - event Dinner with Marco
+  “Cancelled Dinner with Marco Done Undo”
+
+> the session with Kim has to be rescheduled to Tuesday at 11
+  ~ event Session with Kim
+  “Moved Session with Kim, Now Tue, Dec 29, 11:00 AM Was Sun, Dec 27, 10:00 AM Done Undo Session with Kim”
+
+> team practice needs to be pushed back an hour
+  ~ event Team Practice
+  “Moved Team Practice, Now Mon, Dec 28, 6:00 PM Was Mon, Dec 28, 5:00 PM Done Undo Team Practice”
+
 ## To Do
 
 *> Move the plumber task to Friday
@@ -1438,7 +1464,7 @@
 > undo that
   - task Call Henry
 > Show my receipts
-  “Today · Nothing Done Here 5:45 PM · Undone · Added: Call Henry Call HenryOpen Task”
+  “Today · Nothing Done Here 5:45 PM · Undone · Added: Call Henry”
 
 > milk
   + task Milk
@@ -1509,7 +1535,7 @@
 > undo that
   - task Call Henry
 > Show my receipts
-  “Today · Nothing Done Here 5:45 PM · Undone · Added: Call Henry Call HenryOpen Task”
+  “Today · Nothing Done Here 5:45 PM · Undone · Added: Call Henry”
 
 > remind me
   “Remind You of What? Answer Not Now”
@@ -2153,6 +2179,86 @@
   + task Permission Slips
   “Saved: Permission Slips Due Fri, Jan 1 Done Undo Permission Slips”
 
+*> finish the deck by Friday at the latest
+  + task Finish the Deck
+  “Saved: Finish the Deck Due Fri, Jan 1 Done Undo Finish the Deck”
+
+> get the roster done, Friday at the latest
+  + task Get the Roster Done
+  “Saved: Get the Roster Done Due Fri, Jan 1 Done Undo Get the Roster Done”
+
+> turn in the forms no later than Friday
+  + task Turn in the Forms
+  “Saved: Turn in the Forms Due Fri, Jan 1 Done Undo Turn in the Forms”
+
+*> latest I can turn in the forms is Friday
+  + task Turn in the Forms
+  “Saved: Turn in the Forms Due Fri, Jan 1 Done Undo Turn in the Forms”
+
+*> the roster has to be done by Friday
+  + task Get the Roster Done
+  “Saved: Get the Roster Done Due Fri, Jan 1 Done Undo Get the Roster Done”
+
+> the forms need to be turned in by January 5th at the latest
+  + task Get the Forms Turned In
+  “Saved: Get the Forms Turned In Due Tue, Jan 5 Done Undo Get the Forms Turned In”
+
+> the lawn needs to be mowed
+  + task Get the Lawn Mowed
+  “Saved: Get the Lawn Mowed Done Undo Get the Lawn Mowed”
+
+> my car needs to be washed this weekend
+  + task Get My Car Washed
+  “Saved: Get My Car Washed Due Sun, Dec 27 Done Undo Get My Car Washed”
+
+> the permission slips have to be signed and sent back by Monday
+  + task Get the Permission Slips Signed and Sent Back
+  “Saved: Get the Permission Slips Signed and Sent Back Due Mon, Dec 28 Done Undo Get the Permission Slips Signed and Sent Back”
+
+> call Kim, tomorrow at the latest, and pick up the trophies
+  + task Call Kim
+  + task Pick Up the Trophies
+  “Call Kim, tomorrow at the latest, and pick up the trophies All 2 Done Saved: Call Kim Due Sun, Dec 27 Saved: Pick Up the Trophies Undo All 2”
+
+*> the monthly report needs to be done by Friday
+  ~ task Finish the monthly report
+  “Moved to Fri, Jan 1: Finish the monthly report Done Undo Finish the monthly report”
+
+> get the monthly report done by Friday
+  ~ task Finish the monthly report
+  “Moved to Fri, Jan 1: Finish the monthly report Done Undo Finish the monthly report”
+
+> the monthly report has to be sent to Kim by Friday at the latest
+  + task Get the Monthly Report Sent to Kim
+  “Saved: Get the Monthly Report Sent to Kim Due Fri, Jan 1 Done Undo Get the Monthly Report Sent to Kim”
+
+> the car needs an oil change
+  + task Get the Car an Oil Change
+  “Saved: Get the Car an Oil Change Done Undo Get the Car an Oil Change”
+
+> the car needs an oil change by Friday
+  + task Get the Car an Oil Change
+  “Saved: Get the Car an Oil Change Due Fri, Jan 1 Done Undo Get the Car an Oil Change”
+
+> my daughter needs new shoes
+  + task Get My Daughter New Shoes
+  “Saved: Get My Daughter New Shoes Done Undo Get My Daughter New Shoes”
+
+> I need the roster done by Friday
+  + task Get the Roster Done
+  “Saved: Get the Roster Done Due Fri, Jan 1 Done Undo Get the Roster Done”
+
+> I need the roster done no later than tomorrow at 5pm
+  + task Get the Roster Done by 5pm
+  “Saved: Get the Roster Done by 5pm Due Sun, Dec 27 Done Undo Get the Roster Done by 5pm”
+
+> the hotel needs to be booked by Friday
+  + task Get the Hotel Booked
+  “Saved: Get the Hotel Booked Due Fri, Jan 1 Done Undo Get the Hotel Booked”
+
+> get the garage sorted out for me
+  “Get the Garage Sorted Out Nothing Is Done Yet Something Else Hand It to the Team Add to My Tasks Not Now”
+
 ## Notes and Lists
 
 *> idea: summer pitching camp in august
@@ -2585,6 +2691,17 @@
 
 > move the water bill to the 10th
   “No Water Bill Saved Nothing Was Changed”
+
+> the electric bill has to be paid by the 15th
+  “How Much Is the Electric Bill? Nothing saved yet Answer Not Now”
+
+> get the electric bill paid by the 15th
+  + task Pay the Electric Bill
+  “Saved: Pay the Electric Bill Due Fri, Jan 15 Done Undo Pay the Electric Bill”
+
+> the rent needs to be paid by the 1st
+  + task Rent
+  “Saved: Rent Due Fri, Jan 1 Done Undo Rent”
 
 ## Told Once, Kept
 
@@ -3109,6 +3226,9 @@
   “What Should It Say? Tomorrow Session with Kim · 10:00 AM Dinner with Marco · 7:00 PM Free 8:00 AM to 10:00 AM · 11:00 AM to 7:00 PM · 8:00 PM to 9:00 PM Nothing Was Written Yet Answer Not Now”
 > tomorrow after 11 works
   “Text Kim Lee? Tomorrow after 11 works. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+> send me the latest roster
+  “Going to your team · send me the latest roster No agent is connected yet · Kept here, and it goes the moment one is Add to My Tasks Take It Back Open The Room”
 
 ## Health and Training
 
@@ -3755,6 +3875,9 @@
 > is Monday a holiday
   “No · Nothing Called Holiday Is on Your Calendar Monday, Dec 28 Team Practice · 5:00 PM Team PracticeOpen Event”
 
+> what's the latest I can leave for practice
+  “I Can’t Find That in Your Records Looked in Your Notes, Tasks, Calendar, Contacts, Decisions, Mail and What You’ve Told Me”
+
 ## Put to Him First
 
 > Move the dentist task to Friday
@@ -4085,6 +4208,12 @@
 > delete it
   “Delete this task? Buy milk My Inbox · Fri, Jan 1 Delete Task Not Now”
 
+> sort out the plumber situation for me
+  “Sort Out the Plumber Situation Nothing Is Done Yet Something Else Hand It to the Team Add to My Tasks Not Now”
+> {Add to My Tasks}
+  + task Sort Out the Plumber Situation
+  “Saved: Sort Out the Plumber Situation Done Undo Sort Out the Plumber Situation”
+
 ## Just Talk
 
 > spent 30 minutes on the report
@@ -4182,3 +4311,6 @@
 
 > this week is going to be nuts
   “Got it · Nothing was saved”
+
+> the kids need a break
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”

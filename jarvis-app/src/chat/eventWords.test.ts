@@ -82,11 +82,12 @@ const LINES: [string, string][] = [
   ["cancel yoga friday at 6", "?"],
   ["move the dentist to friday", "?"],
   ["cancel practice Friday", "?"],
+  // Which one "it" is comes from what the two of them were just on about, never from its name.
+  ["move it to 9", "?"],
   // Not a change to an event at all.
   ["Dinner with Marco Thursday 7pm", "none"],
   ["I'm off Friday", "none"],
   ["make it 8:30", "none"],
-  ["move it to 9", "none"],
   ["I have practice at 6 tomorrow", "none"],
 ];
 describe("a change to his calendar, said any way", () => {

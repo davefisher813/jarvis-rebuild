@@ -42,8 +42,8 @@ const settle = (ms = 400) => act(async () => { await new Promise((r) => setTimeo
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const fmt = (day: string) => new Date(day + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 // A line the app cannot read by itself, about a day. The one that stood here ("tell Marco about the plan tomorrow morning and book the court") is
-// two tasks read in code since 26 December 2026, with the AI off as well.
-const LINE = "sort the garage thing out somehow tomorrow morning";
+// two tasks read in code since 26 December 2026, with the AI off as well, and "sort the garage thing out somehow tomorrow morning" is one.
+const LINE = "put a pin in the uniform thing tomorrow morning";
 /** What an open line of his says now: it is held, and goes by itself (item 9: "No 'try again' dead ends"). */
 const HELD = /^Holding this/;
 
@@ -61,9 +61,9 @@ describe("read against the day he said it", () => {
     expect(readLater(said, "2026-03-11", "19:30")).toMatchObject({ stale: true, run: null });
   });
   it("a line the app is not sure of goes to the model with when it was said, never bare", () => {
-    const r = readLater({ ...said, text: "sort out the thing with Marco in two days" }, "2026-03-12", "09:00");
+    const r = readLater({ ...said, text: "put a pin in the thing with Marco in two days" }, "2026-03-12", "09:00");
     expect(r.stale).toBe(false);
-    expect(r.run).toContain("sort out the thing with Marco in two days\n(I said this on Tue, Mar 10, 11:59 PM.");
+    expect(r.run).toContain("put a pin in the thing with Marco in two days\n(I said this on Tue, Mar 10, 11:59 PM.");
     expect(r.run).toContain("If that has passed, ask me before doing anything");
   });
 });
@@ -158,7 +158,7 @@ describe("Astra's pass test, in the conversation", () => {
 
   it("filed by hand meanwhile, it is not offered again", async () => {
     await open();
-    await type("sort the garage thing out somehow");
+    await type("put a pin in the uniform thing");
     await screen.findByText(HELD);
     fireEvent.click(await screen.findByRole("button", { name: "Save as Task" }));
     await waitFor(async () => expect(await tasks!.listTasks()).toHaveLength(1));

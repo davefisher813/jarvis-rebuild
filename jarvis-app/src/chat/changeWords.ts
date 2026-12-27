@@ -109,6 +109,9 @@ const RULES: Rule[] = [
   [/^(.+?)(?:\s+(?:is|are)|['\u2019]s)\s+(?:now\s+)?on\s+(?:hold|pause|ice)$/i, (m) => ({ act: "hold", on: true, query: m[1]!, ...said })],
   // ---- a goal reached ----
   [/^(?:i|we)\s+(?:just\s+|finally\s+)?(?:hit|reached|achieved|met|crushed)\s+(?:my\s+|our\s+|the\s+)?(.+?)(?:\s+goal)$/i, (m) => ({ act: "done", query: m[1]!, of: "goal", ...said })],
+  // ---- a day it has to be done by ----
+  // "Get the monthly report done by Friday": said of something on his list already, that is its day. Said of nothing he has, it is a thing to do.
+  [/^get\s+(?:the\s+|my\s+|our\s+)?(.+?)\s+(?:done|finished|completed)\s+(?:by\s+|before\s+)?((?:this\s+|next\s+)?(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)|(?:the\s+)?\d{1,2}(?:st|nd|rd|th)|[A-Za-z]{3,9}\.?\s+\d{1,2}(?:st|nd|rd|th)?|\d{1,2}\/\d{1,2})$/i, (m) => ({ act: "due", query: m[1]!, when: m[2]!, of: "task", ...said })],
   // ---- not finished after all ----
   [/^(?:un-?check|un-?tick|re-?open|un-?complete|un-?mark|bring back)\s+(.+)$/i, (m) => ({ act: "reopen", query: m[1]! })],
   [/^(?:mark|set)\s+(.+?)\s+(?:as\s+|to\s+)?(?:not\s+(?:done|finished|complete)|undone|incomplete|unfinished|open)$/i, (m) => ({ act: "reopen", query: m[1]! })],

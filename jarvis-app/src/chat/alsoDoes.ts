@@ -530,7 +530,7 @@ async function joins(t: string, desk: Desk): Promise<Read | null> {
 const RANKED = /^(?:add|create|make|new|put in)\s+(?:me\s+)?(?:an?\s+)?(?:new\s+)?(?:(high|top|low)[- ]priority|(urgent|important))\s+(?:task|to-?do|item|thing)\s*(?:to|for|called|named|:|,|-)?\s*(.+)$/i;
 function ranked(t: string, desk: Desk, c: LineContext): Read | null {
   const m = RANKED.exec(t);
-  if (!m || !c.may("create_task")) return null;
+  if (!m) return null;
   const e = classifyLine(m[3]!, desk.today, c.ctx);
   return e.start || e.recurrence ? null : { kind: "do", jobs: [{ content: { kind: "create_task", text: e.kind === "task" ? e.title : titleCase(strip(m[3]!)), ...(e.date ? { due: e.date } : {}), priority: m[1]?.toLowerCase() === "low" ? "low" : "high" }, own: true, tool: "create_task" }] };
 }

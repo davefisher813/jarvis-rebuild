@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import { NotesProvider, useOptionalStrands, useTasks, useChat, usePeople } from "../data/NotesProvider";
+import { NotesProvider, useBrainMemory, useOptionalStrands, useTasks, useChat, usePeople } from "../data/NotesProvider";
 import { WRITE_FAILED_MESSAGE } from "../shared/guard";
 import { weekdayShortDate } from "../shared/dateFormat";
 import ChatFlow from "./ChatFlow";
@@ -37,10 +37,12 @@ vi.mock("../shared/toast", () => ({ showToast: (...a: unknown[]) => showToast(..
 let strandsRef: ReturnType<typeof useOptionalStrands> | null = null;
 let tasksRef: ReturnType<typeof useTasks> | null = null;
 let chatRef: ReturnType<typeof useChat> | null = null;
+let brainRef: ReturnType<typeof useBrainMemory> | null = null;
 function Capture() {
   strandsRef = useOptionalStrands();
   tasksRef = useTasks();
   chatRef = useChat();
+  brainRef = useBrainMemory();
   return null;
 }
 
@@ -89,17 +91,23 @@ describe("ChatFlow capture undo (S4-Q23)", () => {
     expect(await tasksRef!.listTasks()).toHaveLength(0);
   });
 
-  it("a refused fact (Brain full) says so and carries no Undo, since nothing was saved", async () => {
+  // The list of what he tells it about himself holds twelve of a kind. It used to refuse the thirteenth and tell him to go and prune ("The Brain is full"),
+  // which is a dead end and loses what he said (26 December 2026: "It never dead-ends", "with his words never lost"). It is kept beside the rest instead.
+  it("a fact is kept when that list is full too, with its Undo, and nothing on the list is pushed off it", async () => {
     renderChat("u-chat-full");
     await waitFor(() => expect(strandsRef).toBeTruthy());
     await act(async () => {
       for (let i = 0; i < 12; i++) await strandsRef!.add("v " + i, "routine", "2026-01-01");
     });
     sendText("I never work out on Sundays");
-    await screen.findByText(/The Brain is full · Prune it in What HAiGEN Knows/);
+    await screen.findByText(/^HAiGEN will remember that:/);
+    noCard();
     expect(await strandsRef!.list()).toHaveLength(12);
-    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    expect((await brainRef!.list()).map((f) => f.data.text)).toEqual(["I never work out on Sundays"]);
     expect(showToast).not.toHaveBeenCalled();
+    await undo();
+    expect(await brainRef!.list()).toHaveLength(0);
+    expect(await strandsRef!.list()).toHaveLength(12);
   });
 });
 

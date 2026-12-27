@@ -53,6 +53,8 @@ export interface Ask {
   /** His own words, read surely: his settings decide whether it asks (ownRule.ts). Absent: a paste, a guess or somebody else's idea, and it
    *  always asks. */
   own?: true;
+  /** It came out of words he pasted. */
+  pasted?: true;
   /** What it runs into on his calendar. Worked out again each time the card is drawn, and no part of what he approves. */
   clash?: string[];
   options?: AskOption[];

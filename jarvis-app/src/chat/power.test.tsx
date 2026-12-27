@@ -255,10 +255,11 @@ describe("the tiers are set on one sheet, by his tap", () => {
     const uses = files.filter((f) => /from "(\.\/|\.\.\/chat\/)power(Sheets)?"/.test(readFileSync(f, "utf8"))).map((f) => f.slice(root.length + 1)).sort();
     // What HAiGEN May Do is the settings page (Settings B, 25 December 2026); the sheet it and the chat panel share is powerSheets.
     // The asks, their one rule and the desk a line is read at only read it (26 December 2026): the type, the words for Never, and the value handed in.
-    expect(uses).toEqual(["chat/ChatFlow.tsx", "chat/ToolPanel.tsx", "chat/asks.ts", "chat/capturePlan.ts", "chat/desk.ts", "chat/ownRule.ts", "chat/powerSheets.tsx", "settings/WhatItMayDoPage.tsx"]);
+    expect(uses).toEqual(["chat/ChatFlow.tsx", "chat/ToolPanel.tsx", "chat/asks.ts", "chat/desk.ts", "chat/ownRule.ts", "chat/powerSheets.tsx", "settings/WhatItMayDoPage.tsx"]);
     for (const f of ["asks", "desk", "ownRule"]) expect(readFileSync(join(root, `chat/${f}.ts`), "utf8"), f).not.toMatch(/power\.set\(|powerKey|writeMirror/);
     const flow = readFileSync(join(root, "chat/ChatFlow.tsx"), "utf8");
     expect(flow).not.toMatch(/power\.set\(|powerKey|writeMirror/);
-    expect(readFileSync(join(root, "chat/capturePlan.ts"), "utf8")).toMatch(/import type \{ Tier \} from "\.\/power"/);
+    // What a card says is told what its tier is by whoever puts it up; it reads no setting itself.
+    expect(readFileSync(join(root, "chat/capturePlan.ts"), "utf8")).not.toMatch(/from "\.\/power"/);
   });
 });

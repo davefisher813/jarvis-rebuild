@@ -54,7 +54,8 @@ describe("what counts as talk", () => {
 });
 
 /** Only the AI can say what this is. "Summer roster stuff", which stood here, is a short thing said by itself, and those save like "milk" does. */
-const UNREAD = "sort the garage thing out somehow";
+// A line only a reader of sentences can take. "Sort the garage thing out somehow" stood here: that is a thing to do, and it is saved as one now.
+const UNREAD = "put a pin in the uniform thing";
 describe("in the chat box", () => {
   it("'thanks' is answered, and no task is made", async () => {
     renderChat("u-j01-thanks");
@@ -131,7 +132,7 @@ describe("in the chat box", () => {
     const before = await taskCount();
     await say(UNREAD);
     fireEvent.click(await screen.findByRole("button", { name: "Save as Task" }));
-    expect(await screen.findByText("Saved: Sort the Garage Thing Out Somehow")).toBeInTheDocument();
+    expect(await screen.findByText("Saved: Put a Pin in the Uniform Thing")).toBeInTheDocument();
     expect(await taskCount()).toBe(before + 1);
     expect(screen.queryByRole("button", { name: "Save as Task" })).toBeNull();
   });
@@ -143,9 +144,9 @@ describe("in the chat box", () => {
     const before = await taskCount();
     await say(UNREAD);
     fireEvent.click(await screen.findByRole("button", { name: "Save as Note" }));
-    expect(await screen.findByText("Saved: Sort the Garage Thing Out Somehow")).toBeInTheDocument();
+    expect(await screen.findByText("Saved: Put a Pin in the Uniform Thing")).toBeInTheDocument();
     expect(await taskCount()).toBe(before);
-    expect((await notesRef!.listNotes()).some((n) => /sort the garage thing out somehow/i.test(JSON.stringify(n.data)))).toBe(true);
+    expect((await notesRef!.listNotes()).some((n) => /put a pin in the uniform thing/i.test(JSON.stringify(n.data)))).toBe(true);
   });
 
   it("a line the rules DO read is still captured with no AI: that is what the box is for", async () => {

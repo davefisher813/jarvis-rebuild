@@ -101,6 +101,8 @@ export const NOT_AN_END = {
   offer: "(From the app, not the person: they have already said it, and what they say is the instruction. Do it now with the tools, exactly as they said it, and do not ask. If no tool does it, call hand_off with the whole job, or reply with exactly HAND OFF and nothing else.)",
 } as const;
 /** Said to the model when it told him something was done and had called nothing. */
+/** The same when he only asked something: what he wants is the answer. No screen draws it. */
+export const ASKED_NOT_DONE = "(From the app, not the person: they asked a question, and nothing you just said you did has been done. Answer the question itself, in a sentence or two, from what you looked up. If a change would help, ask for it with its tool and it goes on a card for them. Never say something is done unless a tool said so.)";
 export const NOT_DONE_YET = "(From the app, not the person: nothing you just said you did has been done, because no tool was called for it. Make the calls now, one for each thing they asked for, and say that something is done only when a result says so. If no tool does it, call hand_off with the whole job.)";
 export const HANDED = /^\W*HAND[ _-]?OFF\W*$/i;
 

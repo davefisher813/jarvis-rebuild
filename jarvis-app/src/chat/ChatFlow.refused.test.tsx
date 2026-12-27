@@ -74,18 +74,23 @@ describe("a save that is refused", () => {
 });
 
 describe("the app closed on a save", () => {
-  it("a line with a picture is saved under its own id, picture and all: never handed back to be sent, and saved, twice", async () => {
+  // It is said again as it was, so it is one line and it gets its answer (26 December 2026: "his words never lost on a failed send"). It used to be saved and
+  // left with nothing under it. With no AI to look at the picture it is filed, as it is for any line he sends, and in one place.
+  it("a line with a picture is saved under its own id and answered: never handed back to be sent, and never saved or filed twice", async () => {
     const id = "11111111-1111-4111-8111-111111111111", f = keepFile(new File([new Uint8Array([1])], "Van.png", { type: "image/png" }));
     localStorage.setItem("haigen.saying.v1:chat:refused", JSON.stringify([{ id, text: "Whose van is this?", files: [f], pasted: null, at: Date.now(), state: "saving" }]));
     start();
     net.refuse = false;
     await screen.findByText("Whose van is this?");
     expect(box()).toHaveValue("");
-    await waitFor(async () => {
-      const rows = (await net.listForUser("refused", "chat_message")).filter((r) => r.data.role === "user");
-      expect(rows.map((r) => r.id)).toEqual([id]);
-      expect((rows[0]!.data.files as { path?: string }[])[0]!.path).toBeTruthy();
-    });
+    await screen.findByText(/^Attached to a new note/);
+    const rows = (await net.listForUser("refused", "chat_message")).filter((r) => r.data.role === "user");
+    expect(rows.map((r) => r.id)).toEqual([id]);
+    const kept = (await net.listForUser("refused", "note")).map((n) => JSON.stringify(n.data)).filter((t) => t.includes("Van.png"));
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toContain('"path"');
+    expect(localStorage.getItem("haigen.owed.v1:chat:refused")).toBeNull();
+    expect(localStorage.getItem("haigen.saying.v1:chat:refused")).toBeNull();
   });
 
   it("a line that came back and is sent as it was keeps its id: if the first save had landed after all, it is still one line", async () => {

@@ -101,7 +101,7 @@ describe("his own tasks save at once", () => {
     const results = second.at(-1)!.content.filter((c) => c.type === "tool_result").map((c) => JSON.parse(c.content!));
     expect(results).toHaveLength(2);
     for (const r of results) expect(r).toMatchObject({ ok: true, status: "done" });
-    expect(String((ai.completeTurn.mock.calls[0]![1] as { instructions: string }).instructions)).toContain("call create_task once for each one");
+    expect(String((ai.completeTurn.mock.calls[0]![1] as { instructions: string }).instructions)).toContain("call the tool once for each one, all of them in the same step");
     // One Undo for the turn takes both back.
     fireEvent.click(screen.getByRole("button", { name: "Undo All 2" }));
     await waitFor(async () => expect(await tasksRef!.listTasks()).toHaveLength(0));
@@ -109,9 +109,9 @@ describe("his own tasks save at once", () => {
 
   it("a person the model picked from his words is not filed on a task saved with no tap", async () => {
     await open("own-nobody");
-    ai.completeTurn.mockResolvedValueOnce(asks(call("create_task", { text: "Call Marco about the roster", due: FRIDAY }))).mockResolvedValueOnce(says("Saved."));
-    await ask("Marco and the roster, that call has to happen, Friday latest");
-    await screen.findByText(/^Added: Call Marco about the roster/);
+    ai.completeTurn.mockResolvedValueOnce(asks(call("create_task", { text: "Roster for Marco", due: FRIDAY }))).mockResolvedValueOnce(says("Saved."));
+    await ask("Marco's been on me about the roster so that's Friday");
+    await screen.findByText(/^Added: Roster for Marco/);
     expect((await tasksRef!.listTasks())[0]!.data.personId).toBeUndefined();
   });
 

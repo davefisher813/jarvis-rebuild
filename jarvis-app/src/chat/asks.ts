@@ -63,11 +63,16 @@ export interface PlaceOpts {
   /** His line, and which of its jobs this is: the ids come from it (sameId.ts). */
   seed: string;
   tool?: ProposalTool;
+  /** It came out of words he pasted, which may be somebody else's: it asks, whatever his settings and his grant say. */
+  pasted?: true;
   plan?: Ask["plan"];
   /** Said on the card under the change: why it is being asked. */
   why?: string;
   kind?: "approval" | "suggestion";
 }
+/** What his 18 December grant may cover ("You're free": add, move or complete a task in his own inbox): his words, or what the model asked for. What he
+ *  pasted never. Whether it covers this very change is freedom.ts's to say, and its count and its days are limits.ts's. */
+const granting = (o: { own?: boolean; tool?: ProposalTool; pasted?: true }) => !o.pasted && (!!o.own || !!o.tool);
 export type Placed =
   | { state: "done"; id: string; text: string; refs: Refs }
   /** `replaced`: what the cards this one took the place of had said. */
@@ -75,7 +80,7 @@ export type Placed =
   | { state: "never"; text: string }
   | { state: "failed"; id: string; text: string };
 
-export interface PlanJob { content: ProposalContent; own: boolean; after?: number; tool?: ProposalTool }
+export interface PlanJob { content: ProposalContent; own: boolean; after?: number; tool?: ProposalTool; pasted?: true }
 
 /** A tap this soon after a card was answered, or was opened, is the end of the last tap and not a new one. */
 export const THUMB_MS = 450;
@@ -114,11 +119,11 @@ export class Asks {
     if (said.rule === "never") return { state: "never", text: POWER_NEVER[said.by!] };
     const base: Ask = {
       kind: o.kind ?? "approval", state: "open", at: d.now(), title: cardFace(content).title, act: keepAct(content),
-      ...(o.own ? { own: true as const } : {}), ...(o.tool && o.tool !== "own" ? { tool: o.tool } : {}),
+      ...(o.own ? { own: true as const } : {}), ...(o.tool && o.tool !== "own" ? { tool: o.tool } : {}), ...(o.pasted ? { pasted: true as const } : {}),
       ...(o.plan ? { plan: o.plan } : {}), ...(o.why ? { why: o.why } : {}),
     };
     const put = (text: string, p: ChatProvenance) => (was ? d.revise(line!, text, p) : d.append(text, p, line!));
-    const ran = said.rule === "free" ? await d.own(content, () => ruleFor(content, this.d().power(), true).rule === "free").catch(lost) : o.own ? await d.grant?.(content).catch(() => null) : null;
+    const ran = said.rule === "free" ? await d.own(content, () => ruleFor(content, this.d().power(), true).rule === "free").catch(lost) : granting(o) ? await d.grant?.(content).catch(() => null) : null;
     if (ran) {
       const end = await this.ended(base, content, ran);
       try { await put(end.text, { ...end.provenance, ...(ran.ok ? { free: true as const } : {}) }); } catch (e) {
@@ -317,7 +322,7 @@ export class Asks {
     for (const [n, j] of jobs.entries()) {
       const made = await idsFrom(`${seed}:${n}`, sizeOf(j.content));
       const content = withIds(j.content, (i) => made[i]!);
-      const ask: Ask = { kind: "approval", state: "queued", at: d.now(), title: cardFace(content).title, act: keepAct(content), ...(j.own ? { own: true as const } : {}), ...(j.tool && j.tool !== "own" ? { tool: j.tool } : {}), plan: { id: id!, n, ...(j.after === undefined ? {} : { after: j.after }) } };
+      const ask: Ask = { kind: "approval", state: "queued", at: d.now(), title: cardFace(content).title, act: keepAct(content), ...(j.own ? { own: true as const } : {}), ...(j.tool && j.tool !== "own" ? { tool: j.tool } : {}), ...(j.pasted ? { pasted: true as const } : {}), plan: { id: id!, n, ...(j.after === undefined ? {} : { after: j.after }) } };
       await d.append(askWords(ask), { kind: "records", ask }, lines[n]!);
     }
     await this.advance(id!);
@@ -342,7 +347,7 @@ export class Asks {
     if (stood && had?.act && !OVER.has(had.state)) return had.state === "done" ? { state: "done", id: line!, text: stood.data.text, refs: stood.data.provenance?.refs ?? [] } : { state: "open", id: line!, lines: askWords(had).split("\n") };
     const content = withIds(j.content, (i) => ids[i]!), said = ruleFor(content, d.power(), j.own);
     if (said.rule === "never") return { state: "never", text: POWER_NEVER[said.by!] };
-    const ask: Ask = { kind: "approval", state: "queued", at: d.now(), title: cardFace(content).title, act: keepAct(content), ...(j.own ? { own: true as const } : {}), ...(j.tool && j.tool !== "own" ? { tool: j.tool } : {}), plan: { id: plan, n, ...(j.after === undefined ? {} : { after: j.after }) } };
+    const ask: Ask = { kind: "approval", state: "queued", at: d.now(), title: cardFace(content).title, act: keepAct(content), ...(j.own ? { own: true as const } : {}), ...(j.tool && j.tool !== "own" ? { tool: j.tool } : {}), ...(j.pasted ? { pasted: true as const } : {}), plan: { id: plan, n, ...(j.after === undefined ? {} : { after: j.after }) } };
     await d.append(askWords(ask), { kind: "records", ask }, line!);
     if (parent) await d.revise(plan, parent.data.text, { ...parent.data.provenance!, plan: { ...parent.data.provenance!.plan!, n: n + 1 } });
     await this.advance(plan);
@@ -372,7 +377,7 @@ export class Asks {
         const said = ruleFor(c, this.d().power(), !!j.ask.own);
         if (said.rule === "never") { await this.settle(j.id, { ...bare(j.ask), state: "failed", at: this.d().now(), never: true, error: POWER_NEVER[said.by!] }, `${subjectOf(c)}\n${POWER_NEVER[said.by!]}`); continue; }
         if (said.rule === "free") { await this.free(j.id, j.ask, c); continue; }
-        const given = j.ask.own ? await this.d().grant?.(c).catch(() => null) : null;
+        const given = granting(j.ask) ? await this.d().grant?.(c).catch(() => null) : null;
         if (given) { const end = await this.ended(bare(j.ask), c, given); await this.d().revise(j.id, end.text, { ...end.provenance, ...(given.ok ? { free: true as const } : {}) }); if (given.ok) await this.d().done?.(c, given, j.id, false); continue; }
         const ask = await this.drawn({ ...bare(j.ask), state: "open", at: this.d().now() }, c);
         await this.d().revise(j.id, askWords(ask), { kind: "records", ask });

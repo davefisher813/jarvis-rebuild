@@ -65,10 +65,31 @@ const PLAINER: [RegExp, string][] = [
   [/^(?:(?:please|can you|could you)\s+)*(?:i(?:['\u2019]d|\s+would)?\s+(?:need|want|like)\s+to\s+be|i\s+need\s+(?:you\s+)?to\s+be|get\s+me)\s+reminded\s+(?=(?:to|about|of|that)\b)/i, "remind me "],
   [/^(?:(?:please|can you|could you|can i|could i)\s+)*(?:i\s+(?:need|want)|give\s+me|get|set(?:\s+me)?(?:\s+up)?|add|make(?:\s+me)?|create|put(?:\s+in)?)\s+a(?:nother)?\s+(?:new\s+)?reminder\s+(?=(?:to|about|that)\b)/i, "remind me "],
   [/^(?:(?:please|can you|could you)\s+)*(?:make\s+sure|don['\u2019]?t\s+let\s+me\s+forget|help\s+me\s+remember)\s+(?:that\s+)?(?:i\s+(?:remember\s+to\s+|don['\u2019]?t\s+forget\s+to\s+)?|to\s+)(?=[a-z])/i, "i need to "],
+  // "Dinner with Marco has to be moved to 8", "practice needs to be cancelled": it is said as what has to happen, and it is the change itself.
+  [/^(?:so\s+|and\s+)?((?!(?:i|we|you|it|this|that|he|she|they|somebody|someone)\b)[A-Za-z][\w'\u2019 -]{1,50}?)\s+(?:(?:really|also|just)\s+)*(?:has|have|needs?|got|gotta)\s*(?:to)?\s+(?:be|get)\s+(mov|push|bump)ed\b/i, "$2e $1"],
+  [/^(?:so\s+|and\s+)?((?!(?:i|we|you|it|this|that|he|she|they|somebody|someone)\b)[A-Za-z][\w'\u2019 -]{1,50}?)\s+(?:(?:really|also|just)\s+)*(?:has|have|needs?|got|gotta)\s*(?:to)?\s+(?:be|get)\s+(resched|cancel|postpon)(?:uled|led|ed)\b/i, "$2~ $1"],
+  // A bill said the same way: "the electric bill has to be paid by the 15th" is when it is due.
+  [/^(?:the\s+|my\s+|our\s+)?((?:[\w'\u2019&.-]+\s+){1,3}bill|rent|mortgage|car payment|insurance|tuition)\s+(?:has|needs|got)\s+to\s+(?:be|get)\s+paid\s+(?:by|on|before)\s+(?=\S)/i, "$1 due "],
+  [/^(?:please\s+)?(?:get|have)\s+((?:the\s+|my\s+|our\s+)?(?:[\w'\u2019&.-]+\s+){0,3}(?:bill|rent|mortgage|payment|insurance|tuition))\s+paid\b/i, "pay $1"],
+  // "I need the roster done by Friday": his to see to.
+  [/^(?:i|we)\s+(?:(?:really|also|just)\s+)*(?:need|want|gotta have|have to have)\s+((?:the|my|our|this|that|those|these)\s+[\w'\u2019 -]{2,50}?)\s+(done|finished|completed|ready|fixed|cleaned|signed|submitted|sent|turned\s+in|printed|ordered)\b(?=\s+(?:by|before|today|tomorrow|tonight|on|this|next)\b|[.!]*$)/i, "get $1 $2"],
+  // What he looks after, and what it needs: "the car needs an oil change", "my daughter needs new shoes".
+  [/^((?:the|my|our)\s+(?:[a-z]+\s+)?(?:car|truck|van|suv|jeep|bike|boat|house|apartment|roof|lawn|yard|garage|kitchen|bathroom|basement|sink|toilet|washer|dryer|dishwasher|fridge|furnace|ac|pool|fence|driveway|deck|porch|dog|puppy|cat|team|kids?|boys?|girls?|son|daughter|baby|office|gym|studio|website|site|phone|laptop|computer|printer|tv))\s+(?:(?:really|also|still)\s+)*needs?\s+((?:an?|some|new|more|another)\s+(?!(?:break|rest|minute|second|hug|moment|day off|nap)\b)\S.*)$/i, "get $1 $2"],
+  // "The lawn needs to be mowed", "the roster has to be done by Friday": somebody has to see to it, and it is his list it goes on.
+  [/^(?:so\s+|and\s+)?((?:the|my|our|his|her|their)\s+[\w'\u2019 -]{2,50}?)\s+(?:(?:still|really|also|just)\s+)*(?:has|have|needs?|got|gotta)\s*(?:to)?\s+(?:be|get)\s+(done|finished|fixed|cleaned|washed|mowed|painted|replaced|submitted|signed|sent|mailed|paid|ordered|printed|picked\s+up|dropped\s+off|turned\s+in|handed\s+in|filled\s+out|set\s+up|sorted(?:\s+out)?|taken\s+(?:care\s+of|out)|updated|booked|scheduled|renewed|returned|watered|fed|walked|checked|shipped|delivered|packed|changed|repaired|serviced|inspected|registered|filed)\b/i, "get $1 $2"],
   // "I have tomorrow off", "I'm taking Friday off": the day is what he has.
   [/^(?:(?:i|we)(?:['\u2019](?:ve|m|re|ll))?\s+(?:(?:have|got|am|are|will|just|also)\s+)*(?:take|taking|took|get|getting|have|got|having)?|take|taking)\s*((?:this\s+|next\s+)?(?:today|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)(?:\s+(?:and|through|to)\s+(?:tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day))?)\s+off[.!]*$/i, "day off $1"],
   [/^(i|we)\s+(?:(?:still|also|really|just|definitely|probably|kinda|kind of)\s+)+(?=(?:need|have|got|gotta|should|must|want)\b)/i, "$1 "],
 ];
+/** "Friday at the latest", "no later than the 5th", "Friday latest": all of them are "by Friday", and none of those words is part of what is due. */
+const A_DAY_THEN = "(?:the\\s+)?(?:end\\s+of\\s+(?:the\\s+|this\\s+|next\\s+)?(?:day|week|month)|(?:this\\s+|next\\s+)?(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day|week|month)|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}/\\d{1,2}|\\d{1,2}(?:st|nd|rd|th))(?:\\s+(?:morning|afternoon|evening|night))?(?:\\s+(?:at\\s+)?(?:noon|\\d{1,2}(?::\\d{2})?\\s*(?:am|pm|a\\.m\\.?|p\\.m\\.?)))?";
+const LATEST_AFTER = new RegExp(`(?:\\s*,)?\\s+(?:by\\s+|on\\s+|before\\s+)?(${A_DAY_THEN})\\s*,?\\s+(?:at\\s+(?:the\\s+)?(?:very\\s+)?)?latest\\b`, "i");
+const LATEST_FIRST = new RegExp(`(?:\\s*,)?\\s+(?:at\\s+the\\s+(?:very\\s+)?latest|latest)\\s*,?\\s+(?:by\\s+|on\\s+)?(${A_DAY_THEN})(?=\\s*(?:[.,!]|$|and\\b))`, "i");
+const LATEST_IS = new RegExp(`^(?:the\\s+)?(?:very\\s+)?(?:latest|last\\s+day)\\s+(?:that\\s+)?(?:i|we)\\s+can\\s+(\\S.*?)\\s+is\\s+(${A_DAY_THEN})[.!]*$`, "i");
+function byThen(line: string): string {
+  if (!/\b(?:latest|later\s+than|last\s+day)\b/i.test(line) || /\?\s*$/.test(line)) return line;
+  return line.replace(LATEST_IS, "$1 by $2").replace(LATEST_AFTER, " by $1").replace(LATEST_FIRST, " by $1").replace(new RegExp(`(?:\\s*,)?\\s+no\\s+later\\s+than\\s+(?=${A_DAY_THEN})`, "i"), " by ");
+}
 /** "Venmo'd Marco 20" is what he paid, whatever he paid it with. */
 const SENT = /^((?:i|we)\s+)?(?:just\s+)?(?:venmo(?:['\u2019]?d|ed)|zelle(?:['\u2019]?d|d)|cash\s?app(?:['\u2019]?e?d|ped)|paypal(?:['\u2019]?e?d|led))\s+(?=\S)/i;
 /** "I paid Marco 20 for pizza". */
@@ -118,7 +139,8 @@ const CARD_SAYS = /^(?:(?:save|add|put\s+in|put|note|store|update|change|set|fix
 /** The plain way of saying the same thing: "I need a reminder to call the vet" is "remind me to call the vet". */
 export function plainly(line: string): string {
   if (line.length > 400) return line;
-  for (const [re, to] of PLAINER) if (re.test(line)) return line.replace(re, to);
+  line = byThen(line);
+  for (const [re, to] of PLAINER) if (re.test(line)) return line.replace(re, to).replace(/^push(?:e)\b|^bumpe\b/i, (v) => v.slice(0, -1)).replace(/^(resched|cancel|postpon)~/i, (v) => ({ r: "reschedule", c: "cancel", p: "postpone" } as Record<string, string>)[v[0]!.toLowerCase()]!);
   // An amount said with no dollar sign is dollars, and what it was for is what it is called.
   if (SENT.test(line)) return line.replace(SENT, "$1paid ").replace(/(\s)(\d[\d,]*(?:\.\d{1,2})?)(?=\s|$)(?!\s*(?:%|am|pm|people|of us))/i, "$1$$$2");
   const paid = PAID_THEM.exec(line);

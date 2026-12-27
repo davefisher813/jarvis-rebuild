@@ -703,8 +703,10 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // Phase 0.5: the follow up opener never claims prose (a pasted message is
   // copied text, kept verbatim), a question (the model may know better), or
   // someone else's doing (followUpOpener above).
+  // A thing to do "this weekend", said on the Saturday, has until the end of it. Due today, it would be late by Sunday morning.
+  const doBy = date && !rule && dayHit?.through && date === dayHit.iso && date <= today ? dayHit.through : date;
   if (!counts && !repeat?.odd && (sureOpener(t) || (ctx.followUp && !prose && !/\?\s*$/.test(t) && followUpOpener(t, spans)))) {
-    return { kind: "task", title: titleCase(words), ...(date ? { date } : {}), ...(rule ? { recurrence: rule.recurrence } : {}), ...taskExtra, confident: true, raw: orig, ...who };
+    return { kind: "task", title: titleCase(words), ...(doBy ? { date: doBy } : {}), ...(rule ? { recurrence: rule.recurrence } : {}), ...taskExtra, confident: true, raw: orig, ...who };
   }
   // A REPEAT WITH NO CLOCK ("water the plants every week"): the repeat is the
   // whole signal, and a repeating thing is a task the app already knows how
@@ -725,7 +727,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // A date, no time, not imperative: an all-day-ish event is a guess; a task
   // due that day is the safe, reversible read.
   if (date) {
-    return { kind: "task", title: titleCase(words), date, ...taskExtra, confident: false, raw: orig, ...who };
+    return { kind: "task", title: titleCase(words), date: doBy!, ...taskExtra, confident: false, raw: orig, ...who };
   }
   // Long prose, URLs, confirmation codes: keep it, verbatim, as a note.
   if (prose) {

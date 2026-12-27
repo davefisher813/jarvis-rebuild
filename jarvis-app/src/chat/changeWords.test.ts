@@ -41,12 +41,13 @@ const LINES: [string, string][] = [
   ["make buy milk low priority", "priority | buy milk | low"], ["prioritize the report", "priority | the report | high"], ["the report is my number one priority", "priority | the report | high"],
   ["take the priority off the report", "priority | the report | none"], ["make it high priority", "priority | it | high"],
   // the day
+  ["get the report done by friday", "due | the report | friday"], ["get my taxes finished by the 15th", "due | my taxes | the 15th"], ["get the report done", "-"],
   ["make the report due friday", "due | the report | friday"], ["the report is due friday", "due | the report | friday"], ["set the due date of the report to monday", "due | the report | monday"],
   ["take the date off the report", "due | the report | none"], ["remove the due date from the plumber task", "due | the plumber | none"], ["push everything today to tomorrow", "due | today | tomorrow"],
   ["push everything due today to tomorrow", "due | today | tomorrow"], ["move my late tasks to Monday", "due | late | Monday"], ["move all my tasks for today to tomorrow", "due | today | tomorrow"],
   ["move today's tasks to tomorrow", "due | today | tomorrow"], ["push the rest to tomorrow", "due | rest | tomorrow"], ["move all my tasks to Friday", "due | all | Friday"],
   // where and how long
-  ["set the location of practice to the gym", "place | practice | the gym"], ["the address for dinner is 12 Main St", "place | dinner | 12 Main St"], ["make practice 2 hours", "length | practice | 2 hours"],
+  ["set the location of practice to the gym", "place | practice | gym"], ["the address for dinner is 12 Main St", "place | dinner | 12 Main St"], ["make practice 2 hours", "length | practice | 2 hours"],
   ["make practice two hours long", "length | practice | two hours"], ["practice goes until 7", "length | practice | until 7"], ["practice ends at 7", "length | practice | until 7"], ["extend practice to 7", "length | practice | until 7"],
   ["extend practice by 30 minutes", "length | practice | +30 minutes"], ["practice is 90 minutes", "length | practice | 90 minutes"],
   // its name
