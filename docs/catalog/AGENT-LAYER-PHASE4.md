@@ -74,3 +74,8 @@ Also in that comparison: thirteen functions differ only in comments and one only
 there are seven live-only email and cron functions. 0088 touches none of these.
 
 Status: built and proved locally (`tests/stagerepair.sh`). Not applied live.
+
+**Applied live.** P1 said so in the Room on 22 December 2026 ("0088 is in, so stages can be used on live jobs again"), Alfred relayed it on
+27 December, and that day the live door refused an assistant's Approved with `APPROVAL_REQUIRED`, which is this migration's own rule.
+The same day showed what the rule means in practice: only three direct rulings exist (D3, D4, D5), so on any other build no assistant can
+record the first stage. His own Approve on a job with no step yet starts it (`hub/StageSheet.tsx`); `AGENT-GUIDE.md`, "A build is a job".

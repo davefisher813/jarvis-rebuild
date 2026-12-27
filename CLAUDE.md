@@ -77,8 +77,9 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
 - **The second tier and the tracker** (same record; `laws/secondTier.test.ts`): a field head on a record page is a small label (`.sh2-label`, `.dec-record`), never a strong head over one line. An event
   sheet leads with its day and time (`RecordView.lead`). A job with a track wears its tracker on the Hub by itself (`hub/stages.ts` `trackProgress`): steps done of all over the meter, the step in hand
   by name, never a percent, and only what waits on him is loud. A tracker in chat or on Projects, or one made the moment a build is asked for, needs a server record and is NOT built.
-  It draws in ONE place, a job's line on the Hub's Agents tab, and only once that job has a stage record. Live held no job on 27 December 2026 and 0088 is not recorded as applied, so nothing draws there
-  yet: never report the tracker as visible to him until a live job wears one. The monthly review is the month's report under Insights ("December, So Far"); no screen says "Monthly Review", and the menu's search finds Insights by those words.
+  It draws in ONE place, a job's line on the Hub's Agents tab, and only once that job has a stage record. A track's first step is his approval, and the live database (0088) refuses an assistant's Approved
+  unless it cites one of his DIRECT rulings by id; three exist (D3, D4, D5). On any other build his own Approve starts it, on the sheet of a job with no step yet (`hub/StageSheet.tsx`, 27 December 2026; before
+  that nobody could start one). Never cite a ruling that does not cover the build, and never report the tracker as visible to him until a live job wears one. The monthly review is the month's report under Insights ("December, So Far"); no screen says "Monthly Review", and the menu's search finds Insights by those words.
 - **What is due leads and what is done goes last.** Area pages: Coming Up, Up Next, Projects, Goals, then This Week, and "Add to ..." is the page's last line. Finances: Bills, tagged tasks, Accounts, Saving
   Toward, Paid This Month, and the Tracker is a door at the foot. Health: the doors stay under the week ("Do not bury it"), then Coming Up and Up Next; a reminder taken today goes under what is next.
   All Areas: while any area holds open work, the ones with none are one sentence at the foot; Health still leads.
@@ -367,7 +368,7 @@ cited from his ruling, nobody verifies their own work, done refused until verifi
 four places only: While You Were Away as proof (`today/verifiedWork.ts`), the Hub row and its sheet (`hub/StageSheet.tsx`), the earned
 line at three a week. Evidence keeps an identifier's exact shape (`proofCase`). The live database was found to hold a different stage tracking under
 0077's names (compared 2026-12-21: other stages, other arguments; since 0084 its table cannot take a row). 0088 puts 0077 back whole, keeping any old row
-in `work_stage_before_0088`; until Alfred has applied it, record no stage on a live job. Proof, against the live text itself: `tests/stagerepair.sh`.
+in `work_stage_before_0088`. 0088 is applied live (P1 in the Room, 22 December 2026; Alfred, 27 December; the live door answered `APPROVAL_REQUIRED` that day, which is 0088's own rule). Proof, against the live text itself: `tests/stagerepair.sh`.
 The hub is built (`docs/catalog/AGENT-HUB.md`, Dave's order of 18 Dec): migration 0078 (agent_room_message, agent_checkin), three methods
 (`checkin`, `room.post`, `room.read`), and his three tiers per assistant per action enforced at the gateway (step 4c, `POLICY_NEVER`) and again
 in the hub's SQL. Request is never Free (Ask Me or Never); delete, contact, spending and calendar are not offered to an assistant at all. The Room
