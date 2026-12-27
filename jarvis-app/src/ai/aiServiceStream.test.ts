@@ -192,3 +192,22 @@ describe("a caller that does not listen asks for nothing new", () => {
     expect("stream" in sent[0]!).toBe(false);
   });
 });
+
+describe("a stream that comes back with nothing at all", () => {
+  it("is thrown as a lost connection, and the next ask is made whole, the way that always worked", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const fetchImpl = vi.fn(async (_u: unknown, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return bodies.length === 1
+        ? new Response(new ReadableStream<Uint8Array>({ start(c) { c.close(); } }), { status: 200, headers: { "content-type": "text/event-stream" } })
+        : new Response(JSON.stringify({ text: "Yes, Thursday at nine." }), { status: 200, headers: { "content-type": "application/json" } });
+    });
+    const ai = new AIService({ available: true, fetchImpl: fetchImpl as unknown as typeof fetch, getToken: () => "t" });
+    const heard: string[] = [];
+    await expect(ai.complete(MSG, undefined, { kind: "chat", reads: [], onWords: (w) => heard.push(w) })).rejects.toThrow("The network connection was lost");
+    expect(bodies[0]!.stream).toBe(true);
+    expect(await ai.complete(MSG, undefined, { kind: "chat", reads: [], onWords: (w) => heard.push(w) })).toBe("Yes, Thursday at nine.");
+    expect(bodies[1]!.stream).toBeUndefined();
+  });
+});
+

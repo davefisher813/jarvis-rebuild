@@ -70,6 +70,11 @@ interface AIServiceOpts {
 // Client for the AI layer. It never holds the Anthropic key; it POSTs to the
 // server function (/api/ai), which is the only thing that talks to Anthropic.
 // "available" is false in the in-memory / no-backend build, so the UI can hide AI.
+/** Set when a reply asked for as it is written came back with nothing: answers are asked for whole until the app is opened again. */
+let streamOff = false;
+/** For tests. */
+export function resetStreamOff(): void { streamOff = false; }
+
 export class AIService {
   private endpoint: string;
   private fetchImpl: typeof fetch;
@@ -185,7 +190,7 @@ export class AIService {
         ...(opts?.schema ? { schema: opts.schema } : {}),
         ...(opts?.tools ? { tools: opts.tools } : {}),
         // Asked for only by a caller that is listening, and never with a schema: a structured reply is one value, not words.
-        ...(opts?.onWords && !opts.schema ? { stream: true } : {}),
+        ...(opts?.onWords && !opts.schema && !streamOff ? { stream: true } : {}),
       }),
     });
     if (!res.ok) throw this.refused(res.status, await res.text().catch(() => ""));
@@ -219,6 +224,9 @@ export class AIService {
       // Anything else that broke the reading is the connection: said below, the same for every browser's own wording of it.
     }
     if (end instanceof Error) throw end;
+    // A stream that ended with nothing in it at all: this way of answering may not be getting through here (a network or a host that
+    // will not pass an open reply along). The next ask, the retry included, is made the way that always worked, for the rest of this visit.
+    if (!end && !said) streamOff = true;
     if (!end) throw new TypeError("The network connection was lost");
     clearBudgetBlock();
     clearProviderBlock();
