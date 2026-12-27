@@ -21,7 +21,8 @@ export interface Turn { his: ChatMessage; after: ChatMessage[] }
 export function turnsOf(msgs: readonly ChatMessage[]): Turn[] {
   const out: Turn[] = [];
   for (const m of msgs) {
-    if (m.data.receipt) continue;
+    // One he forwarded here from another conversation was said there, and was answered there.
+    if (m.data.receipt || m.data.fwd) continue;
     if (m.data.role === "user") out.push({ his: m, after: [] }); else out.at(-1)?.after.push(m);
   }
   return out;

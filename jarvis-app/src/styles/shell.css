@@ -65,6 +65,9 @@
 /* One ask that holds several jobs. */
 .ask-plan { width: 100%; display: flex; flex-direction: column; gap: var(--s-2); }
 .ask-plan-title { font-weight: var(--w-bold); }
+/* A job of it that is done: one line with its green check, and the whole of it under that line when he opens it. */
+.ask-job > .ask-row { min-height: 44px; }
+.ask-job-done { flex: none; width: 22px; height: 22px; color: var(--good); }
 
 /* A page pulled down from its top (shared/useTouchMoves.ts). */
 .pull-mark { position: fixed; z-index: 42; top: calc(var(--safe-top) + 58px); left: 50%; transform: translateX(-50%); padding: var(--s-2) var(--s-4); border-radius: var(--r-pill);
