@@ -307,6 +307,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
 
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [past, setPast] = useState(false);
+  // His own task is being saved from his own words (ownNow): no card is drawn in the moment between its being read and its being saved.
+  const [owning, setOwning] = useState(false);
   const about = useAboutRecord(owner);
   const replying = useReply(thread);
   // DETAIL B: a task, an event or a person named in the conversation opens in the one reading sheet, over it, and Close comes back to this line.
@@ -1718,8 +1720,14 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               return;
             }
             const version = tools.store.limits.version;
-            const result = await tools.inbox(title);
-            if (result.state === "proposed") await ownNow(result.proposalId, version, pasted);
+            // "No approval card, ever" (Dave, 26 December 2026): the proposal is open for an instant before it is saved, and its card was
+            // drawn for that instant. A test that expected the card passed only by catching it there.
+            setOwning(!pasted);
+            let result: Awaited<ReturnType<typeof tools.inbox>>;
+            try {
+              result = await tools.inbox(title);
+              if (result.state === "proposed") await ownNow(result.proposalId, version, pasted);
+            } finally { setOwning(false); }
             if (result.state !== "proposed") {
               box.current?.give({ text });
               await say("jarvis", "Couldn’t prepare the task · Nothing added", { kind: "error" });
@@ -2829,8 +2837,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         { key: "delete", icon: "trash", label: "Delete Every Message in It", onClick: () => { setDeleting(false); onDeleteThread(); } },
         { key: "keep", icon: "back", label: "Keep It", onClick: () => setDeleting(false) },
       ]} />}
+      {/* Outside the thread on purpose: the thread is a scroll box of its own (it never scrolls, but a pinned line inside it had nothing to
+          stay against and slid away with the page). */}
+      <ConversationTools msgs={msgs} thread={thread} isEarlier={isEarlier} openEarlier={openPast} />
       <div className="chat-thread">
-        <ConversationTools msgs={msgs} thread={thread} isEarlier={isEarlier} openEarlier={openPast} />
         {/* The coach's own first screen: four questions it can answer, which fill the box rather than send. Every other empty chat starts with
             the three questions above the box, further down. */}
         {shown.length === 0 && coach && (
@@ -2890,7 +2900,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           yes={review.cmd.kind === "deleteTask" ? "Delete Task" : review.cmd.kind === "reschedule" ? "Move Task" : "Mark Done"}
           onYes={() => void runCommand(review.cmd, review.target, review)} onNo={() => setReview(null)} />}
         {/* e · Multiple requests, A, Next action (Dave's final picks, 2026-12-18): each card stays its own approval */}
-        <NextAction steps={capturing ? NO_CARDS : tools.proposals} label={(card) => cardLines(card.content)[1] ?? cardLines(card.content)[0] ?? "Change"} render={(card) => <ProposalCards key={card.id}
+        <NextAction steps={capturing || owning ? NO_CARDS : tools.proposals} label={(card) => cardLines(card.content)[1] ?? cardLines(card.content)[0] ?? "Change"} render={(card) => <ProposalCards key={card.id}
           proposals={[card]}
           onApprove={(p) => void approveCard(p)}
           onCancel={(p) => void cancelCard(p)}

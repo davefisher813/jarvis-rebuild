@@ -226,7 +226,7 @@ html[data-accents] .core-hero.role-yellow { --role: var(--cat-yellow); }
 .chat-row-found > .chat-bubble { outline: 2px solid var(--focus-ring, var(--tx-1)); outline-offset: 4px; border-radius: var(--r-inner); }
 
 /* The one line he put above his own conversation: the message he pinned. Plain page colour, so nothing shows through it as he scrolls. */
-.chat-pinned { position: sticky; top: 0; z-index: 1; flex: none; display: flex; align-items: center; gap: var(--s-2); width: 100%; min-height: 48px; padding: 0; border: 0; border-bottom: 1px solid var(--divider); background: var(--bg); color: var(--tx-1); font: inherit; font-size: var(--t-sub); text-align: start; cursor: pointer; }
+.chat-pinned { position: sticky; top: 0; z-index: 1; flex: none; display: flex; align-items: center; gap: var(--s-2); width: 100%; min-height: 48px; padding: 0 var(--screen-x); border: 0; border-bottom: 1px solid var(--divider); background: var(--bg); color: var(--tx-1); font: inherit; font-size: var(--t-sub); text-align: start; cursor: pointer; }
 .chat-pinned > .ic { flex: none; width: 20px; height: 20px; }
 .chat-pinned-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-pinned-more { flex: none; color: var(--tx-3); }

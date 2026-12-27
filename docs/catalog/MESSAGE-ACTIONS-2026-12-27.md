@@ -70,6 +70,12 @@ Proven in Chromium at 430, light and dark, with a stand-in account and a scripte
   those days sat under the last line (today's part kept the whole page as its least height): `shell.css`, the rule under `.chat-earlier`.
   And a jump to an older line was pulled back to the foot some of the time, because the conversation holds itself at its foot until a
   scroll event says he left and the browser sends that a frame late: the jump says it at once (`ConversationTools`, `dispatchEvent`).
+- **The pinned line is outside the thread on purpose.** The thread is a scroll box of its own that never scrolls, so a sticky line inside it
+  slid away with the page. The first walk only scrolled 48 points and called that "stays"; the walk now scrolls a long page to its foot
+  and reads the line still at the top (`pinAtFoot`).
+- **No card flashes for his own inbox task.** The proposal is open for an instant before the own-words save lands, and its card was drawn
+  for that instant on main too. Two older tests tapped that card and passed only by catching it; they now hold "no card, ever"
+  (`ChatFlow.tools.test.tsx`, `ChatFlow.speech.test.tsx`). `ChatFlow`'s `owning` hides it.
 - **The jump moves only the page.** `scrollIntoView` slid the whole conversation out of its frame in the real app; `ConversationTools`
   sets `.app-scroll`'s own `scrollTop`.
 - **A sheet action that goes on inside the same sheet says `stay`** (`RowAction.stay`), or the sheet closes under it (Translate did).

@@ -177,6 +177,9 @@ for (const pass of ["light", "dark"]) {
     res.gapFolded = await gapNow();
     await page.locator(".chat-earlier-door").click(); await wait(600);
     res.gapOpen = await gapNow();
+    // On a page long enough to scroll a long way, the pinned line is still right under the bar at the foot.
+    res.pinAtFoot = await page.evaluate(async () => { const sc = document.querySelector(".app-scroll"), pin = document.querySelector(".chat-pinned"); sc.scrollTop = sc.scrollHeight; await new Promise((r) => setTimeout(r, 300)); return { scrolled: Math.round(sc.scrollTop), pinTop: Math.round(pin.getBoundingClientRect().top), pageTop: Math.round(sc.getBoundingClientRect().top) }; });
+    await shot("2c-pinned-at-foot");
     await page.locator(".chat-earlier-door").click(); await wait(400);
     await more(mine, /^Search This Conversation$/);
     await page.getByRole("searchbox", { name: "Search this conversation" }).fill("electrican quoted");
@@ -218,4 +221,4 @@ for (const pass of ["light", "dark"]) {
   await browser.close(); srv.close();
 }
 console.log(JSON.stringify(results, null, 1));
-if (Object.values(results).some((r) => r.error || r.errors.length || !r.jumped || !r.restored || r.sideways || !r.gapOpen || r.gapOpen.gap > 120)) process.exit(1);
+if (Object.values(results).some((r) => r.error || r.errors.length || !r.jumped || !r.restored || r.sideways || !r.gapOpen || r.gapOpen.gap > 120 || !r.pinAtFoot || r.pinAtFoot.scrolled < 300 || Math.abs(r.pinAtFoot.pinTop - r.pinAtFoot.pageTop) > 2)) process.exit(1);
