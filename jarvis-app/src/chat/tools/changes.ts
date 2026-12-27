@@ -122,7 +122,7 @@ export function faceOf(c: AppChange): Face {
     case "save": return { ...planRows(c.plan, lookup(c.names)), yes: "Approve" };
     case "delete_tasks": {
       const one = c.tasks.length === 1 ? c.tasks[0]! : null;
-      if (one) return { title: "Delete this task?", rows: [only(plain(one.was.text)), only(`${c.area || "My Inbox"} · ${one.was.due ? weekdayShortDate(one.was.due) : "No due date"}`)], yes: "Delete Task", danger: true };
+      if (one) return { title: "Delete This Task?", rows: [only(plain(one.was.text)), only(`${c.area || "My Inbox"} · ${one.was.due ? weekdayShortDate(one.was.due) : "No due date"}`)], yes: "Delete Task", danger: true };
       const k = c.tasks.length, done = c.tasks.filter((t) => t.was.done).length;
       return {
         title: `Delete ${n(k, "Task")}?`, yes: `Delete ${n(k, "Task")}`, danger: true,
@@ -183,7 +183,7 @@ export function subjectOfChange(c: AppChange): string {
     case "log_set": return setWords(c.set, c.set.name);
     case "amend_set": return setWords(c.to, c.name);
     case "correct": return c.title;
-    case "draft_message": return lineCase(`Message to ${c.name}`);
+    case "draft_message": return lineCase(`${c.medium === "text" ? "Text" : c.medium === "email" ? "Email" : "Message"} to ${c.name}`);
     case "edit": return c.items.length === 1 ? plain(c.items[0]!.title) : n(c.items.length, EDIT_NOUN[c.of]);
     case "add_to_note": case "delete_record": return c.title;
     case "remember": return c.text;

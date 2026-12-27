@@ -143,6 +143,7 @@ import { voiceToText } from "../ai/context";
 import MessageDraftSheet from "../people/MessageDraftSheet";
 import type { Person } from "../people/types";
 import ChatMessageRow from "./ChatMessageRow";
+import { LISTED } from "./oneDoor";
 import { haptics } from "../shared/haptics";
 import { readChatter } from "./chatter";
 import { titleCase } from "../paste/deterministic";
@@ -353,6 +354,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const upThen = useRef<{ id: string; his: boolean } | null>(null);
   /** A change is being made. That is not a hang, and not a moment for the app to load a new version of itself. */
   const making = useRef(0);
+  /** One of them is over. One that was let go of before it ended is not counted twice. */
+  const made_ = () => { making.current = Math.max(0, making.current - 1); };
   // Did this turn put anything in front of him: words, or a card? A turn may never end in silence (Dave, 22 December 2026).
   const spoke = useRef(false);
   // The words last pasted into the box. A line that holds them is not taken as his own command to save or move.
@@ -478,18 +481,20 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // And anywhere else he has it open: said, answered or undone on his computer, it is so on his phone (item 13).
   useFreshLists([ENTITY_CHAT], reload);
   // Where he is on the page: at the foot, a little up, or far enough that the way back down is worth a button.
-  const atFoot = useRef(true);
+  const atFoot = useRef(true), leftFoot = useCallback(() => { atFoot.current = false; }, []);
   const [away, setAway] = useState(false);
   const [fresh, setFresh] = useState(false);
   useEffect(() => {
     const page = endRef.current?.closest<HTMLElement>(".app-scroll");
     if (!page) return;
-    let top = page.scrollTop;
+    let top = page.scrollTop, tall = page.scrollHeight;
     const look = () => {
       const left = page.scrollHeight - page.clientHeight - page.scrollTop;
-      // Only his own scroll up leaves the foot. An answer that lands makes the page longer under him, and that is not him leaving.
-      if (left < 80) atFoot.current = true; else if (page.scrollTop < top) atFoot.current = false;
-      top = page.scrollTop;
+      // Only his own scroll up leaves the foot. An answer that lands makes the page longer under him, and that is not him leaving; nor is a card
+      // that folds as the next one opens, which makes it shorter for a moment and moves the page up by itself (seen at 430, 27 December 2026: a
+      // plan's last card stood half under the box, with "New Answer" over its buttons).
+      if (left < 80) atFoot.current = true; else if (page.scrollTop < top && page.scrollHeight === tall) atFoot.current = false;
+      top = page.scrollTop; tall = page.scrollHeight;
       setAway(left > page.clientHeight);
       if (left < 80) setFresh(false);
     };
@@ -628,11 +633,14 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   useEffect(() => tools.store.subscribe(() => { const l = tools.store.limits; void asks.turnedOff((t) => t === "own" || l.allows(t, l.version)).catch(() => {}); }), [tools.store, asks]);
   const resumed = useRef<unknown>(null);
   useEffect(() => { if (!msgs.length || resumed.current === chat) return; resumed.current = chat; void asks.resume(msgs).catch(() => {}); }, [msgs, chat, asks]);
+  const newestSeen = useRef<string | undefined>(undefined);
   const toFoot = () => { setFresh(false); endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }); };
   useEffect(() => {
-    // HE IS READING (22 December 2026): an answer that lands while he is up the page never pulls him down; the way down says it is there.
-    const last = msgs.at(-1);
-    if (last && last.data.role === "jarvis" && !atFoot.current) { setFresh(true); return; }
+    // HE IS READING (22 December 2026): an answer that lands while he is up the page never pulls him down; the way down says it is there. A card he opened up
+    // there is not an answer that landed.
+    const last = msgs.at(-1), isNew = newestSeen.current !== undefined && last?.id !== newestSeen.current;
+    newestSeen.current = last?.id;
+    if (last && !atFoot.current) { if (isNew && last.data.role === "jarvis") setFresh(true); return; }
     const page = endRef.current?.closest<HTMLElement>(".app-scroll");
     const answer = page && last?.data.role === "jarvis" ? page.querySelector<HTMLElement>(`[data-mid="${last.id}"]`) : null;
     // An answer longer than the page starts at its first line, not its last.
@@ -657,13 +665,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       spoke.current = true;
       if (p.state === "never") await say("jarvis", p.text, { kind: "records" });
       return p;
-    } finally { making.current--; }
+    } finally { made_(); }
   };
   const askWhich = (title: string, options: AskOption[], lines?: string[], clash?: string[]) => asks.choose(title, options, { seed: seed(), ...(lines ? { lines } : {}), ...(clash?.length ? { clash } : {}) });
   /** Several jobs from one line of his: the outcome in his words, and a line of its own for each job (asks.ts, plan). */
   const planOf = async (text: string, jobs: PlanJob[], refs?: { kind: string; id: string; label: string }[]): Promise<void> => {
     making.current++;
-    try { spoke.current = true; await asks.plan({ title: outcomeOf(text), n: jobs.length }, outcomeOf(text), jobs, lineNow.current.id, refs); } finally { making.current--; }
+    try { spoke.current = true; await asks.plan({ title: outcomeOf(text), n: jobs.length }, outcomeOf(text), jobs, lineNow.current.id, refs); } finally { made_(); }
   };
   /** Is this tool on? He can turn any of them off (Chat Tools). */
 
@@ -1303,7 +1311,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           if (!first) { const p = await asks.place(content, { ...o, seed: seed_ }); if ("id" in p) first = p.id; return p; }
           plan ??= await asks.together(outcomeOf(words), first, lineNow.current.id);
           return await asks.add(plan, { content, ...o }, seed_);
-        } finally { making.current--; }
+        } finally { made_(); }
       };
       laySheet = async () => {
         const all = sheet.plan.splice(0);
@@ -1333,7 +1341,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       const talk: TurnOpts["talk"] = {
         // What it can't do here is a job for his agents, with the conversation behind it. The same job asked for twice in one line is one job.
         handOff: (job) => handOver(job, "past"),
-        choose: async (c) => { making.current++; try { await asks.choose(c.title, c.options, { seed: `${lineNow.current.id}:ask:${c.title.toLowerCase()}`, ...(c.lines ? { lines: c.lines } : {}) }); } finally { making.current--; } },
+        choose: async (c) => { making.current++; try { await asks.choose(c.title, c.options, { seed: `${lineNow.current.id}:ask:${c.title.toLowerCase()}`, ...(c.lines ? { lines: c.lines } : {}) }); } finally { made_(); } },
         undoes: !pasted && (asksBack(l.text) || asksBack(asked)),
         async undo(id) {
           const at = async () => (await chat.list()).find((m) => m.id === id), was = askOf(await at());
@@ -1433,12 +1441,18 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     // NO TURN HANGS (Dave, 23 December 2026: "It's just froze not doing anything?"). Whatever it is waiting on, a turn ends in an answer or in
     // a plain line that says what went wrong. A card he has not answered and an answer he can stop are not hangs.
     const mine = ++turn.current;
-    let clock = setTimeout(function late() {
+    // A save under way is given longer, since each request gives up by itself. One that neither lands nor fails is let go of too: what it was making has its
+    // own id, so the line going again makes nothing twice, and the line he said after it stops waiting (27 December 2026).
+    let waited = 0, clock = setTimeout(function late() {
       if (turn.current !== mine) return;
-      if (making.current || asking.current) { clock = setTimeout(late, TURN_MS); return; }
+      if (asking.current || (making.current && ++waited < 3)) { clock = setTimeout(late, TURN_MS); return; }
+      making.current = 0;
       turn.current++;
-      setBusy(false);
-      void hold(line, undefined, "busy", "I couldn’t reach your records in time").catch(() => {});
+      // "Looking…" stands until the line that takes its place is there: never a moment with nothing under his words.
+      let free = false;
+      const over = () => { if (!free) { free = true; setBusy(false); } };
+      void hold(line, undefined, "busy", "I couldn’t reach your records in time").catch(() => {}).then(over);
+      setTimeout(over, 3_000);
     }, TURN_MS);
     let ended: "held" | "went" = "went";
     try {
@@ -1903,7 +1917,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // host: it is drawn at the foot of the screen.
   const [dock, setDock] = useState<HTMLElement | null>(() => document.getElementById("chat-dock-host"));
   useLayoutEffect(() => { setDock(document.getElementById("chat-dock-host")); }, []);
-  const lastAnswer = [...shownOf(msgs, main)].reverse().find((m) => m.data.role === "jarvis" && m.data.text.trim())?.data.text;
+  const newestWords = [...shownOf(msgs, main)].reverse().find((m) => m.data.role === "jarvis" && m.data.text.trim());
+  // A list is read out with what is in it: on the page its things are lines of their own, under the count.
+  const lastAnswer = newestWords && (LISTED.test(newestWords.data.text) ? [newestWords.data.text, ...(newestWords.data.provenance?.refs ?? []).slice(0, 12).map((r) => r.label)].join(", ") : newestWords.data.text);
   const refsOf = (m: ChatMessage) => (m.data.role === "jarvis" ? m.data.provenance?.refs ?? [] : []);
 
   const provLine = (m: ChatMessage): string | null => {
@@ -1959,7 +1975,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     />
   );
   const today = dayStart.getTime();
-  const byId = new Map(msgs.map((m) => [m.id, m]));
+  const byId = new Map(msgs.map((m) => [m.id, m])), above = new Map(msgs.map((m, i) => [m.id, msgs[i - 1]]));
   /** Being held, or kept for when the AI is back, and still his to file by hand: the ways on stand on its own line. */
   const later = new Map(laterOpen(msgs).map((l) => [l.id, l.later] as const));
   const byHand = (m: ChatMessage): LineAct[] => keepAs("").map((o) => ({ label: o.label, onTap: () => void now.current.fileByHand(m, o.key as "task" | "note") }));
@@ -1982,7 +1998,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const lineOf = (m: ChatMessage): ReactNode => {
     if (held.has(m.id)) return null;
     const a = askOf(m), plan = m.data.provenance?.plan;
-    if (plan) return <PlanLine key={m.id} m={m} plan={plan} jobs={jobsOf(msgs, m.id).filter((j) => !held.has(j.id))} openId={openId} now={at} on={on} line={row} find={(id) => byId.get(id)} />;
+    if (plan) return <PlanLine key={m.id} m={m} plan={plan} said={above.get(m.id)?.data.role === "user" && outcomeOf(above.get(m.id)!.data.text) === plan.title} jobs={jobsOf(msgs, m.id).filter((j) => !held.has(j.id))} openId={openId} now={at} on={on} line={row} find={(id) => byId.get(id)} />;
     if (a?.plan && byId.has(a.plan.id)) return null;
     if (a) return <AskLine key={m.id} m={m} a={a} open={openId === m.id} now={at} on={on} line={row} />;
     return row(m, waysOn(m));
@@ -2020,7 +2036,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         { key: "keep", icon: "back", label: "Keep It", onClick: () => setDeleting(false) },
       ]} />}
       {/* Search inside it, a day, what is starred, and the one line he pinned (ConversationTools.tsx). Outside the thread: what stands in the thread was said. */}
-      <ConversationTools msgs={msgs} thread={thread} isEarlier={isEarlier} openEarlier={openPast} />
+      <ConversationTools msgs={msgs} thread={thread} isEarlier={isEarlier} openEarlier={openPast} left={leftFoot} />
       <div className="chat-thread">
         {/* The coach's own first screen: four questions it can answer, which fill the box rather than send. Every other empty chat starts with
             the three questions above the box, further down. */}

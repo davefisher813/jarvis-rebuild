@@ -1,10 +1,11 @@
 import { PageHero } from "../core/CorePage";
 import { HomeDoor } from "./Remodel";
-import { KindGlyph } from "../shared/anatomy";
+import { KindGlyph, kindOf, type RowKind } from "../shared/anatomy";
 import { Fragment, useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { useChat, useUserId } from "../data/NotesProvider";
 import { chatToolsOn, storeFor } from "../chat/tools/useChatTools";
 import { askOf } from "../chat/ask";
+import { kindOfAsk } from "../chat/askRow";
 import { goToAsk } from "../chat/askOpen";
 import { doneGroups, type DoneRow } from "../chat/record";
 import { useUndo } from "../chat/useUndo";
@@ -38,11 +39,18 @@ const clock = (s: string) => {
 
 const whenDone = (at: number) => new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-/** One result, or the thing he asked that several came of. Its words open its receipt where it stands in the conversation, or unfold the several. */
-function DoneWords({ row, title, facts, onTap, open }: { row: DoneRow | null; title: string; facts: readonly string[]; onTap?: (() => void) | undefined; open?: boolean }) {
+/** What a result is about, for its icon: an ask names it itself, a job is his agents', and an older receipt has the record it cites. */
+const doneKind = (r: DoneRow): RowKind => { const a = askOf(r.m); return a ? kindOfAsk(a) : r.m.data.provenance?.hand ? "assistant" : kindOf(r.m.data.provenance?.refs?.[0]?.kind ?? "task"); };
+/** One result, or the thing he asked that several came of: a line like every other on this page. Its words open its receipt where it stands in the
+ *  conversation, or unfold the several; its Undo stands at the right. */
+function DoneLine({ row, kind, title, facts, onTap, open, undo }: { row: DoneRow | null; kind: RowKind; title: string; facts: readonly string[]; onTap?: (() => void) | undefined; open?: boolean; undo?: (() => void) | undefined }) {
   const his = !row || !!row.m.data.provenance?.hand || !!askOf(row.m);
-  const words = <><strong {...(his ? { "data-user-text": "" } : {})}>{title}</strong>{facts.length > 0 && <span className="sub facts">{facts.map((f, i) => <span className="fact" key={i}>{f}</span>)}</span>}</>;
-  return onTap ? <button type="button" className="away-words" onClick={onTap} {...(open === undefined ? {} : { "aria-expanded": open })}>{words}</button> : <div className="away-words">{words}</div>;
+  const words = <><span {...(his ? { "data-user-text": "" } : {})}>{title}</span>{facts.length > 0 && <span className="detail">{facts.map((f, i) => <span className="core-fact" key={i}>{f}</span>)}</span>}</>;
+  return <div className="hg-line away-line">
+    <KindGlyph kind={kind} />
+    {onTap ? <button type="button" className="hg-line-words" onClick={onTap} {...(open === undefined ? {} : { "aria-expanded": open })}>{words}</button> : <div className="hg-line-words">{words}</div>}
+    {undo && <button type="button" className="hg-line-act" onClick={undo}>Undo</button>}
+  </div>;
 }
 
 export interface HomeDoors {
@@ -175,12 +183,10 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
         {!records.length && (error || status) && <div className={"detail" + (error || status ? "" : " away-none")}>{error ? <button onClick={() => void reload()}>Retry</button> : status}</div>}
         {shown.map((g) => { const one = g.rows.length === 1 ? g.rows[0]! : null, open = unfolded === g.id;
           return <Fragment key={g.id}>
-            <div className="away">
-              <DoneWords row={one} title={one ? one.text : g.title} onTap={one ? (one.m.data.receipt ? undefined : () => { see(g.rows); goToAsk(one.m.id, one.m.data.chat ?? null); }) : () => unfold(open ? null : g.id)} {...(one ? {} : { open })}
-                facts={[...(one ? one.rest : [`${g.rows.length} Changes`]), whenDone(g.at)]} />
-              {one?.undo && <button onClick={() => void undo(one.m)}>Undo</button>}
-            </div>
-            {open && g.rows.map((r) => <div key={r.m.id} className="away away-of"><DoneWords row={r} title={r.text} facts={r.rest} />{r.undo && <button onClick={() => void undo(r.m)}>Undo</button>}</div>)}
+            <DoneLine row={one} kind={one || g.rows.every((r) => doneKind(r) === doneKind(g.rows[0]!)) ? doneKind(g.rows[0]!) : "insight"} title={one ? one.text : g.title}
+              onTap={one ? (one.m.data.receipt ? undefined : () => { see(g.rows); goToAsk(one.m.id, one.m.data.chat ?? null); }) : () => unfold(open ? null : g.id)} {...(one ? {} : { open })}
+              facts={[...(one ? one.rest : [`${g.rows.length} Changes`]), whenDone(g.at)]} undo={one?.undo ? () => void undo(one.m) : undefined} />
+            {open && g.rows.map((r) => <DoneLine key={r.m.id} row={r} kind={doneKind(r)} title={r.text} facts={r.rest} undo={r.undo ? () => void undo(r.m) : undefined} />)}
           </Fragment>; })}
         {fresh.length > 0 && <HomeDoor kind="insight" onClick={() => see(fresh.flatMap((g) => g.rows))}>Mark These Reviewed</HomeDoor>}
       </section>,

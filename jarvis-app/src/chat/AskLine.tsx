@@ -63,11 +63,13 @@ export default function AskLine({ m, a, open, now, on, line }: {
     const face = c ? cardFace(c, new Date(now)) : null, few = a.options && a.options.length <= 2 && !a.options.some((o) => o.sub) ? a.options : null;
     const words = { name: askName(a), mid: m.id, lines: [a.title, ...(a.lines ?? [])], ...(face ? { rows: face.rows } : {}), ...(a.clash ? { clash: a.clash } : {}), ...(a.why ? { why: a.why } : {}), danger: !!a.danger, working: a.state === "running", onNo: () => on.no(m, a) };
     if (a.kind === "choice" || (a.kind === "question" && a.options?.length)) {
+      // One way offered, and a gap his own words fill ("What Time?" and All Day): saying it is the way, and the one offered is the other.
+      if (a.kind === "choice" && a.fill && few?.length === 1) return <AskCard {...words} no="Not Now" yes="Answer" onYes={() => on.words(m, a)} also={few[0]!.label} onAlso={() => on.pick(m, a, few[0]!.key)} />;
       return <AskCard {...words} no="Not Now"
         {...(few?.[0] ? { yes: few[0].label, onYes: () => on.pick(m, a, few[0]!.key) } : {})}
-        {...(few?.[1] ? { also: few[1].label, onAlso: () => on.pick(m, a, few[1]!.key) } : {})}>
+        {...(few?.[1] ? { also: few[1].label, onAlso: () => on.pick(m, a, few[1]!.key) } : {})}
+        onOther={() => on.words(m, a)}>
         {!few && <ChooseRows rows={(a.options ?? []).map((o) => ({ id: o.key, label: o.label, ...(o.sub ? { sub: o.sub } : {}) }))} onPick={(key) => on.pick(m, a, key)} />}
-        {a.state === "open" && <button type="button" className="answer-door ask-other" onClick={() => on.words(m, a)}>Something Else</button>}
       </AskCard>;
     }
     // One or two ways to settle it, and never the box: he can always just say what he wants.
@@ -82,7 +84,7 @@ export default function AskLine({ m, a, open, now, on, line }: {
     // Folded: what it asks and what about, on one row, and a tap opens it where it stands.
     const under = underAsk(a);
     return <button type="button" className="hg-line ask-row" data-mid={m.id} onClick={() => on.open(m, a)}>
-      <KindGlyph kind={kindOfAsk(a)} /><span className="hg-line-words"><span>{a.title}</span>{under && <span className="facts">{under.map((f, i) => <span className="fact" key={i}>{f}</span>)}</span>}</span>
+      <KindGlyph kind={kindOfAsk(a)} /><span className="hg-line-words"><span>{a.title}</span>{under && <span className="facts">{under.map((f, i) => <span className="fact" key={i} {...(c?.kind === "draft_message" ? { "data-user-text": "" } : {})}>{f}</span>)}</span>}</span>
     </button>;
   }
   if (a.state === "queued") {
@@ -104,9 +106,11 @@ export default function AskLine({ m, a, open, now, on, line }: {
 
 /** Several jobs from one ask: what he asked for, how far it is, and every job's own line, in order. A job that is done is one short line, and a
  *  tap opens the whole of it, with its own Undo. One that needs him, or did not go through, stands open: it is the part to look at. */
-export function PlanLine({ m, plan, jobs, openId, now, on, line, find }: {
+export function PlanLine({ m, plan, said = false, jobs, openId, now, on, line, find }: {
   m: ChatMessage;
   plan: Plan;
+  /** His own line, in those words, stands right above it: they are not said twice. */
+  said?: boolean;
   jobs: readonly Job[];
   openId: string | null;
   now: number;
@@ -120,9 +124,9 @@ export function PlanLine({ m, plan, jobs, openId, now, on, line, find }: {
   // A message is written, and nobody has it until he sends it: it is counted as that, and never as something done.
   const isDraft = (a: Ask) => actOf(a.act)?.kind === "draft_message", drafts = done.filter((j) => isDraft(j.ask)).length, did = done.length - drafts, all = done.length === plan.n;
   return <div className="ask-plan" role="group" aria-label="Plan" data-mid={m.id}>
-    <div className="ask-plan-title chat-text" data-user-text="">{plan.title}</div>
+    {!said && <div className="ask-plan-title chat-text" data-user-text="">{plan.title}</div>}
     <div className="facts">
-      {(did > 0 || !all) && <span className={all ? "fact good" : "fact"}>{all ? (drafts ? `${did} Done` : `All ${plan.n} Done`) : `${did} of ${plan.n} Done`}</span>}
+      {(did > 0 || !all) && <span className={all ? "fact good" : "fact"}>{all ? (drafts ? `${did} Done` : plan.n === 2 ? "Both Done" : `All ${plan.n} Done`) : `${did} of ${plan.n} Done`}</span>}
       {drafts > 0 && <span className="fact">{drafts === 1 ? "Message Ready, Not Sent" : `${drafts} Messages Ready, Not Sent`}</span>}
       {not > 0 && <span className="fact warn">{one(not, "Not Done")}</span>}
       {back > 0 && <span className="fact">{one(back, "Undone")}</span>}
@@ -135,11 +139,11 @@ export function PlanLine({ m, plan, jobs, openId, now, on, line, find }: {
       const [first, ...rest] = x.data.text.split("\n").filter(Boolean);
       return <div key={j.id} className="ask-job" {...(shown === j.id ? {} : { "data-mid": j.id })}>
         <button type="button" className="hg-line ask-row" aria-expanded={shown === j.id} onClick={() => setShown(shown === j.id ? null : j.id)}>
-          {isDraft(a) ? <KindGlyph kind="mail" /> : <Check className="ic ask-job-done" />}<span className="hg-line-words"><span>{first}</span>{rest.length > 0 && <span className="facts">{rest.map((t, i) => <span className="fact" key={i}>{t}</span>)}</span>}</span>
+          {isDraft(a) ? <KindGlyph kind="mail" /> : <span className="core-line-glyph"><Check className="ic ask-job-done" /></span>}<span className="hg-line-words"><span>{first}</span>{rest.length > 0 && <span className="facts">{rest.map((t, i) => <span className="fact" key={i}>{t}</span>)}</span>}</span>
         </button>
         {shown === j.id && whole}
       </div>;
     })}
-    {undo.length > 1 && <div className="chat-acts"><button type="button" className="answer-door" onClick={() => on.undoAll(undo.map((j) => j.id))}>Undo All {undo.length}</button></div>}
+    {undo.length > 1 && <div className="chat-acts"><button type="button" className="answer-door" onClick={() => on.undoAll(undo.map((j) => j.id))}>{undo.length === 2 ? "Undo Both" : `Undo All ${undo.length}`}</button></div>}
   </div>;
 }

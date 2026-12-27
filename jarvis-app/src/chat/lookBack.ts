@@ -10,7 +10,8 @@
 import type { ChatMessage } from "./ChatService";
 import type { Desk } from "./desk";
 import type { PlanJob } from "./asks";
-import type { ProposalContent } from "./tools/proposals";
+import { underAsk } from "./askRow";
+import { subjectOf, type ProposalContent } from "./tools/proposals";
 import type { Part } from "./wholeLine";
 import type { Refs } from "./oneThing";
 import { actOf, askOf } from "./ask";
@@ -189,7 +190,7 @@ export function backOver(all: readonly ChatMessage[], l: LookBack, now: string, 
         if (a.state === "done") { if (a.act || a.undo) b.made.push({ text: first(m), at: m.data.ts, refs: p.refs ?? [] }); }
         else if (a.state === "failed") b.failed.push(m);
         else if (a.state === "declined" || a.state === "undone") b.no.push(failedName(m));
-        else b.waiting.push({ id: m.id, text: [a.title, a.lines?.[0]].filter(Boolean).join(" · "), how: "you" });
+        else b.waiting.push({ id: m.id, text: [a.title, ...(a.by || NAMES_IT.test(a.title) ? [] : underAsk(a) ?? [])].join(" · "), how: "you" });
       } else if (p.hand) { asked = true; b.waiting.push({ id: m.id, text: p.hand.job, how: "team" }); }
       else if (p.later && held.has(m.id)) { asked = true; if (p.later.why) b.waiting.push({ id: m.id, text: p.later.text, how: "held" }); else asked = false; }
       else if (p.kind === "action") {
@@ -288,13 +289,18 @@ const atWhen = (iso: string, today: string) => { const d = new Date(iso), on = `
 const short = (s: string, n = 90) => { const t = s.replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : t; };
 const uniq = (list: readonly string[]) => [...new Set(list.filter(Boolean))];
 /** What was left as it is, and why, under what was done. Empty when there is nothing to say. */
+/** A question whose title says what it is about: "Move Piano?", "Text Marco Diaz?". The rest ("What Time?", "Delete This Task?") need the thing named. */
+const NAMES_IT = /^(?:move|text|email|cancel|draft|mark|forget|revoke|log|change|add|save|did|is|are|do|does)\b(?! (?:this|these|it)\b)/i;
 export function besides(b: Back, a: Again | null): string[] {
+  const yours = uniq(b.waiting.filter((x) => x.how === "you").map((x) => x.text));
   const names = (list: readonly string[]) => { const all = uniq(list); return [...all.slice(0, 6).map((x) => titleCase(short(x, 60))), ...(all.length > 6 ? [`and ${all.length - 6} More`] : [])].join(", "); };
   return [
     a?.there.length ? `Already There · ${names(a.there)}` : "",
     a?.passed.length ? `Its Time Has Passed · ${names(a.passed)}` : "",
     b.no.length ? `Left Out, You Said No · ${names(b.no)}` : "",
-    ...([["you", "Waiting for You"], ["team", "With Your Team"], ["held", "Held Until It Can Go"]] as const).map(([how, words]) => (b.waiting.some((x) => x.how === how) ? `${words} · ${names(b.waiting.filter((x) => x.how === how).map((x) => x.text))}` : "")),
+    // A question of its own is a line of its own: several run together read as one long one.
+    ...yours.slice(0, 6).map((x) => `Waiting for You · ${titleCase(short(x, 90))}`), yours.length > 6 ? `Waiting for You · ${yours.length - 6} More` : "",
+    ...([["team", "With Your Team"], ["held", "Held Until It Can Go"]] as const).map(([how, words]) => (b.waiting.some((x) => x.how === how) ? `${words} · ${names(b.waiting.filter((x) => x.how === how).map((x) => x.text))}` : "")),
   ].filter(Boolean);
 }
 /** What he asked for, a line each, with what became of it. `missed`: how many of them were never made. */
@@ -302,10 +308,10 @@ export function besides(b: Back, a: Again | null): string[] {
 export const nothingIn = (label: string): string => `Nothing You Asked For ${/^The\b/.test(label) ? `in the${label.slice(3)}` : /^\d|^(?:sun|mon|tues|wednes|thurs|fri|satur)day/i.test(label) ? `on ${label}` : label}`;
 export function tallyLines(b: Back, a: Again, l: LookBack, today: string): { title: string; lines: string[]; refs: Refs; missed: number } {
   const jobs = a.parts.flatMap((p) => (p.read.kind === "do" ? p.read.jobs.map((j) => nameOf(j.content) || titleCase(p.text)) : [p.read.kind === "unsure" && p.read.otherwise?.kind === "choose" ? p.read.otherwise.title : p.text]));
-  const missed = [...jobs, ...b.failed.map((m) => askOf(m)!.lines?.[0] ?? askOf(m)!.title), ...a.changes], total = b.made.length + missed.length + b.waiting.length;
+  const missed = [...jobs, ...b.failed.map(failedName), ...a.changes], total = b.made.length + missed.length + b.waiting.length;
   const lines = [...b.made.slice(-8).map((m) => `${atWhen(m.at, today)} · ${short(m.text)}`), ...uniq(missed).slice(0, 8).map((x) => `Not Saved · ${short(x)}`), ...besides({ ...b }, a)];
-  const n = b.made.length, title = !total && !a.there.length && !a.passed.length && !b.no.length ? nothingIn(l.label) : missed.length ? `${one(uniq(missed).length, "Thing")} Not Saved` : b.waiting.length ? (n ? `${n} of ${total} Saved` : `${one(b.waiting.length, "Thing")} ${b.waiting.every((w) => w.how === "you") ? "Waiting for You" : b.waiting.every((w) => w.how === "team") ? "With Your Team" : "Not Saved Yet"}`) : n > 1 ? `All ${n} Are Saved` : n ? "That Is Saved" : a.there.length ? "Everything You Asked For Is There" : "Nothing Left to Add";
+  const n = b.made.length, title = !total && !a.there.length && !a.passed.length && !b.no.length ? nothingIn(l.label) : missed.length ? `${one(uniq(missed).length, "Thing")} Not Saved` : b.waiting.length ? (n ? `${n} of ${total} Saved` : `${one(b.waiting.length, "Thing")} ${b.waiting.every((w) => w.how === "you") ? "Waiting for You" : b.waiting.every((w) => w.how === "team") ? "With Your Team" : "Not Saved Yet"}`) : n === 2 ? "Both Are Saved" : n > 1 ? `All ${n} Are Saved` : n ? "That Is Saved" : a.there.length ? "Everything You Asked For Is There" : "Nothing Left to Add";
   return { title, lines, refs: b.made.slice(-8).flatMap((m) => m.refs.slice(0, 1)), missed: uniq(missed).length };
 }
 /** A failed change of his, as it was: for the line that says what came of trying it again. */
-export const failedName = (m: ChatMessage): string => { const a = askOf(m)!, c = actOf(a.act); return (c && nameOf(c)) || a.lines?.[0] || a.title; };
+export const failedName = (m: ChatMessage): string => { const a = askOf(m)!, c = actOf(a.act); return (c && (nameOf(c) || subjectOf(c))) || a.lines?.[0] || a.title; };

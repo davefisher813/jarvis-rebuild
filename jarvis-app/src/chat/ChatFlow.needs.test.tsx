@@ -23,7 +23,7 @@ describe("a card he left waiting", () => {
     await say("delete the milk task");
     await say("cancel dinner with Marco");
     // The older one is a row: what it asks, and what about.
-    expect(rows()).toEqual(["Delete this task?Buy milk"]);
+    expect(rows()).toEqual(["Delete This Task?Buy milk"]);
     expect(document.querySelectorAll(".ask-card")).toHaveLength(1);
     const milk = (await waitingNow()).find((m) => /Delete/.test(askOf(m)!.title))!;
     expect(askNeed(milk)).toMatchObject({ title: "Delete This Task?", why: ["Buy milk"], kind: "task", about: `ask:${milk.id}` });

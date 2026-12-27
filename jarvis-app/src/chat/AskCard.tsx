@@ -10,7 +10,7 @@ import type { CardPart, CardRow } from "./capturePlan";
 // NEARLY RIGHT IS ENOUGH (the team's agreement, 22 December 2026): the day or the time in a line can be tapped, and the phone's own picker
 // opens over it (DateChips' pattern: the input lies on the words). What he picks is a new card, in place, and that is what the button does.
 // What it runs into is said on it, before the tap.
-export default function AskCard({ name, mid, lines, rows, clash, why, yes, no = "Not Now", danger = false, working = false, ended, onYes, onNo, also, onAlso, onEdit, children }: {
+export default function AskCard({ name, mid, lines, rows, clash, why, yes, no = "Not Now", danger = false, working = false, ended, onYes, onNo, also, onAlso, onOther, onEdit, children }: {
   /** What a screen reader calls it. */
   name: string;
   /** The line of the conversation it is, so a search or a quote can go to it. */
@@ -34,6 +34,8 @@ export default function AskCard({ name, mid, lines, rows, clash, why, yes, no = 
   /** A second way to say yes (this one or every one of a repeat), in words only: the card still has one solid action. */
   also?: string;
   onAlso?: () => void;
+  /** None of these: he says it in his own words, in the one box. */
+  onOther?: () => void;
   onEdit?: (key: string, value: string) => void;
   /** A longer choice, under the words, and what stands beside Not Now. */
   children?: ReactNode;
@@ -53,6 +55,7 @@ export default function AskCard({ name, mid, lines, rows, clash, why, yes, no = 
       <div className="ask-card-acts">
         {yes && <button type="button" className={"btn " + (danger ? "btn-danger" : "btn-primary")} disabled={working} onClick={onYes}>{working ? "Working…" : yes}</button>}
         {!working && also && onAlso && <button type="button" className="ask-card-no" onClick={onAlso}>{also}</button>}
+        {!working && onOther && <button type="button" className="ask-card-no" onClick={onOther}>Something Else</button>}
         {!working && <button type="button" className="ask-card-no" onClick={onNo}>{no}</button>}
       </div>
     </div>

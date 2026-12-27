@@ -93,7 +93,7 @@ describe("his own tasks save at once", () => {
     ai.completeTurn.mockResolvedValueOnce(asks(...MODEL.map((text) => call("create_task", { text, due: FRIDAY })))).mockResolvedValueOnce(says("Both are on your list."));
     await ask(TOLD);
     const plan = await screen.findByRole("group", { name: "Plan" });
-    await waitFor(() => expect(plan).toHaveTextContent("All 2 Done"));
+    await waitFor(() => expect(plan).toHaveTextContent("Both Done"));
     for (const t of MODEL) expect(plan).toHaveTextContent(`Added: ${t}`);
     expect(screen.queryByRole("button", { name: "Not Now" })).toBeNull();
     // The model was told each one is saved, so it has nothing to ask him.
@@ -103,7 +103,7 @@ describe("his own tasks save at once", () => {
     for (const r of results) expect(r).toMatchObject({ ok: true, status: "done" });
     expect(JSON.stringify(ai.completeTurn.mock.calls[0]![0])).toContain("call the tool once for each one, all of them in the same step");
     // One Undo for the turn takes both back.
-    fireEvent.click(screen.getByRole("button", { name: "Undo All 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo Both" }));
     await waitFor(async () => expect(await tasksRef!.listTasks()).toHaveLength(0));
   });
 
@@ -119,7 +119,7 @@ describe("his own tasks save at once", () => {
     ai.available = false;
     await open("own-fix");
     await ask("I need to finish modules and meet with all the trainers tomorrow");
-    await screen.findByText("All 2 Done");
+    await screen.findByText("Both Done");
     expect(new Set((await tasksRef!.listTasks()).map((t) => t.data.due))).toEqual(new Set([TOMORROW]));
     await ask("The due date is this upcoming Friday, not tomorrow");
     await screen.findByText(/^Moved 2 Tasks to /);
@@ -141,7 +141,7 @@ describe("his own tasks save at once", () => {
     const turn = () => asks(...MODEL.map((text) => call("create_task", { text, due: FRIDAY })));
     ai.completeTurn.mockResolvedValueOnce(turn()).mockResolvedValueOnce(says("Saved."));
     await ask(TOLD);
-    await screen.findByText("All 2 Done");
+    await screen.findByText("Both Done");
     ai.completeTurn.mockResolvedValueOnce(turn()).mockResolvedValueOnce(says("They are already there."));
     await ask(TOLD + ", did you get that");
     await screen.findByText("They are already there.");
@@ -286,9 +286,9 @@ describe("a sent message always gets an answer", () => {
     const turn = () => asks(...MODEL.map((text) => call("create_task", { text, due: FRIDAY })));
     ai.completeTurn.mockResolvedValueOnce(turn()).mockRejectedValueOnce(new TypeError("Load failed"));
     await ask(TOLD);
-    await screen.findByText("All 2 Done");
+    await screen.findByText("Both Done");
     expect(await texts()).toEqual([...MODEL].sort());
-    expect(screen.getByRole("button", { name: "Undo All 2" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo Both" })).toBeInTheDocument();
     expect(await screen.findByText(/^Couldn't reach HAiGEN/)).toHaveTextContent("Holding this");
     // It goes again, and whatever it asks for the second time is not made a second time.
     ai.completeTurn.mockResolvedValueOnce(turn()).mockResolvedValueOnce(says("Both are on your list for Friday."));

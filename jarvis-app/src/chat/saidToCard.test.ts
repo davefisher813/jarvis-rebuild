@@ -5,7 +5,7 @@ import type { ProposalContent } from "./tools/proposals";
 
 const base = { state: "open" as const, at: 0, lines: [] };
 const act = (c: unknown) => keepAct(c as ProposalContent);
-const del: Ask = { ...base, kind: "approval", title: "Delete this task?", yes: "Delete Task", danger: true, act: act({ kind: "delete_tasks", tasks: [{ id: "t1", was: { title: "Buy milk" } }] }) };
+const del: Ask = { ...base, kind: "approval", title: "Delete This Task?", yes: "Delete Task", danger: true, act: act({ kind: "delete_tasks", tasks: [{ id: "t1", was: { title: "Buy milk" } }] }) };
 const cancel: Ask = { ...base, kind: "approval", title: "Cancel Dinner with Marco?", act: act({ kind: "cancel_events", verb: "cancel", events: [] }) };
 const text: Ask = { ...base, kind: "approval", title: "Text Marco Diaz?", act: act({ kind: "draft_message", personId: "p1", name: "Marco Diaz", email: null, subject: "", body: "I'm late." }) };
 const repeat: Ask = { ...base, kind: "choice", title: "Just This One or Every One?", options: [{ key: "one", label: "Just This One" }, { key: "all", label: "Every One" }] };

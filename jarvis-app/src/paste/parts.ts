@@ -19,7 +19,7 @@ import { EVENT_WORD, daysIn, matchRepeat, onlyWhen, readWhen, type WhenRead } fr
 import { normalizeSpoken } from "./spoken";
 import { JOINED } from "./eventTitle";
 import { readQuestion } from "../capture/intent";
-import { fmtTime } from "../schedule/calendar";
+import { addDays, fmtTime } from "../schedule/calendar";
 
 type Classify = (line: string, today: string, ctx?: CaptureContext) => ParsedEntity;
 /** One part in his own words, and the words that joined it to the one before. `whole`: a line of his list, which shares no word with its neighbours. */
@@ -255,7 +255,26 @@ export function readParts(line: string, today: string, ctx: CaptureContext, clas
   // A line on a list is a thing to do, whatever it opens with: "to do tomorrow: milk, eggs". "I need to finish modules and meet with all the
   // trainers" says it once for both.
   const his = WANTS.test(bare(parts[0]!.text)), todo = (i: number) => !!heads || (his && TO_DO.test(lowers[i]!.replace(DAY_FIRST, "").replace(WANTS, "")));
-  return out.map((e, i) => (e.kind === "task" && !e.confident && todo(i) ? { ...e, confident: true } : e));
+  const on = weekInOrder(own);
+  return out.map((e, i): ParsedEntity => (e.kind === "task" && !e.confident && todo(i) ? { ...e, confident: true } : e)).map((e, i): ParsedEntity => {
+    const day = repeats[i] ? undefined : on[i], was = own[i]?.iso;
+    if (!day || e.date !== was) return e;
+    return { ...e, date: day, ...(e.reminder && e.reminder.startDate === was ? { reminder: { ...e.reminder, startDate: day } } : {}) };
+  });
+}
+
+const BARE_DAY = /^(?:on\s+)?(?:sun|mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?)(?:day)?$/i;
+/** A WEEK SAID IN ORDER. "Practice Monday, lesson Tuesday, game Saturday, church Sunday", said on a Saturday, ends on the Sunday after that Saturday, not on
+ *  tomorrow. Two days in order before it make it a run; after one alone it could be either, and it stays the nearest. The day it moves to, where it moves. */
+function weekInOrder(own: readonly ({ iso: string; text: string } | null)[]): (string | undefined)[] {
+  let run: string[] = [];
+  return own.map((d) => {
+    if (!d || !BARE_DAY.test(d.text.trim())) return undefined;
+    const last = run.at(-1), iso = last && d.iso < last && run.length > 1 ? addDays(d.iso, 7) : d.iso;
+    if (last && iso < last) run = [];
+    if (iso !== run.at(-1)) run.push(iso);
+    return iso === d.iso ? undefined : iso;
+  });
 }
 
 const spanned = (text: string, w: WhenRead): string =>

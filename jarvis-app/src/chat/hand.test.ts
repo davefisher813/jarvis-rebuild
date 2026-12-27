@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { handAfter, handBody, handOpen, handWords, readReply, repliesTo, replyOptions, wantsAnswer, type Hand } from "./hand";
+import { handAfter, handBody, handOpen, handWords, readReply, repliesFor, repliesTo, replyOptions, wantsAnswer, type Hand } from "./hand";
 
 const at = Date.parse("2026-12-26T22:00:00Z");
 const hand = (h: Partial<Hand> = {}): Hand => ({ job: "Book me a flight to Boston", why: "past", key: "hand-1", state: "sent", at, ...h });
@@ -49,6 +49,12 @@ describe("a job for his agents says where it is", () => {
     expect(repliesTo(m({ body: "Done: booked" }), room)).toBe(true);
     expect(repliesTo(m({ body: "Done: booked", reply_to: "r2" }), room)).toBe(false);
     expect(repliesTo(m({ body: "Done: booked", at: new Date(at + 3 * 3_600_000).toISOString() }), room)).toBe(false);
+  });
+  it("takes what they write back to his answer, and one of them going on from its own word, but not two of them talking under it", () => {
+    const asked = { id: "r1", at: new Date(at).toISOString(), also: ["r3"] };
+    const m = (id: string, min: number, o: Record<string, unknown>) => ({ id, from: "Alfred", from_kind: "agent", from_connection: "c", to: "everyone", to_connection: null, to_name: null, work_item_id: null, body: "Two nights, then", at: new Date(at + min * 60_000).toISOString(), ...o }) as never;
+    const room = [m("d", 5, { reply_to: "b", from: "Dot", from_connection: "d" }), m("a", 1, { reply_to: "r1" }), m("b", 2, { reply_to: "r3" }), m("c", 3, { reply_to: "b" }), m("e", 6, { reply_to: "zz" }), m("f", 7, { reply_to: "b", to: "agent" })];
+    expect(repliesFor(room, asked).map((x) => x.id)).toEqual(["a", "b", "c"]);
   });
   it("knows a request and a question from news", () => {
     for (const t of ["find me a cheaper phone plan", "whats the score of the game right now", "Get me ready for tomorrow", "can you call the dentist", "why is the sky blue?", "I need you to compare two vans"]) expect(wantsAnswer(t), t).toBe(true);

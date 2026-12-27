@@ -95,7 +95,7 @@ export async function dueBills(w: World, by: string, from?: string): Promise<{ i
 
 // ---- WHAT HE GOT DONE ----
 
-const DID = /\b(?:did i|have i|i have|i|we|did we) (?:get |got |gotten )?(?:done|do|finish(?:ed)?|accomplish(?:ed)?|complete(?:d)?|knock(?:ed)? out|check(?:ed)? off|get through|got through|tick(?:ed)? off)\b|\bgot (?:done|finished)\b|\bget done\b/;
+const DID = /\b(?<!\bto )(?:did i|have i|i have|i|we|did we) (?:get |got |gotten )?(?:done|do|finish(?:ed)?|accomplish(?:ed)?|complete(?:d)?|knock(?:ed)? out|check(?:ed)? off|get through|got through|tick(?:ed)? off)\b|\bgot (?:done|finished)\b|(?<!\bto )\bget done\b/;
 async function gotDone(w: World, s: AskSpan): Promise<Read> {
   const { desk } = w, tasks = await desk.tasks(), from = new Date(s.from + "T00:00:00").getTime(), to = new Date(addDays(s.to, 1) + "T00:00:00").getTime();
   const rows = doneToday([...tasks], [...(w.ticked?.() ?? [])], from, to);
@@ -117,7 +117,7 @@ const HAVE_TO = /^(?:who|whom|what|which|anyone|anybody|anything|is there (?:any
 /** "Who do I need to call": the ones on his list that start with it. */
 export async function toDoTo(w: World): Promise<Read | null> {
   const m = HAVE_TO.exec(w.ask.q), v = m && VERBS.find(([asked]) => new RegExp(`^(?:${asked.source})`).test(m[1]!));
-  if (!m || !v || subjectOf(m[1]!, new RegExp(`${v[0].source}|\\b(?:back|today|tomorrow|this|week|now|still|up|anyone|someone|soon|next)\\b`)).length) return null;
+  if (!m || !v || /\bget (?:\w+ )?done\b/.test(m[1]!) || subjectOf(m[1]!, new RegExp(`${v[0].source}|\\b(?:back|today|tomorrow|this|week|now|still|up|anyone|someone|soon|next|at|from|store|stores|shop|grocery|groceries|market|supermarket)\\b`)).length) return null;
   const gone = down(w); if (gone) return gone;
   const s = readSpan(w.ask.q, w.desk.today), rows = rankOpen([...await w.desk.tasks()].filter((t) => !t.data.done && v[1].test(t.data.text) && (!s || (!!t.data.due && t.data.due <= s.to))), w.desk.today), more = (await w.desk.tasks()).filter((t) => !t.data.done && !!t.data.reminder && v[1].test(t.data.text) && !rows.some((r) => r.id === t.id) && !s);
   const all = [...rows, ...more];

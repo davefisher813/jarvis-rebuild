@@ -265,7 +265,7 @@ describe("Astra's pass test, in the conversation", () => {
     await type("Move my session with Kim to 11 and let her know");
     // The draft is never counted as done: nothing has been sent.
     await waitFor(async () => expect(await plan()).toHaveTextContent("Message Ready, Not Sent"));
-    expect(await plan()).not.toHaveTextContent("All 2 Done");
+    expect(await plan()).not.toHaveTextContent(/Both Done|All 2 Done/);
     expect(ai.complete).not.toHaveBeenCalled();
     expect(ai.completeTurn).not.toHaveBeenCalled();
     expect(await start(id)).toBe("11:00");

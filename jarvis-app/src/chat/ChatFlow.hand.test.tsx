@@ -111,6 +111,26 @@ describe("they need one thing from him", () => {
     expect(thread()).toMatch(/Done by Alfred/);
   });
 
+  // They answer the newest thing he said, as anybody would: his answer is a message of its own in the Room, and what they wrote back to it was never brought (found
+  // on the walk of 27 December 2026, which was the first to answer the way an agent does).
+  it("what they write back to his ANSWER is about that job too, and so is one of them going on from its own word", async () => {
+    const { room } = await start("off");
+    await say(JOB); await wait(120);
+    room.reply("Question: Do you need a hotspot on it?\n- Yes, for the road\n- No");
+    await look();
+    await thumb(); await tap(/^Yes, for the road/); await wait(150);
+    const working = room.reply("Working: calling them about the hotspot.", room.his.at(-1)!.id);
+    await look();
+    expect(thread()).toMatch(/calling them about the hotspot/i);
+    expect(thread()).toMatch(/Alfred has it/);
+    room.reply("Done: Visible Plus, $35, hotspot included.", working);
+    await look();
+    expect(thread()).toMatch(/Visible Plus, \$35, hotspot included/);
+    expect(thread()).toMatch(/Done by Alfred/);
+    await look();
+    expect(thread().match(/Visible Plus/g)).toHaveLength(1);
+  });
+
   it("an answer that cannot go is kept, says so, and goes by itself", async () => {
     const { room } = await start("off");
     await say(JOB); await wait(120);

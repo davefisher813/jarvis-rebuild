@@ -134,6 +134,10 @@ const REFUND = /^(?:(?:i|we)\s+)?(?:just\s+)?(?:got\s+|received\s+)?(?:an?\s+|my
 const BILL_LEAD = /^(?:(?:can|could)\s+you\s+|please\s+)*(?:add|new|save|track|put\s+in|log|enter|create|make|set\s+up|record)\s+(?:(?:an?|the|my|another)\s+)?(?:new\s+)?bill\b\s*(?:for\s+|from\s+|called\s+|[:,\u2013-]\s*)?(?:my\s+|the\s+)?/i;
 /** "Add an electric bill for 95", "I have a water bill of 40": the words that say to keep it are not what it is called. */
 const BILL_KEEP = /^(?:(?:can|could)\s+you\s+|please\s+)*(?:(?:add|new|save|track|put(?:\s+in)?|log|enter|create|make|set\s+up|record)\s+|(?:i|we)(?:['\u2019]ve)?\s+(?:just\s+)?(?:have|got|have\s+got)\s+|there(?:['\u2019]s|\s+is)\s+)(?:(?:an?|the|my|our|another)\s+)?(?:new\s+)?(?=(?:[\w'\u2019&.-]+\s+){1,4}bill\b)/i;
+/** "Add a $95 electric bill due January 20", "I have a $60 gym bill": the amount is said before what it is for. */
+const AMOUNT_BILL = /^(?:(?:(?:can|could)\s+you\s+|please\s+)*(?:add|new|save|track|put(?:\s+in)?|log|enter|create|make|set\s+up|record)\s+|(?:i|we)(?:['\u2019]ve)?\s+(?:just\s+)?(?:have|got|have\s+got)\s+|(?:just\s+)?got\s+|there(?:['\u2019]s|\s+is)\s+)?(?:(?:an?|the|my|our|another)\s+)?(?:new\s+)?\$\s?(\d[\d,]*(?:\.\d{1,2})?)\s+([a-z][\w'\u2019&. -]{1,38}?)\s+bill\b\s*(?:(?:that['\u2019]?s|which\s+is|is|down|coming|comes)\s+)?(due\s+.+|(?:for|on|by)\s+.+)?$/i;
+/** "Add a bill for $95 electric due January 20", "new bill of $95 for electric". */
+const AMOUNT_LED = /^(?:of\s+)?\$\s?(\d[\d,]*(?:\.\d{1,2})?)\s*,?\s+(?:(?:for|from|to)\s+(?:the\s+|my\s+)?)?([a-z][\w'\u2019&. -]{1,38}?)(?:\s+bill)?(?:\s*,?\s+(due\s+.+))?$/i;
 const ON_THERE = /\s+(?:on|in)\s+(?:there|here|(?:my|the)\s+(?:list|bills?|money|finances|calendar))\b/i;
 const BILL_SAYS = new RegExp(`^(?:the\\s+|my\\s+|our\\s+)?(.{2,40}?)\\s*(?:,|:)?\\s*(?:(?:and\\s+)?(?:it['\u2019]?s|it\\s+is|it\\s+was|it\\s+comes\\s+to|it\\s+came\\s+to|that['\u2019]?s|which\\s+is)|is|was|came\\s+to|comes\\s+to|will\\s+be|of|for|at|costs?)?\\s*\\$?\\s?(\\d[\\d,]*(?:\\.\\d{1,2})?)(?:\\s*(?:dollars|bucks))?\\s*(?:,\\s*)?(?:(?:and|which|that)\\s+)?(?:(?:it['\u2019]?s|it\\s+is|is|that['\u2019]?s)\\s+)?(due\\s+(?:on\\s+|by\\s+)?.+|(?:on\\s+)?the\\s+\\d{1,2}(?:st|nd|rd|th)\\b.*|every\\s+month.*)?$`, "i");
 /** "The electric bill is 120 due the 15th" and "add a bill: internet 80 due January 5" are a bill, an amount and a day, written the one way the reader knows. */
@@ -145,7 +149,9 @@ function asBill(said: string): string | null {
   return as && often ? `${as} ${often}` : as;
 }
 function billOf(line: string): string | null {
-  const said_ = line.trim().replace(/[.!]+$/, ""), lead = BILL_LEAD.exec(said_), t = lead ? said_ : said_.replace(BILL_KEEP, "").replace(ON_THERE, ""), m = BILL_SAYS.exec(lead ? t.slice(lead[0].length) : t);
+  const said_ = line.trim().replace(/[.!]+$/, ""), lead = BILL_LEAD.exec(said_), first = lead ? AMOUNT_LED.exec(said_.slice(lead[0].length)) : AMOUNT_BILL.exec(said_);
+  if (first) return `${first[2]} bill $${first[1]}${first[3] ? ` due ${first[3].replace(/^(?:due\s+)?(?:(?:for|on|by)\s+)?/i, "")}` : ""}`;
+  const t = lead ? said_ : said_.replace(BILL_KEEP, "").replace(ON_THERE, ""), m = BILL_SAYS.exec(lead ? t.slice(lead[0].length) : t);
   if (!m || /\b(?:paid|spent|pay|i|we|budget|balance)\b/i.test(lead ? "" : t.slice(0, t.indexOf(m[2]!)))) return null;
   const said = m[1]!.replace(/\s+(?:is|was|of|for|at)$/i, "").trim(), named = /\bbill$/i.test(said), known = new RegExp(`^(?:${OWED_FOR})$`, "i").test(said.replace(/\s+bill$/i, ""));
   if (!lead && !named && !(known && m[3])) return null;
@@ -224,6 +230,9 @@ export function plainly(line: string): string {
   // "Add milk" is milk. "Add photos to the website" is a thing to do.
   const card = CARD_SAYS.exec(line.trim().replace(/[.!]+$/, ""));
   if (card) return `${card[1]} ${card[2]!.replace(/\s+(?:number|address)$/i, (x) => (/^e-?mail/i.test(card[2]!) ? "" : x))} is ${card[3]}`;
+  // The amount said first is a bill before it is anything else to add.
+  const first = /\bbill\b/i.test(line) && /\$\s?\d[\d,.]*(?:\s*(?:\/|an?|per|each|every)\s*(?:month|mo|year|yr|quarter))?\s+[a-z]/i.test(line) ? asBill(line) : null;
+  if (first) return first;
   const added = ADD_IT.exec(line.trim());
   if (added && !/\s(?:to|on|in|into|onto|for|as|under|with)\s/i.test(added[1]!) && added[1]!.split(/\s+/).length <= 6 && !/\bsubscription\b/i.test(added[1]!) && !/^(?:up|a\s+(?:new\s+)?(?:task|event|note|reminder|bill|contact|person|goal|project|list|decision|area)|(?:task|event|note|reminder|bill|contact|goal|project|decision|area)s?)\b/i.test(added[1]!)) return added[1]!;
   return asBill(line) ?? dayHolds(line) ?? line;

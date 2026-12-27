@@ -8,7 +8,7 @@ import { agentHub, answerQuestion, continuityOverview, roomLadder, roomReplies, 
 import { canListen } from "../hub/useRoomRefresh";
 import type { ChatMessage, ChatService } from "./ChatService";
 import { notConnected, answersTo, rosterOf, speaker, TEAM_WORDS, type Asked, type Member } from "./team";
-import { ANSWER_OWED, HAND_ROOM, handAfter, handBody, handOpen, handWords, readReply, repliesTo, replyOptions, type Hand } from "./hand";
+import { ANSWER_OWED, HAND_ROOM, handAfter, handBody, handOpen, handWords, readReply, repliesFor, replyOptions, type Hand } from "./hand";
 import { askOf, askWords, type Ask, type AskOption } from "./ask";
 import { transcript } from "./thread";
 import { HAND_JOB } from "../intake/words";
@@ -71,10 +71,14 @@ export function useTeam(client: RpcClient | null, chat: ChatService, reload: () 
     if (!client || !a.question) return false;
     const words = o.say ?? o.label;
     if (!a.question.startsWith("room:")) { const r = await answerQuestion(client, a.question, o.key, words === o.label ? undefined : words).catch(() => null); return !!r?.ok; }
-    if (!(await postWhole(client, HAND_JOB.answer(a.title, words), a.question.slice(5) || null, `answer-${line}`).catch(() => null))) return false;
-    // The job it was about goes on.
-    const every = opts.current.all ?? chat, job = (await every.list()).find((m) => m.id === a.about?.id), h = job?.data.provenance?.hand;
-    if (job && h?.state === "asks") { const next: Hand = { ...h, state: "working", at: Date.now() }; await every.revise(job.id, handWords(next), { ...job.data.provenance!, hand: next }).catch(() => {}); }
+    const sent = await postWhole(client, HAND_JOB.answer(a.title, words), a.question.slice(5) || null, `answer-${line}`).catch(() => null);
+    if (!sent) return false;
+    // The job it was about goes on, and what they write back to THIS is about it too (27 December 2026: an agent that answered his answer was never heard).
+    const every = opts.current.all ?? chat, job = (await every.list()).find((m) => m.id === a.about?.id), p = job?.data.provenance, h = p?.hand;
+    if (job && p && h && handOpen(h)) {
+      const next: Hand = h.state === "asks" ? { ...h, state: "working", at: Date.now() } : h, also = [...new Set([...(p.asked?.also ?? []), sent.id])].slice(-20);
+      await every.revise(job.id, handWords(next), { ...p, hand: next, ...(p.asked ? { asked: { ...p.asked, also } } : {}) }).catch(() => {});
+    }
     return true;
   }, [client, chat]);
   /** Answers of his that had not reached them. */
@@ -94,10 +98,12 @@ export function useTeam(client: RpcClient | null, chat: ChatService, reload: () 
    *  back is brought under its line, a question as something to tap. True when a line changed. */
   const jobs = useCallback(async (now: Team): Promise<boolean> => {
     if (!client) return false;
-    const { all } = opts.current, every = all ?? chat, mine = await every.list(), beside = (m: ChatMessage) => (all ? all.in(m.data.chat ?? null) : chat);
-    let changed = now.reached && await owed(mine);
+    const { all } = opts.current, every = all ?? chat, had = await every.list(), beside = (m: ChatMessage) => (all ? all.in(m.data.chat ?? null) : chat);
+    let changed = now.reached && await owed(had);
+    const mine = changed ? await every.list() : had;
     const recent = mine.filter((m) => isJob(m) && handOpen(m.data.provenance.hand) && Date.now() - Date.parse(m.data.ts) < HAND_FOR_MS) as (ChatMessage & { data: { provenance: { hand: Hand; asked?: Asked & { has?: boolean } } } })[];
-    const write = async (m: ChatMessage, hand: Hand, asked?: Asked) => { changed = true; await every.revise(m.id, handWords(hand), { ...m.data.provenance!, hand, ...(asked ? { asked } : {}) }).catch(() => {}); };
+    // Written over the line as it stands now: his answer to one of them may have gone while this was reading, and it is on the line.
+    const write = async (m: ChatMessage, hand: Hand, asked?: Asked) => { changed = true; const p = (await every.list()).find((x) => x.id === m.id)?.data.provenance ?? m.data.provenance!; await every.revise(m.id, handWords(hand), { ...p, hand, ...(asked ? { asked } : {}) }).catch(() => {}); };
     for (const m of recent.filter((x) => !x.data.provenance.asked)) {
       const h = m.data.provenance.hand, { alone: _a, asleep: _s, tried: _t, off: _o, ...bare } = h;
       if (!now.reached) { if (!h.tried && !h.alone) await write(m, { ...bare, tried: true }); continue; }
@@ -119,7 +125,7 @@ export function useTeam(client: RpcClient | null, chat: ChatService, reload: () 
     const out = recent.filter((x) => x.data.provenance.asked);
     if (!out.length || !now.reached) return changed;
     const since = new Date(Math.min(...out.map((m) => Date.parse(m.data.provenance.asked!.at))) - 1_000).toISOString();
-    const [ladder, back] = await Promise.all([roomLadder(client, since).catch(() => null), roomReplies(client, out.map((m) => m.data.provenance.asked!.id)).catch(() => null)]);
+    const [ladder, back] = await Promise.all([roomLadder(client, since).catch(() => null), roomReplies(client, out.flatMap((m) => [m.data.provenance.asked!.id, ...(m.data.provenance.asked!.also ?? [])])).catch(() => null)]);
     const there = new Set(mine.map((x) => x.id)), room = [...new Map([...now.room, ...(back ?? [])].map((r) => [r.id, r] as const)).values()].sort((a, b) => a.at.localeCompare(b.at));
     for (const m of out) {
       const { hand, asked } = m.data.provenance, has = ladder?.ok ? ladder.value.messages.find((x) => x.id === asked!.id)?.to.find((d) => d.state === "acknowledged" || d.state === "answered") : undefined;
@@ -128,7 +134,7 @@ export function useTeam(client: RpcClient | null, chat: ChatService, reload: () 
         if (has) next = { ...next, state: "working", who: now.members.find((x) => x.seat && x.name.toLowerCase() === (has.seat ?? "").toLowerCase())?.name ?? has.name, at: Date.now() };
         else if (now.awake !== undefined && !!next.asleep === now.awake) { const { asleep: _s, ...bare } = next; next = now.awake ? bare : { ...bare, asleep: true }; }
       }
-      for (const r of room.filter((x) => repliesTo(x, asked!))) {
+      for (const r of repliesFor(room, asked!)) {
         const said = readReply(r.body), who = speaker(r, now.members);
         if (there.has(r.id)) continue;
         there.add(r.id);

@@ -9,7 +9,7 @@ import { keepAct, type Ask } from "./ask";
 let n = 0;
 const T0 = Date.UTC(2026, 11, 26, 15, 0);
 const line = (role: "user" | "jarvis", text: string, p?: ChatProvenance, at = n * 60_000): ChatMessage => ({ id: `m${++n}`, data: { role, text, ts: new Date(T0 + at).toISOString(), ...(p ? { provenance: p } : {}) } });
-const ask = (a: Partial<Ask>): Ask => ({ kind: "approval", state: "open", at: T0, title: "Delete this task?", ...a });
+const ask = (a: Partial<Ask>): Ask => ({ kind: "approval", state: "open", at: T0, title: "Delete This Task?", ...a });
 const said = (turns: { content: string }[]) => turns.map((t) => t.content).join("\n");
 
 describe("the conversation as the model reads it", () => {
@@ -52,8 +52,8 @@ describe("the conversation as the model reads it", () => {
     const done = entryOf(line("jarvis", "Added: Order the baseballs", { kind: "action", refs: [{ kind: "task", id: "t1", label: "Order the baseballs" }], ask: ask({ state: "done", title: "Add to Tasks?" }) }))!;
     expect(done.text).toContain("(Done) Added: Order the baseballs");
     expect(done.text).toContain('[task:t1 "Order the baseballs"]');
-    const open = entryOf(line("jarvis", "Delete this task?", { kind: "records", ask: ask({ lines: ["Buy milk"], act: keepAct({ kind: "delete_tasks", tasks: [] }) }) }))!;
-    expect(open.text).toMatch(/waiting for his tap, not done yet.*Delete this task\? · Buy milk/);
+    const open = entryOf(line("jarvis", "Delete This Task?", { kind: "records", ask: ask({ lines: ["Buy milk"], act: keepAct({ kind: "delete_tasks", tasks: [] }) }) }))!;
+    expect(open.text).toMatch(/waiting for his tap, not done yet.*Delete This Task\? · Buy milk/);
     expect(entryOf(line("jarvis", "Left it alone", { kind: "records", ask: ask({ state: "declined", lines: ["Buy milk"] }) }))!.text).toMatch(/He said no to this.*Buy milk/);
     expect(entryOf(line("jarvis", "Undone", { kind: "records", ask: ask({ state: "undone" }) }))!.text).toMatch(/He took this back/);
   });

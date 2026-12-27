@@ -4,7 +4,7 @@
 import type { RowKind } from "../shared/anatomy";
 import { actOf, type Ask } from "./ask";
 import type { IdeaKind } from "./ideas";
-import { subjectOf } from "./tools/proposals";
+import { subjectOf, type ProposalContent } from "./tools/proposals";
 import type { DeletedOf } from "./tools/changes";
 import type { EditOf } from "./tools/edits";
 
@@ -15,7 +15,12 @@ const IDEA_OF: Record<IdeaKind, RowKind> = { clash: "event", bill: "money", foll
 export function kindOfAsk(a: Ask): RowKind {
   if (a.idea) return IDEA_OF[a.idea.kind];
   const c = actOf(a.act);
-  switch (c?.kind) {
+  // A choice is about what its ways lead to, where they lead to one kind of thing: "What Time?" about a dentist is about an event.
+  if (!c && a.options?.length) { const led = new Set(a.options.flatMap((o) => { const x = actOf(o.act); return x ? [kindOf(x)] : []; })); if (led.size === 1) return [...led][0]!; }
+  return c ? kindOf(c) : a.question || a.by ? "assistant" : "insight";
+}
+function kindOf(c: ProposalContent): RowKind {
+  switch (c.kind) {
     case "move_event": case "cancel_events": return "event";
     case "track": return c.side === "owe" ? "task" : "person";
     case "revoke_decision": case "capture_decision": return "decision";
@@ -30,23 +35,26 @@ export function kindOfAsk(a: Ask): RowKind {
     case "remember": return "insight";
     case "save": {
       const k = c.plan[0]?.kind;
+      if (k === "task" && c.plan[0]!.result?.reminder) return "reminder";
       return k === "event" || k === "note" || k === "person" || k === "decision" ? k : k === "bill" || k === "expense" ? "money" : k === "fact" ? "insight" : "task";
     }
-    case "create_task": case "update_task": case "delete_tasks": case "correct": return "task";
-    default: return a.question || a.by ? "assistant" : "insight";
+    default: return "task";
   }
 }
 
 /** A line of a card that only says nothing has happened yet: true of every waiting card, so it says nothing about this one. */
 const NOTHING_YET = /^(?:nothing (?:was |is |has )?(?:changed|saved)|it is not on your)/i;
 
-/** What it is about, where its title alone does not say: "Delete this task?" is about one task, and "What Time?" is about one thing. Null when the
+/** What it is about, where its title alone does not say: "Delete This Task?" is about one task, and "What Time?" is about one thing. Null when the
  *  title says it. In parts, each a fact of its own. */
 export function underAsk(a: Ask): string[] | null {
   if (a.by) return [`From ${a.by}`];
   const c = actOf(a.act), about = c ? subjectOf(c) : "";
+  // A message is about what it says; who it is for is in the question.
+  if (c?.kind === "draft_message" && c.medium && c.body.trim()) { const says = c.body.trim().split("\n").find(Boolean)!; return [says.length > 80 ? says.slice(0, 79).replace(/\s+\S*$/, "") + "…" : says]; }
   if (about) return a.title.toLowerCase().includes(about.toLowerCase()) ? null : [about];
   const line = (a.lines ?? []).find((l) => l && !NOTHING_YET.test(l));
-  if (line) return line.split(" \u00b7 ");
+  // One of a repeat, or every one: when it is, not the words of the buttons.
+  if (line) return line.replace(/^This One \u00b7 /, "").split(" \u00b7 ");
   return a.options?.length ? a.options.slice(0, 3).map((o) => o.label) : null;
 }

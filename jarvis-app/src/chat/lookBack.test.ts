@@ -310,7 +310,7 @@ describe("the ones nothing was made of, read again as he meant them when he said
     it("the head is only as good as the truth under it", () => {
       expect(title({})).toBe("Nothing You Asked For in the Last Day");
       expect(title({ made: [made("Saved: Buy Eggs")] })).toBe("That Is Saved");
-      expect(title({ made: [made("Saved: A"), made("Saved: B")] })).toBe("All 2 Are Saved");
+      expect(title({ made: [made("Saved: A"), made("Saved: B")] })).toBe("Both Are Saved");
       expect(title({ made: [made("Saved: A")], waiting: [{ id: "x", text: "Add Bill?", how: "you" }] })).toBe("1 of 2 Saved");
       expect(title({ waiting: [{ id: "x", text: "Add Bill?", how: "you" }] })).toBe("1 Thing Waiting for You");
       expect(title({ made: [made("Saved: A")] }, { parts: [job(make("Buy Bread"))] })).toBe("1 Thing Not Saved");

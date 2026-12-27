@@ -22,11 +22,11 @@ describe("two events in one sentence, read by the model", () => {
     expect(await onSunday()).toEqual(["Elite Squad 10:30 12:30", "Ryan Lem 12:30 13:30"]);
     expect(said).toMatch(/Saved: Elite Squad .*Sun, Dec 27, 10:30 AM to 12:30 PM/);
     expect(said).toMatch(/Saved: Ryan Lem .*Sun, Dec 27, 12:30 PM to 1:30 PM/);
-    expect(said).toMatch(/Undo All 2/);
+    expect(said).toMatch(/Undo Both/);
     expect(said).not.toMatch(/Approve|Not Now|\?/);
     expect(said).not.toMatch(NEVER);
     // And they come back off together.
-    await tap("Undo All 2"); await wait(200);
+    await tap("Undo Both"); await wait(200);
     expect(await onSunday()).toEqual([]);
   });
 

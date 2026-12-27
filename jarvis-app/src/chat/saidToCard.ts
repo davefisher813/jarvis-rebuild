@@ -1,5 +1,5 @@
 // WHAT HE SAYS TO THE CARD THAT IS UP IS HIS ANSWER TO IT (Dave, 26 December 2026: "it's like if I asked you to do it why doesn't it feel like that?", and
-// the order that every thing here "works spoken exactly as typed"). "Delete this task?" and he says "yes"; "Just This One or Every One?" and he says "every
+// the order that every thing here "works spoken exactly as typed"). "Delete This Task?" and he says "yes"; "Just This One or Every One?" and he says "every
 // one"; a suggestion, and he says "not now". The card is still what is agreed to: it was in front of him when he began the line, it says exactly what will
 // happen, and only words that are nothing but an answer to it are one. Everything else he says is said for itself, and the card stays where it is.
 //
@@ -74,7 +74,7 @@ export function saidToCard(a: Ask, raw: string): SaidToCard | null {
   const t = plain(raw);
   if (!t || t.length > 90 || /\n/.test(raw.trim())) return null;
   const c = actOf(a.act), verb = c ? VERB[c.kind] : undefined, bare = t.replace(new RegExp(TAIL + "$"), "").trim();
-  // "Delete this task?" and he says "delete it": the word is the card's own. "Cancel" by itself, over a card that asks to cancel something, could be either.
+  // "Delete This Task?" and he says "delete it": the word is the card's own. "Cancel" by itself, over a card that asks to cancel something, could be either.
   if (a.kind === "approval" && verb && new RegExp(`^${LEAD}(?:${verb}) ${THING}$|^${LEAD}(?:approve|confirm|delete|remove|save|move|send|add|open|forget|change)$`).test(bare)) return { yes: true };
   if (a.kind === "approval" && c?.kind === "cancel_events" && c.verb === "cancel" && bare === "cancel") return { which: true };
   if (a.kind === "suggestion") {

@@ -64,7 +64,7 @@ describe("the bare record a deleted line leaves", () => {
     const store = new Store(new InMemoryAdapter()), all = new ChatService(store, "u"), chat = all.in("c1");
     await chat.append({ role: "user", text: "add call the lawyer" });
     await chat.append({ role: "jarvis", text: "Added: Call the Lawyer", ...did("Call the Lawyer", 1, own) });
-    await chat.append({ role: "jarvis", text: "Delete this task?", ...did("Buy milk", 1, { ...own, state: "open" }) });
+    await chat.append({ role: "jarvis", text: "Delete This Task?", ...did("Buy milk", 1, { ...own, state: "open" }) });
     expect(await all.asks()).toHaveLength(1);
     await all.deleteThread("c1");
     expect(await all.list()).toEqual([]);

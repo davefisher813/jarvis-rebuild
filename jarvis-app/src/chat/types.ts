@@ -25,7 +25,7 @@ export interface ChatProvenance {
   free?: true;
   who?: string;
   /** His words went to his agents and an answer is owed here (chat/team.ts). `id` is the Room message. `has`: it is confirmed. */
-  asked?: { id: string; at: string; to: string | null; name: string | null; has?: boolean };
+  asked?: { id: string; at: string; to: string | null; name: string | null; has?: boolean; also?: string[] };
   /** A job of his that his agents have, or are to have (chat/hand.ts). `asked` is added once it is in the Room. */
   hand?: import("./hand").Hand;
   operation?: { id: string; tool: import("./tools/proposals").ProposalTool | "delete_task"; state: "saved" | "undone" };

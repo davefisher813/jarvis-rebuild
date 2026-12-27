@@ -240,7 +240,7 @@ export function saidWords(who: Member, room: readonly RoomMessage[], members: re
 }
 
 /** A line sent to his agents, still open for an answer. `id` and `at` are the Room message's own. */
-export interface Asked { id: string; at: string; to: string | null; name: string | null }
+export interface Asked { id: string; at: string; to: string | null; name: string | null; /** What he told them about it since: his answer to a question of theirs, by its Room id. */ also?: string[] }
 const DAY = 24 * 3600_000, ROUND = 45 * 60_000, MOST = 10;
 /** Which Room messages answer which of his lines: a reply by its own mark, else what the agent he asked said next, else what the team said. */
 export function answersTo(asks: readonly Asked[], room: readonly RoomMessage[], members: readonly Member[], brought: ReadonlySet<string>, now = Date.now()): { m: RoomMessage; ask: Asked; who: string }[] {

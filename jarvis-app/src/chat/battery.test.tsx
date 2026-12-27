@@ -35,13 +35,13 @@ describe("Dave's own sentence, 26 December 2026, 5:45 PM", () => {
       ["Lesson with Ryan Lem", "2026-12-27", "12:30", "13:30"],
     ]);
     expect(await s.tasks.listTasks()).toHaveLength(0);
-    await waitFor(() => expect(thread()).toContain("All 2 Done"));
+    await waitFor(() => expect(thread()).toContain("Both Done"));
     expect(screen.queryByRole("group", { name: /Approval|Question|Choice|Proposed/ })).toBeNull();
     expect(thread()).not.toMatch(NEVER);
     // It never waited on a model for it.
     expect(asked()).toBe(0);
     // One Undo takes both back.
-    fireEvent.click(screen.getByRole("button", { name: "Undo All 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo Both" }));
     await waitFor(async () => expect(await s.schedule.listEvents()).toHaveLength(0));
   });
 });
@@ -78,7 +78,7 @@ describe("commands", () => {
     it(`18 "delete the last one" names it and waits, the AI ${way}`, async () => {
       await open(way);
       await say("milkshake tomorrow"); fresh();
-      expect(await say("delete the last one")).toMatch(/^Delete this task\? Milkshake/);
+      expect(await say("delete the last one")).toMatch(/^Delete This Task\? Milkshake/);
       expect(writes()).toEqual([]);
       await tap("Delete Task");
       expect(writes()).toEqual(["- task Milkshake"]);

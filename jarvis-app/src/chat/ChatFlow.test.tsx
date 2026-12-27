@@ -212,8 +212,8 @@ describe("UP-MIND-02: tap what Chat cites", () => {
     const t = await tasksRef!.createTask("Call the plumber");
     sendText("Complete call the plumber");
     await waitFor(() => expect(screen.getByText("Done: Call the plumber")).toBeInTheDocument());
-    const chip = await screen.findByRole("button", { name: "Call the plumber" });
-    fireEvent.click(chip);
+    // The door is the receipt's second act, beside its Undo; it was a grey chip under it that said the name again (27 December 2026).
+    fireEvent.click(await screen.findByRole("button", { name: "Open Task" }));
     // Detail B (Dave, 22 December 2026, all of his picks): it opens in the reading sheet over the conversation, and Edit goes on to it.
     fireEvent.click(await screen.findByText("Edit"));
     expect(opened).toEqual(["task:" + t]);
@@ -226,6 +226,7 @@ describe("UP-MIND-02: tap what Chat cites", () => {
     sendText("Complete call the plumber");
     await waitFor(() => expect(screen.getByText("Done: Call the plumber")).toBeInTheDocument());
     expect(screen.queryByRole("button", { name: "Call the plumber" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open Task" })).toBeNull();
   });
 });
 

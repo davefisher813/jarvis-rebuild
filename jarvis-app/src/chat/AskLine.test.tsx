@@ -60,7 +60,7 @@ describe("the one card open", () => {
   });
 
   it("a delete wears its own mark and colour, so it never reads as one more suggestion", () => {
-    const { container } = render(<AskCard name="Review" danger lines={["Delete this task?", "Old lineup"]} yes="Delete Task" onNo={() => {}} />);
+    const { container } = render(<AskCard name="Review" danger lines={["Delete This Task?", "Old lineup"]} yes="Delete Task" onNo={() => {}} />);
     expect(container.querySelector(".ask-card-title svg")).not.toBeNull();
     expect(screen.getByRole("button", { name: "Delete Task" }).className).toBe("btn btn-danger");
   });
@@ -153,16 +153,16 @@ describe("several jobs from one ask", () => {
     expect(group.textContent).toContain("2 of 3 Done"); expect(group.textContent).toContain("1 Not Done");
     // The finished ones stand as they are; only the one that failed is tried again.
     expect(names().filter((n) => n === "Try Again")).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Undo All 2" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo Both" })).toBeInTheDocument();
   });
   it("all of it done is one short line each, a tap opens the whole of one with its own Undo, and Undo All takes back every one", () => {
     const { on } = plan([job("a", "done", { undo: "{}" }), job("b", "done", { undo: "{}" })], ["Saved: Milk\nDue Fri", "Saved: Eggs"]);
-    expect(screen.getByRole("group", { name: "Plan" }).textContent).toContain("All 2 Done");
+    expect(screen.getByRole("group", { name: "Plan" }).textContent).toContain("Both Done");
     expect(screen.queryByTestId("line")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Saved: Milk/ }));
     fireEvent.click(within(screen.getByTestId("line")).getByRole("button", { name: "Undo" }));
     expect(on.undo).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "Undo All 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo Both" }));
     expect(on.undoAll.mock.calls).toEqual([[["a", "b"]]]);
   });
 });

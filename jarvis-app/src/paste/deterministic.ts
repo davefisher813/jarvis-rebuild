@@ -727,7 +727,8 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
     const rate = rule ? null : rateOf(t.slice(lower.indexOf(money.text) + money.text.length));
     return {
       kind: "task",
-      title: titleCase(stripDateWords(rate ? t.replace(rate.text, " ") : t, spans).replace(/\s+(?:is|are|was|were|costs?)$/i, "")),
+      // "Pay the electric bill $95 Friday" is his electric bill: what he is to do about it is not what it is called.
+      title: titleCase(stripDateWords(rate ? t.replace(rate.text, " ") : t, spans).replace(/\s+(?:is|are|was|were|costs?)$/i, "").replace(/^(?:pay(?:ing)?\s+(?:for\s+)?)?(?:(?:the|my|our|an?)\s+)?(?=[a-z])/i, "")),
       bill: { amount: money.amount },
       ...(date ? { date } : {}),
       ...(rule ? { recurrence: rule.recurrence, ...(rule.interval ? { interval: rule.interval } : {}) } : rate ? { recurrence: rate.recurrence!, ...(rate.interval ? { interval: rate.interval } : {}) } : {}),

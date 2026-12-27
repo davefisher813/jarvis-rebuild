@@ -104,8 +104,20 @@ export function handAfter(h: Hand, r: HandReply, who: string, at: number): Hand 
   return { ...rest, state: r.kind, who, at };
 }
 /** Is this message an answer to that job? Its own mark, or, soon after and with nobody else's name on it, one that opens the way they were told to. */
-export const repliesTo = (m: RoomMessage, room: { id: string; at: string }): boolean =>
-  m.from_kind === "agent" && m.to !== "agent" && (m.reply_to === room.id || (!m.reply_to && MARK.test(m.body.replace(/[’]/g, "'")) && Date.parse(m.at) > Date.parse(room.at) && Date.parse(m.at) - Date.parse(room.at) < 45 * 60_000));
+export const repliesTo = (m: RoomMessage, room: { id: string; at: string; also?: readonly string[] }): boolean =>
+  m.from_kind === "agent" && m.to !== "agent" && (m.reply_to === room.id || (!!m.reply_to && !!room.also?.includes(m.reply_to)) || (!m.reply_to && MARK.test(m.body.replace(/[’]/g, "'")) && Date.parse(m.at) > Date.parse(room.at) && Date.parse(m.at) - Date.parse(room.at) < 45 * 60_000));
+
+/** Everything they wrote back about that job, in order. They answer the newest thing he said about it as often as the first (his answer to a question of theirs is
+ *  a message of its own), and one of them going on from its own earlier word is still that job. Two of them talking to each other under it is not his answer. */
+export function repliesFor(room: readonly RoomMessage[], asked: { id: string; at: string; also?: readonly string[] }): RoomMessage[] {
+  const by = new Map<string, string | null>([asked.id, ...(asked.also ?? [])].map((id) => [id, null]));
+  return [...room].sort((a, b) => a.at.localeCompare(b.at)).filter((m) => {
+    const whose = m.reply_to ? by.get(m.reply_to) : undefined, goesOn = !!whose && whose === m.from_connection && m.from_kind === "agent" && m.to !== "agent";
+    if (!repliesTo(m, asked) && !goesOn) return false;
+    by.set(m.id, m.from_connection ?? "");
+    return true;
+  });
+}
 
 const ASKS = /^(?:(?:hey|ok(?:ay)?|so|please|and|also)[, ]+)*(?:can|could|would|will) you\b|^(?:(?:please|just|go|now)\s+)*(?:find|get|look|check|figure|make|write|draft|plan|compare|research|book|order|call|set|tell|show|give|explain|summari[sz]e|help|send|reply|pull|build|create|design|pick|choose|suggest|recommend|review|prepare|prep|print|sign|register|file|fill|cancel|change|move|update|fix|sort|organi[sz]e|track|watch|remind|log|add|start|stop|turn|read|translate|calculate|work out|do)\b|\b(?:i need (?:you|someone|help|to know)|i want (?:you|to know)|i'?d like you)\b/i;
 /** Is it something he wants done or told? Somebody has to answer that. News and small talk are not a job for anybody. */

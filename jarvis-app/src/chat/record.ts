@@ -9,6 +9,7 @@ import type { useTasks } from "../data/NotesProvider";
 import { hashPayload } from "../substrate/canonical";
 import type { Json } from "../substrate/contracts";
 import { actOf, askOf, canUndo, didThings } from "./ask";
+import { outcomeOf } from "./build";
 import { ownInbox } from "./tools/freedom";
 import { showToast } from "../shared/toast";
 
@@ -46,7 +47,7 @@ export function recordRows(history: readonly ChatMessage[], now = Date.now()): D
       return [{ m, text: draft ? "Prepared · " + (head ?? "").replace(/ · Not sent$/i, "") : head ?? "", rest: draft ? [] : rest, at: a.at, undo: canUndo(a, now), news: a.state === "done" && !!p!.free && (!a.own || gone(m, a.at)) }];
     }
     if (h && (h.state === "done" || h.state === "answered" || h.state === "cannot")) {
-      return [{ m, text: h.job, rest: [`${h.who ?? "Your Team"} ${h.state === "done" ? "Finished It" : h.state === "answered" ? "Answered" : "Couldn’t Do It"}`], at: h.at, undo: false, news: gone(m, h.at) }];
+      return [{ m, text: outcomeOf(h.job), rest: [`${h.who ?? "Your Team"} ${h.state === "done" ? "Finished It" : h.state === "answered" ? "Answered" : "Couldn’t Do It"}`], at: h.at, undo: false, news: gone(m, h.at) }];
     }
     const op = p?.operation;
     if (p?.kind !== "action" || !op || seen.has(op.id)) return [];
