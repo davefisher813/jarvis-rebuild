@@ -224,6 +224,9 @@ html[data-accents] .core-hero.role-yellow { --role: var(--cat-yellow); }
 .chat-quote-who { font-weight: var(--w-semi); }
 .chat-quote-words { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-row-found > .chat-bubble { outline: 2px solid var(--focus-ring, var(--tx-1)); outline-offset: 4px; border-radius: var(--r-inner); }
+/* The same mark on a line of Needs You, for the thing a tapped alert named (27 December 2026; chat/foundLine.ts). Drawn inside the line: a
+   line runs the width of the page, and a mark outside it would be cut at the page's edge. */
+.hg-line.chat-row-found { outline: 2px solid var(--focus-ring, var(--tx-1)); outline-offset: -2px; border-radius: var(--r-inner); }
 
 /* The one line he put above his own conversation: the message he pinned. Plain page colour, so nothing shows through it as he scrolls. */
 .chat-pinned { position: sticky; top: 0; z-index: 1; flex: none; display: flex; align-items: center; gap: var(--s-2); width: 100%; min-height: 48px; padding: 0 var(--screen-x); border: 0; border-bottom: 1px solid var(--divider); background: var(--bg); color: var(--tx-1); font: inherit; font-size: var(--t-sub); text-align: start; cursor: pointer; }

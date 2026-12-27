@@ -32,6 +32,9 @@ import { shortDate } from "../shared/dateFormat";
 import { titleCase } from "../shared/casing";
 import { SPENT, WHEN_IT_RUNS_OUT, allowanceSpent, readAllowance, refusedAsSpent } from "../ai/allowance";
 import { useSettingsDoors } from "../more/doors";
+import { oweThing, owedThing, takeThing, useOwedThing } from "../push/pingOwed";
+import { PING_WORDS } from "../push/pingTarget";
+import { lineBy, showFound } from "../chat/foundLine";
 
 export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[], today:string) {
   const due=mergedBills(ledger,tasks,today).filter(b=>{
@@ -254,9 +257,36 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   const handKey=handing ? [handing.about,handing.sign,handing.title,handing.why,handing.lane].join("|") : "";
   useEffect(()=>{ setHandover(handing); if(handing && !countOnly) handed(owner,handing,day); },[handKey,countOnly,owner,day]);
   useEffect(()=>()=>setHandover(null),[]);
+  // A TAPPED ALERT ABOUT TROUBLE OPENS THIS PAGE AT THAT LINE (27 December 2026, line 27 of his list; push/pingOwed.ts). The shell opened
+  // Needs You; the flag the alert named is taken by the copy of this list that is drawn, never the one counting behind the conversation.
+  // What needs a look is read once more first, because the page may be older than the alert. On the page, the line is gone to and
+  // marked like a found message; in the queue but past what this page draws, its own sheet opens. Cleared since, or not his to settle
+  // any more, is said in one line; a read that failed says so with Try Again. A tap settles nothing: Got It is still his own.
+  const tapped=useOwedThing(), trouble=!countOnly && tapped?.kind==="trouble" ? tapped : null;
+  const [found,setFound]=useState<string|null>(null);
+  useEffect(()=>{
+    if(!trouble || !supabase) return;
+    let live=true;
+    const missed=()=>{ takeThing(trouble); showToast({error:true,message:PING_WORDS.unread.trouble,actionLabel:PING_WORDS.again,onAction:()=>oweThing(trouble)}); };
+    void roomState(client).then(r=>{
+      if(!live || owedThing()!==trouble) return;
+      if(!r.ok) { missed(); return; }
+      takeThing(trouble);
+      setState(r.value);
+      if(needsHim(flagLines(r.value)).some(l=>l.id===trouble.id)) setFound(trouble.id); else showToast({message:PING_WORDS.gone.trouble});
+    },()=>{ if(live && owedThing()===trouble) missed(); });
+    return ()=>{live=false;};
+  },[trouble]);
+  useEffect(()=>{
+    const l=found ? looks.find(x=>x.id===found) : undefined;
+    if(!found || !l) return;
+    setFound(null);
+    const about="flag:"+found;
+    if(shown.some(n=>n.key===about)) showFound(lineBy("data-about",about)); else { fail(""); look(l); }
+  },[found,state]);
   if(countOnly) return null;
   return <>
-    {shown.map(n=>{ const l=byKey.get(n.key)!; return <button className="hg-line" key={n.key} {...(l.follow ? {"data-follow":l.follow} : {})} onClick={l.open}><KindGlyph kind={n.kind} /><span className="hg-line-words">{n.title}
+    {shown.map(n=>{ const l=byKey.get(n.key)!; return <button className="hg-line" key={n.key} {...(l.follow ? {"data-follow":l.follow} : {})} {...(l.list==="look" ? {"data-about":l.about} : {})} onClick={l.open}><KindGlyph kind={n.kind} /><span className="hg-line-words">{n.title}
       {n.why && <span className="detail">{n.tone ? <span className={"fact "+n.tone}>{n.why}</span> : n.why}</span>}</span></button>; })}
     {!!left.follow && <HomeDoor kind="mail" onClick={more} left={left.follow}>All You’re Waiting On</HomeDoor>}
     {!!left.look && <HomeDoor kind="assistant" onClick={hub} left={left.look}>{STATE_WORDS.all}</HomeDoor>}

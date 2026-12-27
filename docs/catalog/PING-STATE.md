@@ -105,8 +105,35 @@ Now, in the repo:
    "This Phone Is Not Getting Pings" with one tap to turn alerts on, when he has assistants connected and the installed app's alerts are off.
 7. **Send a Test Alert travels the true path** and answers with this phone's own receipt: "Arrived on This Phone in 1.2 Seconds", or
    "Sent · This Phone Has Not Confirmed It Yet", which stays up.
-8. **A tap lands somewhere**: the Room for a message, the Hub for the rest (`src/push/usePhonePings.ts`). On open, the phone checks it is
-   still registered under the key the server sends with today, with no dialog.
+8. **A tap opens the exact thing** (27 December 2026, line 27 of his list; it was "a tap lands somewhere": the Room for a message, the
+   Hub for the rest). The alert's address now names what it is about, by kind and id and never by a word:
+   `/?open=room&what=message&id=...`, `/?open=hub&what=question|request|trouble&id=...` (`src/push/pingTarget.ts`). `open` is still the
+   place, so a phone on an older build lands on the place as before.
+   - **Where the id comes from, and no migration.** The ledger row already holds `kind` and `source_id`; the take does not hand them over.
+     The worker reads `id, source_id` for the pings it was just handed, with its own key (`api/_pingWorker.ts` `ledgerSources`, one read
+     a pass, 2.5 seconds at most). A read that fails or is slow sends the alert with the place alone: it never holds or fails a ping.
+   - **What a tap does.** A message: the Room, gone to that message and marked with the conversation's own search mark
+     (`chat/foundLine.ts`, `chat-row-found`, 1.8 seconds). A question or a request: its own sheet on the Hub. Trouble: Needs You, at
+     that line, marked the same way; a flag past what the page draws opens its own sheet. Nothing is answered, approved or cleared by
+     the tap. A page already open may be older than the alert, so a thing not on the screen is read for once before anything is said.
+   - **Gone, or it cannot be read.** The place is open and one line says so: "That Message Is No Longer in the Room", "That Question Is
+     No Longer Waiting", "That Request Is No Longer Waiting", "That Is No Longer Waiting on You". A read that failed says
+     "Couldn’t Open That Message" (and so on) with Try Again, which reads it again and goes there.
+   - **Three states, one tap acted on once** (`src/push/usePhonePings.ts`). Closed: the address carries the place and the id through
+     the boot, waits only for the sign-in the phone holds, never for the server, and is then cleaned so a reload does not jump again.
+     Open, in front or behind: the service worker says which alert was tapped. And either way the worker leaves a note of the tap
+     (`public/sw.js` `keepTap`: the address and the time, in the phone's cache, read once and deleted, good for 60 seconds), read when
+     the app starts and each time it comes back to the front: that is for an installed iPhone app opened at its start page, or a
+     window that was asleep and heard nothing. The message and the note carry the same stamp, so the same tap is not acted on twice.
+     The shell opens the place and leaves the thing owed for two minutes (`push/pingOwed.ts`); the page that can show it takes it.
+   - **Proof, and what it is not.** `src/push/pingTarget.test.ts`, `src/push/usePhonePings.test.tsx`, `src/shared/swPush.test.ts`,
+     `api/_pingWorker.test.ts`, `src/hub/pingExact.test.tsx`, `src/today/NeedsPing.test.tsx`; three checks in `ownerping.sh` (the worker
+     reads which thing a ping is about by the id the take handed it; he cannot). Walk: `tools/speech/pingExact.mjs`, the real app at
+     430, light and dark, about 25 seconds: closed, closed and gone, open in front, behind, and a tap played inside the app's own
+     service worker. Chromium with a stand-in database. NOT his iPhone, no real push was sent, and the worker's read was never run
+     against the live database. Whether iOS opens the installed app at the alert's address or at its start page was not seen: both
+     are built for, neither is proven on a phone.
+   On open, the phone checks it is still registered under the key the server sends with today, with no dialog.
 
 DONE by Alfred on 24 December 2026 (0092, the clock, the key pair, the redeploy). What it needed: apply 0092; run `ops/owner_ping_cron.sql`; set `WEB_PUSH_PUBLIC_KEY` and `WEB_PUSH_PRIVATE_KEY`
 in Vercel (one P-256 pair, made by him, never in a chat or a file). Then on Dave's phone: Needs You shows the line, one tap, Allow.
@@ -120,7 +147,7 @@ in Vercel (one P-256 pair, made by him, never in a chat or a file). Then on Dave
 - A device's address is whatever a signed-in browser handed over, and the server posts to it. It is posted to only when it is a real push
   service (Apple, Google, Mozilla, Windows); anything else retires the device and no request is made (`isPushService`).
 - The same address under another account is retired when a new account registers it, so a shared phone stops showing the last person's words.
-- Proof: `jarvis-core/supabase/tests/ownerping.sh` (159 checks, local Postgres), `src/push/*.test.ts`, `api/_pingWorker.test.ts`,
+- Proof: `jarvis-core/supabase/tests/ownerping.sh` (162 checks, local Postgres), `src/push/*.test.ts`, `api/_pingWorker.test.ts`,
   `src/shared/swPush.test.ts`, `src/today/NeedsPhone.test.tsx`. None of it is a phone.
 
 ## What cannot be promised, said plainly
