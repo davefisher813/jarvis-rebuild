@@ -58,13 +58,17 @@ function splitTo(rest: string): { query: string; when: string } | null {
   return !pure && !/\bto\s*$/i.test((cuts.find((m) => /\bto\s*$/i.test(m[0])) ?? cuts[0]!)[0]) ? null : first;
 }
 
+const CALLED_OFF = /^(?:it|that|this)(?:['\u2019]s|\s+(?:is|was|got|has been))\s+(?:now\s+|just\s+|officially\s+|been\s+)?(?:cancell?ed|called off|rained out)[.!]*$/i;
 /** What the line changes on his calendar, or null. The day and the time are read later, against the event it names. */
 export function readEventChange(raw: string): EventChange | null {
   if (raw.length > 240 || /\n/.test(raw.trim())) return null;
   let t = tidyAsk(raw);
   const scope = EVERY.test(t) || new RegExp(`^(?:${MOVES}|cancel)\\s+(?:all|every)\\b`, "i").test(t) ? "all" as const : JUST.test(t) ? "one" as const : undefined;
   t = t.replace(EVERY, " ").replace(JUST, " ").replace(new RegExp(`^(${MOVES}|cancel)\\s+(?:all(?:\\s+of)?(?:\\s+(?:my|the))?|every)\\s+`, "i"), "$1 ").replace(/\s{2,}/g, " ").trim();
-  const out = <T extends EventChange>(c: T, stated = false): EventChange | null => (c.query && !/^(?:it|that|this|them)$/i.test(c.query) ? { ...c, ...(stated ? { stated: true as const } : {}), ...(scope ? { scope } : {}) } : null);
+  // "Move it to Friday", "cancel that": the thing is the one just shown, and what it is moved to has to be a day or a clock ("change it to oat milk" is
+  // its name). "Skip it", "drop it" and "scratch that" are never mind.
+  const points = (c: EventChange) => !/^(?:it|that|this|them|those|these)$/i.test(c.query) || (c.kind === "move" ? /^\d+ (?:minutes|days) (?:later|earlier)$/.test(c.when) || isWhen(c.when) : /^(?:cancel|call off|take)\b/i.test(t) || CALLED_OFF.test(t));
+  const out = <T extends EventChange>(c: T, stated = false): EventChange | null => (c.query && points(c) ? { ...c, ...(stated ? { stated: true as const } : {}), ...(scope ? { scope } : {}) } : null);
 
   // "Push practice back an hour", "start practice 30 minutes earlier", "practice is an hour later tomorrow".
   const by = new RegExp(`^(${MOVES}|start|make)\\s+(.+?)\\s+(?:(${LATER}|${SOONER})\\s+)?(?:by\\s+)?(${LENGTH})(?:\\s+(${LATER}|${SOONER}))?$`, "i").exec(t)
@@ -88,7 +92,8 @@ export function readEventChange(raw: string): EventChange | null {
   const ask = new RegExp(`^(?:${MOVES})\\s+(?:(?:up|back|out)\\s+)?(?:the\\s+(?:time|date|day)\\s+(?:of|for)\\s+)?(.+)$`, "i").exec(t);
   if (ask) { const s = splitTo(ask[1]!); return s ? out({ kind: "move", ...s }) : null; }
   const make = /^make\s+(.+?)\s+(?:at\s+|on\s+|start at\s+|be at\s+)?((?:\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.?|p\.m\.?)?|noon|midnight)(?:\s+.*)?)$/i.exec(t);
-  if (make && !/^(?:it|that|this|a|an|sure|time|\d)\b/i.test(make[1]!) && onlyWhen(normalizeSpoken(make[2]!).toLowerCase(), "2026-01-05")) return out({ kind: "move", query: naming(make[1]!), when: make[2]!.trim() });
+  // "Make the camp project due March 1" ends on a date, and its 1 is no hour.
+  if (make && !/^(?:it|that|this|a|an|sure|time|\d)\b|\b(?:due|jan\w*|feb\w*|mar(?:ch)?|apr\w*|may|june?|july?|aug\w*|sep\w*|oct\w*|nov\w*|dec\w*)$/i.test(make[1]!) && onlyWhen(normalizeSpoken(make[2]!).toLowerCase(), "2026-01-05")) return out({ kind: "move", query: naming(make[1]!), when: make[2]!.trim() });
 
   // Told as news.
   const told = new RegExp(`^(.+?)(?:\\s+(?:has been|have been|had been|was|were|is|are|got|gets|is being|is getting)|['\\u2019]s(?:\\s+been)?)\\s+(?:just\\s+|now\\s+|been\\s+)?(?:${MOVED})\\s+(.+)$`, "i").exec(t);
@@ -101,14 +106,18 @@ export function readEventChange(raw: string): EventChange | null {
   const cancel = /^(?:cancel|call off|scratch|scrap|nix|skip|drop(?!\s+off\b)|kill|axe)\s+(.+)$/i.exec(t) ?? /^take\s+(.+?)\s+off\s+(?:of\s+)?(?:my\s+|the\s+)?(?:calendar|schedule)$/i.exec(t);
   if (cancel) return out({ kind: "cancel", query: naming(cancel[1]!.replace(/\s+(?:from|on|off)\s+(?:my\s+|the\s+)?(?:calendar|schedule)$/i, "")) }, /^(?:skip|drop|kill|axe)/i.test(t));
   const off = /^(.+?)(?:\s+(?:is|was|are|were|has been|have been|got|gets)|['\u2019]s(?:\s+been)?)\s+(?:now\s+|officially\s+|been\s+)?(?:cancell?ed|called off|scrapped|rained out|off)(?:\s+(.+))?$/i.exec(t);
-  if (off && !/^(?:i|we|he|she|they|it|that|this|who|what|when|if)\b/i.test(off[1]!)) return out({ kind: "cancel", query: naming(off[1]! + (off[2] ? " " + off[2] : "")) }, true);
+  if (off && (CALLED_OFF.test(t) || !/^(?:i|we|he|she|they|it|that|this|who|what|when|if)\b/i.test(off[1]!))) return out({ kind: "cancel", query: naming(off[1]! + (off[2] ? " " + off[2] : "")) }, true);
   const none = /^(?:there(?:['\u2019]s|\s+is|\s+isn['\u2019]?t)\s+|(?:i|we)\s+(?:have|don['\u2019]?t\s+have|no longer have)\s+)?(?:no\s+(?:more\s+)?|any\s+|a\s+)?(.+)$/i.exec(t);
   if (none && /^(?:no\s+(?!,)|there(?:['\u2019]s|\s+is)\s+no\s|there\s+isn|(?:i|we)\s+(?:have\s+no\s|don['\u2019]?t\s+have\s|no longer have\s))/i.test(t)) return out({ kind: "cancel", query: naming(none[1]!) }, true);
   return null;
 }
 
-/** "Actually 5:30", "no, make it Thursday": said right after a move, the same event again. The day or time, or null. */
+/** "Actually 5:30", "no, make it Thursday", "not 5, 6", "I said 6": said right after a move, the same event again. The day or time, or null. */
 export function readMoveAgain(raw: string): string | null {
+  const said = raw.trim().replace(/[.!?]+$/, ""), not = /^(?:(?:no|actually|sorry|wait|oh)\b[,.]?\s*)*not\s+(?:at\s+|on\s+)?(.+?)\s*[,.;]\s*(?:it['\u2019]?s\s+|i (?:said|meant)\s+)?(?:at\s+|on\s+)?(.+)$/i.exec(said) ?? /^(?:(?:no|actually|sorry|wait|oh)\b[,.]?\s*)*(?:i (?:said|meant)\s+)?(?:at\s+|on\s+)?()(.+?)\s*,?\s+not\s+(?:at\s+|on\s+)?(.+)$/i.exec(said);
+  if (not) { const [right, wrong] = not[3] === undefined ? [not[2]!, not[1]!] : [not[2]!, not[3]!]; return isWhen(right) && isWhen(wrong) ? right.trim() : null; }
+  const meant = /^i said\s+(?:to\s+|at\s+|for\s+|on\s+)?(.+)$/i.exec(said);
+  if (meant) return isWhen(meant[1]!) ? meant[1]!.trim() : null;
   const m = /^(?:(?:actually|no|wait|sorry|oh)\b,?\s*)+(?:make (?:it|that)\s+|move it\s+|i meant\s+)?(?:to\s+|at\s+|for\s+)?(.+)$|^(?:make (?:it|that)|i meant)\s+(?:to\s+|at\s+|for\s+)?(.+)$/i.exec(raw.trim().replace(/[.!?]+$/, ""));
   const when = (m?.[1] ?? m?.[2])?.trim();
   if (!when || when.split(/\s+/).length > 5) return null;
@@ -161,8 +170,10 @@ export function readMoveDay(raw: string, today: string): MoveDay | null {
 
 /** One of his events, on the day his words mean. `named`: he said that day, so which one of a repeat is known. */
 export interface NamedEvent { ev: EventItem; on: string; named: boolean }
-const FILLER = new Set(["my", "the", "that", "this", "our", "a", "an", "thing", "event", "appointment", "appt", "one", "with", "w", "for", "at", "on", "of", "from", "about", "to", "in", "and", "next", "time", "clock", "o'clock", "up", "his", "her", "their"]);
+const FILLER = new Set(["it", "them", "those", "these", "is", "be", "my", "the", "that", "this", "our", "a", "an", "thing", "event", "appointment", "appt", "one", "with", "w", "for", "at", "on", "of", "from", "about", "to", "in", "and", "next", "time", "clock", "o'clock", "up", "his", "her", "their"]);
 const repeats = (e: EventData) => !!e.recurrence && e.recurrence !== "none";
+/** A word of his is in the name when a word there is it or opens with it. "It" is not in "with", and "ball" is in "Baseball". */
+const inName = (title: string, x: string) => title.split(/[^a-z0-9']+/).some((w) => w === x || (x.length > 2 && w.startsWith(x))) || (x.length > 3 && (title.includes(x) || title.includes(x.replace(/s$/, ""))));
 /** The events ahead that his words name, the soonest first. A day or a clock in the words is which one, not part of its name. */
 export function eventsNamed(query: string, events: readonly EventItem[], today: string): NamedEvent[] {
   const lower = normalizeSpoken(query).toLowerCase().replace(/['\u2019]s\b/g, "");
@@ -175,7 +186,7 @@ export function eventsNamed(query: string, events: readonly EventItem[], today: 
       const on = day ? (occursOn(ev.data, day) ? day : null) : repeats(ev.data) ? nextOccurrence(ev.data, today) : ev.data.date >= today ? ev.data.date : null;
       if (!on || (w.time && ev.data.start !== w.time.hhmm && ev.data.start !== w.time.other?.hhmm)) return [];
       const title = ev.data.title.toLowerCase().replace(/['\u2019]s\b/g, "");
-      return words.every((x) => title.includes(x) || (x.length > 3 && title.includes(x.replace(/s$/, "")))) ? [{ ev, on, named: !!day }] : [];
+      return words.every((x) => inName(title, x)) ? [{ ev, on, named: !!day }] : [];
     }).sort((a, b) => (a.on + a.ev.data.start).localeCompare(b.on + b.ev.data.start));
   };
   const hits = find(day, strip(false));
@@ -204,8 +215,8 @@ export function landing(e: Pick<EventData, "date" | "start" | "end">, when: stri
   const day = w.day && !w.day.past ? w.day.iso : null;
   if (!day && !w.time) return null;
   const from = Number(e.start.slice(0, 2)) * 60 + Number(e.start.slice(3)), mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
-  // Near where it was, and not in the middle of the night unless that is where it was.
-  const cost = (t: string) => Math.abs(mins(t) - from) + ((mins(t) < 360 || mins(t) >= 1290) && from >= 420 ? 600 : 0);
+  // Near where it was, and not in the middle of the night unless that is where it was. Six is the evening for what is well into the morning.
+  const cost = (t: string) => Math.abs(mins(t) - from) + ((mins(t) < 360 || mins(t) >= 1290) && from >= 420 ? 600 : mins(t) < 420 && from >= 480 ? 250 : 0);
   const t = !w.time ? null : w.time.other && cost(w.time.other.hhmm) < cost(w.time.hhmm) ? w.time.other : w.time;
   // "Tomorrow morning" for something in the evening is a new time he has not said yet.
   const part = /\b(morning|afternoon|evening|night)\b/.exec(lower)?.[1];

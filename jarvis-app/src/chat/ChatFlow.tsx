@@ -931,7 +931,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (/^[\s?!.]+$/.test(text)) { await records("What do you want to ask?"); return true; }
     // The last thing said here is the receipt of something just done, and he takes it straight back.
     const under = askOf([...history].reverse().find((m) => m.data.role === "jarvis")), justDone = !!under && Date.now() - under.at < JUST_NOW_MS && canUndo(under, Date.now());
-    if (!readUndo(text) && !(justDone && (readTakeBack(text) || readNeverMind(text)))) return false;
+    // Under a change, "delete it" is about the thing and not the change, and so is "cancel it" of an event: both are asked about on a card.
+    const did = under ? actOf(under.act) : null, changed = did?.kind === "move_event" || did?.kind === "edit" ? (did.kind === "move_event" || did.of === "event" ? /^\W*(?:\w+,?\s+)?(?:cancel|delete|remove|erase)\s+(?:it|that)\b/i : /^\W*(?:\w+,?\s+)?(?:delete|remove|erase)\s+(?:it|that)\b/i).test(text) : false;
+    if (!readUndo(text) && !(justDone && !changed && (readTakeBack(text) || readNeverMind(text)))) return false;
     // The newest thing done, here or on another page. One from hours ago is not undone on three words.
     const line = [...history].reverse().find((m) => canUndo(askOf(m), Date.now()) && Date.now() - askOf(m)!.at < UNDO_WORDS_MS), took = takeLastUndo(line ? askOf(line)!.at : 0);
     if (took) { await records(`Undoing: ${took}`); return true; }

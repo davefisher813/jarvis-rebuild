@@ -14,7 +14,7 @@ import { aboutDays } from "./records/days";
 import { aboutMail } from "./records/mail";
 import { aboutMoney } from "./records/money";
 import { aboutPeople, notTold } from "./records/people";
-import { aboutWork, toDoTo } from "./records/work";
+import { aboutWork, toDoTo, whenItIs } from "./records/work";
 import { known } from "./records/known";
 import { aboutRest, aboutTheLast, closest, lookedUp, outside, searched } from "./records/found";
 import { clocks } from "./records/clocks";
@@ -61,6 +61,6 @@ export async function fromRecords(asked: string, desk: Desk, elsewhere: Elsewher
   const todo = await toDoTo(w); if (todo) return todo;
   // His next thing is asked in so few words that a list or a person's name could claim it.
   if (readNextAsk(asked)) { const d = await aboutDays(w); if (d) return d; }
-  for (const topic of [searched, known, aboutMail, aboutWork, aboutPeople, aboutMoney, aboutRest, aboutDays, notTold, lookedUp]) { const r = await topic(w); if (r) return r; }
+  for (const topic of [searched, known, aboutMail, aboutWork, aboutPeople, aboutMoney, aboutRest, aboutDays, whenItIs, notTold, lookedUp]) { const r = await topic(w); if (r) return r; }
   return null;
 }

@@ -4,7 +4,7 @@
 import type { Read, Refs } from "../oneThing";
 import type { TaskItem } from "../../tasks/TasksService";
 import { addDays, daysBetween, isAllDay } from "../../schedule/calendar";
-import { describeRepeat, missedReminders, nextOccurrence, repeatRuleOf, scheduleKindOf, todaysReminders } from "../../tasks/reminders";
+import { describeRepeat, effectiveTime, missedReminders, nextOccurrence, repeatRuleOf, scheduleKindOf, todaysReminders } from "../../tasks/reminders";
 import { pickNext, rankOpen, reasonFor } from "../../upnext/upnext";
 import { mergedBills, billAmount } from "../../money/billView";
 import { billStatus } from "../../money/ledger/status";
@@ -14,7 +14,7 @@ import { lineCase } from "../../shared/casing";
 import { againWords, type Again } from "../../shared/rhythm";
 import { shortDate, weekdayShortDate } from "../../shared/dateFormat";
 import { doneToday } from "../../today/stackLife";
-import { readSpan, type AskSpan } from "../askSpan";
+import { dayLabel, readSpan, type AskSpan } from "../askSpan";
 import { whichNamed } from "../matching";
 import { taskListAnswer, whatNowAnswer } from "../oneDoor";
 import { answered, several, subjectOf } from "./question";
@@ -25,6 +25,20 @@ import type { World } from "./world";
 export const taskRef = (t: TaskItem) => ({ kind: "task", id: t.id, label: t.data.text });
 const down = (w: World) => (w.desk.missed.has("tasks") ? answered(["Couldn’t read your tasks · Nothing is worked out from them"]) : null);
 const dueWord = (due: string | null | undefined, today: string) => (!due ? "No Date" : due === today ? "Due Today" : due < today ? `Late Since ${shortDate(due)}` : due === addDays(today, 1) ? "Due Tomorrow" : `Due ${weekdayShortDate(due)}`);
+/** "Every Tuesday", said in an answer; a row of his list says "Tue". */
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const howIt = (rule: ReturnType<typeof repeatRuleOf>) => (rule.kind === "weekdays" && rule.days.length === 1 ? `Every ${DAYS[rule.days[0]!]}` : describeRepeat(rule));
+/** When one of his comes up: the day and the hour it rings, how often it comes back and what is next, or the day it is due. */
+function comesUp(t: TaskItem, desk: { today: string; now: string }): string {
+  const r = t.data.reminder, today = desk.today;
+  if (!r) return t.data.recurrence ? `${t.data.recurrence === "weekdays" ? "Every Weekday" : againWords({ recurrence: t.data.recurrence }, t.data.due ?? today)} · ${dueWord(t.data.due, today)}` : dueWord(t.data.due, today);
+  if (r.paused) return "Off for Now";
+  if (scheduleKindOf(r) === "unscheduled" || !r.time) return t.data.due ? dueWord(t.data.due, today) : "No Time";
+  const next = nextOccurrence(r, today, desk.now), rule = repeatRuleOf(r);
+  if (rule.kind !== "once") return [`${howIt(rule)}, ${clock(r.time)}`, next ? `Next ${weekdayShortDate(next.date)}${next.time === r.time ? "" : `, ${clock(next.time)}`}` : ""].filter(Boolean).join(" · ");
+  const on = next?.date ?? r.startDate ?? today;
+  return `${dayLabel(on, today)}, ${clock(next?.time ?? effectiveTime(r, on))}`;
+}
 
 // ---- WHAT COMES FIRST ----
 
@@ -178,9 +192,9 @@ async function standing(w: World): Promise<Read | null> {
   const hits = whichNamed(base, tasks, (t) => t.data.text).map((h) => h.row), t = hits.find((x) => !x.data.done) ?? hits[0];
   if (!t) return null;
   const when = t.data.done ? [...(w.ticked?.() ?? [])].filter((x) => x.id === t.id).sort((a, b) => b.t - a.t)[0]?.t : undefined, day = when ? shortDate(localDay(when)) : t.data.lastDone ? shortDate(t.data.lastDone) : null;
-  if (/^when\b/.test(q) || /\bdue\b/.test(q)) return answered([`${t.data.text} · ${t.data.done ? (day ? `Done ${day}` : "Done") : dueWord(t.data.due, today)}`], hits.slice(0, 3).map(taskRef));
+  if (/^when\b/.test(q) || /\bdue\b/.test(q)) return answered([`${t.data.text} · ${t.data.done ? (day ? `Done ${day}` : "Done") : comesUp(t, desk)}`], hits.slice(0, 3).map(taskRef));
   const same = hits.filter((x) => x.id !== t.id).slice(0, 2);
-  return answered([`${t.data.done ? "Yes" : "Not Yet"} · ${t.data.text} Is ${t.data.done ? (day ? `Done, ${day}` : "Done") : `Still Open, ${dueWord(t.data.due, today)}`}`, ...same.map((x) => `${x.data.text} · ${x.data.done ? "Done" : dueWord(x.data.due, today)}`)], [t, ...same].map(taskRef));
+  return answered([`${t.data.done ? "Yes" : "Not Yet"} · ${t.data.text} Is ${t.data.done ? (day ? `Done, ${day}` : "Done") : `Still Open, ${comesUp(t, desk)}`}`, ...same.map((x) => `${x.data.text} · ${x.data.done ? "Done" : comesUp(x, desk)}`)], [t, ...same].map(taskRef));
 }
 export const localDay = (ms: number): string => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
@@ -195,8 +209,19 @@ async function comesBack(w: World): Promise<Read | null> {
   const how = (t: TaskItem) => (t.data.recurrence === "weekdays" ? "Every Weekday" : againWords({ recurrence: t.data.recurrence as Again["recurrence"] }, t.data.due ?? desk.today));
   return answered(rows.map((t) => {
     const r = t.data.reminder, next = r ? nextOccurrence(r, desk.today, desk.now)?.date : t.data.due;
-    return [t.data.text, `${r ? describeRepeat(repeatRuleOf(r)) : how(t)}${r?.time ? `, ${clock(r.time)}` : ""}`, r?.paused ? "Off for Now" : next ? `Next ${weekdayShortDate(next)}` : ""].filter(Boolean).join(" · ");
+    return [t.data.text, `${r ? howIt(repeatRuleOf(r)) : how(t)}${r?.time ? `, ${clock(r.time)}` : ""}`, r?.paused ? "Off for Now" : next ? `Next ${weekdayShortDate(next)}` : ""].filter(Boolean).join(" · ");
   }), rows.map((t) => ({ kind: "task", id: t.id, label: t.data.text })));
+}
+
+/** "When is the trash", "what time are my vitamins", "when do I have to call mom": one of his, when nothing on his calendar goes by that name. */
+const WHENS = /^(?:when|what time|what day|which day)(?:'?s| is| are| am i| do (?:i|we)| does| will i| will)\b(?!.*\b(?:last|did)\b)/;
+export async function whenItIs(w: World): Promise<Read | null> {
+  const { q } = w.ask, { desk } = w;
+  if (!WHENS.test(q) || NOT_TASKS.test(q)) return null;
+  const words = subjectOf(q, /\b(?:time|days?|date|reminders?|tasks?|supposed|gotta|need|needs|have|has|next|due|goes?|off|ring|rings|remind|reminded|going)\b/);
+  if (!words.length) return null;
+  const rows = whichNamed(words.join(" "), (await desk.tasks()).filter((t) => !t.data.done), (t) => t.data.text), best = rows.some((r) => r.exact) ? rows.filter((r) => r.exact) : rows, hits = best.map((h) => h.row).slice(0, 3);
+  return hits.length ? answered(hits.map((t) => `${t.data.text} · ${comesUp(t, desk)}`), hits.map(taskRef)) : null;
 }
 
 export async function aboutWork(w: World): Promise<Read | null> {

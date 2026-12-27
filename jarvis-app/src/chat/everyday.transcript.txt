@@ -985,6 +985,319 @@
 > make it repeat
   “How Often? Take Vitamins Nothing Changed Yet Every Day Every Week Every Month Something Else Not Now”
 
+*> remind me to take out the trash every Tuesday at 7pm
+  + task Take Out the Trash
+  “Saved: Take Out the Trash 7:00 PM Tue Done Undo Take Out the Trash”
+> move the trash reminder to Wednesday
+  ~ task Take Out the Trash
+  “Take Out the Trash · Reminds You Wed, Dec 30, 7:00 PM Done Undo Take Out the Trash”
+> when is the trash
+  “Take Out the Trash · Every Tuesday, 7:00 PM · Next Wed, Dec 30 Take Out the TrashOpen Task”
+
+*> remind me to take vitamins every day at 8am
+  + task Take Vitamins
+  “Saved: Take Vitamins 8:00 AM Every Day Done Undo Take Vitamins”
+> move vitamins to 10 tomorrow
+  ~ task Take Vitamins
+  “Take Vitamins · Reminds You Sun, Dec 27, 10:00 AM Done Undo Take Vitamins”
+> what time are my vitamins
+  “Take Vitamins · Every Day, 8:00 AM · Next Sun, Dec 27, 10:00 AM Take VitaminsOpen Task”
+
+> remind me to stretch every day at 9pm
+  + task Stretch
+  “Saved: Stretch 9:00 PM Every Day Done Undo Stretch”
+> move the stretch reminder to tomorrow
+  ~ task Stretch
+  “Stretch · Reminds You Sun, Dec 27, 9:00 PM Done Undo Stretch”
+
+> remind me to water the plants every Monday at 9am
+  + task Water the Plants
+  “Saved: Water the Plants 9:00 AM Mon Done Undo Water the Plants”
+> snooze the plants until Wednesday
+  ~ task Water the Plants
+  “Water the Plants · Reminds You Wed, Dec 30, 9:00 AM Done Undo Water the Plants”
+
+> remind me to take vitamins every day at 8
+  + task Take Vitamins
+  “Saved: Take Vitamins 8:00 AM Every Day Done Undo Make It 8:00 PM Take Vitamins”
+> pm
+  ~ task Take Vitamins
+  “Take Vitamins · Reminds You at 8:00 PM Done Undo Take Vitamins”
+
+> remind me to take vitamins every day at 8am
+  + task Take Vitamins
+  “Saved: Take Vitamins 8:00 AM Every Day Done Undo Take Vitamins”
+> move vitamins to 10
+  ~ task Take Vitamins
+  “Take Vitamins · Reminds You at 10:00 AM Done Undo Take Vitamins”
+> undo
+  ~ task Take Vitamins
+
+> remind me to take vitamins every day at 8am
+  + task Take Vitamins
+  “Saved: Take Vitamins 8:00 AM Every Day Done Undo Take Vitamins”
+> move vitamins to 7:30 on Friday
+  ~ task Take Vitamins
+  “Take Vitamins · Reminds You Fri, Jan 1, 7:30 AM Done Undo Take Vitamins”
+
+*> remind me to call mom tomorrow at 5pm
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 5:00 PM Just Once Done Undo Call Mom”
+> move that to 6
+  ~ task Call Mom
+  “Call Mom · Reminds You Sun, Dec 27, 6:00 PM Done Undo Call Mom”
+> move it to Friday
+  ~ task Call Mom
+  “Call Mom · Reminds You Fri, Jan 1, 6:00 PM Done Undo Call Mom”
+
+> remind me to call mom tomorrow at 5pm
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 5:00 PM Just Once Done Undo Call Mom”
+> snooze the mom call until Tuesday
+  ~ task Call Mom
+  “Call Mom · Reminds You Tue, Dec 29, 5:00 PM Done Undo Call Mom”
+
+> remind me to call mom tomorrow at 5pm
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 5:00 PM Just Once Done Undo Call Mom”
+> what should I name my boat
+  “Holding this · It goes through by itself when the AI is on Try Now”
+> move it to Friday
+  ~ task Call Mom
+  “Call Mom · Reminds You Fri, Jan 1, 5:00 PM Done Undo Call Mom”
+
+> add buy milk
+  “Buy Milk Is on Your List Already · No Date Buy milkOpen Task”
+> what should I name my boat
+  “Holding this · It goes through by itself when the AI is on Try Now”
+> move it to Friday
+  ~ task Buy milk
+  “Moved to Fri, Jan 1: Buy milk Done Undo Buy milk”
+
+> dinner with Sam tomorrow at 7
+  + event Dinner with Sam
+  “Saved: Dinner with Sam Sun, Dec 27, 7:00 PM Overlaps Dinner with Marco at 7:00 PM Done Undo Dinner with Sam”
+> what should I name my boat
+  “Holding this · It goes through by itself when the AI is on Try Now”
+> move it to Friday
+  ~ event Dinner with Sam
+  “Moved Dinner with Sam, Now Fri, Jan 1, 7:00 PM Was Sun, Dec 27, 7:00 PM Done Undo Dinner with Sam”
+
+> remind me to call mom tomorrow at 5pm
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 5:00 PM Just Once Done Undo Call Mom”
+> push that back an hour
+  ~ task Call Mom
+  “Call Mom · Reminds You Sun, Dec 27, 6:00 PM Done Undo Call Mom”
+
+> remind me to call mom tomorrow at 5pm
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 5:00 PM Just Once Done Undo Call Mom”
+> change that to 6:30
+  ~ task Call Mom
+  “Call Mom · Reminds You Sun, Dec 27, 6:30 PM Done Undo Call Mom”
+
+> remind me to call mom tomorrow at 5pm
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 5:00 PM Just Once Done Undo Call Mom”
+> make that 6
+  ~ task Call Mom
+  “Call Mom · Reminds You Sun, Dec 27, 6:00 PM Done Undo Call Mom”
+
+> remind me to call mom tomorrow at 5pm
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 5:00 PM Just Once Done Undo Call Mom”
+> actually Friday
+  ~ task Call Mom
+  “Call Mom · Reminds You Fri, Jan 1, 5:00 PM Done Undo Call Mom”
+
+> remind me to call mom tomorrow at 5pm
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 5:00 PM Just Once Done Undo Call Mom”
+> not 5, 6
+  ~ task Call Mom
+  “Call Mom · Reminds You Sun, Dec 27, 6:00 PM Done Undo Call Mom”
+
+> remind me to call mom tomorrow at 5pm
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 5:00 PM Just Once Done Undo Call Mom”
+> I said 6
+  ~ task Call Mom
+  “Call Mom · Reminds You Sun, Dec 27, 6:00 PM Done Undo Call Mom”
+
+> remind me to call mom tomorrow at 5pm
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 5:00 PM Just Once Done Undo Call Mom”
+> 6 not 5
+  ~ task Call Mom
+  “Call Mom · Reminds You Sun, Dec 27, 6:00 PM Done Undo Call Mom”
+
+*> dinner with Sam tomorrow at 7
+  + event Dinner with Sam
+  “Saved: Dinner with Sam Sun, Dec 27, 7:00 PM Overlaps Dinner with Marco at 7:00 PM Done Undo Dinner with Sam”
+> move it to 8
+  ~ event Dinner with Sam
+  “Moved Dinner with Sam, Now Sun, Dec 27, 8:00 PM Was Sun, Dec 27, 7:00 PM Done Undo Dinner with Sam”
+> move it to Friday
+  ~ event Dinner with Sam
+  “Moved Dinner with Sam, Now Fri, Jan 1, 8:00 PM Was Sun, Dec 27, 8:00 PM Done Undo Dinner with Sam”
+> cancel it
+  “Cancel Dinner with Sam? Fri, Jan 1, 8:00 PM Approve Not Now”
+
+> when is team practice
+  “Team Practice · Monday, Dec 28, 5:00 PM · In 2 Days Team PracticeOpen Event”
+> move it to 6
+  ~ event Team Practice
+  “Moved Team Practice, Now Mon, Dec 28, 6:00 PM Was Mon, Dec 28, 5:00 PM Done Undo Team Practice”
+
+> when is team practice
+  “Team Practice · Monday, Dec 28, 5:00 PM · In 2 Days Team PracticeOpen Event”
+> it got moved to Thursday
+  ~ event Team Practice
+  “Moved Team Practice, Now Thu, Dec 31, 5:00 PM Was Mon, Dec 28, 5:00 PM Done Undo Team Practice”
+
+> I need milk and eggs
+  + task Get Milk and Eggs
+  “Saved: Get Milk and Eggs Done Undo Get Milk and Eggs”
+> move them to Friday
+  ~ task Get Milk and Eggs
+  “Moved to Fri, Jan 1: Get Milk and Eggs Done Undo Get Milk and Eggs”
+
+*> new goal: save 3000 for Hawaii
+  + goal Save 3000 for Hawaii
+  “New Goal: Save 3000 for Hawaii $3,000 Done Undo Save 3000 for Hawaii”
+> move it to March 1
+  ~ goal Save 3000 for Hawaii
+  “Moved to Mon, Mar 1: Save 3000 for Hawaii Done Undo Save 3000 for Hawaii”
+
+> new project: summer camp
+  + project Summer Camp
+  “New Project: Summer Camp Done Undo Summer Camp”
+> rename it to Camp 2027
+  ~ project Summer Camp
+  “Renamed: Camp 2027 Was Summer Camp Done Undo Camp 2027”
+
+*> new project: summer camp
+  + project Summer Camp
+  “New Project: Summer Camp Done Undo Summer Camp”
+> make it due March 1
+  ~ project Summer Camp
+  “Moved to Mon, Mar 1: Summer Camp Done Undo Summer Camp”
+
+> new project: summer camp
+  + project Summer Camp
+  “New Project: Summer Camp Done Undo Summer Camp”
+> the summer camp project is due March 1
+  ~ project Summer Camp
+  “Moved to Mon, Mar 1: Summer Camp Done Undo Summer Camp”
+
+> new project: summer camp
+  + project Summer Camp
+  “New Project: Summer Camp Done Undo Summer Camp”
+> make the summer camp project due March 1
+  ~ project Summer Camp
+  “Moved to Mon, Mar 1: Summer Camp Done Undo Summer Camp”
+
+> new project: summer camp
+  + project Summer Camp
+  “New Project: Summer Camp Done Undo Summer Camp”
+> take the deadline off the summer camp project
+  ~ project Summer Camp
+  “Cleared the date: Summer Camp Done Undo Summer Camp”
+
+> new project: summer camp
+  + project Summer Camp
+  “New Project: Summer Camp Done Undo Summer Camp”
+> it's done
+  ~ project Summer Camp
+  “Done: Summer Camp Undo Summer Camp”
+
+> new goal: run a marathon
+  + goal Run a Marathon
+  “New Goal: Run a Marathon Done Undo Run a Marathon”
+> mark it done
+  ~ goal Run a Marathon
+  “Goal Achieved: Run a Marathon Done Undo Run a Marathon”
+
+> move Kim's session to 6
+  ~ event Session with Kim
+  “Moved Session with Kim, Now Sun, Dec 27, 6:00 PM Was Sun, Dec 27, 10:00 AM Done Undo Session with Kim”
+
+> move Kim's session to 9
+  ~ event Session with Kim
+  “Moved Session with Kim, Now Sun, Dec 27, 9:00 AM Was Sun, Dec 27, 10:00 AM Done Undo Session with Kim”
+
+> move Kim's session to 5
+  ~ event Session with Kim
+  “Moved Session with Kim, Now Sun, Dec 27, 5:00 PM Was Sun, Dec 27, 10:00 AM Done Undo Session with Kim”
+
+> make the plumber task due Friday
+  ~ task Call the plumber
+  “Moved to Fri, Jan 1: Call the plumber Done Undo Call the plumber”
+
+*> the plumber task is due Friday
+  ~ task Call the plumber
+  “Moved to Fri, Jan 1: Call the plumber Done Undo Call the plumber”
+
+> the plumber is due Friday
+  ~ task Call the plumber
+  “Moved to Fri, Jan 1: Call the plumber Done Undo Call the plumber”
+
+> the monthly report is due Friday
+  ~ task Finish the monthly report
+  “Moved to Fri, Jan 1: Finish the monthly report Done Undo Finish the monthly report”
+
+> set the deadline for the monthly report to Friday
+  ~ task Finish the monthly report
+  “Moved to Fri, Jan 1: Finish the monthly report Done Undo Finish the monthly report”
+
+*> remind me to call mom tomorrow at 5pm
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 5:00 PM Just Once Done Undo Call Mom”
+> move that to 6
+  ~ task Call Mom
+  “Call Mom · Reminds You Sun, Dec 27, 6:00 PM Done Undo Call Mom”
+> move it to Friday
+  ~ task Call Mom
+  “Call Mom · Reminds You Fri, Jan 1, 6:00 PM Done Undo Call Mom”
+> push it back an hour
+  ~ task Call Mom
+  “Call Mom · Reminds You Fri, Jan 1, 7:00 PM Done Undo Call Mom”
+
+> dinner with Sam tomorrow at 7
+  + event Dinner with Sam
+  “Saved: Dinner with Sam Sun, Dec 27, 7:00 PM Overlaps Dinner with Marco at 7:00 PM Done Undo Dinner with Sam”
+> move it to 8
+  ~ event Dinner with Sam
+  “Moved Dinner with Sam, Now Sun, Dec 27, 8:00 PM Was Sun, Dec 27, 7:00 PM Done Undo Dinner with Sam”
+> never mind
+  ~ event Dinner with Sam
+
+> dinner with Sam tomorrow at 7
+  + event Dinner with Sam
+  “Saved: Dinner with Sam Sun, Dec 27, 7:00 PM Overlaps Dinner with Marco at 7:00 PM Done Undo Dinner with Sam”
+> move it to 8
+  ~ event Dinner with Sam
+  “Moved Dinner with Sam, Now Sun, Dec 27, 8:00 PM Was Sun, Dec 27, 7:00 PM Done Undo Dinner with Sam”
+> undo that
+  ~ event Dinner with Sam
+
+> move buy milk to Friday
+  ~ task Buy milk
+  “Moved to Fri, Jan 1: Buy milk Done Undo Buy milk”
+> cancel that
+  ~ task Buy milk
+
+> remind me to take vitamins every day at 8am
+  + task Take Vitamins
+  “Saved: Take Vitamins 8:00 AM Every Day Done Undo Take Vitamins”
+> move vitamins to 10 tomorrow
+  ~ task Take Vitamins
+  “Take Vitamins · Reminds You Sun, Dec 27, 10:00 AM Done Undo Take Vitamins”
+> move the vitamins reminder to Tuesday
+  ~ task Take Vitamins
+  “Take Vitamins · Reminds You Tue, Dec 29, 10:00 AM Done Undo Take Vitamins”
+
 ## To Do
 
 *> Move the plumber task to Friday
@@ -1707,6 +2020,32 @@
   + event Drop Off the Kids
   “Saved: Drop Off the Kids Sat, Dec 26, 8:00 PM Done Undo Drop Off the Kids”
 
+*> move that couch to the garage
+  + task Move That Couch to the Garage
+  “Saved: Move That Couch to the Garage Done Undo Move That Couch to the Garage”
+
+> move the boxes into the attic tomorrow
+  + task Move the Boxes Into the Attic
+  “Saved: Move the Boxes Into the Attic Due Sun, Dec 27 Done Undo Move the Boxes Into the Attic”
+
+> cancel that gym membership
+  + task Cancel That Gym Membership
+  “Saved: Cancel That Gym Membership Done Undo Cancel That Gym Membership”
+
+> finish that report
+  “Change This Task? Finish the monthly report Done Approve Not Now”
+
+> new project: summer camp
+  + project Summer Camp
+  “New Project: Summer Camp Done Undo Summer Camp”
+> the camp deposit is due Friday
+  + task Camp Deposit
+  “Saved: Camp Deposit Due Fri, Jan 1 Done Undo Camp Deposit”
+
+> the permission slips are due Friday
+  + task Permission Slips
+  “Saved: Permission Slips Due Fri, Jan 1 Done Undo Permission Slips”
+
 ## Notes and Lists
 
 *> idea: summer pitching camp in august
@@ -2005,6 +2344,140 @@
 > {Approve}
   ~ money_bill 
   “Electric Bill · Due Wed, Jan 20 Done Undo Electric Bill”
+
+*> add an electric bill for 95 due January 5
+  “Add Bill? Electric Bill Due Tue, Jan 5 $95 Approve Not Now”
+
+> add a new bill for internet, $80 on the 15th
+  “Add Bill? Internet Due Fri, Jan 15 $80 Approve Not Now”
+
+> add my water bill 40 dollars due the 20th
+  “Add Bill? Water Bill Due Wed, Jan 20 $40 Approve Not Now”
+
+> new bill: Verizon 120 due Friday
+  “Add Bill? Verizon Bill Due Fri, Jan 1 $120 Approve Not Now”
+
+*> put the electric bill on there, 95 due January 5
+  “Add Bill? Electric Bill Due Tue, Jan 5 $95 Approve Not Now”
+
+> I have an electric bill for $95 due January 5
+  “Add Bill? Electric Bill Due Tue, Jan 5 $95 Approve Not Now”
+
+> create a bill for rent 1500 due the 1st every month
+  “Add Bill? Rent Due Fri, Jan 1 Every Month $1,500 Approve Not Now”
+
+> log a bill from Comcast for 89.99 due next Friday
+  “Add Bill? Comcast Bill Due Fri, Jan 1 $89.99 Approve Not Now”
+
+*> add the gas bill, it's 60 and it's due on the 12th
+  “Add Bill? Gas Bill Due Tue, Jan 12 $60 Approve Not Now”
+
+*> electric bill 95 due January 5
+  “Add Bill? Electric Bill Due Tue, Jan 5 $95 Approve Not Now”
+> {Approve}
+  + money_bill 
+  “Saved: Electric Bill Due Tue, Jan 5 $95 Done Undo Electric Bill”
+> move it to the 10th
+  “Change This Bill? Electric Bill Due Sun, Jan 10 Approve Not Now”
+
+*> electric bill 95 due January 5
+  “Add Bill? Electric Bill Due Tue, Jan 5 $95 Approve Not Now”
+> {Approve}
+  + money_bill 
+  “Saved: Electric Bill Due Tue, Jan 5 $95 Done Undo Electric Bill”
+> it's actually 105
+  “Change This Bill? Electric Bill $105 Approve Not Now”
+
+> electric bill 95 due January 5
+  “Add Bill? Electric Bill Due Tue, Jan 5 $95 Approve Not Now”
+> {Approve}
+  + money_bill 
+  “Saved: Electric Bill Due Tue, Jan 5 $95 Done Undo Electric Bill”
+> make it 105
+  “Change This Bill? Electric Bill $105 Approve Not Now”
+
+> electric bill 95 due January 5
+  “Add Bill? Electric Bill Due Tue, Jan 5 $95 Approve Not Now”
+> {Approve}
+  + money_bill 
+  “Saved: Electric Bill Due Tue, Jan 5 $95 Done Undo Electric Bill”
+> actually it's due the 10th
+  “Change This Bill? Electric Bill Due Sun, Jan 10 Approve Not Now”
+
+*> electric bill 95 due January 5
+  “Add Bill? Electric Bill Due Tue, Jan 5 $95 Approve Not Now”
+> {Approve}
+  + money_bill 
+  “Saved: Electric Bill Due Tue, Jan 5 $95 Done Undo Electric Bill”
+> I paid it
+  + money_tx Electric Bill
+  ~ money_bill 
+  ~ money_tx Electric Bill
+  “Paid: Electric Bill $95 · Sat, Dec 26 Done Undo Electric Bill”
+
+> electric bill 95 due January 5
+  “Add Bill? Electric Bill Due Tue, Jan 5 $95 Approve Not Now”
+> {Approve}
+  + money_bill 
+  “Saved: Electric Bill Due Tue, Jan 5 $95 Done Undo Electric Bill”
+> mark it paid
+  + money_tx Electric Bill
+  ~ money_bill 
+  ~ money_tx Electric Bill
+  “Paid: Electric Bill $95 · Sat, Dec 26 Done Undo Electric Bill”
+
+> electric bill 95 due January 5
+  “Add Bill? Electric Bill Due Tue, Jan 5 $95 Approve Not Now”
+> {Approve}
+  + money_bill 
+  “Saved: Electric Bill Due Tue, Jan 5 $95 Done Undo Electric Bill”
+> when is the electric bill due
+  “Electric Bill · $95, Due Tue, Jan 5 Electric BillOpen Bill”
+> move it to the 10th
+  “Change This Bill? Electric Bill Due Sun, Jan 10 Approve Not Now”
+
+> electric bill 95 due January 5
+  “Add Bill? Electric Bill Due Tue, Jan 5 $95 Approve Not Now”
+> {Approve}
+  + money_bill 
+  “Saved: Electric Bill Due Tue, Jan 5 $95 Done Undo Electric Bill”
+> move the electric bill to the 10th
+  “Change This Bill? Electric Bill Due Sun, Jan 10 Approve Not Now”
+
+> electric bill 95 due January 5
+  “Add Bill? Electric Bill Due Tue, Jan 5 $95 Approve Not Now”
+> {Approve}
+  + money_bill 
+  “Saved: Electric Bill Due Tue, Jan 5 $95 Done Undo Electric Bill”
+> the electric bill is due the 20th
+  “Change This Bill? Electric Bill Due Wed, Jan 20 Approve Not Now”
+
+> electric bill 95 due January 5
+  “Add Bill? Electric Bill Due Tue, Jan 5 $95 Approve Not Now”
+> {Approve}
+  + money_bill 
+  “Saved: Electric Bill Due Tue, Jan 5 $95 Done Undo Electric Bill”
+> delete it
+  - money_bill 
+
+*> the electric bill is due the 20th
+  “How Much Is the Electric Bill? Nothing saved yet Answer Not Now”
+> 95
+  “Add Bill? Electric Bill Due Wed, Jan 20 $95 Approve Not Now”
+
+> the water bill is due Friday
+  “How Much Is the Water Bill? Nothing saved yet Answer Not Now”
+> about 40 bucks
+  “Add Bill? Water Bill Due Fri, Jan 1 $40 Approve Not Now”
+
+> the water bill is due Friday
+  “How Much Is the Water Bill? Nothing saved yet Answer Not Now”
+> buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+
+> move the water bill to the 10th
+  “No Water Bill Saved Nothing Was Changed”
 
 ## Told Once, Kept
 
@@ -3095,6 +3568,47 @@
 > what days is trash?
   “Take Out the Trash · Every Tuesday · Next Tue, Dec 29 Take Out the TrashOpen Task”
 
+*> remind me to take out the trash every Tuesday at 7pm
+  + task Take Out the Trash
+  “Saved: Take Out the Trash 7:00 PM Tue Done Undo Take Out the Trash”
+> when do I take out the trash
+  “Take Out the Trash · Every Tuesday, 7:00 PM · Next Tue, Dec 29 Take Out the TrashOpen Task”
+> what time is the trash reminder
+  “Take Out the Trash · Every Tuesday, 7:00 PM · Next Tue, Dec 29 Take Out the TrashOpen Task”
+> when's trash
+  “Take Out the Trash · Every Tuesday, 7:00 PM · Next Tue, Dec 29 Take Out the TrashOpen Task”
+> when is trash day
+  “Take Out the Trash · Every Tuesday, 7:00 PM · Next Tue, Dec 29 Take Out the TrashOpen Task”
+
+> remind me to take vitamins every day at 8am
+  + task Take Vitamins
+  “Saved: Take Vitamins 8:00 AM Every Day Done Undo Take Vitamins”
+> when do I take my vitamins
+  “Take Vitamins · Every Day, 8:00 AM · Next Sun, Dec 27 Take VitaminsOpen Task”
+> what time are my vitamins
+  “Take Vitamins · Every Day, 8:00 AM · Next Sun, Dec 27 Take VitaminsOpen Task”
+
+> remind me to call mom tomorrow at 5pm
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 5:00 PM Just Once Done Undo Call Mom”
+> when do I have to call mom
+  “Call Mom · Tomorrow, 5:00 PM Call MomOpen Task”
+> did I call mom
+  “Not Yet · Call Mom Is Still Open, Tomorrow, 5:00 PM Call MomOpen Task”
+> when am I supposed to call mom
+  “Call Mom · Tomorrow, 5:00 PM Call MomOpen Task”
+
+> submit the grant by January 31
+  + task Submit the Grant
+  “Saved: Submit the Grant Due Sun, Jan 31 Done Undo Submit the Grant”
+> when is the grant due
+  “Submit the Grant · Due Sun, Jan 31 Submit the GrantOpen Task”
+> when do I need to submit the grant
+  “Submit the Grant · Due Sun, Jan 31 Submit the GrantOpen Task”
+
+> when is the plumber
+  “Call the plumber · No Date Call the plumberOpen Task”
+
 ## Put to Him First
 
 > Move the dentist task to Friday
@@ -3353,6 +3867,78 @@
 > look up flights to Denver
   “Look Up Flights to Denver Nothing Is Done Yet Something Else Hand It to the Team Add to My Tasks Not Now”
 
+*> move it to Friday
+  “Which One? Nothing Changed Yet Session with Kim Sun, Dec 27, 10:00 AM to Fri, Jan 1, 10:00 AM Dinner with Marco Sun, Dec 27, 7:00 PM to Fri, Jan 1, 7:00 PM Team Practice Mon, Dec 28, 5:00 PM to Fri, Jan 1, 5:00 PM Something Else Not Now”
+
+*> change it to 6
+  “Which One? Nothing Changed Yet Session with Kim Sun, Dec 27, 10:00 AM to Sun, Dec 27, 6:00 PM Dinner with Marco Sun, Dec 27, 7:00 PM to Sun, Dec 27, 6:00 PM Team Practice Mon, Dec 28, 5:00 PM to Mon, Dec 28, 6:00 PM Something Else Not Now”
+
+> push it back an hour
+  “Which One? Nothing Changed Yet Session with Kim Sun, Dec 27, 10:00 AM to Sun, Dec 27, 11:00 AM Dinner with Marco Sun, Dec 27, 7:00 PM to Sun, Dec 27, 8:00 PM Team Practice Mon, Dec 28, 5:00 PM to Mon, Dec 28, 6:00 PM Something Else Not Now”
+
+*> cancel it
+  “Which One? Nothing Changed Yet Session with Kim Sun, Dec 27, 10:00 AM Dinner with Marco Sun, Dec 27, 7:00 PM Team Practice Mon, Dec 28, 5:00 PM Something Else Not Now”
+
+> delete it
+  “Which one? · Say its name · Nothing was deleted”
+
+> finish it
+  “Which One? Nothing changed yet Show 1 More Finish the monthly report My Inbox · No Date Call the plumber My Inbox · No Date Email Josh about Friday My Inbox · No Date Something Else Not Now”
+
+> rename it to Call the Bank
+  “Which One? Nothing changed yet Show 1 More Finish the monthly report My Inbox · No Date Call the plumber My Inbox · No Date Email Josh about Friday My Inbox · No Date Something Else Not Now”
+
+> make it high priority
+  “Which One? Nothing changed yet Show 1 More Finish the monthly report My Inbox · No Date Call the plumber My Inbox · No Date Email Josh about Friday My Inbox · No Date Something Else Not Now”
+
+> move that thing to Monday
+  “Which One? Nothing Changed Yet Session with Kim Sun, Dec 27, 10:00 AM to Mon, Dec 28, 10:00 AM Dinner with Marco Sun, Dec 27, 7:00 PM to Mon, Dec 28, 7:00 PM Something Else Not Now”
+
+*> when is team practice
+  “Team Practice · Monday, Dec 28, 5:00 PM · In 2 Days Team PracticeOpen Event”
+> it's cancelled
+  “Cancel Team Practice? Mon, Dec 28, 5:00 PM Approve Not Now”
+
+> when is team practice
+  “Team Practice · Monday, Dec 28, 5:00 PM · In 2 Days Team PracticeOpen Event”
+> it got cancelled
+  “Cancel Team Practice? Mon, Dec 28, 5:00 PM Approve Not Now”
+
+> when is session with Kim
+  “Session with Kim · Tomorrow, 10:00 AM Session with KimOpen Event”
+> what's Kim's email
+  “Kim Lee · kim@example.com Kim LeeOpen Contact”
+> move it to Friday
+  ~ event Session with Kim
+  “Moved Session with Kim, Now Fri, Jan 1, 10:00 AM Was Sun, Dec 27, 10:00 AM Done Undo Session with Kim”
+
+*> dinner with Sam tomorrow at 7
+  + event Dinner with Sam
+  “Saved: Dinner with Sam Sun, Dec 27, 7:00 PM Overlaps Dinner with Marco at 7:00 PM Done Undo Dinner with Sam”
+> move it to 8
+  ~ event Dinner with Sam
+  “Moved Dinner with Sam, Now Sun, Dec 27, 8:00 PM Was Sun, Dec 27, 7:00 PM Done Undo Dinner with Sam”
+> cancel it
+  “Cancel Dinner with Sam? Sun, Dec 27, 8:00 PM Approve Not Now”
+> {Approve}
+  - event Dinner with Sam
+  “Cancelled Dinner with Sam Done Undo”
+
+> dinner with Sam tomorrow at 7
+  + event Dinner with Sam
+  “Saved: Dinner with Sam Sun, Dec 27, 7:00 PM Overlaps Dinner with Marco at 7:00 PM Done Undo Dinner with Sam”
+> move it to 8
+  ~ event Dinner with Sam
+  “Moved Dinner with Sam, Now Sun, Dec 27, 8:00 PM Was Sun, Dec 27, 7:00 PM Done Undo Dinner with Sam”
+> delete it
+  “Delete Dinner with Sam? Sun, Dec 27, 8:00 PM Delete Event Not Now”
+
+> move buy milk to Friday
+  ~ task Buy milk
+  “Moved to Fri, Jan 1: Buy milk Done Undo Buy milk”
+> delete it
+  “Delete this task? Buy milk My Inbox · Fri, Jan 1 Delete Task Not Now”
+
 ## Just Talk
 
 > spent 30 minutes on the report
@@ -3435,3 +4021,6 @@
 
 > we won by 5
   “Got it · Nothing was saved”
+
+> it's cancelled
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”

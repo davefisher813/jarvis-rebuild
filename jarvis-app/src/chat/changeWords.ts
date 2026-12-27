@@ -153,11 +153,12 @@ const RULES: Rule[] = [
   [/^(.+?)(?:\s+(?:is|are)|['\u2019]s)\s+(?:now\s+)?(?:a\s+|my\s+)?(?:(?:number one|#1|(high|top|low))\s+priority|(urgent|important|critical))$/i, (m) => (/^(?:what|which|who|it|that|this)$/i.test(m[1]!) && !/^(?:it|that|this)$/i.test(m[1]!) ? null : { act: "priority", query: m[1]!, to: RANK[(m[2] ?? m[3] ?? "top").toLowerCase()]!, ...said })],
 
   // ---- the day it is due ----
-  [/^(?:take|remove|clear|drop)\s+the\s+(?:due\s+)?(?:date|day|deadline)\s+(?:off|from|on|for)\s+(?:of\s+)?(.+)$/i, (m) => ({ act: "due", query: m[1]!, when: null, of: "task" })],
-  [/^(.+?)\s+(?:doesn['\u2019]?t|does not)\s+have\s+a\s+(?:due\s+)?(?:date|deadline)$/i, (m) => ({ act: "due", query: m[1]!, when: null, of: "task", ...said })],
-  [/^(?:make|set)\s+(.+?)\s+(?:to\s+be\s+)?due\s+(?:on\s+|by\s+|for\s+)?(.+)$/i, (m) => (isWhen(m[2]!) ? { act: "due", query: m[1]!, when: m[2]!, of: "task" } : null)],
-  [/^set\s+the\s+(?:due\s+)?(?:date|deadline)\s+(?:of|for|on)\s+(.+?)\s+(?:to|for|as)\s+(.+)$/i, (m) => (isWhen(m[2]!) ? { act: "due", query: m[1]!, when: m[2]!, of: "task" } : null)],
-  [/^(.+?)(?:\s+(?:is|are)|['\u2019]s)\s+(?:now\s+)?due\s+(?:on\s+|by\s+)?(.+)$/i, (m) => (isWhen(m[2]!) && !/^(?:what|who|which|how)\b/i.test(m[1]!) ? { act: "due", query: m[1]!, when: m[2]!, of: "task", ...said } : null)],
+  [/^(?:take|remove|clear|drop)\s+the\s+(?:due\s+)?(?:date|day|deadline)\s+(?:off|from|on|for)\s+(?:of\s+)?(.+)$/i, (m) => ({ act: "due", query: m[1]!, when: null })],
+  [/^(.+?)\s+(?:doesn['\u2019]?t|does not)\s+have\s+a\s+(?:due\s+)?(?:date|deadline)$/i, (m) => ({ act: "due", query: m[1]!, when: null, ...said })],
+  [/^(?:make|set)\s+(.+?)\s+(?:to\s+be\s+)?due\s+(?:on\s+|by\s+|for\s+)?(.+)$/i, (m) => (isWhen(m[2]!) ? { act: "due", query: m[1]!, when: m[2]! } : null)],
+  [/^set\s+the\s+(?:due\s+)?(?:date|deadline)\s+(?:of|for|on)\s+(.+?)\s+(?:to|for|as)\s+(.+)$/i, (m) => (isWhen(m[2]!) ? { act: "due", query: m[1]!, when: m[2]! } : null)],
+  // "The rent is due Friday" is read as "rent due Friday" by now: with one of his by that name it is that one's day, and with none it is a new thing to do.
+  [/^(.+?)(?:(?:\s+(?:is|are)|['\u2019]s)\s+(?:now\s+)?|\s+)due\s+(?:on\s+|by\s+)?(.+)$/i, (m) => (isWhen(m[2]!) && !/^(?:what|who|which|how)\b|\d|\bbills?$/i.test(m[1]!) ? { act: "due", query: m[1]!, when: m[2]!, ...said } : null)],
 
   // ---- where an event is, and how long ----
   [/^(?:set|change|update)\s+the\s+(?:location|place|address|venue)\s+(?:of|for)\s+(.+?)\s+to\s+(.+)$/i, (m) => ({ act: "place", query: m[1]!, to: placeName(m[2]!), of: "event" })],

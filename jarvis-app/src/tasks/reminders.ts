@@ -250,6 +250,15 @@ export function nextOccurrence(r: ReminderInfo, today: string, now: string, hori
   return null;
 }
 
+/** WHICH OF ITS DAYS A MOVE MEANS. A one-off has only the one. For something that comes back, a new hour on a day it already rings is that day's own;
+ *  anything else is the next one still to come, rung on the day he named instead. (Saying it moved while the old day still rings is the wrong it was
+ *  written for.) */
+export function movedFrom(r: ReminderInfo, to: { date: string; time: string }, today: string, now: string): string {
+  if (repeatRuleOf(r).kind === "once" || scheduleKindOf(r) === "unscheduled") return r.startDate ?? to.date;
+  if (runsOn(r, to.date) && effectiveTime(r, to.date) !== to.time) return to.date;
+  return nextOccurrence(r, today, now)?.date ?? to.date;
+}
+
 // The rule in words, for the sheet and the row.
 export function describeRepeat(rule: RepeatRule): string {
   switch (rule.kind) {

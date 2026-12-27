@@ -134,7 +134,8 @@ describe("the ceiling is in code", () => {
 
   it("caps the calls a whole turn may run, across steps: the rest come back refused", async () => {
     const four = [c(1), c(2), c(3), c(4)];
-    const { step } = script([ask(four), ask(four.map((x, i) => c(10 + i))), ask(four.map((x, i) => c(20 + i))), say("done")]);
+    // Four at a step, for as many steps as pass the ceiling.
+    const { step } = script([...Array.from({ length: Math.ceil(MAX_CALLS_PER_TURN / 4) + 1 }, (_, s) => ask(four.map((_x, i) => c(10 * (s + 1) + i)))), say("done")]);
     const r = await runToolTurn(HISTORY, deps(step));
     const ran = r.outcomes.filter((o) => o.state === "ran");
     expect(ran).toHaveLength(MAX_CALLS_PER_TURN);

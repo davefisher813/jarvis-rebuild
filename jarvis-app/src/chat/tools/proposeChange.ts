@@ -7,6 +7,7 @@ import type { TaskData } from "../../notes/types";
 import { addMinutes, isAllDay, minutesBetween, nextOccurrence, occursOn, shiftFitsDay } from "../../schedule/calendar";
 import { isPaid } from "../../money/ledger/status";
 import { titleCase } from "../../shared/casing";
+import { movedFrom } from "../../tasks/reminders";
 import { weekdayOf } from "../../shared/rhythm";
 import { eventRepeat, skipOf, taskComesBack, taskRepeat } from "../again";
 import { alertFor, repeats } from "../alertFor";
@@ -106,7 +107,7 @@ export function makeChanges(deps: ProposeDeps): Record<ChangeName, Proposer> {
     if (often) { /* said above */ } else if (r && (due || clock)) {
       const on = due ?? (r.repeat?.kind === "once" && r.startDate ? r.startDate : undefined), at = clock ?? r.time ?? deps.morning?.() ?? "08:00", now = deps.desk?.().now ?? "00:00";
       if (on && (on < day || (on === day && at <= now))) throw new ToolFailure("past_time", `That has gone already: it is ${now} on ${day}. Take the next time that fits what they said, or ask.`);
-      if (!(at === r.time && (!on || on === r.startDate))) out.push(set({ act: "remind", time: at, ...(on ? { date: on, from: r.repeat?.kind === "once" || !r.repeat && !r.days ? r.startDate ?? on : day } : {}) }));
+      if (!(at === r.time && (!on || on === r.startDate))) out.push(set({ act: "remind", time: at, ...(on ? { date: on, from: movedFrom(r, { date: on, time: at }, day, now) } : {}) }));
     } else if (clock) out.push(set({ act: "remind", time: clock, ...(due ?? t.due ? { date: due ?? t.due! } : {}) }));
     else if (due && due !== (t.due ?? null)) out.push(set({ act: "due", due }));
     if (input.clear_due === true && t.due) out.push(set({ act: "due", due: null }));

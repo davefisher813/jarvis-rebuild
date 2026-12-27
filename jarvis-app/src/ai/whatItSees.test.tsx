@@ -19,6 +19,8 @@ import { makeReadTools, type ReadDeps } from "../chat/tools/readTools";
 import { dispatch, newBudget } from "../chat/tools/dispatcher";
 import type { SearchInput } from "../search/search";
 import type { ToolCall } from "../chat/tools/wire";
+import type { Sources } from "../search/find";
+import type { ChatMessage } from "../chat/ChatService";
 
 beforeEach(() => localStorage.clear());
 afterEach(() => { setAIReads(undefined); setAIControl(undefined); setKeepLearning(undefined); });
@@ -101,10 +103,11 @@ describe("the chat's lookups", () => {
     tasks: [item("t", { text: "plumber task", category: "", done: false, due: "2026-10-26" })], events: [item("e", { title: "plumber visit", date: "2026-10-26", start: "09:00", category: "" })],
     notes: [{ id: "n", entityType: "note", data: { title: "plumber note", blocks: [] } } as unknown as Item], people: [], projects: [], accounts: [item("a", { name: "plumber fund", balance: 1, kind: "cash" })], goals: [], categories: [],
   });
+  const did = (id: string, text: string, kind?: string) => ({ id, data: { role: "jarvis", text, ts: "2026-10-26T12:00:00", provenance: { kind: "action", refs: kind ? [{ kind, id: "x", label: text }] : [] } } }) as unknown as ChatMessage;
+  const lines = () => [did("m1", "Saved: plumber task", "task"), did("m2", "Saved: plumber visit", "event"), did("m3", "Cancelled Dentist")];
   const deps = (): ReadDeps => ({
-    searchData: async () => lists(), note: async () => ({ title: "plumber note", text: "secret", category: "cash" }), events: async () => lists().events, tasks: async () => lists().tasks,
-    mail: async () => ({ searchThreads: async () => { throw new Error("read"); } }), facts: async () => [], today: () => "2026-10-26", links: false,
-    activity: async () => [{ at: "2026-10-26", text: "Saved: plumber task", refs: [{ kind: "task" }] }, { at: "2026-10-26", text: "Saved: plumber visit", refs: [{ kind: "event" }] }, { at: "2026-10-26", text: "Cancelled Dentist" }],
+    everything: async () => ({ src: { ...lists(), notes: [{ id: "n", entityType: "note", data: { title: "plumber note", category: "cash", blocks: [{ id: "b", type: "text", text: "secret" }] } }] } as unknown as Sources, unread: [] }), events: async () => lists().events, tasks: async () => lists().tasks, spent: async () => [],
+    mail: async () => ({ searchThreads: async () => { throw new Error("read"); } }), said: async () => ({ all: lines(), sent: lines() }), answer: async () => null, today: () => "2026-10-26",
   });
   const run = async (name: string, input: Record<string, unknown>) =>
     (await dispatch({ id: "toolu_00000001", name: name as ToolCall["name"], input }, { impls: makeReadTools(deps()), ctx: { seen: new Set(["note:n"]), now: new Date("2026-10-26T15:00:00") }, budget: newBudget() })).content;

@@ -40,6 +40,8 @@ export function pointsAt(words: string, n: number): number[] | null {
   return null;
 }
 
+/** How far back "it" can still mean something: the line right before this one whenever that was, and beyond it only what was said in this sitting. */
+const SITTING_MS = 30 * 60_000, SITTING_LINES = 8;
 /** The newest thing this conversation showed or did that names records of these kinds, in the order it showed them. `many`: a list, not one thing.
  *  Everything it said back to one line of his is one showing: a list he gave is saved a line each, and "the first two" are the first two of them. */
 export function lastShown(history: readonly ChatMessage[], kinds: readonly string[], many = false): Shown[] {
@@ -48,8 +50,12 @@ export function lastShown(history: readonly ChatMessage[], kinds: readonly strin
     const refs = turn.flatMap((m) => { const p = m.data.provenance; return p?.ask?.state === "undone" ? [] : (p?.shown ?? p?.refs ?? []); }).filter((r) => kinds.includes(r.kind));
     return [...new Map(refs.map((r) => [r.kind + ":" + r.id, { kind: r.kind, id: r.id, label: r.label }])).values()];
   };
+  const now = Date.parse(history.at(-1)?.data.ts ?? "");
+  let his = 0;
   for (const m of [...history].reverse()) {
+    if (his > 1 && (his > SITTING_LINES || now - Date.parse(m.data.ts) > SITTING_MS)) return [];
     if (m.data.role === "jarvis") { turn = [m, ...turn]; continue; }
+    his += 1;
     const refs = shown();
     if (refs.length > (many ? 1 : 0)) return refs;
     turn = [];

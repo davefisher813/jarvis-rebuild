@@ -255,4 +255,3 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
 
   return { search_items, read_document, get_schedule, search_email, recall_facts, get_activity, check_records, search_conversation, read_conversation };
 }
-export type { ToolContext };

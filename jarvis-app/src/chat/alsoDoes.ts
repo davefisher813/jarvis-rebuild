@@ -305,29 +305,40 @@ export async function came(text: string, desk: Desk, c: LineContext): Promise<Re
 // ---- MONEY ----
 
 const PAID = /^(?:(?:i|we)(?:['’]ve|\s+have)?\s+)?(?:just\s+|already\s+|finally\s+)*paid\s+(?:off\s+)?(.+)$/i, IS_PAID = /^(.+?)\s+(?:bill\s+|payment\s+)?(?:is|has been|got|was)\s+(?:all\s+|already\s+|now\s+)?paid(?:\s+(?:off|for))?$/i, MARK_PAID = /^mark\s+(.+?)\s+(?:as\s+)?paid$/i;
-const BILL_NOW = [/^(?:change|update|set|make|fix|correct)\s+(?:the\s+|my\s+|our\s+)?(.+?)\s+(?:bill|payment)(?:\s+amount|\s+due\s+date)?\s+(?:to|at)\s+(.+)$/i,
-  /^(?:the\s+|my\s+|our\s+)?(.+?)\s+bill\s+(?:just\s+)?(?:went\s+(?:up|down)|goes\s+(?:up|down)|is\s+going\s+(?:up|down)|changed|jumped|dropped|is\s+now(?:\s+due)?|got\s+moved|moved)\s+(?:to\s+|on\s+)?(.+)$/i];
+const BILL_NOW = [/^(?:change|update|set|make|fix|correct|move|push|bump)\s+(?:the\s+|my\s+|our\s+)?(.+?)\s+(?:bill|payment)(?:\s+amount|\s+due\s+date)?\s+(?:back\s+|up\s+)?(?:to|at)\s+(.+)$/i,
+  /^(?:the\s+|my\s+|our\s+)?(.+?)\s+bill\s+(?:just\s+)?(?:went\s+(?:up|down)|goes\s+(?:up|down)|is\s+going\s+(?:up|down)|changed|jumped|dropped|is\s+(?:now|actually|really)(?:\s+due)?|(?:is\s+)?due|got\s+(?:moved|changed|bumped)|moved)\s+(?:to\s+|on\s+)?(.+)$/i];
+/** "Move it to the 10th", "it's actually 105", "I paid it", under a bill he was just shown or has just saved: that bill, by its name. */
+const BILL_IT = [/^make\s+(?:it|that)\s+(?:due\s+)?(?:on\s+)?(.+)$/i, /^(?:(?:no|actually|sorry|wait|oh)\b[,\s]*)*(?:it|that)(?:['\u2019]?s|\s+is|\s+was|\s+should\s+be)\s+(?:actually\s+|really\s+|now\s+)*(?:due\s+)?(?:on\s+|by\s+)?((?:\$|\d|the\s+\d|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun|tomorrow|today|next)).*)$/i];
+function billIt(t: string, c: LineContext): { t: string; id: string } | null {
+  if (c.part || !/\b(?:it|that|this)\b/i.test(t)) return null;
+  const last = lastShown(c.history, ["bill", "event", "task", "project", "goal", "note", "expense"]), b = last.length === 1 && last[0]!.kind === "bill" ? last[0]! : null;
+  if (!b) return null;
+  const name = /\bbill$/i.test(b.label) ? b.label : `${b.label} bill`, now = BILL_IT.map((re) => re.exec(t)).find(Boolean);
+  return { id: b.id, t: now ? `change ${name} to ${now[1]}` : t.replace(/\b(?:it|that|this)['\u2019]s\b/i, `${name} is`).replace(/\b(?:it|that|this)(?:\s+(?:one|bill))?\b/i, name) };
+}
 /** "My gym bill went up to 60", "change the internet bill to the 20th": what it comes to now, or when it is due. One he has not told of is a new one. */
-async function billChange(t: string, text: string, desk: Desk, c: LineContext): Promise<Read | null> {
+async function billChange(t: string, text: string, desk: Desk, c: LineContext, only?: string): Promise<Read | null> {
   const m = desk.has.ledger ? BILL_NOW.map((re) => re.exec(t)).find(Boolean) : null;
   if (!m) return null;
   const amt = /^\$?\s?(\d[\d,]*(?:\.\d{1,2})?)(?:\s*(?:dollars|bucks|a\s+month))?$/i.exec(m[2]!.trim()), cents = amt ? centsOf(amt[1]!) : null, day = cents ? null : readWhen(lower(m[2]!), desk.today).day?.iso ?? null;
-  if (!cents && !day) return null;
-  const open = (await desk.bills()).filter((b) => namedBy(m[1]!, b.data.vendor) && !isPaid(b.data)).sort((a, b) => (a.data.dueDate ?? "9999").localeCompare(b.data.dueDate ?? "9999"));
+  // A day and an amount together ("electric bill due January 20 $95") is the whole of a bill.
+  if ((!cents && !day) || (day && /\$\s?\d/.test(m[2]!))) return null;
+  const open = (await desk.bills()).filter((b) => (only ? b.id === only : namedBy(m[1]!, b.data.vendor)) && !isPaid(b.data)).sort((a, b) => (a.data.dueDate ?? "9999").localeCompare(b.data.dueDate ?? "9999"));
   const put = (b: (typeof open)[number]): ProposalContent => ({ kind: "edit", of: "bill", items: [{ id: b.id, title: b.data.vendor }], set: cents ? { act: "amount", cents } : { act: "due", due: day } });
   if (new Set(open.map((b) => b.data.vendor.toLowerCase())).size > 1) return { kind: "choose", title: "Which Bill?", options: open.slice(0, 4).map((b): AskOption => ({ key: b.id, label: b.data.vendor, ...(b.data.dueDate ? { sub: `Due ${weekdayShortDate(b.data.dueDate)}` } : {}), act: keepAct(put(b)) })) };
   if (open[0]) return doing(put(open[0]));
-  if (!cents) return tell(lineCase(`No ${titleCase(m[1]!)} Bill Saved`) + "\nNothing Was Changed");
+  // "The electric bill is due the 20th", and there is none yet: it is a new one, and what it comes to is all that is missing.
+  if (!cents) return /\bdue\b/i.test(t) ? ask(`How Much Is the ${titleCase(m[1]!)} Bill?`, `${m[1]} bill due ${shortDate(day!)} $`) : tell(lineCase(`No ${titleCase(m[1]!)} Bill Saved`) + "\nNothing Was Changed");
   const got = await c.planned(classifyLine(`${m[1]} bill $${cents / 100}`, desk.today, c.ctx));
   return got ? doing({ kind: "save", plan: [{ ...got.plan, write: { raw: text } }], ...(got.names ? { names: got.names } : {}) }) : null;
 }
-async function billPaid(t: string, desk: Desk): Promise<Read | null> {
+async function billPaid(t: string, desk: Desk, only?: string): Promise<Read | null> {
   const m = MARK_PAID.exec(t) ?? IS_PAID.exec(t) ?? PAID.exec(t);
   if (!m || !desk.has.ledger || /^(?:me|us|back)\b/i.test(m[1]!)) return null;
   const amt = /\$\s?(\d[\d,]*(?:\.\d{1,2})?)|\b(\d[\d,]*(?:\.\d{1,2})?)(?:\s*(?:dollars|bucks))?(?=\s+(?:for|on|to|toward)\b|\s*$)/i.exec(m[1]!.replace(DAY_WORDS, "")), cents = amt ? centsOf(amt[1] ?? amt[2]!) : null;
   const name = m[1]!.replace(DAY_WORDS, " ").replace(amt?.[0] ?? /$^/, " ").replace(/^\s*(?:for|on|to|toward)\s+/i, "").replace(/\b(?:bill|payment|invoice)\b/gi, " ").replace(/^\s*(?:my|the|our)\s+/i, "").replace(/\s+/g, " ").trim(), says = /\b(?:bill|invoice)\b/i.test(t);
   if (!name) return null;
-  const fits = (await desk.bills()).filter((b) => namedBy(name, b.data.vendor)), open = fits.filter((b) => !isPaid(b.data)).sort((a, b) => (a.data.dueDate ?? "9999").localeCompare(b.data.dueDate ?? "9999")), on = dayTold(t, desk.today);
+  const fits = (await desk.bills()).filter((b) => (only ? b.id === only : namedBy(name, b.data.vendor))), open = fits.filter((b) => !isPaid(b.data)).sort((a, b) => (a.data.dueDate ?? "9999").localeCompare(b.data.dueDate ?? "9999")), on = dayTold(t, desk.today);
   const pay = (b: (typeof open)[number]): ProposalContent => ({ kind: "pay_bill", id: b.id, vendor: b.data.vendor, amountCents: cents ?? b.data.amountCents, on });
   const vendors = new Set(open.map((b) => b.data.vendor.toLowerCase()));
   if (vendors.size > 1) return { kind: "choose", title: "Which Bill?", options: open.slice(0, 4).map((b): AskOption => ({ key: b.id, label: b.data.vendor, ...(b.data.dueDate ? { sub: `Due ${weekdayShortDate(b.data.dueDate)}` } : {}), act: keepAct(pay(b)) })) };
@@ -686,6 +697,8 @@ export async function alsoDoes(text: string, asked: string, desk: Desk, c: LineC
   if (/\?\s*$/.test(text)) return null;
   if (MAIL_JOB.test(t) && !/^(?:mark|label|flag|star|snooze)\b(?!.*\b(?:e-?mails?|inbox|mail|thread|message)\b)/i.test(t)) return { kind: "errand", job: lineCase(titleCase(t)), text };
   if (!t || /^(?:if|unless|when|maybe)\b/i.test(t)) return null;
+  const bill = desk.has.ledger ? billIt(t, c) : null, his = bill ? (await billChange(bill.t, text, desk, c, bill.id)) ?? (await billPaid(bill.t, desk, bill.id)) : null;
+  if (his) return his;
   return newCard(t, desk, c) ?? (await beforeIt(t, text, desk)) ?? remindThat(t, text, desk, c.ctx.morning ?? "08:00") ?? putOn(t, text, desk, c.ctx.morning ?? "08:00") ?? whenThere(t, text, desk, c.ctx.morning ?? "08:00") ?? rings(t, text, desk) ?? hisHours(t, desk) ?? keptFree(t, text, desk) ?? (await newList(t, desk)) ?? (await starts(t, desk)) ?? (await came(text, desk, c)) ?? (await onCard(t, text, desk, c))
     ?? (await billChange(t, text, desk, c)) ?? (await billPaid(t, desk)) ?? (await savedUp(t, desk)) ?? (await budget(t, desk)) ?? (await balance(t, desk)) ?? subscription(t, desk) ?? body(t, desk) ?? ranked(t, desk, c) ?? (await steps(t, desk, c)) ?? (await joins(t, desk));
 }
