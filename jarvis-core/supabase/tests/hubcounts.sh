@@ -17,7 +17,7 @@ fail=0
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected [$2] got [$3]"; fail=1; fi; }
 
 q -f "$here/stub_supabase.sql" >/dev/null
-for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 0081*|009*) continue;; esac; q -f "$f" >/dev/null; done
+for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 0081*|009*|01*) continue;; esac; q -f "$f" >/dev/null; done
 q -f "$here/fixtures/substrate_fixtures.sql" >/dev/null
 q >/dev/null <<SQL
 insert into agent_connection (owner_id, provider_key, display_name) select '$A', 'manual', 'Agent ' || g from generate_series(1, 6) g;

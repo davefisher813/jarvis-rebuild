@@ -15,7 +15,7 @@ import { pressable } from "../shared/pressable";
 import { titleCase } from "../shared/casing";
 import { whenFacts } from "./format";
 import { REQUEST_WORDS } from "./RequestSheet";
-import { FAILED_WORDS, trackFact, waitsOnHim, proofCase } from "./stages";
+import { FAILED_WORDS, trackFact, trackProgress, waitsOnHim, proofCase } from "./stages";
 import type { ContinuityOverview, Ruling, TrackState, WorkItem, WorkQuestion, WorkRequest } from "./hubClient";
 
 export const WORK_WORDS = {
@@ -48,7 +48,8 @@ const isYours = (w: WorkItem) => w.next_owner.trim().toLowerCase() === "dave";
 /** The one grey line a work row says: the actual question if it waits on one, otherwise who owns the next step. */
 function workFacts(w: WorkItem, yours: boolean, tracks: TrackState[]) {
   // Where the work stands, in a word ("Live", "Verified"), when it has a track; a failure has its own warn line below.
-  const stand = tracks.map((t) => (t.failed ? null : trackFact(t))).find((f) => f) ?? null;
+  // While a step is in hand the row names that step ("Testing"); a finished track says where it stands ("Verified").
+  const stand = tracks.map((t) => { if (t.failed) return null; const now = trackProgress(t).now; return now ? { text: now, ...(waitsOnHim(t) ? { tone: "warn" as const } : {}) } : trackFact(t); }).find((f) => f) ?? null;
   return [
     // The key colour, only for meaning: a hold, else a block. An uncertainty has its own line, in its own words, below.
     w.held ? { text: WORK_WORDS.held, tone: "warn" as const } : w.blocked_by.length > 0 ? { text: WORK_WORDS.blocked, tone: "red" as const } : null,
@@ -90,6 +91,8 @@ export default function WorkSection({ work, part = "all", onOpenQuestion, onOpen
     const tracks = tracksOf(w);
     const failed = tracks.find((t) => t.failed)?.failed ?? null;
     const opens = onOpenWork;
+    // The tracker: the first track's steps, done of all, with the meter the Briefing draws (hub/stages.ts).
+    const prog = tracks[0] ? trackProgress(tracks[0]) : null;
     return (
       <div className="row" key={w.id} data-work={w.id} {...(opens ? pressable(() => onOpenWork(w, tracks)) : {})}>
         <KindGlyph kind="assistant" />
@@ -102,6 +105,8 @@ export default function WorkSection({ work, part = "all", onOpenQuestion, onOpen
           {/* The uncertainty itself, in the agent's words, never only a badge. */}
           {w.uncertain && <HubFacts facts={[{ text: titleCase(w.uncertain), tone: "warn" }]} />}
         </div>
+        {prog && <span className="hub-prog" aria-label={`${prog.done} of ${prog.total} steps done`}><span><b>{prog.done}</b> of {prog.total}</span>
+          <span className="hg-meter" aria-hidden="true"><i style={{ width: `${(prog.done / prog.total) * 100}%` }} /></span></span>}
         {opens && <div className="chev"></div>}
       </div>
     );

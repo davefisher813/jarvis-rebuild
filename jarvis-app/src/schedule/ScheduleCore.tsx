@@ -1,4 +1,5 @@
 import { lineMark } from "../shared/lineIcons";
+import { weekdayLongDate } from "../shared/dateFormat";
 import type { EventItem } from "./types";
 import { eventsForDate, fmtTime, addDays } from "./calendar";
 import { CorePage, CoreSection, CoreLine, CoreDoor } from "../core/CorePage";
@@ -13,7 +14,8 @@ import GymSwipeRow from "../gym/GymSwipeRow";
 // is one tap in, where his own hands edit, and his edits there save directly (settled 2026-12-19).
 
 const clock = (hhmm: string) => { const { time, ap } = fmtTime(hhmm); return `${time} ${ap}`; };
-const weekday = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric" });
+/** "Sunday, Dec 27": a day of the week by its own name. */
+const dayName = weekdayLongDate;
 
 export function scheduleLead(events: EventItem[], nowHHMM: string): string {
   const timed = events.filter((e) => !!e.data.start).sort((a, b) => a.data.start.localeCompare(b.data.start));
@@ -55,12 +57,16 @@ export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenE
         </CoreSection>
       )}
       <CoreSection title="This Week">
-        {week.map((d) => {
+        {week.map((d, i) => {
           const on = eventsForDate(events, d).filter((e) => !!e.data.start).sort((a, b) => a.data.start.localeCompare(b.data.start));
           const first = on[0];
           return (
-            <CoreLine key={d} mark={kindMark("event")} lead={weekday(d)} title={on.length === 0 ? "Open Day" : on.length === 1 ? "One Event" : lineCase(`${on.length} events`)}
-              facts={first ? [`${first.data.title} ${clock(first.data.start)}`] : []} onOpen={() => onOpenPlanner(d, "day")} />
+            // THE DAY IS THE LINE'S NAME (the hierarchy sweep, 26 December 2026: "Today and This Week are the same row; the week's days do not
+            // read as days"). Today's lines lead with a time and name an event; a day of the week is named for the day, and how full it is
+            // is the fact under it.
+            <CoreLine key={d} mark={kindMark("event")} title={i === 0 ? "Tomorrow" : dayName(d)}
+              facts={[on.length === 0 ? "Open Day" : on.length === 1 ? "One Event" : lineCase(`${on.length} events`), ...(first ? [`${first.data.title} ${clock(first.data.start)}`] : [])]}
+              onOpen={() => onOpenPlanner(d, "day")} />
           );
         })}
       </CoreSection>

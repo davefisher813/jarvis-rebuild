@@ -227,7 +227,7 @@ export default function DemoMail({ onConnect }: { onConnect?: () => void }) {
       {/* 2026-10-05 (the catalog gate): the three meta lines under these rows are
           Title Case with a capital behind every number, the same words the live
           page draws ("14 Threads from 6 Senders", "About 2 Min"). */}
-      <div className="sh2 sh2-quiet"><span className="t">Tools</span></div>
+      <div className="sh2 sh2-quiet sh2-label"><span className="t">Tools</span></div>
       <div className="pad-x"><div className="card list-card-ruled">
         <div className="row" role="button" tabIndex={0} onClick={demoTap}>
           <span className="row-ico cat-bg-teal" aria-hidden="true"><Archive className="ic" /></span>

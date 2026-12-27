@@ -5844,7 +5844,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
         const piles = senderPiles(visibleRows, effTriage, vips).length;
         return (
           <>
-            <div className="sh2 sh2-quiet"><span className="t">Tools</span></div>
+            <div className="sh2 sh2-quiet sh2-label"><span className="t">Tools</span></div>
             <div className="pad-x"><div className="card list-card-ruled">
               {/* 11C: the account rather than the day. EM8: this count is
                   unmuted and NOT account-filtered, unlike the Sweep's, and

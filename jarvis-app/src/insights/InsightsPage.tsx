@@ -624,7 +624,10 @@ const musclesCard = breakdown.total === 0 ? null : (
   return (
     <>
       <HealthNav view={view} onView={onView} />
-      <div className="core-hero"><h1 className="core-title">See What Is Changing</h1>
+      {/* ONE PAGE TITLE (the hierarchy sweep, 26 December 2026: "A second page title under the first"). Health names the page above; this
+          is a section of it, so it wears a section's head. */}
+      <div className="sh2 sh2-quiet"><span className="t">See What Is Changing</span></div>
+      <div className="pad-x ins-lead">
         {section==="overview" && headline && <p className="core-lead">{headline.lift.name} · {headline.reps} Reps · {headline.from.w} → {headline.to.w} {headline.lift.unit??"lb"} · All History</p>}
       </div>
       {rangeChips}

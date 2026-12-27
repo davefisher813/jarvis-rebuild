@@ -1,4 +1,6 @@
 import { Check, Clock, Plus, Trash2 } from "../shared/icons";
+import { foldSays } from "./oneOpen";
+import { daySays } from "./daySays";
 import { Burst } from "../shared/Burst";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -226,7 +228,7 @@ export default function RemindersStrip({
       {/* I3 (2026-08-24): quiet, like every other head on Today (2026-10-05: Now too, since brand red is for what you
           can tap). This strip renders its own head rather than taking TodayPage's, which is exactly how it survived the
           first sweep. */}
-      <div className="sh2 sh2-quiet">
+      <div className="sh2 sh2-quiet" {...foldSays(...daySays.reminders(items.filter((r) => !r.done), missed.length))}>
         <span className="t">Reminders</span>
         {/* One Add, never two. An empty strip shows the LABELLED in-list create
             (which is discoverable); a populated one shows the head action

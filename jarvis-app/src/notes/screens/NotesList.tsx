@@ -687,7 +687,9 @@ export default function NotesList({
           views, out of the way of a search, a selection and the archive. */}
       {!query && !sel.active && !failedEmpty && (filter.kind === "all" || filter.kind === "pinned" || filter.kind === "unfiled") && (onBlankNote || onNewNote) && (
         <>
-          <div className="sh2 sh2-quiet"><span className="t">Start Something</span></div>
+          {/* A LABEL, NOT A HEAD (the hierarchy sweep, 26 December 2026: "'Start Something' is larger than the areas' own heads: upside
+              down"). His notes are the page; the three ways to start one are its foot. */}
+          <div className="sh2 sh2-quiet sh2-label"><span className="t">Start Something</span></div>
           {/* Doors to three screens, in the grouped card the Connections screen's Actions card already wears. */}
           <div className="pad-x"><div className="card list-card-ruled set-card">
             {([

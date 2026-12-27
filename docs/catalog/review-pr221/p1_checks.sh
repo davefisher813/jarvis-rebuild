@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# P1's own checks for PR 221 (0097 and ops/knock_kick.sql), 26 December 2026. Not part of CI: 0097 is not on main.
+# P1's own checks for PR 221 (0097 and ops/knock_kick.sql), 26 December 2026, updated for the amended head dee7a6ab. Not part of CI.
 # The first lines are doors.sh's own harness. Usage: eval "$(<tests>/local_pg.sh start)"; ./p1_checks.sh <tests>
 # Real-Postgres proof for 0089 (a seat is a name you can call, its own door, and the one-use wake email). No real project.
 #
@@ -26,7 +26,7 @@ fail=0
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected [$2] got [$3]"; fail=1; fi; }
 
 q -f "$here/stub_supabase.sql" >/dev/null
-for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 0089*|009*) continue;; esac; q -f "$f" >/dev/null; done
+for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 0089*|009*|01*) continue;; esac; q -f "$f" >/dev/null; done
 q -f "$here/fixtures/substrate_fixtures.sql" >/dev/null
 A=00000000-0000-0000-0000-00000000000a
 q -c "update auth.users set raw_app_meta_data = raw_app_meta_data || '{\"ai_allowed\":true}' where id='$A'" >/dev/null
@@ -93,7 +93,7 @@ sent=0; for i in $(seq 1 16); do dave "Everyone $i" >/dev/null; K=$(take); sent=
 check "sixteen cold broadcasts in a day with two doors: the ceiling of 24 stops the rest" "24" "$sent"
 dave "Everyone, after the ceiling" >/dev/null
 check "after the ceiling nothing is sent" "0" "$(n "$(take)")"
-check "and nothing tells him a wake was held back" "0" "$(q -c "select count(*) from agent_flag where resolved_at is null")"
+check "and with 0097 alone nothing tells him a wake was held back (0101 adds the flag: tests/wakeheld.sh)" "0" "$(q -c "select count(*) from agent_flag where resolved_at is null")"
 clean
 
 echo "-- ops/knock_kick.sql"
@@ -124,7 +124,7 @@ clean; q -c "update agent_seat set holding_until=null" >/dev/null
 q -c "alter table agent_room_message disable trigger room_knock_kick" >/dev/null; dave "Older, owed" >/dev/null
 q -c "alter table agent_room_message enable trigger room_knock_kick; truncate net.sent" >/dev/null
 dave "Newer" >/dev/null
-check "with an older message still owed, the newer post queues no call (the clock is the only path then)" "0" "$(q -c "select count(*) from net.sent")"
+check "with an older message still owed, the newer post queues the call all the same (finding 2, fixed at dee7a6ab; it was 0 at 5587f7c0)" "1" "$(q -c "select count(*) from net.sent")"
 clean; q -c "truncate net.sent" >/dev/null
 # the sender breaks: his post must still land
 q -c "create or replace function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int) returns bigint language plpgsql as \$f\$ begin raise exception 'net down'; end \$f\$" >/dev/null

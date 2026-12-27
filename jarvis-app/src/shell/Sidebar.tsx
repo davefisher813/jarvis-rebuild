@@ -94,7 +94,7 @@ const SETTINGS: { label: string; route: MoreRoute; mark?: CoreMark; also?: strin
   { label: "Email Signatures", route: "emailsignatures" }, { label: "Booking", route: "booking" },
   { label: "AI Control", route: "aicontrol", also: "ai level calls today" }, { label: "What HAiGEN May Do", route: "maydo", mark: lineMark("hand"), also: "ai permissions" }, { label: "What It Sees", route: "sees", mark: lineMark("eye"), also: "privacy" }, { label: "What It Remembers", route: "learned", also: "what haigen learned noticed correct" }, { label: "Brain Settings", route: "brainsettings" },
   { label: "Design Picks", route: "designpicks", mark: lineMark("palette") }, { label: "Learning Lab", route: "learninglab", mark: lineMark("lab") },
-  { label: "System and Backup", route: "system", mark: lineMark("wrench"), also: "advanced import restore" }, { label: "Trash", route: "trash", mark: lineMark("trash"), also: "deleted" }, { label: "Setup Questions", route: "setupsteps", mark: lineMark("edit") },
+  { label: "System", route: "system", mark: lineMark("wrench"), also: "backup advanced import restore" }, { label: "Trash", route: "trash", mark: lineMark("trash"), also: "deleted" }, { label: "Setup Questions", route: "setupsteps", mark: lineMark("edit") },
   { label: "Tour of HAiGEN", route: "tour", mark: lineMark("full") }, { label: "About", route: "about", also: "terms privacy support" },
 ];
 
