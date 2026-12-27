@@ -605,3 +605,30 @@ html[data-theme][data-palette] :is(.rep-wins .rep-win, .rep-grid .stat-tile) { b
    left the head alone at the top. What follows a head starts under the head. */
 html .screen.screen > .sh2 + .empty-state:not(.sheet-scrim *, .chat-ruled *) { flex: 0 0 auto; min-height: 0; justify-content: flex-start; }
 
+
+/* 21. A TAP IS ANSWERED THE MOMENT IT LANDS (27 December 2026; Dave: "haigens visuals and loading, processing, ect still are subpar"). Measured on every menu
+   page at 430: 289 of 575 things he can tap drew nothing while his thumb was on them, and they were the new look's own parts: every line on Needs You and on a
+   page, every door, a name in a sentence, the HAiGEN | Room switch, the conversation's own buttons. A tap whose page took a beat looked like a tap that missed.
+   The old rows and buttons always answered (a wash, a settle), and they keep theirs: they are the list below. Everything else he can press dims while it is
+   pressed, as the bar's own buttons do. On a page of lines there is no box to wash, so it is the thing itself that answers.
+   It comes in over 90 ms, slow at first, so a thumb that lands only to scroll flashes nothing; it goes back at once. Only the innermost thing pressed dims.
+   A line being swiped is moving, not pressed. The frozen guide is not touched. A new family that draws its own pressed look joins the list; anything else
+   needs nothing. tools/route-states.mjs "dead-tap" finds a control with no answer, and laws/pressAnswers.test.ts holds the rule. */
+html[data-theme][data-palette] :is(button, summary, a[href], [role="button"], [role="link"], [role="tab"]):not(
+    :disabled, [aria-disabled="true"],
+    .row, .task-row, .sched-row, .conn-row, .msg-row, .lm-row, .lifemap-row, .suggestion-row, .settings-row, .cat-row, .lib-row, .rem-row, .wk-row,
+    .card, .stream-card, .area-card, .stat-tile, .h-tile,
+    .btn, .btn-sm, .btn-icon, .btn-primary, .btn-secondary, .pill-act, .pill-action, .pill-go, .row-act, .see-all, .quiet-action, .chip, .tab,
+    .cb, .task-check, .radio, .switch,
+    .shell-btn, .side-line, .back-pill, .hdr-add, .hdr-opts, .dd, .block-menu-item, .hmenu-item,
+    .sheet-scrim, .sched-ticker, .sched-ticker *,
+    [style*="translateX"], [style*="translateX"] *
+  ):active:not(:has(:is(button, summary, a, input, select, textarea, label, [role="button"], [role="link"], [role="tab"]):active)) {
+  opacity: .55; transition: opacity 90ms ease-in;
+}
+/* The walk's one find after the rule: a row that is a real button and ends a page (Sign Out, Delete Chat History, Clear Local Data). It is one of the
+   row family, so the rule above leaves it to its own wash, and on a page the kit has taken that wash away. It dims like everything else. */
+html[data-theme][data-palette] button.row-signout:not(:disabled):active { opacity: .55; transition: opacity 90ms ease-in; }
+/* With an answer of the app's own on everything he can press, the phone's own grey flash over a tapped control is switched off for those controls: one
+   answer, in the app's look, never a grey box on a page of lines. Anything that is not a button, a link or a named control keeps the phone's. */
+html[data-theme][data-palette] :is(button, summary, a[href], [role="button"], [role="link"], [role="tab"]) { -webkit-tap-highlight-color: transparent; }
