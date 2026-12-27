@@ -176,6 +176,17 @@ describe("the way back to the conversation", () => {
     // The page can still be settling when its row is first found, so the tap is on the row that is standing.
     await waitFor(() => { fireEvent.click(screen.getByText("Arrange the Sidebar", { selector: ".conn-name" })); expect(screen.getByText("Done Arranging")).toBeInTheDocument(); }, { timeout: 8000 });
   }, 40_000);
+
+  // Alfred, 27 December 2026: the month's report could not be found by "Monthly", "Monthly Review" or "Review". No screen
+  // calls it that; it is on Insights, so the search finds Insights by those words.
+  it("the month's report is found by the words a person reaches for", async () => {
+    open("u-form-month");
+    const side = await menu();
+    for (const said of ["Monthly", "Monthly Review", "Review", "Report"]) {
+      fireEvent.change(side.getByRole("textbox"), { target: { value: said } });
+      await waitFor(() => expect(side.getByText("Insights"), said).toBeInTheDocument());
+    }
+  }, 40_000);
 });
 
 describe("recent searches (the standard audit, item 49)", () => {

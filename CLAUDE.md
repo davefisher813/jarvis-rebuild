@@ -53,6 +53,8 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
 - **The second tier and the tracker** (same record; `laws/secondTier.test.ts`): a field head on a record page is a small label (`.sh2-label`, `.dec-record`), never a strong head over one line. An event
   sheet leads with its day and time (`RecordView.lead`). A job with a track wears its tracker on the Hub by itself (`hub/stages.ts` `trackProgress`): steps done of all over the meter, the step in hand
   by name, never a percent, and only what waits on him is loud. A tracker in chat or on Projects, or one made the moment a build is asked for, needs a server record and is NOT built.
+  It draws in ONE place, a job's line on the Hub's Agents tab, and only once that job has a stage record. Live held no job on 27 December 2026 and 0088 is not recorded as applied, so nothing draws there
+  yet: never report the tracker as visible to him until a live job wears one. The monthly review is the month's report under Insights ("December, So Far"); no screen says "Monthly Review", and the menu's search finds Insights by those words.
 - **What is due leads and what is done goes last.** Area pages: Coming Up, Up Next, Projects, Goals, then This Week, and "Add to ..." is the page's last line. Finances: Bills, tagged tasks, Accounts, Saving
   Toward, Paid This Month, and the Tracker is a door at the foot. Health: the doors stay under the week ("Do not bury it"), then Coming Up and Up Next; a reminder taken today goes under what is next.
   All Areas: while any area holds open work, the ones with none are one sentence at the foot; Health still leads.
