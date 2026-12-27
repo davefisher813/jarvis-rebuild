@@ -19,6 +19,7 @@ import { ChevronRight } from "../shared/icons";
 import { timing } from "../today/Remodel";
 import { askDayPanel } from "../today/dayPanels";
 import { effectiveKind } from "../categories/kinds";
+import { useUnread } from "../chat/chatTools";
 
 // THE POP-OUT SIDEBAR (F3 AB as pictured, in the build on Dave's ruling of 22 December 2026: "Everything else, every page and list and
 // setting, lives in the pop-out sidebar and opens from there. No digging."). The places on top with what is waiting in them, his separate chats, his
@@ -127,6 +128,8 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   const notes = useOptionalNotes(), ledger = useOptionalLedger();
   const [q, setQ] = useState("");
   const [threads, setThreads] = useState<ChatThread[]>([]);
+  // A chat he marked to come back to says so on its line until he opens it (chat/chatTools.ts). A word on the line, nothing reordered.
+  const unread = useUnread(useUserId() ?? null);
   const [areas, setAreas] = useState<{ id: string; name: string; kind: string }[]>([]);
   const [pins, setPins] = useState<{ id: string; title: string }[]>([]);
   const [who, setWho] = useState("");
@@ -236,7 +239,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
       { key: "messages", label: "Communications", also: "email mail", mark: place("messages", "fam-people"), fact: "Email", on: at("messages"), open: go(() => doors.place("messages")) },
       { key: "money", label: "Finances", also: "money bills", mark: place("money", "fam-money"), fact: facts.bills, on: at("money"), open: go(() => doors.place("money")) },
     ] },
-    { title: "Your Chats", lines: threads.map((t) => ({ key: "chat-" + t.id, label: t.title, mark: lineMark("words"), on: thread === t.id, open: go(() => doors.chat(t.id)) })) },
+    { title: "Your Chats", lines: threads.map((t) => ({ key: "chat-" + t.id, label: t.title, mark: lineMark("words"), fact: unread.includes(t.id) ? "Unread" : undefined, on: thread === t.id, open: go(() => doors.chat(t.id)) })) },
     { title: "Pinned", lines: pins.map((p) => ({ key: "pin-" + p.id, label: p.title, mark: kindMark("note"), open: go(() => doors.note(p.id)) })) },
   ];
   /** Not on the list, and still found by the search: the conversation, every setting by name, the buttons in the top bar, and the Money area. */

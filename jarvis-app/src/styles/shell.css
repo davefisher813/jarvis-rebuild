@@ -206,3 +206,34 @@ html[data-accents] .core-hero.role-yellow { --role: var(--cat-yellow); }
 .quietHome #handled:has(> .secthead + .away-none:last-child) { display: none; }
 /* "Nothing changed" is said only when nothing at all stands under While You Were Away. */
 .away-none:not(.secthead + .away-none) { display: none; }
+
+/* A MESSAGE'S OWN MENU AND MARKS (chat/MessageMenu.tsx, Dave, 26 December 2026). His reactions, the words to select from, the quote a reply
+   carries, and what he did to a message said under it in small words. Lines and chips, never a box of its own. */
+.chat-react-row { display: flex; justify-content: space-between; gap: var(--s-1); padding: var(--s-1) var(--s-4) var(--s-2); }
+.chat-react-pick { flex: 1; min-width: 44px; min-height: 48px; padding: 0; border: 0; border-radius: var(--r-inner); background: none; font-size: 26px; line-height: 1; cursor: pointer; }
+.chat-react-pick[aria-pressed="true"] { background: var(--surface-2); }
+.chat-select-words { max-height: 42vh; overflow-y: auto; margin: 0 var(--s-4) var(--s-2); padding: var(--s-2) 0; color: var(--tx-1); font-size: var(--t-body); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; text-align: start; -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+.chat-when-chips { padding-inline: 0; flex-wrap: wrap; }
+.chat-marks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); margin-top: var(--s-1); font-size: var(--t-sub); color: var(--tx-3); }
+.chat-marks .chat-reacted { min-height: 28px; padding: 0 var(--s-2); font-size: 16px; line-height: 1; }
+.chat-quote { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px; margin-bottom: var(--s-1); padding: 2px 0 2px var(--s-3); border: 0; border-inline-start: 3px solid var(--tx-3); background: none; color: var(--tx-2); font: inherit; font-size: var(--t-sub); text-align: start; cursor: pointer; }
+.chat-quote-who { font-weight: var(--w-semi); }
+.chat-quote-words { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-row-found > .chat-bubble { outline: 2px solid var(--focus-ring, var(--tx-1)); outline-offset: 4px; border-radius: var(--r-inner); }
+
+/* The one line he put above his own conversation: the message he pinned. Plain page colour, so nothing shows through it as he scrolls. */
+.chat-pinned { position: sticky; top: 0; z-index: 1; flex: none; display: flex; align-items: center; gap: var(--s-2); width: 100%; min-height: 48px; padding: 0; border: 0; border-bottom: 1px solid var(--divider); background: var(--bg); color: var(--tx-1); font: inherit; font-size: var(--t-sub); text-align: start; cursor: pointer; }
+.chat-pinned > .ic { flex: none; width: 20px; height: 20px; }
+.chat-pinned-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-pinned-more { flex: none; color: var(--tx-3); }
+
+/* The conversation's tools: a field, then lines. */
+.chat-tool-sheet .chat-tool-list { max-height: 52vh; overflow-y: auto; padding: var(--s-2) var(--screen-x) 0; }
+.chat-tool-list > .row.chat-said-row { width: 100%; min-height: var(--row-h, 56px); padding-inline: 0; border: 0; background: none; color: var(--tx-1); font: inherit; text-align: start; cursor: pointer; }
+.chat-said-line { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.chat-tool-date { display: flex; flex-direction: column; gap: var(--s-1); }
+.chat-tool-label { font-size: var(--t-sub); color: var(--tx-2); }
+/* On his own filled bubble the marks and the quote read the bubble's ink, a step quieter, never the page's grey on a dark fill. */
+.chat-user .chat-marks, .chat-user .chat-quote { color: color-mix(in srgb, currentColor 74%, transparent); }
+.chat-user .chat-quote { border-inline-start-color: currentColor; }
+.chat-user .chat-marks .fact, .chat-user .chat-marks .facts { color: inherit; }
