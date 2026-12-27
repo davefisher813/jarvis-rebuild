@@ -51,14 +51,15 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
 - **The second tier and the tracker** (same record; `laws/secondTier.test.ts`): a field head on a record page is a small label (`.sh2-label`, `.dec-record`), never a strong head over one line. An event
   sheet leads with its day and time (`RecordView.lead`). A job with a track wears its tracker on the Hub by itself (`hub/stages.ts` `trackProgress`): steps done of all over the meter, the step in hand
   by name, never a percent, and only what waits on him is loud. A tracker in chat or on Projects needs a server record and is NOT built.
-  It draws in ONE place, a job's line on the Hub's Agents tab. A track's first step is his approval, and the live database (0088) refuses an assistant's Approved
-  unless it cites one of his DIRECT rulings by id; three exist (D3, D4, D5). **A build says it is a build** (0102, written 27 December 2026 on his "I approve"; NOT applied live by the session that wrote it):
+  It draws in ONE place, a job's line on the Hub's Agents tab. A track's first step is his approval. The live database (0088) still takes an assistant's Approved
+  that cites ANY of his direct rulings by id (three exist: D3, D4, D5): that is a hole, 0102 closes it, and no seat uses it meanwhile. **A build says it is a build** (0102, written 27 December 2026 on his "I approve"; NOT applied live by the session that wrote it):
   `checkpoint` with `track: "software"` when the job opens, once, and the line wears its tracker at 0 of 6 from that moment (`hubClient.tracksFor`). Whose the first step is, is HIS switch per assistant,
-  "Start a Build" on the assistant's page (`build_grant`): Ask Me for everyone until he moves it (one tap on the job, words optional), You're Free (the assistant's own first step, recorded `standing` and said on
-  the stage), Never. The migration gives Free to nobody; `ops/build_free_on.sql` sets ONE account's assistants free and is run only on his own order, never from a report. A cited ruling counts only on a job
-  opened under that ruling's scope; a declared job with no finished track is never done; the calendar track's approval is his alone. Until 0102 is live only a job waiting on him can be started by his tap
-  (`StageSheet`'s `startsHere`); a job that never said what it is gets no Approve. Never cite a ruling that does not cover the build, and never report the tracker as visible to him until a live job wears one.
-  Proof: `tests/buildtrack.sh` (76 checks, local Postgres). The monthly review is the month's report under Insights ("December, So Far"); no screen says "Monthly Review", and the menu's search finds Insights by those words.
+  "Start a Build" on the assistant's page (`build_grant`): Ask Me for everyone until he moves it (one tap on the job, words optional), You're Free (the first step of a build that assistant has and has not put to him, recorded `standing`
+  and said on the stage), Never. That switch is the ONLY way an assistant's Approved is taken: citing a ruling approves nothing (the scope a job is opened under is the assistant's own word, so `scope` is a label
+  for his record), and the calendar track's approval is his hand alone. The migration gives Free to nobody; `ops/build_free_on.sql` sets ONE account's assistants free and is run only on his own order, never
+  from a report. A job is never named and done in one call, and a declared job with no finished track is never done. Until 0102 is live only a job waiting on him can be started by his tap
+  (`StageSheet`'s `startsHere`); a job that never said what it is gets no Approve. Never approve your own job by citing a ruling, and never report the tracker as visible to him until a live job wears one.
+  Proof: `tests/buildtrack.sh` (95 checks, local Postgres; Dot reviews it, and found seven holes across two passes). The monthly review is the month's report under Insights ("December, So Far"); no screen says "Monthly Review", and the menu's search finds Insights by those words.
 - **What is due leads and what is done goes last.** Area pages: Coming Up, Up Next, Projects, Goals, then This Week, and "Add to ..." is the page's last line. Finances: Bills, tagged tasks, Accounts, Saving
   Toward, Paid This Month, and the Tracker is a door at the foot. Health: the doors stay under the week ("Do not bury it"), then Coming Up and Up Next; a reminder taken today goes under what is next.
   All Areas: while any area holds open work, the ones with none are one sentence at the foot; Health still leads.
@@ -344,8 +345,9 @@ four places only: While You Were Away as proof (`today/verifiedWork.ts`), the Hu
 line at three a week. Evidence keeps an identifier's exact shape (`proofCase`). The live database was found to hold a different stage tracking under
 0077's names (compared 2026-12-21: other stages, other arguments; since 0084 its table cannot take a row). 0088 puts 0077 back whole, keeping any old row
 in `work_stage_before_0088`. 0088 is applied live (P1 in the Room, 22 December 2026; Alfred, 27 December; the live door answered `APPROVAL_REQUIRED` that day, which is 0088's own rule). Proof, against the live text itself: `tests/stagerepair.sh`.
-0102 (27 December 2026, NOT applied): a job says what it is (`work_item.track`, `scope`), the three holes Dot found in 0088 are closed (any ruling approved any job; a failed first stage read as finished; a build with
-no stage could be done on a link), and `build_grant` holds his per-assistant switch. It replaces three of 0088's functions, so if 0088 is ever run again, run 0102 after it. Every older proof loads the database
+0102 (27 December 2026, NOT applied): a job says what it is (`work_item.track`; `scope` is a label), the holes Dot found in 0088 and in this file's first form are closed (any ruling approved any job; a failed
+first stage read as finished; a build with no stage could be done on a link; a job named and done in one call; a calendar job approved under a cited ruling; a free assistant starting a job another has), and
+`build_grant` holds his per-assistant switch, the only way an assistant's Approved is taken: after 0102 "cited from his ruling" above no longer approves anything. It replaces three of 0088's functions, so if 0088 is ever run again, run 0102 after it. Every older proof loads the database
 without `01*` migrations. Record: `docs/catalog/AGENT-LAYER-PHASE4.md`, "A build says it is a build".
 The hub is built (`docs/catalog/AGENT-HUB.md`, Dave's order of 18 Dec): migration 0078 (agent_room_message, agent_checkin), three methods
 (`checkin`, `room.post`, `room.read`), and his three tiers per assistant per action enforced at the gateway (step 4c, `POLICY_NEVER`) and again
