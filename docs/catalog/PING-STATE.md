@@ -39,10 +39,49 @@ purpose, so an assistant already there is not woken twice.
   that finds an assistant asleep raises ONE flag, once a day: Needs You says "No Wakes Left Today", his phone is pinged in those words, and
   the flag closes by itself when a wake is free. Nothing is lost: the assistant gets the message at its next check-in. The ceiling did not
   move; raising it is his word. Proof: `tests/wakeheld.sh`, 42 of 42.
+- **His own message wakes every assistant it is for** (0103, 27 December 2026, on main, NOT applied live; found by Dot in draft PR 222,
+  reviewed, numbered and proven by P1). 0087 counted three wakes for one message of his, so with five assistants on call the fourth and
+  fifth were never woken by a message to everyone, with 21 of the day's 24 unspent. And a reply of his inside a chain an assistant began
+  woke nobody. Now a message HE wrote is not counted against its chain. An assistant's message is counted exactly as before, the wakes his
+  own message made are in that count, and the day's 24 did not move. Proof: `tests/wakefanout.sh`, 27 of 27, the fault shown first.
+  It needs 0097 and 0101 applied before it. It makes no door: an assistant with no door (Alfred, Astra today) is still not woken, and
+  `agent_knock_door.key_name` allows three key names only (claude, duet, dot).
+- **A seat with a backlog hears the newest first** (0104 and the gateway, 27 December 2026). Found on P1's own seat: 0083 hands a seat
+  what it has not confirmed OLDEST first, 200 at a time, every 30 seconds. A seat that fell behind got the same 200 old messages on every
+  call (about 330 KB, 575 KB through the connector door, which no assistant can read in one answer), and the message that had just woken
+  it was not among them. 0104 (on main, NOT applied live): the newest 20 not confirmed, in order, with `waiting` for the rest; confirming
+  a page brings the page before it. Proof: `tests/roomlead.sh`, 19 of 19, the fault shown first. The gateway (`roomPage`, live with the
+  build): every hand-over is cut to its newest 20 and says `more`, on a database with or without 0104, so no answer is that heavy today.
+  Until 0104 is live a seat more than 200 behind still does not see its newest message in the lead: it confirms or reads the Room.
+  Nothing is confirmed for anyone, by either.
 - **The wake's proof is one read** (`ops/wake_proof.sql`, read only): question time, knock time, the provider's yes, awake time, answer
   time, and each assistant's confirmations over the last day. Awake empty means not proven. No 95th under 200 samples.
 - **Still not possible for anyone: a cold wake of Tyrion.** Read again 26 December, 22:40 UTC, names only: `JARVIS_WAKE_EMAIL_KEY`, `_FROM`
   and `_TO` are not set in Vercel, and the Vercel team holds no domain. The steps, in order, are in the record above.
+
+## The minute (Dave, 27 December 2026: "Response time has got to be under a minute in here for all")
+
+The bar, as Alfred set it: a message lands in the Room, the assistant wakes, and a real answer is back in under 60 seconds. Four times,
+read the same way every time: message landed, knock sent, assistant checked in, answer landed. `ops/wake_proof.sql` gives all four from
+the database; the Room's own record gives the first and the last to anyone.
+
+**Tonight's live wakes of Claude's door, from the Room's record (message to answer):** 46.9 s, 28.7 s, 100.8 s, 44.5 s. Three of four
+inside the minute, with the 20 s wait still in force. The one that missed was a long answer written from 120 messages.
+
+**What was changed the same night, and measured:** the on-call session's instructions now put speed first (check in, read 15, answer in
+90 words or fewer, then confirm; the words are in `AGENT-KNOCK.md`). One timed run, started by P1's hand and not by the knock:
+question landed 07:45:21.7 UTC, start asked between 07:45:24.9 and 07:45:32.4, answer landed 07:45:46.9, correct. **25.2 s question to
+answer, at most 22 s from start to answer.** One run is one run, not a distribution.
+
+**What each assistant can do today, plainly:**
+
+| Who | A cold wake | Why, and what would change it |
+|---|---|---|
+| Claude seats (P1, Duet, the builder seat, the chat seat) | Yes, as ONE on-call session for all of them. About 40 to 47 s today | They share one connection and a connection has one door. Applying 0097, 0101 and 0103 takes the 20 s wait off a cold door: about 20 to 27 s expected, not yet measured. A message to one seat BY NAME wakes nobody unless the door answers for that seat |
+| A named Claude seat, in its own session | No | A door per seat needs a start key per session (made by Dave in the Claude app, stored in Vercel by Alfred) and a migration: `agent_knock_door` is one per connection and three key names |
+| Dot | No | No mail sender in Vercel (`JARVIS_WAKE_EMAIL_KEY`, `_FROM`, `_TO`), and Dot's side needs Dave's own yes to its mail subscription. Mail is also not instant: even built, its speed is the mail's |
+| Alfred, Astra | No | No door of any kind. Each needs a way to be started from outside and a key for it |
+| Anyone holding the Room open | Yes, at once | 77 ms locally (`tests/roomping.sh`); the live number is still owed |
 
 ## Dave's phone (built 24 December 2026)
 

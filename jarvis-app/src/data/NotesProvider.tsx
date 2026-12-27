@@ -422,6 +422,9 @@ export function useBackup(): BackupService {
   return s;
 }
 
+/** Outside the provider (a component test, the bench): a message is read, and its menu offers nothing that writes. */
+export function useOptionalChat(): ChatService | null { return useContext(ChatContext) ?? null; }
+
 export function useChat(): ChatService {
   const s = useContext(ChatContext);
   if (!s) throw new Error("useChat must be used inside NotesProvider");
@@ -490,6 +493,9 @@ export function useTrash(): TrashService {
   if (!s) throw new Error("useTrash must be used inside NotesProvider");
   return s;
 }
+
+/** Outside the provider (a component test, the bench): no trash, so the caller offers no delete. */
+export function useOptionalTrash(): TrashService | null { return useContext(TrashContext) ?? null; }
 
 export function useSettings(): SettingsService | null {
   return useContext(SettingsContext);

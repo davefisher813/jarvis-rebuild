@@ -8,7 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { createPortal } from "react-dom";
 import { refileWith, type Undo } from "./refile";
 import PageHeader, { BarAction } from "../shared/PageHeader";
-import { ArrowDown, Mic, Sparkles, Volume2, X as XClose } from "../shared/icons";
+import { ArrowDown, CornerUpLeft, Mic, Sparkles, Volume2, X as XClose } from "../shared/icons";
 import { bus } from "../events";
 import { RecordDoor, type JobProof } from "../core/recordViews";
 import { continuityOverview } from "../hub/hubClient";
@@ -19,6 +19,9 @@ import { useLearnedList } from "./useLearnedList";
 import { weekdayShortDate } from "../shared/dateFormat";
 import type { RecordRef } from "../core/RecordSheet";
 import { clearAbout, readAbout, useAboutRecord } from "./aboutRecord";
+import ConversationTools from "./ConversationTools";
+import { jumpToMessage, openChatTool } from "./chatTools";
+import { clearReply, replyForModel, takeReply, useReply } from "./replyTo";
 import { COACH_THREAD } from "./coachThread";
 import { COACH_PRIVATE, COACH_UNREAD, coachInstructions, coachScene } from "../gym/coach";
 import { healthIsPrivate } from "../categories/privateAreas";
@@ -84,6 +87,8 @@ import ChatBox, { type ChatBoxHandle, type Sent } from "../box/ChatBox";
 import { chatBegun, fileOf, keepBox, readBox, dropFile, type BoxFile } from "../box/keep";
 import { bringOver, cameBack, hearSaying, saidIt, savedIt, saying, sayNext, setSaying, type Saying } from "../box/saying";
 import { useCapturing } from "../box/capturing";
+import HandoverLine from "./HandoverLine";
+import { lastSaid } from "../deliver/handover";
 import { stepAgain } from "../ai/again";
 import { mark, modelTook } from "../box/trace";
 import { fmtTime, nextOccurrence } from "../schedule/calendar";
@@ -123,7 +128,7 @@ import { amendLogged, logSpokenSet, removeLogged, setScene } from "../capture/lo
 import type { ChatMessage } from "./ChatService";
 import { hashPayload } from "../substrate/canonical";
 import type { Json } from "../substrate/contracts";
-import type { ChatProvenance, InboxReversal } from "./types";
+import type { ChatProvenance, ChatQuote, InboxReversal } from "./types";
 import type { EventItem } from "../schedule/types";
 import type { SheetCategory } from "../tasks/screens/TaskSheet";
 import { emit } from "../events";
@@ -146,6 +151,8 @@ import FilingSheet from "../ai/FilingSheet";
 import { chatFilingText } from "./filingText";
 import { flagOn } from "../substrate/flags";
 import { capturePeople } from "../paste/captureContext";
+import { useFreshLists } from "../data/useFreshLists";
+import { ENTITY_CHAT } from "./types";
 
 // Chat (addendum item 23): one box that ANSWERS (deterministic Q&A first,
 // grounded AI second, honest refusal offline), ACTS (command parser under
@@ -189,7 +196,7 @@ const tooLong = (e: unknown) => (isProviderError(e) && e.code === "AI_PROVIDER_T
 const readCorrectionOrCommand = (text: string) => !!parseCommand(text) || !!readEventChange(text) || !!correctionLead(text) || inboxTitle(text) !== null || decisionWords(text) !== null;
 
 export function recentTurns(
-  stored: { data: { role: "user" | "jarvis"; text: string; provenance?: { kind: string; who?: string } } }[],
+  stored: { data: { role: "user" | "jarvis"; text: string; provenance?: { kind: string; who?: string }; reply?: ChatQuote } }[],
   latest: string,
   room = HISTORY_CHARS,
 ): { role: "user" | "assistant"; content: string }[] {
@@ -199,7 +206,7 @@ export function recentTurns(
   // The message just stored is `latest`, added below. On a retry it is the one that failed, still the last thing the person said.
   const prior = (said[said.length - 1]?.data.role === "user" ? said.slice(0, -1) : said)
     .slice(-HISTORY_TURNS)
-    .map((m) => ({ role: m.data.role === "user" ? "user" as const : "assistant" as const, content: m.data.provenance?.kind === "team" ? `[From ${m.data.provenance.who ?? "an agent"}] ${m.data.text}` : m.data.text }));
+    .map((m) => ({ role: m.data.role === "user" ? "user" as const : "assistant" as const, content: m.data.provenance?.kind === "team" ? `[From ${m.data.provenance.who ?? "an agent"}] ${m.data.text}` : replyForModel(m.data.reply, m.data.text) }));
   // The newest turns first. One too long for what is left keeps its end, so "go on" after a long answer still has the answer behind it.
   const kept: typeof prior = [];
   let left = room;
@@ -210,7 +217,9 @@ export function recentTurns(
     break;
   }
   while (kept.length && kept[0]!.role !== "user") kept.shift();
-  return [...kept, { role: "user" as const, content: latest }];
+  // The message his newest line answers rides with it, as a quote (chat/replyTo.ts).
+  const newest = said[said.length - 1];
+  return [...kept, { role: "user" as const, content: latest && newest?.data.role === "user" ? replyForModel(newest.data.reply, latest) : latest }];
 }
 
 interface PendingChoice {
@@ -298,12 +307,15 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
 
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [past, setPast] = useState(false);
+  // His own task is being saved from his own words (ownNow): no card is drawn in the moment between its being read and its being saved.
+  const [owning, setOwning] = useState(false);
   const about = useAboutRecord(owner);
+  const replying = useReply(thread);
   // DETAIL B: a task, an event or a person named in the conversation opens in the one reading sheet, over it, and Close comes back to this line.
   const [record, setRecord] = useState<RecordRef | null>(null);
   const open = useCallback((kind: string, id: string) => {
     // A line he said earlier in this conversation is the conversation itself: it is brought into view where it stands.
-    if (kind === "said") { document.querySelector(`[data-mid="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "center" }); return; }
+    if (kind === "said") { if (!jumpToMessage(id)) document.querySelector(`[data-mid="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "center" }); return; }
     if (kind === "task" || kind === "event" || kind === "person" || kind === "waiting" || kind === "job") setRecord({ kind, id }); else goTo?.(kind, id); }, [goTo]);
   // His assistants' jobs, for a commitment's sheet and for "who owes me": each with the newest proof on record. Null when out of reach.
   const readJobs = useCallback(async () => {
@@ -514,7 +526,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   }, [chat]);
   useEffect(() => { void reload(); }, [reload]);
   // An Undo tapped on another page is said in this conversation too.
-  useEffect(() => (main ? chat.subscribe(() => void reload()) : undefined), [chat, reload, main]);
+  // And so is what he does to a message from its menu (a star, an edit, a delete), in whichever conversation it stands.
+  useEffect(() => chat.subscribe(() => void reload()), [chat, reload]);
+  // And what was said, edited or deleted on his other device, while this one is open (data/realtimeSync.ts).
+  useFreshLists([ENTITY_CHAT], reload);
   // Where he is on the page: at the foot, a little up, or far enough that the way back down is worth a button.
   const atFoot = useRef(true);
   const [away, setAway] = useState(false);
@@ -1620,7 +1635,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       if (say_) {
         setSaying(boxKey, say_.id, "saving");
         const files = say_.files.map((f) => ({ name: f.name, mime: f.mime, held: f.id }));
-        const line = { role: "user" as const, text, ...(files.length ? { files } : {}) };
+        // The message this line answers (chat/replyTo.ts): carried on the line, and taken off the box as it goes.
+        const answers = takeReply(thread);
+        const line = { role: "user" as const, text, ...(files.length ? { files } : {}), ...(answers ? { reply: answers } : {}) };
         if (files.length) holdOwed(say_.id);
         // Saved with a picture: the picture is owed to the line before the line leaves this list, so there is no moment when nothing holds it.
         const stored = await chat.append(line, draw(line, say_.id), (ok) => { if (!ok) { setSaying(boxKey, say_.id, "failed"); return; } if (files.length) owe(boxKey, say_.id, say_.files); savedIt(boxKey, say_.id); }).then(() => true, () => false);
@@ -1703,8 +1720,14 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               return;
             }
             const version = tools.store.limits.version;
-            const result = await tools.inbox(title);
-            if (result.state === "proposed") await ownNow(result.proposalId, version, pasted);
+            // "No approval card, ever" (Dave, 26 December 2026): the proposal is open for an instant before it is saved, and its card was
+            // drawn for that instant. A test that expected the card passed only by catching it there.
+            setOwning(!pasted);
+            let result: Awaited<ReturnType<typeof tools.inbox>>;
+            try {
+              result = await tools.inbox(title);
+              if (result.state === "proposed") await ownNow(result.proposalId, version, pasted);
+            } finally { setOwning(false); }
             if (result.state !== "proposed") {
               box.current?.give({ text });
               await say("jarvis", "Couldn’t prepare the task · Nothing added", { kind: "error" });
@@ -2751,8 +2774,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
 
   // The main conversation reads forward from today: what was said before folds into one line.
   const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
-  const isEarlier = (m: ChatMessage) => main && Date.parse(m.data.ts) < dayStart.getTime();
+  const dayMs = dayStart.getTime();
+  const isEarlier = useCallback((m: ChatMessage) => main && Date.parse(m.data.ts) < dayMs, [main, dayMs]);
   const earlier = msgs.filter(isEarlier);
+  const openPast = useCallback(() => setPast(true), []);
   const shown = main ? msgs.filter((m) => !isEarlier(m)) : msgs;
   // The newest answer wears its actions. Try Again is there only for the AI's own words: a receipt or an answer read from his records
   // would come out the same, and asking twice for a change could make it twice.
@@ -2804,6 +2829,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       {thread === undefined ? <PageHeader title="Chat" headActions={toolsOn && <button type="button" className="nav-action-text" onClick={() => setPanel("tools")}>Chat Tools</button>} hero={<div className="pagehead-title">HAiGEN</div>} />
         : thread && <div className="core-tools chat-thread-tools">
           {toolsOn && <CoreDoor mark={lineMark("ai")} onClick={() => setPanel("tools")}>Chat Tools</CoreDoor>}
+          {msgs.length > 0 && <CoreDoor mark={lineMark("search")} onClick={() => openChatTool("search")}>Search This Chat</CoreDoor>}
           {msgs.length > 0 && onDeleteThread && <CoreDoor mark={lineMark("trash")} onClick={() => setDeleting(true)}>Delete This Chat</CoreDoor>}
         </div>}
       {record && goTo && <RecordDoor open={record} onEdit={(r) => goTo(r.kind === "job" ? "room" : r.kind, r.id)} onClose={() => setRecord(null)} readJobs={readJobs} />}
@@ -2811,6 +2837,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         { key: "delete", icon: "trash", label: "Delete Every Message in It", onClick: () => { setDeleting(false); onDeleteThread(); } },
         { key: "keep", icon: "back", label: "Keep It", onClick: () => setDeleting(false) },
       ]} />}
+      {/* Outside the thread on purpose: the thread is a scroll box of its own (it never scrolls, but a pinned line inside it had nothing to
+          stay against and slid away with the page). */}
+      <ConversationTools msgs={msgs} thread={thread} isEarlier={isEarlier} openEarlier={openPast} />
       <div className="chat-thread">
         {/* The coach's own first screen: four questions it can answer, which fill the box rather than send. Every other empty chat starts with
             the three questions above the box, further down. */}
@@ -2827,6 +2856,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           </div>
         )}
         {lines}
+        {/* The handover (chat/HandoverLine.tsx): one line of what needs him first, when he opens the main conversation. Never while he is
+            talking or typing, never over a card. Not a message: nothing of it is saved or sent to the model. */}
+        {main && goTo && <HandoverLine hold={capturing || busy || anyCard} said={lastSaid(msgs)} open={() => goTo("needs", "")} />}
         {/* UP-PLAT-08: refile chips, Smart Paste's anatomy applied to bytes.
             Only on the file still in hand, and only the three places it did
             NOT go: a chip that files it where it already is does nothing and
@@ -2868,15 +2900,17 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           yes={review.cmd.kind === "deleteTask" ? "Delete Task" : review.cmd.kind === "reschedule" ? "Move Task" : "Mark Done"}
           onYes={() => void runCommand(review.cmd, review.target, review)} onNo={() => setReview(null)} />}
         {/* e · Multiple requests, A, Next action (Dave's final picks, 2026-12-18): each card stays its own approval */}
-        <NextAction steps={capturing ? NO_CARDS : tools.proposals} label={(card) => cardLines(card.content)[1] ?? cardLines(card.content)[0] ?? "Change"} render={(card) => <ProposalCards key={card.id}
+        <NextAction steps={capturing || owning ? NO_CARDS : tools.proposals} label={(card) => cardLines(card.content)[1] ?? cardLines(card.content)[0] ?? "Change"} render={(card) => <ProposalCards key={card.id}
           proposals={[card]}
           onApprove={(p) => void approveCard(p)}
           onCancel={(p) => void cancelCard(p)}
           onDismiss={(p) => tools.dismiss(p.id)}
         />} />
-        {/* While the model looks things up, one honest line of what is being looked at. Not stored: it is gone when the answer lands. */}
+        {/* While the model looks things up, one honest line of what is being looked at. Not stored: it is gone when the answer lands.
+            The three dots before it move (27 December 2026): still words were the only sign of life for as long as an answer took, and a
+            long one read as stuck. They are drawn, never read out, and stand still under Reduce Motion. */}
         {(tools.working || thinking || (slow && !approval)) && (
-          <div className="chat-bubble chat-jarvis chat-thinking" role="status" aria-live="polite"><div className="chat-text">{tools.working ?? (thinking ? "Thinking" : "Looking")}…</div></div>
+          <div className="chat-bubble chat-jarvis chat-thinking" role="status" aria-live="polite"><div className="chat-text"><span className="chat-live" aria-hidden="true"><i /><i /><i /></span>{tools.working ?? (thinking ? "Thinking" : "Looking")}…</div></div>
         )}
         {/* 2026-10-24: Try Again only after a failure that asking again can fix: a button that cannot work would be the old "Try again"
             lying in a new place. 26 December 2026 ("Just don't give me problems without solutions all day"): a failure only the team can
@@ -2950,6 +2984,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       )}
       {((bar: ReactNode) => dock ? createPortal(bar, dock) : bar)(<div className="ruled chat-dock">
       {(fresh || (away && shown.length > 0)) && <div className="chat-jump"><button type="button" className="chip" onClick={toFoot}>{fresh ? "New Answer" : "Latest"}<ArrowDown className="ic" /></button></div>}
+      {replying && <div className="chat-about" data-replying>
+        <button type="button" className="chat-about-name" onClick={() => jumpToMessage(replying.id)}><CornerUpLeft className="ic" /><span className="chat-about-words">Replying to {replying.role === "user" ? "You" : "HAiGEN"}: {replying.text}</span></button>
+        <button type="button" className="shell-btn" aria-label="Stop Replying" onClick={() => clearReply(thread)}><XClose className="ic" /></button>
+      </div>}
       {about && <div className="chat-about">
         <button type="button" className="chat-about-name" onClick={() => onOpen?.(about.kind, about.id)}><KindGlyph kind={kindOf(about.kind)} /><span className="chat-about-words">About {about.label}</span></button>
         <button type="button" className="shell-btn" aria-label={`Stop Asking About ${about.label}`} onClick={clearAbout}><XClose className="ic" /></button>

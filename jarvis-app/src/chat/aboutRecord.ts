@@ -30,6 +30,8 @@ export const askThread = () => where;
 export const askAbout = (owner: string, r: AboutRecord) => { opened += 1; where = r.kind === "workout" ? COACH_THREAD : null; put({ ...r, owner }); };
 /** The coach chat, with nothing named. */
 export const openCoach = () => { opened += 1; where = COACH_THREAD; put(null); };
+/** One of his conversations, by name of nothing: a starred message lives in it. Null is the main conversation. */
+export const openChat = (thread: string | null) => { opened += 1; where = thread; heard.forEach((f) => f()); };
 export const clearAbout = () => { if (now) put(null); };
 export function useAboutRecord(owner: string | null): AboutRecord | null {
   const v = useSyncExternalStore(subscribe, () => now);

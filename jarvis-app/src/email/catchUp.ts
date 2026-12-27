@@ -55,7 +55,7 @@ export async function catchUpMail(client: RpcClient | null, deps: CatchUpDeps): 
       const r = await syncAccount(deps.token(), a.address, null, deps.doFetch).catch(() => null);
       if (!r || !r.ok) break;
       good = true;
-      if (r.value.coverage_complete !== false) break;
+      if (r.value.coverage_complete !== false || r.value.rest) break;
       idle = r.value.synced + r.value.removed > 0 ? 0 : idle + 1;
     }
     if (good) read++;
@@ -73,7 +73,8 @@ export async function readMailNow(token: string | null | undefined, address: str
     const r = await syncAccount(token, address, null, doFetch).catch(() => null);
     if (!r || !r.ok) return good;
     good = true;
-    if (r.value.coverage_complete !== false) break;
+    // Gmail has given it all it will this minute: asking again at once would only be refused, and leave an error on a mailbox that is catching up.
+    if (r.value.coverage_complete !== false || r.value.rest) break;
     idle = r.value.synced + r.value.removed > 0 ? 0 : idle + 1;
   }
   return good;

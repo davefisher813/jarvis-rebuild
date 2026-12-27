@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useState } from "react";
+import SkeletonScreen from "../shared/SkeletonScreen";
 import { lazyWithRecovery } from "../shell/chunkRecovery";
 import type { MoreRoute } from "./routes";
 import { usePushDepth } from "../shared/pushNav";
@@ -145,7 +146,7 @@ export default function MoreFlow({
   if (route === "sees") return <WhatItSeesPage back={top} onBack={home} onAreas={() => { setViaSees(true); setRoute("categories"); }} onAssistants={guest ? undefined : onAssistants} />;
   if (route === "emailsignatures") return <EmailSignaturesPage back={top} onBack={home} onOpenConnections={() => setRoute("connections")} />;
   if (route === "about") { const b = backOf("about"); return <AboutPage back={b.label} onBack={b.run} onTerms={() => setRoute("terms")} onPrivacy={() => setRoute("privacy")} onSupport={() => setRoute("support")} onSecret={() => setRoute("admin")} />; }
-  if (route === "admin") return <Suspense fallback={<div className="screen" />}><AdminPanel isAdmin={canAdmin} probe={backendConfigured ? adminProbe.state : "yes"} onRecheck={adminProbe.recheck} source={adminSource} onBack={() => setRoute("about")} /></Suspense>;
+  if (route === "admin") return <Suspense fallback={<SkeletonScreen />}><AdminPanel isAdmin={canAdmin} probe={backendConfigured ? adminProbe.state : "yes"} onRecheck={adminProbe.recheck} source={adminSource} onBack={() => setRoute("about")} /></Suspense>;
   if (route === "terms") return <TermsPage onBack={() => setRoute("about")} />;
   if (route === "privacy") return <PrivacyPage onBack={() => setRoute("about")} />;
   if (route === "support") return <SupportPage onBack={() => setRoute("about")} />;

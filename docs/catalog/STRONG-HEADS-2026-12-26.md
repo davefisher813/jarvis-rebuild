@@ -103,7 +103,7 @@ everything", removed the waiting, so each finding was answered in its own words.
 | Health Insights | "A second page title under the first." | See What Is Changing is a section head, not a second title. |
 | Start | "The section heads are larger than the task's own name. Three buttons are cut at the edges." | The task's name is 30, the heads are labels, the chips wrap. |
 | New Note | (the templates page wore the old boxed look) | Rows in the page's own type on the page's ground. |
-| Monthly review | (tiles with shadows) | Flat tiles, no shadow. |
+| Monthly review | "Good order. Coloured, shadowed tiles are the old look." | Flat tiles on the page's quiet ground: the green wash and the sheen are gone, and the value keeps its green. See "Two misses" below for where the page lives. |
 | Contact, Tracker | "A large gap in the middle of the page." | An empty section under its own head starts under the head. It was stretched to fill the screen and centred. |
 | System and Backup | (already regrouped by an earlier pass) | Nothing needed. |
 
@@ -126,9 +126,51 @@ Built from Dot's and Duet's design in the Room, as far as it goes with no databa
 Picture: `strong-heads-2026-12-26/tracker-light-dark.png`, a bench of the real Hub section with made-up jobs. The second tier:
 `schedule-event-notes-light.png`.
 
+**Where and when it draws, exactly.** One place: AI Hub, Assistants, the Agents tab, on a job's own line under Waiting on You or In Hand
+(`hub/AgentsTab.tsx` draws `WorkSection` twice). Not on an assistant's line, not on its page, not in the Room, not on Activity. It needs
+two records: a job on the board (an assistant's `checkpoint` with no `work_id` makes one) and at least one stage record on that job (an
+assistant's `stage`, or his own tap on the job's stage sheet). The overview sends a track only for a job that has a stage row (0077,
+`jarvis_overview`), so a job with no stage is a plain line.
+
+**The first stage is his approval** (corrected 27 December 2026, later the same night). 0088 is applied live. Its rule: an assistant
+records Approved only by citing one of his direct rulings by id. Three exist, the D3, D4 and D5 design picks. The app gave him no
+Approve on a job with no step yet, so on any other build nobody could start a track, 0088 or not. Fixed: the sheet of a job with no
+step yet gives him Approve (`hub/StageSheet.tsx`, `hub/stages.test.tsx`), which the database already allowed his hand. His words are
+required, as on every stage he gives. A standing approval that needs no tap would be one direct ruling of his that every build cites;
+only he can record one, and no screen but Design Picks records a ruling today. That is NOT built, and it is a power-level choice for
+the team to settle inside his settings frame, never a default.
+
+**Amended 27 December 2026, on his "I approve"** (0102, written and proved, NOT applied live). The Approve above stood on every
+open job with no step, which Dot's review found could hang a build's tracker on work that was no build. Now a job says it is a build
+when it opens, the line wears its tracker at 0 of 6 from that moment, and whose the first step is, is his switch per assistant ("Start
+a Build": Ask Me for everyone, You're Free, Never). Under Ask Me his Approve is one tap and his words are optional; a blank records
+"Your tap on this job". The whole of it, with the three database holes it closes: `AGENT-LAYER-PHASE4.md`, "A build says it is a
+build". Picture: `strong-heads-2026-12-26/build-tracker-at-open.png`, a bench of the real Hub with a stand-in database.
+
 Not built, because each needs a server record or a ruling: a tracker made by itself the moment a build is asked for in chat (a job
 record has to exist first, and only an assistant or the Hub makes one today), a copy of the tracker inside the chat thread or on
 Projects (his balance rule names four places), who is on it by name, and the age of the last real update on the line.
+
+## Two misses, found by Alfred's live check of ced6043 (27 December 2026)
+
+Alfred, signed in as Dave at desktop width: the three Needs You fixes, Project, Goal, the event sheet, Schedule, New Note and Start passed.
+Two did not.
+
+1. **The tracker is nowhere on the live app.** It is not a drawing fault. The live board, read through the assistant door the same hour,
+   holds no job at all, so there is no line for a tracker to stand on. "Alfred CLI, Working" is who is here, not a job. And by this
+   repo's own record a stage cannot be recorded on a live job until 0088 is applied; nothing here says it has been. So the tracker is
+   in the live code and cannot appear until an assistant records a build as a job with its stages. The first report
+   said "every job with a track wears one" and did not say that live has no such job. That was the miss.
+   Corrected the same night: 0088 IS applied (Alfred's answer). The first job was opened on the live board and its first stage was
+   refused, `APPROVAL_REQUIRED`: no direct ruling of his covers it, and none was cited falsely. See "The first stage is his approval"
+   above for the gate and the fix. To catch one live: he opens AI Hub, Assistants, the Agents tab, the job under Waiting on You,
+   types what he is approving and taps Approve. The line then reads "1 of 6" over the meter with "Building".
+2. **The monthly review could not be found.** No screen calls it that. It is the month's report: menu, What HAiGEN Knows, Insights, then
+   This Month ("December, So Far") or a closed month under Your Months ("November 2026"). The page's title is the month's name. A new
+   closed month is also offered once on Full Day. Its tiles were restyled in ced6043 without being looked at; they were looked at on
+   27 December at 430, light and dark, before and after, on a closed month in the demo. They are as the sweep asked, and the tiles were left alone.
+   What changed: the menu's search now finds Insights by "monthly", "monthly review", "review" and "report" (`shell/Sidebar.tsx` `also`,
+   `shell/form.test.tsx`). His searches found nothing because no line carried those words.
 
 ## Not built, and why
 

@@ -89,7 +89,7 @@ export default function DecisionCaptureSheet({
   const toggleAttach = (id: string) => setAttached((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
   const save = () => {
-    if (!decision.trim()) { setErr(true); return; }
+    if (!decision.trim()) { setErr(true); return undefined; }
     // An option typed and not yet added with Enter still counts: the placeholder no longer carries an "Enter adds" hint,
     // so Save is the other way it lands (nothing typed is dropped).
     const pending = ruleDraft.trim();
@@ -108,7 +108,7 @@ export default function DecisionCaptureSheet({
       revisitOn: revisit || undefined,
     });
     // Spent by the save that landed; a parent that answers false keeps it.
-    void Promise.resolve(r).then((ok) => { if (ok !== false) draft.spend(); }, () => undefined);
+    return Promise.resolve(r).then((ok) => { if (ok !== false) draft.spend(); }, () => undefined);
   };
 
   return (

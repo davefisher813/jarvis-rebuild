@@ -18,7 +18,7 @@ const MoreFlow = lazyWithRecovery(() => import("../more/MoreFlow"));
 const LifeFlow = lazyWithRecovery(() => import("../life/LifeFlow"));
 const ScheduleFlow = lazyWithRecovery(() => import("../schedule/ScheduleFlow"));
 const BrainFlow = lazyWithRecovery(() => import("../brain/BrainFlow"));
-import { dismissSplash } from "../shared/splash";
+import { dismissSplashAfter } from "../shared/splash";
 import SkeletonScreen from "../shared/SkeletonScreen";
 import { DESTINATIONS } from "./destinations";
 import type { MoreRoute } from "../more/routes";
@@ -109,6 +109,18 @@ import { onAppUrl } from "../native/appUrl";
 // Hosts the app. THE TAB BAR IS GONE (remodel stage 7, Alfred's audit item 26: "Edit Tabs goes (the tab bar goes)"): the stack
 // is home, the menu sheet on it is the small map, the talk bar is the one door, and every other page carries the way home (the
 // return pill, or Home where nothing jumped there).
+/** How long the boot may take before the shell opens on what the phone holds. The splash lifts itself at ten seconds; this is well inside it. */
+export const BOOT_LIMIT_MS = 4_000;
+/** How long a phone that holds neither waits for the account's appearance and feedback style. A phone that holds one does not wait. They are still taken when they land. */
+export const SETTINGS_WAIT_MS = 1_500;
+/** A promise, or the limit, whichever is first. It never rejects and leaves no timer behind. */
+function within(p: Promise<unknown>, ms: number): Promise<void> {
+  return new Promise((done) => {
+    const t = setTimeout(done, ms);
+    void p.then(() => { clearTimeout(t); done(); }, () => { clearTimeout(t); done(); });
+  });
+}
+
 export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const tasks = useTasks();
   const schedule = useSchedule();
@@ -382,6 +394,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   });
   const [notesChrome, setNotesChrome] = useState(true);
   const [ready, setReady] = useState(false);
+  const [bootLate, setBootLate] = useState(false);
   const [, bumpCatVer] = useState(0);
 
   // ONE DOOR, AND IT IS FOCUS (2026-09-18, Dave: "why don't we combine focus
@@ -427,7 +440,10 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // shortly after boot (best effort; the real mount still runs the full
   // recovery ladder), so the tap finds them already in the module cache.
   useEffect(() => {
-    const t = setTimeout(() => { QuickCapture.preload(); }, 1500);
+    // THE FIRST SCREEN'S CODE IS ASKED FOR AS THE SHELL MOUNTS (27 December 2026). The app opens on the conversation, which is a file of its
+    // own, and it was only asked for when the boot ended: the boot's reads and that download ran one after the other. Now they run together.
+    void ChatFlow.preload();
+    const t = setTimeout(() => { void QuickCapture.preload(); }, 1500);
     const w = import.meta.env.PROD ? setTimeout(() => void warmPages(), 8000) : undefined;
     return () => { clearTimeout(t); clearTimeout(w); };
   }, []);
@@ -462,6 +478,14 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const firstBoot = useRef(true);
   useEffect(() => {
     let on = true;
+    // THE SHELL OPENS WHETHER OR NOT THE SERVER ANSWERS (27 December 2026, live, signed in as Dave: "only the Loading HAiGEN splash, then a
+    // completely blank white page", for thirty seconds and more). The server had stopped answering. Everything this boot reads was already
+    // on the phone except the two account settings below, which were asked of the server one after the other with fifteen seconds each,
+    // and nothing was drawn until both gave up: the splash lifts itself at ten. So the settings get a moment and are taken late if they
+    // come late, and the whole boot has a limit after which the shell opens on what the phone holds while the rest goes on behind it.
+    // Past the limit the shell is opened by the effect under this one (bootLate), and this boot goes on to its end as before.
+    let late = false;
+    const limit = setTimeout(() => { late = true; if (on) setBootLate(true); }, BOOT_LIMIT_MS);
     (async () => {
       // Audit 2026-09-11 item 6 (fixed 2026-09-13): the whole boot in one
       // guard. Any read here throwing used to skip setReady, which is a
@@ -486,6 +510,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       const cats = await categories.list();
       if (!on) return;
       setCategoryRegistry(cats.map((c) => ({ id: c.id, name: c.data.name, color: c.data.color })));
+      // The shell is already up: the lines on it are told the names have arrived.
+      if (late) bumpCatVer((v) => v + 1);
       // Dynamic, and behind the build constant, so the real bundle never
       // contains the seed module at all (see vite.config.ts).
       if (__DEMO_SEED__ && seedDemo) {
@@ -500,10 +526,19 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       // reconciles the two by the server's own monotonic stamp and returns
       // the winner, so an offline change made here is not thrown away by a
       // launch that reaches the network.
-      const storedAppearance = await settings?.pull<Partial<Appearance>>(SETTING_APPEARANCE);
-      if (storedAppearance) appearanceRef.current.applyAppearance(storedAppearance);
-      const storedFeedback = await settings?.pull<unknown>(SETTING_FEEDBACK);
-      if (storedFeedback) feedbackRef.current.adopt(storedFeedback);
+      // Both at once, a moment's wait, and taken whenever they land: what this phone holds is already on the screen, so a server that
+      // is slow or silent costs him nothing but the account's copy arriving late.
+      const account = <T,>(key: string, take: (v: T) => void): Promise<void> =>
+        Promise.resolve(settings?.pull<T>(key)).then((v) => { if (on && v) take(v); }, () => { /* the phone's copy stands */ });
+      // A PHONE THAT HOLDS HIS SETTINGS DOES NOT WAIT FOR THEM (27 December 2026; Dave: "loading, processing, ect still are subpar", and
+      // the builder seat's measure: every open waited on this round trip before the first screen). The wait is only for a phone that
+      // holds neither, a new device, so it does not open in a look that is not his and then change. Either way both are taken when they land.
+      const held = settings?.local(SETTING_APPEARANCE) !== undefined || settings?.local(SETTING_FEEDBACK) !== undefined;
+      const both = Promise.all([
+        account<Partial<Appearance>>(SETTING_APPEARANCE, (v) => appearanceRef.current.applyAppearance(v)),
+        account<unknown>(SETTING_FEEDBACK, (v) => feedbackRef.current.adopt(v)),
+      ]);
+      if (!held) await within(both, SETTINGS_WAIT_MS);
       // 2026-09-12: and the same for whether a finished thing closes itself
       // (bigger/doneClearing.ts). Pulled for the mirror's sake only: every
       // reader takes it synchronously off the mirror, so there is nothing to
@@ -518,14 +553,24 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
         showToast({ error: true, message: "Couldn't Load Everything · Try Again in a Moment" });
       }
       if (!on) return;
+      clearTimeout(limit);
       if (firstBoot.current) {
         setActive("chat");
         firstBoot.current = false;
       }
       setReady(true);
     })();
-    return () => { on = false; };
+    return () => { on = false; clearTimeout(limit); };
   }, [seedDemo, tasks, schedule, categories, profile, areas, goals, projects, money, people, decisions, sealSvc, ledgerSvc, gym, settings]);
+  // The boot ran past its limit: the shell opens on what the phone holds, on the conversation, while the boot goes on behind it.
+  useEffect(() => {
+    if (!bootLate || ready) return;
+    if (firstBoot.current) {
+      setActive("chat");
+      firstBoot.current = false;
+    }
+    setReady(true);
+  }, [bootLate, ready]);
 
   // Keep the category name/color resolver in sync when a category is created,
   // renamed, recolored, or deleted, so edits reflect live everywhere (schedule,
@@ -760,9 +805,9 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const showChrome = active === "notes" ? notesChrome : !sessionOpen;
   const main = active === "chat" && thread === null;
 
-  // The boot splash (index.html) stays up until the shell is actually ready,
-  // then fades. This is the first real UI of a signed-in launch.
-  useEffect(() => { if (ready) dismissSplash(); }, [ready]);
+  // The boot splash (index.html) stays up until the shell is ready AND the first screen's own code has arrived and drawn, then fades: it
+  // used to lift on an empty page (shared/splash.ts, dismissSplashAfter). The wait has its own limit, so a file that never comes holds nothing.
+  useEffect(() => { if (ready) return dismissSplashAfter(ChatFlow.preload()); }, [ready]);
 
   // THE MONTHLY SEAL (2026-08-25): once the shell is up, check whether the
   // previous month still needs its record and write it silently. Fire and
@@ -892,7 +937,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
             tripped instance). The root boundary in main.tsx stays as the
             outermost fallback for pre-shell crashes (Sign In, onboarding),
             where no tab bar exists yet. */}
-        <Suspense fallback={<SkeletonScreen hero={false} />}>
+        <Suspense fallback={<SkeletonScreen />}>
         <ErrorBoundary key={active + ":" + rootNonce}>
         <div key={active + ":" + rootNonce}>
         {/* TODAY-F-02 (2026-09-05): keyed on the local date as well as the
@@ -922,7 +967,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
           askText={chatQuestionIntent.value}
           askTextNonce={chatQuestionIntent.nonce}
           onAskTextConsumed={chatQuestionIntent.clear}
-          onOpen={(kind, id) => { if (kind === "room") setWithAgents(true); else void navigateToEntity(kind, id); }}
+          onOpen={(kind, id) => { if (kind === "room") setWithAgents(true); else if (kind === "needs") sideDoors.needs(); else void navigateToEntity(kind, id); }}
           // UP-MIND-22: the draft is already written and stored; this opens
           // the composer on it. Nothing sends without the user's tap there.
           onCompose={() => jump(() => { composeIntent.fire("chat"); setActive("messages"); })}

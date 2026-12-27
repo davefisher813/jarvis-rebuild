@@ -95,6 +95,9 @@ describe("chat Log It: the doors", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
     expect(writeText).toHaveBeenCalledWith("See https://example.com/a or call (555) 123-4567.");
     fireEvent.click(screen.getByRole("button", { name: "More Actions for Your Message" }));
+    // 27 December 2026: the menu grew (Dave's order for every message action), and Edit now changes his words where they stand.
+    // Putting them back in the box to ask again is one tap further, under More.
+    fireEvent.click(await screen.findByText("More"));
     fireEvent.click(await screen.findByText("Edit and Resend"));
     expect(document.querySelector<HTMLTextAreaElement>(".chat-box")!.value).toBe("Text Marco about Friday");
     // Links and numbers are doors, and the words are as they were written.
@@ -109,6 +112,9 @@ describe("chat Log It: the doors", () => {
     // The hold still opens the message's own menu (copy, edit and resend); what needs the Brain is not in it.
     fireEvent.touchStart(screen.getByText("hello there"), touch(10, 10));
     await wait(560);
+    expect(screen.getByText("Copy")).toBeInTheDocument();
+    expect(screen.queryByText("Log It")).toBeNull();
+    fireEvent.click(screen.getByText("More"));
     expect(screen.getByText("Edit and Resend")).toBeInTheDocument();
     expect(screen.queryByText("Log It")).toBeNull();
   });

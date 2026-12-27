@@ -51,7 +51,7 @@ const SAY: Partial<Record<AgentMethod, string>> = {
   resume: "The brief for one piece of work: its goal, its state, the rulings in force, what changed since your cursor.",
   "rules.resolve": "The rulings in force, for a scope or for everything; a ruling of Dave's own outranks any recommendation.",
   board: "The board: every piece of open work, who holds it and what it waits on.",
-  checkpoint: "Record where a piece of work stands; a new piece names its title and goal; an existing one names the revision you read.",
+  checkpoint: "Record where a piece of work stands; a new piece names its title and goal; an existing one names the revision you read; a build says so when it opens (track: software), once, and its tracker starts then; its first step waits on Dave's Approve unless he set you free to start builds.",
   "ruling.record": "Relay a ruling, a recommendation or an inference, with its source; only Dave records his own words as direct.",
   "hold.record": "Relay a hold on a piece of work (or lift one), with Dave's words.",
   claim: "Claim a piece of work: a ten-minute lease renewed every two minutes by claiming again (urgent: three minutes, every 30 seconds, only while you hold room_wait); renewing is not progress, so checkpoint inside 30 minutes or the claim lapses for review.",
@@ -154,7 +154,7 @@ const LEAD_OPENING = 400;
 /** The Room's pending messages, as the first thing an assistant reads in a tool's answer (THE PING, 0080). */
 interface RoomLine { id?: unknown; from?: unknown; to?: unknown; to_name?: unknown; body?: unknown }
 export function roomLead(body: unknown): string | null {
-  const room = (body as { room?: { messages?: RoomLine[] } } | null)?.room;
+  const room = (body as { room?: { messages?: RoomLine[]; more?: unknown } } | null)?.room;
   if (!room?.messages?.length) return null;
   const said = (m: RoomLine) => {
     const text = String(m.body ?? "");
@@ -162,7 +162,9 @@ export function roomLead(body: unknown): string | null {
     return `${text.slice(0, LEAD_OPENING)} ... [opening only; all ${text.length} characters are in room.messages below, id ${String(m.id ?? "")}]`;
   };
   const lines = room.messages.map((m) => `${String(m.from ?? "Someone")}${m.to === "everyone" ? "" : ` to ${String(m.to_name ?? (m.to === "dave" ? "Dave" : "you"))}`}: ${said(m)}`);
-  return `New in the Room before anything else (${lines.length}):\n${lines.join("\n")}`;
+  // A page, newest first: what is not here is said, so the newest 20 are never taken for everything (handler.ts, roomPage).
+  const more = typeof room.more === "number" && room.more > 0 ? `\n${room.more} older not confirmed: room_read reads them, room_ack confirms them.` : "";
+  return `New in the Room before anything else (${lines.length}):\n${lines.join("\n")}${more}`;
 }
 
 // THE PING THROUGH THE PLATFORM (Dave, 20 December: "Like it pings them. So they look."). MCP's events extension

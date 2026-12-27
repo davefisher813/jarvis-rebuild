@@ -211,7 +211,19 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
 /** The methods that hand the Room over themselves, so the ping never doubles them. */
 const HANDS_OVER_ROOM: ReadonlySet<AgentMethod> = new Set(["room.read", "room.wait", "checkin", "connection.revoke"]);
 
-export interface RoomWake { rang: true; messages: unknown[]; cursor: string; needs_ack?: true }
+export interface RoomWake { rang: true; messages: unknown[]; cursor: string; needs_ack?: true; more?: number }
+
+/** A HAND-OVER IS A PAGE, NEWEST FIRST (27 December 2026). A seat that had fallen behind was handed 200 old messages on every call, about
+ *  330 KB and twice that through the connector door, and the message that had just woken it was not among them. With 0104 the database
+ *  hands over the newest 20 and counts the rest (`waiting`). Where 0104 has not been applied the page is cut here, to the newest of what
+ *  came, so no answer is that heavy on either database. `more` is how many are not in this answer: read them with room.read and confirm
+ *  them with room.ack. Nothing is confirmed for anyone here. */
+export const ROOM_PAGE = 20;
+export function roomPage<T>(messages: T[], waiting: unknown): { messages: T[]; more: number } {
+  const shown = messages.length > ROOM_PAGE ? messages.slice(-ROOM_PAGE) : messages;
+  const counted = typeof waiting === "number" && Number.isFinite(waiting) && waiting > 0 ? Math.floor(waiting) : 0;
+  return { messages: shown, more: counted + (messages.length - shown.length) };
+}
 
 /** The methods that never lead with the Room under 0083: the wait hands it over itself, an ack is the answer to it. */
 const NO_LEAD: ReadonlySet<AgentMethod> = new Set(["room.wait", "room.ack", "wake.open", "connection.revoke"]);
@@ -229,11 +241,12 @@ async function leadRoom(deps: GatewayDeps, owner: string, conn: string, seat: st
 async function deliverRoom(deps: GatewayDeps, owner: string, conn: string, seat: string): Promise<RoomWake | null | undefined> {
   try {
     const r = await deps.rpc("continuity_room_deliver", { p_owner: owner, p_connection: conn, p_seat: seat, p_wait_ms: 0, p_ack: null, p_hold: false });
-    const d = r.data as { messages?: unknown } | null;
+    const d = r.data as { messages?: unknown; waiting?: unknown } | null;
     if (r.error || !d || !Array.isArray(d.messages)) return undefined;
     if (!d.messages.length) return null;
-    const last = d.messages.at(-1) as { at?: unknown };
-    return { rang: true, messages: d.messages, cursor: String(last.at ?? ""), needs_ack: true };
+    const page = roomPage(d.messages as unknown[], d.waiting);
+    const last = page.messages.at(-1) as { at?: unknown };
+    return { rang: true, messages: page.messages, cursor: String(last.at ?? ""), needs_ack: true, ...(page.more ? { more: page.more } : {}) };
   } catch {
     return undefined;
   }
@@ -576,10 +589,11 @@ async function roomWait(deps: GatewayDeps, owner: string, conn: string, p: Recor
         // What he acknowledged is passed until a look has taken it.
         if (ack !== null) { acked = (d.data as { acked?: unknown } | null)?.acked ?? null; ack = null; }
         failed = 0;
-        const got = ((d.data as { messages?: RoomMessage[] } | null)?.messages ?? []);
+        const page = roomPage(((d.data as { messages?: RoomMessage[] } | null)?.messages ?? []), (d.data as { waiting?: unknown } | null)?.waiting);
+        const got = page.messages;
         const at = (d.data as { answered_at?: unknown } | null)?.answered_at ?? new Date(now()).toISOString();
         if (got.length) {
-          return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: true, messages: got, cursor: got.at(-1)!.at, seat, acked, answered_at: at, needs_ack: true } };
+          return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: true, messages: got, cursor: got.at(-1)!.at, seat, acked, answered_at: at, needs_ack: true, ...(page.more ? { more: page.more } : {}) } };
         }
       } else failed++;
       const left = until - now();

@@ -27,6 +27,11 @@ import { clock12 } from "../shared/clock";
 import { STATE_WORDS, flagLines, whoLines } from "./agentState";
 import type { RoomFreshness } from "./useRoomRefresh";
 import ChatBox, { type ChatBoxHandle } from "../box/ChatBox";
+import { useMessageMenu } from "../chat/MessageMenu";
+import { quoteOf } from "../chat/types";
+import type { ChatMessage } from "../chat/ChatService";
+import { useLongPress } from "../shared/useLongPress";
+import RowMenuButton from "../shared/RowMenuButton";
 import { usePicture } from "../box/usePicture";
 import { readBox, type BoxFile } from "../box/keep";
 import type { Sent } from "../box/ChatBox";
@@ -83,6 +88,13 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   const [picking, setPicking] = useState(false);
   const [askTo, setAskTo] = useState(false);
   const box = useRef<ChatBoxHandle>(null);
+  // A reply in the Room is a quote at the head of his own box: he reads it, writes under it and sends it himself.
+  const reply = useCallback((who: string, text: string) => {
+    const had = box.current?.draft();
+    if (!had) return;
+    box.current?.give({ ...had, text: `> ${who}: ${quoteOf(text)}\n${had.text}` }, true);
+    box.current?.focus();
+  }, []);
   const end = useRef<HTMLDivElement>(null);
   const toAgent = live.find((a) => a.connection_id === to) ?? null;
   // A private message never falls back to Everyone (Astra, blocker 6): whoever it was for is gone, so it is not sent, and his words stay.
@@ -230,7 +242,7 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
             <div className="empty-sub">{ROOM_WORDS.emptySub}</div>
           </div>
         ))}
-        {days.map((d) => <RoomDay key={d.day} day={d.day} msgs={d.msgs} />)}
+        {days.map((d) => <RoomDay key={d.day} day={d.day} msgs={d.msgs} onReply={reply} />)}
         {mine.map((o) => <Going key={o.id} o={o} offline={offline} />)}
         <div ref={end} />
       </div>
@@ -257,22 +269,34 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
 }
 
 /** One day of the thread. It is drawn again only when its messages change, never because of the box. */
-const RoomDay = memo(function RoomDay({ day, msgs }: { day: string; msgs: RoomMessage[] }) {
+const RoomDay = memo(function RoomDay({ day, msgs, onReply }: { day: string; msgs: RoomMessage[]; onReply: (who: string, text: string) => void }) {
   return <div className="hub-room-day">
     <div className="day-divide">{day}</div>
-    {msgs.map((m) => {
-      const mine = m.from_kind === "user", { text, files } = splitBody(m.body);
-      return <div key={m.id} className={"hub-room-msg " + (mine ? "mine" : "theirs")}>
-        <div className={"chat-bubble " + (mine ? "chat-user" : "chat-jarvis")}>
-          {text && <div className="chat-text">{text}</div>}
-          {files.map((f) => <SentFile key={f.url} f={f} />)}
-        </div>
-        {/* Who and when sit under the bubble, never on its fill: the grey on his Mono bubble would not read. */}
-        <HubFacts facts={[{ text: bubbleWho(m) ?? "" }, { text: clock12(new Date(m.at)), tone: "date" }]} />
-      </div>;
-    })}
+    {msgs.map((m) => <RoomLine key={m.id} m={m} onReply={onReply} />)}
   </div>;
 }, (a, b) => a.day === b.day && a.msgs.length === b.msgs.length && a.msgs.every((m, i) => m.id === b.msgs[i]!.id && m.body === b.msgs[i]!.body));
+
+/** One message. A hold on it (or its button, for a keyboard and VoiceOver) opens what he can do with it: the same menu as a message in
+ *  his own conversation (chat/MessageMenu.tsx), less what the Room's record cannot take. Nothing in it changes the Room. */
+function RoomLine({ m, onReply }: { m: RoomMessage; onReply: (who: string, text: string) => void }) {
+  const mine = m.from_kind === "user", { text, files } = splitBody(m.body);
+  const who = mine ? "You" : bubbleWho(m) ?? "An Assistant";
+  const bubble = useRef<HTMLDivElement>(null);
+  const as = useMemo<ChatMessage>(() => ({ id: m.id, data: { role: mine ? "user" : "jarvis", text, ts: m.at, ...(mine ? {} : { provenance: { kind: "team", who } }) } }) as ChatMessage, [m.id, m.at, mine, text, who]);
+  const acts = useMessageMenu(as, { el: () => bubble.current, room: { reply: () => onReply(who, text) } });
+  const press = useLongPress({ enabled: !!text, onLongPress: acts.open });
+  return <div className={"hub-room-msg " + (mine ? "mine" : "theirs")} data-mid={m.id}>
+    <div ref={bubble} className={"chat-bubble " + (mine ? "chat-user" : "chat-jarvis")}
+      {...(text ? { onTouchStart: press.onTouchStart, onTouchMove: press.onTouchMove, onTouchEnd: press.onTouchEnd, onTouchCancel: press.onTouchCancel, onClickCapture: press.onClickCapture, onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); acts.open(); } } : {})}>
+      {text && <div className="chat-text">{text}</div>}
+      {files.map((f) => <SentFile key={f.url} f={f} />)}
+    </div>
+    {/* Who and when sit under the bubble, never on its fill: the grey on his Mono bubble would not read. */}
+    <HubFacts facts={[{ text: bubbleWho(m) ?? "" }, { text: clock12(new Date(m.at)), tone: "date" }]} />
+    {text && <span className="chat-row-menu hub-room-menu"><RowMenuButton what={mine ? "Your Message" : `${who}'s Message`} onMenu={acts.open} /></span>}
+    {acts.sheets}
+  </div>;
+}
 
 function SentFile({ f }: { f: RoomFile }) {
   const src = useFileUrl(useFileStore(), f.path ?? undefined) ?? f.url;

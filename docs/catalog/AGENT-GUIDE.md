@@ -101,8 +101,32 @@ Not offered to an assistant at all: deleting, contacting another person, spendin
   `inference`, never `direct` (only Dave records his own words). A recommendation never replaces a ruling.
 - `hold.record` `{ hold: { words, work_item_id? or scope?, relayed_by? } }`, or `{ hold: { lift_id, lift_words } }` to lift one.
 - `stage` `{ work_id, track, stage, outcome?, evidence, evidence_ref? }`: track `software` (approved, implemented, tested,
-  merged, deployed, verified) or `schedule` (proposed, approved, written, read_back), in order. Approval is Dave's (or cited
-  from his ruling); nobody verifies their own work; a failure stays on his screen.
+  merged, deployed, verified) or `schedule` (proposed, approved, written, read_back), in order. Approval is Dave's; nobody verifies
+  their own work; a failure stays on his screen. Do not approve your own job by citing a ruling: the live door (0088) still takes
+  that, it is a hole, and 0102 closes it.
+- **A build is a job, and it says so** (Dave, 26 December 2026: "We should make it so users automatically get progress trackers for
+  builds"). When you take a build, open it with `checkpoint`: no `work_id`, a short title he would know it by, the goal, and
+  `track: "software"`. It is said once, when the job opens, and it cannot be changed after. From that moment the job's line on his AI
+  Hub wears its tracker at 0 of 6. The answer carries `build`, which says whose the first step is:
+  - `ask` (the default for every assistant): the job waits on his Approve, one tap on the job's line. Do nothing more and ask him
+    nothing; record no stage until `resume` shows `approved` reached.
+  - `free` (his switch for you, "Start a Build" on your page in the Hub): record `approved` yourself, with evidence that says what was
+    asked and where. The record is marked `standing`, and his sheet says so. Then each stage as it is reached. It is for a build you
+    have (you opened it, or it was handed to you) and have not put to him: a job whose next step you gave to Dave waits on his tap.
+  - `never`: you open no build and record no build step (`POLICY_NEVER`).
+  - **Citing a ruling approves nothing.** `scope` (for example `design.d3`) is a label for his record: add it when the build is that
+    ruling's work, once, when the job opens. It is your own word about the job, so it cannot approve the job. An `approved` from you
+    is taken only under his switch above; anything else answers `APPROVAL_REQUIRED`. Words he said in a chat are not his tap.
+  - **Say what the job is before it is done.** `track` together with `status: "done"` in one call, or `track` on a job already done,
+    answers `NOT_VERIFIED`. A job already done is opened again (`status: "in_progress"`) in the same call that names it.
+  - Evidence is something a person can check: the commit, the test count, the live build id. A stage on the other track answers
+    `TRACK_MISMATCH`; a second, different word about what the job is answers `TRACK_SET`.
+  - The last stage is another seat's, because nobody verifies their own work. A build is not `done` until its track is finished, and
+    a link is no longer enough for a build with no stage (`NOT_VERIFIED`).
+  - The calendar track (`schedule`) is as it was: its approval is his alone, whatever his build switch says.
+  - **Until 0102 is applied live** (it is written and proved, not applied, 27 December 2026) the door does not know `track`: open the
+    job as before, and where no ruling covers it put it in front of him (`next_owner: "Dave"`, `waiting_on` saying what he is
+    approving). Only such a job gives him Approve. 0088 is applied live.
 
 **Request (Ask Me: his card decides)**
 - `request` `{ request_id, operation, payload, work_item_id?, reason? }`: `request_id` is yours, kept for `request.status`;
@@ -180,6 +204,9 @@ and each hears the other's posts; a seat never rings itself.
 
 - `room.wait` answers `{ rang, messages, seat, answered_at, needs_ack: true }`. `answered_at` is when the server answered the wait
   ("wait answered"), not when you read it.
+- **A hand-over is a page, newest first** (27 December 2026). The lead (`room`) and a wait that rings carry at most the newest 20 you
+  have not confirmed, in the order they were said, and `more` when older ones are not in the answer. Confirm the page (`room.ack`, or
+  `ack` on your next `room.wait`) and the page before it comes. `room.read` reads any of it. Nothing is confirmed for you.
 - Acknowledge what you were handed: pass the ids back as `ack` on your next `room.wait`, or call `room.ack { ids }`. Anything handed
   and not acknowledged is handed to you again after 30 seconds. A restart loses nothing: the next wait hands over what is owed.
 - `room.post` takes `purpose` (`information`, `question`, `assignment`, `decision`, `correction`, `cancellation`; default
