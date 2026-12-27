@@ -15,7 +15,7 @@ import type { NotesService } from "../notes/NotesService";
 import type { Category } from "../categories/types";
 import { madeBy, withInferred, type Source } from "../shared/provenance";
 import { flagOn } from "../substrate/flags";
-import { nowFor, parsePaste, titleCase, withClock, type ClockPick, type ParsedEntity } from "./deterministic";
+import { nowFor, parsePaste, titleCase, withClock, type CaptureContext, type ClockPick, type ParsedEntity } from "./deterministic";
 import { selfFact } from "./selfFact";
 import { readPrefix } from "./prefixes";
 import { personReceipt, type PersonLine } from "./personLine";
@@ -613,6 +613,31 @@ export async function usualTimes(schedule: Pick<ScheduleService, "listEvents">):
   try { return (await schedule.listEvents()).map((e) => ({ title: e.data.title, start: e.data.start })); } catch { return []; }
 }
 
+/** What a line of his is read with: his areas and people, his own times and his morning, and the clock. One context, whoever reads the line. */
+export async function contextFor(deps: Pick<PasteDeps, "people" | "projects" | "categories" | "schedule" | "today">): Promise<CaptureContext> {
+  return {
+    people: deps.people, projects: deps.projects,
+    // The areas a #tag can name (rule 3, 2026-10-17).
+    categories: deps.categories.map((c) => ({ id: c.id, name: c.data.name })),
+    ...(flagOn("memory_v1") ? { followUp: true } : {}),
+    // "Remind me tomorrow morning" means his morning (the speech box, 2026-10-31).
+    morning: morningTime(),
+    // His own calendar settles an hour he said with no AM or PM: "practice at 6" is his evening practice.
+    habit: await usualTimes(deps.schedule),
+    ...nowFor(deps.today),
+  };
+}
+
+/** One thing already read from his words, as it would be saved. Nothing is written and no model is asked: the caller knows whether it is sure. */
+export async function plannedFor(e: ParsedEntity, deps: PasteDeps): Promise<PlannedSave | null> {
+  const stated = statedPlan(e.raw, deps), lane = stated ?? await laneOf(e, deps);
+  if (lane) return lane;
+  const reading = await readEntity({ ...e, confident: true }, deps, flagOn("memory_v1"));
+  if (!reading) return null;
+  reading.result = await settled(reading.result, deps);
+  return asPlanned(e, reading, reading.result.kind === "event" && !(e.date && (e.start || e.allDay)));
+}
+
 async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[]): Promise<SavedEntity[]> {
   const stated = statedPlan(text, deps);
   if (stated) {
@@ -621,18 +646,7 @@ async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[])
     if (await writePlanned(stated, deps, saved) === "saved" || stated.kind === "fact") return saved;
   }
   const loop = flagOn("memory_v1");
-  // His own calendar settles an hour he said with no AM or PM: "practice at 6" is his evening practice.
-  const habit = await usualTimes(deps.schedule);
-  const { entities } = parsePaste(text, deps.today, {
-    people: deps.people, projects: deps.projects,
-    // The areas a #tag can name (rule 3, 2026-10-17).
-    categories: deps.categories.map((c) => ({ id: c.id, name: c.data.name })),
-    ...(loop ? { followUp: true } : {}),
-    // "Remind me tomorrow morning" means his morning (the speech box, 2026-10-31).
-    morning: morningTime(),
-    habit,
-    ...nowFor(deps.today),
-  });
+  const { entities } = parsePaste(text, deps.today, await contextFor(deps));
   // Read everything, show it, and only then write it, from the same readings that were shown.
   if (deps.confirm) {
     const plan: PlannedSave[] = [];

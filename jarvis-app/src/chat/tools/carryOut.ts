@@ -20,7 +20,8 @@ import { planLines } from "../capturePlan";
 import { slotWords, type Slot } from "../eventChange";
 import type { RecordRef } from "./dispatcher";
 import type { Executed } from "./execute";
-import { eventFacts, sameEvent, sameTask, taskFacts, type AppChange } from "./changes";
+import { DELETED_WORD, eventFacts, sameEvent, sameTask, taskFacts, type AppChange, type DeletedOf } from "./changes";
+import { editReceipt, fieldsOf, type EditOf, type RecordSet } from "./edits";
 import { fingerprint, playSteps, type StepKind, type UndoStep } from "./undoSteps";
 
 type Logged = Pick<SetLogged, "where" | "name" | "at">;
@@ -35,7 +36,15 @@ export interface OwnWrites {
   unsave(s: SavedEntity): Promise<void>;
   drop(of: StepKind, id: string): Promise<void>;
   put(of: "task" | "event", id: string, data: Record<string, unknown>): Promise<boolean>;
-  fields(of: "task" | "event", id: string, data: Record<string, unknown>): Promise<boolean>;
+  fields(of: EditOf, id: string, data: Record<string, unknown>): Promise<boolean>;
+  /** One thing set on a record, through the service's own write for it. `changed` is false when it was already so. */
+  edit(of: EditOf, id: string, set: RecordSet): Promise<{ ok: boolean; changed: boolean; next?: string }>;
+  /** Lines on the end of a note; `make` starts one under this id first. The note's id, or null. */
+  addLines(id: string, title: string, lines: string[], make: boolean): Promise<string | null>;
+  cut(id: string, lines: string[]): Promise<boolean>;
+  /** Deletes one thing by its id. What it was and what was filed under it, or null when it is gone already. */
+  remove(of: DeletedOf, id: string): Promise<{ data: Record<string, unknown>; links: string[] } | null>;
+  restore(of: DeletedOf, id: string, data: Record<string, unknown>, links: string[]): Promise<boolean>;
   moveEvent(id: string, was: Slot, to: Slot): Promise<boolean>;
   /** One day of a repeat on its own: the day comes off the series and a copy stands where it was moved to. Its id, or null with nothing changed. */
   moveOneDay(id: string, day: string, copy: { title: string; opts: Parameters<import("../../schedule/ScheduleService").ScheduleService["createEvent"]>[1] }, copyId?: string): Promise<string | null>;
@@ -178,6 +187,23 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
       });
     }
 
+    case "edit": return edit(c, own);
+
+    case "add_to_note": {
+      const id = await own.addLines(c.id ?? "", c.title, c.lines, !!c.make);
+      if (!id) return failed(c.make ? OFFLINE : "That Note Is Gone · Nothing Was Changed");
+      return done(own, {
+        receipt: `${c.make ? "Saved" : "Added to"}${c.make ? ":" : ""} ${c.title}\n${c.lines.join("\n")}`, toast: `Added to ${c.title}`, refs: [ref("note", id, c.title)],
+        steps: [c.make ? { act: "drop", of: "note", id, name: c.title, ...(await v(own, "note", id)) } : { act: "cut", id, name: c.title, lines: c.lines }], back: `Undone · ${c.title} Is as It Was`,
+      });
+    }
+
+    case "delete_record": {
+      const was = await own.remove(c.of, c.id);
+      if (!was) return failed(`That ${DELETED_WORD[c.of]} Is Gone · Nothing Was Changed`);
+      return done(own, { receipt: `Deleted: ${c.title}`, toast: `Deleted: ${c.title}`, refs: [], steps: [{ act: "restore", of: c.of, id: c.id, name: c.title, data: was.data, ...(was.links.length ? { links: was.links } : {}) }], back: `Undone · ${c.title} Is Back` });
+    }
+
     case "draft_message": {
       if (c.about) {
         // The message is about the event as it stands NOW: one moved again since is not written about from memory.
@@ -195,6 +221,34 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
 async function v(own: OwnWrites, of: StepKind, id: string): Promise<{ v?: string }> {
   const print = await fingerprint(await own.read(of, id).catch(() => null));
   return print ? { v: print } : {};
+}
+
+const GONE: Record<EditOf, string> = { task: "That task is gone · Nothing was changed", event: "That Event Is Gone · Nothing Was Changed", note: "That Note Is Gone · Nothing Was Changed" };
+/** One change to one record or to several. Each is read again just before it is touched; what could not be changed is said, and is `rest`. */
+async function edit(c: Extract<AppChange, { kind: "edit" }>, own: OwnWrites): Promise<Executed> {
+  const made: { id: string; name: string; was: Record<string, unknown> }[] = [], missed: typeof c.items = [], already: string[] = [];
+  let why = "", next: string | undefined;
+  for (const item of c.items) {
+    const now = await own.read(c.of, item.id).catch(() => null) as (TaskData & EventData) | null;
+    if (!now) { why = GONE[c.of]; continue; }
+    const name = c.of === "task" ? now.text : now.title;
+    if (name !== item.title) { why = `That ${c.of === "event" ? "Event" : c.of === "note" ? "Note" : "Task"} Changed Since · Nothing Was Changed`; continue; }
+    const was = Object.fromEntries(fieldsOf(c.of, c.set, !!now.reminder).map((k) => [k, (now as unknown as Record<string, unknown>)[k] ?? null]));
+    const r = await own.edit(c.of, item.id, c.set).catch(() => null);
+    if (!r?.ok) { why = OFFLINE; missed.push(item); continue; }
+    if (!r.changed) { already.push(name); continue; }
+    next = r.next;
+    made.push({ id: item.id, name, was });
+  }
+  if (!made.length) return failed(already.length ? `${already.length > 1 ? "Those Are" : lineCase(already[0]!) + " Is"} Already That Way · Nothing Changed` : why || GONE[c.of]);
+  const names = made.map((m) => m.name), lost = c.items.length - made.length - already.length;
+  const words = editReceipt(c.set, names, next);
+  return done(own, {
+    receipt: words + (lost ? `\n${lost} Not Changed · ${why}` : ""), toast: words.split("\n")[0]!, refs: made.map((m) => ref(c.of, m.id, c.set.act === "rename" ? c.set.to : m.name)),
+    steps: await Promise.all(made.map(async (m): Promise<UndoStep> => ({ act: "fields", of: c.of, id: m.id, name: m.name, data: m.was, ...(await v(own, c.of, m.id)) }))),
+    back: names.length === 1 ? `Undone · ${names[0]} Is as It Was` : `Undone · ${names.length} Put Back`,
+    ...(missed.length ? { rest: { ...c, items: missed } } : {}),
+  });
 }
 
 async function save(c: Extract<AppChange, { kind: "save" }>, own: OwnWrites): Promise<Executed> {

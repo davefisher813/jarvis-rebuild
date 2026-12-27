@@ -18,8 +18,8 @@ export type EventChange = ({ kind: "move"; query: string; when: string } | { kin
 
 const ASKED = /^(?:(?:hey|ok|okay)[,\s]+)?(?:haigen[,:]?\s+)?(?:(?:so|um+|uh+|like|yeah|also|please|just|then)[,\s]+)*(?:(?:can|could|would|will)\s+you\s+(?:(?:please|just|like|maybe)\s+)*)?(?:(?:i|we)\s+(?:need|want|have)\s+(?:you\s+)?to\s+|i'?d\s+like\s+(?:you\s+)?to\s+|let'?s\s+)?/i;
 const TAIL = /[,\s]+(?:please|thanks|thank you|now|for me)$/i;
-const MOVES = "move|push|bump|reschedule|re-schedule|shift|change|switch|slide";
-const MOVED = "moved|pushed|bumped|rescheduled|shifted|changed|switched";
+const MOVES = "move|push|bump|reschedule|re-schedule|shift|change|switch|slide|postpone|delay|put\\s+off";
+const MOVED = "moved|pushed|bumped|rescheduled|shifted|changed|switched|postponed|delayed";
 const LENGTH = "(?:an?\\s+)?(?:half\\s+(?:an\\s+)?hour|hour(?:\\s+and\\s+a\\s+half)?|day|week)|(?:\\d{1,3}|two|three|four|five|ten|fifteen|twenty|thirty|forty-?\\s?five)\\s*(?:minutes?|mins?|hours?|hrs?|days?|weeks?)(?:\\s+and\\s+a\\s+half)?";
 const LATER = "later|back|out|down|behind", SOONER = "earlier|sooner|up|ahead";
 const NUM: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30, "forty five": 45, "forty-five": 45 };
@@ -34,7 +34,8 @@ function shift(length: string, way: "later" | "earlier"): string {
   return `${(/hour|hr/.test(l) ? n * 60 : n) + (half ? 30 : 0)} minutes ${way}`;
 }
 
-const tidy = (raw: string) => {
+/** His words with the asking taken off: "hey can you please move it to 8, thanks" is "move it to 8". */
+export const tidyAsk = (raw: string): string => {
   let t = raw.trim().replace(/[.!?]+$/, "").replace(ASKED, "");
   for (let i = 0; i < 2; i++) t = t.replace(TAIL, "");
   return t.trim();
@@ -57,7 +58,7 @@ function splitTo(rest: string): { query: string; when: string } | null {
 /** What the line changes on his calendar, or null. The day and the time are read later, against the event it names. */
 export function readEventChange(raw: string): EventChange | null {
   if (raw.length > 240 || /\n/.test(raw.trim())) return null;
-  let t = tidy(raw);
+  let t = tidyAsk(raw);
   const scope = EVERY.test(t) || new RegExp(`^(?:${MOVES}|cancel)\\s+(?:all|every)\\b`, "i").test(t) ? "all" as const : JUST.test(t) ? "one" as const : undefined;
   t = t.replace(EVERY, " ").replace(JUST, " ").replace(new RegExp(`^(${MOVES}|cancel)\\s+(?:all(?:\\s+of)?(?:\\s+(?:my|the))?|every)\\s+`, "i"), "$1 ").replace(/\s{2,}/g, " ").trim();
   const out = <T extends EventChange>(c: T, stated = false): EventChange | null => (c.query && !/^(?:it|that|this|them)$/i.test(c.query) ? { ...c, ...(stated ? { stated: true as const } : {}), ...(scope ? { scope } : {}) } : null);
@@ -66,7 +67,7 @@ export function readEventChange(raw: string): EventChange | null {
   const by = new RegExp(`^(${MOVES}|start|make)\\s+(.+?)\\s+(?:(${LATER}|${SOONER})\\s+)?(?:by\\s+)?(${LENGTH})(?:\\s+(${LATER}|${SOONER}))?$`, "i").exec(t)
     ?? new RegExp(`^(${MOVES})\\s+(?:(${LATER}|${SOONER})\\s+)(.+?)\\s+(?:by\\s+)?(${LENGTH})$`, "i").exec(t)?.reduce((_a, _b, _i, m) => [m[0]!, m[1]!, m[3]!, m[2]!, m[4]!] as unknown as RegExpExecArray, null as unknown as RegExpExecArray);
   if (by) {
-    const way = by[3] ?? by[5] ?? (/^(?:push|bump)$/i.test(by[1]!) ? "later" : null);
+    const way = by[3] ?? by[5] ?? (/^(?:push|bump|postpone|delay|put\s+off)$/i.test(by[1]!) ? "later" : null);
     if (way) return out({ kind: "move", query: naming(by[2]!), when: shift(by[4]!, new RegExp(`^(?:${LATER})$`, "i").test(way) ? "later" : "earlier") });
   }
   const news = new RegExp(`^(.+?)(?:\\s+(?:is|are|will be|starts|got|was)|['\\u2019]s)\\s+(${LENGTH})\\s+(later|earlier)(?:\\s+(.+))?$`, "i").exec(t);

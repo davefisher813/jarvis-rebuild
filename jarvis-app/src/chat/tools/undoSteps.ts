@@ -15,16 +15,22 @@ import type { Json } from "../../substrate/contracts";
 import type { SavedEntity } from "../../paste/smartPaste";
 import type { SetLogged } from "../../capture/logSpokenSet";
 import type { OwnWrites } from "./carryOut";
+import type { DeletedOf } from "./changes";
+import type { EditOf } from "./edits";
 
 /** Which records a step may name. Everything else his words can save goes back through its own saved entry. */
-export type StepKind = "task" | "event" | "waiting";
+export type StepKind = "task" | "event" | "waiting" | "note";
 export type UndoStep =
   /** A thing his words saved: removed, or (a person's card) put back as it was. */
   | { act: "unsave"; entity: SavedEntity; v?: string }
   | { act: "drop"; of: StepKind; id: string; name: string; v?: string }
   | { act: "put"; of: "task" | "event"; id: string; name: string; data: Record<string, unknown> }
+  /** One thing deleted by its name, back under its own id, with what was filed under it. */
+  | { act: "restore"; of: DeletedOf; id: string; name: string; data: Record<string, unknown>; links?: string[] }
+  /** Lines this put on the end of a note, taken off again. */
+  | { act: "cut"; id: string; name: string; lines: string[] }
   /** Fields put back as they were; null is a field it did not have. */
-  | { act: "fields"; of: "task" | "event"; id: string; name: string; data: Record<string, unknown>; v?: string }
+  | { act: "fields"; of: EditOf; id: string; name: string; data: Record<string, unknown>; v?: string }
   | { act: "unrevoke"; id: string; name: string }
   | { act: "set"; where: SetLogged["where"]; name: string; at: SetLogged["at"]; /** The weight and reps it had; absent takes the set off. */ back?: { w?: number; r?: number } };
 
@@ -57,6 +63,8 @@ export async function playSteps(steps: readonly UndoStep[], own: OwnWrites): Pro
         case "fields":
           if (!await touched(s.name, s.v, () => own.read(s.of, s.id)) && !await own.fields(s.of, s.id, s.data)) missed = true;
           break;
+        case "restore": if (!await own.restore(s.of, s.id, s.data, s.links ?? [])) missed = true; break;
+        case "cut": if (!await own.cut(s.id, s.lines)) left.push(s.name); break;
         case "unrevoke": if (!await own.unrevoke(s.id)) missed = true; break;
         case "set": {
           const at = { where: s.where, name: s.name, at: s.at };

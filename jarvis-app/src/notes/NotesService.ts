@@ -316,6 +316,51 @@ export class NotesService {
     return this.setDoc(id, { ...doc, content: [...content, ...nodes] });
   }
 
+  /** Undo: fields put back as they were just before a change. */
+  async putBack(id: string, fields: Record<string, unknown>): Promise<boolean> {
+    if (!await this.getNote(id)) return false;
+    if (await this.store.update(this.ownerId, id, fields as ItemData) === false) return false;
+    this.onEvent({ type: "entity.updated", entityType: ENTITY_NOTE, entityId: id });
+    return true;
+  }
+
+  // SAID TO A NOTE (26 December 2026: "add eggs to my grocery list"). Each line goes on the end: the next item when the note ends in a list,
+  // the next paragraph when it does not. `list`: a note with nothing in it yet starts as a checklist.
+  async addLines(id: string, lines: string[], list = false): Promise<boolean> {
+    const note = await this.getNote(id);
+    if (!note) return false;
+    const { blocksToDoc } = await import("./docModel");
+    const doc = note.doc ?? blocksToDoc(note.blocks), content = [...(doc.content ?? [])];
+    while (content.length && content[content.length - 1]!.type === "paragraph" && !content[content.length - 1]!.content) content.pop();
+    const para = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+    const last = content[content.length - 1], ends = last && ["taskList", "bulletList", "orderedList"].includes(last.type ?? "") ? last : null;
+    const item = (kind: string, text: string) => kind === "taskList" ? { type: "taskItem", attrs: { checked: false, taskId: null }, content: [para(text)] } : { type: "listItem", content: [para(text)] };
+    if (ends) content[content.length - 1] = { ...ends, content: [...(ends.content ?? []), ...lines.map((l) => item(ends.type!, l))] };
+    else if (list && !content.length) content.push({ type: "taskList", content: lines.map((l) => item("taskList", l)) });
+    else content.push(...lines.map(para));
+    return this.setDoc(id, { ...doc, content });
+  }
+
+  /** Those lines off the end again, for Undo: the last ones that say exactly that, and nothing else he has written since. False when they are gone. */
+  async cutLines(id: string, lines: string[]): Promise<boolean> {
+    const note = await this.getNote(id);
+    if (!note?.doc) return false;
+    const { nodePlainText } = await import("./docModel");
+    let content = [...(note.doc.content ?? [])], cut = 0;
+    for (const line of [...lines].reverse()) {
+      for (let i = content.length - 1; i >= 0; i--) {
+        const node = content[i]!, inside = ["taskList", "bulletList", "orderedList"].includes(node.type ?? "") ? node.content ?? [] : null;
+        const at = inside ? inside.map((n) => nodePlainText(n).trim()).lastIndexOf(line.trim()) : nodePlainText(node).trim() === line.trim() ? 0 : -1;
+        if (at < 0) continue;
+        const left = inside ? inside.filter((_, k) => k !== at) : [];
+        content = left.length ? content.map((n, k) => (k === i ? { ...node, content: left } : n)) : content.filter((_, k) => k !== i);
+        cut++;
+        break;
+      }
+    }
+    return cut > 0 && this.setDoc(id, { ...note.doc, content: content.length ? content : [{ type: "paragraph" }] });
+  }
+
   async moveBlock(id: string, from: number, to: number): Promise<boolean> {
     const note = await this.getNote(id);
     if (!note) return false;

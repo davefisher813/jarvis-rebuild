@@ -26,6 +26,7 @@ import { fmtTime } from "../../schedule/calendar";
 import { lineCase, titleCase } from "../../shared/casing";
 import { weekdayShortDate } from "../../shared/dateFormat";
 import { plain } from "./plain";
+import { saysOf, type EditOf, type RecordSet } from "./edits";
 
 /** What a card shows of an event. */
 export interface EventFacts { title: string; date: string; start: string; end?: string; repeats?: true }
@@ -43,6 +44,12 @@ export type AppChange =
   /** What somebody owes him, or he owes them. `watch`: a reply he asked to be told about. */
   | { kind: "track"; side: "owed" | "owe"; id?: string; what: string; title: string; who: string; personId?: string; due?: string; said?: string; watch?: string; at: string }
   | { kind: "revoke_decision"; id: string; decision: string; says: string }
+  /** The same change to one record he has, or to several (edits.ts). */
+  | { kind: "edit"; of: EditOf; items: { id: string; title: string }[]; set: RecordSet }
+  /** Lines put on the end of a note, as the next items when it ends in a list. `make`: there is no such note yet, so it starts here. */
+  | { kind: "add_to_note"; id?: string; title: string; lines: string[]; make?: true }
+  /** One thing of his by its name. Always a card. */
+  | { kind: "delete_record"; of: DeletedOf; id: string; title: string }
   | { kind: "log_set"; set: SpokenSet; why: string }
   | { kind: "amend_set"; from: SpokenSet; to: SpokenSet; name: string; where: "session" | "quick"; at: { idx?: number; workoutId?: string; ids: string[] }; why: string }
   /** A correction of the thing just saved (paste/correction.ts). */
@@ -50,8 +57,12 @@ export type AppChange =
   /** A message about a change, left in the composer. Nothing here sends. `about`: the event it is about, as the message says it stands. */
   | { kind: "draft_message"; personId: string; name: string; email: string; subject: string; body: string; about?: { id: string; now: EventFacts | null }; /** Said over it in place of "Draft for X". */ note?: string };
 
+/** What can be deleted by its name besides a task and an event, which have kinds of their own. */
+export type DeletedOf = "note" | "project" | "goal" | "person" | "bill";
+export const DELETED_WORD: Record<DeletedOf, string> = { note: "Note", project: "Project", goal: "Goal", person: "Contact", bill: "Bill" };
+
 export type AppChangeKind = AppChange["kind"];
-const APP_KINDS: readonly string[] = ["save", "delete_tasks", "move_event", "cancel_events", "track", "revoke_decision", "log_set", "amend_set", "correct", "draft_message"] satisfies AppChangeKind[];
+const APP_KINDS: readonly string[] = ["save", "delete_tasks", "move_event", "cancel_events", "track", "revoke_decision", "log_set", "amend_set", "correct", "draft_message", "edit", "add_to_note", "delete_record"] satisfies AppChangeKind[];
 export const isAppChange = (c: { kind: string }): c is AppChange => APP_KINDS.includes(c.kind);
 
 export const eventFacts = (e: Pick<EventData, "title" | "date" | "start" | "end" | "recurrence">): EventFacts =>
@@ -74,6 +85,9 @@ export function slotOfChange(c: AppChange): string {
     case "amend_set": return `set:${c.at.ids.join(",")}`;
     case "correct": return `correct:${c.id}`;
     case "draft_message": return `draft:${c.personId}:${c.subject.toLowerCase()}`;
+    case "edit": return c.items.length === 1 ? `${c.of === "event" ? "event" : "update"}:${c.items[0]!.id}` : `edit:${c.set.act}:${c.items.map((i) => i.id).join(",")}`;
+    case "add_to_note": return `note:${(c.make ? c.title : c.id ?? c.title).toLowerCase()}`;
+    case "delete_record": return `delete:${c.of}:${c.id}`;
   }
 }
 
@@ -121,6 +135,12 @@ export function faceOf(c: AppChange): Face {
     case "log_set": return { title: `Log ${setWords(c.set, c.set.name)}?`, rows: [only(c.why)], yes: "Log It" };
     case "amend_set": return { title: `Log ${setWords(c.to, c.name)}?`, rows: [only(c.why)], yes: "Log It" };
     case "correct": return { title: "Apply Correction", rows: [only(`${c.title} · ${c.said}`)], yes: "Approve" };
+    case "edit": {
+      const noun = c.of === "event" ? "Event" : c.of === "note" ? "Note" : "Task", many = c.items.length > 1;
+      return { title: many ? `Change ${n(c.items.length, noun)}?` : `Change This ${noun}?`, rows: [...c.items.slice(0, 8).map((i) => only(plain(i.title))), ...(c.items.length > 8 ? [only(`${c.items.length - 8} More`)] : []), only(saysOf(c.set))], yes: "Approve" };
+    }
+    case "add_to_note": return { title: lineCase(c.make ? `Start a Note Called ${c.title}?` : `Add to ${c.title}?`), rows: c.lines.map((l) => only(plain(l))), yes: "Approve" };
+    case "delete_record": return { title: lineCase(`Delete ${c.title}?`), rows: [only(DELETED_WORD[c.of])], yes: `Delete ${DELETED_WORD[c.of]}`, danger: true };
     case "draft_message": return { title: lineCase(`Draft a Message to ${c.name}?`), rows: [only(c.subject)], yes: "Write Draft" };
   }
 }
@@ -138,6 +158,8 @@ export function subjectOfChange(c: AppChange): string {
     case "amend_set": return setWords(c.to, c.name);
     case "correct": return c.title;
     case "draft_message": return lineCase(`Message to ${c.name}`);
+    case "edit": return c.items.length === 1 ? plain(c.items[0]!.title) : n(c.items.length, c.of === "event" ? "Event" : c.of === "note" ? "Note" : "Task");
+    case "add_to_note": case "delete_record": return c.title;
   }
 }
 
@@ -154,6 +176,8 @@ export function leftAlone(c: AppChange): string {
     case "amend_set": return "Nothing Changed";
     case "correct": return "Left it alone · Nothing was changed";
     case "draft_message": return "No Draft Written";
+    case "edit": case "add_to_note": return "Left it alone · Nothing was changed";
+    case "delete_record": return "Left it alone · Nothing was deleted";
   }
 }
 
@@ -178,6 +202,7 @@ export function editChange(c: AppChange, key: string, value: string): AppChange 
     if (key === "start" && time) return { ...c, to: restart(c.to, value) };
     return null;
   }
+  if (c.kind === "edit" && c.set.act === "due" && key === "due" && day) return { ...c, set: { act: "due", due: value } };
   if (c.kind === "track" && key === "due" && day) return { ...c, due: value };
   if (c.kind !== "save") return null;
   const [i, field] = [Number(key.split(".")[0]), key.split(".")[1]];
@@ -220,7 +245,7 @@ export function clashesOf(c: { kind: string }, events: readonly EventItem[], hom
  *  twice, whichever device or run gets there. `id(i)` is asked once for each record that has none yet. */
 export function withChangeIds(c: AppChange, id: (i: number) => string): AppChange {
   if (c.kind === "save") return { ...c, plan: c.plan.map((p, i) => (p.write?.id ? p : { ...p, write: { raw: p.title, ...p.write, id: id(i) } })) };
-  if (c.kind === "track") return c.id ? c : { ...c, id: id(0) };
+  if (c.kind === "track" || (c.kind === "add_to_note" && c.make)) return c.id ? c : { ...c, id: id(0) };
   if (c.kind === "move_event" && c.scope === "one") return c.copyId ? c : { ...c, copyId: id(0) };
   return c;
 }
