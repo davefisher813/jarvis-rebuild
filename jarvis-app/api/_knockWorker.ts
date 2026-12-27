@@ -28,7 +28,7 @@ export function knockTokens(env: Record<string, string | undefined>): Record<Key
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(env)) {
     const m = /^JARVIS_KNOCK_([A-Z][A-Z0-9_]{0,23})_TOKEN$/.exec(k);
-    if (m && v) out[m[1].toLowerCase()] = v;
+    if (m?.[1] && v) out[m[1].toLowerCase()] = v;
   }
   return out;
 }

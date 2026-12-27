@@ -72,3 +72,16 @@ The app says this on the line under who he picked: "Reads It at Its Next Check-I
 The four times for a named door on the live database: they need steps 1 to 3 first. The live app signed in as Dave: a code seat cannot
 sign in. Proven: the rule and his post on a local Postgres, the worker and the picker in tests, the picker in Chromium at 430 with a
 stand-in server.
+
+## In the app before any database step
+
+The picker does not wait for 0105. A server that tells no doors still tells who is here (`room_state`, live since 0085), so the names above
+the Room's box and in Who Is Here are the named agents the moment the build is live. Until 0105 is run:
+
+- a message to a name goes to that agent's connection with `@Name` leading his words (every seat on the connection reads it, and the one
+  it is for knows);
+- the line that says what the message does is not drawn for an agent who is away (the app does not know, and does not guess);
+- the knock for it goes to the connection's one door, which answers as "Duet on call".
+
+After 0105 and `ops/named_doors.sql`: the name is carried beside the words (`to_seat`), the named door alone is knocked, and the line reads
+"Your Message Wakes It". Walk: `jarvis-app/tools/speech/namedDoors.mjs` (430, light and dark, a stand-in server; no session is woken by a walk).
