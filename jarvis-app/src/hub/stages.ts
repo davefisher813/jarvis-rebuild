@@ -39,21 +39,33 @@ export const DOING_WORDS: Record<StageName, string> = {
   proposed: "Being Proposed", written: "Going on the Calendar", read_back: "On the Calendar, Not Checked Yet",
 };
 
+/** A build whose first step is the assistant's own (he set it free to start builds, 0102): nothing waits on him, so it says so. */
+export const STARTING = "Starting";
+/** The first step is the assistant's own: a job that said it is a build, with no stage yet, opened by an assistant he set free. */
+const startsItself = (t: TrackState): boolean => t.track === "software" && t.reached === null && !t.failed && t.starts === "free";
+
 export interface TrackProgress { done: number; total: number; /** The step in hand, or null when the track is complete or a step failed. */ now: string | null }
 /** How far a track is: stages reached, of the stages it has. A failed step is not counted and names no step in hand: its own line says what failed. */
 export function trackProgress(t: TrackState): TrackProgress {
   const order = orderOf(t), next = nextStage(t);
-  return { done: t.complete ? order.length : t.reached ? order.indexOf(t.reached) + 1 : 0, total: order.length, now: t.failed || !next ? null : DOING_WORDS[next] };
+  return { done: t.complete ? order.length : t.reached ? order.indexOf(t.reached) + 1 : 0, total: order.length, now: t.failed || !next ? null : startsItself(t) ? STARTING : DOING_WORDS[next] };
 }
 
 /** The stage Dave can give himself next: his approval, or his own check once it is live or written. */
 export function hisStage(t: TrackState): "approved" | "verified" | "read_back" | null {
+  if (startsItself(t)) return null;
   const n = nextStage(t);
   return n === "approved" || n === "verified" || n === "read_back" ? n : null;
 }
 
-/** The track waits on him: only his approval does (a check is something anyone else may also give). */
-export const waitsOnHim = (t: TrackState): boolean => nextStage(t) === "approved";
+/** The track waits on him: only his approval does (a check is something anyone else may also give), and not where the first step is
+ *  the assistant's own. */
+export const waitsOnHim = (t: TrackState): boolean => nextStage(t) === "approved" && !startsItself(t);
+
+/** What is recorded when he approves with a tap and no words of his own. It says what happened and puts no words in his mouth. */
+export const APPROVED_BY_TAP = "Your tap on this job";
+/** The mark the database writes on an approval an assistant gave itself under his switch (0102). Never a ruling's id. */
+export const STANDING_REF = "standing";
 
 /** The one fact a row says about a track: what failed (warn), or where it stands. */
 export function trackFact(t: TrackState): { text: string; tone?: "warn" } | null {

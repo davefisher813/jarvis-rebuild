@@ -62,6 +62,8 @@ export const COMMAND_LINES: Record<CommandErrorCode, string> = {
   WORK_CANCELLED: "This Job Was Cancelled",
   TURN_BUDGET: "Assistants Went Back and Forth Too Long",
   WRITES_STOPPED: "Changes Are Stopped for Now",
+  TRACK_MISMATCH: "This Job Is on Another Track",
+  TRACK_SET: "This Job Already Said What It Is",
   MISSING_DETAILS: "Add the Highlighted Details Before Saving",
   MODULE_UNAVAILABLE: "Not Ready Yet · Your Details Are Still Here",
   DESTINATION_CHANGED: "This Item Changed · Open It to Review",
