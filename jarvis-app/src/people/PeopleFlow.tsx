@@ -1,4 +1,5 @@
 import { recordReads } from "../ai/whatItSees";
+import { useSaysSpot } from "../shell/lastPlace";
 import { mayRead, type SeeKey } from "../ai/aiGate";
 import { getAIReads } from "../ai/levelStore";
 import { KindGlyph } from "../shared/anatomy";
@@ -76,6 +77,8 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
     return () => { on = false; };
   }, [catsSvc]);
   const [openId, setOpenId] = useState<string | null>(initialOpenId ?? null);
+  // The person whose page is open, for a return to it (shell/lastPlace.ts).
+  useSaysSpot("person", openId);
   // UP-ATH-07 (2026-09-06): who Say It to Someone actually reaches, so the
   // person's own card says the one fact the health module knows about them.
   // The required hook, same as usePeople above it: this flow already throws
