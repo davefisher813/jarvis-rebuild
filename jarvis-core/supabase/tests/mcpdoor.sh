@@ -23,7 +23,7 @@ val() { echo "$1" | sed -n "s/^$2=//p" | head -1; }
 
 echo "-- the database: stub, every migration through 0079, fixtures"
 q -f "$here/stub_supabase.sql" >/dev/null
-for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 008*|009*) continue;; esac; q -f "$f" >/dev/null; done
+for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 008*|009*|01*) continue;; esac; q -f "$f" >/dev/null; done
 q -f "$here/fixtures/substrate_fixtures.sql" >/dev/null
 
 A=00000000-0000-0000-0000-00000000000a

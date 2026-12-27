@@ -21,9 +21,9 @@ import { agentKeyHash, makeAgentKey } from "./agentKey";
 import { KeySheet, ReplaceKeySheet } from "./sheets";
 import { COMMAND_LINES } from "../substrate/commands/errors";
 import { ADMIN_OFF, MODES, MODE_LABEL, NOTHING_SHARED, PICK_PROJECT_FIRST, PREVIEW_AI_OFF, PREVIEW_CONTEXT, PREVIEW_OFFLINE, PREVIEW_REVOKED, REVOKE, REVOKE_NOTE, KEY_MAKE, KEY_REPLACE, STATUS_WORD, TRANSPORT_WORD, HUB_TITLE } from "./copy";
-import { setMode, connectWithKey, agentHubSet, agentWaiting, type AgentWaiting, type HubAction, type HubAgent, type HubConnection, type HubGrant, type HubProject, type HubTier, type Rhythm, type RpcClient } from "./hubClient";
+import { setMode, connectWithKey, agentHubSet, agentWaiting, buildGrants, buildGrantSet, type AgentWaiting, type BuildTier, type HubAction, type HubAgent, type HubConnection, type HubGrant, type HubProject, type HubTier, type Rhythm, type RpcClient } from "./hubClient";
 import { intakeDigest, intakeGrantSet } from "../intake/ownerSide";
-import { ACTIONS, ACTION_WORDS, CHECKIN_WORDS, DAY_GRANT_WORDS, DAY_WORDS, HALF_HOURS, HUB_CLOSED, NOT_OFFERED, NOT_OFFERED_ACCOUNT, RHYTHM_WORDS, TIERS_FOOT, TIERS_FOR, TIERS_HEAD, TIER_WORDS, WAITING_WORDS, clockWords, momentFacts, waitingRows, withEvery } from "./hubWords";
+import { ACTIONS, ACTION_WORDS, BUILD_GRANT_WORDS, CHECKIN_WORDS, DAY_GRANT_WORDS, DAY_WORDS, HALF_HOURS, HUB_CLOSED, NOT_OFFERED, NOT_OFFERED_ACCOUNT, RHYTHM_WORDS, TIERS_FOOT, TIERS_FOR, TIERS_HEAD, TIER_WORDS, WAITING_WORDS, clockWords, momentFacts, waitingRows, withEvery } from "./hubWords";
 import { dayLabel, timeOf, whenFacts } from "./format";
 import HubFacts, { type HubFact, type HubFactInput } from "./HubFacts";
 import { titleCase } from "../shared/casing";
@@ -117,6 +117,25 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
     setDay(to);
     void intakeGrantSet(client, c.id, to).then((r) => { if (!r.ok) { setDay(was); showToast({ error: true, message: COMMAND_LINES[r.code] }); } }, () => setDay(was));
   };
+  // START A BUILD (0102; the same ruling: power is the user's setting). Whether a build this assistant opens waits on his Approve or
+  // starts itself is his switch, per assistant, Ask Me until he moves it. Null until the database answers: one without 0102 draws no row.
+  const [build, setBuild] = useState<BuildTier | null>(null);
+  const [buildOpen, setBuildOpen] = useState(false);
+  useEffect(() => {
+    let on = true;
+    if (!hubOpen || revoked) { setBuild(null); return; }
+    void buildGrants(client).then((r) => { if (on && r.ok) setBuild(r.value.find((g) => g.connection === c.id)?.build ?? "ask"); }, () => {});
+    return () => { on = false; };
+  }, [client, c.id, hubOpen, revoked]);
+  const pickBuild = (to: BuildTier) => {
+    setBuildOpen(false);
+    if (build === null || build === to) return;
+    if (offline) { showToast({ error: true, message: COMMAND_LINES.UNAVAILABLE }); return; }
+    haptics.selection();
+    const was = build;
+    setBuild(to);
+    void buildGrantSet(client, c.id, to).then((r) => { if (!r.ok) { setBuild(was); showToast({ error: true, message: COMMAND_LINES[r.code] }); } }, () => setBuild(was));
+  };
   useEffect(() => {
     let on = true;
     if (!hubOpen || revoked) { setWaiting(null); return; }
@@ -139,6 +158,7 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
   };
   const freedomRows: FreedomRow[] = policy ? [
     ...(day ? [{ freedom: day, account: c.display_name, action: DAY_GRANT_WORDS.action, key: "day", onTap: () => setDayOpen(true) }] : []),
+    ...(build ? [{ freedom: build, account: c.display_name, action: BUILD_GRANT_WORDS.action, key: "build", onTap: () => setBuildOpen(true) }] : []),
     ...ACTIONS.map((a) => ({ freedom: policy[a], account: c.display_name, action: ACTION_WORDS[a], key: a, onTap: () => setTierFor(a) })),
     ...NOT_OFFERED.map((n) => ({ freedom: "never" as const, account: NOT_OFFERED_ACCOUNT, action: n, key: n })),
   ] : [];
@@ -304,6 +324,8 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
       {replaceAsk && <ReplaceKeySheet name={c.display_name} busy={busy === "key"} onCancel={() => setReplaceAsk(false)} onSave={() => void makeKey()} />}
       {dayOpen && day && <OptionsSheet title={DAY_GRANT_WORDS.action} onClose={() => setDayOpen(false)}
         rows={(["free", "never"] as const).map((t) => ({ key: t, icon: TIER_ICON[t], label: TIER_WORDS[t], value: day === t ? "Chosen" : undefined, onClick: () => pickDay(t) }))} />}
+      {buildOpen && build && <OptionsSheet title={BUILD_GRANT_WORDS.action} onClose={() => setBuildOpen(false)}
+        rows={(["free", "ask", "never"] as const).map((t) => ({ key: t, icon: TIER_ICON[t], label: TIER_WORDS[t], value: build === t ? "Chosen" : undefined, onClick: () => pickBuild(t) }))} />}
       {tierFor && policy && <OptionsSheet title={ACTION_WORDS[tierFor]} onClose={() => setTierFor(null)}
         rows={TIERS_FOR[tierFor].map((t) => ({ key: t, icon: TIER_ICON[t], label: TIER_WORDS[t], value: policy[tierFor] === t ? "Chosen" : undefined, onClick: () => pickTier(tierFor, t) }))} />}
     </div>

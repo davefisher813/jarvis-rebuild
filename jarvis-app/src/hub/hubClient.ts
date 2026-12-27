@@ -289,12 +289,20 @@ export type StageName = "approved" | "implemented" | "tested" | "merged" | "depl
 export interface TrackState {
   track: Track; reached: StageName | null; reached_at: string | null; last: StageName; complete: boolean;
   failed: { stage: StageName; evidence: string; by: string; at: string } | null; stages: StageRecord[];
+  /** Only on a job that said what it is and has no stage yet (0102): whose the first step is. Free is the assistant's own. */
+  starts?: BuildTier;
 }
+/** His switch for starting a build, per assistant (0102). With no word from him an assistant asks. */
+export type BuildTier = "ask" | "free" | "never";
+/** What an open job said it is when it was opened (0102), and whose its first step is. */
+export interface DeclaredTrack { track: Track; scope: string | null; starts: BuildTier }
 export interface VerifiedWork { work_item_id: string; title: string; track: Track; stage: StageName; evidence: string; evidence_ref: string | null; by: string; at: string }
 export interface ContinuityOverview {
   items: WorkItem[]; holds: WorkHold[]; rulings: Ruling[]; questions?: WorkQuestion[];
   /** Each item's tracks, by item id (0077). */
   stages?: Record<string, TrackState[]>;
+  /** What each open job said it is, by item id (0102). Absent from a database without 0102. */
+  tracks?: Record<string, DeclaredTrack>;
   /** Work verified (or read back) in the last seven days, its track complete. */
   verified?: VerifiedWork[];
   /** Waiting on his card. */
@@ -343,6 +351,28 @@ export function roomJobs(client: RpcClient): Promise<CommandResult<RoomJobs>> {
 export function undoRequest(client: RpcClient, id: string): Promise<CommandResult<{ id: string; status: "undone" }>> {
   return callCommand(client, "request_undone", { p_request: id });
 }
+
+const LAST_STAGE: Record<Track, StageName> = { software: "verified", schedule: "read_back" };
+/** A job's tracks as the Hub draws them: its stage records, or, for a job that said what it is and has none yet, that track at nothing
+ *  reached. That one line is what makes a build wear its tracker the moment it is opened. A blank from the server is no track (live, 22 Dec). */
+export function tracksFor(work: Pick<ContinuityOverview, "stages" | "tracks">, id: string): TrackState[] {
+  const recorded = (work.stages?.[id] ?? []).filter((t): t is TrackState => t != null);
+  if (recorded.length > 0) return recorded;
+  const said = work.tracks?.[id];
+  if (!said || (said.track !== "software" && said.track !== "schedule")) return [];
+  return [{ track: said.track, reached: null, reached_at: null, last: LAST_STAGE[said.track], complete: false, failed: null, stages: [], starts: said.starts === "free" || said.starts === "never" ? said.starts : "ask" }];
+}
+
+/** Each of his assistants and its switch for starting a build (0102). A database without 0102 answers an error, and no row is drawn. */
+export async function buildGrants(client: RpcClient): Promise<CommandResult<Array<{ connection: string; build: BuildTier }>>> {
+  const r = await callCommand<{ grants?: unknown }>(client, "build_grants", {});
+  if (!r.ok) return r;
+  const rows = Array.isArray(r.value?.grants) ? (r.value.grants as Array<{ connection?: unknown; build?: unknown }>) : [];
+  return { ok: true, value: rows.filter((g) => g && typeof g.connection === "string").map((g) => ({ connection: g.connection as string, build: g.build === "free" || g.build === "never" ? g.build : "ask" })) };
+}
+/** May this assistant start a build without asking? His tap, per assistant. */
+export const buildGrantSet = (client: RpcClient, connection: string, build: BuildTier): Promise<CommandResult<{ ok: true; build: string }>> =>
+  callCommand(client, "build_grant_set", { p_connection: connection, p_build: build });
 
 /** His own stage: approval, or his own check that it works (verified, read back). Evidence is his words. */
 export function recordStage(client: RpcClient, workId: string, track: Track, stage: "approved" | "verified" | "read_back", outcome: "reached" | "failed", evidence: string): Promise<CommandResult<{ id: string; work_item_id: string; stages: TrackState[] }>> {

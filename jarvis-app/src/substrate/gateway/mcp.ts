@@ -51,7 +51,7 @@ const SAY: Partial<Record<AgentMethod, string>> = {
   resume: "The brief for one piece of work: its goal, its state, the rulings in force, what changed since your cursor.",
   "rules.resolve": "The rulings in force, for a scope or for everything; a ruling of Dave's own outranks any recommendation.",
   board: "The board: every piece of open work, who holds it and what it waits on.",
-  checkpoint: "Record where a piece of work stands; a new piece names its title and goal; an existing one names the revision you read.",
+  checkpoint: "Record where a piece of work stands; a new piece names its title and goal; an existing one names the revision you read. A build says so when it opens (track: software), once: its tracker starts then, and its first step waits on Dave's Approve unless he set you free to start builds.",
   "ruling.record": "Relay a ruling, a recommendation or an inference, with its source; only Dave records his own words as direct.",
   "hold.record": "Relay a hold on a piece of work (or lift one), with Dave's words.",
   claim: "Claim a piece of work: a ten-minute lease renewed every two minutes by claiming again (urgent: three minutes, every 30 seconds, only while you hold room_wait); renewing is not progress, so checkpoint inside 30 minutes or the claim lapses for review.",
