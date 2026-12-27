@@ -268,6 +268,8 @@ const TASK_OPENERS = /^(call|email|text|send|pay|buy|book|schedule|renew|cancel|
 // "send it" as one called Send It; "tell me a joke" and "send me my schedule" are asked of the app. None of these is sure.
 const NO_OBJECT = /^\S+(?:\s+(?:up|off|out))?(?:\s+(?:it|that|this|them|those|these|one))?[.!]*$/i;
 const ASKED_OF_THE_APP = /^\S+\s+me\b/i;
+/** It opens with something to do, and says what. */
+export const sureTask = (t: string) => sureOpener(plainWords(t));
 const sureOpener = (t: string) => TASK_OPENERS.test(t) && !NO_OBJECT.test(t.trim()) && !ASKED_OF_THE_APP.test(t.trim());
 // Phase 0.5: "Need to follow up with Mike" puts the to-do mid line. Only these
 // four phrases (follow up spelt open, hyphenated or closed), and only with

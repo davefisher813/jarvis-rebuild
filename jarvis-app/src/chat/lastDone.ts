@@ -7,7 +7,7 @@ import type { ChatMessage } from "./ChatService";
 import type { ProposalContent } from "./tools/proposals";
 
 export interface LastSaved { id: string; of: "task" | "event"; title: string; personId?: string }
-export interface LastDone { saved: LastSaved | null; moved: { id: string; title: string } | null }
+export interface LastDone { saved: LastSaved | null; /** `was`: the day and time it left. */ moved: { id: string; title: string; was?: { date: string; start: string } } | null }
 
 export const LAST_FOR_MS = 10 * 60_000;
 
@@ -31,7 +31,12 @@ export function lastDone(msgs: readonly ChatMessage[], now: number): LastDone {
   for (const m of msgs.slice(start + 1, end)) {
     const a = askOf(m), c = actOf(a?.act), ref = m.data.provenance?.refs?.[0];
     if (a?.state !== "done" || !c || now - a.at > LAST_FOR_MS) continue;
-    if (c.kind === "move_event") { moved = ref ? { id: ref.id, title: c.was.title } : null; continue; }
+    if (c.kind === "move_event") {
+      // Moved twice in a row, it left the first place: that is the one a message about the change names.
+      const before = moved as LastDone["moved"], first = before?.id === ref?.id ? before?.was : undefined;
+      moved = ref ? { id: ref.id, title: c.was.title, was: first ?? { date: c.on ?? c.was.date, start: c.was.start } } : null;
+      continue;
+    }
     if (!ref || (ref.kind !== "task" && ref.kind !== "event")) continue;
     if (c.kind === "save") {
       if (c.plan.length > 1) several = true;

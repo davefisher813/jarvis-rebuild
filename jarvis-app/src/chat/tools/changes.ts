@@ -40,7 +40,7 @@ export type AppChange =
   /** `on`: the day of a repeat this is about, and `copyId` the id that one day will have on its own. `instead`: the one repair after a move
    *  ran into something. */
   | { kind: "move_event"; id: string; was: EventFacts; to: Slot; scope?: "one" | "all"; on?: string; copyId?: string; instead?: { clash: string; costs: string[] } }
-  | { kind: "cancel_events"; verb: "cancel" | "delete"; events: { id: string; was: EventFacts }[]; /** How many that day repeat, and so stay. */ stay?: number; /** One day of a repeat. */ on?: string }
+  | { kind: "cancel_events"; verb: "cancel" | "delete"; events: { id: string; was: EventFacts }[]; /** How many that day repeat, and so stay. */ stay?: number; /** One day of a repeat. */ on?: string; /** With `on`: that day and every one after it. */ rest?: true }
   /** What somebody owes him, or he owes them. `watch`: a reply he asked to be told about. */
   | { kind: "track"; side: "owed" | "owe"; id?: string; what: string; title: string; who: string; personId?: string; due?: string; said?: string; watch?: string; at: string }
   | { kind: "revoke_decision"; id: string; decision: string; says: string }
@@ -55,7 +55,9 @@ export type AppChange =
   /** A correction of the thing just saved (paste/correction.ts). */
   | { kind: "correct"; id: string; of: "task" | "event"; title: string; personId?: string; fix: Exclude<Correction, { kind: "unresolved" }>; said: string }
   /** A message about a change, left in the composer. Nothing here sends. `about`: the event it is about, as the message says it stands. */
-  | { kind: "draft_message"; personId: string; name: string; email: string; subject: string; body: string; about?: { id: string; now: EventFacts | null }; /** Said over it in place of "Draft for X". */ note?: string };
+  | { kind: "draft_message"; personId: string; name: string; email: string; subject: string; body: string; about?: { id: string; now: EventFacts | null }; /** Said over it in place of "Draft for X". */ note?: string;
+      /** He asked for this message itself, so its words are on the card first. A text opens in Messages, an email in the composer. */
+      medium?: "text" | "email"; phone?: string };
 
 /** What can be deleted by its name besides a task and an event, which have kinds of their own. */
 export type DeletedOf = "note" | "project" | "goal" | "person" | "bill";
@@ -121,6 +123,7 @@ export function faceOf(c: AppChange): Face {
     }
     case "cancel_events": {
       const verb = titleCase(c.verb), one = c.events.length === 1 && !c.stay ? c.events[0]! : null;
+      if (one && c.rest) return { title: lineCase(`${verb} Every ${one.was.title}?`), rows: [only(`From ${dayOf({ date: c.on!, start: one.was.start })} On`), only("The Ones Before Stay")], yes: `${verb} Every One`, danger: true };
       if (one) return { title: lineCase(`${verb} ${one.was.title}?`), rows: [only((c.on ? "Just This One · " : "") + slotWords({ date: c.on ?? one.was.date, start: one.was.start }))], yes: c.verb === "delete" ? "Delete Event" : "Approve", danger: true };
       return { title: `${verb} ${n(c.events.length, "Event")}?`, rows: [...c.events.map((e) => only(`${e.was.title} · ${slotWords(e.was)}`)), ...(c.stay ? [only(staying(c.stay))] : [])], yes: `${verb} ${n(c.events.length, "Event")}`, danger: true };
     }
@@ -141,7 +144,11 @@ export function faceOf(c: AppChange): Face {
     }
     case "add_to_note": return { title: lineCase(c.make ? `Start a Note Called ${c.title}?` : `Add to ${c.title}?`), rows: c.lines.map((l) => only(plain(l))), yes: "Approve" };
     case "delete_record": return { title: lineCase(`Delete ${c.title}?`), rows: [only(DELETED_WORD[c.of])], yes: `Delete ${DELETED_WORD[c.of]}`, danger: true };
-    case "draft_message": return { title: lineCase(`Draft a Message to ${c.name}?`), rows: [only(c.subject)], yes: "Write Draft" };
+    case "draft_message": {
+      if (!c.medium) return { title: lineCase(`Draft a Message to ${c.name}?`), rows: [only(c.subject)], yes: "Write Draft" };
+      const text = c.medium === "text", none = text ? !c.phone : !c.email;
+      return { title: lineCase(`${text ? "Text" : "Email"} ${c.name}?`), rows: [...c.body.split(/\n+/).filter(Boolean).slice(0, 6).map((l) => only(l)), ...(none ? [only(text ? "No Number Saved · You Pick Them in Messages" : "No Email Saved · You Add It in the Draft")] : [])], yes: text ? "Open in Messages" : "Open the Draft" };
+    }
   }
 }
 

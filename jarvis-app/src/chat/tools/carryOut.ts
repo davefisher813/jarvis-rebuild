@@ -51,6 +51,8 @@ export interface OwnWrites {
   /** A repeat from one day on, at a new time. The id the days ahead belong to now, or null. */
   moveFrom(id: string, day: string, to: Slot): Promise<string | null>;
   skipDay(id: string, day: string): Promise<boolean>;
+  /** A repeat stops before this day; every one before it stays as it was. */
+  endFrom(id: string, day: string): Promise<boolean>;
   track(c: Extract<AppChange, { kind: "track" }>): Promise<string | null>;
   revoke(id: string): Promise<boolean>;
   unrevoke(id: string): Promise<boolean>;
@@ -113,6 +115,18 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
 
     case "cancel_events": {
       const verb = c.verb === "delete" ? "Deleted" : "Cancelled";
+      if (c.on && c.rest) {
+        const ev = c.events[0]!, now = await own.read("event", ev.id) as EventData | null;
+        if (!now) return failed("That Event Is Gone · Nothing Was Changed");
+        if (!sameEvent(eventFacts(now), ev.was)) return failed("That Event Changed Since the Card · Nothing Was Changed");
+        const whole = c.on <= now.date;
+        if (whole) await own.drop("event", ev.id); else if (!await own.endFrom(ev.id, c.on)) return failed("Not Saved · Check the Event");
+        return done(own, {
+          receipt: lineCase(`${verb} Every ${now.title}`) + `\nFrom ${dayOf({ date: c.on, start: now.start })} On`, toast: lineCase(`${verb} Every ${now.title}`), refs: whole ? [] : [ref("event", ev.id, now.title)],
+          steps: [whole ? { act: "put", of: "event", id: ev.id, name: now.title, data: { ...now } } : { act: "fields", of: "event", id: ev.id, name: now.title, data: { until: now.until ?? null }, ...(await v(own, "event", ev.id)) }],
+          back: lineCase(`Undone, Every ${now.title} Is Back`),
+        });
+      }
       if (c.on) {
         const ev = c.events[0]!, now = await own.read("event", ev.id) as EventData | null;
         if (!now) return failed("That Event Is Gone · Nothing Was Changed");
@@ -210,9 +224,11 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
         const now = await own.read("event", c.about.id) as EventData | null;
         if (c.about.now ? !now || !sameEvent(eventFacts(now), c.about.now) : !!now) return failed("The event changed since · Check it first");
       }
-      if (!c.email) return failed(`${c.name} has no email on file · Add one and try again`);
+      // A text is opened in Messages by his own tap on the card or on this line; nothing is kept for it here.
+      if (c.medium === "text") return done(own, { receipt: `Text for ${c.name} · Not sent\n\n${c.body}`, toast: "Text Ready", refs: c.personId ? [ref("person", c.personId, c.name)] : [], steps: [], back: "" });
+      if (!c.email && !c.medium) return failed(`${c.name} has no email on file · Add one and try again`);
       if (!own.draft({ to: c.email, subject: c.subject, body: c.body })) return failed("The draft could not be saved on this phone");
-      return done(own, { receipt: `${c.note ?? `Draft for ${c.name} · Not sent`}\n\n${c.body}`, toast: "Draft Ready", refs: [ref("person", c.personId, c.name)], steps: [], back: "" });
+      return done(own, { receipt: `${c.note ?? `Draft for ${c.name} · Not sent`}\n\n${c.body}`, toast: "Draft Ready", refs: c.personId ? [ref("person", c.personId, c.name)] : [], steps: [], back: "" });
     }
   }
 }

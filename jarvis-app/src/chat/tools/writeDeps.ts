@@ -191,6 +191,7 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
       return later && await ev.editTime(later, to.start) && (!to.end || await ev.editEnd(later, to.end)) ? later : null;
     },
     skipDay: (id, day) => events().addExdate(id, day),
+    endFrom: async (id, day) => !!await events().endBefore(id, day),
     track: async (c) => {
       if (c.side === "owe") return once(c.id, () => tasks.createTask(c.what, { ...(c.due ? { due: c.due } : {}), ...(c.personId ? { personId: c.personId } : { owedTo: c.who }) }, ...(c.id ? [c.id] as const : [])));
       const svc = s.waiting();
