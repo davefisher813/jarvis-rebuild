@@ -37,6 +37,29 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
 - Tests: `connections/connectionFix.test.tsx`, `shared/handOff.test.tsx`, `today/NeedsRaised.test.tsx`, `today/ProblemRow.test.tsx`. Walk: `tools/speech/problems.mjs`. Proven in
   Chromium with stand-ins for mail, Google and the Room, NOT on his iPhone and NOT against his real mailbox.
 
+## The handover, the evidence gate and the four lanes (Alfred's order of 2026-12-26, from the agents' brainstorm). Record: `docs/catalog/DELIVERY-LANES-2026-12-27.md`
+
+- **One item, one lane, decided in code from the item** (`deliver/lanes.ts`): a quiet receipt, a parked Needs You row, a handover on open, an interrupt. Nothing an assistant says about urgency is read.
+  Every lane but the receipt stays in Needs You: a lane decides how loudly, never whether. Only a real clock time before he is next likely to be here (`deliver/opens.ts`, kept on the phone) is an interrupt.
+- **The handover is ONE line in the main conversation** (`chat/HandoverLine.tsx`): how many need him and the one to start with, in Needs You's own words and count (`deliver/words.ts`). Only when something
+  needs him, once a day per lead, never while he talks or types or over a card, never saved, never sent to the model, and a tap on it approves nothing. Never a list, a card or a greeting.
+  **It sits close to the 23 December redesign ("nothing is stacked on it").** His switch is Needs You, This Page, "Say What Needs You in the Chat". If he calls it stacking, take the one import out of `ChatFlow.tsx`.
+- **A suggestion passes the gate or is not drawn** (`suggest/gate.ts`): a source in his records the sheet names, an action he can take, an impact in numbers, not already handled. A dismissed KIND goes
+  quieter (7, 14, 28, 56 days, and one more counted instance each time) and is his to turn back up behind the "correct me" door. A suggestion left alone is not a dismissal.
+- **The gate never touches a due record.** `today/needsQueue.ts`, `today/Remodel.tsx` and `deliver/` import nothing from `suggest/`; a test holds that. Do not route a bill, a task or an event through it.
+- Not built: a server ping for the interrupt lane (the server does not compute his day), "irreversible loss" (nothing knows one), and the team-work brainstorm's tracker and routing (they need a server record).
+- Proven in Chromium at 430 and 390 with a stand-in server (`tools/speech/handover.mjs`, journey HANDED OVER). NOT on his iPhone.
+
+## The standard audit, as one job (Alfred's order of 2026-12-26). Record: `docs/catalog/STANDARD-AUDIT.md`, "The sweep of 27 December 2026"
+
+- **The walk has eight passes and eleven checks** (`tools/route-states.mjs`, `docs/catalog/STATE-COVERAGE.md`): 430 light, dark, Reduce Motion, rotated, 390, 375, large text, offline. New on 27 December:
+  `unnamed`, `moves`, `light-in-dark`, `small-tap`. `PLANT=1` is its planted case; a new check gets a planted fault, or its silence proves nothing.
+- **A tap is measured by his ladder and as the HIT** (Dave, 20 September 2026: chips 28, capsules 34, the rest 44), never a flat 44 on the drawn box. A line that takes the tap for a small control inside it says so
+  with `data-forwards` (a folded head does, `today/oneOpen.ts`). `.cb::after` is -13, not -11: the bleed is measured from inside the box's border.
+- **The bar's blank ground goes to the top** (`shell/TopBar.tsx` `toTop`), and the menu line of the page he is on does too (`Sidebar` `again`), never on the conversation.
+- **Not met, and not to be claimed:** Dot's evidence standard (a signed-in phone, a database diff). The live site cannot be signed into from a code seat. PRODUCT.md, DESIGN.md and SECURITY.md are not in the repository.
+- Still open: answers word by word, the emailed sign-in code (an admin step in the email template), reopen-where-he-left-off (his redesign opens on the conversation), sheets and pages inside a place not walked.
+
 ## Strong heads, the Full Day fold and the Briefing (Dave, 2026-12-26). Record: `docs/catalog/STRONG-HEADS-2026-12-26.md`
 
 "How can we do a better job with subheaders, sectioning off, heirachy, constrasting, color coding ect?" Then, on the team's drawn picks: "finish brainstorming then apply all of them", and

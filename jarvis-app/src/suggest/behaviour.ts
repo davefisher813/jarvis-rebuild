@@ -2,6 +2,7 @@ import { inPrivateArea } from "../categories/privateAreas";
 import type { ProfileData } from "../profile/types";
 import { patternObservation } from "../today/patterns";
 import { durationLeader, planningPatternObservation, type DurationCorrection } from "../today/planningPatterns";
+import { countNeeded, earnsItsPlace, quietDays } from "./gate";
 
 // BEHAVIOUR SUGGESTIONS (Dave's ruling, adopted 26 December 2026, relayed by Alfred: "at most one card at a natural seam, only with a real
 // observation and its count; answers are Confirm, Dismiss, or Stop suggesting this kind; a confirmed suggestion becomes a user-owned preference
@@ -25,6 +26,10 @@ export interface Seen {
   count: number;
   /** What was seen, as a line: "Work Tasks Run 25 Min Long". It is also the preference he confirms, word for word: scoped as observed. */
   saw: string;
+  /** THE EVIDENCE GATE (suggest/gate.ts). Where it was counted, in his words. */
+  source: string;
+  /** What it adds up to, counted from the same records. Null when the records say nothing more than the count, and then it is not offered. */
+  impact: string | null;
 }
 
 const DAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
@@ -36,9 +41,14 @@ export function seenNow(input: { checkin: ProfileData["checkin"] | undefined; co
   // corrections are left out before anything is counted, so they can neither lead nor add to another area's count.
   const open = input.corrections.filter((c) => !inPrivateArea({ category: c.category }));
   const leader = durationLeader(open, input.now), planning = planningPatternObservation(open, input.now);
-  if (leader && planning) out.push({ id: planning.id, kind: "planning", count: leader.deltas.length, saw: planning.text });
+  if (leader && planning) {
+    const total = leader.deltas.reduce((n, d) => n + Math.abs(d), 0), plans = leader.deltas.length;
+    out.push({ id: planning.id, kind: "planning", count: plans, saw: planning.text, source: "From Times You Changed in Plan My Day",
+      impact: total > 0 ? `${total} Min ${leader.deltas[0]! > 0 ? "Added" : "Cut"} Across ${plans} Plans` : null });
+  }
   const evening = patternObservation(input.checkin, input.today), dow = evening ? /^heavy-(\d)$/.exec(evening.id) : null;
-  if (evening && dow && evening.count) out.push({ id: evening.id, kind: "weekday", count: evening.count, saw: `${DAYS[Number(dow[1])]} Run Heavy` });
+  if (evening && dow && evening.count) out.push({ id: evening.id, kind: "weekday", count: evening.count, saw: `${DAYS[Number(dow[1])]} Run Heavy`,
+    source: "From Your Evening Check-Ins", impact: `Every ${DAYS[Number(dow[1])]!.slice(0, -1)} You Answered Was Heavy` });
   return out;
 }
 
@@ -53,6 +63,10 @@ export interface SuggestMemory {
   dismissed: Record<string, string>;
   /** Observations he confirmed: remembered already, so never offered again. */
   confirmed: string[];
+  /** A WAVED-OFF KIND GOES QUIETER (suggest/gate.ts). How many times in a row he dismissed one of a kind, and the day of the last. */
+  waved?: Partial<Record<SuggestKind, { n: number; last: string }>>;
+  /** What he answered and when, newest last: the record of his answers, kept so "quieter" is never a guess. The last forty. */
+  log?: { id: string; kind: SuggestKind; day: string; answer: "confirm" | "dismiss" | "stop" }[];
 }
 export const DISMISS_DAYS = 30;
 const KEY = (owner: string) => "haigen.suggest.v1." + owner;
@@ -61,7 +75,8 @@ const EMPTY: SuggestMemory = { stopped: [], dismissed: {}, confirmed: [] };
 export function readMemory(owner: string): SuggestMemory {
   try {
     const m = JSON.parse(localStorage.getItem(KEY(owner)) || "null") as Partial<SuggestMemory> | null;
-    return { stopped: Array.isArray(m?.stopped) ? m!.stopped! : [], dismissed: m?.dismissed && typeof m.dismissed === "object" ? m.dismissed : {}, confirmed: Array.isArray(m?.confirmed) ? m!.confirmed! : [] };
+    return { stopped: Array.isArray(m?.stopped) ? m!.stopped! : [], dismissed: m?.dismissed && typeof m.dismissed === "object" ? m.dismissed : {}, confirmed: Array.isArray(m?.confirmed) ? m!.confirmed! : [],
+      ...(m?.waved && typeof m.waved === "object" ? { waved: m.waved } : {}), ...(Array.isArray(m?.log) ? { log: m!.log! } : {}) };
   } catch { return { ...EMPTY }; }
 }
 export function writeMemory(owner: string, m: SuggestMemory): void {
@@ -70,13 +85,38 @@ export function writeMemory(owner: string, m: SuggestMemory): void {
 
 const daysBetween = (from: string, to: string) => (new Date(to + "T12:00:00").getTime() - new Date(from + "T12:00:00").getTime()) / 86_400_000;
 
-/** AT MOST ONE. The first observation he has not answered, of a kind he has not stopped, counted at least twice. Nothing else is queued behind it. */
-export function pickOne(seen: Seen[], m: SuggestMemory, today: string): Seen | null {
-  return seen.find((s) => s.count >= 2 && !m.stopped.includes(s.kind) && !m.confirmed.includes(s.id)
-    && !(m.dismissed[s.id] && daysBetween(m.dismissed[s.id]!, today) < DISMISS_DAYS)) ?? null;
+/** How long a kind he waved off still rests, in days from `today`; 0 when it may speak. */
+export function quietLeft(m: SuggestMemory, kind: SuggestKind, today: string): number {
+  const w = m.waved?.[kind];
+  return w ? Math.max(0, Math.ceil(quietDays(w.n) - daysBetween(w.last, today))) : 0;
+}
+/** The day a waved-off kind may speak again, or null when it already may. */
+export function quietUntil(m: SuggestMemory, kind: SuggestKind, today: string): string | null {
+  const left = quietLeft(m, kind, today);
+  if (!left) return null;
+  const d = new Date(today + "T12:00:00"); d.setDate(d.getDate() + left);
+  return d.toLocaleDateString("en-CA");
 }
 
-export const confirmed = (m: SuggestMemory, s: Seen): SuggestMemory => ({ ...m, confirmed: [...new Set([...m.confirmed, s.id])] });
-export const dismissed = (m: SuggestMemory, s: Seen, today: string): SuggestMemory => ({ ...m, dismissed: { ...m.dismissed, [s.id]: today } });
-export const stopped = (m: SuggestMemory, kind: SuggestKind): SuggestMemory => ({ ...m, stopped: [...new Set([...m.stopped, kind])] });
-export const resumed = (m: SuggestMemory, kind: SuggestKind): SuggestMemory => ({ ...m, stopped: m.stopped.filter((k) => k !== kind) });
+/** AT MOST ONE, THROUGH THE GATE. The first observation that says where it comes from and what it adds up to, that he has not answered, of
+ *  a kind he has not stopped and that is not resting after a Dismiss, counted as often as that kind now needs. Nothing is queued behind it. */
+export function pickOne(seen: Seen[], m: SuggestMemory, today: string): Seen | null {
+  return seen.find((s) => {
+    const answered = m.confirmed.includes(s.id) || !!(m.dismissed[s.id] && daysBetween(m.dismissed[s.id]!, today) < DISMISS_DAYS);
+    if (!earnsItsPlace({ source: s.source, action: "Remember It", impact: s.impact, handled: answered })) return false;
+    return s.count >= countNeeded(m.waved?.[s.kind]?.n ?? 0) && !m.stopped.includes(s.kind) && quietLeft(m, s.kind, today) === 0;
+  }) ?? null;
+}
+
+const logged = (m: SuggestMemory, s: { id: string; kind: SuggestKind }, day: string, answer: "confirm" | "dismiss" | "stop") =>
+  [...(m.log ?? []), { id: s.id, kind: s.kind, day, answer }].slice(-40);
+const without = (w: SuggestMemory["waved"], kind: SuggestKind) => { const next = { ...(w ?? {}) }; delete next[kind]; return next; };
+
+/** Confirm: remembered, and the kind is heard as usual again (he found one useful). */
+export const confirmed = (m: SuggestMemory, s: Seen, today = ""): SuggestMemory => ({ ...m, confirmed: [...new Set([...m.confirmed, s.id])], waved: without(m.waved, s.kind), ...(today ? { log: logged(m, s, today, "confirm") } : {}) });
+/** Dismiss: this one rests its thirty days, and its whole kind goes quieter (suggest/gate.ts). */
+export const dismissed = (m: SuggestMemory, s: Seen, today: string): SuggestMemory => ({ ...m, dismissed: { ...m.dismissed, [s.id]: today },
+  waved: { ...(m.waved ?? {}), [s.kind]: { n: (m.waved?.[s.kind]?.n ?? 0) + 1, last: today } }, log: logged(m, s, today, "dismiss") });
+export const stopped = (m: SuggestMemory, kind: SuggestKind, today = ""): SuggestMemory => ({ ...m, stopped: [...new Set([...m.stopped, kind])], ...(today ? { log: logged(m, { id: kind, kind }, today, "stop") } : {}) });
+/** Suggest Again, or Suggest as Usual: the kind is his to turn back up, and it comes back at full voice. */
+export const resumed = (m: SuggestMemory, kind: SuggestKind): SuggestMemory => ({ ...m, stopped: m.stopped.filter((k) => k !== kind), waved: without(m.waved, kind) });

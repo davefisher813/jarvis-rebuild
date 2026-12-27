@@ -23,6 +23,9 @@ import { recheckStale, watchWaiting } from "../email/followUpRead";
 import { promptFact } from "../email/followUp";
 import { tokenOf } from "./EmailToday";
 import { fit, pressing, rankNeeds, type Need } from "./needsQueue";
+import { laneOf } from "../deliver/lanes";
+import { nextLikelyOpen } from "../deliver/opens";
+import { handed, setHandover, type Handing } from "../deliver/handover";
 import { urgencyFor } from "../tasks/grouping";
 import { todayISO } from "../tasks/grouping";
 import { shortDate } from "../shared/dateFormat";
@@ -46,7 +49,7 @@ export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[
 type Line=Need&{open:()=>void;follow?:string};
 const DAY_MS=86_400_000;
 
-export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,more,waiting,today,openWaiting,addressesOf,above,onLead,countOnly,also,onUnread}:{limit:number;tasks:TaskItem[];open:(id:string)=>void;owner:string;hub:()=>void;more:()=>void;
+export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,more,waiting,today,openWaiting,addressesOf,above,onLead,clash,countOnly,also,onUnread}:{limit:number;tasks:TaskItem[];open:(id:string)=>void;owner:string;hub:()=>void;more:()=>void;
   /** EVERY ROW NAMES THE ACTUAL THING (Dave, 26 December 2026). What a flagged line is about is named from all he has: `everyTask` is every
    *  task and reminder (a reminder is never one of today's `tasks`, which is why seven rows once said "A Reminder"), `events` his calendar.
    *  Absent means not read, and then nothing is hidden on the strength of it. */
@@ -55,6 +58,9 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
    *  assistant raised about the same thing is not said twice. `onLead`: the line that leads when it is a decision on a clock or trouble
    *  that must show, for the page's opening sentence. */
   above?:readonly string[];onLead?:(lead:{title:string;open:()=>void}|null)=>void;
+  /** THE HANDOVER (deliver/handover.ts). The clash the page draws above this list, when there is one: it leads everything, and it has a
+   *  clock time (the later event's start). Handed in because the page, not this list, knows the calendar. */
+  clash?:{about:string;title:string;at:number}|null;
   /** ONE COUNT FROM EVERY WAY IN (item 19). `countOnly`: the list runs and draws nothing, behind the conversation, so the mark beside
    *  Needs You is the page's own number before he opens it. `also`: lines the page draws beside this list (trouble he set aside). */
   countOnly?:boolean;also?:number;
@@ -199,7 +205,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   for(const q of questions) { const at=q.deadline ? Date.parse(q.deadline) : NaN, held=(q.blocked_work?.length ?? 0)>0;
     const why=!Number.isNaN(at) ? (at<now ? "Answer Was Due " : "Answer by ")+shortDate(new Date(at).toLocaleDateString("en-CA")) : held ? "Work Is Waiting on It" : undefined;
     lines.push({key:"question:"+q.id,about:"question:"+q.id,cls:"decision",kind:"decision",title:q.question,...(why ? {why} : {}),...(!Number.isNaN(at) && at<now ? {tone:"red" as const} : {}),
-      ...(!Number.isNaN(at) ? {due:at} : {}),...(held ? {blocks:true} : {}),list:"question",open:()=>{fail("");ask(q);void questionSeen(client,q.id);}}); }
+      ...(!Number.isNaN(at) ? {due:at,clock:true} : {}),...(held ? {blocks:true} : {}),list:"question",open:()=>{fail("");ask(q);void questionSeen(client,q.id);}}); }
   for(const t of due) { const u=urgencyFor(t.data,day), late=u?.kind==="overdue" && t.data.due ? Math.round((dayStart-new Date(t.data.due+"T00:00:00").getTime())/DAY_MS) : 0;
     lines.push({key:"task:"+t.id,about:"task:"+t.id,cls:"consequence",kind:"task",title:titleCase(t.data.text),...(late>0 ? {why:`${late} Day${late===1?"":"s"} Late`,tone:"red" as const,due:dayStart-late*DAY_MS} : u?.kind==="today" ? {why:"Due Today",tone:"warn" as const,due:dayEnd} : {}),
       list:"task",open:()=>open(t.id)}); }
@@ -238,6 +244,16 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   const leadOpen=useRef<()=>void>(()=>{});
   leadOpen.current=lead?.open ?? (()=>{});
   useEffect(()=>{onLead?.(lead ? {title:lead.title,open:()=>leadOpen.current()} : null);},[lead?.key,lead?.title]);
+  // THE HANDOVER AND THE FOUR LANES (deliver/lanes.ts). The one thing that leads, in the page's own order: a clash, then the line that
+  // presses, then his next task. It is left where the conversation can say it in one line, with its lane; everything else stays a line
+  // here. A thing seen on this page has been handed over: the conversation does not say it again today.
+  const top:Need|null=clash ? {key:"clash",about:clash.about,cls:"conflict",kind:"event",title:clash.title,due:clash.at,clock:true,list:"clash"} : lead ?? queue.find(n=>n.list==="task") ?? queue[0] ?? null;
+  const lane=top ? laneOf(top,{now,nextOpen:nextLikelyOpen(owner,now),lead:true}) : "needs";
+  // Its condition is the thing and its clock, never "2 Days Late": a day turning over is not news.
+  const handing:Handing|null=top && seen && (lane==="handover"||lane==="interrupt") ? {about:top.about,sign:top.clock && top.due!==undefined ? String(top.due) : top.title,kind:top.kind,title:top.title,...(top.why ? {why:top.why} : {}),lane} : null;
+  const handKey=handing ? [handing.about,handing.sign,handing.title,handing.why,handing.lane].join("|") : "";
+  useEffect(()=>{ setHandover(handing); if(handing && !countOnly) handed(owner,handing,day); },[handKey,countOnly,owner,day]);
+  useEffect(()=>()=>setHandover(null),[]);
   if(countOnly) return null;
   return <>
     {shown.map(n=>{ const l=byKey.get(n.key)!; return <button className="hg-line" key={n.key} {...(l.follow ? {"data-follow":l.follow} : {})} onClick={l.open}><KindGlyph kind={n.kind} /><span className="hg-line-words">{n.title}

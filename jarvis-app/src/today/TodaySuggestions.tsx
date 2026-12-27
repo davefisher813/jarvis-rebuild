@@ -228,6 +228,10 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
         .map((s, i) => ({ s, i }))
         .filter((x) => !hidden.has(x.i))
         .filter((x) => !x.s.task || !visibleTaskTexts?.has(x.s.task.toLowerCase()))
+        // THE EVIDENCE GATE'S ACTION LEG (suggest/gate.ts, 27 December 2026): a nudge with nothing he can do about it is not drawn. One
+        // that names a task carries Add to Today. The gate's other legs are not asked here on purpose: Add is built to make the task when
+        // none matches (TODAY-F-22), so "a task he already has" cannot be required without undoing that.
+        .filter((x) => !!x.s.task?.trim())
     : [];
   // `always` is What JARVIS Knows (pick 29). On Today this was a whisper you
   // had to tap; on the page about what JARVIS has noticed it IS the content,

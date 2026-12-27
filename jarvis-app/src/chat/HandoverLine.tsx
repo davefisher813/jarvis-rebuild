@@ -1,0 +1,77 @@
+import { useEffect, useRef, useState } from "react";
+import { useUserId } from "../data/NotesProvider";
+import { handed, owedToday, useHandover, useHandoverOn, type Handing } from "../deliver/handover";
+import { noteOpen } from "../deliver/opens";
+import { needsSays } from "../deliver/words";
+import { useWaiting } from "../shell/useWaiting";
+import { pressable } from "../shared/pressable";
+import SwipeAway from "../shared/SwipeAway";
+import { titleCase } from "../shared/casing";
+import { todayISO } from "../tasks/grouping";
+
+// THE HANDOVER, AS ONE LINE (Alfred's order of 26 December 2026, from the agents' brainstorm: "one short handover when Dave opens the
+// conversation, the thing that needs him first, single pop-ups only for what cannot wait").
+//
+// When he opens the main conversation and something needs him, HAiGEN says so in one line, as the newest thing in the thread: how many,
+// and the one to start with, in the same words and the same count as the Needs You page. The name opens that page. That is all of it.
+//
+//  - ONLY WHEN SOMETHING NEEDS HIM. With nothing waiting, nothing is drawn: never a greeting, never an all-clear.
+//  - ONE LINE, ONE THING. Never a list and never a card; the full list is Needs You.
+//  - ONCE. Sent on, swiped, tapped, or seen on Needs You itself, it is not said again that day unless a different thing leads.
+//  - NEVER WHILE HE IS TALKING OR TYPING, and never over a card or a turn in hand (`hold`): it waits, and comes up when he has stopped.
+//    Once drawn it stays where it is, because a line that left as he typed would move the page under his thumbs.
+//  - IT IS NOT SAID TO THE MODEL AND NOT SAVED. It is the state of the list, not a message: nothing here is conversation.
+//  - A TAP ON IT IS NOT AN APPROVAL of anything. It opens a page.
+//  - WHAT CANNOT WAIT IS THE SAME LINE, drawn at once and not only on an open (deliver/lanes.ts, the interrupt lane): a thing with a
+//    clock time that falls before he is next likely to be here.
+//
+// HIS REDESIGN OF 23 DECEMBER 2026 says nothing is stacked on the conversation: no greeting, no day card, no Needs You block. This is
+// read as inside that: a line in the flow of the thread, in the conversation's own voice, that leaves on a swipe, and one switch on
+// Needs You (This Page) takes it out for good. If he reads it as stacking, it is one switch for him and one import for the build.
+export default function HandoverLine({ hold, turn, open }: {
+  /** He is talking or typing, a turn is in hand, or a card is up. */
+  hold: boolean;
+  /** How many messages the thread holds: when he sends, the line has done its work. */
+  turn: number;
+  /** Opens Needs You. */
+  open: () => void;
+}) {
+  const owner = useUserId() ?? "local";
+  const h = useHandover(), on = useHandoverOn(owner), count = useWaiting();
+  const [armed, arm] = useState(false);
+  const [showing, show] = useState<Handing | null>(null);
+  const today = todayISO();
+  // An open: the conversation came up, or the app came back to the front after a while away.
+  useEffect(() => {
+    noteOpen(owner); arm(true);
+    const back = () => { if (document.visibilityState !== "hidden" && noteOpen(owner)) arm(true); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [owner]);
+  useEffect(() => {
+    if (showing || hold || !h || !owedToday(owner, h, today)) return;
+    if (h.lane === "interrupt" || (armed && on)) { show(h); arm(false); }
+  }, [h, hold, armed, on, showing, owner, today]);
+  // He sent something: the open is over, and a line that was up has been read past.
+  const was = useRef(turn);
+  useEffect(() => {
+    if (turn === was.current) return;
+    const grew = turn > was.current; was.current = turn;
+    if (!grew) return;
+    arm(false);
+    if (showing) { handed(owner, showing, today); show(null); }
+  }, [turn, showing, owner, today]);
+  // The line says what the list says now. The thing done or gone, the line goes with it.
+  const line = showing && h && h.about === showing.about ? h : null;
+  useEffect(() => { if (showing && !line) show(null); }, [showing, line]);
+  if (!line) return null;
+  const away = () => { handed(owner, line, today); show(null); };
+  const go = () => { handed(owner, line, today); show(null); open(); };
+  return (
+    <SwipeAway id={"handover:" + line.about} sign={line.sign} label="What Needs You" onAway={away} className="chat-row chat-row-jarvis chat-handover" data-lane={line.lane}>
+      <div className="chat-bubble chat-jarvis"><div className="chat-text">
+        {count > 0 && <>{needsSays(count)} </>}{count > 1 ? "Start with " : ""}<span className="said-name" {...pressable(go)}>{titleCase(line.title)}</span>{line.why && <>, {line.why}</>}.
+      </div></div>
+    </SwipeAway>
+  );
+}

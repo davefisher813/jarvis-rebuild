@@ -4,7 +4,8 @@
 route inventory to rendered coverage on real phones at 390 x 844 and smaller, large text, VoiceOver and keyboard. No clipped action,
 hidden last row, focus trap or color-only state. Common destinations reachable within two taps from their parent."
 
-Written 24 December 2026. Rewrite it when the walk or its results change.
+Written 24 December 2026. Rewritten 27 December 2026 for the standard audit sweep (Alfred's order of 26 December: Duet's 50, Dot's
+state matrix). Rewrite it when the walk or its results change.
 
 ## The walk
 
@@ -20,6 +21,10 @@ cannot be reached), opens each one the way a thumb does (Menu, then the line: tw
 | focus-stuck | Tab stops moving |
 | no-way-out | from a page, 80 Tabs never reach the bar's Menu or back |
 | colour-only | one of a row of buttons looks different and tells a screen reader nothing |
+| unnamed (27 Dec) | a control a screen reader cannot name: no words, no label, nothing it is labelled by |
+| moves (27 Dec) | with Reduce Motion asked for, something on the page is still animating without end |
+| light-in-dark (27 Dec) | in dark, a card or sheet is still painted a light colour |
+| small-tap (27 Dec) | a control whose hit is under its rung on his ladder (Dave, 20 September 2026: chips 28, capsules 34, the rest 44), measured as the HIT, not the drawn box; a row that forwards its tap says so with `data-forwards` |
 
 Run it against a local server of the current tree:
 
@@ -31,27 +36,48 @@ BASE=http://localhost:4190 node tools/route-states.mjs
 BASE=http://localhost:4183 SEEDED=1 node tools/route-states.mjs
 ```
 
-The first is a fresh account (every empty state). The second is a server started with `DEMO=1` (full pages, long names).
+```bash
+PLANT=1 ONLY="^(Needs You|Schedule|Email)$" BASE=http://localhost:4183 SEEDED=1 node tools/route-states.mjs
+```
 
-## The inventory: 54 routes
+The first is a fresh account (every empty state). The second is a server started with `DEMO=1` (full pages, long names). The third is
+the planted case: four faults are put on each page (a nameless button, an endless animation, a white card, a 24 point button) and the
+run fails unless each check catches its own. A walk that finds nothing proves nothing until it is shown to find something.
 
-Main Conversation, New Chat, Needs You, Full Day and Tasks, Schedule, Email, Money, Reminders, Training, Brain, Assistants, The Room,
-Quick Capture, the five areas, All Areas, Goals, Projects, Waiting On, Notes, Contacts, Decisions, What HAiGEN Knows, Your Routine,
-Your Month, Philosophy, Your Writing, Values, Arrange Needs You, AI Permissions, the nineteen Settings lines (Account to About),
-Arrange the Sidebar, You.
+## The inventory: 53 routes
 
-## The passes, and the result on 24 December 2026
+The sidebar's own lines with every fold open, plus the settings lines its search finds. The count moved from 54 with the seven-door
+menu and the closed list of five (26 December 2026).
+
+## The passes, and the result on 27 December 2026
 
 | Pass | What it stands for | Seeded account | Fresh account |
 |---|---|---|---|
-| 390 x 844 | his phone's width | 54 renders, no findings | 54 renders, no findings |
-| 375 x 667 | "and smaller" | 54 renders, no findings | 54 renders, no findings |
-| 390 x 844, text at 1.4 | large text (the app's top step) | 54 renders, no findings | 54 renders, no findings |
-| 390 x 844, offline | every route opened once, then the network taken away | 54 renders, no findings | 54 renders, no findings |
+| 430 x 932 | his phone | 53 renders, no findings | 53 renders, no findings |
+| 430 x 932, dark | dark, and the light-in-dark check | 53, no findings | 53, no findings |
+| 430 x 932, Reduce Motion | the phone asked to keep still | 53, no findings | 53, no findings |
+| 932 x 430 | the phone turned on its side | 53, no findings | 53, no findings |
+| 390 x 844 | a narrower phone | 53, no findings | 53, no findings |
+| 375 x 667 | the smallest supported | 53, no findings | 53, no findings |
+| 390 x 844, text at 1.4 | large text (the app's top step) | 53, no findings | 53, no findings |
+| 390 x 844, offline | every route opened once, then the network taken away | 53, no findings | 53, no findings |
 
-Seeded: 216 renders. Fresh: 216 renders. Ellipsis on purpose (a long title trimmed in a row) is counted apart and is not a finding.
+Seeded: 424 renders. Fresh: 424 renders. Ellipsis on purpose (a long title trimmed in a row) is counted apart and is not a finding:
+24 seeded, 14 fresh. The planted case was caught on all 16 of its renders.
 
-## What the first run found, and what was done
+## What the 27 December run found, and what was done
+
+1. **The reminder's tick took a 40 point tap, not 44** (Reminders, every row). Its bleed was measured from inside the box's border.
+   Fixed in the stylesheet (`.cb::after`), which fixes every `.cb` in the app.
+2. **Try Again under a failed read on Assistants was 40 tall.** A capsule that stands by itself takes the full tap now (`hub.css`).
+3. **A folded section head on Full Day measured 29**, because the head's whole line takes the tap for its name and did not say so.
+   It says so now (`today/oneOpen.ts`, `data-forwards`), which is the 30 October rule, not a new one.
+4. One finding was the tool's own mistake and was fixed in the tool with its reason beside it: on the rotated pass a tick at the foot
+   of a 430 point screen was called small because the point under it was off the glass.
+5. A flat 44 for every control gave 103 findings and contradicted his ladder. The check was rewritten to his ladder before anything
+   was called a fault. No control was resized to satisfy the first cut.
+
+## What the first run found (24 December 2026), and what was done
 
 1. **A sheet did not say it was a dialog.** 67 of 86 places that open a sheet gave it no role, so a screen reader read the sheet as more
    of the page and went on into the page under it. Fixed in one place for every sheet, the ones not written yet included
@@ -66,15 +92,22 @@ Seeded: 216 renders. Fresh: 216 renders. Ellipsis on purpose (a long title trimm
 
 Said plainly, because a walk that looks complete is worse than an obvious gap.
 
-- **Pages and sheets inside a place.** It measures the 54 places the map names. A task's sheet, a contact's page, the workout session,
+- **Pages and sheets inside a place.** It measures the 53 places the map names. A task's sheet, a contact's page, the workout session,
   Compose, each Edit sheet: not walked. The older `tools/visual-audit.mjs` did walk them (106 screens, 42 sheets on 30 October), but it
-  finds its way by the tab bar, which is gone, so it can no longer run. Owed: its measurements moved onto this walk, one level deeper.
-- **Loading, a server error, a denied permission.** They cannot be produced from outside a local build with no server. They are held
-  by tests that render them in jsdom, which has no layout: that proves the words and the state, not the geometry.
-- **Dark.** The walk runs the default look. Light and dark differ in colour only by law; contrast is held by `laws/warmPalette` and
-  `tools/verify-contrast-mode.mjs`, not by this walk.
-- **Real phones, VoiceOver, a hardware keyboard.** Not done and cannot be from here. Chromium on Linux draws a wider fallback font than
-  his iPhone, so a label that fits here fits there; the reverse is not promised. Tab order here is Chromium's.
+  finds its way by the tab bar, which is gone, so it can no longer run. Still owed: its measurements moved onto this walk, one level
+  deeper. Sheets and flows that have their own browser walk: the conversation (`laws/journeys.test.ts`, eleven journeys), speech and
+  problems (`tools/speech/*.mjs`), the day card (`laws/wholeDayRender.test.ts`), the top bar (`laws/topBarSharp.test.ts`).
+- **Loading, a server error, a denied permission, signed out.** They cannot be produced from outside a local build with no server. They
+  are held by tests that render them in jsdom, which has no layout: that proves the words and the state, not the geometry. Signed out
+  (Welcome, Sign In, Terms, Privacy) was measured by hand at 430 and 1280 on 27 December; it is not in the walk.
+- **The keyboard up.** Chromium has no iOS keyboard. `html.kb-up` is held by `laws/topBarSharp.test.ts` and `ChatFlow.typing.test.tsx`.
+- **Cross-device edits, rapid taps.** Not a walk's job. A double tap is one message (`journeys`, NO DUPLICATE); two devices are not
+  proven anywhere from here.
+- **Contrast.** The dark pass checks that nothing light is left behind, not that every pair reads. Contrast is held by
+  `laws/warmPalette` and `tools/verify-contrast-mode.mjs`.
+- **Real phones, VoiceOver, a hardware keyboard.** Not done and cannot be from here. `unnamed` proves a control HAS a name, not that
+  VoiceOver reads the page in a sane order. Chromium on Linux draws a wider fallback font than his iPhone, so a label that fits here
+  fits there; the reverse is not promised. Tab order here is Chromium's.
 - **320 wide.** Not a supported width (Dave, 20 September 2026).
 
 ## Where each state is held when the walk cannot reach it

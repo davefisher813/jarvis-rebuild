@@ -1,0 +1,113 @@
+// @vitest-environment jsdom
+// THE HANDOVER LINE (Alfred's order of 26 December 2026: "one short handover when Dave opens the conversation, the thing that needs him
+// first, single pop-ups only for what cannot wait"). Every line of how it behaves in the thread.
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import "@testing-library/jest-dom";
+
+const h = vi.hoisted(() => ({ waiting: 3 }));
+vi.mock("../shell/useWaiting", () => ({ useWaiting: () => h.waiting }));
+vi.mock("../data/NotesProvider", () => ({ useUserId: () => "u-hand" }));
+
+import HandoverLine from "./HandoverLine";
+import { handoverOn, owedToday, setHandover, setHandoverOn, type Handing } from "../deliver/handover";
+import { todayISO } from "../tasks/grouping";
+
+const LEAD: Handing = { about: "task:1", sign: "Pay the Electrician", kind: "task", title: "pay the electrician", why: "2 Days Late", lane: "handover" };
+const CLOCK: Handing = { about: "question:9", sign: "123", kind: "decision", title: "Which Venue for Saturday", why: "Answer by Dec 27", lane: "interrupt" };
+const line = () => document.querySelector(".chat-handover");
+const draw = (p: Partial<{ hold: boolean; turn: number; open: () => void }> = {}) => render(<HandoverLine hold={p.hold ?? false} turn={p.turn ?? 4} open={p.open ?? (() => {})} />);
+
+beforeEach(() => { localStorage.clear(); h.waiting = 3; act(() => setHandover(null)); });
+afterEach(() => { cleanup(); act(() => setHandover(null)); });
+
+describe("one line when he opens the conversation", () => {
+  it("says how many and the one to start with, in the conversation's own voice, with the name as the door", () => {
+    const open = vi.fn();
+    draw({ open });
+    act(() => setHandover(LEAD));
+    expect(line()).toHaveTextContent("Three things need you. Start with Pay the Electrician, 2 Days Late.");
+    expect(line()!.className).toMatch(/chat-row-jarvis/);
+    expect(document.querySelectorAll(".chat-handover")).toHaveLength(1);
+    fireEvent.click(screen.getByText("Pay the Electrician"));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(line()).toBeNull();
+    expect(owedToday("u-hand", LEAD, todayISO())).toBe(false);
+  });
+  it("one thing is said as one thing, with no 'start with'", () => {
+    h.waiting = 1; draw(); act(() => setHandover(LEAD));
+    expect(line()).toHaveTextContent("One thing needs you. Pay the Electrician, 2 Days Late.");
+  });
+  it("with nothing that needs him, nothing is drawn: no greeting and no all-clear", () => {
+    draw();
+    expect(line()).toBeNull();
+    expect(document.body.textContent).toBe("");
+  });
+  it("is never drawn while he is talking or typing or a card is up, and comes up when he has stopped", () => {
+    const v = draw({ hold: true });
+    act(() => setHandover(LEAD));
+    expect(line()).toBeNull();
+    v.rerender(<HandoverLine hold={false} turn={4} open={() => {}} />);
+    expect(line()).not.toBeNull();
+    // Once drawn it stays put while he types: a line that left would move the page.
+    v.rerender(<HandoverLine hold={true} turn={4} open={() => {}} />);
+    expect(line()).not.toBeNull();
+  });
+  it("leaves when he sends, and is not said again that day; a different lead is said at the next open", () => {
+    const v = draw();
+    act(() => setHandover(LEAD));
+    v.rerender(<HandoverLine hold={false} turn={5} open={() => {}} />);
+    expect(line()).toBeNull();
+    v.unmount();
+    draw();
+    expect(line()).toBeNull();
+    cleanup();
+    act(() => setHandover({ ...LEAD, about: "task:2", sign: "Call the Bank", title: "Call the Bank" }));
+    draw();
+    expect(line()).toHaveTextContent("Call the Bank");
+  });
+  it("he sent before the list had answered: the open is over and nothing arrives late under his words", () => {
+    const v = draw();
+    v.rerender(<HandoverLine hold={false} turn={5} open={() => {}} />);
+    act(() => setHandover(LEAD));
+    expect(line()).toBeNull();
+    expect(owedToday("u-hand", LEAD, todayISO())).toBe(true);
+  });
+  it("swiped away, it is gone for the day and the thing itself is untouched", () => {
+    draw(); act(() => setHandover(LEAD));
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByText("Dismiss"));
+    act(() => { vi.advanceTimersByTime(400); });
+    vi.useRealTimers();
+    expect(line()).toBeNull();
+    expect(owedToday("u-hand", LEAD, todayISO())).toBe(false);
+  });
+  it("the thing done while the line is up: the line goes with it", () => {
+    draw(); act(() => setHandover(LEAD));
+    act(() => setHandover(null));
+    expect(line()).toBeNull();
+  });
+});
+
+describe("his switch, and what cannot wait", () => {
+  it("off, an open says nothing", () => {
+    setHandoverOn("u-hand", false);
+    draw(); act(() => setHandover(LEAD));
+    expect(line()).toBeNull();
+    expect(handoverOn("u-hand")).toBe(false);
+  });
+  it("a thing with a clock time that cannot wait is said at once, mid-visit and with the switch off, once, and still never over his typing", () => {
+    setHandoverOn("u-hand", false);
+    const v = draw();
+    v.rerender(<HandoverLine hold={true} turn={5} open={() => {}} />);
+    act(() => setHandover(CLOCK));
+    expect(line()).toBeNull();
+    v.rerender(<HandoverLine hold={false} turn={5} open={() => {}} />);
+    expect(line()).toHaveTextContent("Start with Which Venue for Saturday, Answer by Dec 27.");
+    expect(line()!.getAttribute("data-lane")).toBe("interrupt");
+    v.rerender(<HandoverLine hold={false} turn={6} open={() => {}} />);
+    expect(line()).toBeNull();
+    act(() => setHandover({ ...CLOCK }));
+    expect(line()).toBeNull();
+  });
+});
