@@ -423,7 +423,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // "Finish the report in 2 hours", "a lesson with Josh for 1 hour": the length is out, and the word that led to it goes with it.
   if (dur) rest = rest.replace(/\s+(?:in|within|for|about|of)$/i, "").trim() || rest;
   // "Remind me every Monday at 6:30 to lift": the "to" belonged to the words that are out now.
-  const bare = remindMe ? rest.replace(/^to\s+(?=\S)/i, "") : rest;
+  const bare = remindMe ? rest.replace(/^[\s,;:-]*(?:to\s+)?(?=\S)/i, "") : rest;
   // "Gym bag in the car, remind me when I leave tonight": with a clock on it, "when I leave" has said its piece. With none it stays, because it is all there is.
   const words = remindMe && time ? bare.replace(WHEN_I, "").replace(/[\s,]+$/, "").trim() || bare : bare;
   const clocks = (withDay: boolean): Pick<ParsedEntity, "clocks"> => {

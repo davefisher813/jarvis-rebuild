@@ -150,7 +150,8 @@ export function readCommitment(raw: string): Suggested | null {
   };
   return hit(/^(?:[Ii]'m |[Ii] am |[Ss]till )?[Ww]aiting (?:on|for) NAME (?:for|to (?:send|get|give|bring|confirm|sign|return|approve|review|finish|share|pay)(?: me| us)?) (.+)$/, "owed")
     ?? hit(/^NAME (?:said|says|promised|agreed|told me) (?:(?:that )?(?:he|she|they)(?:'d|'ll| would| will)|to) (?:send|get|give|bring|confirm|sign|return|approve|review|finish|share|pay|call|email|text)(?: me| us)? (.+)$/, "owed")
-    ?? hit(/^NAME owes me (.+)$/, "owed")
+    ?? hit(/^NAME (?:still )?owes me (.+)$/, "owed")
+    ?? hit(/^[Ii] (?:just |already )?(?:lent|loaned|spotted|fronted|let) NAME (?:borrow )?(.+)$/, "owed")
     ?? hit(/^[Ii] (?:told|promised) NAME (?:(?:that )?[Ii](?:'d|'ll| would| will)|to) (.+)$/, "owe")
     ?? hit(/^[Ii] owe NAME (.+)$/, "owe");
 }

@@ -6,6 +6,8 @@ import { wholeLine, jobsIn, type Part } from "./wholeLine";
 import type { LineContext, Refs } from "./oneThing";
 import { makeDesk, type Desk } from "./desk";
 import { fromRecords } from "./askRecords";
+import { PLACE_JOB } from "./records/weather";
+import { writeCoords } from "../weather/weather";
 import { useElsewhere } from "./useElsewhere";
 import { meant } from "./meant";
 import { threadFor } from "./thread";
@@ -546,7 +548,17 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       setPicked({ words, key, ...(line ? { line } : {}) });
     },
     // His tap on Hand It to the Team, and his answer to one of them.
-    hand: (job, m) => { void handOver(job, "past", { seed: `${m.id}:hand` }).catch(() => showToast({ error: true, message: WRITE_FAILED_MESSAGE })); },
+    hand: (job, m) => {
+      // The place for the weather is his to give: this tap is what asks his phone, and the same question is answered once it says.
+      if (job.startsWith(PLACE_JOB)) {
+        const words = job.slice(PLACE_JOB.length), on = (why: string) => { showToast({ error: true, message: why }); void handOver(words, "past", { seed: `${m.id}:hand` }).catch(() => {}); };
+        if (!("geolocation" in navigator)) { on("This Phone Can’t Share a Place · Your Team Has the Question"); return; }
+        navigator.geolocation.getCurrentPosition((p) => { writeCoords({ lat: p.coords.latitude, lon: p.coords.longitude }); setPicked({ words, key: "" }); },
+          (e) => on(e.code === 1 ? "Your Place Is off for HAiGEN · Your Team Has the Question" : "Couldn’t Get Your Place · Your Team Has the Question"), { enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 });
+        return;
+      }
+      void handOver(job, "past", { seed: `${m.id}:hand` }).catch(() => showToast({ error: true, message: WRITE_FAILED_MESSAGE }));
+    },
     tell: (a, option, m) => { void team.tell(a, option, m.id).catch(() => {}); },
     answerIn: (m, a) => { setAnswering({ id: m.id, title: a.title }); box.current?.focus(); },
     tapped: (a) => { const c = actOf(a.act); if (c?.kind === "draft_message" && c.medium === "text") openDraft(a); },
@@ -929,7 +941,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         const plan = await plannedFor(e, deps), used = JSON.stringify(plan);
         return plan ? { plan, names: Object.fromEntries([...areas.map((x) => [x.id, x.data.name] as const), ...people.map((x) => [x.id, x.data.name] as const)].filter(([id]) => used.includes(id))) } : null;
       },
-      answer: (q) => fromRecords(q, desk, off) } };
+      ...(off.kept ? { kept: off.kept } : {}), answer: (q) => fromRecords(q, desk, off) } };
   };
 
   /** What each part of his line came to, carried out: everything sure is done first, in its order, and then what there is to say or to ask. One part
@@ -950,7 +962,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           if (r.talk && part !== reply) return;
           if (!r.talk) setPrior({ question: text, ...(r.refs ? { refs: r.refs } : {}) });
           logAnswered("records");
-          return say("jarvis", r.text, { kind: "records", ...(r.refs?.length ? { refs: r.refs } : {}), ...(r.shown?.length ? { shown: r.shown } : {}), ...(r.card ? { card: r.card } : {}), ...(r.who ? { who: r.who } : {}) });
+          await say("jarvis", r.text, { kind: "records", ...(r.refs?.length ? { refs: r.refs } : {}), ...(r.shown?.length ? { shown: r.shown } : {}), ...(r.card ? { card: r.card } : {}), ...(r.who ? { who: r.who } : {}) });
+          // "Open my calendar" opens it. A line that waited for something and went by itself moves nothing under him.
+          if (r.open && !l.held && !l.pasted) onOpen?.(r.open.kind, r.open.id);
+          return;
         case "choose": {
           // Nothing it offers is allowed by his own settings, so there is nothing to pick between.
           const shut = asks.shut(r.options);

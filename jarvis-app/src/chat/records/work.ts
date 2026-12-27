@@ -38,7 +38,7 @@ async function first(w: World): Promise<Read> {
 
 // ---- WHAT IS SLIPPING ----
 
-const SLIP = /\b(?:forget(?:ting)?|forgot(?:ten)?|slip(?:ping|ped)?|cracks|dropp(?:ing|ed)|drop the ball|overlook(?:ing|ed)?|neglect(?:ing|ed)?|missing|(?:did i|have i) miss(?:ed)?|behind(?: on)?|left hanging|loose ends)\b/;
+const SLIP = /\b(?:forget(?:ting)?|forgot(?:ten)?|slip(?:ping|ped)?|cracks|dropp(?:ing|ed)|drop the ball|overlook(?:ing|ed)?|neglect(?:ing|ed)?|missing|(?:did i|have i) miss(?:ed)?|behind(?: on)?|left hanging|loose ends)\b|^(?:any|is there any|what is the|what is|give me the) (?:news|update|updates|latest|new|word)(?: (?:today|for me|on my end|with me|around here))?$|^(?:anything|what is) new(?: (?:today|for me))?$/;
 async function slipping(w: World): Promise<Read> {
   const { desk } = w, today = desk.today, tasks = await desk.tasks(), refs: Refs = [], lines: string[] = [];
   const say = (head: string, rows: { text: string; ref: Refs[number] }[]) => { if (!rows.length) return; lines.push(`${head} · ${rows.slice(0, 3).map((r) => r.text).join(", ")}${rows.length > 3 ? ` and ${rows.length - 3} More` : ""}`); refs.push(...rows.map((r) => r.ref)); };
@@ -104,6 +104,8 @@ async function list(w: World): Promise<Read | null> {
   const off = new Set([...(area ? area.data.name.toLowerCase().split(/\s+/) : []), ...nameWords(...people)]);
   const words = subjectOf(q, VOCAB).filter((x) => !off.has(x)), s = readSpan(q, today);
   if (words.length) return null;
+  // "What do I have open tomorrow afternoon", "anything open Friday": the open time, which the calendar answers.
+  if (/\bopen\b/.test(q) && s && (s.part || /\b(?:have|got|is there|anything|what is) (?:i |we )?(?:have )?open\b/.test(q)) && !/\b(?:tasks?|to ?dos?|reminders?|list|due|late|overdue)\b/.test(q)) return null;
   const reminders = /\breminders?|remind(?:ed|ing)\b/.test(q), late = /\b(?:late|overdue|past due|behind)\b/.test(q), high = /\b(?:high|important|urgent)\b/.test(q), low = /\blow\b/.test(q), undated = /\bundated\b|\b(?:no|without an?|not have an?) (?:due )?(?:date|deadline)s?\b/.test(q), count = /^how many\b/.test(q);
   const scoped = !!(area || people.length || high || low || undated || reminders);
   // The three plain lists keep the answer they have: the whole list, grouped, with the way to the page.

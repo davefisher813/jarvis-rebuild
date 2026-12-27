@@ -30,6 +30,7 @@ import { answerSearchAll } from "../shared/searchAll";
 import { askThread, useAboutAsks } from "../chat/aboutRecord";
 import { COACH_THREAD } from "../chat/coachThread";
 import { effectiveKind } from "../categories/kinds";
+import { doorBy } from "../chat/doors";
 import Sidebar, { type SideDoors } from "./Sidebar";
 import FrontSwitch from "./FrontSwitch";
 import { useAgentsUnread } from "../hub/useAgentsUnread";
@@ -830,6 +831,12 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     record: (kind, id) => { if (kind === "category") open(() => { brainIntent.fire(id); setActive("brain"); }, "Brain"); else void navigateToEntity(kind, id); },
   };
 
+  /** A page he asked the conversation for by name (chat/doors.ts), opened the way its line in the sidebar opens it. */
+  const openDoor = (key: string) => {
+    const door = doorBy(key), go = (health?: string) => door?.open(sideDoors, health);
+    void categories.list().then((l) => go(l.find((c) => effectiveKind(c.data) === "health")?.id), () => go());
+  };
+
   // The shell's own doors a settings page asks for, wherever that page is opened from (more/doors.tsx): Settings itself, or the page of its
   // subject since Settings became a closed list of five (26 December 2026).
   const settingsDoors: SettingsDoors = {
@@ -922,7 +929,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
           askText={chatQuestionIntent.value}
           askTextNonce={chatQuestionIntent.nonce}
           onAskTextConsumed={chatQuestionIntent.clear}
-          onOpen={(kind, id) => { if (kind === "room") setWithAgents(true); else void navigateToEntity(kind, id); }}
+          onOpen={(kind, id) => { if (kind === "room") setWithAgents(true); else if (kind === "door") openDoor(id); else void navigateToEntity(kind, id); }}
           // UP-MIND-22: the draft is already written and stored; this opens
           // the composer on it. Nothing sends without the user's tap there.
           onCompose={() => jump(() => { composeIntent.fire("chat"); setActive("messages"); })}

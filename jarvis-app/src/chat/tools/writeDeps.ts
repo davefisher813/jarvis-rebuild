@@ -68,12 +68,18 @@ export function makeWriteDeps(s: { tasks: TasksService; decisions: DecisionServi
     restoreCompletion: (id, before) => s.tasks.restoreCompletion(id, before),
     editText: (id, text) => s.tasks.editText(id, text),
     setPriority: (id, priority) => s.tasks.setPriority(id, priority),
-    createDecision: ({ decision, why, ruledOut, id, from }) => s.decisions.create({
-      decision,
-      ...(why ? { why } : {}),
-      ...(ruledOut ? { ruledOut: [ruledOut] } : {}),
-      source: { kind: "chat", ...(from ? { entityId: from } : {}), at: new Date().toISOString() },
-    }, ...(id ? [id] as const : [])),
+    createDecision: async ({ decision, why, ruledOut, id, from, replaces }) => {
+      const made = await s.decisions.create({
+        decision,
+        ...(why ? { why } : {}),
+        ...(ruledOut ? { ruledOut: [ruledOut] } : {}),
+        ...(replaces ? { supersedesId: replaces } : {}),
+        source: { kind: "chat", ...(from ? { entityId: from } : {}), at: new Date().toISOString() },
+      }, ...(id ? [id] as const : []));
+      // The older one leaves what is in force as this one comes in. Taking this one back (remove) puts it back.
+      if (made && replaces) await s.decisions.update(replaces, { supersededById: made });
+      return made;
+    },
     removeDecision: (id) => s.decisions.remove(id),
     ...(s.own ? { own: ownWrites(s.tasks, s.decisions, s.own) } : {}),
   };
@@ -184,6 +190,7 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
           case "due": return ok(k.goals.update(id, { by: set.due as never }));
           case "rename": return ok(k.goals.update(id, { title: set.to }));
           case "area": return ok(k.goals.update(id, { tags: [...new Set([set.area, ...(g.data.tags ?? [])])] }));
+          case "saved": return ok(k.goals.update(id, { saved: [...(g.data.saved ?? []), { d: set.on, amount: set.cents / 100 }] }));
           default: return no;
         }
       }

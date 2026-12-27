@@ -6,6 +6,7 @@ import type { PlannedSave } from "../paste/smartPaste";
 import type { Person } from "../people/types";
 import { namePatterns } from "../people/mentions";
 import { classifyLine } from "../paste/deterministic";
+import { onlyWhen } from "../paste/when";
 import { titleCase, lineCase } from "../shared/casing";
 import { addDays, fmtTime } from "../schedule/calendar";
 import type { ChatCommand } from "./commands";
@@ -48,7 +49,9 @@ export function repeatMove(ev: EventItem, occ: string, to: Slot): { title: strin
 }
 /** "Kim said she'd send the contract by Friday." The person is a saved contact only when exactly one fits the name, and the day is the day he said. */
 export function trackOf(text: string, c: Suggested, people: readonly Person[], today: string, at: string): Extract<AppChange, { kind: "track" }> {
-  const read = classifyLine(c.what, today), what = (read.title || c.what).trim();
+  // "I owe Josh 25 for lunch": the number is money.
+  const cash = /^\$?\s?(\d[\d,]*(?:\.\d{1,2})?)(?:\s*(?:dollars|bucks))?((?:\s+(?:for|from|by)\s.*)?)$/i.exec(c.what), read = classifyLine(cash ? (cash[2] ?? "").trim() || "it" : c.what, today);
+  const why = cash ? /^for\s+(.+)$/i.exec((cash[2] ?? "").trim())?.[1] : undefined, what = cash ? `$${cash[1]}${why && !onlyWhen(why.toLowerCase(), today) ? ` for ${(classifyLine(why, today).title || why).trim()}` : ""}` : (read.title || c.what).trim();
   const fits = people.filter((p) => namePatterns(p.data.name).some((re) => re.test(c.who))), person = fits.length === 1 ? fits[0]! : null;
   return { kind: "track", side: c.side, what, title: titleCase(what), who: person?.data.name ?? c.who, ...(person ? { personId: person.id } : {}), ...(read.date ? { due: read.date } : {}), said: text, at };
 }

@@ -101,7 +101,8 @@ export function readCoach(programs: Program[], workouts: Workout[], today: strin
     // Outside this chat it answers only a question about his own lifting, asked as one: "how was the session with Marco" is not a workout.
     if (!o.here && !o.about && !(/^(?:how|what|when|show|recap|sum)/.test(t) && /\b(?:my|i|i'm)\b/.test(t) && !/\btasks?\b/.test(t))) return null;
     const named = liftsNamed(t, rows);
-    const open = o.here || !!o.about || (OWN.test(t) && !NEXT.test(t));
+    // "What's my next workout" is his program. "What's my workout tomorrow" may be one on his calendar, and is read there.
+    const open = o.here || !!o.about || (OWN.test(t) && (!NEXT.test(t) || /\bnext (?:workout|lift|training day)\b|^what(?:'s|s| is)? (?:my )?(?:workout|lift)(?: for)?(?: today)?\??$/.test(t)));
     if (!open && !named.length) return null;
     const newest = all[all.length - 1];
     const about = o.about ? all.find((w) => w.id === o.about) : undefined;

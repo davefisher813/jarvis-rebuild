@@ -17,6 +17,8 @@ import { aboutPeople } from "./records/people";
 import { aboutWork } from "./records/work";
 import { known } from "./records/known";
 import { aboutRest, aboutTheLast, closest, lookedUp, outside, searched } from "./records/found";
+import { sum } from "./records/sums";
+import { theWeather } from "./records/weather";
 
 const MONTH = /^(?:what|which) month (?:is it|are we in)(?: now| right now)?$/, YEAR = /^(?:what|which) year (?:is it|are we in)(?: now| right now)?$/;
 const IS_IT = /^is (?:it|today) (?:a |already |still )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|the weekend|a weekend|weekend|a weekday|weekday)(?: today| already| yet)?$/;
@@ -34,6 +36,7 @@ function theClock(w: World): Read | null {
 }
 
 const HELP = /^(?:what (?:can|do) you do(?: for me)?|what (?:can|could|should) i (?:say|ask)(?: you)?|help|how (?:do you work|does this work|do i use (?:this|you))|what are you (?:good for|able to do))$/;
+const WHO = /^(?:who|what) (?:are|r) you(?: exactly| anyway)?$|^what is your name$|^introduce yourself$/;
 const CAN = ["Tell me and it is done · Events, tasks, reminders, notes, what you spent, what you decided", "Ask me anything in your records · Your day, what is late, who owes you, bills, what you said before", "What I can’t do here goes to your team · The answer comes back in this chat"];
 
 export async function fromRecords(asked: string, desk: Desk, elsewhere: Elsewhere): Promise<Read | null> {
@@ -44,8 +47,11 @@ export async function fromRecords(asked: string, desk: Desk, elsewhere: Elsewher
   // "Or should it be Monday?" is about what was just said, and what he should do is not in his records.
   if (/^(?:(?:or|and|so|but|then|ok|okay|hmm)[,\s]+)*(?:should|shouldn't|would|could|can) (?:it|that|this|they|those|these) (?:be|go|move|happen|wait)\b/.test(q)) return null;
   if (HELP.test(q)) return answered(CAN);
+  if (WHO.test(q)) return answered(["I’m HAiGEN · Your days, your lists and everything you tell me, in one conversation", ...CAN]);
+  const sums = sum(q); if (sums) return answered(sums);
   const clock = theClock(w); if (clock) return clock;
   const last = await aboutTheLast(w); if (last) return last;
+  const sky = await theWeather(w); if (sky) return sky;
   const live = outside(w); if (live) return live;
   // His next thing is asked in so few words that a list or a person's name could claim it.
   if (readNextAsk(asked)) { const d = await aboutDays(w); if (d) return d; }

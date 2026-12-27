@@ -22,8 +22,8 @@ export interface MessageAsk {
 }
 
 const POLITE = /^(?:(?:hey|ok|okay)[,\s]+)?(?:(?:haigen|jarvis)[,\s]+)?(?:(?:can|could|would|will)\s+(?:you|u)\s+(?:please\s+)?|please\s+|i\s+need\s+(?:you\s+)?to\s+|go\s+ahead\s+and\s+)*/i;
-const OPENS = /^(?:(?:send|shoot|write|draft|drop)\s+(?:an?\s+)?(quick\s+)?(text|email|message|note)\s+(?:to\s+)?|(?:(send|shoot)\s+)|(text|email|message|tell|ping|let|msg)\s+)(.+)$/i;
-const SAYS = /^(?:that|saying|to say|and say|and tell (?:him|her|them)|know that|know|:|-)\s*[,:]?\s*(.+)$/i;
+const OPENS = /^(?:(?:send|shoot|write|draft|drop)\s+(?:an?\s+)?(quick\s+)?(text|email|message|note)\s+(?:to\s+)?|(?:(send|shoot)\s+)|(text|email|message|tell|ping|let|msg)\s+|(reply|respond|write back|get back|answer)\s+(?:back\s+)?(?:to\s+)?|(ask)\s+)(.+)$/i;
+const SAYS = /^(?:that|with|saying|to say|and say|and tell (?:him|her|them)|know that|know|:|-)\s*[,:]?\s*(.+)$/i;
 /** What follows the name reads as words said to somebody, not as a subject. */
 const CLAUSE = /^(?:i|i'?m|im|i'?ll|i'?ve|ill|ive|we|we'?re|we'?ll|it'?s|its|he|she|they|you|can you|could you|are you|do you|did you|is|are|sorry|happy|thanks|thank you|on my way|omw|running|be there|see you|call me|yes|yeah|no|ok|okay|good|great|practice|the .+? (?:is|are|was|will|has|starts|moved|got)|.+? (?:is|are|was|were|will|has|have|starts|moved|got|can't|cant|won't)\b)/i;
 const NOT_NAMES = /^(?:me|us|myself|everyone|everybody|all|the team|team|it|that|this|him|her|them|a|an|the)\b/i;
@@ -50,14 +50,35 @@ function opensWith(words: string, people: readonly Person[]): { people: Person[]
   return null;
 }
 
+/** "If she can do 6 instead", turned to face them: "Can you do 6 instead?". What cannot be turned cleanly keeps its own words behind "Can you let me
+ *  know". "About the trip" is something to bring up, not words to send, so it is not claimed. */
+export function askedOf(rest: string): string | null {
+  const t = rest.trim().replace(/[.!?]+$/, ""), you = (s: string) => s.replace(/\b(?:he|she|they)(?:'s|\u2019s| is| are|'re|\u2019re)\b/gi, "you're").replace(/\b(?:he|she|they)\b/gi, "you").replace(/\b(?:his|their|her(?=\s+[a-z]))\b/gi, "your");
+  const to = /^to\s+(?!me\b)(.+)$/i.exec(t);
+  if (to) return asSent(`can you ${you(to[1]!)}`);
+  const m = /^(?:if|whether)\s+(?:or not\s+)?(.+)$/i.exec(t);
+  if (m) {
+    const can = /^(?:he|she|they)\s+(can|could|will|would)\s+(?:still\s+)?(.+)$/i.exec(m[1]!);
+    if (can) return asSent(`${can[1]!.toLowerCase()} you ${you(can[2]!)}`);
+    const is = /^(?:he|she|they)(?:\s+(?:is|are)|['\u2019](?:s|re))\s+(.+)$/i.exec(m[1]!);
+    if (is) return asSent(`are you ${you(is[1]!)}`);
+    const want = /^(?:he|she|they)\s+(want|need|like|have)s?\s+(?!(?:been|seen|done|gone|had|got|sent|heard|made)\b)(.+)$/i.exec(m[1]!) ?? /^(?:he|she|they)\s+(ha)s\s+(?!(?:been|seen|done|gone|had|got|sent|heard|made)\b|\w+ed\b)(.+)$/i.exec(m[1]!);
+    if (want) return asSent(`do you ${want[1]!.toLowerCase() === "ha" ? "have" : want[1]!.toLowerCase()} ${you(want[2]!)}`);
+    const plain = /^((?:the|my|our)?\s*[a-z][\w'\u2019 -]*?)\s+(is|are)\s+(.+)$/i.exec(m[1]!);
+    if (plain && !/^(?:it|that|this|there)\b/i.test(plain[1]!.trim())) return asSent(`${plain[2]!.toLowerCase()} ${plain[1]!.trim()} ${you(plain[3]!)}`);
+    return asSent(`can you let me know if ${you(m[1]!)}`).replace(/\.$/, "?");
+  }
+  return /^(?:when|what|where|who|how|why|which)\b/i.test(t) ? asSent(`can you let me know ${you(t)}`).replace(/\.$/, "?") : null;
+}
+
 /** `changed`: something of his was moved or called off a moment ago, so "the new time" has an answer. */
 export function readMessage(raw: string, people: readonly Person[], o: { changed?: boolean } = {}): MessageAsk | null {
   const t = raw.trim().replace(/\s+/g, " ").replace(POLITE, "");
   if (t.length > 1200 || /\?\s*$/.test(t) && !/^(?:text|email|message|tell|send)\b/i.test(t)) return null;
   const m = OPENS.exec(t);
   if (!m) return null;
-  const kind = (m[2] ?? m[4] ?? "").toLowerCase(), medium: MessageAsk["medium"] = kind === "email" ? "email" : "text", write = !!m[2] && /^(?:write|draft)\b/i.test(t);
-  const after = m[5]!.trim();
+  const kind = (m[2] ?? m[4] ?? "").toLowerCase(), reply = !!m[5], write = !!m[2] && /^(?:write|draft)\b/i.test(t);
+  const asks = !!m[6], after = m[7]!.trim().replace(reply ? /['\u2019]s\s+(?:last\s+)?(?:e-?mail|text|message|note)\b/i : /$^/, "");
   if (NOT_NAMES.test(after)) return null;
   const who = opensWith(after, people);
   let to = who?.to ?? "", rest = who?.rest ?? "";
@@ -67,12 +88,17 @@ export function readMessage(raw: string, people: readonly Person[], o: { changed
     if (!cut) return null;
     to = cut[1]!; rest = cut[2]!;
   }
-  rest = rest.trim().replace(/^[,:]\s*/, "");
+  rest = rest.trim().replace(/^[,:]\s*/, "").replace(reply ? /^by\s+(?:text|e-?mail)\s*/i : /$^/, "");
+  // A reply goes the way they can be reached: by email where there is an address, unless he says text.
+  const medium: MessageAsk["medium"] = kind === "email" || (reply && !/\btext\b/i.test(t) && (who?.people ?? []).some((p) => p.data.email)) ? "email" : "text";
+  if (asks) { const q = askedOf(rest); return q ? { medium: (who?.people ?? []).some((p) => p.data.phone) || !(who?.people ?? []).some((p) => p.data.email) ? "text" : "email", people: who?.people ?? [], to: titleCase(to), body: q } : null; }
+  if (reply && !rest) return who ? { medium, people: who.people, to: titleCase(to), write: true } : null;
   const base = { medium, people: who?.people ?? [], to: titleCase(to), ...(write ? { write: true as const } : {}) };
   // "Send Marco the invoice" is a thing he has to do: it is not a message.
   if (/^(?:send|shoot)\s/i.test(t) && !m[2]) return null;
   if (!rest) return write ? base : null;
   const said = SAYS.exec(rest);
+  if (reply && !said && !CLAUSE.test(rest)) return null;
   if (said) return { ...base, body: asSent(said[1]!) };
   if (/^(?:about\s+)?(?:the\s+)?(?:new\s+(?:time|day|date|place)|change|update|move|cancell?ation)$/i.test(rest)) return o.changed || write ? { ...base, about: rest.replace(/^about\s+/i, "") } : null;
   if (/^(?:about|re|regarding)\s+/i.test(rest)) return write ? { ...base, about: rest.replace(/^(?:about|re|regarding)\s+/i, "") } : null;

@@ -13,6 +13,7 @@ import { coverageOf } from "../../search/coverage";
 import { lineCase, titleCase } from "../../shared/casing";
 import { shortDate, weekdayShortDate } from "../../shared/dateFormat";
 import { fmtTime } from "../../schedule/calendar";
+import { listLines } from "../../notes/docModel";
 import { foundAnswer, readBigger, readFind, readNotes } from "../oneDoor";
 import { briefLife } from "../../today/stackLife";
 import { reachOf } from "../../bigger/reach";
@@ -183,17 +184,17 @@ function gotWrong(w: World): Read {
 
 // ---- READING SOMETHING OUT ----
 
-const READ = /\b(?:what (?:does|did|is in|was in) (?!i\b|we\b|you\b)(?:that|the|this|his|her|their|my|[a-z]+'?s?) (?:.*\b)?(?:(?:emails?|messages?|notes?|letter)\b.*\bsay|(?:emails?|messages?|notes?|letter)$)|what (?:does|did) (?:it|that|this) say|read (?:me |out )?(?:it|that|this|the|my|[a-z]+'?s?)\b.*|read (?:it|that|this) (?:to me|out|aloud)|what is (?:that|this|the) (?:email|note|message) about)\b/;
-const WHAT_KIND = /\b(?:emails?|mail|message|letter)\b/, READ_WORDS = /\b(?:emails?|mail|message|letter|notes?|read|out|aloud|loud|say|says|said|latest|newest|recent|last|does|did|about|full|whole|entire)\b/;
+const READ = /\b(?:what (?:does|did|is in|was in) (?!i\b|we\b|you\b)(?:that|the|this|his|her|their|my|[a-z]+'?s?) (?:.*\b)?(?:(?:emails?|messages?|notes?|letter)\b.*\bsay|(?:emails?|messages?|notes?|letter)$)|what (?:does|did) (?:it|that|this) say|read (?:me |out )?(?:it|that|this|the|my|[a-z]+'?s?)\b.*|read (?:it|that|this) (?:to me|out|aloud)|what is (?:that|this|the) (?:email|note|message) about|(?:what (?:is|was|do i have|do i need|have i got|else is)(?: still| left)? (?:on|from)|show me|read me|pull up) (?:my|the|our) (?!to ?dos?\b|tasks?\b|waiting|reminders?|calendar|priority|short\b)(?:[a-z'&-]+ ){1,4}list)\b/;
+const WHAT_KIND = /\b(?:emails?|mail|message|letter)\b/, READ_WORDS = /\b(?:emails?|mail|message|letter|notes?|read|out|aloud|loud|say|says|said|latest|newest|recent|last|does|did|about|full|whole|entire|show|pull|bring|left|still|need|else|have|got|list)\b/;
 /** What he typed, plain: the question reader takes "read me" off the front, and here it is what he asks for. */
 const plainly = (w: World) => w.ask.raw.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[?!.]+$/, "").replace(/\bwhat'?s\b/g, "what is").replace(/\s+/g, " ").trim();
 async function readAloud(w: World): Promise<Read | null> {
-  const q = plainly(w), { raw } = w.ask, mail = WHAT_KIND.test(q), note = /\bnotes?\b/.test(q), who = peopleSaid(q, await w.desk.people()), words = [...subjectOf(q.replace(/^read (?:me |out )?/, "").replace(/[“”]/g, " "), READ_WORDS)], newest = /\b(?:latest|newest|last|most recent)\b/.test(q);
+  const q = plainly(w), { raw } = w.ask, mail = WHAT_KIND.test(q), note = /\bnotes?\b|\blist\b/.test(q), who = peopleSaid(q, await w.desk.people()), words = [...subjectOf(q.replace(/^read (?:me |out )?/, "").replace(/[“”]/g, " "), READ_WORDS)], newest = /\b(?:latest|newest|last|most recent)\b/.test(q);
   if (who.length === 1) words.splice(0, words.length, ...new Set([...words.filter((x) => !nameWords(who[0]!).includes(x)), ...who[0]!.data.name.toLowerCase().split(/\s+/)]));
   const kinds = mail ? ["thread"] : note ? ["note"] : ["thread", "note"], about = w.about && kinds.includes(w.about.kind) ? w.about : null;
   let at: { kind: string; id: string } | null = about ?? null;
   if (!at && !words.length && !newest) at = lastShown(w.history, kinds)[0] ?? null;
-  if (!at && words.length && !mail) { const n = whichNamed(words.join(" "), await w.desk.notes(), (x) => x.data.title); if (n.length === 1) at = { kind: "note", id: n[0]!.row.id }; else if (n.length > 1) return { kind: "choose", title: "Which Note?", options: n.slice(0, 4).map((h) => ({ key: h.row.id, label: h.row.data.title, say: `read the note ${h.row.data.title}` })) }; else if (note) return { kind: "unsure", otherwise: answered([`I Can’t Find a Note Called ${titleCase(words.join(" "))}`]) }; }
+  if (!at && words.length && !mail) { const n = whichNamed(words.join(" "), await w.desk.notes(), (x) => x.data.title); if (n.length === 1) at = { kind: "note", id: n[0]!.row.id }; else if (n.length > 1) return { kind: "choose", title: "Which Note?", options: n.slice(0, 4).map((h) => ({ key: h.row.id, label: h.row.data.title, say: `read the note ${h.row.data.title}` })) }; else if (note) return { kind: "unsure", otherwise: answered(/\blist\b/.test(q) && !/\bnotes?\b/.test(q) ? [`No ${titleCase(words.join(" "))} List Yet · Say “add milk to my ${words.join(" ")} list” to start it`] : [`I Can’t Find a Note Called ${titleCase(words.join(" "))}`]) }; }
   if (!at && !note) {
     if (!mail && words.length) return null;
     const found = w.mail ? await w.mail(words.join(" ")).catch(() => null) : null, rows = (found?.rows ?? []).filter((r) => !r.provider_labels?.includes("SENT")).sort((a, b) => b.internal_date.localeCompare(a.internal_date));
@@ -203,7 +204,13 @@ async function readAloud(w: World): Promise<Read | null> {
     else return { kind: "choose", title: "Which Email?", options: rows.slice(0, 4).map((r) => ({ key: r.thread_id, label: cut(r.subject || "No Subject", 60), sub: `${r.from_name || r.from_address}, ${shortDate(r.internal_date.slice(0, 10))}`, say: `read the email “${r.subject}” from ${r.from_name || r.from_address}` })) };
   }
   if (!at) return null;
-  if (at.kind === "note") { const n = (await w.desk.notes()).find((x) => x.id === at!.id); if (!n) return answered(["That Note Is Gone"]); const body = noteBlockText(n.data as never).split(" ␟ ").map((x) => x.trim()).filter(Boolean).join("\n"); return answered([n.data.title || "Untitled", body ? cut(body.replace(/\n+/g, "\n"), 1800) : "Nothing Written in It Yet"], [{ kind: "note", id: n.id, label: n.data.title || "Untitled" }]); }
+  if (at.kind === "note") { const n = (await w.desk.notes()).find((x) => x.id === at!.id); if (!n) return answered(["That Note Is Gone"]); const items = listLines(n.data), head = n.data.title || "Untitled";
+    // A list is read as one: what is left first, and what is checked off said once at the end.
+    if (items.length && items.length >= noteBlockText(n.data as never).split(" ␟ ").filter((x) => x.trim()).length) {
+      const left = items.filter((l) => !l.checked), off = items.filter((l) => l.checked);
+      return answered([head, ...left.slice(0, 30).map((l) => l.text), left.length > 30 ? `and ${left.length - 30} More` : left.length ? null : "Everything Is Checked Off", off.length && !/\b(?:left|still|need)\b/.test(q) ? `Checked Off · ${off.map((l) => l.text).join(", ")}` : null], [{ kind: "note", id: n.id, label: head }]);
+    }
+    const body = noteBlockText(n.data as never).split(" ␟ ").map((x) => x.trim()).filter(Boolean).join("\n"); return answered([n.data.title || "Untitled", body ? cut(body.replace(/\n+/g, "\n"), 1800) : "Nothing Written in It Yet"], [{ kind: "note", id: n.id, label: n.data.title || "Untitled" }]); }
   const l = w.letter ? await w.letter(at.id).catch(() => null) : null;
   if (!l) return answered([`That Email Could Not Be Read Just Now · ${/\bconnect/.test(raw) ? "" : "Open it in Email"}`.replace(/ · $/, "")], [{ kind: "thread", id: at.id, label: "Email" }]);
   // Their words, in quotes, as theirs. Whatever they ask for, nothing is done about it from here.
@@ -261,7 +268,7 @@ const LIVE = /\b(?:weather|forecast|temperature|raining|snowing|(?:going to|will
 
 export function outside(w: World): Read | null {
   const { q, asks, raw } = w.ask;
-  if (!asks || !LIVE.test(q) || /\b(?:note|notes|task|tasks|remind|email|my (?:news|traffic)|(?:my|our) (?:day|schedule|calendar|week))\b/.test(q)) return null;
+  if (!asks || !LIVE.test(q) || /^(?:any|is there any) news(?: (?:today|for me|on my end))?$/.test(q) || /\b(?:note|notes|task|tasks|remind|email|my (?:news|traffic)|(?:my|our) (?:day|schedule|calendar|week))\b/.test(q)) return null;
   // "Is Thursday afternoon open": a day of his, not a shop's hours.
   if (/\b(?:open|closed?)\b/.test(q) && !subjectOf(q, /\b(?:open|closed?|right|close)\b/).length) return null;
   return { kind: "errand", job: titleCase(q.replace(/^(?:what|who|how) (?:is|was|are) (?:the )?/, "").slice(0, 80)), text: raw };

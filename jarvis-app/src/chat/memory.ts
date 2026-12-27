@@ -64,9 +64,11 @@ const timed = (s: string, today: string) => { const w = readWhen(normalizeSpoken
 export function readFact(raw: string, today: string): Fact | null {
   const told = /^\s*(?:[a-z]+[,\s]+)?(?:remember|don['\u2019]?t forget that|keep in mind|for (?:future )?reference|just so you know|fyi)\b/i.test(raw);
   // A password may end on the mark a sentence would.
-  const t = raw.trim().replace(LEAD, "").replace(/(?<!\S*\d\S*)!+$/, "").replace(/[.\s]+$/, "").trim();
+  const said = raw.trim().replace(LEAD, "").replace(/(?<!\S*\d\S*)!+$/, "").replace(/[.\s]+$/, "").trim();
+  // "I actually like Fridays" says he likes them; the word is how he talks, and it stays in what is kept.
+  const t = said.replace(/^(i)\s+(?:actually|really|honestly|still|also|just|kinda|kind of|always)\s+(?=(?:like|love|hate|prefer|enjoy|can['\u2019]?t stand)\b)/i, "$1 ");
   if (t.length < 5 || t.length > 200 || /\n|\?/.test(raw.trim()) || looksLikeQuestion(t)) return null;
-  const text = capital(t), made = (f: Omit<Fact, "text" | "self">): Fact => ({ text, ...f, about: strip(f.about), value: f.value.trim() });
+  const text = capital(said), made = (f: Omit<Fact, "text" | "self">): Fact => ({ text, ...f, about: strip(f.about), value: f.value.trim() });
   const bare = BARE.exec(t);
   if (bare && /\d/.test(bare[2]!)) return made({ about: bare[1]!, rel: "is", value: bare[2]!, one: true });
   if (UNSURE.test(t)) return null;
@@ -86,10 +88,13 @@ export function readFact(raw: string, today: string): Fact | null {
   // Something about somebody, or about him, with no day on it: "Ryan plays Friday" is about Friday.
   for (const s of SAID) {
     const m = s.re.exec(t) ?? s.re.exec(text);
-    if (!m || (NOT_WHO.test(m[1]!) && m[1] !== "I") || timed(m[2]!, today)) continue;
+    if (!m || (NOT_WHO.test(m[1]!) && m[1] !== "I") || (timed(m[2]!, today) && !(s.rel === "likes" && /^(?:mon|tues|wednes|thurs|fri|satur|sun)days$|^(?:mornings|afternoons|evenings|nights|weekends)$/i.test(m[2]!.trim())))) continue;
     const mine = /^i$/i.test(m[1]!);
     return { ...made({ about: mine ? "me" : m[1]!, rel: s.rel, value: m[2]!, one: s.one }), ...(mine ? { self: s.rel === "works" || s.rel === "lives" ? "routine" as const : "values" as const } : {}) };
   }
+  // "I like Fridays", "I love that new gym": what he likes, unless it has a day of its own on it ("I love practice tomorrow").
+  const likes = /^i\s+(?:like|love|enjoy|dislike|hate|prefer|can['\u2019]?t stand)\s+(?!(?:to|that|it|this|you|them|him|her)\b)(.+)$/i.exec(t);
+  if (likes && (!timed(likes[1]!, today) || /^(?:mon|tues|wednes|thurs|fri|satur|sun)days$/i.test(likes[1]!.trim()))) return { text, about: "me", rel: "self", value: t, one: false, self: "values" };
   // What he says of himself, in the shapes the capture box already keeps (paste/selfFact.ts). "My back is sore" is today, not him.
   const own = selfFact(t), my = /^my\s+\w+(?:\s+\w+)?\s+(?:is|are)\s+(.+)$/i.exec(t);
   if (own && !(my && FOR_NOW.test(my[1]!)) && !(my && timed(my[1]!, today))) return { text, about: "me", rel: "self", value: t, one: false, self: own.category };

@@ -37,13 +37,15 @@ export type RecordSet =
   | { act: "pin"; on: boolean }
   /** What something he bought really cost, and what it was for. */
   | { act: "amount"; cents: number }
-  | { act: "category"; to: string };
+  | { act: "category"; to: string }
+  /** Money put toward a goal, on a day. */
+  | { act: "saved"; cents: number; on: string };
 
 /** Which fields a change can touch, so the Undo puts back those and nothing else. */
 export function fieldsOf(of: EditOf, set: RecordSet, reminder: boolean): string[] {
   if (of === "waiting") return set.act === "due" ? ["followUpOn"] : set.act === "rename" ? ["title"] : ["status", "resolvedAt", "resolutionNote", "evidence"];
   if (of === "project" && set.act !== "due" && set.act !== "rename" && set.act !== "area") return ["status", "closedOn", "holdUntil"];
-  if (of === "goal" && set.act !== "rename") return set.act === "due" ? ["by"] : set.act === "area" ? ["tags"] : ["state", "achievedOn"];
+  if (of === "goal" && set.act !== "rename") return set.act === "due" ? ["by"] : set.act === "area" ? ["tags"] : set.act === "saved" ? ["saved"] : ["state", "achievedOn"];
   if (of === "expense") return ["merchant", "name", "amountCents", "category", "date", "month"];
   switch (set.act) {
     case "done": return reminder ? ["reminder", "done"] : ["done", "due", "lastDone", "runLen", "bestRun", "doneCount", "lastCounted"];
@@ -55,7 +57,7 @@ export function fieldsOf(of: EditOf, set: RecordSet, reminder: boolean): string[
     case "steps": return ["steps"];
     case "tick": return of === "task" ? ["steps"] : [];
     case "pin": return ["pinned"];
-    case "hold": case "amount": case "category": return [];
+    case "hold": case "amount": case "category": case "saved": return [];
     case "note": return ["notes"];
     case "remind": return ["reminder", "due", "done", "slips", "moved"];
     case "snooze": case "pause": return ["reminder", "done"];
@@ -93,6 +95,7 @@ export function saysOf(set: RecordSet): string {
     case "pin": return set.on ? "Pinned" : "Unpinned";
     case "amount": return formatMoney(set.cents / 100, { always: true });
     case "category": return `In ${set.to}`;
+    case "saved": return `${formatMoney(set.cents / 100, { always: true })} Saved Toward It`;
   }
 }
 
@@ -103,6 +106,7 @@ export function editReceipt(set: RecordSet, names: string[], next?: string, of: 
   if (!many && set.act === "done" && of === "waiting") return `Off Your Waiting List: ${one}`;
   if (!many && set.act === "reopen" && of === "waiting") return `Waiting Again: ${one}`;
   if (!many && set.act === "done" && of === "goal") return `Goal Achieved: ${one}`;
+  if (!many && set.act === "saved") return `${formatMoney(set.cents / 100, { always: true })} Toward ${one}\n${weekdayShortDate(set.on)}`;
   if (set.act === "steps") return `Added to ${one}\n${set.add.map(plain).join("\n")}`;
   if (set.act === "tick") return `${saysOf(set)} · ${one}`;
   const count = `${names.length} ${set.act === "due" || set.act === "done" ? "Tasks" : "Things"}`;

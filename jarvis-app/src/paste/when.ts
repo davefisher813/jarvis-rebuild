@@ -375,8 +375,9 @@ function matchRange(lower: string, loose: boolean): TimeHit | null {
     const said = m.slice(1).some((g, i) => g !== undefined && i % 3 !== 0);
     if (!said) {
       const before = lower.slice(0, m.index), after = lower.slice(m.index! + m[0].length);
-      const led = /^(?:from|between)\b/.test(m[0]);
-      if (!loose || !clockFollows(after) || (!led && COUNT_BEFORE.test(before)) || /\d\s*(?:am|pm)\b|\d:[0-5]\d/.test(before + " " + after)) continue;
+      // "At 6 to 8" says it is a clock as plainly as "at 6" does.
+      const led = /^(?:from|between|at)\b/.test(m[0]), sure = loose || /^at\b/.test(m[0]);
+      if (!sure || !clockFollows(after) || (!led && COUNT_BEFORE.test(before)) || /\d\s*(?:am|pm)\b|\d:[0-5]\d/.test(before + " " + after)) continue;
     }
     const hit = rangeHit(m, lower);
     if (hit) return hit;

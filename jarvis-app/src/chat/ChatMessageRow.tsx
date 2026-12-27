@@ -78,8 +78,8 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
 }) {
   // An answer FROM records (or the AI citing them) shows its evidence; a receipt and a "Which one?" keep their chips.
   const kind = m.data.provenance?.kind;
-  // The Room is a place, not a record: one plain door to it, never quoted as evidence.
-  const room = given.find((r) => r.kind === "room"), refs = given.filter((r) => r !== room);
+  // The Room is a place, not a record, and so is any page he asks for by name (chat/doors.ts): one plain door to it, never quoted as evidence.
+  const room = given.find((r) => r.kind === "room" || r.kind === "door"), refs = given.filter((r) => r !== room);
   // A search answer is always drawn as its list, however short: each hit shows the line that matched and its day (10/10 item 17).
   const grouped = kind === "records" && LISTED.test(m.data.text) && (refs.length > 3 || refs.some((r) => r.sub || r.when));
   const evidence = m.data.role === "jarvis" && (kind === "records" || kind === "ai") && m.data.text !== "Which one?";
@@ -122,7 +122,7 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
     >
       {kind === "team" && <div className="chat-who">{m.data.provenance?.who}</div>}
       {m.data.files?.map((f, i) => <RowFile key={i} f={f} />)}
-      {!(m.data.files?.length && m.data.text === m.data.files.map((f) => f.name).join(", ")) && <div className="chat-text"><MessageText text={shownText} {...(mine ? {} : { marks: true })} /></div>}
+      {!(m.data.files?.length && m.data.text === m.data.files.map((f) => f.name).join(", ")) && <div className="chat-text" {...(mine ? { "data-user-text": "" } : {})}><MessageText text={shownText} {...(mine ? {} : { marks: true })} /></div>}
       {long && <button type="button" className="answer-door chat-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show Less" : "Read All"}</button>}
       {/* C-50: an AI answer can be remembered; the star leads its
           provenance line and writes the answer's first line. */}

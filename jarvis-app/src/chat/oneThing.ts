@@ -41,16 +41,17 @@ import { homeZone } from "../schedule/reality";
 import { lineCase, titleCase } from "../shared/casing";
 import { weekdayShortDate } from "../shared/dateFormat";
 import { isBillTask } from "../money/bills";
-import { readEventChange, readMoveAgain, readCancelDay, eventsNamed, hourSaid, landing, slotWords, tidyAsk, type EventChange, type NamedEvent } from "./eventChange";
+import { readEventChange, readMoveAgain, readCancelDay, readCancelPart, readMoveDay, type MoveDay, eventsNamed, hourSaid, landing, slotWords, tidyAsk, type EventChange, type NamedEvent } from "./eventChange";
 import { readRecordEdit, sweep, type RecordEdit } from "./changeWords";
-import { alsoDoes } from "./alsoDoes";
+import { alsoDoes, spentRight } from "./alsoDoes";
 import { listLines } from "../notes/docModel";
 import { nextFor } from "./records/days";
 import { lastShown, lastTurn, pointed, type Shown } from "./pointing";
 import { factsNamed, meets, newWords, putRight, readFact, readForget, type Kept } from "./memory";
 import { personLine } from "../paste/personLine";
 import { readPrefix } from "../paste/prefixes";
-import { namedBy, whichNamed, type Named } from "./matching";
+import { meaning, namedBy, whichNamed, type Named } from "./matching";
+import { decisionLine } from "../paste/decisionLine";
 import { readMessage } from "./messageWords";
 import { readDelete, readErrand, readNonsense, tasksToDelete } from "./readLine";
 import { decisionWords, inboxTitle } from "./handled";
@@ -66,7 +67,8 @@ export type Read =
   /** Sure. Each job goes by his settings, with its own receipt. */
   | { kind: "do"; jobs: PlanJob[]; refs?: Refs }
   /** From his records, or a plain word from the app. `records`: false for talk, which is not an answer to a question. */
-  | { kind: "answer"; text: string; card?: AnswerCard; refs?: Refs; /** Everything it showed, in order, when that is more than it draws. */ shown?: Refs; talk?: true; who?: string }
+  | { kind: "answer"; text: string; card?: AnswerCard; refs?: Refs; /** Everything it showed, in order, when that is more than it draws. */ shown?: Refs; talk?: true; who?: string;
+      /** He said to open it, so it opens (chat/doors.ts). */ open?: { kind: string; id: string } }
   | { kind: "choose"; title: string; options: AskOption[]; lines?: string[]; clash?: string[]; quiet?: true; fill?: string }
   | { kind: "question"; title: string; fill: string; lines?: string[] }
   /** Written with the AI, and left in the composer. Nothing sends. */
@@ -99,6 +101,8 @@ export interface LineContext {
   planned: (e: ParsedEntity) => Promise<{ plan: PlannedSave; names?: Record<string, string> } | null>;
   /** A question, answered from his records (askRecords.ts). */
   answer: (asked: string) => Promise<Read | null>;
+  /** The stretches of a day he keeps for himself: nothing is offered in them. */
+  kept?: (day: string) => Promise<readonly { label: string; start: string; end: string }[]>;
 }
 
 const NOTHING = "Nothing Was Changed";
@@ -276,10 +280,24 @@ async function deleteNamed(query: string, desk: Desk, pin: string | undefined, t
 }
 
 /** A whole day called off is one card with every name on it. What repeats is left where it is, and said. */
-async function cancelDay(day: string, desk: Desk): Promise<Read> {
-  const all = await desk.eventsOn(day), rows = all.filter((e) => !repeats(e)), stay = all.length - rows.length;
+/** Everything on a day by the same length, or to another day: each by its own rule, in one plan. A repeat moves for that day alone. */
+async function movingDay(m: MoveDay, text: string, desk: Desk): Promise<Read> {
+  const all = (await desk.eventsOn(m.day)).filter((e) => !isAllDay(e.data)), events = await desk.events(), rows = m.from ? all.filter((e) => e.data.start >= m.from! && e.data.start < m.till!) : all, when_ = `${weekdayShortDate(m.day)}${m.part ? ` ${titleCase(m.part)}` : ""}`;
+  if (!rows.length) return tell(lineCase(`Nothing on Your Calendar ${when_} · Nothing Was Moved`));
+  const jobs: PlanJob[] = [], stuck: string[] = [];
+  for (const row of rows) {
+    const ev = events.find((e) => e.id === row.id) ?? row, here = { ...ev.data, date: m.day }, to = m.to ? { date: m.to, start: here.start, ...(here.end ? { end: here.end } : {}) } : landing(here, m.by!, desk.today);
+    if (!to) stuck.push(ev.data.title); else jobs.push({ content: repeats(ev) ? moveOf(ev, to, { scope: "one", on: m.day }) : moveOf(ev, to), own: true });
+  }
+  if (!jobs.length) return tell(lineCase(`${stuck.join(" and ")} Would Run Past Midnight · Nothing Was Moved`));
+  // Latest first when the day slides later, so nothing lands on the one after it before that one has gone.
+  if (!m.to && /later/.test(m.by ?? "")) jobs.reverse();
+  return { kind: "do", jobs };
+}
+async function cancelDay(day: string, desk: Desk, part?: { from: string; to: string; label: string } | null): Promise<Read> {
+  const all = (await desk.eventsOn(day)).filter((e) => !part || (!isAllDay(e.data) && e.data.start >= part.from && e.data.start < part.to)), rows = all.filter((e) => !repeats(e)), stay = all.length - rows.length;
   if (!rows.length && stay === 1) { const ev = (await desk.events()).find((e) => e.id === all[0]!.id)!; return doing(cancelOf(ev, "cancel", day)); }
-  if (!rows.length) return tell((stay ? "Everything that day repeats · Say which one to call off" : "Nothing scheduled that day") + " · Nothing was cancelled");
+  if (!rows.length) return tell((stay ? "Everything that day repeats · Say which one to call off" : part ? `Nothing on your calendar ${weekdayShortDate(day)} in the ${part.label.toLowerCase()}` : "Nothing scheduled that day") + " · Nothing was cancelled");
   return doing({ kind: "cancel_events", verb: "cancel", events: rows.map((e) => ({ id: e.id, was: eventFacts(e.data) })), ...(stay ? { stay } : {}) });
 }
 
@@ -336,6 +354,8 @@ async function moving(e: EventChange, text: string, desk: Desk, c: LineContext):
   const to = landing(placedOn(n), e.when, today);
   if (!to && elsewhere) return doing({ kind: "edit", of: "event", items: [{ id: ev.id, title: was.title }], set: { act: "place", to: titleCase(e.when.replace(/^(?:at|in)\s+/i, "")) } });
   if (!to) return { kind: "question", title: "When To?", fill: `Move ${was.title} to `, lines: ["Nothing Changed"] };
+  // "Practice runs from 5 to 7", and it starts at 5 already: what is new is when it ends.
+  if (!repeats(ev) && to.date === was.date && to.start === was.start && to.end && to.end !== was.end) return doing({ kind: "edit", of: "event", items: [{ id: ev.id, title: was.title }], set: { act: "length", end: to.end } });
   if (!repeats(ev)) return doing(moveOf(ev, to));
   // A REPEAT IS ASKED ABOUT (10/10 item 20): this one or every one is not in his words, unless he said so.
   if (e.scope) return doing(moveOf(ev, to, { scope: e.scope, on: n.on }));
@@ -386,8 +406,10 @@ async function editing(e: RecordEdit, text: string, desk: Desk, c: LineContext):
     const want = e.to.toLowerCase().replace(/^(?:my|the)\s+/, "").replace(/\s+(?:area|category|folder)$/, ""), area = (await desk.areas()).find((a) => a.data.name.toLowerCase() === want);
     if (!area) {
       if (!/\b(?:area|category)$/i.test(e.to.trim())) return null;
-      const name = titleCase(want);
-      return { kind: "choose", title: lineCase(`You Have No Area Called ${name}`), lines: [NOTHING], options: [{ key: "make", label: `Make ${name}`, sub: "Then say it once more to file it there", act: keepAct({ kind: "create_record", of: "area", title: name }) }] };
+      const name = titleCase(want), it = await onRecord(e, text, desk, c, () => ({ act: "area", area: "", name })), would = it?.kind === "do" && it.jobs.length === 1 ? it.jobs[0]!.content : null, one = would?.kind === "edit" && would.items.length === 1 ? would : null;
+      if (it?.kind === "choose") return it;
+      const file = one && one.of !== "waiting" && one.of !== "expense" ? { of: one.of, ...one.items[0]! } : undefined;
+      return { kind: "choose", title: lineCase(`You Have No Area Called ${name}`), lines: [NOTHING], options: [{ key: "make", label: `Make ${name}`, ...(file ? { sub: `${file.title} Goes in It` } : {}), act: keepAct({ kind: "create_record", of: "area", title: name, ...(file ? { file } : {}) }) }] };
     }
     return onRecord(e, text, desk, c, () => ({ act: "area", area: area.id, name: area.data.name }));
   }
@@ -561,7 +583,10 @@ async function toWhen(asked: string, desk: Desk): Promise<Read | null> {
 }
 
 async function changing(asked: string, text: string, desk: Desk, c: LineContext): Promise<Read | null> {
-  const said = sameNight(asked, desk.today, desk.now), day = readCancelDay(said, desk.today);
+  const said = sameNight(asked, desk.today, desk.now), day = readCancelDay(said, desk.today), slide = readMoveDay(said, desk.today), part = day || slide ? null : readCancelPart(said, desk.today);
+  if (slide) return movingDay(slide, text, desk);
+  if (part === "which") return { kind: "question", title: "Which Day Should I Clear?", fill: "clear my schedule ", lines: ["Nothing Was Changed"] };
+  if (part) return cancelDay(part.day, desk, part);
   if (day) return cancelDay(day, desk);
   const all = sweep(tidyAsk(asked));
   if (all && c.may("update_task")) { const r = await editing(all, text, desk, c); if (r) return r; }
@@ -602,6 +627,12 @@ async function messaging(asked: string, desk: Desk, c: LineContext): Promise<Rea
 
 /** "Kim said she'd send the contract by Friday" (commitments.ts). His own words, so it is kept as he said it, with its Undo. */
 async function owing(text: string, desk: Desk): Promise<Read | null> {
+  // "Loan Marco 40": done already, or still to do. Which is his to say, and either way it is one tap.
+  const lend = /^(?:please\s+)?(?:loan|lend|spot|front)\s+([A-Z][\w'\u2019-]+(?:\s+[A-Z][\w'\u2019-]+)?)\s+(\$?\d[\d,]*(?:\.\d{1,2})?(?:\s*(?:dollars|bucks))?(?:\s+for\s+.+)?)$/.exec(oneShot(text));
+  if (lend && desk.has.waiting) {
+    const t = trackOf(text, { side: "owed", who: lend[1]!, what: lend[2]!, rest: lend[2]! }, await desk.people(), desk.today, desk.at.toISOString());
+    return { kind: "choose", title: lineCase(titleCase(oneShot(text))), lines: ["Nothing saved yet"], options: [{ key: "done", label: "Already Did · Track It", sub: `${t.who} Owes You ${t.what}`, act: keepAct(t) }, { key: "task", label: "Add to My Tasks", act: keepAct(filedAs("task", oneShot(text))) }] };
+  }
   const s = readCommitment(text);
   if (!s || (s.side === "owed" && !desk.has.waiting)) return null;
   return doing(trackOf(text, s, await desk.people(), desk.today, desk.at.toISOString()));
@@ -654,7 +685,18 @@ async function remembering(text: string, desk: Desk, c: LineContext): Promise<Re
 
 // ---- A DECISION, OR SOMETHING FOR HIS INBOX ----
 
-function deciding(text: string, desk: Desk, c: LineContext): Read | null {
+const DECIDES = new Set("we were i im ive weve decided decide deciding decision going go use using pick picked picking chose choose settled settle final call its is are will be now instead actually stick sticking staying stay changed mind no not doing do have".split(" "));
+/** What a decision is about: its words without the deciding. */
+const about_ = (s: string) => meaning(s).filter((w) => !DECIDES.has(w));
+/** The decision in force about the same thing: both end on the same noun ("blue uniforms", "red uniforms"), or share most of what they say. */
+async function decidedBefore(words: string, desk: Desk): Promise<{ id: string; text: string } | null> {
+  const now = about_(words), alike = (a: string, b: string) => a === b || (a.length > 3 && b.length > 3 && a.replace(/(?:es|s)$/, "") === b.replace(/(?:es|s)$/, ""));
+  if (!now.length) return null;
+  const held = (await desk.decisions()).filter((d) => !d.data.supersededById && !d.data.revokedAt && d.data.decision.trim().toLowerCase() !== words.trim().toLowerCase());
+  const hit = held.find((d) => { const was = about_(d.data.decision), both = now.filter((w) => was.some((x) => alike(w, x))); return was.length > 0 && both.length > 0 && (alike(now.at(-1)!, was.at(-1)!) || both.length >= Math.max(2, Math.ceil(Math.min(now.length, was.length) / 2))); });
+  return hit ? { id: hit.id, text: hit.data.decision } : null;
+}
+async function deciding(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
   const canShorten = desk.ai, fits = (w: string | null, max: number) => (w && w.length > max && canShorten ? null : w);
   const words = fits(decisionWords(text), 300);
   if (words !== null) {
@@ -662,6 +704,16 @@ function deciding(text: string, desk: Desk, c: LineContext): Read | null {
     if (words.length > 300) return tell("Use up to 300 characters for the decision");
     if (!c.may("capture_decision")) return tell("Couldn’t prepare the decision · Nothing saved");
     return doing({ kind: "capture_decision", decision: words, from: c.from }, "capture_decision");
+  }
+  // "Actually we're going with red uniforms", with blue decided: the new one stands in its place. Said with no sign that he changed his mind, whether
+  // it does is his to say, because home and away can both be true.
+  const LEAD = /^(?:(?:no|nope|actually|wait|sorry|ok|okay|scratch that|never ?mind|change of plans|(?:i|we)(?:['\u2019]?ve| have)? changed (?:my|our) minds?)\b[,.:\s]*)+/i, shot = oneShot(text), turned = LEAD.test(shot) || /\b(?:instead|not anymore|no longer)\b/i.test(shot);
+  const line = desk.has.decisions && c.may("capture_decision") ? decisionLine(shot.replace(LEAD, "")) : null;
+  if (line) {
+    const said = line.decision.charAt(0).toUpperCase() + line.decision.slice(1), old = await decidedBefore(said, desk), made = (replaces?: { id: string; text: string }): ProposalContent => ({ kind: "capture_decision", decision: said, from: c.from, ...(replaces ? { replaces } : {}) });
+    if (old && turned) return doing(made(old), "capture_decision");
+    if (old) return { kind: "choose", title: "In Place of the Last One?", lines: [`Decided Before · ${old.text}`, "Nothing saved yet"], options: [{ key: "yes", label: "Replace It", sub: said, act: keepAct(made(old)) }, { key: "both", label: "Keep Both", act: keepAct(made()) }] };
+    if (turned) return doing(made(), "capture_decision");
   }
   // "Add a task", and nothing after it: what it says is the one thing missing, and his next line is it.
   const bare = /^(?:please\s+|can you\s+|could you\s+)*remind me(?:\s+(?:later|please))?[.!?]*$/i.test(oneShot(text)) ? "reminder"
@@ -779,7 +831,7 @@ export async function oneThing(text: string, desk: Desk, c: LineContext, asked: 
 }
 async function reading(text: string, desk: Desk, c: LineContext, asked: string): Promise<Read> {
   const people = await desk.people(), names = people.map((p) => p.data.name);
-  const again = (await sameThingAgain(text, desk, c)) ?? (await puttingRight(text, desk, c)) ?? (await factPutRight(text, desk, c)) ?? (await revoking(asked, desk, c)) ?? (await deleting(text, desk, c)) ?? (await owing(text, desk));
+  const again = (await sameThingAgain(text, desk, c)) ?? (await puttingRight(text, desk, c)) ?? (await factPutRight(text, desk, c)) ?? (await revoking(asked, desk, c)) ?? (await spentRight(tidyAsk(asked), text, desk, c)) ?? (await deleting(text, desk, c)) ?? (await owing(text, desk));
   if (again) return again;
   const also = await alsoDoes(text, asked, desk, c);
   if (also) return also;
@@ -795,7 +847,7 @@ async function reading(text: string, desk: Desk, c: LineContext, asked: string):
   if (!c.part && onlyWhen(lower(text), desk.today) && when(text, desk.today).clock) return { kind: "question", title: `What's at ${oneShot(text).replace(/^at\s+/i, "")}?`, fill: `at ${oneShot(text).replace(/^at\s+/i, "")} `, lines: ["Nothing saved yet"] };
   const errand = readErrand(text);
   if (errand) return { kind: "errand", job: errand.task, text };
-  const found = (await messaging(asked, desk, c)) ?? (await correcting(text, desk, c)) ?? (await changing(asked, text, desk, c)) ?? deciding(text, desk, c);
+  const found = (await messaging(asked, desk, c)) ?? (await correcting(text, desk, c)) ?? (await changing(asked, text, desk, c)) ?? (await deciding(text, desk, c));
   if (found) return found;
   const chatter = readChatter(asked);
   if (chatter?.reply) return { kind: "answer", text: chatter.reply, talk: true };

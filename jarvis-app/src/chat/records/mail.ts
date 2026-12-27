@@ -37,6 +37,8 @@ export async function aboutMail(w: World): Promise<Read | null> {
       if (hits?.length) return answered([...hits.slice(0, 3).map((h) => `“${h.quote}” · ${shortDate(h.dateISO)}`), `To ${p.data.name}, in Your Sent Mail`], hits.map((h) => ({ kind: "thread", id: h.threadId, label: h.subject })));
     }
   }
+  // "What's Kim's email" is how to reach them. "What was Kim's email about" is their mail.
+  if (/^(?:what is|what are|do (?:i|we|you) have|give me|find|get(?: me)?|(?:i )?need|send me) .*\bemails?(?: address(?:es)?)?$/.test(q) && peopleSaid(q, people).length === 1 && !/\b(?:last|latest|newest|recent|unread|new|from|about|any)\b/.test(q)) return null;
   if (!MAIL.test(q) || !asks || /\b(?:address|signature|account|connect(?:ed)?)\b/.test(q) || told || !w.inbox) return null;
   if (/^(?:write|draft|send|reply)\b/.test(q)) return null;
   const rows = await w.inbox();

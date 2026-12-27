@@ -63,10 +63,21 @@ function gapsIn(rows: readonly EventItem[], from: number, to: number): Gap[] {
 const gapWords = (g: Gap) => `${clock(minToHHMM(g.from))} to ${g.to >= 1440 ? "Midnight" : clock(minToHHMM(g.to))}`;
 const DAY_FROM = 8 * 60, DAY_TO = 21 * 60;
 
+/** The open stretches of a day something of `need` minutes fits in: 8 in the morning to 9 at night, from now on, around his calendar and around
+ *  the time he keeps for himself. */
+export async function openings(desk: Desk, kept: World["kept"], day: string, need: number, part?: DayPart | null): Promise<Gap[]> {
+  const mine = await (kept?.(day).catch(() => []) ?? []), rows = [...await desk.eventsOn(day), ...mine.map((k): EventItem => ({ id: "kept", data: { title: k.label, date: day, start: k.start, end: k.end === "00:00" ? "23:59" : k.end, category: "" } }) as EventItem)];
+  const now = Math.ceil((mins(desk.now) + 1) / 30) * 30, from = Math.max(part ? mins(part.from) || DAY_FROM : DAY_FROM, day === desk.today ? now : 0), to = part ? (part.to === "24:00" ? DAY_TO : mins(part.to)) : DAY_TO;
+  return from >= to ? [] : gapsIn(rows, from, to).filter((g) => g.to - g.from >= need);
+}
+/** What to do with an hour, when he has not said: high first, then the soonest day. Reminders and what he set aside are not that. */
+const rankOpen = (tasks: readonly TaskItem[], day: string) => tasks.filter((t) => !t.data.reminder && !t.data.bill && (!t.data.due || t.data.due >= day)).sort((a, b) => Number(b.data.priority === "high") - Number(a.data.priority === "high") || (a.data.due ?? "9999").localeCompare(b.data.due ?? "9999"));
+
 async function free(w: World, s: AskSpan, q: string): Promise<Read> {
   const { desk } = w, today = desk.today;
   const yes = /^(?:am i|are we|is there|do i|do we|can i|can we|would i|will i|is|have i)\b/.test(q), busy = /\b(?:busy|booked|slammed|packed|tied up)\b/.test(q), any = /\b(?:do i|do we) have\b(?!.*\b(?:time|room|opening|gap)s?\b)/.test(q);
-  const fit = /\b(?:for|to) (?:a |an )?(\d+(?:\.5)?|half an|an?|one|two|three) ?(hours?|hrs?|minutes?|mins?)\b/.exec(q);
+  // "Do I have time for a run": three quarters of an hour is time for something he gave no length.
+  const timeFor = /\b(?:time|room) (?:for|to) /.test(q), fit = /\b(?:for|to) (?:a |an )?(\d+(?:\.5)?|half an|an?|one|two|three) ?(hours?|hrs?|minutes?|mins?)\b/.exec(q);
   if (s.from !== s.to) {
     const lines: string[] = [], refs: Refs = [];
     for (const day of eachDayOf(s, 14)) {
@@ -95,6 +106,7 @@ async function free(w: World, s: AskSpan, q: string): Promise<Read> {
   ];
   if (!hits.length && whole.length) return answered([`${whole.map((e) => e.data.title).join(" and ")} ${whole.length === 1 ? "Is" : "Are"} All Day ${s.label} · Nothing Else Is on It`, ...tail.filter((l) => !l?.startsWith("All Day"))], whole.map(eventRef));
   if (!hits.length) return answered([`${yes ? (busy || any ? "No · " : "Yes · ") : ""}Nothing on Your Calendar ${label}`, ...tail], [...whole, ...(next ? [next] : [])].map(eventRef));
+  if (timeFor && !fit) { const room = gaps.filter((g) => g.to - g.from >= 45); return answered([room.length ? `Yes · ${label} · ${room.map(gapWords).join(", ")}` : `No · ${label} Has No Stretch of 45 Minutes`, ...hits.map((e) => `${e.data.title} · ${at(e)}`), ...tail], hits.map(eventRef)); }
   if (fit) { const n = Number(fit[1]) || (/^half/.test(fit[1]!) ? 0.5 : ({ a: 1, an: 1, one: 1, two: 2, three: 3 } as Record<string, number>)[fit[1]!] ?? 1), need = n * (/^h/.test(fit[2]!) ? 60 : 1), room = gaps.filter((g) => g.to - g.from >= need); if (room.length) return answered([`Yes · ${label} · ${room.map(gapWords).join(" · ")}`, ...hits.map((e) => `${e.data.title} · ${at(e)}`), ...tail], hits.map(eventRef)); }
   const head = !gaps.length ? `${yes ? (busy || any ? "Yes · " : "No · ") : ""}${label} Is Full` : `${yes ? (busy || any ? "Yes · " : "Partly · ") : ""}${label}`;
   return answered([head, ...hits.map((e) => `${e.data.title} · ${at(e)}`), gaps.length ? `Free ${gaps.map(gapWords).join(" · ")}` : null, ...tail], hits.map(eventRef));
@@ -177,6 +189,7 @@ function lastDay(e: EventItem, today: string): string | null {
   for (let i = 0; i < 60; i++) { const d = addDays(today, -i); if (occursOn(e.data, d)) return d; }
   return null;
 }
+const ENDS = /^(?:when|what time|is|are|will|does|do)\b.*\b(?:ends?|over|let(?:s)? out|get(?:s)? out|finish(?:es)?|done|wrap(?:s)? up)\b/;
 async function oneEvent(w: World, words: string[], s: AskSpan | null, past: boolean): Promise<Read | null> {
   const { q } = w.ask, { desk } = w, hits = await named(w, words, s, past);
   const e = hits[0], name = titleCase(words.join(" "));
@@ -188,6 +201,7 @@ async function oneEvent(w: World, words: string[], s: AskSpan | null, past: bool
   }
   const day = dayLabel(e.on, desk.today), ev = e.ev, more = hits.length - 1;
   if (LENGTH.test(q)) return answered([ev.data.end ? `${ev.data.title} · ${span(lengthOf(ev))}` : `${ev.data.title} Has No End Time · Starts ${clock(ev.data.start)}`, `${day} · ${at(ev)}`], [eventRef(ev)]);
+  if (ENDS.test(q) && !LENGTH.test(q)) return answered([ev.data.end ? `${ev.data.title} Ends at ${clock(ev.data.end)}` : `${ev.data.title} Has No End Time · Starts ${clock(ev.data.start)}`, `${day} · ${at(ev)}`], [eventRef(ev)]);
   if (WHERE.test(q)) return answered([ev.data.location ? `${ev.data.title} · ${ev.data.location}` : `${ev.data.title} Has No Place on It`, `${day} · ${at(ev)}`], [eventRef(ev)]);
   const far = past ? "" : farOff(e.on, ev.data.start, w), leave = e.on === desk.today || e.on === addDays(desk.today, 1) ? leaveByOf(ev.data) : null;
   const head = [`${YESNO.test(q) && !past ? "Yes · " : YESNO.test(q) ? "Yes · " : ""}${ev.data.title}`, `${day}, ${at(ev)}`, UNTIL.test(q) || (far && far !== day) ? far : ""].filter(Boolean).join(" · ");
@@ -225,7 +239,7 @@ async function howFar(w: World): Promise<Read | null> {
 
 // ---- GET ME READY ----
 
-const READY = /\b(?:get|help) me (?:get )?(?:ready|prepared|set|organized|prep(?:are)?)\b|\b(?:prep|prepare|brief|ready) me\b|\bprep (?:for|tomorrow|today)\b|\b(?:run|walk|talk|take) me through\b|\bgive me (?:the |a )?(?:run ?down|briefing|game ?plan|overview)\b|^(?:the |a |my )?(?:run ?down|game ?plan|briefing|morning brief)\b|\bwhat do i need (?:to (?:know|bring|have ready)|ready)\b|\bhow should i prepare\b|\bcatch me up\b/;
+const READY = /\b(?:get|help) me (?:get )?(?:ready|prepared|set|organized|prep(?:are)?)\b|\b(?:prep|prepare|brief|ready) me\b|\bprep (?:for|tomorrow|today)\b|\b(?:run|walk|talk|take) me through\b|\bgive me (?:the |a )?(?:run ?down|briefing|game ?plan|overview)\b|^(?:the |a |my )?(?:run ?down|game ?plan|briefing|morning brief)\b|\bwhat do i need (?:to (?:know|bring|have ready)|ready)\b|\bhow should i prepare\b|\bcatch me up\b|^(?:(?:can|could|will) you )?(?:please )?(?:help me )?(?:plan|map out|lay out|organize|structure) (?:out )?(?:my|the|our) (?:day|morning|afternoon|evening|night)\b|\bplan (?:my )?(?:today|tomorrow|tonight)\b|\b(?:morning|daily|evening|day) (?:briefing|brief|summary|update|report|rundown)\b/;
 /** What is still open with the people a day holds: a task about them, or something they owe him. */
 async function openWith(w: World, e: EventItem): Promise<{ id: string; kind: "task" | "waiting"; text: string }[]> {
   const people = await w.desk.people(), p = people.filter((x) => x.id === e.data.personId || peopleSaid(e.data.title.toLowerCase(), [x]).length > 0);
@@ -236,7 +250,7 @@ async function openWith(w: World, e: EventItem): Promise<{ id: string; kind: "ta
 }
 async function ready(w: World): Promise<Read | null> {
   const { q } = w.ask, { desk } = w, today = desk.today;
-  const s = readSpan(q, today), words = subjectOf(q, /\b(?:get|help|prep(?:are|ared)?|brief(?:ing)?|run ?down|run|walk|talk|take|through|catch|give|game ?plan|overview|ready|set|organized|bring|morning|schedule|day|meeting|call|session)\b/);
+  const s = readSpan(q, today), words = subjectOf(q, /\b(?:get|help|prep(?:are|ared)?|brief(?:ing)?|run ?down|run|walk|talk|take|through|catch|give|game ?plan|overview|ready|set|organized|bring|morning|schedule|day|meeting|call|session|plan|map|lay|organize|structure|summary|update|report|daily|evening|afternoon|night)\b/);
   const one = words.length || peopleSaid(q, await desk.people()).length ? (await named(w, words, s, false))[0] : undefined;
   if (one) {
     const e = one.ev, leave = leaveByOf(e.data), with_ = await openWith(w, e), rows = inOrder(await desk.eventsOn(one.on)).filter((x) => !isAllDay(x.data)), i = rows.findIndex((x) => x.id === e.id), prev = rows[i - 1], next = rows[i + 1];
@@ -271,6 +285,11 @@ async function ready(w: World): Promise<Read | null> {
   if (due.length) { lines.push(`Due · ${some(due)}`); refs.push(...due.map((t) => ({ kind: "task", id: t.id, label: t.data.text }))); }
   if (late.length) { lines.push(`Already Late · ${some(late)}`); refs.push(...late.map((t) => ({ kind: "task", id: t.id, label: t.data.text }))); }
   if (!due.length && !late.length && !rows.length) lines.push("Nothing Due and Nothing Late");
+  // Planning a day is where the open time goes: what is open, and what to put in it first.
+  const gaps = await openings(desk, w.kept, day, 45), first_ = rankOpen(tasks, day)[0];
+  if (gaps.length) lines.push(`Open · ${gaps.slice(0, 4).map(gapWords).join(", ")}`);
+  if (first_ && gaps.length && !due.includes(first_) && !late.includes(first_)) { lines.push(`Room for · ${first_.data.text}`); refs.push({ kind: "task", id: first_.id, label: first_.data.text }); }
+  else if (gaps.length && (late[0] ?? due[0])) lines.push(`Start With · ${(late[0] ?? due[0])!.data.text}`);
   lines.push(`As of ${clock(desk.now)}`);
   return answered(lines, refs);
 }
@@ -303,6 +322,8 @@ export async function aboutDays(w: World): Promise<Read | null> {
     return mine.kind === "answer" ? { ...mine, text: [`I Can’t See ${who.map((p) => `${p.data.name}’s`).join(" or ")} Calendar`, "Yours", mine.text].join("\n") } : mine;
   }
   const who_ = /^who (?:am|are|do|did) (?:i|we)\b/.test(q) && s && !who.length ? words.filter((x) => !/^(?:meeting|seeing|meet|see|with)$/.test(x)) : words;
+  // "Do I have time for a run tomorrow" is about the time, whatever it is for.
+  if (/^(?:do|will|would|did) (?:i|we) (?:still )?have (?:any |enough |some |the )?(?:time|room) (?:for|to)\b|^is there (?:any |enough |some )?(?:time|room) (?:for|to)\b/.test(q)) return free(w, s ?? today_, q);
   if ((FREE.test(q) || (s && OPEN.test(q))) && !/\b(?:is|are) (?:it|they|this|that|there) free\b(?!.*\bi\b)/.test(q) && subjectOf(q, new RegExp(`${FREE.source}|${OPEN.source}|${DROP.source}|\\b(?:me|lunch|quick|call|another|fit|in|hour|hours|\\d+)\\b`)).length === 0) return free(w, s ?? today_, q);
   if (!who_.length && !who.length) {
     if (NEXT.test(q) && !(s && s.from !== s.to)) return nextAnswer(w, today);

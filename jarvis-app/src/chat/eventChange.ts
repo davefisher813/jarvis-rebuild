@@ -6,6 +6,7 @@
 // Pure: his events are handed in. What it cannot find or cannot place is null, and the caller says so.
 import { normalizeSpoken } from "../paste/spoken";
 import { onlyWhen, readWhen } from "../paste/when";
+import { readPart } from "./askSpan";
 import { addDays, addMinutes, fmtTime, isAllDay, minutesBetween, nextOccurrence, occursOn, shiftFitsDay } from "../schedule/calendar";
 import type { EventData, EventItem } from "../schedule/types";
 
@@ -125,6 +126,38 @@ export function readCancelDay(raw: string, today: string): string | null {
   return w.day && !w.day.past && !w.time ? w.day.iso : null;
 }
 
+/** "Clear my afternoon tomorrow", "free up Friday morning": a part of one day. "which": he named no day at all ("clear my schedule"). */
+export function readCancelPart(raw: string, today: string): { day: string; from: string; to: string; label: string } | "which" | null {
+  const m = /^(?:please\s+|can you\s+|could you\s+)*(?:cancel|clear|call off|wipe|free up|open up)\s+(?:out\s+|up\s+)?(.+)$/i.exec(raw.trim().replace(/[.!?]+$/, ""));
+  if (!m) return null;
+  if (/^(?:my\s+)?(?:whole\s+|entire\s+)?(?:schedule|calendar)$/i.test(m[1]!)) return "which";
+  const said = normalizeSpoken(m[1]!).toLowerCase().replace(/^(?:everything|all(?:\s+of)?(?:\s+my)?(?:\s+(?:events|meetings|plans|appointments))?|the rest)\s+(?:of\s+|for\s+|on\s+|in\s+)?/, ""), part = readPart(said), freed = /\b(?:free|open)\s+up\b/i.test(raw);
+  if (!part && !freed) return null;
+  const left = said.replace(/\b(?:my|the|this|that|all|of|on|in|for|whole|entire|rest)\b/g, " ").replace(/\b(?:morning|afternoon|evening|night|tonight)\b/g, " ").replace(/\s+/g, " ").trim();
+  const w = readWhen(left, today), day = left ? (onlyWhen(left, today) && w.day && !w.day.past && !w.time ? w.day.iso : null) : part ? today : null;
+  return day ? { day, from: part?.from ?? "00:00", to: part?.to ?? "24:00", label: part?.label ?? "Day" } : null;
+}
+
+export interface MoveDay { day: string; /** "60 minutes later", as landing() reads it. */ by?: string; to?: string; part?: string; from?: string; till?: string }
+/** "Push everything tomorrow back an hour", "move all of Friday to Monday": a day's worth, moved together. */
+export function readMoveDay(raw: string, today: string): MoveDay | null {
+  const t = raw.trim().replace(/[.!?]+$/, "").replace(/^(?:please\s+|can you\s+|could you\s+)+/i, "");
+  const m = /^(?:push|move|shift|bump|slide|delay|reschedule)\s+(?:back\s+)?(everything|all(?:\s+of)?|my\s+(?:whole|entire)\s+(?:day|schedule|calendar)|my\s+(?:day|schedule|calendar)|the\s+(?:whole|entire)\s+day)\s*(?:my\s+)?(?:(?:events|meetings|appointments|plans|stuff)\s*)?(?:on\s+|for\s+|from\s+|i have\s+)?(.*)$/i.exec(t);
+  if (!m) return null;
+  const rest = normalizeSpoken(m[2]!).toLowerCase().trim(), part = readPart(rest);
+  const by = new RegExp(`\\s*\\b(?:(back|out|down|later|up|forward|ahead|earlier)\\s+)?(?:by\\s+)?(${LENGTH})(?:\\s+(later|earlier|back|forward|up|ahead))?$`, "i").exec(rest);
+  if (by && (by[1] || by[3] || /\bby\b/.test(by[0]))) {
+    const word = (by[3] ?? by[1] ?? "later").toLowerCase(), way = /^(?:earlier|up|forward|ahead)$/.test(word) ? "earlier" : "later", said = rest.slice(0, by.index).replace(/\b(?:morning|afternoon|evening|night)\b/g, " ").trim(), w = readWhen(said, today);
+    if (said && !onlyWhen(said, today)) return null;
+    const day = said ? (w.day && !w.day.past ? w.day.iso : null) : today;
+    return day ? { day, by: shift(by[2]!, way), ...(part ? { part: part.label, from: part.from, till: part.to } : {}) } : null;
+  }
+  const to = /^(.*?)\s*\bto\s+(.+)$/.exec(rest);
+  if (!to || (to[1] && !onlyWhen(to[1], today)) || !onlyWhen(to[2]!, today)) return null;
+  const from = to[1] ? readWhen(to[1], today).day : { iso: today, past: false }, there = readWhen(to[2]!, today);
+  return from && !from.past && there.day && !there.day.past && !there.time && there.day.iso !== from.iso ? { day: from.iso, to: there.day.iso } : null;
+}
+
 /** One of his events, on the day his words mean. `named`: he said that day, so which one of a repeat is known. */
 export interface NamedEvent { ev: EventItem; on: string; named: boolean }
 const FILLER = new Set(["my", "the", "that", "this", "our", "a", "an", "thing", "event", "appointment", "appt", "one", "with", "w", "for", "at", "on", "of", "from", "about", "to", "in", "and", "next", "time", "clock", "o'clock", "up", "his", "her", "their"]);
@@ -166,7 +199,7 @@ export function landing(e: Pick<EventData, "date" | "start" | "end">, when: stri
     return isAllDay(e) || !shiftFitsDay(e.start, e.end, n) ? null : { date: e.date, start: addMinutes(e.start, n), ...(e.end ? { end: addMinutes(e.end, n) } : {}) };
   }
   if (/^(?:the )?(?:next|following) week(?: same time)?$/.test(lower)) return { date: addDays(e.date, 7), start: e.start, ...(e.end ? { end: e.end } : {}) };
-  const w = readWhen(/^\d{1,2}(?::\d{2})?(?!\d|\/|(?:st|nd|rd|th)\b)/.test(lower) ? "at " + lower : lower, today);
+  const w = readWhen(/^(?:from\s+)?\d{1,2}(?::\d{2})?\s*(?:am|pm)?\s*(?:-|to|until|till)\s*(?:\d|noon|midnight)/.test(lower) ? "meeting from " + lower.replace(/^from\s+/, "") : /^\d{1,2}(?::\d{2})?(?!\d|\/|(?:st|nd|rd|th)\b)/.test(lower) ? "at " + lower : lower, today);
   const day = w.day && !w.day.past ? w.day.iso : null;
   if (!day && !w.time) return null;
   const from = Number(e.start.slice(0, 2)) * 60 + Number(e.start.slice(3)), mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));

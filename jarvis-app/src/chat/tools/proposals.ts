@@ -57,7 +57,7 @@ export type ProposalContent =
       rollsTo?: string;
     }
   /** `from`: the line of his it was said in. */
-  | { kind: "capture_decision"; decision: string; why?: string; ruledOut?: string; id?: string; from?: string }
+  | { kind: "capture_decision"; decision: string; why?: string; ruledOut?: string; id?: string; from?: string; /** The decision about the same thing that this one takes the place of. */ replaces?: { id: string; text: string } }
   | AppChange;
 
 /** Who asked for the card: one of the model's tools, or the app itself, reading his own words ("own"), which the chat tools' switches do not govern. */
@@ -291,7 +291,7 @@ export function cardFace(c: ProposalContent, now: Date = new Date()): { title: s
       return { title: "Change this task?", rows };
     }
     case "capture_decision":
-      return { title: "Save this decision?", rows: [only(c.decision), ...(c.why ? [only(`Why: ${c.why}`)] : []), ...(c.ruledOut ? [only(`Instead of: ${c.ruledOut}`)] : [])] };
+      return { title: "Save this decision?", rows: [only(c.decision), ...(c.why ? [only(`Why: ${c.why}`)] : []), ...(c.ruledOut ? [only(`Instead of: ${c.ruledOut}`)] : []), ...(c.replaces ? [only(`Takes the Place of: ${c.replaces.text}`)] : [])] };
     default: {
       const f = faceOf(c);
       return { title: f.title, rows: f.rows, ...(f.danger ? { danger: true as const } : {}) };

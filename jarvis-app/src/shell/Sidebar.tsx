@@ -85,7 +85,7 @@ const setting = (route: MoreRoute): CoreMark => ({ hue: "fam-shared", glyph: fil
 
 // SETTINGS IS A CLOSED LIST OF FIVE (Dave's W18 ruling, adopted 26 December 2026; more/SettingsPage.tsx): the first five here, by their new names.
 // Every page that left Settings (settings/homes.ts) is still found here by its name, and `also` holds the words he may reach for instead.
-const SETTINGS: { label: string; route: MoreRoute; mark?: CoreMark; also?: string }[] = [
+export const SETTINGS: { label: string; route: MoreRoute; mark?: CoreMark; also?: string }[] = [
   { label: "You", route: "account", also: "account name password sign out" }, { label: "Your Subscription", route: "subscription", mark: lineMark("receipt"), also: "plan billing price allowance spending limit" },
   { label: "Where Your Information Comes From", route: "connections", also: "connections google gmail accounts" }, { label: "Your Data", route: "yourdata", mark: lineMark("database"), also: "take export download delete account" },
   { label: "Voice and Speaking", route: "voice", mark: lineMark("mic"), also: "mic microphone speech dictation read aloud" },

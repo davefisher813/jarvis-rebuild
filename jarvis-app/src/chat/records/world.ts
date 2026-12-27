@@ -11,6 +11,7 @@ import type { Everything } from "../../search/everything";
 import type { WorkItem } from "../../hub/hubClient";
 import type { Account } from "../../money/types";
 import type { LearnedRule } from "../../rules/LearnedRulesService";
+import type { WeatherSnapshot } from "../../weather/weather";
 import type { Question } from "./question";
 import type { Refs } from "../oneThing";
 
@@ -40,6 +41,8 @@ export interface Elsewhere {
   workouts?: () => Promise<readonly { date: string; title: string }[] | null>;
   /** What the paycheck leaves: the same sum the Finances page shows. */
   left?: () => Promise<{ amount: number; short: boolean; payday: string } | null>;
+  /** Today's and tomorrow's forecast for the place he gave. "no place": he has not given one. Null: it could not be read. */
+  weather?: () => Promise<WeatherSnapshot | "no place" | null>;
   /** The stretches of a day he keeps for himself (work, dinner with his kids). */
   kept?: (day: string) => Promise<readonly { label: string; start: string; end: string }[]>;
   /** Tasks ticked off, by when. */

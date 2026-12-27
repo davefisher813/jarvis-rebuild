@@ -17,6 +17,7 @@ import { healthIsPrivate } from "../categories/privateAreas";
 import { minToHHMM, todayISO } from "../schedule/calendar";
 import { readSamples } from "../shared/timeSense";
 import type { AIService } from "../ai/AIService";
+import { getWeather, readCoords, readSnapshot } from "../weather/weather";
 import { searchMail } from "./searchMail";
 import type { Elsewhere } from "./records/world";
 
@@ -50,6 +51,7 @@ export function useElsewhere(client: RpcClient | null, ai: Pick<AIService, "avai
         const m = r.value;
         return { from: m.from_name || m.from_address, subject: m.subject, text: cleanBody(m.text ?? "") || m.snippet, at: m.internal_date };
       },
+      weather: once(async () => (readCoords() ? getWeather().catch(() => null) : readSnapshot() ?? "no place")),
       jobs: async () => { if (!client) return []; const r = await continuityOverview(client).catch(() => null); return r?.ok ? r.value.items : null; },
       ...(money ? { accounts: () => money.list().catch(() => null) } : {}),
       ...(metrics ? { sleep: async () => {

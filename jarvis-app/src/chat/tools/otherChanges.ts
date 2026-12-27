@@ -14,7 +14,8 @@ import { plain } from "./plain";
 export type MadeOf = "project" | "goal" | "area";
 export type Every = "Weekly" | "Monthly" | "Yearly";
 export type OtherChange =
-  | { kind: "create_record"; of: MadeOf; id?: string; title: string; /** The area it belongs to. */ area?: string; areaName?: string; due?: string; /** A goal in dollars. */ target?: number }
+  | { kind: "create_record"; of: MadeOf; id?: string; title: string; /** The area it belongs to. */ area?: string; areaName?: string; due?: string; /** A goal in dollars. */ target?: number;
+      /** The thing that goes in the area being made: "move buy milk to the Home area", when he has no Home yet. */ file?: { of: "task" | "note" | "event" | "project" | "goal"; id: string; title: string } }
   /** He says he paid it. `txId`: the payment this puts in his tracker, dated the day he paid. */
   | { kind: "pay_bill"; id: string; vendor: string; amountCents: number; on: string; txId?: string }
   /** One category's limit for one month. Null takes the limit off. */
@@ -40,12 +41,12 @@ export function daysWords(days: readonly number[]): string {
 }
 export const hoursWords = (c: { startMin: number; endMin: number }) => `${at(c.startMin)} to ${at(c.endMin)}`;
 const monthWords = (month: string) => new Date(month + "-01T12:00:00").toLocaleDateString("en-US", { month: "long" });
-export const metricWords = (c: Extract<OtherChange, { kind: "log_metric" }>) => `${c.name} · ${c.value.toLocaleString("en-US")} ${c.unit}`.trim();
-const PER: Record<Every, string> = { Weekly: "a Week", Monthly: "a Month", Yearly: "a Year" };
+export const metricWords = (c: Extract<OtherChange, { kind: "log_metric" }>) => lineCase(`${c.name} · ${c.value.toLocaleString("en-US")} ${c.unit}`.trim());
+const PER: Record<Every, string> = { Weekly: "Every Week", Monthly: "Every Month", Yearly: "Every Year" };
 
 export function otherFace(c: OtherChange): { title: string; rows: CardRow[]; yes: string } {
   switch (c.kind) {
-    case "create_record": return { title: lineCase(`Start a New ${MADE_WORD[c.of]}?`), rows: [only(plain(c.title)), ...(c.areaName ? [only(c.areaName)] : []), ...(c.due ? [[{ text: "Due" }, { text: weekdayShortDate(c.due), edit: { key: "due", kind: "day" as const, value: c.due, label: "Change the Day" } }]] : []), ...(c.target ? [only(money(c.target * 100))] : [])], yes: `Add ${MADE_WORD[c.of]}` };
+    case "create_record": return { title: lineCase(`Start a New ${MADE_WORD[c.of]}?`), rows: [only(plain(c.title)), ...(c.areaName ? [only(c.areaName)] : []), ...(c.file ? [only(`${c.file.title} Goes in It`)] : []), ...(c.due ? [[{ text: "Due" }, { text: weekdayShortDate(c.due), edit: { key: "due", kind: "day" as const, value: c.due, label: "Change the Day" } }]] : []), ...(c.target ? [only(money(c.target * 100))] : [])], yes: `Add ${MADE_WORD[c.of]}` };
     case "pay_bill": return { title: lineCase(`Mark ${c.vendor} Paid?`), rows: [only(money(c.amountCents)), [{ text: "Paid" }, { text: weekdayShortDate(c.on) }]], yes: "Mark Paid" };
     case "set_budget": return { title: lineCase(`Set the ${c.name} Budget?`), rows: [only(c.cents === null ? "No Limit" : money(c.cents)), only(monthWords(c.month))], yes: "Set It" };
     case "set_balance": return { title: lineCase(c.where === "new" ? "Add This Account?" : `Update ${c.name}?`), rows: [...(c.where === "new" ? [only(c.name)] : []), only(money(c.cents))], yes: c.where === "new" ? "Add Account" : "Update" };
@@ -71,7 +72,7 @@ export function otherSlot(c: OtherChange): string {
 /** The receipt's words, the toast, and what the line says once it is undone. */
 export function otherSays(c: OtherChange): { receipt: string; toast: string; back: string } {
   switch (c.kind) {
-    case "create_record": return { receipt: [`New ${MADE_WORD[c.of]}: ${plain(c.title)}`, [c.areaName, c.due ? `Due ${weekdayShortDate(c.due)}` : "", c.target ? money(c.target * 100) : ""].filter(Boolean).join(" · ")].filter(Boolean).join("\n"), toast: `${MADE_WORD[c.of]} Added`, back: "Undone · Nothing Is Saved" };
+    case "create_record": return { receipt: [`New ${MADE_WORD[c.of]}: ${plain(c.title)}`, c.file ? `${c.file.title} Is in It` : "", [c.areaName, c.due ? `Due ${weekdayShortDate(c.due)}` : "", c.target ? money(c.target * 100) : ""].filter(Boolean).join(" · ")].filter(Boolean).join("\n"), toast: `${MADE_WORD[c.of]} Added`, back: "Undone · Nothing Is Saved" };
     case "pay_bill": return { receipt: `Paid: ${c.vendor}\n${[c.amountCents > 0 ? money(c.amountCents) : "", weekdayShortDate(c.on)].filter(Boolean).join(" · ")}`, toast: "Marked Paid", back: `Undone · ${c.vendor} Is Not Paid` };
     case "set_budget": return { receipt: c.cents === null ? `${c.name} Has No Limit · ${monthWords(c.month)}` : `${c.name} Budget · ${money(c.cents)}\n${monthWords(c.month)}`, toast: "Budget Set", back: `Undone · ${c.name} Budget Is as It Was` };
     case "set_balance": return { receipt: `${c.name} · ${money(c.cents)}\nThe Balance You Gave · As of ${weekdayShortDate(c.on)}`, toast: "Balance Updated", back: c.where === "new" ? "Undone · Nothing Is Saved" : `Undone · ${c.name} Is as It Was` };

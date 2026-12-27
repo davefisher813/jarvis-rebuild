@@ -277,6 +277,13 @@ async function other(c: OtherChange, own: OwnWrites): Promise<Executed> {
   const r = await own.other(c);
   if ("no" in r) return failed(r.no || OFFLINE);
   const says = otherSays(c), name = otherSubject(c), kind = c.kind === "create_record" ? (c.of === "area" ? "category" : c.of) : c.kind === "pay_bill" ? "bill" : c.kind === "set_balance" && c.where !== "tracker" ? "account" : null;
+  // Filed in the area it was made for. When that did not go through the area stands, and the line says which half is missing.
+  if (c.kind === "create_record" && c.file) {
+    const put = await edit({ kind: "edit", of: c.file.of, items: [{ id: c.file.id, title: c.file.title }], set: { act: "area", area: r.id, name: c.title } }, own);
+    if (put.ok && put.kept?.kind === "steps") return done(own, { ...says, refs: [ref("category", r.id, name), ref(c.file.of, c.file.id, c.file.title)], steps: [...put.kept.steps, { act: "drop", of: c.of, id: r.id, name, ...(await v(own, c.of, r.id)) }] });
+    const { file, ...bare } = c;
+    return done(own, { ...otherSays(bare), receipt: `${otherSays(bare).receipt}\n${file.title} Is Where It Was`, refs: [ref("category", r.id, name)], steps: [{ act: "drop", of: c.of, id: r.id, name, ...(await v(own, c.of, r.id)) }] });
+  }
   const step: UndoStep = c.kind === "create_record" ? { act: "drop", of: c.of, id: r.id, name, ...(await v(own, c.of, r.id)) } : { act: "other", change: c, id: r.id, name, was: r.was ?? null };
   return done(own, { ...says, refs: kind ? [ref(kind, r.id, name)] : [], steps: [step] });
 }

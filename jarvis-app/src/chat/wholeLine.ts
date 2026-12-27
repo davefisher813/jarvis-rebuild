@@ -24,7 +24,8 @@ import type { ProposalContent } from "./tools/proposals";
 import { eventsNamed, landing, slotWords } from "./eventChange";
 import { BY_PHONE, blind, oneThing, type LineContext, type Read, type Refs } from "./oneThing";
 import { pointed } from "./pointing";
-import { came } from "./alsoDoes";
+import { wholly } from "./alsoDoes";
+import { finalMeaning } from "./finalMeaning";
 import { readPlan, scoped, tellWords, type PlanStep } from "./plan";
 
 /** One thing the line holds, in his own words, and what it came to. */
@@ -115,12 +116,14 @@ export function remindBefore(text: string, of: { title: string; date: string; st
 const LEANS = /^(?:(?:and|then|also|please)\s+)*[a-z]+(?:\s+[a-z]+)?\s+(?:it|them|that one|this one|those|these)\b/i;
 
 /** What he said, each thing by itself, in the order he said it. */
-export async function wholeLine(text: string, desk: Desk, c: LineContext, asked: string = text): Promise<Part[]> {
-  const today = desk.today, steps = readPlan(text, today);
+export async function wholeLine(said_: string, desk: Desk, c: LineContext, asked_: string = said_): Promise<Part[]> {
+  // What he means by the end of it. The words in the conversation are his, as he said them.
+  const today = desk.today, names = (await desk.people()).map((p) => p.data.name), text = finalMeaning(said_, today, names), asked = asked_ === said_ ? text : finalMeaning(asked_, today, names);
+  const steps = readPlan(text, today);
   if (steps && steps.length > 1) { const chain = await chained(text, steps, desk, c); if (chain) return chain; }
-  // "Kim sent the contract, take it off my waiting list": one thing, said twice.
-  const off = /\bwaiting\b/i.test(text) ? await came(asked, desk, c) : null;
-  if (off) return [{ text, read: off }];
+  // "Kim sent the contract, take it off my waiting list" is one thing said twice, and a list with its lines is one list.
+  const whole = await wholly(text, asked, desk, c);
+  if (whole) return [{ text, read: whole }];
   // One call, and what the call is for.
   if (BY_PHONE.test(text.trim())) return [{ text, read: await oneThing(text, desk, c, asked) }];
   const said = splitParts(text, today), read = said && readParts(text, today, c.ctx, classifyLine);
