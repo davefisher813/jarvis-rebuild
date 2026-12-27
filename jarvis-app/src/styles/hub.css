@@ -39,6 +39,9 @@
 .hub .row-act.hub-quiet, [data-theme="light"] .hub .row-act.hub-quiet {
   background-color: var(--surface-2); border: 1px solid var(--surface-2); color: var(--tx-1);
 }
+/* A capsule that stands by itself (Try Again under a read that failed) is the page's one action and takes the full tap (27 December
+   2026, the standard audit sweep: it measured 40). */
+.hub .notice-clear-row > .row-act { min-height: var(--tap-min); }
 .hub .row-act.hub-danger, [data-theme="light"] .hub .row-act.hub-danger {
   background-color: var(--hub-error-tint); border: 1px solid var(--hub-error-tint); color: var(--hub-error);
 }
@@ -139,6 +142,9 @@ html[data-theme] .form-sheet .conn-name.hub-key { white-space: normal; overflow:
 .hub-room-msg.mine { align-self: flex-end; align-items: flex-end; }
 .hub-room-msg.theirs { align-self: flex-start; align-items: flex-start; }
 .hub-room-msg > .chat-bubble { max-width: none; align-self: auto; }
+/* A Room message's menu is behind a hold on it. Its button is there for a keyboard and VoiceOver and draws itself when it is focused. */
+.hub-room-msg { position: relative; }
+.hub-room-msg > .hub-room-menu:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .hub-room-bar { position: sticky; bottom: 0; z-index: 3; flex-direction: column; align-items: stretch; background: var(--bg); border-top: 0.5px solid var(--divider); }
 .hub-room-line { display: flex; gap: var(--s-2); align-items: center; }
 .hub-room-line .input { flex: 1; min-width: 0; }

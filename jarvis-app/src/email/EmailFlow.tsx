@@ -593,7 +593,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
         const address = pending[i]!;
         if (!r.ok) { issues[address] = lineFor(r); return; }
         cleared.push(address);
-        if (r.value.coverage_complete !== false) return;
+        if (r.value.coverage_complete !== false || r.value.rest) return;
         idle[address] = r.value.synced + r.value.removed > 0 ? 0 : (idle[address] ?? 0) + 1;
         if (idle[address]! < CRAWL_MAX_IDLE) still.push(address);
       });
@@ -629,6 +629,9 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
     if (!acc.ok) { setError(acc); setPending(false); setRefreshing(false); return; }
     let accountsNow = acc.value;
     setAccounts(accountsNow);
+    // WHAT THE SERVER ALREADY HOLDS COMES FIRST (26 December 2026). Mail comes in while HAiGEN is closed, but an open showed this device's own copy
+    // until every mailbox had been asked again: ten seconds and more of whatever day he last looked. A miss here is nothing; the read below follows.
+    await showFirstPage(accountsNow, mode === "refresh");
     const crawling: string[] = [];
     if (token) {
       const live = accountsNow.filter((a) => a.state !== "disconnected");
@@ -640,7 +643,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
         if (!r.ok) issues[a.address] = lineFor(r);
         else {
           next[a.address] = r.value.next_page;
-          if (r.value.coverage_complete === false) crawling.push(a.address);
+          if (r.value.coverage_complete === false && !r.value.rest) crawling.push(a.address);
         }
       });
       setSyncIssues(issues);

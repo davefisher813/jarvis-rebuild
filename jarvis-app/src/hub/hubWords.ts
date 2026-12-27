@@ -168,6 +168,11 @@ export const DAY_GRANT_WORDS = {
   checksHead: "What It Checks for You",
   checksFoot: (name: string) => `${name} Wrote These · It Looks at Them Every Time It Checks In`,
 } as const;
+/** Starting a build (0102). Its own switch, beside the tiers: every assistant starts at Ask Me, and only he moves it. Ask Me: a build it
+ *  opens wears its tracker at once and waits on his Approve. You're Free: its own first step is taken as approved, and the record says so. */
+export const BUILD_GRANT_WORDS = {
+  action: "Start a Build",
+} as const;
 export const TIERS_HEAD = "What It May Do";
 export const TIERS_FOOT = "Ask Me Puts Its Ask on Your Card First · Never Turns It Away";
 export const WAITING_WORDS = {

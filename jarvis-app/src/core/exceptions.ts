@@ -129,7 +129,7 @@ export const NOT_A_THING: Record<string, Partial<Record<keyof typeof NOT_A_THING
   "people/PeopleFlow.tsx": { action: ["{h || \"Column \" + (i + 1)}"] },
   "people/screens/PersonDetail.tsx": { fact: ["{label}","Last Talked"], action: ["","Call","Call","Text","Text","Email","{m.label ? \"Call \" + m.label : \"Call\"}","{m.label ? \"Email \" + m.label : \"Email\"}"] },
   "picks/DesignPicksPage.tsx": { fact: ["<div className=\"row-grow pk-words\">{words}</div>","<div className=\"row-grow pk-words\">{old.words}</div>"] },
-  "projects/ProjectDetailPage.tsx": { fact: ["Status","<div className=\"row-grow\"><div className=\"facts\"><span className=\"fact"], action: ["Set Area to {catName(guessedArea)}"] },
+  "projects/ProjectDetailPage.tsx": { fact: ["<div className=\"row-grow\"><div className=\"facts\"><span className=\"fact"], action: ["Set Area to {catName(guessedArea)}"] },
   "review/InsightsFlow.tsx": { message: ["No Month Sealed Yet"] },
   "schedule/screens/EventSheet.tsx": { action: ["Delete Event"] },
   "schedule/screens/PlanDaySheet.tsx": { message: ["{clock.title}","{dropLine(overflow.length)}"], action: ["Edit Routine"] },

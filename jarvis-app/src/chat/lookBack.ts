@@ -42,6 +42,8 @@ export interface LookBack {
   last?: true;
   /** "It's not there" is said of other things too: with nothing asked for before it, it is left to the other readers. */
   soft?: true;
+  /** Said to one message (quoted.ts): the line of his it belongs to, however long ago that was, and no other. */
+  only?: string;
 }
 
 // ---- WHEN ----
@@ -168,7 +170,7 @@ export function backOver(all: readonly ChatMessage[], l: LookBack, now: string, 
   const b: Back = { made: [], waiting: [], no: [], failed: [], owed: [] };
   const chats = new Map<string, ChatMessage[]>();
   for (const m of all) { const k = m.data.chat ?? ""; chats.set(k, [...(chats.get(k) ?? []), m]); }
-  const inside = (t: Turn) => t.his.id !== now && (!l.since || Date.parse(t.his.data.ts) >= l.since) && (!l.from || dayOf(t.his) >= l.from) && (!l.to || dayOf(t.his) <= l.to);
+  const inside = (t: Turn) => t.his.id !== now && (l.only ? t.his.id === l.only : (!l.since || Date.parse(t.his.data.ts) >= l.since) && (!l.from || dayOf(t.his) >= l.from) && (!l.to || dayOf(t.his) <= l.to));
   let turns = [...chats.values()].flatMap((c) => turnsOf(c)).filter(inside).sort((x, y) => x.his.data.ts.localeCompare(y.his.data.ts))
     // Telling it to look back is not one of the things he asked for.
     .filter((t) => !readLookBack(t.his.data.text, today, at));

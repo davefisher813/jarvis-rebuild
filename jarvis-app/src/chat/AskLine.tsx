@@ -90,7 +90,7 @@ export default function AskLine({ m, a, open, now, on, line }: {
   const c = actOf(a.act);
   if (a.state === "running" || (a.state === "open" && open && !isStale(a, now))) {
     const face = c ? cardFace(c, new Date(now)) : null, few = a.options && a.options.length <= 2 && !a.options.some((o) => o.sub) ? a.options : null;
-    const words = { name: askName(a), lines: [a.title, ...(a.lines ?? [])], ...(face ? { rows: face.rows } : {}), ...(a.clash ? { clash: a.clash } : {}), ...(a.why ? { why: a.why } : {}), danger: !!a.danger, working: a.state === "running", onNo: () => on.no(m, a) };
+    const words = { name: askName(a), mid: m.id, lines: [a.title, ...(a.lines ?? [])], ...(face ? { rows: face.rows } : {}), ...(a.clash ? { clash: a.clash } : {}), ...(a.why ? { why: a.why } : {}), danger: !!a.danger, working: a.state === "running", onNo: () => on.no(m, a) };
     if (a.kind === "choice" || (a.kind === "question" && a.options?.length)) {
       return <AskCard {...words} no="Not Now"
         {...(few?.[0] ? { yes: few[0].label, onYes: () => on.pick(m, a, few[0]!.key) } : {})}
@@ -161,7 +161,7 @@ export function PlanLine({ m, plan, jobs, openId, now, on, line, find }: {
       const a = j.ask, whole = <AskLine key={j.id} m={x} a={a} open={openId === j.id} now={now} on={on} line={line} />;
       if (a.state !== "done" || a.rest) return whole;
       const [first, ...rest] = x.data.text.split("\n").filter(Boolean);
-      return <div key={j.id} className="ask-job">
+      return <div key={j.id} className="ask-job" {...(shown === j.id ? {} : { "data-mid": j.id })}>
         <button type="button" className="hg-line ask-row" aria-expanded={shown === j.id} onClick={() => setShown(shown === j.id ? null : j.id)}>
           {isDraft(a) ? <KindGlyph kind="mail" /> : <Check className="ic ask-job-done" />}<span className="hg-line-words"><span>{first}</span>{rest.length > 0 && <span className="facts">{rest.map((t, i) => <span className="fact" key={i}>{t}</span>)}</span>}</span>
         </button>

@@ -120,7 +120,7 @@ export default function BackupPage({ onBack, embedded }: { onBack: () => void; e
       {pending && (
         <div className="set-gap"><Card>
           <Row icon="file" label={pending.label} meta="Identical Items Skipped" />
-          <Row icon="download" label={busy ? "Importing..." : "Import"} onClick={() => void runImport(pending.bundle)} disabled={busy} className="set-act" />
+          <Row icon="download" label={busy ? "Importing…" : "Import"} onClick={() => void runImport(pending.bundle)} disabled={busy} className="set-act" />
           <Row icon="cancel" label="Cancel" onClick={() => setPending(null)} disabled={busy} className="set-quiet" />
         </Card></div>
       )}
@@ -158,7 +158,7 @@ export default function BackupPage({ onBack, embedded }: { onBack: () => void; e
             can do nothing is a promise the screen cannot keep. */}
         {sync && sync.queued > 0 && (
           <Row icon="sync"
-            label={retrying ? "Sending..." : "Retry Now"}
+            label={retrying ? "Sending…" : "Retry Now"}
             disabled={retrying}
             className="set-act"
             onClick={() => void onRetry()}

@@ -725,13 +725,18 @@ describe("a new thing that opens with an edit verb reaches understanding", () =>
 // HIS OWN TASKS SAVE AT ONCE (Dave, 26 December 2026: "It was asking me to sign off and approve on adding tasks but I was still
 // speaking"). These asked with a card, and a card he turned down was kept out of handled work. There is no card to turn down now.
 describe("HAiGEN inbox and receipt loop", () => {
-  it.each([true, false])("commits once, reads the actual receipt and reports the reversal without a model (the AI available: %s)", async (on) => {
+  // HIS OWN TASKS SAVE AT ONCE (Dave, 26 December 2026: "No approval card, ever"): one task, its actual receipt and its reversal, with no model, and no card for
+  // even a moment (27 December 2026: this once passed by catching the card in the instant before the save landed).
+  it.each([true, false])("saves his own inbox task once with no card, reads the actual receipt and reports the reversal without a model (the AI available: %s)", async (on) => {
     ai.available = on;
     renderChat(`core-inbox-${on}`);
+    let carded = false;
+    const watch = new MutationObserver(() => { if (screen.queryByRole("button", { name: "Add Task" }) || screen.queryByRole("button", { name: "Not Now" })) carded = true; });
+    watch.observe(document.body, { childList: true, subtree: true });
     await ask("Jarvis, add a task to my inbox to call Henry");
     expect(await screen.findByText("Added: Call Henry")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add Task" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Not Now" })).toBeNull();
+    watch.disconnect();
+    expect(carded, "a card was drawn for his own words, if only for a moment").toBe(false);
     const tasks = await tasksRef!.listTasks();
     expect(tasks.map((t) => t.data.text)).toEqual(["Call Henry"]);
     await ask("What did you handle today?");

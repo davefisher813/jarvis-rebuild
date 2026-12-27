@@ -61,3 +61,39 @@ describe("Full Day opens one section at a time", () => {
     expect(users).toEqual([]);
   });
 });
+
+describe("his three findings on his phone, 26 December 2026", () => {
+  const kit = readFileSync(resolve(__dirname, "../styles/haigen-kit.css"), "utf8");
+  const page = readFileSync(resolve(__dirname, "../today/briefing/StuckOrMoving.tsx"), "utf8");
+
+  it("the last line of a section on Needs You draws no line under it: the next head's line is the divider", () => {
+    // "That little divider line, the thin one, that's right next to the main one, we don't need that."
+    const rule = kit.slice(kit.indexOf("/* 20. ONE LINE BETWEEN TWO SECTIONS"));
+    expect(rule).toContain(".quietHome .sect > .hg-line:not(:has(~ .hg-line, ~ .hg-group))");
+    expect(rule).toContain(".quietHome .sect > .hg-group:not(:has(~ .hg-group, ~ .hg-line)) > .hg-line:not(:has(~ .hg-line))");
+    expect(rule).toMatch(/border-bottom-color:\s*transparent/);
+    // Every other list already ends without one.
+    expect(readFileSync(resolve(__dirname, "../styles/corePage.css"), "utf8")).toContain(".core-line:last-child { border-bottom: 0; }");
+  });
+
+  it("how far along is a short meter under its count, never a bar the width of a row", () => {
+    // "on the progress bars, those actually look like divider lines. They don't look like progress bars."
+    expect(kit).not.toContain(".hg-bar");
+    expect(kit).not.toContain(".hg-line-barred");
+    expect(page).not.toContain("hg-bar");
+    const meter = kit.match(/^\.hg-meter \{([^}]*)\}/m)![1]!;
+    expect(meter).toMatch(/width:\s*64px/);
+    expect(meter).toContain("border-radius: var(--r-pill)");
+    expect(meter).not.toMatch(/position:\s*absolute|left:\s*0|right:\s*0/);
+    expect(kit.match(/^\.hg-meter > i \{([^}]*)\}/m)![1]).toContain("var(--good-fill)");
+    // It sits in the count's own column.
+    expect(page).toMatch(/className="hg-line-right">[\s\S]*className="hg-meter"/);
+  });
+
+  it("Holding Steady never runs its names together: past two it is one line that opens", () => {
+    // "That's a huge eyesore. We can't render something like that on a page."
+    expect(page).toContain("steady.length <= 2");
+    expect(page).toContain("steady.length > 2");
+    expect(page).toMatch(/\{shown && steady\.map/);
+  });
+});

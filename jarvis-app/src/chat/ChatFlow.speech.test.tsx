@@ -94,7 +94,8 @@ describe("speaking into the chat box", () => {
   });
 });
 
-// VOICE EQUALS TYPING (Dave, 26 December 2026): his own words save a task at once, spoken or typed. This held that it waited on Add Task.
+// VOICE EQUALS TYPING, AND HIS OWN WORDS SAVE AT ONCE (Dave, 26 December 2026: "No approval card, ever"), spoken or typed. This held that it waited on Add
+// Task, a card that was only on the screen for the instant before the save landed; it is not drawn at all now.
 it("moves a spoken inbox draft through Send to a task receipt, with no card", async () => {
   tools.enabled = true;
   const text = "Add a task to my inbox to call Henry";

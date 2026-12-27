@@ -39,7 +39,7 @@ import type { ReceiptData } from "../money/ledger/types";
 import type { Workout } from "../gym/types";
 import type { MetricDef, MetricLog } from "../gym/metrics";
 import { ENTITY_MONEY_BILL, type Bill } from "../money/ledger/types";
-import { imminentClash } from "./imminent";
+import { clashWords, imminentClash } from "./imminent";
 import { Needs, Group, Away, timing } from "./Remodel";
 import { fileEmailBill, type FiledBill } from "../money/ledger/emailBill";
 import NoticeCard from "./NoticeCard";
@@ -4476,7 +4476,9 @@ export default function TodayFlow({
       />
   );
 
-  if (loading) return <SkeletonScreen />;
+  // Behind the conversation this flow only runs the day's jobs and draws no page, so it draws no waiting page either (27 December 2026): a
+  // slow first read put the bars of a page above his thread.
+  if (loading) return jobsOnly ? null : <SkeletonScreen />;
 
   if (remHome) {
     return (
@@ -4565,9 +4567,13 @@ export default function TodayFlow({
   const pushed = readPush({ tasks: taskItems, projects: projList, goals: goalList, samples, today, now: Date.now(), seen: healthData.seen });
   // On the opening screen the day's own jobs run (the sweep, autopay, the draft) and nothing is drawn: the chat is the front door.
   // And Needs You's own list runs, drawing nothing, so the mark beside its name is the page's number before he opens it (10/10 item 19).
-  if (jobsOnly) { const hit = imminentClash(todayEvents, nhm);
+  // The clash, for the handover (deliver/handover.ts): both lists are told, so the page and the conversation hand over the same thing.
+  const clashNow = imminentClash(todayEvents, nhm);
+  const handClash = clashNow ? {about:`clash:${[clashNow.first.id, clashNow.second.id].sort().join("+")}`,title:clashWords(clashNow),at:new Date(`${today}T${clashNow.leaveBy ?? clashNow.second.data.start}:00`).getTime()} : null;
+  if (jobsOnly) { const hit = clashNow;
     return <>{watch}<Needs countOnly owner={userId} limit={0} tasks={todaysTasks(taskItems,today,emailAsNormal)} {...namesForNeeds} open={()=>{}} hub={()=>{}} more={()=>{}} waiting={waitingSvc} today={today}
       above={hit ? [`clash:${[hit.first.id, hit.second.id].sort().join("+")}`] : []} also={parked.length}
+      clash={handClash}
       addressesOf={(id)=>emailsOf(peopleList.find(p=>p.id===id)?.data ?? {}).map(m=>m.value)}/></>; }
   return (
     <>
@@ -4578,7 +4584,7 @@ export default function TodayFlow({
     {home ? <QuietHome key={userId} note={onOpenEntity ? (id) => onOpenEntity("note", id) : undefined} first={first ? { title: first.data.text, open: () => readTask(first.id) } : null} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
       parked={parked.length === 0 ? null : <>{parked.map((p) => <button key={p.notice} className="hg-line" onClick={() => void p.action.run()}><KindGlyph kind={p.key === "connection" ? "mail" : "task"} /><span className="hg-line-words">{p.parts[0]}<span className="detail">{p.parts[1]}</span></span><span className="hg-line-act">{p.action.label}</span></button>)}</>}
       mail={conn.answer?.accounts ?? null}
-      needs={(limit,x)=><Needs owner={userId} limit={limit} also={parked.length} {...(x ? {above:x.above,onLead:x.onLead,onUnread:x.onUnread,...(x.countOnly ? {countOnly:true} : {})} : {})} {...namesForNeeds} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full}
+      needs={(limit,x)=><Needs owner={userId} limit={limit} also={parked.length} clash={handClash} {...(x ? {above:x.above,onLead:x.onLead,onUnread:x.onUnread,...(x.countOnly ? {countOnly:true} : {})} : {})} {...namesForNeeds} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full}
         waiting={waitingSvc} today={today} openWaiting={(id)=>setReading({kind:"waiting",id})} addressesOf={(id)=>emailsOf(peopleList.find(p=>p.id===id)?.data ?? {}).map(m=>m.value)}/>}
       briefSays={pushSays(pushed)}
       briefing={<>

@@ -168,7 +168,7 @@ export default function UploadFlow({ ai, initialFile, onSave, onCancel }: {
           <input ref={fileRef} className="visually-hidden-input" type="file" accept="image/*"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
           <button className="btn btn-primary btn-launch btn-block" disabled={busy} onClick={() => fileRef.current?.click()}>
-            {busy ? "Reading..." : "Photo or Screenshot"}
+            {busy ? "Reading…" : "Photo or Screenshot"}
           </button>
           <div className="field">
             <div className="input-label">Or Paste It</div>
@@ -176,7 +176,7 @@ export default function UploadFlow({ ai, initialFile, onSave, onCancel }: {
           </div>
           <button className="btn btn-secondary btn-block" disabled={busy || !text.trim()}
             onClick={() => void extract({ role: "user", content: EXTRACT_PROMPT + "\n\nCONTENT:\n" + cleanPastedText(text.trim()).slice(0, 12000) })}>
-            {busy ? "Reading..." : "Read the Pasted Text"}
+            {busy ? "Reading…" : "Read the Pasted Text"}
           </button>
         </div>
         <div className="pad-x sheet-actions">

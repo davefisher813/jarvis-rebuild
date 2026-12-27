@@ -155,6 +155,12 @@ export function carry(text: string, before: string | null): string {
   return t + "\n\nHAiGEN had just said this to him in his chat:\n\"" + (quoted.length > 1700 ? quoted.slice(0, 1700).trimEnd() + "…" : quoted) + "\"";
 }
 
+/** The same, where his line answers an earlier message: that message is what it is about, however long ago it was said. `who`: "he", or the name of who said it. */
+export const onMessage = (text: string, who: string, said: string): string => {
+  const quoted = said.trim();
+  return `${text.trim()}\n\nHe is answering this, which ${who} said earlier in his chat:\n"${quoted.length > 1700 ? quoted.slice(0, 1700).trimEnd() + "\u2026" : quoted}"`;
+};
+
 export const TEAM_WORDS = {
   sent: (who: string | null) => (who ? `Sent to ${who} · The answer will show up here` : "Sent to your whole team · What they say will show up here"),
   has: (who: string | null) => (who ? `${who} has it · The answer will show up here` : "Your team has it · What they say will show up here"),

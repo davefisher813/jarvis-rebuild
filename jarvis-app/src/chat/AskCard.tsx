@@ -10,9 +10,11 @@ import type { CardPart, CardRow } from "./capturePlan";
 // NEARLY RIGHT IS ENOUGH (the team's agreement, 22 December 2026): the day or the time in a line can be tapped, and the phone's own picker
 // opens over it (DateChips' pattern: the input lies on the words). What he picks is a new card, in place, and that is what the button does.
 // What it runs into is said on it, before the tap.
-export default function AskCard({ name, lines, rows, clash, why, yes, no = "Not Now", danger = false, working = false, ended, onYes, onNo, also, onAlso, onEdit, children }: {
+export default function AskCard({ name, mid, lines, rows, clash, why, yes, no = "Not Now", danger = false, working = false, ended, onYes, onNo, also, onAlso, onEdit, children }: {
   /** What a screen reader calls it. */
   name: string;
+  /** The line of the conversation it is, so a search or a quote can go to it. */
+  mid?: string;
   lines: readonly string[];
   /** The lines after the first, with the parts of them he can change. Absent: `lines` as they are. */
   rows?: readonly CardRow[];
@@ -39,7 +41,7 @@ export default function AskCard({ name, lines, rows, clash, why, yes, no = "Not 
   const under: readonly CardRow[] = rows ?? lines.slice(1).map((text) => [{ text }]);
   const last = under.length;
   return (
-    <div className="ask-card" role="group" aria-label={name} aria-busy={working}>
+    <div className="ask-card" role="group" aria-label={name} aria-busy={working} {...(mid ? { "data-mid": mid } : {})}>
       <div className="ask-card-words chat-text">
         <div className="ask-card-title">{danger && <Trash2 className="ic" />}{lines[0]}{last > 0 ? "\n" : ""}</div>
         {under.map((r, i) => <div key={i}>{r.map((p, k) => <Part key={k} p={p} lead={k > 0} {...(onEdit && !working ? { onEdit } : {})} />)}{i < last - 1 ? "\n" : ""}</div>)}

@@ -151,7 +151,7 @@ export default function SignIn() {
           {mode === "signin" && !usePassword ? (
             <>
               <button className="btn btn-primary btn-block btn-lg" onClick={() => void emailMeALink()} disabled={linkBusy}>
-                {linkBusy ? "Sending..." : "Email Me a Link"}
+                {linkBusy ? "Sending…" : "Email Me a Link"}
               </button>
               <button className="btn btn-secondary btn-block" onClick={() => { setUsePassword(true); setError(""); setLinkSent(false); }}>
                 Use a Password Instead
@@ -160,11 +160,11 @@ export default function SignIn() {
           ) : (
             <>
               <button className="btn btn-primary btn-block btn-lg" onClick={submit} disabled={busy}>
-                {busy ? "Working..." : mode === "signup" ? "Create Account" : "Sign In"}
+                {busy ? "Working…" : mode === "signup" ? "Create Account" : "Sign In"}
               </button>
               {mode === "signin" && (
                 <button className="btn btn-secondary btn-block" onClick={() => void forgotPassword()} disabled={resetBusy || busy}>
-                  {resetBusy ? "Sending..." : "Forgot Password?"}
+                  {resetBusy ? "Sending…" : "Forgot Password?"}
                 </button>
               )}
             </>
@@ -190,7 +190,7 @@ export default function SignIn() {
               Supabase error page (Dave 2026-10-01). */}
           {appleOn && (
             <button className="btn btn-lg btn-block btn-primary" onClick={() => void continueWithApple()} disabled={appleBusy}>
-              {appleBusy ? "Opening..." : "Continue with Apple"}
+              {appleBusy ? "Opening…" : "Continue with Apple"}
             </button>
           )}
           <button className={"btn btn-lg btn-block " + (appleOn ? "btn-secondary" : "btn-primary")} onClick={() => setView("email")}>

@@ -19,6 +19,7 @@ import { ChevronRight } from "../shared/icons";
 import { timing } from "../today/Remodel";
 import { askDayPanel } from "../today/dayPanels";
 import { effectiveKind } from "../categories/kinds";
+import { useUnread } from "../chat/chatTools";
 
 // THE POP-OUT SIDEBAR (F3 AB as pictured, in the build on Dave's ruling of 22 December 2026: "Everything else, every page and list and
 // setting, lives in the pop-out sidebar and opens from there. No digging."). The places on top with what is waiting in them, his separate chats, his
@@ -94,7 +95,7 @@ export const SETTINGS: { label: string; route: MoreRoute; mark?: CoreMark; also?
   { label: "Email Signatures", route: "emailsignatures" }, { label: "Booking", route: "booking" },
   { label: "AI Control", route: "aicontrol", also: "ai level calls today" }, { label: "What HAiGEN May Do", route: "maydo", mark: lineMark("hand"), also: "ai permissions" }, { label: "What It Sees", route: "sees", mark: lineMark("eye"), also: "privacy" }, { label: "What It Remembers", route: "learned", also: "what haigen learned noticed correct" }, { label: "Brain Settings", route: "brainsettings" },
   { label: "Design Picks", route: "designpicks", mark: lineMark("palette") }, { label: "Learning Lab", route: "learninglab", mark: lineMark("lab") },
-  { label: "System and Backup", route: "system", mark: lineMark("wrench"), also: "advanced import restore" }, { label: "Trash", route: "trash", mark: lineMark("trash"), also: "deleted" }, { label: "Setup Questions", route: "setupsteps", mark: lineMark("edit") },
+  { label: "System", route: "system", mark: lineMark("wrench"), also: "backup advanced import restore" }, { label: "Trash", route: "trash", mark: lineMark("trash"), also: "deleted" }, { label: "Setup Questions", route: "setupsteps", mark: lineMark("edit") },
   { label: "Tour of HAiGEN", route: "tour", mark: lineMark("full") }, { label: "About", route: "about", also: "terms privacy support" },
 ];
 
@@ -127,6 +128,8 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   const notes = useOptionalNotes(), ledger = useOptionalLedger();
   const [q, setQ] = useState("");
   const [threads, setThreads] = useState<ChatThread[]>([]);
+  // A chat he marked to come back to says so on its line until he opens it (chat/chatTools.ts). A word on the line, nothing reordered.
+  const unread = useUnread(useUserId() ?? null);
   const [areas, setAreas] = useState<{ id: string; name: string; kind: string }[]>([]);
   const [pins, setPins] = useState<{ id: string; title: string }[]>([]);
   const [who, setWho] = useState("");
@@ -226,7 +229,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
             { key: "values", label: "Values", mark: place("values", "fam-shared"), open: go(() => doors.brain("values")) },
           ]),
           { key: "knows", label: "What HAiGEN Knows", mark: kindMark("insight"), open: go(() => doors.brain("knows")), kids: [
-            { key: "month", label: "Insights", mark: place("month", "fam-shared"), open: go(() => doors.brain("month")) },
+            { key: "month", label: "Insights", mark: place("month", "fam-shared"), open: go(() => doors.brain("month")), also: "monthly review monthly report month weekly review" },
           ] },
         ]),
       ]),
@@ -236,7 +239,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
       { key: "messages", label: "Communications", also: "email mail", mark: place("messages", "fam-people"), fact: "Email", on: at("messages"), open: go(() => doors.place("messages")) },
       { key: "money", label: "Finances", also: "money bills", mark: place("money", "fam-money"), fact: facts.bills, on: at("money"), open: go(() => doors.place("money")) },
     ] },
-    { title: "Your Chats", lines: threads.map((t) => ({ key: "chat-" + t.id, label: t.title, mark: lineMark("words"), on: thread === t.id, open: go(() => doors.chat(t.id)) })) },
+    { title: "Your Chats", lines: threads.map((t) => ({ key: "chat-" + t.id, label: t.title, mark: lineMark("words"), fact: unread.includes(t.id) ? "Unread" : undefined, on: thread === t.id, open: go(() => doors.chat(t.id)) })) },
     { title: "Pinned", lines: pins.map((p) => ({ key: "pin-" + p.id, label: p.title, mark: kindMark("note"), open: go(() => doors.note(p.id)) })) },
   ];
   /** Not on the list, and still found by the search: the conversation, every setting by name, the buttons in the top bar, and the Money area. */
@@ -294,7 +297,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   const lit = (l: Line): boolean => (!l.head && (!!l.on || at(l.key))) || !!l.kids?.some(lit);
   const button = (l: Line, depth: number, on: boolean, more: { open?: boolean; press?: () => void } = {}) => (
     <button type="button" key={l.key} className={"side-line" + (on ? " side-on" : "")} {...(depth ? { style: { paddingLeft: `calc(var(--s-3) + ${depth} * var(--s-4))` } } : {})}
-      {...(on ? { "aria-current": "page" as const } : {})} {...(more.open !== undefined ? { "aria-expanded": more.open } : {})} onClick={more.press ?? l.open}>
+      {...(on ? { "aria-current": "page" as const } : {})} {...(more.open !== undefined ? { "aria-expanded": more.open } : {})} onClick={more.press ?? (on ? again(l.open) : l.open)}>
       {l.mark ? <CoreGlyph mark={l.mark} /> : <span className="side-edge"><EdgeMark category={l.edge} /></span>}
       <span className="side-words">{rail && !depth ? soft(l.label) : l.label}</span>
       {l.fact && !(l.head && more.open) && <span className="side-fact">{l.fact}</span>}
@@ -302,6 +305,9 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
       {more.open !== undefined && rail && depth > 0 && chev(more.open)}
     </button>
   );
+  // THE PAGE HE IS ON, TAPPED AGAIN, GOES TO ITS TOP (the standard list, Duet, 23 December 2026, item 4). Never the conversation (`here` is not given
+  // there): its top is its oldest message, and nobody who taps HAiGEN wants last month.
+  const again = (f: () => void) => () => { f(); if (here !== undefined) requestAnimationFrame(() => document.querySelector(".app-scroll")?.scrollTo({ top: 0 })); };
   const chev = (open: boolean) => <ChevronRight className={"side-chev" + (open ? " side-chev-open" : "")} aria-hidden="true" />;
   const line = (l: Line, depth = 0): ReactNode => {
     if (!l.kids || words) return button(l, depth, lit({ ...l, kids: undefined }));

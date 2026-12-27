@@ -584,7 +584,10 @@ export default function GoalDetailPage({
           the app should not argue, but it is never the shouted one. */}
       {onDrop && !goal.data.dropped && goal.data.state !== "achieved" && (
         <div className="pad-x conn-action">
-          <button className="btn btn-block" onClick={() => { setDropWhy(""); setDropOpen(true); }}>Drop This Goal</button>
+          {/* WORDS ONLY (the hierarchy sweep, 26 December 2026: "Mark Achieved and Drop This Goal weigh the same"; his pick of
+              22 December: "a second button is words only"). Finishing is the page's one block; putting it down stands under
+              it as words, still a full 48 high and the full width to tap. */}
+          <button className="btn btn-tertiary btn-block" onClick={() => { setDropWhy(""); setDropOpen(true); }}>Drop This Goal</button>
         </div>
       )}
       {goal.data.dropped && (

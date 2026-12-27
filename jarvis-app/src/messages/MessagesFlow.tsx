@@ -151,7 +151,7 @@ import { phoneBook, phoneFor, telLink, smsLink, colleagueBook, altFor, firstName
   type PhoneBook, type Colleague } from "./reachBy";
 import { nameBook, nameFor, prettyHandle, type NameBook, displayName } from "./names";
 import { clearedToday, bumpCleared, closeOut } from "./cleared";
-import { railClass, railToneForWaiting, railToneForDeadline, ageBands, showBandHeads } from "./rows";
+import { railClass, markWord, railToneForWaiting, railToneForDeadline, ageBands, showBandHeads } from "./rows";
 import { DEFAULT_ANSWERS } from "./quickAnswers";
 import { loadLetGo, letGo, undoLetGo } from "./letGo";
 import { loadDesk, setAtDesk, clearAtDesk, deskCount, deskLine, dropAtDesk, deskRows, isDeskNow, minsOfDay, DESK_WIDE_MIN_PX, type DeskMap } from "./desk";
@@ -1091,7 +1091,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
     <ListFloor>
       <>
         <div>Showing What&rsquo;s Loaded So Far.</div>
-        <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading..." : "Load More"}</button>
+        <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading…" : "Load More"}</button>
       </>
     </ListFloor>
   ));
@@ -3493,7 +3493,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
             <div className="empty-sub">
               {atEnd ? "Your Inbox Is Already Down to What Matters." : "What's Loaded Is Cleaned Out \u00b7 There May Be More in Your Inbox"}
             </div>
-            {!atEnd && <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading..." : "Load More"}</button>}
+            {!atEnd && <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading…" : "Load More"}</button>}
           </div></div></div>
         ) : (
           <>
@@ -3534,7 +3534,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                     await deleteThreads(selectedRows(piles, picks, unmutedRows), () => { setPurgePicks(null); setView("list"); });
                   } finally { setPurging(false); }
                 })()}>
-                {purging ? "Deleting..." : purgeLabel(n)}
+                {purging ? "Deleting…" : purgeLabel(n)}
               </button>
               <div className="conn-meta purge-promise">{purgePromise()}</div>
             </div>
@@ -4411,7 +4411,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                 ))}
               </div>
               <button className="quiet-action" onClick={() => setHandTargets(null)}>
-                {handing ? "Writing the note..." : "Never mind"}
+                {handing ? "Writing the note…" : "Never mind"}
               </button>
             </div>
           )}
@@ -4984,7 +4984,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
           {g.accounts.length > 1 ? f.email + " · " + f.why : f.why}
         </div>
       ))}
-      {searching && <div className="pad-x conn-status">Searching everything...</div>}
+      {searching && <div className="pad-x conn-status">Searching everything…</div>}
       {/* E13: the sort renders the first batch and keeps working, so the list
           below is real but incomplete. Saying so is the difference between
           "that is everything" and "that is everything so far". Disappears the
@@ -5129,7 +5129,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
             {results === null && !atEnd && (
               <>
                 <div className="empty-sub">Everything loaded is dealt with {"\u00b7"} There may be more in your inbox</div>
-                <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading..." : "Load More"}</button>
+                <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading…" : "Load More"}</button>
               </>
             )}
             {/* B14: a failed search that offers nothing is a dead end six
@@ -5170,7 +5170,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
               {/* EMAIL-F-18: quiet is a fact about the inbox; this screen
                   only knows it once an account has answered short. */}
               <div className="empty-title">{atEnd ? "Inbox Is Quiet" : "Nothing More Loaded"}</div>
-              {!atEnd && <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading..." : "Load More"}</button>}
+              {!atEnd && <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading…" : "Load More"}</button>}
             </div></div></div>
           )}
           {/* N14: once a week, everything nobody chased. Needs-you is NEVER
@@ -5369,7 +5369,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                 <ListFloor>
                   <>
                     <div>That&rsquo;s Every One Loaded So Far.</div>
-                    <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading..." : "Load More"}</button>
+                    <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading…" : "Load More"}</button>
                   </>
                 </ListFloor>
               )}
@@ -5500,7 +5500,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                         nudge would answer a reply he has not read. E-35: what
                         this thread is waiting FOR, as a fact, from the same
                         askKindOf that picked the verb. */}
-                    {(() => { const also = needsYou.some((r) => r.id === w.threadId); return (
+                    {(() => { const also = needsYou.some((r) => r.id === w.threadId); const word = markWord(d.tone, w.waitingDays, nudgeCounts[w.threadId] ?? 0, heads); return (
                     <div className="row" {...pressable(() => (also ? void openThread(w.threadId) : d.alternates.length > 0 ? setMore({ row: w, d }) : void startNudge(w)))}>
                       <KindGlyph kind="mail" /><span className={railClass(false, railToneForWaiting(d.tone))}></span>
                       <div className="row-grow">
@@ -5517,6 +5517,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                             the end of the same run, not as a second grey. */}
                         <Facts facts={[
                           also ? { text: "Also needs you", tone: "warn" } : null,
+                          word ? { text: word, tone: d.tone === "firm" ? "red" : "warn" } : null,
                           { text: nameFor(names, w.toEmail, w.to) + ": " + w.subject
                             + (g.accounts.length > 1 && w.account ? " in " + acctLabel(w.account) : "") },
                         ]} />
@@ -5844,7 +5845,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
         const piles = senderPiles(visibleRows, effTriage, vips).length;
         return (
           <>
-            <div className="sh2 sh2-quiet"><span className="t">Tools</span></div>
+            <div className="sh2 sh2-quiet sh2-label"><span className="t">Tools</span></div>
             <div className="pad-x"><div className="card list-card-ruled">
               {/* 11C: the account rather than the day. EM8: this count is
                   unmuted and NOT account-filtered, unlike the Sweep's, and

@@ -14,7 +14,8 @@ import { leadFor } from "./rowAnatomy";
 import { saveMailSnapshot } from "./home";
 import { decide } from "./mailAction";
 import { nameFor } from "./names";
-import { railClass, railToneForWaiting } from "./rows";
+import { railClass, railToneForWaiting, markWord } from "./rows";
+import { Facts } from "./factsLine";
 import { EnvelopeGlyph } from "../shared/glyphs";
 import ListFloor from "../shared/ListFloor";
 import NoticeCard from "../today/NoticeCard";
@@ -184,6 +185,7 @@ export default function DemoMail({ onConnect }: { onConnect?: () => void }) {
       <div className="pad-x"><div className="card list-card-ruled">
         {WAITING.map((w) => {
           const d = decide(w.sub, "", w.days);
+          const word = markWord(d.tone, w.days, 0, false);
           return (
           <div className="row" role="button" tabIndex={0} key={w.to} onClick={demoTap}>
             <KindGlyph kind="mail" /><span className={railClass(false, railToneForWaiting(d.tone))}></span>
@@ -198,7 +200,10 @@ export default function DemoMail({ onConnect }: { onConnect?: () => void }) {
                   in a clause of its own ("Harper v Northline: can you call
                   me?") read as two colons after the name. The whole line
                   still decides the ask. */}
-              <div className="conn-meta msg-gist">{nameFor({ byEmail: {} }, undefined, w.to) + ": " + (w.sub.split(": ")[0] ?? w.sub)}</div>
+              <Facts facts={[
+                word ? { text: word, tone: d.tone === "firm" ? "red" : "warn" } : null,
+                { text: nameFor({ byEmail: {} }, undefined, w.to) + ": " + (w.sub.split(": ")[0] ?? w.sub) },
+              ]} />
             </div>
           </div>
           );
@@ -227,7 +232,7 @@ export default function DemoMail({ onConnect }: { onConnect?: () => void }) {
       {/* 2026-10-05 (the catalog gate): the three meta lines under these rows are
           Title Case with a capital behind every number, the same words the live
           page draws ("14 Threads from 6 Senders", "About 2 Min"). */}
-      <div className="sh2 sh2-quiet"><span className="t">Tools</span></div>
+      <div className="sh2 sh2-quiet sh2-label"><span className="t">Tools</span></div>
       <div className="pad-x"><div className="card list-card-ruled">
         <div className="row" role="button" tabIndex={0} onClick={demoTap}>
           <span className="row-ico cat-bg-teal" aria-hidden="true"><Archive className="ic" /></span>

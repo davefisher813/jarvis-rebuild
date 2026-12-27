@@ -373,7 +373,7 @@ describe("the commit fires once, and the re-plan uses his cap", () => {
     render(sheet({ onCommit }));
     const add = screen.getByText("Add These 3");
     fireEvent.click(add);
-    expect(add).toHaveTextContent("Adding...");
+    expect(add).toHaveTextContent("Adding…");
     fireEvent.click(add);
     expect(onCommit).toHaveBeenCalledTimes(1);
   });

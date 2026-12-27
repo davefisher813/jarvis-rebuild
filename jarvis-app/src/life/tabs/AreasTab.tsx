@@ -158,7 +158,7 @@ export default function AreasTab({ onOpenCategory, onManage, onOpenTask }: {
     : lateAll === 0 && dueAll === 0 ? "Across your areas, nothing is late or due today."
       : `Across your areas, ${lateAll === 0 ? "nothing is late" : lateAll === 1 ? "one thing is late" : `${lateAll} things are late`}${dueAll > 0 ? ` and ${dueAll === 1 ? "one is" : `${dueAll} are`} due today` : ""}.`;
   return (
-    <CorePage kicker="Your Areas" title="Life" lead={lead}
+    <CorePage kicker="Your Life" title="All Areas" lead={lead}
       tools={loaded ? <><CoreDoor onClick={() => setAdding(true)}>Add Area</CoreDoor>{onManage && <CoreDoor onClick={onManage}>Edit Areas</CoreDoor>}</> : undefined}>
       {failed && !loaded && <LoadFailed what="Your Areas" onRetry={() => { setFailed(false); void reload(); }} />}
       {loaded && busyAreas.map((a) => {

@@ -21,3 +21,7 @@ export function imminentClash(events: EventItem[], now: string): { first: EventI
   }
   return null;
 }
+
+/** The clash in one line, as Needs You and the handover both say it: two that are on at once, or one that ends after he has to leave for the next. */
+export const clashWords = (c: NonNullable<ReturnType<typeof imminentClash>>): string =>
+  c.drive ? `${c.first.data.title} Ends After You Leave for ${c.second.data.title}` : `${c.second.data.title} Overlaps ${c.first.data.title}`;

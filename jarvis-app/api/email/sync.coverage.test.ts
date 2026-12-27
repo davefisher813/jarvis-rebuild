@@ -334,12 +334,12 @@ describe("a mailbox already verified refreshes from its cursor, as before", () =
     expect(db.cursor).toBe("h300");
   });
 
-  it("the next-page path is untouched by coverage: appended, no freshness, no coverage call", async () => {
+  it("the next-page path is untouched by coverage: appended, no freshness, and coverage is only asked for the version", async () => {
     verified();
     await stub({ pages: {}, list: (label, tok) => (label === "INBOX" && tok === "p2" ? res({ messages: [{ id: "m3" }] }) : undefined) });
     const r = await sync({ email: DAVE, page: "p2" });
     expect(r.json).toMatchObject({ ok: true, synced: 1, next_page: null, complete: true, resynced: false });
     expect(rpc("email_sync_apply")[0]).toMatchObject({ p_cursor: null, p_advance: false });
-    expect(calls.some((c) => c.url.includes("email_coverage_"))).toBe(false);
+    expect(calls.filter((c) => c.url.includes("email_coverage_")).every((c) => c.url.endsWith("email_coverage_state"))).toBe(true);
   });
 });

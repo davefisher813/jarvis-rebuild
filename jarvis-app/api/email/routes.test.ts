@@ -441,6 +441,7 @@ describe("POST /api/email/search", () => {
       if (url.includes("/rest/v1/rpc/email_account_upsert")) return res({ account_id: ACCT[String(body?.p_address)] });
       if (url.includes("/rest/v1/email_account?")) return res([{ id: "acct", cursor: null, state: "connected" }]);
       if (url.includes("/rest/v1/rpc/email_sync_apply")) return res({ upserted: 0 });
+      if (url.includes("/rest/v1/rpc/email_coverage_")) return res({ code: "PGRST202" }, 404);
       if (url.includes("gmail.googleapis.com")) return res({ messages: [] });
       if (url.includes("/rest/v1/rpc/google_") || url.includes("/rest/v1/rpc/email_account_state")) return res({}, 404);
       throw new Error("unexpected " + url);

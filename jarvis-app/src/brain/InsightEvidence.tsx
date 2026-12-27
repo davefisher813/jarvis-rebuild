@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import type { Evidence } from "../gym/insights";
 import { shortDate } from "../shared/dateFormat";
 
@@ -21,36 +21,46 @@ import { shortDate } from "../shared/dateFormat";
 // a sentence"). The line saying where the words came from is a sentence, so
 // it is not an 11px caps cite inside the card any more: it is the quiet note
 // under the card, at the card's own edge as settings' Foot is. A component
-// inside a card cannot draw below it, so the explain seam comes with a
-// second half: onShown tells the card's owner when the explanation is on
-// screen, and InsightCard below draws the note. The two travel as one prop,
-// so the words can never be shown without the note that says what they are.
+// inside a card cannot draw below it, so InsightCard below draws the note.
+//
+// ONE STATE, ONE OWNER (27 December 2026). The receipt used to keep "open"
+// and the words itself and tell the card afterwards, in an effect: the words
+// were on screen for one render before the note that says what they are, and
+// main's check caught that render. Now the card holds the one state, and the
+// words and their note are both read from it in the same render, so the
+// words cannot be shown without the note. A receipt drawn with no card (a
+// lift's page) asks for no explanation and keeps its own.
 //
 // Open Records goes to the dated records the finding read (fine:92 "Link every claim to dated records").
+export interface ReceiptState { open: boolean; explained: string | null }
+const SHUT: ReceiptState = { open: false, explained: null };
+/** The explanation is on screen: the receipt is open and it has words. */
+export const explainShown = (s: ReceiptState): boolean => s.open && s.explained != null;
+
 export default function InsightEvidence({ evidence, explain, onOpenRecords }: {
   evidence: Evidence;
   onOpenRecords?: (evidence: Evidence) => void;
-  explain?: { run?: (evidence: Evidence) => Promise<string>; onShown: (shown: boolean) => void };
+  /** The explain seam, with the state its owner holds for it. */
+  explain?: { run?: (evidence: Evidence) => Promise<string>; state: ReceiptState; set: Dispatch<SetStateAction<ReceiptState>> };
 }) {
-  const [open, setOpen] = useState(false);
-  const [explained, setExplained] = useState<string | null>(null);
+  const [own, setOwn] = useState<ReceiptState>(SHUT);
+  const { open, explained } = explain ? explain.state : own;
+  const set = explain ? explain.set : setOwn;
   const [busy, setBusy] = useState(false);
   const run = explain?.run;
-  const onShown = explain?.onShown;
-  const shown = open && explained != null;
-  useEffect(() => { onShown?.(shown); }, [shown, onShown]);
   const ask = async () => {
     if (!run || busy) return;
     setBusy(true);
-    try { setExplained((await run(evidence)).trim() || null); }
-    catch { setExplained(null); }
-    finally { setBusy(false); }
+    let words: string | null = null;
+    try { words = (await run(evidence)).trim() || null; } catch { words = null; }
+    set((s) => ({ ...s, explained: words }));
+    setBusy(false);
   };
   return (
     <>
       {/* The insight card's own action row: its words are the card's, so these are the settled notice-card home. */}
       <div className="ins-acts notice-actions">
-        <button type="button" className="pill-act pill-quiet" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? "Hide Evidence" : "Evidence"}</button>
+        <button type="button" className="pill-act pill-quiet" aria-expanded={open} onClick={() => set((s) => ({ ...s, open: !s.open }))}>{open ? "Hide Evidence" : "Evidence"}</button>
         {open && onOpenRecords && <button type="button" className="pill-act pill-quiet" onClick={() => onOpenRecords(evidence)}>Open Records</button>}
         {open && run && !explained && (
           <button type="button" className="pill-act pill-quiet" disabled={busy} onClick={() => void ask()}>{busy ? "Explaining" : "Explain"}</button>
@@ -102,16 +112,17 @@ export function InsightCard({ evidence, onExplain, onOpenRecords, note, children
   note?: ReactNode;
   children: ReactNode;
 }) {
-  const [explainShown, setExplainShown] = useState(false);
+  const [receipt, setReceipt] = useState<ReceiptState>(SHUT);
+  const shown = !!evidence && explainShown(receipt);
   return (
     <>
       <div className="card ins-card rep-gap">
         {children}
-        {evidence && <InsightEvidence evidence={evidence} onOpenRecords={onOpenRecords} explain={{ run: onExplain, onShown: setExplainShown }} />}
+        {evidence && <InsightEvidence evidence={evidence} onOpenRecords={onOpenRecords} explain={{ run: onExplain, state: receipt, set: setReceipt }} />}
       </div>
-      {(note || (evidence && explainShown)) && (
+      {(note || shown) && (
         <div className="input-hint">
-          {note}{note && evidence && explainShown ? " " : null}{evidence && explainShown ? EXPLAIN_NOTE : null}
+          {note}{note && shown ? " " : null}{shown ? EXPLAIN_NOTE : null}
         </div>
       )}
     </>

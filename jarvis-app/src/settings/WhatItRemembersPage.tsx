@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useBrainDocs, useCategories, useOptionalBrainMemory, useOptionalStrands, useProfile, useRules, useSettings, useUserId } from "../data/NotesProvider";
-import { KIND_NAME, pullMemory, readMemory, resumed, writeMemory, type SuggestKind } from "../suggest/behaviour";
+import { KIND_NAME, pullMemory, quietUntil, readMemory, resumed, writeMemory, type SuggestKind } from "../suggest/behaviour";
+import { shortDate } from "../shared/dateFormat";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import RowActionSheet from "../shared/RowActionSheet";
 import SwipeDelete from "../shared/SwipeDelete";
@@ -47,11 +48,16 @@ export default function WhatItRemembersPage({ onBack, also, back: backTo = "Sett
   // A kind of suggestion he stopped is his to turn back on, here, behind the same door (suggest/behaviour.ts).
   const owner = useUserId() ?? "local", settings = useSettings();
   const [stoppedKinds, setStoppedKinds] = useState<SuggestKind[]>(() => readMemory(owner).stopped);
-  useEffect(() => { let on = true; void pullMemory(owner, settings).then(() => { if (on) setStoppedKinds(readMemory(owner).stopped); }, () => {}); return () => { on = false; }; }, [owner, settings]);
-  const suggestAgain = (kind: SuggestKind) => {
+  // A KIND HE WAVED OFF IS RESTING, AND SAYS UNTIL WHEN (suggest/gate.ts): it went quieter by his Dismiss, and it is his to turn back up.
+  const quietNow = useCallback(() => { const m = readMemory(owner), day = todayISO();
+    return (Object.keys(KIND_NAME) as SuggestKind[]).flatMap((k) => { const until = m.stopped.includes(k) ? null : quietUntil(m, k, day); return until ? [{ kind: k, until }] : []; }); }, [owner]);
+  const [quietKinds, setQuietKinds] = useState(quietNow);
+  // What he answered on his other device is taken before this page says anything of it.
+  useEffect(() => { let on = true; void pullMemory(owner, settings).then(() => { if (on) { setStoppedKinds(readMemory(owner).stopped); setQuietKinds(quietNow()); } }, () => {}); return () => { on = false; }; }, [owner, settings, quietNow]);
+  const suggestAgain = (kind: SuggestKind, usual = false) => {
     const next = resumed(readMemory(owner), kind);
-    writeMemory(owner, next, settings); setStoppedKinds(next.stopped);
-    showToast({ message: `Suggesting Again \u00b7 ${KIND_NAME[kind]}` });
+    writeMemory(owner, next, settings); setStoppedKinds(next.stopped); setQuietKinds(quietNow());
+    showToast({ message: `${usual ? "Suggesting as Usual" : "Suggesting Again"} \u00b7 ${KIND_NAME[kind]}` });
   };
 
   const [all, setAll] = useState(false);
@@ -132,6 +138,11 @@ export default function WhatItRemembersPage({ onBack, also, back: backTo = "Sett
       {stoppedKinds.length > 0 && <>
         <Head label="Suggestions You Stopped" />
         <Card>{stoppedKinds.map((k) => <Row key={k} icon="off" label={KIND_NAME[k]} meta="Tap to Suggest Again" onClick={() => suggestAgain(k)} />)}</Card>
+      </>}
+      {quietKinds.length > 0 && <>
+        <Head label="Suggestions You Dismissed" />
+        <Card>{quietKinds.map((q) => <Row key={q.kind} icon="quiet" label={KIND_NAME[q.kind]} meta={`Quiet Until ${shortDate(q.until)}`} onClick={() => suggestAgain(q.kind, true)} />)}</Card>
+        <Foot>Tap One to Hear It as Usual</Foot>
       </>}
       {(live.length > 0 || due.length > 0) && <>
         <Head label="Start Over" />

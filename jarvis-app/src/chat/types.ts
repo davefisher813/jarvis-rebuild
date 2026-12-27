@@ -79,7 +79,26 @@ export interface ChatMessageData {
   ts: string; // ISO
   /** The bare record of a change whose chat was deleted (R1). It is never drawn in a conversation. */
   receipt?: true;
+  /** A receipt left where ONE message was deleted names that message, so bringing the message back takes the receipt away again. */
+  stoodFor?: string;
   /** The separate chat this belongs to (F6). Absent: the main conversation. */
   chat?: string;
   provenance?: ChatProvenance;
+  // WHAT HE DID TO A MESSAGE (Dave, 26 December 2026: "edit options on messages, and all options like that"). All of it is his own, on his
+  // own conversation; none of it is sent anywhere, and none of it changes a record of his.
+  /** When he last changed its words. The line says "Edited". */
+  edited?: string;
+  /** The message his line answers: enough of it to quote, and its id to go back to it. */
+  reply?: ChatQuote;
+  /** When he starred it. Starred messages are listed in one place, across every chat. */
+  star?: string;
+  /** When he pinned it. A pinned message is named at the top of its own conversation. */
+  pin?: string;
+  /** His reactions to it, in the order he gave them. */
+  react?: string[];
+  /** A copy he brought here from another conversation. */
+  fwd?: true;
 }
+export interface ChatQuote { id: string; role: "user" | "jarvis"; text: string }
+/** The words of a quote: one line of it, short enough to sit over a message. */
+export const quoteOf = (text: string): string => { const one = text.trim().split("\n")[0] ?? ""; return one.length > 140 ? one.slice(0, 137).trimEnd() + "…" : one; };

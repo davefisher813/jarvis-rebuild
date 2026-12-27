@@ -44,6 +44,7 @@ import { getAIControl, setAIControl } from "../ai/levelStore";
 import { useAdminAiBlocked } from "../ai/useAdminAiGate";
 import { DEFAULT_AI_LEVEL, type AIControlState } from "../ai/aiGate";
 import { overTryAgain, COMMAND_LINES, failure, type CommandFailure } from "../substrate/commands/errors";
+import { useSlow } from "../shared/useSlow";
 import { ADMIN_OFF, HUB_TITLE, NOTE_NOT_FOUND, TABS, sweepLine, type ActivityFilter, type HubTab } from "./copy";
 import { checkDependencies, continuityOverview, questionSeen, answerQuestion, decideRequest, settleRequest, undoRequest, recordStage, type WorkRequest, type WorkItem, type TrackState, hubOverview, addManualAssistant, sweepExpiredShares, type ContinuityOverview, type WorkQuestion, type HubOverview, type ProposalSegment, type RpcClient } from "./hubClient";
 import AgentsTab from "./AgentsTab";
@@ -57,6 +58,7 @@ import { AddAssistantSheet } from "./sheets";
 import QuestionSheet from "./QuestionSheet";
 import RequestSheet from "./RequestSheet";
 import StageSheet from "./StageSheet";
+import { isYours } from "./WorkSection";
 import RoomScreen from "./RoomScreen";
 import { ROOM_POLL_MS, useRoomRefresh, type RoomFreshness } from "./useRoomRefresh";
 import { ackFlag, agentHub, cancelWork, roomJobs, roomState, settleFlag, type AgentHub, type RoomJobs, type RoomState } from "./hubClient";
@@ -83,6 +85,8 @@ export const REFRESH_FAILED = "Couldn't Refresh · Showing Saved Data";
 
 const NO_ROOM: AgentHub["room"] = [], NO_AGENTS: AgentHub["agents"] = [];
 let lastHub: { owner: string; hub: AgentHub } | null = null;
+/** How long the Room's first read may stand as grey bars before the Room says it cannot be reached. The read is not stopped by it. */
+const ROOM_WAIT_MS = 6_000;
 
 export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, client: given, initialTab = "agents", initialScreen = "root", front, roomPollMs = ROOM_POLL_MS }: {
   /** The page that opened it, named by that page. */
@@ -106,6 +110,9 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   const [overview, setOverview] = useState<HubOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<CommandFailure | null>(null);
+  // The Room's own read, apart from the Hub's: it failed (roomError), or it has taken longer than a person waits (roomSlow, below).
+  const [roomError, setRoomError] = useState<CommandFailure | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [offline, setOffline] = useState(typeof navigator !== "undefined" && navigator.onLine === false);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [segment, setSegment] = useState<ProposalSegment>("decided");
@@ -137,26 +144,34 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   const load = useCallback(async (check = false) => {
     if (!client) { setLoading(false); setError(failure("UNAVAILABLE")); return; }
     setLoading(true);
+    setRoomError(null);
+    setAttempt((n) => n + 1);
     // The Room waits for nothing but its own read.
     // A read that fails keeps what is shown: throwing it away took the box, his words and the keyboard off the screen.
-    const room = agentHub(client).then((h) => { if (h.ok) setHub(h.value); return h; });
+    // AND IT SAYS SO WHEN THAT READ DOES NOT COME (27 December 2026, live, signed in as Dave: "grey skeleton bars for over 13 seconds and
+    // never loaded"). The server had stopped answering. The bars stood for as long as EVERY read of the Hub took, one of them waited for
+    // before the others began: fifteen seconds, then fifteen more. The Room's reads start at once now, its own failure is its own, and
+    // past ROOM_WAIT_MS it says it cannot be reached with Try Again while the read goes on (roomSlow); an answer that lands late is still drawn.
+    const room = agentHub(client).then((h) => { if (h.ok) { setHub(h.value); setRoomError(null); } else setRoomError(h); return h; });
+    const cards = roomJobs(client).then((j) => { if (j.ok) setJobs(j.value); });
+    const who = roomState(client).then((st) => { if (st.ok) setState(st.value); });
     if (check) await checkDependencies(client);
     // The agent layer's scoreboard (0074) beside the overview. A deploy without the migration answers an error: the section is
     // simply not drawn, and nothing else on the Hub depends on it.
     // The hub (0078): the room, each assistant's check-in and tiers. Without it the Room says it opens once assistants are connected.
-    const [r, w, , j, s] = await Promise.all([hubOverview(client), continuityOverview(client), room, roomJobs(client), roomState(client)]);
-    if (s.ok) setState(s.value);
-    if (j.ok) setJobs(j.value);
+    const [r, w] = await Promise.all([hubOverview(client), continuityOverview(client), room, cards, who]);
     setWork(w.ok ? w.value : null);
-    if (r.ok) {
+    // An answer with nothing in it is no overview: reading it threw, and the page stayed on its bars for good.
+    if (r.ok && r.value) {
       setOverview(shownOverview(r.value));
       setError(null);
       setProjectId((p) => p && r.value.projects.some((x) => x.id === p) ? p : r.value.projects[0]?.id ?? null);
-    } else setError(r);
+    } else setError(r.ok ? failure("UNAVAILABLE") : r);
     setLoading(false);
     setRefreshKey((k) => k + 1);
   }, [client]);
   useEffect(() => { void load(true); }, [load]);
+  const roomSlow = useSlow(loading && !hub, ROOM_WAIT_MS, attempt);
 
   // The open Room stays current (useRoomRefresh): only while it is on screen, visible and online.
   useRoomRefresh(client, screen.kind === "room", offline, setHub, roomPollMs, setJobs, setState, setFresh);
@@ -388,7 +403,7 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   // One place on the page whether it is open yet or not, so the box he is typing in is never taken down and put back.
   if (client && (hub || front) && screen.kind === "room") {
     return <div className={pushCls}><RoomScreen {...(front ? { front } : {})} client={client} room={hub?.room ?? NO_ROOM} agents={hub?.agents ?? NO_AGENTS} offline={offline} onBack={() => setScreen({ kind: "root" })} onChanged={changed}
-      closed={hub ? null : loading ? "loading" : { line: offline ? OFFLINE_LINE : COMMAND_LINES[error?.code ?? "UNAVAILABLE"], retry: () => void load(true) }}
+      closed={hub ? null : loading && !roomError && !roomSlow ? "loading" : { line: offline ? OFFLINE_LINE : COMMAND_LINES[(roomError ?? error)?.code ?? "UNAVAILABLE"], retry: () => void load(true) }}
       state={state} fresh={fresh} onFlag={(id, act) => void flagAct(id, act)}
       jobs={{ waiting: jobs?.waiting ?? work?.requests ?? [], settled: jobs?.settled ?? [], busy,
         onApprove: (r) => void roomApprove(r), onDecline: (r) => void declineRequest(r), onOpen: openRequest, onUndo: (r, u) => void roomUndo(r, u) }} />
@@ -463,6 +478,7 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
       {req && <RequestSheet request={req} card={reqCard} busy={busy === "request"} error={reqError}
         onApprove={(c) => void approveRequest(c)} onDecline={() => void declineRequest()} onCancel={() => setReq(null)} />}
       {proof && <StageSheet work={proof.work} tracks={proof.tracks} busy={busy === "stage" || busy === "stop"} error={proofError} onStop={() => void stopWork()}
+        startsHere={work != null && work.tracks === undefined && isYours(proof.work)}
         onGive={(t, st, w) => void giveStage(t, st, w)} onCancel={() => setProof(null)} />}
       {adding && <AddAssistantSheet busy={busy === "add"} onSave={(n) => void add(n)} onCancel={() => setAdding(false)} />}
     </div>

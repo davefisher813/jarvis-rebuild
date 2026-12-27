@@ -49,9 +49,12 @@ export function applyFold(root: Element, open: string | null | undefined): strin
   root.querySelectorAll("[data-folded]").forEach((el) => el.removeAttribute("data-folded"));
   heads.forEach((h, i) => {
     const name = h.querySelector(".t");
-    if (!folding) { h.removeAttribute("data-fold"); name?.removeAttribute("role"); name?.removeAttribute("tabindex"); name?.removeAttribute("aria-expanded"); name?.removeAttribute("data-say"); return; }
+    if (!folding) { h.removeAttribute("data-fold"); h.removeAttribute("data-forwards"); name?.removeAttribute("role"); name?.removeAttribute("tabindex"); name?.removeAttribute("aria-expanded"); name?.removeAttribute("data-say"); return; }
     const on = names[i] === want;
     h.setAttribute("data-fold", on ? "open" : "shut");
+    // The head's whole line takes the tap for its name, and says so in the DOM (CLAUDE.md, 30 October 2026: a row that forwards its tap
+    // must say so, or an audit measures the 29 point name and not the 44 point line; tools/route-states.mjs reads this).
+    h.setAttribute("data-forwards", ".t");
     // The name is the control a keyboard and a screen reader find; a tap anywhere on the head's line does the same.
     if (name) {
       name.setAttribute("role", "button"); name.setAttribute("tabindex", "0"); name.setAttribute("aria-expanded", on ? "true" : "false");

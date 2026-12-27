@@ -2025,8 +2025,10 @@ export default function CategoryDetail({
                       </div>
                     )}
                     {/* A caveat LABEL, three words: the one cite that stays an
-                        11px caps kicker (§AK, 2026-09-26). */}
-                    <div className="ins-cite">Correlation, not cause</div>
+                        11px caps kicker (§AK, 2026-09-26). It is about what
+                        changed, so it stands only under something that did
+                        (2026-12-26). */}
+                    {p.whatChanged.length > 0 && <div className="ins-cite">Correlation, not cause</div>}
                   </InsightCard>
                 ))}
                 {correlations.map((c) => (

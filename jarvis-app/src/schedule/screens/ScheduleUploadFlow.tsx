@@ -86,7 +86,7 @@ export default function ScheduleUploadFlow({
   const fileRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  // WHY A READ FAILED, ON THE SHEET (Alfred's deep audit 2026-10-13: "Read the Pasted Text" sat on "Reading..." for 30+ seconds and never
+  // WHY A READ FAILED, ON THE SHEET (Alfred's deep audit 2026-10-13: "Read the Pasted Text" sat on "Reading…" for 30+ seconds and never
   // answered: no events, no error). A toast alone is missed, and a read that never returns never raises one. The failure is said on the
   // sheet itself, beside the button that tries again.
   const [failure, setFailure] = useState<string | null>(null);
@@ -111,7 +111,7 @@ export default function ScheduleUploadFlow({
   const runExtract = async (message: Parameters<AIService["complete"]>[0][number], source: "photo" | "text" = "photo", pasted = "", tier?: "chat") => {
     setBusy(true);
     setFailure(null);
-    // THE READ HAS A DEADLINE. Without one, a request that never comes back leaves the sheet on "Reading..." for good.
+    // THE READ HAS A DEADLINE. Without one, a request that never comes back leaves the sheet on "Reading…" for good.
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), tier ? DOCUMENT_DEADLINE_MS : READ_DEADLINE_MS);
     const say = (m: string) => { setFailure(m); showToast({ message: m }); };
@@ -245,7 +245,7 @@ export default function ScheduleUploadFlow({
       }
     } catch {
       // SCHED-F-08: the loop had no catch, so a write that threw skipped
-      // setSaving(false) and the button said "Adding..." for good, with rows
+      // setSaving(false) and the button said "Adding…" for good, with rows
       // already on the calendar and nothing said about them.
       failed = true;
     } finally {
@@ -383,7 +383,7 @@ export default function ScheduleUploadFlow({
           )}
           <div className="pad-x sheet-actions">
             <button className="btn btn-primary btn-block" disabled={active === 0 || saving || needTime > 0} onClick={() => void doImport()}>
-              {saving ? "Adding..." : `Add ${active} to Calendar`}
+              {saving ? "Adding…" : `Add ${active} to Calendar`}
             </button>
             <button className="btn btn-secondary btn-block" onClick={onCancel}>Cancel</button>
           </div>
@@ -427,7 +427,7 @@ export default function ScheduleUploadFlow({
           <input ref={fileRef} className="visually-hidden-input" type="file" accept="image/*"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
           <button className="btn btn-primary btn-block" disabled={busy} onClick={() => fileRef.current?.click()}>
-            {busy ? "Reading..." : "Photo or Screenshot"}
+            {busy ? "Reading…" : "Photo or Screenshot"}
           </button>
           <div className="field">
             <div className="input-label">Or Paste It</div>
@@ -435,7 +435,7 @@ export default function ScheduleUploadFlow({
           </div>
           <button className="btn btn-secondary btn-block" disabled={busy || !text.trim()}
             onClick={() => void runExtract({ role: "user", content: scheduleExtractPrompt(todayISO()) + "\n\nCONTENT:\n" + text.trim().slice(0, 12000) }, "text", text.trim().slice(0, 12000))}>
-            {busy ? "Reading..." : failure ? "Try Again" : "Read the Pasted Text"}
+            {busy ? "Reading…" : failure ? "Try Again" : "Read the Pasted Text"}
           </button>
           {failure && <div className="input-error" role="alert">{failure}</div>}
         </div>

@@ -3,6 +3,49 @@
 Decisions that outlive the session that made them. Short, dated, and only
 the ones a future session would otherwise get wrong.
 
+## Every message action (Dave through Alfred, 26 December 2026, his 34-line list). Record: `docs/catalog/MESSAGE-ACTIONS-2026-12-27.md`
+
+"He wants edit options on messages, and all options like that, every user friendly feature everyone wishes they had at all times." The record says, line by line, what is built, what was already there and what waits.
+- **One menu on every message** (`chat/MessageMenu.tsx`), in his conversations and in the Room: reactions, Reply, Copy, Edit, Star, Remind Me, Make a Task, Log It, then More. A new action goes in that menu, never a second one.
+  His marks ride on the message (`edited`, `reply`, `star`, `pin`, `react`, `fwd`); only a reply's quote is told to the model, as a quote.
+- **Edit changes his words where they stand; Edit and Resend asks again.** Delete of ONE message asks once (M050), goes to the Trash and has Undo; a whole chat's delete is still hard (`chat_message` stays out of `TRASH_TYPES`).
+- **A Room message is never changed from the app**: no edit, delete, star, pin or reaction there (the record is the server's, append-only). A reply is a quote in his own box.
+- **The pinned line is the one thing drawn above his conversation, and only when he pins.** It is close to "nothing is stacked on it": if he calls it stacking, take it out of `chat/ConversationTools.tsx`.
+- An event from a message always asks its day and time. Nothing in the menu sends anything to anyone: forward to a person is the phone's share sheet.
+- Waiting, with reasons in the record: answers word by word, reopen-where-he-left-off, Room edit and delete, a mute inside the Room, the exact message from a notification, a full travel pass.
+- Tests: `chat/ChatFlow.messageMenu.test.tsx`, `hub/roomMessageMenu.test.tsx`. Walk: `tools/speech/messageMenu.mjs`. Proven in Chromium at 430 with a stand-in account and a scripted model, NOT on his iPhone and NOT against the live model.
+
+## Every wait looks like the app and reads one way (Dave, 27 December 2026, in the Room). Record: `docs/catalog/WAITING-2026-12-27.md`
+
+"haigens visuals and loading, processing, ect still are subpar. Brainstorm on all and vastly improve all."
+- **A wait is the page's own line, unfilled, on the page** (`shared/SkeletonRows.tsx`): a mark on the margin (22), words at 54, the row's height. Never a box, a circle or a rule
+  between lines. A page still arriving holds where the name and the one sentence go, inside the real head's boxes (`shared/SkeletonScreen.tsx`). Both draw nothing for 400 ms
+  (his pick fine:47). A new loading state uses one of the two; never an empty screen and never a `fallback` of nothing where a page will stand.
+- **The first paint asks nothing of another server** (`laws/firstPaint.test.ts`): no stylesheet, font or script from another origin in `index.html`. The app's font is its own file.
+- **The launch screen is the mark, the name and one thin line past 700 ms**, and it lifts on a DRAWN first screen (`shared/splash.ts` `dismissSplashAfter`: the first screen's code
+  plus two frames, or 2.5 s). A page above the shell (sign-in, the welcome, booking, `/connect`) lifts it itself: `/connect` once stood under it for ten seconds.
+  The mark's place is held before its picture arrives (the tag carries the picture's own width and height): the name once jumped 25 points when the mark landed.
+- **A word that says something is under way ends in the one ellipsis** ("Saving…"), never three full stops (`laws/waitingLook.test.ts`). The conversation's working line is led by
+  three moving dots (`.chat-live`), opacity only, never read out.
+- **A tap is answered the moment it lands** (`styles/haigen-kit.css` rule 21, `laws/pressAnswers.test.ts`, the walk's `dead-tap`). 289 of 575 things he could tap on the menu's
+  pages drew nothing while pressed, all of them the new look's own parts. Every button, link and named control now dims while pressed, unless its family draws its own pressed
+  look (the list in the rule: rows, buttons, chips, checks, the bar). A new control needs nothing; a new family with its own pressed look joins the list. A line being swiped
+  is not dimmed, the frozen guide is not touched, and the phone's own grey tap flash is off only where the app answers. Proven with a held press in Chromium, which does
+  not put a pressed state on a synthetic touch: on his iPhone it rides the same `:active` the bar's buttons and the old rows always have.
+- Pages are already fetched ahead (`shell/chunkRecovery.ts` `warmPages`); do not build a second warm-up. Measured, not his iPhone: the launch screen is on the screen sooner and
+  never lifts on an empty page; the whole open is not measurably faster. Of the three machinery findings handed to P1, one is fixed (below) and two are left on purpose, with reasons in the record.
+- **A phone that holds his settings never waits for them at the boot** (`shell/AppShell.tsx`, `held`): only a phone that holds neither his look nor his feedback style waits `SETTINGS_WAIT_MS`. Do not put a server read back in front of the first screen.
+
+## The app opens whether or not the server answers (27 December 2026, the night it went silent). Record: `docs/catalog/SERVER-SILENT-2026-12-27.md`
+
+The server stopped answering for about ten minutes and, signed in as Dave, a reload showed the splash and then a blank white page; the Room showed bars and never said so.
+- **Nothing the shell draws waits on the server.** `AppShell`'s boot opens on what the phone holds inside `BOOT_LIMIT_MS`; account settings are taken when they land (`SETTINGS_WAIT_MS`).
+  Never `await` a server read in the boot without a limit: the splash lifts itself at ten seconds and what is behind it is a blank page.
+- **A page's bars have a limit of their own** (`hub/HubFlow.tsx` `ROOM_WAIT_MS`): past it the page says it cannot be reached, with Try Again, while the read goes on. Never hold one page's
+  first read behind another read.
+- A change to the boot or to a first load runs `tools/speech/serverDown.mjs` (a server that takes every request and answers none). `shell/AppShell.serverSilent.test.tsx` holds the boot.
+- The live build number is `/version.json` and About HAiGEN. Why the server went silent was never found from a code seat: the database's own log is Alfred's.
+
 ## His own words save at once, and nothing interrupts him (Dave, 2026-12-26, on his phone, adding his list by voice). It governs over every older line here that says a task, reminder or note he types asks first
 
 "It was asking me to sign off and approve on adding tasks but I was still speaking and trying to let it know what I needed to get done. There has to be a way where when I get pop ups
@@ -37,6 +80,31 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
 - Tests: `connections/connectionFix.test.tsx`, `shared/handOff.test.tsx`, `today/NeedsRaised.test.tsx`, `today/ProblemRow.test.tsx`. Walk: `tools/speech/problems.mjs`. Proven in
   Chromium with stand-ins for mail, Google and the Room, NOT on his iPhone and NOT against his real mailbox.
 
+## The handover, the evidence gate and the four lanes (Alfred's order of 2026-12-26, from the agents' brainstorm). Record: `docs/catalog/DELIVERY-LANES-2026-12-27.md`
+
+- **One item, one lane, decided in code from the item** (`deliver/lanes.ts`): a quiet receipt, a parked Needs You row, a handover on open, an interrupt. Nothing an assistant says about urgency is read.
+  Every lane but the receipt stays in Needs You: a lane decides how loudly, never whether. Only a real clock time before he is next likely to be here (`deliver/opens.ts`, kept on the phone) is an interrupt.
+- **The handover is ONE line in the main conversation** (`chat/HandoverLine.tsx`): how many need him and the one to start with, in Needs You's own words and count (`deliver/words.ts`). Only when something
+  needs him, once a day per lead, never while he talks or types or over a card, never saved, never sent to the model, and a tap on it approves nothing. Never a list, a card, a greeting or a bubble:
+  it is a notice, so it wears the one alert shape (`email-note quiet`) and swipes away. Only HIS OWN SEND ends an open (`lastSaid`), never the thread getting longer: a saved thread loading once cancelled it on
+  his real account, and every proof had used an empty thread. `chat/ChatFlow.handover.test.tsx` holds it; a chat change is proven on a thread with history. **It sits close to the 23 December redesign ("nothing is stacked on it").** His switch is Needs You, This Page, "Say What Needs You in the Chat". If he calls it stacking, take the one import out of `ChatFlow.tsx`.
+- **A suggestion passes the gate or is not drawn** (`suggest/gate.ts`): a source in his records the sheet names, an action he can take, an impact in numbers, not already handled. A dismissed KIND goes
+  quieter (7, 14, 28, 56 days, and one more counted instance each time) and is his to turn back up behind the "correct me" door. A suggestion left alone is not a dismissal.
+- **The gate never touches a due record.** `today/needsQueue.ts`, `today/Remodel.tsx` and `deliver/` import nothing from `suggest/`; a test holds that. Do not route a bill, a task or an event through it.
+- Not built: a server ping for the interrupt lane (the server does not compute his day), "irreversible loss" (nothing knows one), and the team-work brainstorm's tracker and routing (they need a server record).
+- Proven in Chromium at 430 and 390 with a stand-in server (`tools/speech/handover.mjs`, journey HANDED OVER). NOT on his iPhone.
+
+## The standard audit, as one job (Alfred's order of 2026-12-26). Record: `docs/catalog/STANDARD-AUDIT.md`, "The sweep of 27 December 2026"
+
+- **The walk has eight passes and twelve checks** (`tools/route-states.mjs`, `docs/catalog/STATE-COVERAGE.md`): 430 light, dark, Reduce Motion, rotated, 390, 375, large text, offline. New on 27 December:
+  `unnamed`, `moves`, `light-in-dark`, `small-tap`, `dead-tap`. `PLANT=1` is its planted case; a new check gets a planted fault, or its silence proves nothing
+  (`dead-tap`'s first cut threw on every control and called the page clean; only the planted fault showed it).
+- **A tap is measured by his ladder and as the HIT** (Dave, 20 September 2026: chips 28, capsules 34, the rest 44), never a flat 44 on the drawn box. A line that takes the tap for a small control inside it says so
+  with `data-forwards` (a folded head does, `today/oneOpen.ts`). `.cb::after` is -13, not -11: the bleed is measured from inside the box's border.
+- **The bar's blank ground goes to the top** (`shell/TopBar.tsx` `toTop`), and the menu line of the page he is on does too (`Sidebar` `again`), never on the conversation.
+- **Not met, and not to be claimed:** Dot's evidence standard (a signed-in phone, a database diff). The live site cannot be signed into from a code seat. PRODUCT.md, DESIGN.md and SECURITY.md are not in the repository.
+- Still open: answers word by word, the emailed sign-in code (Duet's branch `claude/sign-in-code-2026-12-25`, waiting on the email template), reopen-where-he-left-off (his redesign opens on the conversation), sheets and pages inside a place not walked.
+
 ## Strong heads, the Full Day fold and the Briefing (Dave, 2026-12-26). Record: `docs/catalog/STRONG-HEADS-2026-12-26.md`
 
 "How can we do a better job with subheaders, sectioning off, heirachy, constrasting, color coding ect?" Then, on the team's drawn picks: "finish brainstorming then apply all of them", and
@@ -45,8 +113,23 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
   measured head of D4 A (25 regular) by his order and is still large plain words, never caps. Taking rule 15 out puts the old head back. The section gap stays his 20. Sheets, cards and the workout pages keep theirs.
 - **Full Day opens one section at a time** (`today/oneOpen.ts`, `today/daySays.ts`, rule 16): the first stands open; every other head is one line with its number and one sentence read from what the page
   already holds. It is done on the page's own lines: nothing is unmounted, a row keeps its check and its swipe, and the frozen guide is not edited (it opens under its own head). No other page folds.
-- **The Briefing sorts goals and projects by what each asks of him** (`today/briefing/`): Needs a Push says why, Moving names the next step with how far along it is, Holding Steady is one sentence. Read in code
+- **The Briefing sorts goals and projects by what each asks of him** (`today/briefing/`): Needs a Push says why, Moving names the next step with n of m, Holding Steady is one line. Read in code
   from the Goals and Projects pages' own derivations, AI on or off. It holds no task and no approval: the list above it is the one queue.
+- **His three findings on his phone the same evening** ("It's too many lines", "They don't look like progress bars", "That's a huge eyesore"): the last line above a strong head draws no hairline of its
+  own (rule 20); how far along is `.hg-meter`, 64 wide and green under the count, never a bar the width of a row; three or more Holding Steady are ONE line with a count that opens on a tap, shut on every
+  open (`steadySays`). Never draw a list of names as a paragraph.
+- **The second tier and the tracker** (same record; `laws/secondTier.test.ts`): a field head on a record page is a small label (`.sh2-label`, `.dec-record`), never a strong head over one line. An event
+  sheet leads with its day and time (`RecordView.lead`). A job with a track wears its tracker on the Hub by itself (`hub/stages.ts` `trackProgress`): steps done of all over the meter, the step in hand
+  by name, never a percent, and only what waits on him is loud. A tracker in chat or on Projects needs a server record and is NOT built.
+  It draws in ONE place, a job's line on the Hub's Agents tab. A track's first step is his approval. The live database (0088) still takes an assistant's Approved
+  that cites ANY of his direct rulings by id (three exist: D3, D4, D5): that is a hole, 0102 closes it, and no seat uses it meanwhile. **A build says it is a build** (0102, written 27 December 2026 on his "I approve"; NOT applied live by the session that wrote it):
+  `checkpoint` with `track: "software"` when the job opens, once, and the line wears its tracker at 0 of 6 from that moment (`hubClient.tracksFor`). Whose the first step is, is HIS switch per assistant,
+  "Start a Build" on the assistant's page (`build_grant`): Ask Me for everyone until he moves it (one tap on the job, words optional), You're Free (the first step of a build that assistant has and has not put to him, recorded `standing`
+  and said on the stage), Never. That switch is the ONLY way an assistant's Approved is taken: citing a ruling approves nothing (the scope a job is opened under is the assistant's own word, so `scope` is a label
+  for his record), and the calendar track's approval is his hand alone. The migration gives Free to nobody; `ops/build_free_on.sql` sets ONE account's assistants free and is run only on his own order, never
+  from a report. A job is never named and done in one call, and a declared job with no finished track is never done. Until 0102 is live only a job waiting on him can be started by his tap
+  (`StageSheet`'s `startsHere`); a job that never said what it is gets no Approve. Never approve your own job by citing a ruling, and never report the tracker as visible to him until a live job wears one.
+  Proof: `tests/buildtrack.sh` (95 checks, local Postgres; Dot reviews it, and found seven holes across two passes). The monthly review is the month's report under Insights ("December, So Far"); no screen says "Monthly Review", and the menu's search finds Insights by those words.
 - **What is due leads and what is done goes last.** Area pages: Coming Up, Up Next, Projects, Goals, then This Week, and "Add to ..." is the page's last line. Finances: Bills, tagged tasks, Accounts, Saving
   Toward, Paid This Month, and the Tracker is a door at the foot. Health: the doors stay under the week ("Do not bury it"), then Coming Up and Up Next; a reminder taken today goes under what is next.
   All Areas: while any area holds open work, the ones with none are one sentence at the foot; Health still leads.
@@ -204,6 +287,14 @@ It sits at the top with the chat box. The record, leg by leg, proven and not, is
   knocks ONE flag a day says "No Wakes Left Today" (`knock_held_back`, `hub/agentState.ts`). The ceiling is his loop limit: never raise it in code. `jarvis_knock_owed` is 0097's
   rule word for word (`tests/wakeheld.sh` compares the texts): change the rule in one place or the proof fails. Neither is applied live yet; Dot's mail door waits on a Resend sender.
   A new migration numbered 01xx is skipped by the proofs that skip 009x; keep that pattern.
+- **His own message is not counted against its chain, and a hand-over is a page** (27 December 2026; neither migration applied live). 0103 (Dot's find,
+  PR 222): three wakes a message was 0087's count and it left the fourth and fifth assistant asleep; an assistant's message is counted as before and the
+  day's 24 did not move (`tests/wakefanout.sh`). 0104 and the gateway's `roomPage`: a seat is handed the newest 20 it has not confirmed and `more`, never
+  200 oldest first (`tests/roomlead.sh`). Never confirm a message for a seat, and never hand a seat more than a page.
+- **The minute** (Dave, 27 December 2026: "Response time has got to be under a minute in here for all"; `PING-STATE.md`, "The minute"). Read four times
+  the same way: message landed, knock sent, checked in, answer landed (`ops/wake_proof.sql`). The on-call session answers first and short (its
+  instructions are on the scheduled task, described in `AGENT-KNOCK.md`): 25.2 s measured once. Every Claude seat is ONE door; Dot, Alfred and
+  Astra have none that works. Never claim "instant for all" while that table says otherwise.
 
 ## The automatic intake (Dave, 2026-12-24, through Alfred: "I don't see anybody going and looking at the schedule and then bringing it to my attention, ever.")
 
@@ -335,7 +426,11 @@ cited from his ruling, nobody verifies their own work, done refused until verifi
 four places only: While You Were Away as proof (`today/verifiedWork.ts`), the Hub row and its sheet (`hub/StageSheet.tsx`), the earned
 line at three a week. Evidence keeps an identifier's exact shape (`proofCase`). The live database was found to hold a different stage tracking under
 0077's names (compared 2026-12-21: other stages, other arguments; since 0084 its table cannot take a row). 0088 puts 0077 back whole, keeping any old row
-in `work_stage_before_0088`; until Alfred has applied it, record no stage on a live job. Proof, against the live text itself: `tests/stagerepair.sh`.
+in `work_stage_before_0088`. 0088 is applied live (P1 in the Room, 22 December 2026; Alfred, 27 December; the live door answered `APPROVAL_REQUIRED` that day, which is 0088's own rule). Proof, against the live text itself: `tests/stagerepair.sh`.
+0102 (27 December 2026, NOT applied): a job says what it is (`work_item.track`; `scope` is a label), the holes Dot found in 0088 and in this file's first form are closed (any ruling approved any job; a failed
+first stage read as finished; a build with no stage could be done on a link; a job named and done in one call; a calendar job approved under a cited ruling; a free assistant starting a job another has), and
+`build_grant` holds his per-assistant switch, the only way an assistant's Approved is taken: after 0102 "cited from his ruling" above no longer approves anything. It replaces three of 0088's functions, so if 0088 is ever run again, run 0102 after it. Every older proof loads the database
+without `01*` migrations. Record: `docs/catalog/AGENT-LAYER-PHASE4.md`, "A build says it is a build".
 The hub is built (`docs/catalog/AGENT-HUB.md`, Dave's order of 18 Dec): migration 0078 (agent_room_message, agent_checkin), three methods
 (`checkin`, `room.post`, `room.read`), and his three tiers per assistant per action enforced at the gateway (step 4c, `POLICY_NEVER`) and again
 in the hub's SQL. Request is never Free (Ask Me or Never); delete, contact, spending and calendar are not offered to an assistant at all. The Room

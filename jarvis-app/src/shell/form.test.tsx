@@ -62,7 +62,7 @@ describe("the conversation is the app", () => {
     // One door to the settings, the gear by his name; the search still finds each by name, and Quick Capture with them.
     expect(side.getByRole("button", { name: "Settings" })).toBeInTheDocument();
     // Settings' five wear their own names since 26 December 2026 (You, Your Subscription, ...); "Account" and "Connections" are words that find them.
-    for (const l of ["Main Conversation", "New Chat", "Quick Capture", "Arrange the Sidebar", "Your Subscription", "Appearance", "Where Your Information Comes From", "Your Data", "Voice and Speaking", "AI Control", "What HAiGEN May Do", "Arrange Needs You", "Design Picks", "System and Backup"]) {
+    for (const l of ["Main Conversation", "New Chat", "Quick Capture", "Arrange the Sidebar", "Your Subscription", "Appearance", "Where Your Information Comes From", "Your Data", "Voice and Speaking", "AI Control", "What HAiGEN May Do", "Arrange Needs You", "Design Picks", "System"]) {
       expect(side.queryByText(l), l).toBeNull();
       fireEvent.change(side.getByRole("textbox"), { target: { value: l } });
       expect(side.getByText(l), l).toBeInTheDocument();
@@ -172,9 +172,20 @@ describe("the way back to the conversation", () => {
     open("u-form-arrange");
     const side = await menu();
     fireEvent.change(side.getByRole("textbox"), { target: { value: "System" } });
-    fireEvent.click(side.getByText("System and Backup"));
+    fireEvent.click(side.getByText("System"));
     // The page can still be settling when its row is first found, so the tap is on the row that is standing.
     await waitFor(() => { fireEvent.click(screen.getByText("Arrange the Sidebar", { selector: ".conn-name" })); expect(screen.getByText("Done Arranging")).toBeInTheDocument(); }, { timeout: 8000 });
+  }, 40_000);
+
+  // Alfred, 27 December 2026: the month's report could not be found by "Monthly", "Monthly Review" or "Review". No screen
+  // calls it that; it is on Insights, so the search finds Insights by those words.
+  it("the month's report is found by the words a person reaches for", async () => {
+    open("u-form-month");
+    const side = await menu();
+    for (const said of ["Monthly", "Monthly Review", "Review", "Report"]) {
+      fireEvent.change(side.getByRole("textbox"), { target: { value: said } });
+      await waitFor(() => expect(side.getByText("Insights"), said).toBeInTheDocument());
+    }
   }, 40_000);
 });
 

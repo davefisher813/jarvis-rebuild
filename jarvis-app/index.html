@@ -11,12 +11,10 @@
          its cache and would hand the red J back; a name it has never seen cannot be stale. A new mark gets a new name again. -->
     <link rel="apple-touch-icon" sizes="180x180" href="/haigen-icon-180.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/haigen-icon-192.png" />
-    <!-- Field Notes' title face (Dave 2026-08-28): the one serif accent in
-         the whole app, loaded once here rather than per-component so it's
-         already warm by the time a note opens in editorial layout. -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet" />
+    <!-- NOTHING HERE IS ASKED OF ANOTHER SERVER BEFORE THE FIRST PAINT (27 December 2026, Dave: "haigens visuals and loading, processing, ect
+         still are subpar"). A stylesheet for a serif title face stood here and held the first paint until a font service answered, on every
+         open. No rule in the app has named that face since the note titles went back to the app's own font (18 October 2026). The app's
+         font is its own file, in the bundle. laws/firstPaint.test.ts keeps a stylesheet or a script from another origin out of this head. -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <!-- "default", not "black-translucent": the translucent style puts the page under the clock, where iOS blurs it whatever the page does. An icon
@@ -54,25 +52,26 @@
     </script>
   </head>
   <body>
-    <!-- Boot splash: pure inline HTML/CSS so the first paint is instant, long
-         before the JS bundle arrives. The app fades it out once real UI is on
-         screen (shared/splash.ts); the timeout below is a safety net so it can
-         never stick. Use the active palette from the first paint. -->
+    <!-- THE LAUNCH SCREEN: inline HTML and CSS, so it paints before any script arrives, in the palette and theme set above. It is the mark and
+         the name and nothing else for the first 700 ms, so a quick open never flickers; past that one thin line moves under the name, so
+         a slow open is seen to be alive. It was three grey shimmer bars (27 December 2026): a loading skeleton shaped like nothing that
+         follows it. The shell lifts it once the first screen is drawn (shared/splash.ts); the timer below is the safety net. -->
     <style>
-      #splash { position: fixed; inset: 0; z-index: 9999; background: var(--hg-canvas, #100F0E); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; transition: opacity 200ms ease-out; font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+      #splash { position: fixed; inset: 0; z-index: 9999; background: var(--hg-canvas, #100F0E); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; transition: opacity 200ms ease-out; font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
       #splash .wm { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: var(--hg-ink, #F6F1E7); }
-      #splash img { border-radius: 22%; }
-      #splash .bars { display: flex; flex-direction: column; gap: 10px; width: min(240px, 60vw); }
-      #splash .bar { height: 10px; border-radius: 4px; background: var(--hg-quiet, #312E28); animation: splashShimmer 1.4s linear infinite; }
-      #splash .bar:nth-child(2) { width: 78%; animation-delay: 120ms; }
-      #splash .bar:nth-child(3) { width: 56%; animation-delay: 240ms; }
-      @keyframes splashShimmer { 0%,100% { background: var(--hg-quiet, #312E28); } 50% { background: var(--hg-border, #3A362F); } }
-      @media (prefers-reduced-motion: reduce) { #splash .bar { animation: none; } }
+      /* The mark's place is held before its picture arrives (27 December 2026, measured on the live site: the name was drawn at about 90 ms, the mark
+         landed 400 to 600 ms later and the name jumped 25 points down). The tag carries the picture's own size and this keeps its shape at 54 wide. */
+      #splash img { width: 54px; height: auto; aspect-ratio: 100 / 93; border-radius: 22%; }
+      #splash .go { position: relative; width: 64px; height: 2px; border-radius: 1px; overflow: hidden; background: var(--hg-quiet, #312E28); opacity: 0; animation: splashLate 1ms linear 700ms forwards; }
+      #splash .go::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; border-radius: 1px; background: var(--hg-ink, #F6F1E7); animation: splashGo 1.1s ease-in-out infinite; }
+      @keyframes splashLate { to { opacity: 1; } }
+      @keyframes splashGo { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      @media (prefers-reduced-motion: reduce) { #splash .go::after { animation: none; width: 100%; opacity: 0.4; } }
     </style>
     <div id="splash" aria-hidden="true">
-      <img src="/src/shared/haigen-tile.png" width="54" alt="" />
+      <img src="/src/shared/haigen-tile.png" width="100" height="93" alt="" />
       <div class="wm">HAiGEN</div>
-      <div class="bars"><div class="bar"></div><div class="bar"></div><div class="bar"></div></div>
+      <div class="go"></div>
     </div>
     <script>
       // Safety net: never let the splash outlive a hung boot.
