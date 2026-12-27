@@ -1,6 +1,13 @@
 import { describe, it, expect, vi } from "vitest";
-import { runPings, takeReceipt, type PingDeps, type PingRow } from "./_pingWorker";
+import { ledgerSources, runPings, takeReceipt, type PingDeps, type PingRow } from "./_pingWorker";
 import { bytesToB64u, receiptKey } from "../src/push/webPushSend";
+
+// What is handed to the sender, before it is sealed: the real sender still runs, and seals it.
+const { payloads } = vi.hoisted(() => ({ payloads: [] as { url: string; title: string; body: string; ping: string }[] }));
+vi.mock("../src/push/webPushSend", async (orig) => {
+  const real = await orig<typeof import("../src/push/webPushSend")>();
+  return { ...real, sendPush: (...a: Parameters<typeof real.sendPush>) => { payloads.push(a[1] as (typeof payloads)[number]); return real.sendPush(...a); } };
+});
 
 async function keys() {
   const dev = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
@@ -89,6 +96,94 @@ describe("Dave's ping, sent", () => {
     const w = await world(() => []);
     (w.deps.rpc as ReturnType<typeof vi.fn>).mockImplementation(async (fn: string) => (fn === "knock_cron_ok" ? { data: true, error: null } : { data: null, error: { code: "500" } }));
     expect((await runPings("good", w.deps)).status).toBe(503);
+  });
+});
+
+// 27 December 2026, line 27 of his list: a notification opens the exact thing. The ledger row holds what a ping is owed for; the alert's
+// address now carries that id, and nothing else new.
+describe("the alert names the exact thing", () => {
+  const SRC = "33333333-3333-4333-8333-333333333333";
+  const P = (n: number) => `${n}${PING.slice(1)}`;
+  const kinds: [string, string, string][] = [["message", "/?open=room", `/?open=room&what=message&id=${SRC}`], ["question", "/?open=hub", `/?open=hub&what=question&id=${SRC}`],
+    ["request", "/?open=hub", `/?open=hub&what=request&id=${SRC}`], ["trouble", "/?open=hub", `/?open=hub&what=trouble&id=${SRC}`]];
+  const rowsOf = (k: { p256dh: string; auth: string }): PingRow[] => kinds.map(([kind, url], i) => ({ ...row(k, ["https://web.push.apple.com/" + i]), id: P(i + 1), kind, url }));
+
+  it("a message, a question, a request and trouble each carry their own id in the address, and the words are as they were", async () => {
+    payloads.length = 0;
+    const sources = vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, SRC])));
+    const w = await world(rowsOf, () => 201, { sources });
+    expect((await runPings("good", w.deps)).body).toMatchObject({ sent: 4, failed: 0 });
+    for (const [i, [, , want]] of kinds.entries()) {
+      const sent = payloads.find((p) => p.ping === P(i + 1))!;
+      expect(sent.url).toBe(want);
+      expect(sent).toMatchObject({ title: "Dot", body: WORDS });
+    }
+    // Asked once, for exactly what was taken, and by id only.
+    expect(sources).toHaveBeenCalledTimes(1);
+    expect([...sources.mock.calls[0]![0]].sort()).toEqual([P(1), P(2), P(3), P(4)]);
+  });
+  it("the id is on the wire sealed like the words, and never in anything written down", async () => {
+    const w = await world(rowsOf, () => 201, { sources: async (ids) => Object.fromEntries(ids.map((id) => [id, SRC])) });
+    await runPings("good", w.deps);
+    for (const s of w.sent) expect(new TextDecoder().decode(s.body)).not.toContain(SRC);
+    expect(JSON.stringify(w.calls)).not.toContain(SRC);
+  });
+  it("the ledger not answering, answering late with an error, or not being asked at all sends the alert with its place, on time", async () => {
+    for (const sources of [async () => { throw new Error("down"); }, async () => ({}), undefined] as (PingDeps["sources"] | undefined)[]) {
+      payloads.length = 0;
+      const w = await world((k) => [row(k, ["https://web.push.apple.com/1"])], () => 201, sources ? { sources } : {});
+      expect((await runPings("good", w.deps)).body).toEqual({ sent: 1, failed: 0, devices: 1, gone: 0 });
+      expect(payloads.map((p) => p.url)).toEqual(["/?open=room"]);
+      expect(w.of("owner_ping_settle")).toEqual([{ p_ping: PING, p_outcome: "sent", p_code: null, p_devices: 1 }]);
+    }
+  });
+  it("a source that is not an id, or belongs to another ping, changes nothing", async () => {
+    payloads.length = 0;
+    const w = await world((k) => [row(k, ["https://web.push.apple.com/1"])], () => 201, { sources: async () => ({ [PING]: "Practice moved&open=hub", [P(9)]: SRC }) });
+    await runPings("good", w.deps);
+    expect(payloads.map((p) => p.url)).toEqual(["/?open=room"]);
+  });
+  it("a test alert opens the app and names nothing", async () => {
+    payloads.length = 0;
+    const w = await world((k) => [{ ...row(k, ["https://web.push.apple.com/1"]), kind: "test", url: "/" }], () => 201, { sources: async (ids) => Object.fromEntries(ids.map((id) => [id, SRC])) });
+    await runPings("good", w.deps);
+    expect(payloads.map((p) => p.url)).toEqual(["/"]);
+  });
+  it("nothing taken, or no sending key, and the ledger is not asked", async () => {
+    const sources = vi.fn(async () => ({}));
+    await runPings("good", (await world(() => [], () => 201, { sources })).deps);
+    await runPings("good", (await world((k) => [row(k, ["https://web.push.apple.com/1"])], () => 201, { sources, vapid: { publicKey: "", privateKey: "", subject: "" } })).deps);
+    await runPings("bad", (await world((k) => [row(k, ["https://web.push.apple.com/1"])], () => 201, { sources })).deps);
+    expect(sources).not.toHaveBeenCalled();
+  });
+});
+
+describe("the ledger read behind it", () => {
+  const SRC = "33333333-3333-4333-8333-333333333333";
+  const answer = (status: number, body: unknown) => vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify(body), { status }));
+  it("asks this app's own database for ids only, by id, with the server's key and a short limit", async () => {
+    const f = answer(200, [{ id: PING, source_id: SRC }]);
+    expect(await ledgerSources("https://db.example", "service-key", f as unknown as typeof fetch)([PING])).toEqual({ [PING]: SRC });
+    const [url, init] = f.mock.calls[0]!;
+    expect(url).toBe(`https://db.example/rest/v1/owner_ping?select=id,source_id&id=in.(${PING})`);
+    expect(init!.headers).toEqual({ apikey: "service-key", Authorization: "Bearer service-key" });
+    expect(init!.signal).toBeInstanceOf(AbortSignal);
+    expect(init!.method ?? "GET").toBe("GET");
+  });
+  it("puts nothing in the address that is not an id, and asks nothing when there is nothing to ask", async () => {
+    const f = answer(200, []);
+    const read = ledgerSources("https://db.example", "service-key", f as unknown as typeof fetch);
+    await read([PING, "x) or (1=1", "", "../auth/users"]);
+    expect(f.mock.calls[0]![0]).toBe(`https://db.example/rest/v1/owner_ping?select=id,source_id&id=in.(${PING})`);
+    await read(["nope"]); await read([]);
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(await ledgerSources("", "", f as unknown as typeof fetch)([PING])).toEqual({});
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+  it("a refusal, or an answer that is not rows of ids, is no ids", async () => {
+    expect(await ledgerSources("https://db.example", "k", answer(401, { message: "no" }) as unknown as typeof fetch)([PING])).toEqual({});
+    expect(await ledgerSources("https://db.example", "k", answer(200, { id: PING }) as unknown as typeof fetch)([PING])).toEqual({});
+    expect(await ledgerSources("https://db.example", "k", answer(200, [{ id: PING, source_id: 7 }, null, { id: 1 }]) as unknown as typeof fetch)([PING])).toEqual({});
   });
 });
 

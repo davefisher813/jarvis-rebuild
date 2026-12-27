@@ -24,7 +24,7 @@ import { authorizationServerMetadata, describeRequest, exchange, issueCode, prot
 
 // THE KNOCK (0087): the scheduled worker behind this route, reached by header, with the clock's own secret and never an assistant's key.
 import { KNOCK_WORKER, runKnocks } from "./_knockWorker";
-import { PING_WORKER, runPings, takeReceipt } from "./_pingWorker";
+import { PING_WORKER, ledgerSources, runPings, takeReceipt } from "./_pingWorker";
 import { intakeFromRows } from "../src/intake/build";
 
 const DOORS = ["mcp", "prm", "asm", "register", "token", "code", "describe"] as const;
@@ -98,7 +98,7 @@ export default async function handler(req: Request): Promise<Response> {
   if (req.headers.get("x-jarvis-worker") === PING_WORKER) {
     if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
     const auth = req.headers.get("authorization") ?? "";
-    const out = await runPings(auth.startsWith("Bearer ") ? auth.slice(7) : "", { rpc, fetch, secret: pingSecret, now: () => Date.now(),
+    const out = await runPings(auth.startsWith("Bearer ") ? auth.slice(7) : "", { rpc, sources: ledgerSources(supaUrl, service, fetch), fetch, secret: pingSecret, now: () => Date.now(),
       vapid: { publicKey: process.env.WEB_PUSH_PUBLIC_KEY || "", privateKey: process.env.WEB_PUSH_PRIVATE_KEY || "", subject: process.env.WEB_PUSH_SUBJECT || "https://jarvis-rebuild.vercel.app" } });
     console.log("[ping]", out.status, JSON.stringify(out.body));
     return json(out.body, out.status);
