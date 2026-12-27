@@ -2182,8 +2182,8 @@
   “Added to Call the plumber Ask about the leak Done Undo Call the plumber”
 
 *> remind me about the report every morning until it's done
-  + task The Report
-  “Saved: The Report 8:00 AM Every Day Done Undo The Report”
+  + task Report
+  “Saved: Report 8:00 AM Every Day Done Undo Report”
 
 > trash every other Tuesday
   + task Trash
@@ -2262,8 +2262,8 @@
   “Saved: Take Melatonin Sat, Dec 26, 9:00 PM Every Day Through Fri, Jan 8 Done Undo Take Melatonin”
 
 *> remind me next week to call the plumber
-  + task Call the Plumber
-  “Saved: Call the Plumber Mon, Dec 28, 8:00 AM Just Once Done Undo Call the Plumber”
+  ~ task Call the plumber
+  “Call the Plumber · Reminds You Mon, Dec 28, 8:00 AM Done Undo Call the plumber”
 
 > remind me in 3 days to pay the coach
   + task Pay the Coach
@@ -2326,8 +2326,8 @@
   “Saved: Figure Out Who Can Drive Due Sat, Jan 2 Done Undo Figure Out Who Can Drive”
 
 *> call the plumber next week
-  + task Call the Plumber
-  “Saved: Call the Plumber Due Mon, Dec 28 Done Undo Call the Plumber”
+  ~ task Call the plumber
+  “Moved to Mon, Dec 28: Call the plumber Done Undo Call the plumber”
 
 > call the bank by 5pm
   + task Call the Bank by 5pm
@@ -3228,7 +3228,8 @@
   “Saved: Target Paid Sat, Dec 26 $20 Done Undo Target”
 
 > before I forget, pay the ref $40
-  “Add Bill? Pay the Ref $40 Approve Not Now”
+  + task Pay the Ref $40
+  “Saved: Pay the Ref $40 Done Undo Pay the Ref $40”
 
 ## Told Once, Kept
 

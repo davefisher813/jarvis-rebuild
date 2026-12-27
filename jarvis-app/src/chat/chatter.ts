@@ -39,6 +39,9 @@ const WAIT = /^(?:hold on|hang on|(?:one|just a|give me a) (?:sec|second|minute|
 /** "Don't add anything yet", "don't touch my calendar": what not to do, so nothing is done. It was saved as a task by that name. */
 const HOLD_OFF = /^(?:(?:no|wait|hold on|hold up|hang on|actually|oh|ok|okay|hey|please),? )*(?:please )?(?:don'?t|do not) (?:you )?(?:add|save|keep|log|put|file|do|make|create|schedule|track|record|write|send|change|move|touch|delete|remove|cancel|mess with)(?: down)? (?:(?:anything|nothing|any of (?:it|that|those|this|them)|any (?:tasks?|events?|notes?|reminders?|changes?)|it|that|this|those|these|them)(?: (?:to|on|in|from) (?:my|the) (?:calendar|schedule|list|tasks|to-?do list|notes))?|(?:my|the) (?:calendar|schedule|list|tasks|to-?do list|notes))(?: (?:yet|now|right now|for now|please|just yet|until i (?:say|tell you)(?: so)?|for me))*$/;
 
+/** "Never mind, I'll do it myself", "I got it": he has it, and there is nothing to write down. It was kept as a thing to know about him. */
+const HIS_OWN = /^(?:(?:no|never ?mind|nah|actually|ok|okay|wait|you know what|it's (?:ok|okay|fine|good|all good)|all good|forget it|don't worry(?: about it)?)[,.\s]+)*(?:(?:i'?ll|i will|i can|let me|i'm (?:going to|gonna)|imma|i'm on)(?: just)?(?: (?:do|handle|take care of|figure|sort|deal with|manage|get to))? (?:it|that|this)(?: (?:out|myself|instead|on my own|later|then|now))*|i(?:'ve)?(?: already)? got (?:it|this|that)(?: (?:covered|handled))?)$/;
+
 const HERE: Chatter = { kind: "greeting", reply: "I'm here · Tell me anything, or ask" }, HEARD_YOU: Chatter = { kind: "ack", reply: "Got it · Nothing was saved" };
 export function readChatter(raw: string): Chatter | null {
   const t = norm(raw), said = t.replace(/[?\s]+$/, "");
@@ -53,7 +56,7 @@ export function readChatter(raw: string): Chatter | null {
     if (NIGHT.test(s)) return { kind: "greeting", reply: "Good night" };
     if (BYE.test(s)) return { kind: "greeting", reply: "Talk soon" };
     if (GREETING.test(s)) return { kind: "greeting", reply: "Hi · Ask, tell or paste, and I'll help" };
-    if (ACK.test(s) || WAIT.test(s) || HOLD_OFF.test(s) || HEARD_IT.test(s)) return HEARD_YOU;
+    if (ACK.test(s) || WAIT.test(s) || HOLD_OFF.test(s) || HEARD_IT.test(s) || HIS_OWN.test(s)) return HEARD_YOU;
     if (MOOD.test(s) || TALK.test(s) || DAY_TALK.test(s) || ACHES.test(s)) return { kind: "mood" };
   }
   if (smallTalk(said)) return { kind: "mood" };

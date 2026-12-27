@@ -61,7 +61,7 @@ export default function AskCard({ name, lines, rows, clash, why, yes, no = "Not 
 function Part({ p, lead, onEdit }: { p: CardPart; lead: boolean; onEdit?: (key: string, value: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const e = p.edit;
-  if (!e || !onEdit) return <>{lead ? " " : ""}{p.text}</>;
+  if (!e || !onEdit) return <>{lead ? " " : ""}{p.his ? <span data-user-text="">{p.text}</span> : p.text}</>;
   return <>{lead ? " " : ""}<span className="ask-edit">{p.text}
     <input ref={input} type={e.kind === "day" ? "date" : "time"} className="date-chip-in" aria-label={e.label} value={e.value}
       onChange={(x) => { if (x.target.value) onEdit(e.key, x.target.value); }}

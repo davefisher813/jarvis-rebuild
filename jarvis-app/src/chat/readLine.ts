@@ -36,7 +36,7 @@ export function readDelete(raw: string): DeleteAsk | null {
   if (!m) return null;
   const verb = m[1]!.toLowerCase(), rest = m[2]!.trim();
   // "Trash every other Tuesday" is the bins.
-  if (verb === "trash" && /^(?:every|each|on|out|day|days|night|nights|pick-?up|goes|is|today|tomorrow|tonight|weekly|(?:mon|tues|wednes|thurs|fri|satur|sun)days?)\b/i.test(rest)) return null;
+  if (verb === "trash" && /^(?:every|each|on|out|day|days|night|nights|pick-?up|goes|is|bill|service|\$|today|tomorrow|tonight|weekly|(?:mon|tues|wednes|thurs|fri|satur|sun)days?)\b/i.test(rest)) return null;
   const sweep = new RegExp(`^(${ALL}\\s+)?(?:my\\s+|the\\s+)?(.*?)\\b(to-?do\\s+list|task\\s+list|tasks?|to-?dos?|list)\\b(.*)$`, "i").exec(rest);
   // "Clear my list": the list everybody has is their tasks.
   const plural = /\b(?:tasks|to-?dos|(?:to-?do|task)\s+list)\b/i.test(rest) || (/^(?:clear|empty|wipe|erase|delete)/.test(verb) && /^(?:my|the)\s+(?:whole\s+|entire\s+)?list$/i.test(rest));

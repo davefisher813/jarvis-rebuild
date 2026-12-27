@@ -16,7 +16,10 @@ import type { ChatMessage } from "./ChatService";
 import type { ChatProvenance } from "./types";
 import { idsFrom } from "./sameId";
 import { flipOf } from "./build";
-import { ruleFor } from "./ownRule";
+import { ownCard, ruleFor } from "./ownRule";
+import { quietUntil, type Idea, type Waved } from "./ideas";
+import { KIND_NAME } from "../suggest/behaviour";
+import { todayISO } from "../schedule/calendar";
 import { POWER_NEVER, type Power } from "./power";
 import { clashesOf, isAppChange, leftAlone } from "./tools/changes";
 import { applyEdit, cardFace, cardLines, confirmLabel, slotOf, subjectOf, withIds, type ProposalContent, type ProposalTool } from "./tools/proposals";
@@ -69,6 +72,8 @@ export interface PlaceOpts {
   /** Said on the card under the change: why it is being asked. */
   why?: string;
   kind?: "approval" | "suggestion";
+  /** The card this one is a better version of: it takes its place. */
+  over?: string;
 }
 /** What his 18 December grant may cover ("You're free": add, move or complete a task in his own inbox): his words, or what the model asked for. What he
  *  pasted never. Whether it covers this very change is freedom.ts's to say, and its count and its days are limits.ts's. */
@@ -80,7 +85,7 @@ export type Placed =
   | { state: "never"; text: string }
   | { state: "failed"; id: string; text: string };
 
-export interface PlanJob { content: ProposalContent; own: boolean; after?: number; tool?: ProposalTool; pasted?: true }
+export interface PlanJob { content: ProposalContent; own: boolean; after?: number; tool?: ProposalTool; pasted?: true; /** The card it is a better version of. */ over?: string }
 
 /** A tap this soon after a card was answered, or was opened, is the end of the last tap and not a new one. */
 export const THUMB_MS = 450;
@@ -140,17 +145,17 @@ export class Asks {
     }
     const ask = await this.drawn(base, content);
     await put(askWords(ask), { kind: "records", ask });
-    const replaced = await this.instead(content, line!, "a Newer Card");
+    const replaced = await this.instead(content, line!, "a Newer Card", o.over);
     return { state: "open", id: line!, lines: askWords(ask).split("\n"), ...(replaced.length ? { replaced } : {}) };
   }
 
   /** Two cards for one thing never both work (tools/proposals.ts, slotOf): a newer word about it takes the place of the one still waiting,
    *  which says so where it stands. */
-  private async instead(c: ProposalContent, id: string, by: string): Promise<string[][]> {
+  private async instead(c: ProposalContent, id: string, by: string, over?: string): Promise<string[][]> {
     const slot = slotOf(c), said: string[][] = [];
     for (const m of openAsks(await this.d().list())) {
       const a = askOf(m)!, was = actOf(a.act);
-      if (m.id === id || !was || slotOf(was) !== slot) continue;
+      if (m.id === id || !was || (slotOf(was) !== slot && m.id !== over)) continue;
       said.push([a.title, ...(a.lines ?? [])]);
       await this.settle(m.id, { ...bare(a), state: "declined", at: this.d().now() }, `${subjectOf(was)}\nReplaced by ${by}`);
       if (a.plan) await this.advance(a.plan.id);
@@ -193,6 +198,46 @@ export class Asks {
     return id!;
   }
 
+  // ---- BEFORE HE ASKS (ideas.ts) ----
+
+  /** One thing of his worth settling, with why now. Null when this one was put up today already, here or on his other device. */
+  async suggest(i: Idea): Promise<string | null> {
+    const d = this.d(), [id] = await idsFrom(`idea:${i.key}:${todayISO(new Date(d.now()))}`, 1);
+    if ((await d.list()).some((m) => m.id === id)) return null;
+    const ask: Ask = { kind: "suggestion", state: "open", at: d.now(), title: i.title, ...(i.lines?.length ? { lines: i.lines } : {}), why: i.why, options: i.options, about: i.about, quiet: true, idea: { kind: i.kind, key: i.key, ...(i.day ? { day: i.day } : {}) } };
+    await d.append(askWords(ask), { kind: "records", ask, refs: i.refs }, id!);
+    return id!;
+  }
+
+  /** The records moved on under it: it says what is true now, or that there is nothing left to settle. */
+  async refresh(id: string, shown: Ask, now: Idea | null): Promise<void> {
+    if (shown.state !== "open" || !(await this.stands(id, shown))) return;
+    if (!now) { await this.settle(id, { ...bare(shown), state: "done", at: this.d().now() }, `${shown.title}\nNo Longer Needed`); return; }
+    const ask: Ask = { ...shown, title: now.title, why: now.why, options: now.options, ...(now.lines ? { lines: now.lines } : {}) };
+    if (JSON.stringify(ask) !== JSON.stringify(shown)) await this.settle(id, ask, askWords(ask));
+  }
+
+  /** He took it up. One of his own free ones is done where it stands, with its receipt and its Undo. Anything that reaches his calendar, his money owed,
+   *  somebody else, or takes something away opens its own card: this tap said show me, and that one says yes. */
+  private async take(id: string, shown: Ask, o: AskOption): Promise<{ say: string } | null> {
+    const c = actOf(o.act), at = this.d().now(), answer = { key: o.key, at };
+    if (!c && !o.say) { await this.wave(id, shown, "fine"); return null; }
+    if (!(await this.stands(id, shown))) return null;
+    if (c && !ownCard(c) && ruleFor(c, this.d().power(), true).rule === "free") { await this.free(id, { ...shown, act: o.act!, own: true, answer }, c); return null; }
+    await this.settle(id, { ...shown, state: "done", at, answer }, `${shown.title}\n${o.label}`);
+    if (c) await this.place(c, { own: false, seed: `${id}:${o.key}` });
+    return c ? null : { say: o.say! };
+  }
+
+  /** Waved off, and why, kept on its own line: that line is the memory of it (ideas.ts, mayOffer). */
+  async wave(id: string, shown: Ask, why: Waved): Promise<void> {
+    const i = shown.idea;
+    if (!i || !(await this.stands(id, shown))) return;
+    const at = this.d().now(), today = todayISO(new Date(at));
+    await this.settle(id, { ...shown, state: "declined", at, idea: { ...i, why, until: quietUntil(i.kind, why, today, i.day) } },
+      `${shown.title}\n${why === "fine" ? "Fine as It Is" : why === "stop" ? `No More Suggestions About ${KIND_NAME[i.kind]}` : "Left for Now"}`);
+  }
+
   // ---- ANSWERED ----
 
   /** Yes, to the card as it was drawn. */
@@ -205,6 +250,7 @@ export class Asks {
   async pick(id: string, shown: Ask, key: string): Promise<{ say: string } | { job: string } | { answered: Ask; option: AskOption } | null> {
     const o = shown.options?.find((x) => x.key === key);
     if (!o) return null;
+    if (shown.kind === "suggestion") return this.take(id, shown, o);
     const c = actOf(o.act);
     // His tap on a named option is his yes to it, unless it is one of the things that always take a card of their own (a delete, a cancel).
     if (c && ruleFor(c, this.d().power(), true).rule !== "card") { await this.act(id, shown, o.act!, "own", key); return null; }
@@ -226,6 +272,7 @@ export class Asks {
   }
 
   async no(id: string, shown: Ask): Promise<void> {
+    if (shown.kind === "suggestion") return this.wave(id, shown, "later");
     if (!(await this.stands(id, shown))) return;
     // A choice between two ways to do one thing says what was not done, the way a card for it does.
     const c = actOf(shown.act ?? shown.options?.find((o) => o.act)?.act);

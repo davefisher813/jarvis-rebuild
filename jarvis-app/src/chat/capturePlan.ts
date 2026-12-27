@@ -43,6 +43,8 @@ export interface PlanNames { area(id: string): string | undefined; person(id: st
 // what the card draws, what a screen reader hears and what the receipt says are the same words.
 export interface CardPart {
   text: string;
+  /** His own words, drawn as he said them. */
+  his?: true;
   edit?: { /** Which value of the change this is (tools/changes.ts, applyEdit). */ key: string; kind: "day" | "time"; value: string; /** What the control is called. */ label: string };
 }
 export type CardRow = CardPart[];

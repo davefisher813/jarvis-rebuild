@@ -113,8 +113,9 @@ export async function open(way: Way, o: { when?: string; seed?: Parameters<typeo
   user = `battery-${way}-${++n}`;
   // His own level (his ruling of the five calls: his own events save right away), as his account holds it (power.ts).
   writeMirror(powerKey(user), { value: o.power ?? { eventAdd: "free", eventMove: "free" }, updatedAt: 0 });
-  render(<NotesProvider userId={user} store={o.store ?? new Store(new Watched())}><Grab /><ChatFlow onOpen={() => {}} onCompose={() => {}} {...(o.main ? { main: true, thread: null } : {})} /></NotesProvider>);
-  await screen.findByRole("textbox");
+  const store = o.store ?? new Store(new Watched()), app = () => <NotesProvider userId={user} store={store}><Grab /><ChatFlow onOpen={() => {}} onCompose={() => {}} {...(o.main ? { main: true, thread: null } : {})} /></NotesProvider>;
+  put = async () => { render(app()); await screen.findByRole("textbox"); };
+  await put();
   if (o.seed !== false) await seed(o.seed);
   watching = true;
 }
@@ -155,6 +156,9 @@ export const NEVER = /\bI (?:don.t have a way|can.t (?:add|do that|help|see any)
 export const earlier = async (rows: readonly [role: "user" | "jarvis", text: string, minsAgo: number, provenance?: object, pasted?: true][]) => {
   for (const [role, text, mins, provenance, pasted] of rows) await s.store!.create(user, "chat_message", { role, text, ts: new Date(Date.now() - mins * 60_000).toISOString(), ...(provenance ? { provenance } : {}), ...(pasted ? { pasted } : {}) } as never);
 };
+/** He closes the app and comes back to it: the same account, over what the server holds. */
+let put: () => Promise<void> = async () => {};
+export const reopen = async () => { cleanup(); await put(); };
 /** The same account open on a second screen. */
 export const secondScreen = (store: Store) => render(<NotesProvider userId={user} store={store}><ChatFlow /></NotesProvider>);
 /** Every write as it was made, and what the server holds of one kind for whoever is signed in. */

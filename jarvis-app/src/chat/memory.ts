@@ -56,6 +56,7 @@ const KEPT = new RegExp(`^I\\s+(?:just\\s+|always\\s+)?(?:put|left|leave|hid|hid
 const PARKED = new RegExp(`^(?:I(?:['\u2019]m|\\s+am)?\\s+)?parked\\s+(${SPOT}\\s+.+)$`, "i");
 const SITS = new RegExp(`^(${OWN}\\s+.{2,50}?)\\s+(?:is|are)\\s+(${SPOT}\\s+(?:${OWN}\\s+.+|[A-Z].+|a\\s+.+|storage\\b.*))$`, "i");
 const EQUALS = new RegExp(`^((?:(?:the|my|our|his|her|their)\\s+)?(?:new\\s+)?.{2,60}?)\\s*(?:\\s(?:is now|are now|is|are|was changed to|got changed to|changed to|equals)\\s|\\s*[=:]\\s*)(.+)$`, "i");
+const PRICE = /^((?:(?:the|my|our|his|her|their)\s+)?(?:[\w'\u2019&-]+\s+){0,4}[\w'\u2019&-]+?)\s+(?:costs?|is|are|runs?|goes\s+for|go\s+for|charges?|(?:is|are)\s+(?:going\s+to|gonna)\s+(?:be|cost)|will\s+(?:be|cost))\s+(?:about\s+|around\s+|like\s+)?(\$\s?\d[\d,]*(?:\.\d{1,2})?(?:\s+(?:an?|per|each|for\s+(?:each|the|a|an|\d+))\b(?:\s+\S+){0,3}|\s+apiece)?)$/i;
 const BARE = /^((?:(?:the|my|our|new)\s+)*(?:\S+\s+){0,4}(?:code|passcode|password|pin|combo|combination))\s+([#*]?[A-Za-z0-9][\w#*!@$.-]*)$/i;
 
 const strip = (s: string) => s.trim().replace(/^(?:the|my|our|a|an|some)\s+/i, "").replace(/^new\s+/i, "").trim();
@@ -76,6 +77,9 @@ export function readFact(raw: string, today: string): Fact | null {
   const text = capital(said), made = (f: Omit<Fact, "text" | "self">): Fact => ({ text, ...f, about: strip(f.about), value: f.value.trim() });
   const bare = BARE.exec(t);
   if (bare && /\d/.test(bare[2]!)) return made({ about: bare[1]!, rel: "is", value: bare[2]!, one: true });
+  // "Camp costs $450 a kid", "the field is $75 an hour": what a thing costs, and he will ask. A bill and a day still to come are Money's and the calendar's.
+  const price = PRICE.exec(t);
+  if (price && !NOT_WHO.test(price[1]!.trim()) && !/\b(?:bills?|rent|due|budget|balance|account|deposit)\b/i.test(t) && !timed(price[1]!, today)) return made({ about: price[1]!, rel: "is", value: price[2]!, one: true });
   if (UNSURE.test(t)) return null;
   const parked = PARKED.exec(t);
   if (parked && !timed(t, today)) return made({ about: "car", rel: "where", value: parked[1]!, one: true });
@@ -141,7 +145,11 @@ export function newWords(f: Fact, was: string, today: string): string {
 /** "No, it's 5512", said about a fact: the same sentence with the new answer in it. Null: it does not put that one right. */
 export function putRight(said: string, held: string, today: string): string | null {
   const m = /^(?:(?:no|nope|actually|sorry|wait|oh|wrong|not anymore|correction)\b[,.:\s]*)*(?:(?:it|that|they|he|she)(?:['\u2019]s|\s+(?:is|was|should be|changed to))|i meant|make (?:it|that)|change (?:it|that) to|now)?\s*(?:now\s+)?(.+?)(?:\s+now)?[.!\s]*$/i.exec(said.trim());
-  const now = m?.[1]?.trim(), f = readFact(held, today);
+  const f = readFact(held, today), again = f && m?.[1] ? readFact(m[1], today) : null;
+  // "Actually lessons are $70 an hour": the whole of it said again, so only what it is now takes the place of what it was.
+  // And "no, $70" about "$60 an hour" is still by the hour.
+  const only = (again && f && plain(again.about) === plain(f.about) && again.rel === f.rel ? again.value : m?.[1])?.trim(), per = f && only && /^\$\s?\d[\d,.]*$/.test(only) ? /^\$\s?\d[\d,.]*(\s+(?:an?|per|each|for|apiece)\b.*)$/i.exec(f.value)?.[1] ?? "" : "";
+  const now = only && only + per;
   if (!now || !f || now.length > 80 || looksLikeQuestion(now) || !/^(?:no|nope|actually|sorry|wait|oh|wrong|not anymore|correction|it|that|i meant|make|change|he|she|they)\b/i.test(said.trim())) return null;
   if (f.rel === "self") return null;
   // A code is put right by a code, a place by a place: anything else he says is about something else.

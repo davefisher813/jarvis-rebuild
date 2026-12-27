@@ -4,6 +4,8 @@ import { askOf, isStale, openAsks, whichOpen, CARD_MS, type Ask, type AskOption,
 import type { AskActs } from "./AskLine";
 import { Asks, type AskDeps } from "./asks";
 import { hearOpen, takeOpen } from "./askOpen";
+import type { SuggestKind } from "../suggest/behaviour";
+import type { SaidToCard } from "./saidToCard";
 import { showToast } from "../shared/toast";
 import { WRITE_FAILED_MESSAGE } from "../shared/guard";
 
@@ -30,9 +32,12 @@ export function useAsks(deps: AskDeps, msgs: readonly ChatMessage[], o: {
   show: (a: Ask) => void;
   /** A setting of his stands in the way of it: open where that is set. */
   allow: () => void;
+  /** A kind of suggestion he stopped, or took back. */
+  kind: (kind: SuggestKind, stop: boolean) => void;
   /** He is talking or typing in the box (box/capturing.ts). */
   busy: boolean;
-}): { asks: Asks; openId: string | null; held: ReadonlySet<string>; on: AskActs; now: number; said: () => void; /** The card that was open when he began the line he is on. */ up: () => string | null } {
+}): { asks: Asks; openId: string | null; held: ReadonlySet<string>; on: AskActs; now: number; said: () => void; /** The card that was open when he began the line he is on. `his`: he opened it himself. */ up: () => { id: string; his: boolean } | null;
+  /** What that line says to it, done as the tap would do it (saidToCard.ts). */ saidTo: (m: ChatMessage, a: Ask, how: SaidToCard) => Promise<void> } {
   const latest = useRef({ deps, o });
   latest.current = { deps, o };
   const asks = useMemo(() => new Asks(() => latest.current.deps), []);
@@ -60,8 +65,8 @@ export function useAsks(deps: AskDeps, msgs: readonly ChatMessage[], o: {
   const shown = msgs.filter((m) => !held.has(m.id));
   const openId = busy ? (tap && tap.at > from.current ? tap.id : null) : whichOpen(shown, tapped, last, now, unseen.current);
   // What was in front of him when he began the line he is on. A "no" in it can be about that card and about no other.
-  const before = useRef<string | null>(null);
-  useEffect(() => { if (!busy || openId) before.current = openId; });
+  const before = useRef<{ id: string; his: boolean } | null>(null);
+  useEffect(() => { if (!busy || openId) before.current = openId ? { id: openId, his: openId === tapped } : null; });
   const up = useCallback(() => before.current, []);
   // A card folds by itself when its five minutes are over, and never while he is in the middle of something.
   useEffect(() => {
@@ -77,6 +82,17 @@ export function useAsks(deps: AskDeps, msgs: readonly ChatMessage[], o: {
   }, [tapped, asks]);
 
   const answered = useCallback((a: Ask) => { setLast({ at: Date.now(), kind: a.kind }); setTapped(null); }, [setTapped]);
+  /** One of a choice's options: a change is made or goes up on its own card, and what else it stands for is said, handed off or carried back. */
+  const picked = useCallback(async (m: ChatMessage, a: Ask, key: string) => {
+    const r = await asks.pick(m.id, a, key), to = latest.current.o;
+    if (!r) return;
+    if ("say" in r) to.turn(r.say, key, m); else if ("job" in r) to.hand(r.job, m); else to.tell(r.answered, r.option, m);
+  }, [asks]);
+  /** Why a suggestion is not wanted, and, where it is the whole kind, that it is not to be brought up again. */
+  const because = useCallback(async (m: ChatMessage, a: Ask, why: "fine" | "stop" | "later") => {
+    if (a.idea && (why === "stop" || a.idea.why === "stop")) latest.current.o.kind(a.idea.kind, why === "stop");
+    await asks.wave(m.id, a, why);
+  }, [asks]);
   const on = useMemo<AskActs>(() => ({
     yes: (m, a) => {
       if (!asks.tap()) return;
@@ -86,7 +102,7 @@ export function useAsks(deps: AskDeps, msgs: readonly ChatMessage[], o: {
     },
     show: (_m, a) => { if (asks.tap()) latest.current.o.show(a); },
     no: (m, a) => { if (!asks.tap()) return; answered(a); saysSo(asks.no(m.id, a)); },
-    pick: (m, a, key) => { if (!asks.tap()) return; answered(a); saysSo(asks.pick(m.id, a, key).then((r) => { const to = latest.current.o; if (!r) return; if ("say" in r) to.turn(r.say, key, m); else if ("job" in r) to.hand(r.job, m); else to.tell(r.answered, r.option, m); })); },
+    pick: (m, a, key) => { if (!asks.tap()) return; answered(a); saysSo(picked(m, a, key)); },
     words: (m, a) => { latest.current.o.answerIn(m, a); },
     edit: (m, a, key, value) => { setTapped(m.id); saysSo(asks.edit(m.id, a, key, value)); },
     open: (m) => { asks.opened(); setTapped(m.id); },
@@ -95,12 +111,27 @@ export function useAsks(deps: AskDeps, msgs: readonly ChatMessage[], o: {
     undo: (m) => { saysSo(asks.undo(m.id)); },
     flip: (m, a) => { if (asks.tap()) saysSo(asks.flip(m.id, a)); },
     allow: () => { latest.current.o.allow(); },
+    because: (m, a, why) => { if (asks.tap()) saysSo(because(m, a, why)); },
     undoAll: (ids) => { saysSo((async () => { for (const id of [...ids].reverse()) await asks.undo(id); })()); },
-  }), [asks, answered, setTapped]);
+  }), [asks, answered, setTapped, picked, because]);
+  // Said and not tapped, there is no thumb over the next one of the same plan: it opens, as the next question does.
+  const saidTo = useCallback(async (m: ChatMessage, a: Ask, how: SaidToCard): Promise<void> => {
+    const { asks: all, tapped: tell } = { asks, tapped: latest.current.o.tapped };
+    setTapped(null);
+    if ("which" in how || "wait" in how) { setTapped(m.id); return; }
+    if ("no" in how) await all.no(m.id, a);
+    else if ("why" in how) await because(m, a, how.why);
+    else if ("pick" in how) await picked(m, a, how.pick);
+    else if (a.kind === "suggestion") await picked(m, a, a.options![0]!.key);
+    else if (isStale(a, Date.now())) { setTapped(m.id); await all.redraw(m.id, a); }
+    else { tell(a); await all.yes(m.id, a); }
+    const next = a.plan ? openAsks(await latest.current.deps.list()).filter((x) => askOf(x)!.plan?.id === a.plan!.id)[0] : undefined;
+    if (next) setTapped(next.id);
+  }, [asks, because, picked, setTapped]);
   const said = useCallback(() => {
     asks.said(); setTapped(null);
     // What he has had in front of him folds when he goes on to something else.
     for (const id of unseen.current) if (drawn.current.has(id)) unseen.current.delete(id);
   }, [asks, setTapped]);
-  return { asks, openId, held, on, now, said, up };
+  return { asks, openId, held, on, now, said, up, saidTo };
 }

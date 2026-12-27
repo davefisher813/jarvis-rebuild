@@ -33,7 +33,7 @@ const ELSE = /^(?:why|how (?:do(?! i (?:like|take|want))|can|should|would|to|com
 const TIMED = /\d\s*(?:am|pm)\b|\b\d{1,2}:\d{2}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d|\b(?:sun|mon|tues|wednes|thurs|fri|satur)days?\b/i;
 /** Said of a thing itself. The rest are said of somebody, and a question that only has their name in it is not about that. */
 const OF_IT = new Set<Fact["rel"]>(["is", "where", "born"]);
-const SHAPE = /\b(?:called|name of|number of|kind|type|sort|told|tell|said|say|saved?|remember(?:ed)?|again|currently|current|new|latest)\b/;
+const SHAPE = /\b(?:cost|costs|price|priced|prices|charge|charges|run|runs|much|called|name of|number of|kind|type|sort|told|tell|said|say|saved?|remember(?:ed)?|again|currently|current|new|latest)\b/;
 
 export async function known(w: World): Promise<Read | null> {
   const { desk } = w, { q, asks } = w.ask, today = desk.today;

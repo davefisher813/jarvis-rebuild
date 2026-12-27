@@ -13,8 +13,7 @@ import type { EventItem } from "../schedule/types";
 import type { ParsedEntity } from "../paste/deterministic";
 import { classifyLine } from "../paste/deterministic";
 import { readParts, splitParts } from "../paste/parts";
-import { partOfDayTime } from "../paste/spoken";
-import { addDays, addMinutes, nextOccurrence, shiftFitsDay } from "../schedule/calendar";
+import { nextOccurrence } from "../schedule/calendar";
 import { namePatterns } from "../people/mentions";
 import { cancelOf, moveOf, repeatMove } from "./build";
 import type { AskOption } from "./ask";
@@ -27,6 +26,7 @@ import { BY_PHONE, blind, oneThing, type LineContext, type Read, type Refs } fro
 import { pointed } from "./pointing";
 import { wholly } from "./alsoDoes";
 import { finalMeaning, namesBig, plainly } from "./finalMeaning";
+import { BEFORE, remindBefore } from "./remindBefore";
 import { readPlan, scoped, tellWords, type PlanStep } from "./plan";
 
 /** One thing the line holds, in his own words, and what it came to. */
@@ -79,9 +79,6 @@ async function chained(text: string, steps: PlanStep[], desk: Desk, c: LineConte
   return [{ text, read: { kind: "do", jobs, refs } }, ...beside];
 }
 
-const COUNT: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, ten: 10, fifteen: 15, twenty: 20, thirty: 30, "half an": 0.5 };
-/** "And remind me about it the night before", "remind me an hour before": about the thing said just ahead of it. */
-const BEFORE = /^(?:please\s+|also\s+|then\s+|and\s+)*remind me(?:\s+(?:about|of)\s+(?:it|that|this|them)|\s+to\s+(?:go|leave|get ready)(?:\s+for\s+(?:it|that))?)?\s+(?:(?:the\s+)?(night|evening|day|morning)\s+(before|of)|(half an|an?|one|two|three|four|five|six|ten|fifteen|twenty|thirty|\d{1,3})\s*(hours?|hrs?|minutes?|mins?|days?|weeks?)\s+(?:before|early|ahead|prior)(?:\s+(?:it|that))?)$/i;
 /** When a thing the line has just said happens: an event it adds or moves, or a task with a day. */
 function whenIs(c: ProposalContent | undefined): { title: string; date: string; start: string | null } | null {
   if (c?.kind === "save" && c.plan.length === 1) { const p = c.plan[0]!, r = p.result; return r?.date ? { title: p.title, date: r.date, start: r.kind === "event" && r.start && !(r.start === "00:00" && !r.end) ? r.start : null } : null; }
@@ -89,29 +86,6 @@ function whenIs(c: ProposalContent | undefined): { title: string; date: string; 
   if (c?.kind === "create_task" && c.due) return { title: c.text, date: c.due, start: null };
   return null;
 }
-/** The words of that reminder with its day and its clock worked out, or null when it cannot be: what it is before has no hour. */
-export function remindBefore(text: string, of: { title: string; date: string; start: string | null } | null, morning: string): string | null {
-  const m = BEFORE.exec(text.trim().replace(/[.!]+$/, ""));
-  if (!m || !of) return null;
-  let date = of.date, at: string | null;
-  if (m[1]) {
-    const word = m[1].toLowerCase();
-    if (m[2]!.toLowerCase() === "before") date = addDays(date, -1);
-    at = word === "day" || word === "morning" ? morning : partOfDayTime(word)!.hhmm;
-  } else {
-    const n = COUNT[m[3]!.toLowerCase()] ?? Number(m[3]), unit = m[4]![0]!.toLowerCase(), days = unit === "d" ? n : unit === "w" ? n * 7 : 0;
-    if (days) { date = addDays(date, -Math.round(days)); at = of.start ?? morning; }
-    else {
-      if (!of.start) return null;
-      const mins = Math.round(n * (unit === "h" ? 60 : 1));
-      if (!shiftFitsDay(of.start, undefined, -mins)) { date = addDays(date, -1); }
-      at = addMinutes(of.start, -mins);
-    }
-  }
-  const [y, mo, d] = date.split("-").map(Number), [h, min] = at.split(":").map(Number);
-  return `remind me about ${of.title} on ${mo}/${d}/${y} at ${((h! + 11) % 12) + 1}:${String(min).padStart(2, "0")} ${h! < 12 ? "am" : "pm"}`;
-}
-
 /** It means the part before it: "move the dentist to 3 and mark it high priority". What that is has only just been said, so it is never looked up in
  *  what was on the screen before. */
 const LEANS = /^(?:(?:and|then|also|please)\s+)*[a-z]+(?:\s+[a-z]+)?\s+(?:it|them|that one|this one|those|these)\b/i;

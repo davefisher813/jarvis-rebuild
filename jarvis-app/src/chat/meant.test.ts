@@ -16,8 +16,10 @@ describe("what a line points back at", () => {
     ["when is his birthday", "when is Marco Diaz's birthday"], ["remind me to call him tomorrow at 9", "remind me to call Marco Diaz tomorrow at 9"], ["let them know practice is off", "let Marco Diaz know practice is off"],
   ])("a person: %s", (said, want) => { expect(read(said, marco)).toBe(want); });
   it("a name in the line itself is who it is about", () => { expect(read("call Kim and ask her about the field", marco)).toBe("call Kim and ask her about the field"); });
-  it("nobody is guessed: two of one name, or half an hour ago", () => {
-    expect(read("text him i'm late", [his("josh has the balls")])).toBe("text him i'm late");
+  it("nobody is guessed: two people, or half an hour ago", () => {
+    // Two contacts are called Josh. The name he said is the name it goes by, and which of the two it is gets asked before anything is written.
+    expect(read("text him i'm late", [his("josh has the balls")])).toBe("text Josh i'm late");
+    expect(read("text him i'm late", [his("josh and marco have the balls")])).toBe("text him i'm late");
     expect(read("text him i'm late", [his("marco has the balls", 45)])).toBe("text him i'm late");
   });
   const dinner = [his("whats next"), app("Dinner with Marco · 7:00 PM", [["event", "e1", "Dinner with Marco"]])];

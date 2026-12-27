@@ -56,6 +56,8 @@ export async function fromRecords(asked: string, desk: Desk, elsewhere: Elsewher
   const last = await aboutTheLast(w); if (last) return last;
   const week = await theWeek(w); if (week) return week;
   const sky = await theWeather(w); if (sky) return sky;
+  // What a thing costs may be something he told it, or a bill of his: only then is it the world's to say.
+  if (/\b(?:price of|how much)\b/.test(q)) { const told = (await known(w)) ?? (/\bbill\b/.test(q) ? await aboutMoney(w) : null); if (told) return told; }
   const live = outside(w); if (live) return live;
   // "Who do I need to email" is on his list, not in his mail.
   const todo = await toDoTo(w); if (todo) return todo;

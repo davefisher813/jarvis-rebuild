@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useBrainDocs, useCategories, useOptionalBrainMemory, useOptionalStrands, useProfile, useRules, useUserId } from "../data/NotesProvider";
-import { KIND_NAME, readMemory, resumed, writeMemory, type SuggestKind } from "../suggest/behaviour";
+import { useBrainDocs, useCategories, useOptionalBrainMemory, useOptionalStrands, useProfile, useRules, useSettings, useUserId } from "../data/NotesProvider";
+import { KIND_NAME, pullMemory, readMemory, resumed, writeMemory, type SuggestKind } from "../suggest/behaviour";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import RowActionSheet from "../shared/RowActionSheet";
 import SwipeDelete from "../shared/SwipeDelete";
@@ -45,11 +45,12 @@ export default function WhatItRemembersPage({ onBack, also, back: backTo = "Sett
   };
 
   // A kind of suggestion he stopped is his to turn back on, here, behind the same door (suggest/behaviour.ts).
-  const owner = useUserId() ?? "local";
+  const owner = useUserId() ?? "local", settings = useSettings();
   const [stoppedKinds, setStoppedKinds] = useState<SuggestKind[]>(() => readMemory(owner).stopped);
+  useEffect(() => { let on = true; void pullMemory(owner, settings).then(() => { if (on) setStoppedKinds(readMemory(owner).stopped); }, () => {}); return () => { on = false; }; }, [owner, settings]);
   const suggestAgain = (kind: SuggestKind) => {
     const next = resumed(readMemory(owner), kind);
-    writeMemory(owner, next); setStoppedKinds(next.stopped);
+    writeMemory(owner, next, settings); setStoppedKinds(next.stopped);
     showToast({ message: `Suggesting Again \u00b7 ${KIND_NAME[kind]}` });
   };
 

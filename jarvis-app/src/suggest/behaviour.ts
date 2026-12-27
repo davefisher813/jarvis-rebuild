@@ -2,6 +2,7 @@ import { inPrivateArea } from "../categories/privateAreas";
 import type { ProfileData } from "../profile/types";
 import { patternObservation } from "../today/patterns";
 import { durationLeader, planningPatternObservation, type DurationCorrection } from "../today/planningPatterns";
+import { readMirror, writeMirror, type SettingsService } from "../data/SettingsService";
 
 // BEHAVIOUR SUGGESTIONS (Dave's ruling, adopted 26 December 2026, relayed by Alfred: "at most one card at a natural seam, only with a real
 // observation and its count; answers are Confirm, Dismiss, or Stop suggesting this kind; a confirmed suggestion becomes a user-owned preference
@@ -13,9 +14,14 @@ import { durationLeader, planningPatternObservation, type DurationCorrection } f
 // The written ruling could not be read from the repo when this was built; the kinds and the seam are the plainest reading of the app as it is,
 // and docs/catalog/VISUAL-UPGRADE-2026-12-26.md says so.
 
-/** A kind is what "Stop Suggesting This Kind" stops, so it is named in words he would use. */
-export type SuggestKind = "planning" | "weekday";
-export const KIND_NAME: Record<SuggestKind, string> = { planning: "How Long Tasks Take", weekday: "Heavy Days of the Week" };
+/** A kind is what "Stop Suggesting This Kind" stops, so it is named in words he would use. The first two are what was noticed about how he works, and stand
+ *  at the foot of Needs You. The rest are about one thing of his that wants settling, and are put to him in the conversation (chat/ideas.ts, his order of 26
+ *  December 2026). One list of what he stopped, and one place to turn a kind back on. */
+export type SuggestKind = "planning" | "weekday" | "clash" | "bill" | "follow" | "late" | "moved" | "birthday";
+export const KIND_NAME: Record<SuggestKind, string> = {
+  planning: "How Long Tasks Take", weekday: "Heavy Days of the Week",
+  clash: "Two Things at Once", bill: "Bills Coming Up", follow: "Follow-Ups", late: "Late Tasks", moved: "Tasks You Keep Moving", birthday: "Birthdays",
+};
 
 export interface Seen {
   /** The same id the older notices use (today/patterns), so one observation is one thing everywhere. */
@@ -45,7 +51,8 @@ export function seenNow(input: { checkin: ProfileData["checkin"] | undefined; co
 /** "Seen 4 Times". A count of one is not a pattern and is never offered, so the plural is the only form. */
 export const countWords = (n: number): string => `Seen ${n} Times`;
 
-// WHAT HE ANSWERED. Per account, on this phone: his answers are his, and another account on the same phone starts with none.
+// WHAT HE ANSWERED. Per account, and on every device of his since 26 December 2026 ("The same conversation, cards and state on phone and computer"): kept
+// with his settings, with a copy on the phone that is read first. Another account on the same phone starts with none.
 export interface SuggestMemory {
   /** Kinds he stopped, until he turns one back on behind the correct-me door. */
   stopped: SuggestKind[];
@@ -55,17 +62,27 @@ export interface SuggestMemory {
   confirmed: string[];
 }
 export const DISMISS_DAYS = 30;
-const KEY = (owner: string) => "haigen.suggest.v1." + owner;
-const EMPTY: SuggestMemory = { stopped: [], dismissed: {}, confirmed: [] };
+/** Where it was kept before it followed his account. Read once, when there is nothing newer. */
+const OLD = (owner: string) => "haigen.suggest.v1." + owner;
+/** The account's id is in it, so the phone's copy is that account's alone. */
+export const suggestKey = (owner: string): string => `suggest.v1:${owner}`;
 
+const clean = (m: Partial<SuggestMemory> | null | undefined): SuggestMemory => ({ stopped: Array.isArray(m?.stopped) ? m.stopped.filter((k) => k in KIND_NAME) : [], dismissed: m?.dismissed && typeof m.dismissed === "object" ? m.dismissed : {}, confirmed: Array.isArray(m?.confirmed) ? m.confirmed : [] });
 export function readMemory(owner: string): SuggestMemory {
-  try {
-    const m = JSON.parse(localStorage.getItem(KEY(owner)) || "null") as Partial<SuggestMemory> | null;
-    return { stopped: Array.isArray(m?.stopped) ? m!.stopped! : [], dismissed: m?.dismissed && typeof m.dismissed === "object" ? m.dismissed : {}, confirmed: Array.isArray(m?.confirmed) ? m!.confirmed! : [] };
-  } catch { return { ...EMPTY }; }
+  try { return clean(readMirror<Partial<SuggestMemory>>(suggestKey(owner))?.value ?? (JSON.parse(localStorage.getItem(OLD(owner)) || "null") as Partial<SuggestMemory> | null)); } catch { return clean(null); }
 }
-export function writeMemory(owner: string, m: SuggestMemory): void {
-  try { localStorage.setItem(KEY(owner), JSON.stringify(m)); } catch { /* private mode: the answer holds for this visit */ }
+/** The phone's copy first, so the very next look obeys it; the account's follows. */
+export function writeMemory(owner: string, m: SuggestMemory, settings?: SettingsService | null): void {
+  writeMirror(suggestKey(owner), { value: m, updatedAt: 0 });
+  if (settings?.synced) void settings.set(suggestKey(owner), m).catch(() => {});
+}
+/** What he answered on his other device. An answer of this phone's that never went up goes up first, so it is not read over. */
+export async function pullMemory(owner: string, settings: SettingsService | null | undefined): Promise<void> {
+  if (!settings?.synced) return;
+  const mine = readMirror<SuggestMemory>(suggestKey(owner)), old = mine ? null : localStorage.getItem(OLD(owner));
+  if (mine && mine.updatedAt === 0) { await settings.set(suggestKey(owner), mine.value); return; }
+  const had = await settings.pull<SuggestMemory>(suggestKey(owner));
+  if (had === undefined && old) await settings.set(suggestKey(owner), readMemory(owner));
 }
 
 const daysBetween = (from: string, to: string) => (new Date(to + "T12:00:00").getTime() - new Date(from + "T12:00:00").getTime()) / 86_400_000;

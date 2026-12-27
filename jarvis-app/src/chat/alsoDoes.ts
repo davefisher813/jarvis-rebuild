@@ -16,7 +16,7 @@ import { MADE_WORD } from "./tools/otherChanges";
 import type { ParsedEntity } from "../paste/deterministic";
 import { classifyLine, sureTask } from "../paste/deterministic";
 import { normalizeSpoken, partOfDayTime } from "../paste/spoken";
-import { matchDay, onlyWhen, readWhen } from "../paste/when";
+import { EVENT_WORD, matchDay, onlyWhen, readWhen } from "../paste/when";
 import { readFact } from "./memory";
 import { personReceipt, type PersonField } from "../paste/personLine";
 import { birthdayMonthDay } from "../people/birthdays";
@@ -118,16 +118,49 @@ async function beforeIt(t: string, text: string, desk: Desk): Promise<Read | nul
 }
 
 const SO_THAT = /^remind\s+me\s+(?:that\s+)?(?!to\b|about\b|of\b|at\b|on\b|in\b|when\b|every\b|before\b|after\b|the\s+(?:day|night|morning)\b|\d)(.+)$/i;
-const STATES = /^(?:the\s+|my\s+|our\s+)?[\w'\u2019-]+(?:\s+[\w'\u2019-]+){0,4}?\s+(?:is|are|has|have|starts?|needs?|ends?|expires?|closes?|opens?|leaves?|arrives?|gets?|wants?|likes?|said)\b/i;
+const STATES = /^(?:the\s+|my\s+|our\s+)?[$\w'\u2019-]+(?:\s+[\w'\u2019-]+){0,4}?\s+(?:is|are|has|have|starts?|needs?|ends?|expires?|closes?|opens?|leaves?|arrives?|gets?|wants?|likes?|said)\b/i;
 /** "Remind me the rent is due on the 1st": what it says is the reminder, on the day it names, at the hour his mornings start. */
-function remindThat(t: string, text: string, desk: Desk, morning: string): Read | null {
-  const m = SO_THAT.exec(t), says = m?.[1]?.trim();
-  if (!says || !STATES.test(says)) return null;
-  const w = readWhen(lower(says), desk.today), day = w.day && !w.day.past ? w.day : null;
-  if (w.repeat || w.time) return null;
+async function remindThat(t: string, text: string, desk: Desk, c: LineContext, morning: string): Promise<Read | null> {
+  const about = /^remind\s+me\s+(?:about|of)\s+(.+)$/i.exec(t)?.[1]?.trim(), says = about ?? SO_THAT.exec(t)?.[1]?.trim();
+  if (!says) return null;
+  const w = readWhen(lower(says), desk.today), day = w.day && !w.day.past ? w.day : null, states = !about && STATES.test(says);
+  // "Remind me that the trash goes out at 7 tonight": told when to be told.
+  if (!about && !states) {
+    if (!/^remind\s+me\s+that\b/i.test(t) || !w.time) return null;
+    const got = await c.planned(classifyLine(`remind me to ${says}`, desk.today, c.ctx));
+    return got?.plan.result?.reminder ? { kind: "do", jobs: [{ content: { kind: "save", plan: [got.plan], ...(got.names ? { names: got.names } : {}) }, own: true }] } : null;
+  }
+  // "Remind me that the meeting is at 3 tomorrow" says when the meeting is, and a reminder at 3 would come too late. It goes on his calendar with an alert
+  // ahead of it, or the one that is there already gets the alert.
+  if (w.time) {
+    const e = classifyLine(says, desk.today, c.ctx);
+    if (e.kind !== "event" || !e.date || !e.start || e.date < desk.today || (about && (e.recurrence || !EVENT_WORD.test(e.title.toLowerCase())))) return null;
+    const named_ = (await desk.eventsOn(e.date)).filter((x) => !!namedBy(e.title, x.data.title)?.sure), there = named_.filter((x) => x.data.start === e.start), late = e.date === desk.today && addMinutes(e.start, -60) <= desk.now;
+    // "Remind me about dinner at 5", and dinner is at 7: 5 is when he wants to hear it.
+    if (about && named_.length === 1 && !there.length) { const title = named_[0]!.data.title; return doing({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, date: e.date, reminder: { time: e.start, repeat: { kind: "once" }, startDate: e.date } }, write: { raw: text } }] }); }
+    if (late) return null;
+    if (there.length === 1) return doing({ kind: "edit", of: "event", items: [{ id: there[0]!.id, title: there[0]!.data.title }], set: { act: "alert", mins: 60 } });
+    const got = await c.planned(e);
+    return got?.plan.result ? { kind: "do", jobs: [{ content: { kind: "save", plan: [{ ...got.plan, result: { ...got.plan.result, alertMin: 60 } }], ...(got.names ? { names: got.names } : {}) }, own: true }] } : null;
+  }
+  if (about) {
+    if (!day || w.repeat) return null;
+    // "Remind me about dinner tomorrow", and it is on tomorrow: that one gets its alert. "Remind me about Kim's birthday on March 3" rings that morning,
+    // and is not a question about her birthday.
+    const what = strip(`${says.slice(0, day.at)} ${says.slice(day.end)}`.replace(/\s{2,}/g, " ").trim().replace(/\s+(?:on|by|for|at)$/i, "")), on = (await desk.eventsOn(day.iso)).filter((x) => !!namedBy(what, x.data.title)?.sure);
+    if (on.length === 1 && on[0]!.data.start !== "00:00") return doing({ kind: "edit", of: "event", items: [{ id: on[0]!.id, title: on[0]!.data.title }], set: { act: "alert", mins: 60 } });
+    const title = titleCase(what.replace(/^(?:the|my|our)\s+/i, ""));
+    return on.length || !title ? null : doing({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, date: day.iso, reminder: { time: morning, repeat: { kind: "once" }, startDate: day.iso } }, write: { raw: text } }] });
+  }
+  // "Remind me that trash day is every Tuesday": it rings on Tuesdays.
+  if (w.repeat) {
+    const what = strip(says.replace(new RegExp(`\\b${w.repeat.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i"), " ").replace(/\s{2,}/g, " ").trim().replace(/\s+(?:is|are|on|happens|comes)$/i, "").replace(/\s+(?:is|are)$/i, "").replace(/^(?:the|my|our)\s+/i, ""));
+    const got = what ? await c.planned(classifyLine(`remind me ${w.repeat.text} about ${what}`, desk.today, c.ctx)) : null;
+    return got?.plan.result?.reminder ? { kind: "do", jobs: [{ content: { kind: "save", plan: [got.plan] }, own: true }] } : null;
+  }
   // "Remind me that Kim likes tea" has no day in it and will be true tomorrow: something to know, not something to do.
   if (!day && readFact(text, desk.today)) return null;
-  const rest = strip((day ? `${says.slice(0, day.at)} ${says.slice(day.end)}` : says).replace(/\s{2,}/g, " ").replace(/^(?:the|my|our)\s+/i, "").trim().replace(/\s+(?:on|by|for|at)$/i, "")), title = titleCase(rest);
+  const rest = strip((day ? `${says.slice(0, day.at)} ${says.slice(day.end)}` : says).replace(/\s{2,}/g, " ").replace(/^(?:the|my|our)\s+/i, "").trim().replace(/\s+(?:on|by|for|at)$/i, "").replace(day ? /(?<=\S)\s+(?:is|are|was|were)$/i : /$^/, "")), title = titleCase(rest);
   const reminder = day ? { time: morning, repeat: { kind: "once" as const }, startDate: day.iso } : { time: "", scheduleKind: "unscheduled" as const, repeat: { kind: "once" as const }, startDate: desk.today };
   return doing({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, ...(day ? { date: day.iso } : {}), reminder }, write: { raw: text } }] });
 }
@@ -376,6 +409,21 @@ const BUDGET: [RegExp, (m: RegExpExecArray) => [string, number]][] = [
   [new RegExp(`^(?:my\\s+|the\\s+|our\\s+)?(.+?)\\s+(?:budget|limit)\\s+(?:is|=|:)\\s*(?:now\\s+)?${AMOUNT}(?:\\s+(?:a|per|each|this|every)\\s+month)?$`, "i"), (m) => [m[1]!, money(m, 2)]],
   [new RegExp(`^budget\\s+${AMOUNT}\\s+(?:for|on)\\s+(.+?)(?:\\s+(?:a|per|each|this|every)\\s+month)?$`, "i"), (m) => [m[2]!, money(m, 1)]],
 ];
+/** "Add $50 to my food budget", "cut the gas budget by 20": the limit he has this month, that much more or less. */
+const BUDGET_BY: [RegExp, (m: RegExpExecArray) => [string, number]][] = [
+  [new RegExp(`^(?:add|put)\\s+(?:another\\s+)?${AMOUNT}(?:\\s+more)?\\s+(?:to|in|into|on)\\s+(?:my\\s+|the\\s+|our\\s+)?(.+?)\\s+(?:budget|limit)$`, "i"), (m) => [m[2]!, money(m, 1)]],
+  [new RegExp(`^(?:take|cut|drop|remove)\\s+${AMOUNT}\\s+(?:from|off|out of|off of)\\s+(?:my\\s+|the\\s+|our\\s+)?(.+?)\\s+(?:budget|limit)$`, "i"), (m) => [m[2]!, -money(m, 1)]],
+  [new RegExp(`^(?:raise|increase|bump(?:\\s+up)?|up|grow)\\s+(?:my\\s+|the\\s+|our\\s+)?(.+?)\\s+(?:budget|limit)\\s+(?:up\\s+)?by\\s+${AMOUNT}$`, "i"), (m) => [m[1]!, money(m, 2)]],
+  [new RegExp(`^(?:lower|decrease|cut|reduce|drop|trim)\\s+(?:my\\s+|the\\s+|our\\s+)?(.+?)\\s+(?:budget|limit)\\s+(?:down\\s+)?by\\s+${AMOUNT}$`, "i"), (m) => [m[1]!, -money(m, 2)]],
+];
+async function budgetBy(t: string, desk: Desk): Promise<Read | null> {
+  const hit = BUDGET_BY.map(([re, get]) => { const m = re.exec(t); return m ? get(m) : null; }).find(Boolean);
+  if (!hit || !desk.has.tracker || !Number.isFinite(hit[1])) return null;
+  const said = bare(hit[0]).replace(/^(?:monthly|spending)\s+/i, ""), month = desk.today.slice(0, 7), now = (await desk.money()).budgets.find((b) => b.data.month === month)?.data.allocations ?? {};
+  const name = Object.keys(now).find((k) => same(k, said)) ?? Object.keys(now).find((k) => namedBy(said, k)?.exact), has = name ? now[name]! : null;
+  if (!name || has === null) return ask(`How Much Is the ${titleCase(said)} Budget?`, `set my ${said} budget to `, [`No ${titleCase(said)} Budget This Month`, NOTHING]);
+  return doing({ kind: "set_budget", month, name, cents: Math.max(0, has + hit[1]) });
+}
 async function budget(t: string, desk: Desk): Promise<Read | null> {
   const hit = BUDGET.map(([re, get]) => { const m = re.exec(t); return m ? get(m) : null; }).find(Boolean);
   if (!hit || !desk.has.tracker || !Number.isFinite(hit[1]) || hit[1] < 0) return null;
@@ -407,13 +455,14 @@ const SUB: RegExp[] = [
   new RegExp(`^(?:add|track|save|start)\\s+(?:an?\\s+|my\\s+|the\\s+)?(?:new\\s+)?(.+?)\\s+(?:subscription|membership)(?:\\s*(?::|,|at|for|is)?\\s*${RATE})?$`, "i"),
   new RegExp(`^(?:add|track|save|start)\\s+(?:an?\\s+|my\\s+)?(?:new\\s+)?subscription\\s*(?::|to|for)?\\s*(.+?)(?:\\s*(?::|,|at|for|is)?\\s*${RATE})?$`, "i"),
   new RegExp(`^(?:i\\s+|we\\s+)?(?:just\\s+)?(?:signed up for|subscribed to)\\s+(.+?)(?:\\s*(?::|,|at|for|it'?s|which is)?\\s*${RATE})?$`, "i"),
-  new RegExp(`^(?:my\\s+)?(.+?)(?:\\s+subscription|\\s+membership)?\\s+(?:is|costs?(?:\\s+me)?|runs?(?:\\s+me)?)\\s+${AMOUNT}(?:\\s*(?:a|per|each|every|\\/)\\s*(month|mo|year|yr|week)|\\s+(monthly|yearly|annually|weekly))$`, "i"),
+  new RegExp(`^(?:my\\s+|the\\s+|an?\\s+)?(.+?\\s+(?:subscription|membership))\\s*(?::|,|at|for)?\\s*${RATE}$`, "i"),
+  new RegExp(`^(?:my\\s+)?(?!(?:the|our)\\s)(.+?)(?:\\s+subscription|\\s+membership)?\\s+(?:is|costs?(?:\\s+me)?|runs?(?:\\s+me)?)\\s+${AMOUNT}(?:\\s*(?:a|per|each|every|\\/)\\s*(month|mo|year|yr|week)|\\s+(monthly|yearly|annually|weekly))$`, "i"),
 ];
 function subscription(t: string, desk: Desk): Read | null {
   if (!desk.has.tracker) return null;
   const m = SUB.map((re) => re.exec(t)).find(Boolean);
   if (!m || /\b(?:budget|rent|mortgage|bill|insurance|i|he|she|they|we)\b/i.test(m[1]!)) return null;
-  const name = titleCase(bare(m[1]!)), cents = m[2] ? centsOf(m[2]) : 0;
+  const name = titleCase(bare(m[1]!).replace(/\s+(?:subscription|membership)$/i, "")), cents = m[2] ? centsOf(m[2]) : 0;
   if (!cents) return ask(`How Much Is ${name}?`, `add ${name} subscription `);
   return doing({ kind: "add_sub", name, cents, every: PER[(m[3] ?? m[4] ?? "month").toLowerCase()] ?? "Monthly" });
 }
@@ -699,6 +748,6 @@ export async function alsoDoes(text: string, asked: string, desk: Desk, c: LineC
   if (!t || /^(?:if|unless|when|maybe)\b/i.test(t)) return null;
   const bill = desk.has.ledger ? billIt(t, c) : null, his = bill ? (await billChange(bill.t, text, desk, c, bill.id)) ?? (await billPaid(bill.t, desk, bill.id)) : null;
   if (his) return his;
-  return newCard(t, desk, c) ?? (await beforeIt(t, text, desk)) ?? remindThat(t, text, desk, c.ctx.morning ?? "08:00") ?? putOn(t, text, desk, c.ctx.morning ?? "08:00") ?? whenThere(t, text, desk, c.ctx.morning ?? "08:00") ?? rings(t, text, desk) ?? hisHours(t, desk) ?? keptFree(t, text, desk) ?? (await newList(t, desk)) ?? (await starts(t, desk)) ?? (await came(text, desk, c)) ?? (await onCard(t, text, desk, c))
-    ?? (await billChange(t, text, desk, c)) ?? (await billPaid(t, desk)) ?? (await savedUp(t, desk)) ?? (await budget(t, desk)) ?? (await balance(t, desk)) ?? subscription(t, desk) ?? body(t, desk) ?? ranked(t, desk, c) ?? (await steps(t, desk, c)) ?? (await joins(t, desk));
+  return newCard(t, desk, c) ?? (await beforeIt(t, text, desk)) ?? (await remindThat(t, text, desk, c, c.ctx.morning ?? "08:00")) ?? putOn(t, text, desk, c.ctx.morning ?? "08:00") ?? whenThere(t, text, desk, c.ctx.morning ?? "08:00") ?? rings(t, text, desk) ?? hisHours(t, desk) ?? keptFree(t, text, desk) ?? (await newList(t, desk)) ?? (await starts(t, desk)) ?? (await came(text, desk, c)) ?? (await onCard(t, text, desk, c))
+    ?? (await billChange(t, text, desk, c)) ?? (await billPaid(t, desk)) ?? (await savedUp(t, desk)) ?? (await budgetBy(t, desk)) ?? (await budget(t, desk)) ?? (await balance(t, desk)) ?? subscription(t, desk) ?? body(t, desk) ?? ranked(t, desk, c) ?? (await steps(t, desk, c)) ?? (await joins(t, desk));
 }

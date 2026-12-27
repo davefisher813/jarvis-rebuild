@@ -5,6 +5,7 @@ import { Check } from "../shared/icons";
 import AskCard from "./AskCard";
 import { actOf, canUndo, isStale, type Ask, type Job, type Plan } from "./ask";
 import type { ChatMessage } from "./ChatService";
+import type { IdeaKind } from "./ideas";
 import { CANCEL_LABEL, cardFace, confirmLabel, subjectOf } from "./tools/proposals";
 import type { DeletedOf } from "./tools/changes";
 import type { EditOf } from "./tools/edits";
@@ -33,7 +34,11 @@ export interface AskActs {
   undoAll(ids: string[]): void;
   /** What HAiGEN may do, where the setting that stands in the way is his to move. */
   allow(): void;
+  /** Why he waved a suggestion off, when he cares to say; "later" takes a reason back. */
+  because(m: ChatMessage, a: Ask, why: "fine" | "stop" | "later"): void;
 }
+/** How long a suggestion he waved off still asks why, quietly, under its line. */
+const WHY_FOR_MS = 10 * 60_000;
 const FLIP_FOR_MS = 24 * 3_600_000;
 /** A quiet way on under a finished line. */
 export interface LineAct { label: string; onTap: () => void }
@@ -46,7 +51,9 @@ export function askName(a: Ask): string {
   return a.tool ? "Proposed Change" : "Approval Required";
 }
 const OF: Record<EditOf | DeletedOf, RowKind> = { task: "task", event: "event", note: "note", project: "project", goal: "goal", person: "person", waiting: "person", bill: "money", expense: "money", strand: "insight", memory: "insight" };
+const IDEA_OF: Record<IdeaKind, RowKind> = { clash: "event", bill: "money", follow: "person", late: "task", moved: "task", birthday: "person" };
 const glyphFor = (a: Ask): RowKind => {
+  if (a.idea) return IDEA_OF[a.idea.kind];
   const c = actOf(a.act);
   switch (c?.kind) {
     case "move_event": case "cancel_events": return "event";
@@ -92,6 +99,11 @@ export default function AskLine({ m, a, open, now, on, line }: {
         {a.state === "open" && <button type="button" className="answer-door ask-other" onClick={() => on.words(m, a)}>Something Else</button>}
       </AskCard>;
     }
+    // One or two ways to settle it, and never the box: he can always just say what he wants.
+    if (a.kind === "suggestion" && a.options?.length) {
+      const [first, second] = a.options;
+      return <AskCard {...words} yes={first!.label} onYes={() => on.pick(m, a, first!.key)} {...(second ? { also: second.label, onAlso: () => on.pick(m, a, second.key) } : {})} />;
+    }
     if (a.kind === "question") return <AskCard {...words} yes="Answer" onYes={() => on.words(m, a)} />;
     return <AskCard {...words} no={CANCEL_LABEL} yes={a.yes ?? (c ? confirmLabel(c) : "Yes")} onYes={() => on.yes(m, a)} onEdit={(key, value) => on.edit(m, a, key, value)} />;
   }
@@ -112,6 +124,8 @@ export default function AskLine({ m, a, open, now, on, line }: {
     ...(canUndo(a, now) ? [{ label: "Undo", onTap: () => on.undo(m) }] : []),
     // For as long as it is likely to be noticed: after that the time is changed like any other.
     ...(a.state === "done" && a.flip && now - a.at < FLIP_FOR_MS ? [{ label: a.flip.label, onTap: () => on.flip(m, a) }] : []),
+    ...(a.state === "declined" && a.idea?.why === "later" && now - a.at < WHY_FOR_MS ? [{ label: "It’s Fine as It Is", onTap: () => on.because(m, a, "fine") }, { label: "Stop Suggesting This Kind", onTap: () => on.because(m, a, "stop") }] : []),
+    ...(a.state === "declined" && a.idea?.why === "stop" && now - a.at < WHY_FOR_MS ? [{ label: "Suggest These Again", onTap: () => on.because(m, a, "later") }] : []),
   ];
   return <>{line(m, acts)}</>;
 }
@@ -134,7 +148,7 @@ export function PlanLine({ m, plan, jobs, openId, now, on, line, find }: {
   // A message is written, and nobody has it until he sends it: it is counted as that, and never as something done.
   const isDraft = (a: Ask) => actOf(a.act)?.kind === "draft_message", drafts = done.filter((j) => isDraft(j.ask)).length, did = done.length - drafts, all = done.length === plan.n;
   return <div className="ask-plan" role="group" aria-label="Plan" data-mid={m.id}>
-    <div className="ask-plan-title chat-text">{plan.title}</div>
+    <div className="ask-plan-title chat-text" data-user-text="">{plan.title}</div>
     <div className="facts">
       {(did > 0 || !all) && <span className={all ? "fact good" : "fact"}>{all ? (drafts ? `${did} Done` : `All ${plan.n} Done`) : `${did} of ${plan.n} Done`}</span>}
       {drafts > 0 && <span className="fact">{drafts === 1 ? "Message Ready, Not Sent" : `${drafts} Messages Ready, Not Sent`}</span>}

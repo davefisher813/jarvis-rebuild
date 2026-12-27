@@ -114,7 +114,7 @@ import { personLine, type PersonLine } from "./personLine";
 import type { StrandCategory } from "../brain/strands/types";
 import type { Recurrence, RepeatRule } from "../notes/types";
 import { normalizeSpoken, partOfDayTime } from "./spoken";
-import { exactMentions } from "../people/mentions";
+import { exactMentions, namePatterns } from "../people/mentions";
 import { readDuration, readAreaTag, cutWords } from "../tasks/quickWords";
 import { addDays, minToHHMM, todayISO } from "../schedule/calendar";
 import { EVENT_WORD, clocksOf, endAfter, firstDay, firstOf, matchDue, matchSoon, matchStretch, nextDate, readWhen, reminderRule, sameNight, settle, type TimeHit, matchBegins } from "./when";
@@ -145,6 +145,8 @@ export interface CaptureContext {
   // this contact ("Mom" for Linda Fisher, People handoff 2026-09-16), matched
   // under the same narrow rules as the name (mentions.ts namePatterns).
   people?: { id: string; name: string; aliases?: string[] }[];
+  /** The names of the people he knows, for telling somebody he pays from a company that bills him. Nobody is attached to anything by them. */
+  knows?: readonly string[];
   projects?: { id: string; title: string }[];
   // Phase 0.5 (PHASE05-DESIGN.md): the unanchored follow up opener named in
   // Phase 0 D11. Passed by smartPaste behind memory_v1; absent, the anchored
@@ -275,6 +277,45 @@ export function readExpense(raw: string, spans: string[]): { amountCents: number
   }
   rest = rest.replace(/\s{2,}/g, " ").trim();
   return { amountCents: Math.round(amount * 100), merchant: rest || "Payment" };
+}
+
+/** What people are billed for, by the names they have for it. */
+export const OWED_FOR = "rent|mortgage|electric(?:ity)?|water|gas|internet|wifi|phone|cable|insurance|car insurance|health insurance|car payment|car note|tuition|day\\s?care|hoa|trash|heat|heating|credit card|student loans?|gym";
+// AN AMOUNT IN A LINE IS NOT A BILL (26 December 2026: "remind me to ask Josh about the $40 Friday" put up "Add Bill? Ask Josh About The"). "Bring $20 for the
+// gift", "venmo Kim $15", "collect $50 from each parent" and "pay the ref $40" are things to do, saved like any other, and the amount is part of what they say.
+// A bill is what he is charged: it says so (a bill, the rent, due), it comes round again, it is a company he pays by its name ("pay Geico $214"), or it is a
+// name, an amount and a day with nothing to do in it. Somebody he knows, and somebody he calls by what they do, is paid and not billed.
+const CHARGED = new RegExp(`\\b(?:bills?|dues?|${OWED_FOR}|subscription|membership|premium|taxes|lease|loan)\\b`, "i");
+const WITH_MONEY = /^(?:phone|ring|venmo|zelle|paypal|cash\s?app|tip|refund|raise|sell|win|loan|put|add|spend|budget|offer|bid|quote|negotiate|request|use|try|see|look|find|figure|meet|start|set|make|pick|go|remind|hand|have|let|earn|save|keep|hide|count|stash|front|spot|cover|dispute|contest|question|argue|fight|cancel|lower|split|divide|forward|print|scan|file|claim|itemize|verify|review|compare|estimate|total|calculate|double-?check)\b/i;
+const PAY_THEM = /^pay\s+(?:\S+\s+back\b|(?:back|off|for|out|in|up)\b|\$|(?:the|my|our|his|her|their|each|every|all)\s|(?:him|her|them|me|us|everyone|everybody|someone|somebody|people|kids|parents|players|refs|coaches)\b)/i;
+/** "Water bill $40" begins with a word that is also something to do ("water the plants"). Beside a bill's own words it is the bill. */
+const BILL_FIRST = new RegExp(`^(?:${OWED_FOR})\\s+(?:bills?\\b|payment\\b|is\\b|for\\b|of\\b|due\\b|\\$)`, "i");
+/** "$30 a month": how often it is charged, said with the price. */
+const RATE = /\s*(?:\b(?:an?|per|each|every)\s+|\/\s*)(month|mo|year|yr|week|quarter)\b|\s+\b(monthly|yearly|annually|weekly|quarterly)\b/i;
+const RATES: Record<string, Pick<ParsedEntity, "recurrence" | "interval">> = { month: { recurrence: "monthly" }, year: { recurrence: "monthly", interval: 12 }, week: { recurrence: "weekly" }, quarter: { recurrence: "monthly", interval: 3 } };
+const rateOf = (t: string) => { const m = RATE.exec(t), w = (m?.[1] ?? m?.[2] ?? "").toLowerCase(); return m ? { text: m[0], ...RATES[/^mo/.test(w) ? "month" : /^(?:y|ann)/.test(w) ? "year" : /^w/.test(w) ? "week" : "quarter"]! } : null; };
+const billed = (t: string, o: { again: boolean; day: boolean; remind: boolean; knows: boolean }): boolean => {
+  // "Add my water bill $40": the words that say to keep it are not what is done with it.
+  const what = t.replace(/^(?:(?:and|also|then|so|oh|ok|okay|please|before\s+i\s+forget)[,\s]+)+/i, "").replace(/^(?:add|put\s+in|log|save|track|record|enter|create|new)\s+(?:(?:an?|the|my|our|another)\s+)?(?=[a-z])(?!\$)/i, "");
+  if (o.remind) return false;
+  if (BILL_FIRST.test(what)) return true;
+  if (/^pay\b/i.test(what)) return o.again || CHARGED.test(what) || !(o.knows || PAY_THEM.test(what));
+  return !sureOpener(what) && !WITH_MONEY.test(what) && (o.again || o.day || CHARGED.test(what));
+};
+// WHAT HE JUST SPENT, JOTTED DOWN: "lunch $12", "$60 at Target", "gas 40". No verb and no day still to come. A small bare number could be an hour, so without
+// a dollar sign it takes one no clock has.
+const SPENDS = "(?:breakfast|brunch|lunch|dinner|coffee|food|snacks?|drinks?|beers?|groceries|takeout|pizza|donuts?|ice cream|gas|fuel|parking|tolls?|uber|lyft|taxi|cab|haircut|car wash|laundry|dry cleaning|postage|stamps)";
+const JOTTED = [
+  new RegExp(`^(?:the\\s+)?(${SPENDS})(\\s+with\\s+[\\w'\u2019&. -]{2,40}?)?(?:\\s+(?:at|from)\\s+([\\w'\u2019&. -]{2,40}?))?\\s*[:,-]?\\s+(?:for\\s+)?(\\$?\\s?\\d[\\d,]*(?:\\.\\d{1,2})?)$`, "i"),
+  new RegExp(`^(\\$\\s?\\d[\\d,]*(?:\\.\\d{1,2})?|\\d[\\d,]*(?:\\.\\d{1,2})?(?=\\s+(?:for|on|in)\\s))\\s+(?:for\\s+|on\\s+|in\\s+)?(?:the\\s+|some\\s+)?(${SPENDS})(?:\\s+(?:at|from|with)\\s+(.{2,40}))?$`, "i"),
+  /^(\$\s?\d[\d,]*(?:\.\d{1,2})?)\s+at\s+(?!\d)(.{2,40})$/i];
+function jotted(line: string): { amountCents: number; merchant: string } | null {
+  // "20 for dinner" may be how many are coming: a bare number for a meal counts as money only when he says to write it down.
+  const t = line.replace(/^(?:please\s+)?(?:log|record|enter|track|note|jot\s+down|put\s+down|write\s+down|mark\s+down|add)\s+/i, ""), told = t !== line;
+  if (!told && /^\d[\d,.]*\s+(?:for|on)\s+(?:the\s+)?(?:breakfast|brunch|lunch|dinner|food|snacks?|drinks?|beers?|pizza|donuts?|ice cream)\b/i.test(t)) return null;
+  const [a, b, c] = [JOTTED[0]!.exec(t), JOTTED[1]!.exec(t), JOTTED[2]!.exec(t)], sum = (a?.[4] ?? b?.[1] ?? c?.[1])?.trim(), n = Number(sum?.replace(/[$,\s]/g, ""));
+  if (!sum || !n || (!/\$|\./.test(sum) && !(n > 12 && n < 1000))) return null;
+  return { amountCents: Math.round(n * 100), merchant: (a ? a[3] ?? `${a[1]}${a[2] ?? ""}` : b ? b[3] ?? b[2] : c![2])!.trim() };
 }
 
 function matchAmount(lower: string): { amount: number; text: string } | null {
@@ -439,7 +480,8 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   const said = named ?? ctx.day ?? null, onDays = rule?.recurrence === "weekdays" ? [1, 2, 3, 4, 5] : rule?.nth ? undefined : rule?.days;
   const date = (rule?.days || rule?.dates || (said && onDays)) && !(said && onDays?.includes(new Date(said + "T12:00:00").getDay()))
     ? firstDay({ ...rule!, ...(onDays ? { days: onDays } : {}) }, said ?? (time && ctx.now && time <= ctx.now ? addDays(today, 1) : today)) : said;
-  const money = matchAmount(lower);
+  const sum = matchAmount(lower), knows = !!sum && [...(ctx.knows ?? []), ...(ctx.people ?? []).flatMap((p) => [p.name, ...(p.aliases ?? [])])].some((n) => namePatterns(n, []).some((re) => re.test(t)));
+  const money = sum && billed(t, { again: !!repeat || RATE.test(lower.slice(lower.indexOf(sum.text) + sum.text.length)), day: !!date, remind: remindLead, knows }) ? sum : null;
   const remindMe = remindLead ? REMIND_RE.exec(t) : null;
   const spans = [begins?.text, dayHit?.text, due?.text, timeHit?.text, repeat && !repeat.odd ? repeat.text : null, when.until?.text, money?.text, remindMe?.[0]].filter(Boolean) as string[];
 
@@ -474,9 +516,11 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // "Finish the report in 2 hours", "a lesson with Josh for 1 hour": the length is out, and the word that led to it goes with it.
   if (dur) rest = rest.replace(/\s+(?:in|within|for|about|of)$/i, "").trim() || rest;
   // "Remind me every Monday at 6:30 to lift": the "to" belonged to the words that are out now.
-  const bare = remindMe ? rest.replace(/^[\s,;:-]*(?:to\s+|(?:about|of)\s+)?(?=\S)/i, "").replace(/\s+(?:until|till|unless)\s+(?:it(?:['\u2019]s|\s+is)|i(?:['\u2019]ve)?|they(?:['\u2019]re|\s+are))\s+(?:done|finished|did(?:\s+it)?|do(?:\s+it)?|have\s+done\s+it|complete|gone)$/i, "") : rest;
+  const bare = remindMe ? rest.replace(/^[\s,;:-]*(?:to\s+|(?:about|of)\s+(?:(?:the|my|our)\s+(?=\S+\s*$|\S+\s+\S))?)?(?=\S)/i, "").replace(/\s+(?:until|till|unless)\s+(?:it(?:['\u2019]s|\s+is)|i(?:['\u2019]ve)?|they(?:['\u2019]re|\s+are))\s+(?:done|finished|did(?:\s+it)?|do(?:\s+it)?|have\s+done\s+it|complete|gone)$/i, "") : rest;
   // "Gym bag in the car, remind me when I leave tonight": with a clock on it, "when I leave" has said its piece. With none it stays, because it is all there is.
-  const words = remindMe && time ? bare.replace(WHEN_I, "").replace(/[\s,]+$/, "").trim() || bare : bare;
+  // "Remind me my mom's birthday is March 3": the day is out, and the "is" that led to it goes with it.
+  const bared = remindMe && dayHit && /\s(?:is|are|was|were)$/i.test(bare) && bare.split(/\s+/).length > 2 ? bare.replace(/\s+(?:is|are|was|were)$/i, "") : bare;
+  const words = remindMe && time ? bared.replace(WHEN_I, "").replace(/[\s,]+$/, "").trim() || bared : bared;
   const clocks = (withDay: boolean): Pick<ParsedEntity, "clocks"> => {
     if (!timeHit?.other) return {};
     const pick = (h: { hhmm: string; end?: string }): ClockPick => {
@@ -534,7 +578,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // still a bill (owed), and a line without all three words is read as it
   // always was. The day is only the one he named; none means today.
   const gone = when.day?.past ? when.day : null;
-  const spent = readExpense(t, [dayHit?.text, gone?.text, timeHit?.text].filter(Boolean) as string[]);
+  const spent = readExpense(t, [dayHit?.text, gone?.text, timeHit?.text].filter(Boolean) as string[]) ?? (!time && !repeat && !remindLead && (!date || date <= today) ? jotted(stripDateWords(t, [dayHit?.text, gone?.text].filter(Boolean) as string[]).replace(/\s+(?:yesterday|today|tonight|just now)$/i, "")) : null);
   // "Spent 30 on gas yesterday" was filed today, at a place called Gas Yesterday.
   const saidYesterday = /\byesterday\b/i.test(t);
   if (spent) {
@@ -674,17 +718,19 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // because the parse has no other word for it, and applyCapture files any
   // task-kind result that carries `bill` in the ledger, never as a task (and
   // TasksService.createTask would refuse it if anything tried). An amount he
-  // wrote is the one switch: no amount, no bill. The date is only the day he
+  // wrote is the one switch: no amount, no bill (and see billed, above, for the
+  // lines with one that are something to do). The date is only the day he
   // named, and the repeat rides along only when he wrote one ("$1,200 rent on
   // the 1st" is not a claim that rent is monthly, however obvious that is;
   // "every month" is).
   if (money) {
+    const rate = rule ? null : rateOf(t.slice(lower.indexOf(money.text) + money.text.length));
     return {
       kind: "task",
-      title: titleCase(stripDateWords(t, spans)),
+      title: titleCase(stripDateWords(rate ? t.replace(rate.text, " ") : t, spans).replace(/\s+(?:is|are|was|were|costs?)$/i, "")),
       bill: { amount: money.amount },
       ...(date ? { date } : {}),
-      ...(rule ? { recurrence: rule.recurrence, ...(rule.interval ? { interval: rule.interval } : {}) } : {}),
+      ...(rule ? { recurrence: rule.recurrence, ...(rule.interval ? { interval: rule.interval } : {}) } : rate ? { recurrence: rate.recurrence!, ...(rate.interval ? { interval: rate.interval } : {}) } : {}),
       // A bill comes round every week, or every one, two, three, six or twelve months. One that comes any other way is not filed as if it did.
       confident: !repeat?.odd && !(rule?.interval && !(rule.recurrence === "monthly" && [2, 3, 6, 12].includes(rule.interval))),
       raw: orig,
@@ -709,7 +755,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // someone else's doing (followUpOpener above).
   // A thing to do "this weekend", said on the Saturday, has until the end of it. Due today, it would be late by Sunday morning.
   const doBy = date && !rule && dayHit?.through && date === dayHit.iso && date <= today ? dayHit.through : date;
-  if (!counts && !repeat?.odd && (sureOpener(t) || (ctx.followUp && !prose && !/\?\s*$/.test(t) && followUpOpener(t, spans)))) {
+  if (!counts && !repeat?.odd && (sureOpener(t) || (sum && !repeat && WITH_MONEY.test(t)) || (ctx.followUp && !prose && !/\?\s*$/.test(t) && followUpOpener(t, spans)))) {
     return { kind: "task", title: titleCase(words), ...(doBy ? { date: doBy } : {}), ...(rule ? { recurrence: rule.recurrence } : {}), ...taskExtra, confident: true, raw: orig, ...who };
   }
   // A REPEAT WITH NO CLOCK ("water the plants every week"): the repeat is the
@@ -751,7 +797,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
 // already refused ("separate 2 accounts" lost "sep 2" and became "Accounts").
 // It now removes ONLY the spans the resolver actually matched, together with
 // the preposition leading into them, and nothing else.
-function stripDateWords(t: string, spans: string[]): string {
+export function stripDateWords(t: string, spans: string[]): string {
   let out = t;
   // Longest first: "every monday" goes whole, not "monday" out of the middle of it.
   for (const span of [...spans].sort((a, b) => b.length - a.length)) {

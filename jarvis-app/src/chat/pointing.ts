@@ -4,8 +4,25 @@
 //
 // Never a guess: "it" with three things on the screen is not known, and the caller asks. Pure.
 import type { ChatMessage } from "./ChatService";
+import { actOf, askOf } from "./ask";
 
 export interface Shown { kind: string; id: string; label: string }
+
+/** What a card that is still his to answer, or that he left alone, was about: "Cancel Dinner with Marco?", and "no, move it to 8" is about that dinner. */
+function carded(m: ChatMessage): Shown[] {
+  const a = askOf(m), c = a && a.kind !== "suggestion" ? actOf(a.act) : null;
+  switch (c?.kind) {
+    case "delete_tasks": return c.tasks.map((t) => ({ kind: "task", id: t.id, label: t.was.text }));
+    case "update_task": return [{ kind: "task", id: c.taskId, label: c.title }];
+    case "move_event": return [{ kind: "event", id: c.id, label: c.was.title }];
+    case "cancel_events": return c.events.map((e) => ({ kind: "event", id: e.id, label: e.was.title }));
+    case "edit": return c.items.map((i) => ({ kind: c.of, id: i.id, label: i.title }));
+    case "delete_record": return [{ kind: c.of, id: c.id, label: c.title }];
+    case "pay_bill": return [{ kind: "bill", id: c.id, label: c.vendor }];
+    case "draft_message": return c.personId ? [{ kind: "person", id: c.personId, label: c.name }] : [];
+    default: return [];
+  }
+}
 
 const ORD = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
 const CARD = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
@@ -47,7 +64,7 @@ const SITTING_MS = 30 * 60_000, SITTING_LINES = 8;
 export function lastShown(history: readonly ChatMessage[], kinds: readonly string[], many = false): Shown[] {
   let turn: ChatMessage[] = [];
   const shown = (): Shown[] => {
-    const refs = turn.flatMap((m) => { const p = m.data.provenance; return p?.ask?.state === "undone" ? [] : (p?.shown ?? p?.refs ?? []); }).filter((r) => kinds.includes(r.kind));
+    const refs = turn.flatMap((m) => { const p = m.data.provenance; return p?.ask?.state === "undone" ? [] : (p?.shown ?? (p?.refs?.length ? p.refs : carded(m))); }).filter((r) => kinds.includes(r.kind));
     return [...new Map(refs.map((r) => [r.kind + ":" + r.id, { kind: r.kind, id: r.id, label: r.label }])).values()];
   };
   const now = Date.parse(history.at(-1)?.data.ts ?? "");

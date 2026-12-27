@@ -109,7 +109,7 @@ export function slotOfChange(c: AppChange): string {
 const n = (count: number, one: string) => `${count} ${count === 1 ? one : one + "s"}`;
 const at = (hhmm: string) => { const t = fmtTime(hhmm); return `${t.time} ${t.ap}`; };
 const dayOf = (s: { date: string; start: string }) => slotWords(s).split(",").slice(0, 2).join(",");
-const only = (text: string): CardRow => [{ text }];
+const only = (text: string): CardRow => [{ text }], said = (text: string): CardRow => [{ text, his: true }];
 const lookup = (names?: Record<string, string>) => ({ area: (id: string) => names?.[id], person: (id: string) => names?.[id] });
 const staying = (k: number | undefined) => (k ? `${k} That ${k === 1 ? "Repeats Stays" : "Repeat Stay"}` : "");
 
@@ -157,15 +157,15 @@ export function faceOf(c: AppChange): Face {
       const noun = EDIT_NOUN[c.of], many = c.items.length > 1;
       return { title: many ? `Change ${n(c.items.length, noun)}?` : `Change This ${noun}?`, rows: [...c.items.slice(0, 8).map((i) => only(plain(i.title))), ...(c.items.length > 8 ? [only(`${c.items.length - 8} More`)] : []), only(saysOf(c.set)), ...(c.on ? [only(`Just This One · ${weekdayShortDate(c.on)}`)] : [])], yes: "Approve" };
     }
-    case "add_to_note": return { title: lineCase(c.make ? `Start a Note Called ${c.title}?` : `Add to ${c.title}?`), rows: c.lines.map((l) => only(plain(l))), yes: "Approve" };
-    case "remember": return { title: c.was ? "Change What I Know?" : "Remember This?", rows: [only(c.text), ...(c.was ? [only(`Was ${c.was.text}`)] : [])], yes: "Remember It" };
+    case "add_to_note": return { title: lineCase(c.make ? `Start a Note Called ${c.title}?` : `Add to ${c.title}?`), rows: c.lines.map((l) => said(plain(l))), yes: "Approve" };
+    case "remember": return { title: c.was ? "Change What I Know?" : "Remember This?", rows: [said(c.text), ...(c.was ? [said(`Was ${c.was.text}`)] : [])], yes: "Remember It" };
     case "delete_record": if (isFact(c.of)) return { title: "Forget This?", rows: [only(c.title)], yes: "Forget It", danger: true };
       return { title: lineCase(`Delete ${c.title}?`), rows: [only(DELETED_WORD[c.of])], yes: `Delete ${DELETED_WORD[c.of]}`, danger: true };
     case "draft_message": {
       if (!c.medium) return { title: lineCase(`Draft a Message to ${c.name}?`), rows: [only(c.subject)], yes: "Write Draft" };
       // Who it goes to is said by where it goes, before the tap: a name can be on two cards, an address cannot.
       const text = c.medium === "text", none = text ? !c.phone : !c.email, to = text ? (c.phone ? phoneText(c.phone) : "") : c.email;
-      return { title: lineCase(`${text ? "Text" : "Email"} ${c.name}?`), rows: [...(to ? [only(`To ${to}`)] : []), ...c.body.split(/\n+/).filter(Boolean).slice(0, 6).map((l) => only(l)), ...(none ? [only(text ? "No Number Saved · You Pick Them in Messages" : "No Email Saved · You Add It in the Draft")] : [])], yes: text ? "Open in Messages" : "Open the Draft" };
+      return { title: lineCase(`${text ? "Text" : "Email"} ${c.name}?`), rows: [...(to ? [only(`To ${to}`)] : []), ...c.body.split(/\n+/).filter(Boolean).slice(0, 6).map((l) => said(l)), ...(none ? [only(text ? "No Number Saved · You Pick Them in Messages" : "No Email Saved · You Add It in the Draft")] : [])], yes: text ? "Open in Messages" : "Open the Draft" };
     }
   }
 }

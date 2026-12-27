@@ -19,7 +19,7 @@ const move: ProposalContent = { kind: "update_task", taskId: "t1", title: "Call 
 const add: ProposalContent = { kind: "create_task", text: "Call the plumber about the leak under the kitchen sink and the second bathroom", due: D(3), priority: "high", personId: "m1", personName: "Marco" };
 const ask = (over: Partial<Ask> = {}, c: ProposalContent = move): Ask => ({ kind: "approval", state: "open", at: NOW, title: "Move this task?", act: keepAct(c), tool: "update_task", ...over });
 const msg = (a: Ask, id = "m1", text = "x"): ChatMessage => ({ id, data: { role: "jarvis", text, ts: new Date(NOW).toISOString(), provenance: { kind: "records", ask: a } } }) as unknown as ChatMessage;
-const acts = () => ({ yes: vi.fn(), no: vi.fn(), pick: vi.fn(), words: vi.fn(), edit: vi.fn(), open: vi.fn(), retry: vi.fn(), undo: vi.fn(), flip: vi.fn(), show: vi.fn(), undoAll: vi.fn(), allow: vi.fn() }) satisfies AskActs;
+const acts = () => ({ yes: vi.fn(), no: vi.fn(), pick: vi.fn(), words: vi.fn(), edit: vi.fn(), open: vi.fn(), retry: vi.fn(), undo: vi.fn(), flip: vi.fn(), show: vi.fn(), undoAll: vi.fn(), allow: vi.fn(), because: vi.fn() }) satisfies AskActs;
 const line = (m: ChatMessage, a: LineAct[]) => <div data-testid="line"><span data-user-text>{m.data.text}</span>{a.map((x) => <button key={x.label} type="button" onClick={x.onTap}>{x.label}</button>)}</div>;
 function draw(a: Ask, o: { open?: boolean; now?: number; text?: string } = {}) {
   const on = acts(), m = msg(a, "m1", o.text);

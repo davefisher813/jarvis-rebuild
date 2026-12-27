@@ -7,6 +7,7 @@
 import { readChatter } from "./chatter";
 import { normalizeSpoken } from "../paste/spoken";
 import { onlyWhen, readWhen } from "../paste/when";
+import { OWED_FOR } from "../paste/deterministic";
 
 const HM = "(?:(?:oh|um+|uh+|er|ah|hmm+)[,\\s]+)*";
 /** Said between two pauses, these take back what stands before them. */
@@ -56,6 +57,24 @@ function person(before: string, after: string, names: readonly string[]): string
 
 /** What he means by the end of the line. The line itself when he never changed his mind. */
 const PLAINER: [RegExp, string][] = [
+  // "Remind me who Kim is", "remind me what my balance is": he wants to be told now. With an hour on it, it is something to be told then.
+  [/^(?:(?:please|can you|could you|hey)[,\s]+)*remind\s+me(?:\s+again)?\s+(?=(?:who|what(?:['\u2019]s)?|where|which|why|how)\b)(?!.*\b(?:at|by)\s+(?:noon|midnight|\d))/i, "tell me "],
+  // "Remind me that I need to call Kim at 4", "remind me I owe Marco 40": what comes after is the thing itself.
+  [/^((?:(?:please|can you|could you|hey)[,\s]+)*remind\s+me)\s+(?:that\s+)?(?:i|we)(?:['\u2019]ve)?\s+(?:(?:really|still|also)\s+)*(?:(?:need|have|got|ought|want|have\s+got)\s+to|gotta|should|must)\s+(?=[a-z])/i, "$1 to "],
+  [/^(?:(?:please|can you|could you|hey)[,\s]+)*remind\s+me\s+(?:that\s+)?(?=(?:i\s+(?:still\s+)?owe|(?:my\s+|the\s+)?[A-Za-z][\w'\u2019-]*(?:\s+[\w'\u2019-]+){0,2}\s+(?:still\s+)?owes?\s+(?:me|us))\b)(?!.*\b(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|at\s+\d))/i, ""],
+  // "Record the $200 deposit from Kim", "log $200 from the club": it came in. "Note the $40 I owe Marco" is what he owes.
+  [/^(?:please\s+)?(?:log|record|enter|track|note|jot\s+down|put\s+down|write\s+down|mark\s+down|add)\s+(?:an?\s+|the\s+|my\s+)?(\$\s?\d[\d,]*(?:\.\d{1,2})?)\s+(?:(?:deposit|payment|check|cheque|refund|income|cash)\s+)?from\s+(?=\S)/i, "got $1 from "],
+  [/^(?:please\s+)?(?:log|record|track|note|remember|write\s+down)\s+(?:that\s+|the\s+)?(\$\s?\d[\d,]*(?:\.\d{1,2})?)\s+(?:that\s+)?(i\s+owe\s+.{2,40}|.{2,40}?\s+owes?\s+me)$/i, "$2 $1"],
+  // "It cost me 40 to park", "it's $75 for the field": what it was for is said last.
+  [/^it\s+cost\s+(?:me|us)\s+(?:about\s+|like\s+)?\$?(\d[\d,]*(?:\.\d{1,2})?)(?:\s*(?:dollars|bucks))?\s+(?:to|for)\s+(?=[a-z])/i, "paid $$$1 for "],
+  [/^it(?:['\u2019]s|\s+is|\s+costs?)\s+(\$\s?\d[\d,]*(?:\.\d{1,2})?(?:\s+(?:an?|per)\s+\w+)?)\s+for\s+((?:the\s+|my\s+|our\s+)?[a-z][\w'\u2019 -]{2,40})$/i, "$2 is $1"],
+  [/^(?:new\s+)?expense\s*[:,-]?\s+\$?(\d[\d,]*(?:\.\d{1,2})?)(?:\s*(?:dollars|bucks))?\s+(?:for\s+|on\s+|at\s+)?(?=[a-z])/i, "paid $$$1 for "],
+  [/^(?:please\s+)?(?:log|record|enter|track|jot\s+down|put\s+down|write\s+down|mark\s+down)\s+(?:the\s+|my\s+|an?\s+)?([a-z][\w'\u2019&-]*(?:\s+[\w'\u2019&-]+){0,3}?)\s+(?:for\s+|at\s+|of\s+)?(\$\s?\d[\d,]*(?:\.\d{1,2})?)$/i, "paid $2 for $1"],
+  // "Log $40 for gas", "put down $12 for lunch", "add a $25 parking expense": it is spent, and he wants it written down.
+  [/^(?:please\s+)?(?:log|record|enter|track|note|jot\s+down|put\s+down|write\s+down|mark\s+down|add|put\s+in)\s+(?:an?\s+)?(?:expense|purchase|charge)\s*(?:of|for|:)?\s+(?=\$?\s?\d)(\$?\s?\d[\d,]*(?:\.\d{1,2})?(?:\s*(?:dollars|bucks))?)\s+(?:for|on|at)\s+(?=\S)/i, "paid $1 for "],
+  [/^(?:please\s+)?(?:log|record|enter|track|note|jot\s+down|put\s+down|write\s+down|mark\s+down)\s+(\$\s?\d[\d,]*(?:\.\d{1,2})?|\d[\d,]*(?:\.\d{1,2})?\s*(?:dollars|bucks))\s+(?:for|on|at)\s+(?=\S)/i, "paid $1 for "],
+  [/^(?:please\s+)?(?:log|record|enter|track|note|jot\s+down|put\s+down|write\s+down|mark\s+down|add|put\s+in)\s+(?:an?\s+|the\s+|my\s+)?(\$\s?\d[\d,]*(?:\.\d{1,2})?|\d[\d,]*(?:\.\d{1,2})?\s*(?:dollars?|bucks))\s+((?:[\w'\u2019&-]+\s+){0,3}[\w'\u2019&-]+?)\s+(?:expense|purchase|charge|receipt)\b/i, "paid $1 for $2"],
+  [/^(?:please\s+)?(?:log|record|jot\s+down|put\s+down|write\s+down)\s+(?:an?\s+|the\s+|my\s+)?(\$\s?\d[\d,]*(?:\.\d{1,2})?)\s+(?!(?:from|to|budget|limit|for|on|at|in|off|bill)\b)(?=[a-z])/i, "paid $1 for "],
   // "There's no milk", "we have no paper towels left": it ran out. "There's no practice Friday" is his calendar's to say, and a day is no thing to buy.
   [/^(?:there(?:['\u2019]s|\s+is|\s+are)\s+no|there\s+isn['\u2019]?t\s+any|(?:i|we)(?:['\u2019]ve)?\s+(?:have|got)\s+no|(?:i|we)\s+don['\u2019]?t\s+have\s+any)\s+(?:more\s+)?(?!(?:\S+\s+){0,3}(?:practice|games?|session|lesson|school|work|class|classes|camp|meetings?|time|way|room|rush|reason|problem|need|doubt|point|chance|idea|ideas|news|one|hurry|traffic|power|internet|signal|wi-?fi|service|parking|excuse|answer|money|cash|place|plan|plans|choice|energy|help|words|cure|limit|event|events|tasks?|notes?|today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)\b)([\w'\u2019-]+(?:\s+[\w'\u2019-]+){0,3}?)(?:\s+(?:left|at home|in the (?:house|fridge|pantry|kitchen|cabinet|closet|garage)|any\s?more))?[.!]*$/i, "we're out of $1"],
   // "Mom said to call her": the thing to do is the call, and "her" is Mom.
@@ -112,14 +131,20 @@ const PAID_THEM = /^((?:[Ii]|[Ww]e)\s+)?(?:[Jj]ust\s+)?(?:[Pp]aid|[Gg]ave|[Ss]en
 /** "The rent is due on the 1st": the thing is the rent, not "The Rent Is". */
 const IS_DUE = /^(?!remind\b)(?!(?:the\s+)?(?:first|second|third|fourth|fifth|last|next|other|rest)\b|(?:it|that|this|these|those|they|everything|what|when|which|nothing)\b)(?:the\s+|my\s+|our\s+)?([a-z][\w'\u2019 -]{1,50}?)(?<!\b(?:that|which|what))\s+(?:is|are)\s+due\s+((?!to\b)\S.*)$/i;
 const REFUND = /^(?:(?:i|we)\s+)?(?:just\s+)?(?:got\s+|received\s+)?(?:an?\s+|my\s+|the\s+)?(?:\$\s?(\d[\d,]*(?:\.\d{1,2})?)\s+)?refund(?:ed)?\s*(?:of\s+|for\s+)?(?:\$?\s?(\d[\d,]*(?:\.\d{1,2})?)\s*(?:dollars\s+|bucks\s+)?)?(?:back\s+)?(?:from|by|at)\s+(.+)$/i;
-const OWED_FOR = "rent|mortgage|electric(?:ity)?|water|gas|internet|wifi|phone|cable|insurance|car insurance|health insurance|car payment|car note|tuition|day\\s?care|hoa|trash|heat|heating|credit card|student loans?|gym";
 const BILL_LEAD = /^(?:(?:can|could)\s+you\s+|please\s+)*(?:add|new|save|track|put\s+in|log|enter|create|make|set\s+up|record)\s+(?:(?:an?|the|my|another)\s+)?(?:new\s+)?bill\b\s*(?:for\s+|from\s+|called\s+|[:,\u2013-]\s*)?(?:my\s+|the\s+)?/i;
 /** "Add an electric bill for 95", "I have a water bill of 40": the words that say to keep it are not what it is called. */
 const BILL_KEEP = /^(?:(?:can|could)\s+you\s+|please\s+)*(?:(?:add|new|save|track|put(?:\s+in)?|log|enter|create|make|set\s+up|record)\s+|(?:i|we)(?:['\u2019]ve)?\s+(?:just\s+)?(?:have|got|have\s+got)\s+|there(?:['\u2019]s|\s+is)\s+)(?:(?:an?|the|my|our|another)\s+)?(?:new\s+)?(?=(?:[\w'\u2019&.-]+\s+){1,4}bill\b)/i;
 const ON_THERE = /\s+(?:on|in)\s+(?:there|here|(?:my|the)\s+(?:list|bills?|money|finances|calendar))\b/i;
 const BILL_SAYS = new RegExp(`^(?:the\\s+|my\\s+|our\\s+)?(.{2,40}?)\\s*(?:,|:)?\\s*(?:(?:and\\s+)?(?:it['\u2019]?s|it\\s+is|it\\s+was|it\\s+comes\\s+to|it\\s+came\\s+to|that['\u2019]?s|which\\s+is)|is|was|came\\s+to|comes\\s+to|will\\s+be|of|for|at|costs?)?\\s*\\$?\\s?(\\d[\\d,]*(?:\\.\\d{1,2})?)(?:\\s*(?:dollars|bucks))?\\s*(?:,\\s*)?(?:(?:and|which|that)\\s+)?(?:(?:it['\u2019]?s|it\\s+is|is|that['\u2019]?s)\\s+)?(due\\s+(?:on\\s+|by\\s+)?.+|(?:on\\s+)?the\\s+\\d{1,2}(?:st|nd|rd|th)\\b.*|every\\s+month.*)?$`, "i");
 /** "The electric bill is 120 due the 15th" and "add a bill: internet 80 due January 5" are a bill, an amount and a day, written the one way the reader knows. */
-function asBill(line: string): string | null {
+const BY_THE = /\s*(?:\b(?:an?|per|each|every)\s+|\/\s*)(month|mo|year|yr|quarter)\b|\s+(monthly|yearly|annually|quarterly)\b/i;
+function asBill(said: string): string | null {
+  // "Internet $80 per month due the 5th": how often it comes is said at the end, where the reader looks for it.
+  const by = BY_THE.exec(said), often = by ? (/^m/i.test(by[1] ?? by[2]!) ? "every month" : /^q/i.test(by[1] ?? by[2]!) ? "every 3 months" : "every year") : "", line = by ? said.replace(by[0], " ").replace(/\s{2,}/g, " ") : said;
+  const as = billOf(line);
+  return as && often ? `${as} ${often}` : as;
+}
+function billOf(line: string): string | null {
   const said_ = line.trim().replace(/[.!]+$/, ""), lead = BILL_LEAD.exec(said_), t = lead ? said_ : said_.replace(BILL_KEEP, "").replace(ON_THERE, ""), m = BILL_SAYS.exec(lead ? t.slice(lead[0].length) : t);
   if (!m || /\b(?:paid|spent|pay|i|we|budget|balance)\b/i.test(lead ? "" : t.slice(0, t.indexOf(m[2]!)))) return null;
   const said = m[1]!.replace(/\s+(?:is|was|of|for|at)$/i, "").trim(), named = /\bbill$/i.test(said), known = new RegExp(`^(?:${OWED_FOR})$`, "i").test(said.replace(/\s+bill$/i, ""));

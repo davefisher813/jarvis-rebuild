@@ -26,11 +26,16 @@ export function onlyAnswer(a: Pick<Ask, "title" | "fill">, text: string, today: 
   if (/^(?:Which Days|How Often)\?$/.test(a.title)) return saidHowOften(plain);
   // "What Was the Score of the Game?" and he says "6 to 2", which is no time of day here.
   const tells = /^What (?:Was|Were)\b/.test(a.title);
+  // "9 and remind me an hour before": the time that was asked for, and the rest of the sentence it finishes.
+  const more = !tells && /\b(?:When|Time|Day)\b/.test(a.title) ? /^(.{1,40}?)(?:\s*,)?\s+(?:and|then)\s+(\S.*)$/i.exec(plain) : null, head = more ? onlyAnswer(a, more[1]!, today, next) : null;
+  if (more && head && !onlyWhen(normalizeSpoken(plain).toLowerCase(), today)) return `${head} and ${more[2]}`;
   if (!tells && onlyWhen(normalizeSpoken(plain).toLowerCase(), today)) return /\b(?:When|Time|Day)\b/.test(a.title) ? plain.replace(/^(?:at|on|for)\s+/i, "") : null;
   if (tells) return next && !readNeverMind(plain) && !readUndo(plain) && !looksLikeQuestion(plain) && !ORDER.test(plain) ? plain.replace(/^(?:it|they)\s+(?:was|were)\s+/i, "") : null;
   // "What Should It Say?" is asked for somebody else's eyes: "running late", "thanks" and "are you coming tonight?" are all of them words for a message.
   if (/^What Should It Say\?$/.test(a.title)) return next && !readNeverMind(plain) && !readUndo(plain) && !ORDER_TO_IT.test(plain) && readChatter(plain)?.kind !== "ack" ? plain.replace(/^(?:say|that|tell (?:him|her|them))\s+/i, "") : null;
   if (!next || readChatter(plain) || readNeverMind(plain) || readUndo(plain) || looksLikeQuestion(plain)) return null;
+  // "Which One?" and he says "the electric company".
+  if (/^Which One\?$/.test(a.title)) return plain.split(/\s+/).length <= 6 && !ORDER.test(plain) ? plain : null;
   if (/\bWho\b/.test(a.title)) { const m = NAME.exec(plain); return m && !ORDER.test(m[1]!) ? m[1]! : null; }
   return /\bSay\?$|\b(?:of|for) What\?$|^What['\u2019]s (?:at|on|Done)\b/.test(a.title) ? plain.replace(/^to\s+/i, "") : null;
 }

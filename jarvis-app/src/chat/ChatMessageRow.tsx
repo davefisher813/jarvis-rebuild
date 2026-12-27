@@ -97,6 +97,8 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
   const canFile = m.data.text.trim() !== "";
   const mine = m.data.role === "user";
   const newest = onAgain !== undefined && !mine;
+  // A question he answered in words is the question and then his words, as he said them.
+  const answered = mine ? undefined : m.data.provenance?.ask?.answer?.words;
   const what = mine ? "Your Message" : "HAiGEN Message";
   const copy = () => { void navigator.clipboard?.writeText(m.data.text).then(() => showToast({ message: "Copied" }), () => showToast({ error: true, message: "Couldn't copy that" })); };
   const press = useLongPress({
@@ -124,7 +126,7 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
     >
       {kind === "team" && <div className="chat-who">{m.data.provenance?.who}</div>}
       {m.data.files?.map((f, i) => <RowFile key={i} f={f} />)}
-      {!(m.data.files?.length && m.data.text === m.data.files.map((f) => f.name).join(", ")) && <div className="chat-text" {...(mine ? { "data-user-text": "" } : {})}><MessageText text={shownText} {...(mine ? {} : { marks: true })} /></div>}
+      {!(m.data.files?.length && m.data.text === m.data.files.map((f) => f.name).join(", ")) && <div className="chat-text" {...(mine ? { "data-user-text": "" } : {})}>{answered && shownText.endsWith(answered) ? <>{shownText.slice(0, -answered.length)}<span data-user-text="">{answered}</span></> : <MessageText text={shownText} {...(mine ? {} : { marks: true })} />}</div>}
       {long && <button type="button" className="answer-door chat-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show Less" : "Read All"}</button>}
       {/* C-50: an AI answer can be remembered; the star leads its
           provenance line and writes the answer's first line. */}

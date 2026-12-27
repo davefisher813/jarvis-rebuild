@@ -31,7 +31,7 @@ describe.each(["on", "off", "unreachable"] as const)("a job past the app's own r
     expect(body).toContain(JOB);
     expect(body).toContain(HAND_JOB.talk);
     // What was said before it goes too, his words and what came of them.
-    expect(body.slice(body.indexOf(HAND_JOB.talk))).toMatch(/Buy milk tomorrow[\s\S]*Buy Milk/);
+    expect(body.slice(body.indexOf(HAND_JOB.talk))).toMatch(/Buy milk tomorrow[\s\S]*Buy milk/);
     expect(thread()).toMatch(/Waiting for one of them to pick it up · The answer lands here/);
     expect(thread()).not.toMatch(/Alfred has it|Done by/);
 

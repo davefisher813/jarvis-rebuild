@@ -36,6 +36,10 @@ export function alwaysAsks(c: ProposalContent): boolean {
   }
 }
 
+/** A tap on a SUGGESTION is his yes to being shown it, and never his yes to one of these (the team's agreement, 22 December 2026: "a tap on a suggestion never
+ *  silently becomes an approval for delete, contact, spend or calendar"). It opens the card for it, whatever he has set. */
+export const ownCard = (c: ProposalContent): boolean => alwaysAsks(c) || c.kind === "move_event" || c.kind === "protect" || c.kind === "draft_message" || (c.kind === "edit" && c.of === "event") || (c.kind === "save" && c.plan.some((p) => p.kind === "event"));
+
 export function ruleFor(c: ProposalContent, power: Power, own: boolean): Ruled {
   const tier = (by: PowerAction): Ruled => ({ rule: power[by], by });
   const said = ((): Ruled => {

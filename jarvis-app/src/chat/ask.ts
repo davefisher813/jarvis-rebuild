@@ -18,6 +18,7 @@
 
 import type { ChatMessage } from "./ChatService";
 import type { ProposalContent, ProposalTool } from "./tools/proposals";
+import type { IdeaMark } from "./ideas";
 
 export type AskKind = "question" | "choice" | "approval" | "suggestion";
 export type AskState = "open" | "queued" | "running" | "done" | "failed" | "blocked" | "declined" | "undone";
@@ -62,6 +63,8 @@ export interface Ask {
   fill?: string;
   /** Why now (a suggestion). */
   why?: string;
+  /** Which suggestion it is, and, once he has waved it off, why and for how long (ideas.ts). */
+  idea?: IdeaMark;
   /** The record it is about, so Needs You never lists the same thing twice. */
   about?: { kind: string; id: string };
   /** Nothing is lost if he never answers it ("What did you mean?" about a slip of the thumb): it stays in the conversation and is not put in
@@ -98,6 +101,8 @@ export const UNDO_FOR_MS = 7 * 86_400_000;
 /** A change that was being made this long ago, with no end written, was cut off: the app closed on it. */
 export const CUT_OFF_MS = 60_000;
 
+/** His words in the gap a question left: at the end of `fill`, or where it has "\u2026". */
+export const filledIn = (fill: string, words: string): string => (fill.includes("\u2026") ? fill.replace("\u2026", () => words) : fill + words);
 export const askOf = (m: ChatMessage | undefined): Ask | null => m?.data.provenance?.ask ?? null;
 export const actOf = (text: string | undefined): ProposalContent | null => {
   if (!text) return null;
