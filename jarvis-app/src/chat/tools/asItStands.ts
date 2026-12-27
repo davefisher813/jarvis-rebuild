@@ -6,6 +6,8 @@
 import type { TaskData } from "../../notes/types";
 import type { EventData } from "../../schedule/types";
 import { eventFacts, sameEvent, taskFacts } from "./changes";
+import type { BillData } from "../../money/ledger/types";
+import { isPaid } from "../../money/ledger/status";
 import type { WriteDeps } from "./execute";
 import { rollOf } from "./propose";
 import type { ProposalContent } from "./proposals";
@@ -48,6 +50,26 @@ export async function asItStands(c: ProposalContent, deps: WriteDeps, today: str
       const left = now.flatMap((e) => (e.data ? [{ id: e.id, was: eventFacts(e.data) }] : []));
       return left.length ? { ...c, events: left } : "gone";
     }
+    // One thing set on records of his: the ones that are gone are left out, and one renamed since goes by the name it has now.
+    case "edit": {
+      if (!deps.own) return c;
+      const now = await Promise.all(c.items.map(async (i) => ({ i, data: await deps.own!.read(c.of, i.id) })));
+      const left = now.flatMap(({ i, data }) => (data ? [{ ...i, title: nameNow(data) ?? i.title }] : []));
+      return left.length ? { ...c, items: left } : "gone";
+    }
+    case "delete_record": {
+      const { of } = c;
+      if (!deps.own || of === "person" || of === "strand" || of === "memory") return c;
+      const now = await deps.own.read(of, c.id) as { deletedAt?: string } | null;
+      // A note in the Trash is one that is deleted already.
+      return now && !now.deletedAt ? { ...c, title: nameNow(now) ?? c.title } : "gone";
+    }
+    case "pay_bill": {
+      if (!deps.own) return c;
+      const b = await deps.own.read("bill", c.id) as BillData | null;
+      return !b ? "gone" : isPaid(b) ? "done" : { ...c, vendor: b.vendor };
+    }
     default: return c;
   }
 }
+const nameNow = (data: unknown): string | undefined => { const d = data as Record<string, unknown>, n = d.title ?? d.text ?? d.vendor ?? d.merchant; return typeof n === "string" && n.trim() ? n : undefined; };

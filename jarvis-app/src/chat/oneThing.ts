@@ -361,7 +361,7 @@ async function moving(e: EventChange, text: string, desk: Desk, c: LineContext):
     const last = lastShown(c.history, ["event", "task", "bill", "project", "goal", "expense"]);
     if (last.some((s) => s.kind !== "event" && s.kind !== "task")) {
       // A project or a goal has no hour: the day it is moved to is the day it is due.
-      const big = last.length === 1 && e.kind === "move" && (last[0]!.kind === "project" || last[0]!.kind === "goal") ? last[0]! : null, w = big ? when(e.when, today) : null;
+      const big = last.length === 1 && e.kind === "move" && (last[0]!.kind === "project" || last[0]!.kind === "goal") ? last[0]! : null, w = big && e.kind === "move" ? when(e.when, today) : null;
       return big && w?.day && !w.clock ? doing({ kind: "edit", of: big.kind as "project" | "goal", items: [{ id: big.id, title: big.label }], set: { act: "due", due: w.day } }) : null;
     }
     if (!shown.length && e.stated) return null;

@@ -31,10 +31,11 @@ export function rememberKindAreas(cats: readonly Pick<Category, "id" | "data">[]
   try { localStorage.setItem(KINDS_KEY, JSON.stringify(now)); } catch { /* read again with the areas next time */ }
   return now;
 }
-/** The areas a closed switch takes with it. The areas in hand decide; without them, the ones last read. */
+/** The areas a closed switch takes with it. The areas in hand decide; without them, the ones last read. An empty list may be one that could not be
+ *  read, and that must never open an area he has closed. */
 export function closedKindAreas(shut: { money: boolean; health: boolean }, cats?: readonly Pick<Category, "id" | "data">[]): Set<string> {
   let a: Partial<KindAreas> = {};
-  if (cats) a = { money: cats.filter((c) => effectiveKind(c.data) === "money").map((c) => c.id), health: cats.filter((c) => effectiveKind(c.data) === "health").map((c) => c.id) };
+  if (cats?.length) a = { money: cats.filter((c) => effectiveKind(c.data) === "money").map((c) => c.id), health: cats.filter((c) => effectiveKind(c.data) === "health").map((c) => c.id) };
   else try { a = JSON.parse(localStorage.getItem(KINDS_KEY) ?? "{}") as Partial<KindAreas>; } catch { /* none known */ }
   return new Set([...(shut.money ? a.money ?? [] : []), ...(shut.health ? a.health ?? [] : [])]);
 }
