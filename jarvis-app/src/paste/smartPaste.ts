@@ -576,8 +576,8 @@ export async function writePlanned(p: PlannedSave, deps: PasteDeps, saved: Saved
   let applied: Awaited<ReturnType<typeof applyCapture>>;
   try {
     applied = await applyCapture(result, deps, deps.categories, deps.today, pasteStamp(inferred), billFor,
-      loop ? { ...(personName ? { personName } : {}), ...(result.kind === "task" && (w.details ?? result.notes) ? { taskNotes: w.details ?? result.notes } : {}) }
-        : w.details && result.kind === "task" ? { taskNotes: w.details } : undefined, ...as);
+      loop ? { ...(personName ? { personName } : {}), ...(result.kind === "task" && (w.details ?? result.notes) ? { taskNotes: w.details ?? result.notes } : {}), ...(result.kind === "event" && w.details ? { eventNotes: w.details } : {}) }
+        : w.details && result.kind === "task" ? { taskNotes: w.details } : w.details && result.kind === "event" ? { eventNotes: w.details } : undefined, ...as);
   } catch (e) {
     if (!w.id || !isDuplicateKey(e)) throw e;
     applied = { id: w.id, kind: result.bill ? "bill" : result.expense ? "expense" : result.kind };

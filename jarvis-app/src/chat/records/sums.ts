@@ -66,8 +66,8 @@ function shares(q: string, dollars: boolean): string[] | null {
 
 /** "240 plus 15%" is the 240 and fifteen percent more: a percent after a plus or a minus is of what stands before it. */
 function work(words: string): number | null {
-  const toks = words.replace(/[$,]/g, "").replace(/(\d)\s*%/g, "$1%").match(/\d+(?:\.\d+)?%?|\.\d+%?|[-+*/^()]/g);
-  if (!toks || toks.join("") !== words.replace(/[$,\s]/g, "")) return null;
+  const said = words.replace(/\u2212/g, "-"), toks = said.replace(/[$,]/g, "").replace(/(\d)\s*%/g, "$1%").match(/\d+(?:\.\d+)?%?|\.\d+%?|[-+*/^()]/g);
+  if (!toks || toks.join("") !== said.replace(/[$,\s]/g, "")) return null;
   let i = 0;
   const atom = (): number => {
     const t = toks[i++];
@@ -85,7 +85,7 @@ function work(words: string): number | null {
   };
   try { const v = sum(); return i === toks.length && Number.isFinite(v) ? v : null; } catch { return null; }
 }
-const SAID: [RegExp, string][] = [[/ ?\b(?:multiplied by|times|x)\b ?|(?<=\d) ?x ?(?=\d)|×/g, " * "], [/\b(?:divided by|over)\b|÷/g, " / "], [/\bplus\b/g, " + "], [/\bminus\b|\bless\b/g, " - "], [/\bpercent\b/g, "%"], [/\bsquared\b/g, " ^ 2"], [/\bcubed\b/g, " ^ 3"], [/\bto the power of\b/g, " ^ "]];
+const SAID: [RegExp, string][] = [[/ ?\b(?:multiplied by|times|x)\b ?|(?<=\d) ?x ?(?=\d)|×/g, " * "], [/\b(?:divided by|over)\b|÷/g, " / "], [/\bplus\b/g, " + "], [/\bminus\b|\bless\b|(?<=[\d)%]) -(?= [\d($.])/g, " \u2212 "], [/\bpercent\b/g, "%"], [/\bsquared\b/g, " ^ 2"], [/\bcubed\b/g, " ^ 3"], [/\bto the power of\b/g, " ^ "]];
 const PART: [RegExp, number][] = [[/^(?:what is )?(?:a |one )?half of (.+)$/, 1 / 2], [/^(?:what is )?(?:a |one )?third of (.+)$/, 1 / 3], [/^(?:what is )?(?:a |one )?quarter of (.+)$/, 1 / 4], [/^(?:what is )?(?:double|twice) (.+)$/, 2]];
 function arithmetic(q: string, dollars: boolean): string[] | null {
   const put = dollars ? cash : show;
@@ -94,7 +94,7 @@ function arithmetic(q: string, dollars: boolean): string[] | null {
   if (root) return [show(Math.sqrt(num(root[1]!, root[2])))];
   const asked = /^(?:what is|how much is|calculate|solve|add up|work out)\s+/.exec(q), words = SAID.reduce((s, [re, to]) => s.replace(re, to), q.slice(asked?.[0].length ?? 0)).trim();
   // "10/12", "7-3", "5-7" and "555-1212" are a day, a score, two hours and a number to ring. A sum is asked for, or has its sign standing by itself.
-  if (!/\d/.test(words) || !/[+*/^-]/.test(words) || (!asked && !/\d\s+[+*/-]\s+[\d($.]|\*/.test(words)) || (/^\d{1,2}\s?\/\s?\d{1,2}$/.test(words) && !/ (?:divided by|over) | \/ |÷/.test(q))) return null;
+  if (!/\d/.test(words) || !/[+*/^\u2212-]/.test(words) || (!asked && !/\d\s+[+*/\u2212-]\s+[\d($.]|\*/.test(words)) || (/^\d{1,2}\s?\/\s?\d{1,2}$/.test(words) && !/ (?:divided by|over) | \/ |÷/.test(q))) return null;
   const v = work(words);
   return v === null ? null : [put(v), `${lineCase(words.replace(/\s*\*\s*/g, " × ").replace(/\s*\/\s*/g, " ÷ ").replace(/\s{2,}/g, " "))}`];
 }

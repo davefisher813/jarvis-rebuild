@@ -32,7 +32,7 @@ const LINES: [string, string][] = [
   // reminders
   ["stop reminding me to take creatine", "pause | take creatine | off"], ["pause the creatine reminder", "pause | creatine | off"], ["turn off my vitamins reminder", "pause | vitamins | off"],
   ["turn the creatine reminder back on", "-"], ["turn on the creatine reminder", "pause | creatine | on"], ["resume the creatine reminder", "pause | creatine | on"],
-  ["snooze the vitamins for an hour", "snooze | the vitamins | an hour"], ["snooze it", "snooze | it | 30 minutes"], ["snooze that until 5", "snooze | that | 5"], ["remind me again in an hour", "snooze | it | an hour"],
+  ["snooze the vitamins for an hour", "snooze | the vitamins | an hour"], ["snooze it", "snooze | it | half an hour"], ["snooze that until 5", "snooze | that | 5"], ["remind me again in an hour", "snooze | it | an hour"],
   // before an event
   ["remind me an hour before practice", "alert | practice | 60"], ["remind me 30 minutes before dinner with Marco", "alert | dinner with Marco | 30"],
   ["remind me about practice 30 minutes before", "alert | practice | 30"], ["give me a heads up half an hour before the game", "alert | the game | 30"], ["alert me a day before the flight", "alert | the flight | 1440"],

@@ -76,6 +76,34 @@ function opensWith(words: string, people: readonly Person[]): { people: Person[]
   return null;
 }
 
+/** What he says when the same words go to more than one of them. */
+const TO_EACH = /^((?:please\s+|(?:can|could)\s+you\s+)*(?:(?:send|shoot|write|draft)\s+(?:an?\s+)?(?:quick\s+)?(?:text|e-?mail|message|note)\s+to|text|e-?mail|message|tell|ask|let|remind|msg|ping|notify|invite))\s+(?:both\s+)?(\S.*)$/i;
+/** A capital that starts what he says, and is nobody's name. */
+const NO_NAME = /^(?:I|We|My|The|Our|It|He|She|They|You|Your|That|This|There|If|When|What|Where|Who|How|Why|Can|Could|Will|Would|Is|Are|Do|Does|Did|Please|Sorry|Thanks|Thank|Happy|Yes|No|Ok|Okay|Practice|Game|To|About|(?:Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day|January|February|March|April|May|June|July|August|September|October|November|December)\b/;
+/** "TEXT MARCO AND KIM I'M RUNNING LATE" goes to each of them, and each has a message of his own to look at before it goes: the same line, once for each name.
+ *  It was one text to Marco that opened on "And Kim". Null: it is for one of them, or it holds no words to send ("email Marco and Kim about Friday"). */
+export function toEach(line: string, people: readonly Person[]): string[] | null {
+  const m = TO_EACH.exec(line.trim());
+  if (!m) return null;
+  const who: string[] = [];
+  let left = m[2]!, words = left;
+  while (who.length < 9) {
+    const hit = opensWith(left, people), plain = hit ? null : /^[A-Z][\w'\u2019.-]*(?=[\s,]|$)/.exec(left)?.[0] ?? null;
+    const name = hit ? left.slice(0, left.length - hit.rest.length).trim() : plain && !NO_NAME.test(plain) ? plain : null;
+    // "Marco's mom" is not Marco.
+    if (!name || /['\u2019]s$/i.test(name)) break;
+    who.push(name.replace(/,$/, ""));
+    words = (/,$/.test(name) ? ", " : "") + (hit ? hit.rest : left.slice(name.length).trimStart());
+    const next = /^(?:\s*,\s*(?:(?:and|&)\s+)?|(?:and|plus|&)\s+)(\S.*)$/i.exec(words);
+    if (!next) break;
+    left = next[1]!;
+  }
+  words = words.replace(/^[\s,]+/, "");
+  if (who.length < 2 || !words) return null;
+  const lines = who.map((n) => `${m[1]!} ${n} ${words}`);
+  return lines.every((l) => !!readMessage(l, people)?.body) ? lines : null;
+}
+
 /** "If she can do 6 instead", turned to face them: "Can you do 6 instead?". What cannot be turned cleanly keeps its own words behind "Can you let me
  *  know". "About the trip" is something to bring up, not words to send, so it is not claimed. */
 export function askedOf(rest: string): string | null {
@@ -116,9 +144,10 @@ export function readMessage(raw_: string, people: readonly Person[], o: { change
   let to = who?.to ?? group?.[1] ?? "", rest = who?.rest ?? group?.[2] ?? "";
   if (!who && !group) {
     // Nobody saved under it: the name is what stands before the words themselves.
-    const cut = /^([A-Za-z][\w'\u2019-]*(?:\s+[A-Z][\w'\u2019-]*)?)\s+(.+)$/.exec(after);
+    // "Text Steve I'm running late": the second capital is his last name only when it is not the start of what is said.
+    const cut = /^([A-Za-z][\w'\u2019-]*(?:\s+[A-Z][\w'\u2019-]*)?)\s+(.+)$/.exec(after), two = cut && /^(\S+)\s+(\S+)$/.exec(cut[1]!);
     if (!cut) return null;
-    to = cut[1]!; rest = cut[2]!;
+    if (two && NO_NAME.test(two[2]!)) { to = two[1]!; rest = `${two[2]!} ${cut[2]!}`; } else { to = cut[1]!; rest = cut[2]!; }
   }
   rest = rest.trim().replace(/^[,:]\s*/, "").replace(reply ? /^by\s+(?:text|e-?mail)\s*/i : /$^/, "");
   // A reply goes the way they can be reached: by email where there is an address, unless he says text.

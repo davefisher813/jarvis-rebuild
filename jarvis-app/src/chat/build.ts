@@ -69,6 +69,13 @@ export function flipOf(c: ProposalContent, made: { kind: string; id: string } | 
 }
 
 /** A change that only adds things, as the things it adds. Null for one that touches what is there already: that is always a line of its own. */
+/** A REMINDER FOR SOMETHING ALREADY ON HIS LIST. What has no day of its own rings at the time he said. What is due later keeps that day, because it is its
+ *  deadline, and he is reminded of it by a reminder of its own ("remind me about the report tomorrow at 9", and the report is due Friday). */
+export function ringTask(t: { id: string; text: string; due?: string | null }, at: { time: string; date: string }, raw: string): ProposalContent {
+  if (!t.due || t.due <= at.date) return { kind: "edit", of: "task", items: [{ id: t.id, title: t.text }], set: { act: "remind", time: at.time, date: at.date } };
+  const title = titleCase(t.text);
+  return { kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, reminder: { time: at.time, repeat: { kind: "once" }, startDate: at.date } }, write: { raw } }] };
+}
 export function addsOf(c: ProposalContent): { plan: PlannedSave[]; names: Record<string, string> } | null {
   if (c.kind === "save") return { plan: c.plan, names: c.names ?? {} };
   if (c.kind !== "create_task") return null;

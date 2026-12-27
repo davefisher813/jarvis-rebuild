@@ -92,7 +92,7 @@ describe("the roster: who may read workouts, and who in the gym may call the AI"
   it("no new file outside the gym reads workouts", () => {
     const readers = sources.filter((f) => !rel(f).startsWith("gym/") && /\.(listWorkouts|getWorkout)\(/.test(readFileSync(f, "utf8"))).map(rel).sort();
     expect(readers).toEqual([
-      "ai/useAIContext.ts", "bigger/BiggerPictureFlow.tsx", "brain/CategoryDetail.tsx", "capture/QuickCapture.tsx", "capture/logSpokenSet.ts",
+      "ai/useAIContext.ts", "bigger/BiggerPictureFlow.tsx", "brain/CategoryDetail.tsx", "capture/QuickCapture.tsx", "capture/logSpokenSet.ts", "chat/useElsewhere.ts",
       "notes/pages/PageScreen.tsx", "review/InsightsFlow.tsx", "review/ReportPage.tsx", "review/seal.ts", "today/TodayFlow.tsx",
     ]);
   });

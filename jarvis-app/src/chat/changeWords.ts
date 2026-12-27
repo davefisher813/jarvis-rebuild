@@ -55,6 +55,9 @@ const DID: Record<string, string> = {
   took: "take", scheduled: "schedule", cancelled: "cancel", canceled: "cancel", reviewed: "review", checked: "check", walked: "walk", fed: "feed", filed: "file", printed: "print", "set up": "set up", packed: "pack",
   "followed up": "follow up", "signed up": "sign up", answered: "answer", "replied to": "reply to", made: "make", got: "get", "talked to": "talk to", finished: "finish", completed: "complete", "filled out": "fill out",
   "turned in": "turn in", "cleaned up": "clean up", mowed: "mow", folded: "fold", unpacked: "unpack", charged: "charge", backed: "back", updated: "update", posted: "post", shipped: "ship", "put away": "put away",
+  grabbed: "grab", deposited: "deposit", forwarded: "forward", transferred: "transfer", replaced: "replace", installed: "install", repaired: "repair", vacuumed: "vacuum", trimmed: "trim", painted: "paint", brought: "bring",
+  invited: "invite", confirmed: "confirm", visited: "visit", "met with": "meet with", wrapped: "wrap", organized: "organize", uploaded: "upload", scanned: "scan", copied: "copy", registered: "register", "applied for": "apply for",
+  "looked into": "look into", researched: "research", thanked: "thank", "spoke to": "talk to", "spoke with": "talk to",
 };
 const DID_WORD = Object.keys(DID).sort((a, b) => b.length - a.length).join("|").replace(/ /g, "\\s+");
 const HAVE = "(?:(?:i|we)(?:['\\u2019]ve|\\s+have)?\\s+)?(?:(?:just|already|finally|actually|also)\\s+)*";
@@ -133,6 +136,8 @@ const RULES: Rule[] = [
 
   // ---- off the list ----
   [new RegExp(`^(?:take|get|drop|remove|pull)\\s+(.+?)\\s+(?:off|from|out)\\s+(?:of\\s+)?(?:${LIST}|(?:my\\s+|the\\s+)?(?:tasks?|to-?dos?|inbox))$`, "i"), (m) => ({ act: "delete", query: m[1]!, of: "task" })],
+  // "Get rid of the old couch" is a chore, and "get rid of call the plumber" is a task of his: only one he surely has is meant.
+  [/^(?:get\s+rid\s+of|scrap|scratch|ditch)\s+(?:the\s+|my\s+)?(.+)$/i, (m) => ({ act: "delete", query: m[1]!, of: "task", ...said })],
   [/^(?:i|we)\s+(?:don['\u2019]?t|do not|no longer)\s+(?:need|have|want)\s+to\s+(.+?)(?:\s+any\s?more|\s+after all)?$/i, (m) => ({ act: "delete", query: m[1]!, of: "task", ...said })],
   // "Don't call the plumber", and calling the plumber is on his list: it comes off, on a card. With nothing of the kind there it is a note to himself.
   [/^(?:(?:actually|ok|okay|no|wait)[,\s]+)*(?:don['\u2019]?t|do not)\s+(?:worry about\s+|bother (?:with\s+)?)?(?!forget|let|remember|tell|say|be\b|have\b|know|think|like|want|care|mind|add|save|change|move|touch|do\b)((?:[a-z]+)\s+.+?)(?:\s+(?:any\s?more|after all))?$/i, (m) => (/\b(?:yet|now|until|till|before|today|tomorrow|tonight|later|too|without|again|if|unless|when)\b/i.test(m[1]!) ? null : { act: "delete", query: m[1]!, of: "task", ...said })],
@@ -143,8 +148,8 @@ const RULES: Rule[] = [
   [/^(?:pause|mute|turn off|switch off|stop)\s+(.+?)\s+(reminders?|alerts?)$/i, (m) => ({ act: "pause", on: false, query: m[1]!, of: "reminder" })],
   [/^(?:resume|un-?pause|un-?mute|turn (?:back )?on|switch on|restart|start)\s+(.+?)\s+reminders?(?:\s+(?:again|back on))?$/i, (m) => ({ act: "pause", on: true, query: m[1]!, of: "reminder" })],
   [/^(?:snooze|remind me again about)\s+(.+?)\s+(?:for|until|till|to|in)\s+(.+)$/i, (m) => ({ act: "snooze", query: m[1]!, when: m[2]!, of: "reminder" })],
-  [/^(?:snooze|remind me again|ask me again|try me again)\s*(?:it|that)?\s*(?:(?:for|until|till|to|in|at)\s+(.+))?$/i, (m) => ({ act: "snooze", query: "it", when: m[1] ?? "30 minutes", of: "reminder" })],
-  [/^snooze\s+(.+)$/i, (m) => ({ act: "snooze", query: m[1]!, when: "30 minutes", of: "reminder" })],
+  [/^(?:snooze|remind me again|ask me again|try me again)\s*(?:it|that)?\s*(?:(?:for|until|till|to|in|at)\s+(.+))?$/i, (m) => ({ act: "snooze", query: "it", when: m[1] ?? "half an hour", of: "reminder" })],
+  [/^snooze\s+(.+)$/i, (m) => ({ act: "snooze", query: m[1]!, when: "half an hour", of: "reminder" })],
 
   // ---- told before an event ----
   [/^(?:remind|alert|warn|ping|notify)\s+me\s+(.+?)\s+before\s+(.+)$/i, (m) => { const k = minutes(m[1]!); return k ? { act: "alert", mins: k, query: m[2]!, of: "event" } : null; }],

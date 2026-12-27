@@ -64,7 +64,7 @@ function destructiveToasts(): { at: string; msg: string; hasUndo: boolean }[] {
 // Reports of a removal that correctly offer no Undo, each read and reasoned.
 const NO_UNDO: Record<string, string> = {
   "chat/ChatFlow.tsx · Receipt removed": "this IS the Undo's own confirmation; undoing an undo is not a thing",
-  "chat/ChatFlow.tsx · Note removed": "same, for the note",
+  "chat/ChatFlow.tsx · message: own ? \"Note removed\" : \"Taken out o": "same, for the note it made, or for the picture it put in one of his",
   "gym/GymFlow.tsx · Discarded · The Saved Session Stays": "the message says in its own words that nothing was lost",
   "notes/NotesFlow.tsx · Deleted for good": "Delete Forever, behind its own confirm; permanence is the feature",
   // 2026-10-04: select mode's Delete inside Recently Deleted is the same

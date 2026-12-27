@@ -37,5 +37,5 @@ export function onlyAnswer(a: Pick<Ask, "title" | "fill">, text: string, today: 
   // "Which One?" and he says "the electric company".
   if (/^Which One\?$/.test(a.title)) return plain.split(/\s+/).length <= 6 && !ORDER.test(plain) ? plain : null;
   if (/\bWho\b/.test(a.title)) { const m = NAME.exec(plain); return m && !ORDER.test(m[1]!) ? m[1]! : null; }
-  return /\bSay\?$|\b(?:of|for) What\?$|^What['\u2019]s (?:at|on|Done)\b/.test(a.title) ? plain.replace(/^to\s+/i, "") : null;
+  return /\bSay\?$|\b(?:of|for|[Bb]efore|Of) What\?$|^What['\u2019]s (?:at|on|Done)\b/.test(a.title) ? plain.replace(/^to\s+/i, "") : null;
 }

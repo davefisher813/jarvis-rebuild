@@ -43,14 +43,16 @@ const SPOT = "(?:in|under|behind|inside|at|next to|by|on|on top of|beside|above|
 const WHO = "(?:(?:my|our|his|her)\\s+(?:wife|husband|son|daughter|kid|mom|dad|mother|father|brother|sister|boss|assistant|agent|girlfriend|boyfriend|partner|fianc[e\u00e9]e?|coach|trainer|roommate|neighbor|landlord|dog|cat|uncle|aunt|cousin|grandma|grandpa|nephew|niece)|[A-Z][\\w.'\u2019-]*(?:\\s+[A-Z][\\w.'\u2019-]*)?)";
 const NOT_WHO = /^(?:i|it|this|that|these|those|he|she|they|we|you|there|here|what|who|where|when|why|how|everyone|everybody|nobody|someone|somebody|practice|today|tomorrow|tonight|yesterday|the|a|an|my|our|and|but|so|also|please|remind|add|call|text|email|move|cancel|delete|buy|get|pick|pay|send|make|set|show|find|note|idea|coach said|(?:mon|tues|wednes|thurs|fri|satur|sun)day)$/i;
 
+/** Where somebody went to school is true for good. "I went to the store and bought milk" is this morning. */
+const SCHOOLED = "went to(?=\\s+(?!(?:the|a|an|my|our|his|her|their)\\b).*\\b(?:[Cc]ollege|[Uu]niversity|[Ss]chool|[Aa]cademy|[Ii]nstitute|State|Tech|Prep)\\b)";
 const SAID: { rel: Rel; one: boolean; re: RegExp }[] = [
   { rel: "food", one: false, re: new RegExp(`^(${WHO}|I)\\s*((?:is|am|['\u2019]m)\\s+(?:allergic|sensitive|intolerant) to\\s+.+|(?:has|have)\\s+an?\\s+.*allergy.*|(?:can['\u2019]?t|cannot|can not|doesn['\u2019]?t|don['\u2019]?t|does not|do not|won['\u2019]?t)\\s+(?:eat|drink|have|do)\\s+.+|(?:is|am|['\u2019]m)\\s+(?:a |an )?(?:vegetarian|vegan|pescatarian|diabetic|gluten[- ]free|lactose intolerant|kosher|halal)\\b.*)$`) },
   { rel: "likes", one: false, re: new RegExp(`^(${WHO})\\s+((?:really |only |always )?(?:likes|loves|hates|prefers|enjoys|dislikes|can['\u2019]?t stand|is into|is a fan of)\\s+.+)$`) },
   { rel: "lives", one: true, re: new RegExp(`^(${WHO}|I)\\s+((?:lives?|live|stays?|is staying)\\s+(?:in|at|on|near|by|off)\\s+.+|(?:just |has )?moved to\\s+.+)$`) },
   { rel: "works", one: true, re: new RegExp(`^(${WHO}|I)\\s+((?:works?|work)\\s+(?:at|for|with|in)\\s+.+|(?:is|am) (?:now )?(?:at|with)\\s+[A-Z].+|(?:started|got a job|just started) at\\s+.+)$`) },
   // "Marco drives a truck", "I coach U12". "Hard drive", "toy drive" and "camp plays" are things, and were kept as facts about a person called Hard.
-  { rel: "does", one: false, re: new RegExp(`^(${WHO})\\s+((?:plays|throws|bats|coaches|pitches|catches|speaks|drives|wears|goes by|went to|graduated from|is from|was born)\\s+.+|is (?:a )?(?:left|right)[- ]?hand(?:ed|y)\\b.*|is a (?:lefty|righty)\\b.*)$`) },
-  { rel: "does", one: false, re: /^(I)\s+((?:play|throw|bat|coach|pitch|catch|speak|drive|wear|go by|went to|graduated from|am from|was born)\s+.+|am (?:a )?(?:left|right)[- ]?hand(?:ed|y)\b.*|am a (?:lefty|righty)\b.*)$/ },
+  { rel: "does", one: false, re: new RegExp(`^(${WHO})\\s+((?:plays|throws|bats|coaches|pitches|catches|speaks|drives|wears|goes by|${SCHOOLED}|graduated from|is from|was born)\\s+.+|is (?:a )?(?:left|right)[- ]?hand(?:ed|y)\\b.*|is a (?:lefty|righty)\\b.*)$`) },
+  { rel: "does", one: false, re: new RegExp(`^(I)\\s+((?:play|throw|bat|coach|pitch|catch|speak|drive|wear|go by|${SCHOOLED}|graduated from|am from|was born)\\s+.+|am (?:a )?(?:left|right)[- ]?hand(?:ed|y)\\b.*|am a (?:lefty|righty)\\b.*)$`) },
 ];
 const KEPT = new RegExp(`^I\\s+(?:just\\s+|always\\s+)?(?:put|left|leave|hid|hide|stored?|keep|kept|stashed|moved)\\s+((?:the|my|our|his|her|a|an|some|[A-Z][\\w.-]*['\u2019]s)\\s+.+?)\\s+((?:${SPOT}|to|into)\\s+(?:${OWN}\\s+.+|[A-Z].+|(?:storage|the back|there)\\b.*))$`, "i");
 const PARKED = new RegExp(`^(?:I(?:['\u2019]m|\\s+am)?\\s+)?parked\\s+(${SPOT}\\s+.+)$`, "i");

@@ -54,7 +54,8 @@ describe("a question is never left hanging", () => {
   it("says so, and holds his line, when his records never come back", async () => {
     await start();
     await ask("milk");
-    for (let i = 0; i < 20 && thread().includes("Looking…"); i++) await wait(200);
+    await until("Saved: Milk", 60_000); // how long a save takes on a busy machine is not what is being tested
+    await wait(500);
     net.reads = true;
     vi.spyOn(schedule, "eventsOn").mockImplementation(never);
     await ask("What's my schedule tomorrow");

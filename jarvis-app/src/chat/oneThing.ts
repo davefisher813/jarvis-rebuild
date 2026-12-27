@@ -35,7 +35,7 @@ import { classifyLine, didIt, eachDay, sureTask } from "../paste/deterministic";
 import type { PlannedSave } from "../paste/smartPaste";
 import { eventTitle } from "../paste/eventTitle";
 import { EVENT_WORD, endAfter, matchDue, matchRepeat, onlyWhen, readWhen, sameNight } from "../paste/when";
-import { NEWS } from "../paste/parts";
+import { HE_DID, NEWS, THEIR_NEWS } from "../paste/parts";
 import { normalizeSpoken } from "../paste/spoken";
 import { correctionLead, resolveCorrection } from "../paste/correction";
 import { addDays, addMinutes, fmtTime, isAllDay, minToHHMM, minutesBetween, nextOccurrence, shiftFitsDay, weekdaysOf } from "../schedule/calendar";
@@ -66,7 +66,7 @@ import { onlyDay } from "./carriedOn";
 import { NOT_THEN } from "./finalMeaning";
 import { cancelSpan, cantCome, dayOff, halfRead, isTold, justTold, offSpan, onItsDate, PASSED, ranOut, somebodyOff, whereabouts } from "./alsoHeard";
 import { readChatter } from "./chatter";
-import { cancelOf, filedAs, keepAs, moveOf, repeatMove, trackOf } from "./build";
+import { cancelOf, filedAs, keepAs, moveOf, repeatMove, ringTask, trackOf } from "./build";
 import { alertFor } from "./alertFor";
 import { gapped, onlyPoints, restored, thatDay, vague } from "./itThat";
 import { keepThat, remindNamed } from "./keepThat";
@@ -325,6 +325,9 @@ async function deleteNamed(query: string, desk: Desk, pin: string | undefined, t
   if (!found.length && told.length) return forgetOne(told);
   if (found.length === 1) return doing({ kind: "delete_record", of: found[0]!.of, id: found[0]!.id, title: found[0]!.name });
   if (found.length) return { kind: "choose", title: "Which One?", lines: ["Nothing is deleted yet"], options: found.slice(0, CHOOSE).map((x) => ({ key: x.id, label: x.name, sub: DELETED_WORD[x.of], act: keepAct({ kind: "delete_record", of: x.of, id: x.id, title: x.name }) })) };
+  // "Delete practice tomorrow", and there is none tomorrow: the next one is said.
+  const next = readWhen(lower(query), today).day ? await nextFor(query, desk) : null;
+  if (next) return tell(lineCase(`${next.said} · Next Is ${next.when}`) + "\nNothing Was Deleted", [next.ref]);
   // It may be a chore ("delete old photos"). It is his to say so.
   return { kind: "choose", title: "What Did You Mean?", options: keepAs(text), lines: [`I can't find ${titleCase(query)} in your tasks, events or notes`, "Nothing was deleted"], quiet: true };
 }
@@ -461,8 +464,9 @@ async function notThere(e: EventChange, text: string, desk: Desk, c: LineContext
     const next = await nextFor(e.query, desk);
     if (next) return tell(lineCase(`${next.said} · Next Is ${next.when}`) + `\n${NOTHING}`, [next.ref]);
   }
-  // "No practice this Tuesday", and there is none that day: the next one is said, and nothing is touched.
-  if (e.stated && e.kind === "cancel" && readWhen(lower(text), desk.today).day) {
+  // "No practice this Tuesday", "cancel practice tomorrow", and there is none that day: the next one is said, and nothing is touched. It was saved as a
+  // task called Cancel Practice.
+  if (e.kind === "cancel" && readWhen(lower(e.query), desk.today).day) {
     const next = await nextFor(e.query, desk);
     if (next) return tell(lineCase(`${next.said} · Next Is ${next.when}`) + `\n${NOTHING}`, [next.ref]);
   }
@@ -561,6 +565,12 @@ function setOf(e: RecordEdit, row: Row, desk: Desk): RecordSet | null {
       const by = /^(\d+|an?|half an?)\s*(minutes?|mins?|hours?|hrs?)$/i.exec(lower(e.when));
       const mins = by ? (/^half/i.test(by[1]!) ? 30 : (Number(by[1]) || 1) * (/^h/i.test(by[2]!) ? 60 : 1)) : null;
       const [h, m] = desk.now.split(":").map(Number), at = mins ? h! * 60 + m! + mins : null;
+      // Nothing rings for this one: put off to a day, that is its day, and put off to an hour, that is when it rings.
+      if (row.of === "task" && !row.t.data.reminder) {
+        if (at !== null) return { act: "remind", time: minToHHMM(at % 1440), date: at < 1440 ? today : addDays(today, 1) };
+        const w = when(e.when, today), clock = w.clock && !w.day && w.clock <= desk.now && Number(w.clock.slice(0, 2)) < 12 ? addMinutes(w.clock, 720) : w.clock;
+        return clock ? { act: "remind", time: clock, date: w.day ?? today } : w.day ? { act: "due", due: w.day } : null;
+      }
       if (at !== null) return at < 1440 ? { act: "snooze", to: minToHHMM(at) } : { act: "remind", time: minToHHMM(at - 1440), date: addDays(today, 1), from: today };
       const w = when(e.when, today), time = row.of === "task" ? row.t.data.reminder?.time : undefined;
       if (w.day && w.day !== today) {
@@ -598,6 +608,9 @@ const spanOf = (s: string): number | null => {
 
 /** "Watering the plants", as his list has it: water the plants. "Running", "taking" and "practicing" lose more than their ending. */
 const doingOf = (q: string): string[] => {
+  // "Got the milk", "picked up milk": Buy Milk, on his list.
+  const got = /^(get|buy|pick\s+up|grab|order|bring)\s+(?:the\s+|some\s+|more\s+)?(\S.*)$/i.exec(q.trim());
+  if (got) return ["buy", "get", "pick up", "grab", "order"].filter((v) => v !== got[1]!.toLowerCase()).map((v) => `${v} ${got[2]!}`);
   const m = /^([a-z]{2,}?)ing\b(.*)$/i.exec(q.trim());
   return m ? [m[1]!, `${m[1]}e`, ...(/([b-df-hj-np-tv-z])\1$/i.test(m[1]!) ? [m[1]!.slice(0, -1)] : [])].map((v) => v + m[2]!) : [];
 };
@@ -635,6 +648,8 @@ async function onRecord(e: RecordEdit, text: string, desk: Desk, c: LineContext,
     const people = e.stated ? await desk.people() : [], ev = wantEvent ? eventsNamed(e.query, events, today).map((n) => ({ row: { of: "event", n } as Row, sure: !e.stated || itsOwnName(e.query, n.ev.data.title, people, today), exact: false })) : [];
     const nt = wantNote ? whichNamed(e.query, (await desk.notes()).filter((n) => !n.data.deletedAt), (n) => n.data.title || "").map((h) => ({ ...h, row: { of: "note", id: h.row.id, title: h.row.data.title || "Untitled" } as Row })) : [];
     rows = [...t, ...ev, ...nt];
+    // "Snooze the plumber until Friday", and nothing rings for the plumber: it is put off all the same.
+    if (!rows.length && e.act === "snooze") rows = whichNamed(e.query, open(tasks).filter((x) => !x.data.reminder), (x) => x.data.text).map((h) => ({ ...h, row: { of: "task", t: h.row } as Row }));
     const exact = rows.filter((r) => r.exact);
     if (exact.length) rows = exact;
     if (e.stated) rows = rows.filter((r) => r.sure);
@@ -713,7 +728,9 @@ async function onRecord(e: RecordEdit, text: string, desk: Desk, c: LineContext,
 /** His words are what the event is called, not somebody it is with. */
 function itsOwnName(query: string, title: string, people: readonly Person[], today: string): boolean {
   const q = readWhen(lower(query), today), words = [q.day?.text, q.time?.text].reduce<string>((t, x) => (x ? t.replace(x, " ") : t), lower(query)).replace(/^(?:my|the|our)\s+/, "").trim();
-  return !!namedBy(words, title)?.sure && !people.some((p) => [p.data.name, p.data.name.split(/\s+/)[0]!, ...(p.data.aliases ?? [])].some((n) => n.toLowerCase() === words));
+  // "Dinner is at Lupa" is Dinner with Marco: who it is with is not what it is called.
+  const called = title.toLowerCase().replace(/\s+with\s+\S.*$/, "");
+  return (!!namedBy(words, title)?.sure || (!!words && called === words)) && !people.some((p) => [p.data.name, p.data.name.split(/\s+/)[0]!, ...(p.data.aliases ?? [])].some((n) => n.toLowerCase() === words));
 }
 /** `on`: he named the day of one that repeats, so that day is all that changes. */
 function edit(row: Row, set: RecordSet | null): ProposalContent | null {
@@ -726,7 +743,8 @@ const ringing = (n: NamedEvent, mins: number, desk: Desk, c: LineContext, text: 
 /** Everything his words can say about something he has. Null: they are not about a change. */
 /** "Move dinner with Marco", and no more: it is his dinner, and when to is the one thing missing. "Move the couch" is something to do. */
 async function toWhen(asked: string, desk: Desk): Promise<Read | null> {
-  const m = /^((?:move|push|bump|resched\w+|shift|postpone|delay|put off|change)(?:\s+(?:up|back|out))?)\s+(?:my\s+|the\s+|our\s+)?(.+)$/i.exec(tidyAsk(asked));
+  // "The report can wait" says it is to be put off, and not until when.
+  const m = /^((?:move|push|bump|resched\w+|shift|postpone|delay|put off|change)(?:\s+(?:up|back|out))?)\s+(?:my\s+|the\s+|our\s+)?(.+)$/i.exec(tidyAsk(asked).replace(/^((?:my|the|our)\s+)?(\S.*?)\s+(?:can|could)\s+(?:probably\s+|just\s+)?wait$/i, "move $1$2"));
   // It says when already: what it could not be read as is not a day that is missing.
   if (!m || m[2]!.split(/\s+/).length > 8 || /\bto\s+\S/i.test(m[2]!)) return null;
   const [events, tasks] = [await desk.events(), (await desk.tasks()).filter((t) => !t.data.done)];
@@ -734,6 +752,9 @@ async function toWhen(asked: string, desk: Desk): Promise<Read | null> {
   return ev || t ? { kind: "question", title: `${lineCase(titleCase(`Move ${ev ?? t}`))} to When?`, fill: `move ${m[2]} to `, lines: ["Nothing Changed Yet"] } : null;
 }
 
+/** "Kim wants to move to 11", "Marco asked to push dinner to 8": what they want of his calendar. */
+const THEY_ASK = /^(?:(?:so|and|hey|oh|fyi|btw)[,\s]+)*((?!(?:I|We|You|He|She|They)\b)[A-Z][\w'\u2019-]*(?:\s+[A-Z][\w'\u2019-]*)?)\s+(?:wants|needs|asked|has|would\s+like|is\s+asking|is\s+trying)\s+(?:(?:me|us)\s+)?to\s+(move|push|switch|change|reschedule|bump|cancel|call\s+off)(?:\s+(?!to\b)(?:the\s+|our\s+)?(\S.*?))?(?:\s+to\s+(\S.*?))?[.!]*$/;
+const TOLD_HIM = /^(?:(?:so|and|hey|oh|fyi|btw)[,\s]+)*(?!(?:i|we|you)\s)(?:my |the |our )?[a-z][\w'\u2019.-]*(?:\s+[A-Z][\w'\u2019-]*)?\s+(?:just\s+)?(?:(?:(?:called|texted|emailed|wrote)\s+(?:(?:me|us)\s+)?(?:(?:and\s+(?:said|says|told\s+(?:me|us))|to\s+say|saying)\s+)?)|(?:said|says|told\s+(?:me|us)|mentioned|let\s+(?:me|us)\s+know|confirmed)\s+)(?:that\s+)?(\S.*)$/i;
 async function changing(asked: string, text: string, desk: Desk, c: LineContext): Promise<Read | null> {
   const said = sameNight(asked, desk.today, desk.now), day = readCancelDay(said, desk.today), slide = readMoveDay(said, desk.today), part = day || slide ? null : readCancelPart(said, desk.today);
   if (slide) return movingDay(slide, text, desk);
@@ -744,6 +765,14 @@ async function changing(asked: string, text: string, desk: Desk, c: LineContext)
   if (all) { const r = await editing(all, text, desk, c); if (r) return r; }
   const back = readComesBack(asked), put = back && (await onRecord(back, text, desk, c, (row) => setOf(back, row, desk)));
   if (put) return put;
+  // "Coach says practice is at 6 now": somebody else said it, so nothing of his changes on their word (the team's rule of 22 December 2026). It is put
+  // to him, and the tap is his.
+  const asks = THEY_ASK.exec(said), theirs = asks ? `${/^(?:cancel|call\s+off)/i.test(asks[2]!) ? "cancel" : "move"} ${asks[3] && !/^(?:it|that|this)$/i.test(asks[3]) ? asks[3] : asks[1]!}${asks[4] ? ` to ${asks[4]}` : ""}` : TOLD_HIM.exec(said)?.[1], of = theirs ? readEventChange(theirs) : null;
+  const what = of?.query.replace(/\s+(?:(?:on|for|this|next)\s+)*(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)(?:\s+(?:morning|afternoon|evening|night))?$/i, "");
+  if (of && what && (await desk.events()).some((ev) => namedBy(what, ev.data.title)?.sure)) {
+    const r = await moving({ ...of, stated: true }, theirs!, desk, c);
+    return r?.kind === "do" ? { ...r, jobs: r.jobs.map((j) => ({ ...j, own: false })) } : r;
+  }
   const said_ = readEventChange(said), e = said_?.kind === "cancel" && said_.stated && somebodyOff(said, (await desk.people()).map((p) => p.data.name)) ? null : said_;
   if (e) { const r = await moving(e, text, desk, c); if (r) return r; }
   const to = e ? null : await toWhen(asked, desk);
@@ -806,6 +835,9 @@ async function owing(text: string, desk: Desk): Promise<Read | null> {
   // "Marco paid me back", and nothing of his was open: how much is the missing half.
   const back = /^([A-Z][\w'\u2019-]+(?:\s+[A-Z][\w'\u2019-]+)?)\s+(?:finally\s+|just\s+)?paid\s+me\s+back[.!]*$/.exec(oneShot(text));
   if (back) return { kind: "question", title: `How Much Did ${back[1]} Pay Back?`, fill: `${back[1]} paid me $`, lines: ["Nothing Open With Them · Nothing saved yet"] };
+  // "He owes me $40", and nobody named who he is: the AI reads it with the conversation in front of it, and without it he says who.
+  const nobody = /^(?:he|she|they)\s+(?:still\s+)?owes?\s+me\s+(\S.*?)[.!]*$/i.exec(oneShot(text)) ?? /^i\s+(?:still\s+)?owe\s+(?:him|her|them)\s+(\S.*?)[.!]*$/i.exec(oneShot(text));
+  if (nobody) return { kind: "unsure", otherwise: { kind: "question", title: /^i\b/i.test(oneShot(text)) ? "Who Do You Owe?" : "Who Owes You?", fill: /^i\b/i.test(oneShot(text)) ? `I owe \u2026 ${nobody[1]!}` : `\u2026 owes me ${nobody[1]!}`, lines: [lineCase(titleCase(nobody[1]!)), "Nothing saved yet"] } };
   const s = readCommitment(text);
   if (!s || (s.side === "owed" && !desk.has.waiting)) return null;
   return doing(trackOf(text, s, await desk.people(), desk.today, desk.at.toISOString()));
@@ -853,6 +885,9 @@ async function remembering(text: string, desk: Desk, c: LineContext): Promise<Re
   if (!told && !f) return null;
   // "My flight is delayed to 8" is a change to the flight, not something to know about it.
   if (!told && (TOLD_MOVED.test(text) || /\b(?:cancell?ed|called off|rained out)\b/i.test(text)) && ((e) => !!e && (e.kind !== "move" || readsWhen(e.when, today)))(readEventChange(text))) return null;
+  // "Dinner is at Lupa", with a dinner on his calendar: that is where it is.
+  const where = told ? null : readRecordEdit(text);
+  if (where?.act === "place" && where.stated) { const people = await desk.people(); if (eventsNamed(where.query, await desk.events(), today).some((n) => itsOwnName(where.query, n.ev.data.title, people, today))) return null; }
   const facts = await desk.facts(), { same, was } = f ? meets(f, facts, today) : { same: facts.find((k) => k.text.toLowerCase() === told!.text.toLowerCase()), was: undefined };
   if (same) return tell(`I have that one already · ${same.text}`, [factRef(same)]);
   return doing({ kind: "remember", ...(told ?? { text: onItsDate(was ? newWords(f!, was.text, today) : f!.text, today), ...(f!.self ? { self: f!.self } : {}) }), ...(was ? { was: { of: was.of, id: was.id, text: was.text } } : {}) });
@@ -918,6 +953,12 @@ function shortThing(text: string, people: readonly Person[]): boolean {
 }
 const REMIND = /^(?:(?:please|can you|could you|would you)\s+)*(?:remind me|set (?:a|me a) reminder)\s+(?:[\w'\u2019,]+\s+){0,5}?(?:to|about|that|for)\s+(.+)$/i;
 
+/** What the app keeps of his has names of its own, and what is added to one of those is not a chore. */
+const ADDS_TO = /^(?:please\s+)?add\s+(?!(?:another\s+|an?\s+)?(?:\d+(?:\.\d+)?|two|three|five|ten|fifteen|twenty)\s*(?:lbs?|pounds?|kgs?|kilos?|reps?|sets?|plates?)\b)(?:(?!\bto\b).)+?\s+to\s+(?:the|my|our|his|her|their|[A-Za-z][\w-]*['\u2019]s)\s+(?!.*\b(?:lists?|calendar|schedule|notes?|projects?|goals?|areas?|budgets?|bills?|events?|tasks?|to-?dos?|reminders?|tracker|contacts?|cards?|plans?|day|week|routine|workouts?|programs?|sessions?|log|folder|brain|memory|chat|room|inbox|invite|meeting|appointment)\b)\S/i;
+
+const NEWS_END = /^(?!(?:get|have|make|keep|is|are|to|call|check|see)\b)\S.*\s(?:cancell?ed|arrived|shipped|delivered|delayed|approved|denied|confirmed|declined|accepted|signed|sold\s+out|closed|broken|fixed|gone)[.!]*$/i;
+/** "Kim wants the roster", "the kids need new cleats": somebody wants something of him, and he says it so it is not forgotten. Not how they are. */
+const WANTS_OF_HIM = /^(?:[A-Z][\w'\u2019-]*(?:\s+[A-Z][\w'\u2019-]*)?|(?:my|the|our)\s+[a-z][\w'\u2019-]*)\s+(?:(?:still|also|really)\s+)*(?:needs?|wants?)\s+(?:the|an?|his|her|their|my|our|\d+|some|more|new)\s+(?!(?:(?:good|quick|little|big|long|real|short)\s+)*(?:break|rest|nap|minute|moment|hug|win|vacation|day\s+off|night\s+off|week\s+off|drink|hand)\b)\S/;
 /** "The insurance form is due January 5", "Marco needs a call by Friday": a day to have it done by makes it something to do, whatever else it says. */
 const DEADLINE = /\b(?:due(?:\s+(?:on|by))?|by|before|no later than)\s+(?:(?:the|this|next|end of|coming|upcoming)\s+)*(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|week|month|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\d{1,2}(?:st|nd|rd|th|\/))/i;
 
@@ -948,9 +989,9 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
     // Said again because he was not sure it was heard: it is there once.
     // "Remind me to call the plumber at 9", and calling the plumber is on his list: that one rings, and there are not two of it.
     if (x.kind === "task" && x.reminder?.time && repeatRuleOf(x.reminder).kind === "once" && !x.bill) {
-      const about = /\bremind\s+me\s+(?:about|of)\b/i.test(text) || /\breminder\s+(?:about|for)\b/i.test(text), free = open(await desk.tasks()).filter((t) => !t.data.recurrence && !t.data.bill && (!t.data.reminder || t.data.reminder.scheduleKind === "unscheduled"));
+      const about = /\bremind\s+me\s+(?:about|of)\b/i.test(x.words ?? text) || /\breminder\s+(?:about|for)\b/i.test(text), free = open(await desk.tasks()).filter((t) => !t.data.recurrence && !t.data.bill && (!t.data.reminder || t.data.reminder.scheduleKind === "unscheduled"));
       const same = free.filter((t) => plainName(t.data.text) === plainName(x.title)), near = same.length ? same : about ? whichNamed(x.title, free, (t) => t.data.text).map((n) => n.row) : [];
-      if (near.length === 1) return doing({ kind: "edit", of: "task", items: [{ id: near[0]!.id, title: near[0]!.data.text }], set: { act: "remind", time: x.reminder.time, date: x.reminder.startDate ?? today } });
+      if (near.length === 1) return doing(ringTask({ id: near[0]!.id, text: near[0]!.data.text, due: near[0]!.data.due }, { time: x.reminder.time, date: x.reminder.startDate ?? today }, text));
     }
     // "Call the plumber tomorrow", with calling the plumber on his list and no day on it: it gets the day.
     if (x.kind === "task" && x.date && !x.reminder && !x.recurrence && !x.bill && !x.alsoOn?.length && !c.part) {
@@ -1001,6 +1042,7 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
   // "The kids are off school January 18" is true of that whole day.
   const off = dayOff(e, today);
   if (off) return keep(off);
+  if (e.kind === "task" && !e.start && !e.bill && WANTS_OF_HIM.test(text.trim()) && !looksLikeQuestion(text)) return keep({ ...e, confident: true });
   // A sentence about something is not the name of it: "I moved the session with Kim to Thursday" is never an event called that.
   // "They're delivering the couch Thursday at 2" is told and is still to come, so it goes on his calendar. What has happened never does.
   const toCome = e.kind === "event" && !!e.start && !e.allDay && !!e.date && (e.date > desk.today || (e.date === desk.today && e.start > desk.now)) && !NEWS.test(text) && !/\b(?:said|told|moved|cancell?ed|delayed|postponed|had|did|didn['\u2019]?t)\b/i.test(text);
@@ -1029,6 +1071,8 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
     const [spent, owe] = what ? await Promise.all([`paid ${sum} for ${what}`, `${what} bill ${sum}`].map((l) => c.planned(classifyLine(l, today, c.ctx)))) : [];
     if (spent?.plan.result?.expense && owe) return { kind: "choose", title: lineCase(titleCase(oneShot(text))), lines: ["Nothing saved yet"], options: [["spent", "I Spent It", spent] as const, ["owe", "I Have to Pay It", owe] as const].map(([key, label, p]) => ({ key, label, act: keepAct({ kind: "save", plan: [p.plan], ...(p.names ? { names: p.names } : {}) }) })) };
   }
+  // "Add oil to the car", and nothing of his goes by that name: it is a thing to do, in those words.
+  if (e.kind === "task" && !e.start && ADDS_TO.test(text.trim()) && !looksLikeQuestion(text)) return keep({ ...e, confident: true });
   if (e.kind === "task" && e.date && !e.start && !EVENT_WORD.test(lower(e.title)) && shortThing(e.title, people) && !looksLikeQuestion(text)) return keep({ ...e, confident: true });
   if (e.kind === "task" && !e.date && shortThing(text, people) && !readNonsense(text, people.map((p) => p.data.name))) return keep({ ...e, confident: true });
   return null;
@@ -1073,6 +1117,9 @@ const landed = (r: Read) => r.kind === "do" && r.jobs.every((j) => !NEW.has(j.co
 
 /** "Order more baseballs": his to do, or somebody's to do for him. Which is his to say, and either way it is one tap. */
 const EITHER = /^(?:please\s+)?(?:order|book|reserve|hire|rent(?!\s+(?:\$|\d|is\b|bill\b|payment\b))|make\s+(?:an?\s+|the\s+|my\s+|our\s+)?(?:[\w'\u2019-]+\s+){0,2}(?:reservations?|booking)\b)\s+\S/i;
+/** "Book the plumber", "order the uniforms", "reserve my spot": one he has in mind already, so it is his to do, and saved as he says it (Dave, 26 December
+ *  2026: "Adding a task from Dave's own words ... saves immediately"). "Order more baseballs" and "book a plumber" could be anybody's. */
+const HIS_ONE = /^(?:please\s+)?(?:order|book|reserve|hire|rent)\s+(?:the|my|our)\s+\S/i;
 /** "Find a babysitter for Saturday", "look into summer camps", "research electric bikes": out in the world, so it is his to do or the team's. What is
  *  his own ("find a time", "find the note") is looked for here, and so is anything these words find in his records. */
 const OUT_THERE = /^(?:please\s+)?(?:(?:find|look\s+for|shop\s+(?:around\s+)?for)\s+(?:an?|some|someone|somebody|another|new)\s+(?!(?:(?:old|new|good|free|open)\s+)*(?:notes?|e-?mails?|messages?|texts?|tasks?|events?|reminders?|files?|receipts?|bills?|decisions?|facts?|contacts?|numbers?|times?|slots?|openings?|gaps?|hours?|days?|ways?|photos?|pictures?)\b)|(?:look\s+(?:into|up)|find\s+out|research|compare|price(?:\s+out)?|get\s+(?:(?:an?|some|a\s+few)\s+)?(?:quotes?|estimates?)\b)\s+)\S/i;
@@ -1175,7 +1222,7 @@ async function reading(text: string, desk: Desk, c: LineContext, asked: string):
   const e = c.entity ?? classifyLine(text, desk.today, c.ctx);
   const pay = PAY_WHO.exec(text.trim());
   if (pay) return { kind: "question", title: `${titleCase(pay[1]!)} Who?`, fill: `${pay[1]} ${pay[2]} to `, lines: ["Nothing saved yet"] };
-  if (away || (!c.part && FOR_ME.test(text) && e.kind === "task" && !e.start && !e.bill) || (!c.part && EITHER.test(text.trim()) && (BOOKED_FOR_HIM.test(text) ? !e.recurrence : e.kind === "task" && !e.date && !e.start)) || BY_PHONE.test(text.trim())) return either(text, e);
+  if (away || (!c.part && FOR_ME.test(text) && e.kind === "task" && !e.start && !e.bill) || (!c.part && EITHER.test(text.trim()) && !/\b(?:cancell?ed|arrived|shipped|came|delivered|delayed)\b/i.test(text) && (BOOKED_FOR_HIM.test(text) ? !e.recurrence : e.kind === "task" && !e.date && !e.start && !HIS_ONE.test(text.trim()))) || BY_PHONE.test(text.trim())) return either(text, e);
   if (!c.part && PLANS.test(text.trim()) && !e.start) return { kind: "unsure", otherwise: either(text, e) };
   // "Note the score of the game" says what the note is about, and not yet what it says.
   const noted = c.part ? null : /^(?:please\s+)?(?:note|write\s+down|jot\s+down|record|log)\s+((?:the|my|our)\s+(?:final\s+)?(?:score|time|result|count|number|total|weight|name|address|date|temperature|mileage|reading)s?\b.*?)[.!]*$/i.exec(text.trim());
@@ -1190,13 +1237,16 @@ async function reading(text: string, desk: Desk, c: LineContext, asked: string):
     const ahead = readWhen(normalizeSpoken(text).toLowerCase(), desk.today).day;
     return ahead && !ahead.past && ahead.iso > desk.today ? { kind: "unsure" } : heard;
   }
+  // "Order cancelled", "permit approved", "flight delayed": how something stands is news, and never what to do about it.
+  if (e.kind === "task" && !e.date && !e.reminder && !e.bill && text.trim().split(/\s+/).length <= 4 && NEWS_END.test(text.trim())) return c.part ? { kind: "talk" } : heard;
   // "Mowed the lawn yesterday", and it was never on his list: heard, and never a thing to do.
-  if (e.kind === "task" && !e.expense && !e.bill && !e.reminder && didIt(text)) return c.part ? { kind: "talk" } : heard;
+  if (e.kind === "task" && !e.expense && !e.bill && !e.reminder && (didIt(text) || (HE_DID.test(text) && !/^(?:(?:ok(?:ay)?|yep|yes|yeah)[,\s]+)?(?:it|that|this)\b|[,;:]|\b(?:so|please|can\s+you|you\s+can|could\s+you|but)\b/i.test(text)) || THEIR_NEWS(text))) return c.part ? { kind: "talk" } : heard;
   const filed = await filing(text, desk, c);
   if (filed) return filed;
   if (c.part && NEWS.test(text) && !/^(?:remember|note|remind)/i.test(text)) return { kind: "talk" };
   // "It's done", and nothing before it that it could be.
   if (!c.part && /^(?:(?:ok(?:ay)?|yep|yes|yeah)[,\s]+)?(?:it|that|this)(?:['\u2019]?s|\s+is)\s+(?:all\s+|already\s+|finally\s+)?(?:done|finished|complete(?:d)?|taken\s+care\s+of|handled)[.!]*$/i.test(text.trim())) return { kind: "question", title: "What’s Done?", fill: "finished ", lines: [NOTHING] };
-  return justTold(text, desk.today) ? heard : { kind: "unsure" };
+  // Said on the way to something else in the same breath, it needs no answer of its own.
+  return justTold(text, desk.today) ? (c.part ? { kind: "talk" } : heard) : { kind: "unsure" };
 }
 

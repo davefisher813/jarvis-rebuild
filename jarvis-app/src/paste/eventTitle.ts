@@ -13,7 +13,7 @@ const I_WILL = "(?:i|we)(?:['\\u2019]ll|\\s+will)";
 const KEEP_GOING = "(?:\\s+(?:also|still|just|actually))?";
 
 /** Words that join a thing to the one said before it. */
-export const JOINED = /^(?:(?:and|then|so|also|plus|oh|ok|okay|um|uh|well|alright|next|finally|first|after that|followed by|later(?: on)?|right after(?: that)?|before that)\b[,\s]*)+(?=\S)/i;
+export const JOINED = /^(?:(?:and|then|so|also|plus|oh|ok|okay|um|uh|well|alright|next|finally|first|after that|followed by|later(?: on)?|right after(?: that)?|before that|now(?=[,\s]+(?:i|we)\b))\b[,\s]*)+(?=\S)/i;
 
 const ORDER = new RegExp("^(?:" + [
   // "Block off for film", "hold for the parents meeting": the calendar's own word for time kept free.
@@ -56,7 +56,7 @@ const HANGING = /[\s,]+(?:for|from|at|on|by|until|till|of|about|around|to|and|th
 const WITH_US = /^((?:my\s+|the\s+)?[A-Za-z][\w'\u2019.-]*(?:\s+[A-Z][\w'\u2019-]*)?)\s+(?:said|says|told me)\s+(?:that\s+)?(?:he|she|they)(?:['\u2019]?(?:d|ll)|\s+(?:would|will|can|could|wants to|is going to))\s+(meet|see|call|visit|join)\s+(?:up with\s+|with\s+)?(?:me|us)\b/i;
 
 /** "Packed, session": how full the day is stands in front of the first thing on it. */
-const FULL = /^(?:(?:is|looks|will\s+be|is\s+going\s+to\s+be)\s+)?(?:(?:pretty|really|super|so|gonna be|going to be|looking)\s+)*(?:busy|packed|crazy|slammed|full|stacked|loaded|nuts|insane|jammed|booked|hectic|wild)\s*[,:;\u2013\u2014-]\s*(?=\S)/i;
+const FULL = /^(?:(?:is|looks|will\s+be|is\s+going\s+to\s+be)\s+)?(?:(?:pretty|really|super|so|gonna be|going to be|looking)\s+)*(?:busy|packed|crazy|slammed|full|stacked|loaded|nuts|insane|jammed|booked|hectic|wild)\s*[,:;\u2013-\u2015-]\s*(?=\S)/i;
 const KIN = "(?:kids?|children|son|daughter|boys?|girls?|grand(?:kids?|sons?|daughters?)|nephews?|nieces?|baby|twins|dogs?)";
 /** "I have the kids": what is on is him and them. */
 const MINDS = new RegExp(`^(?:i|we)(?:['\\u2019]ve(?:\\s+got)?|\\s+(?:have|got|have\\s+got|will\\s+have))\\s+((?:the|my|our)\\s+${KIN})$`, "i");

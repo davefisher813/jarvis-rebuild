@@ -11,7 +11,7 @@ import { OWED_FOR } from "../paste/deterministic";
 
 const HM = "(?:(?:oh|um+|uh+|er|ah|hmm+)[,\\s]+)*";
 /** Said between two pauses, these take back what stands before them. */
-const MARK = new RegExp(`(?:\\s*[,;.\\u2014\\u2026-]+\\s*|\\s+)${HM}(scratch that|strike that|never ?mind(?: that)?|forget (?:that|it)|no[,\\s]+wait|wait[,\\s]+no|no[,\\s]+actually|actually[,\\s]+no|no[,\\s]+sorry|sorry[,\\s]+no|or rather|i mean|i meant|correction|make (?:that|it)|actually|sorry|wait|no)\\b(?:[,\\s]+(?:i meant?|make (?:it|that)|let'?s (?:do|say|make it)|change (?:it|that) to|it'?s|that'?s))*[,:.\\s]+(?=\\S)`, "gi");
+const MARK = new RegExp(`(?:\\s*[,;.\\u2013-\\u2015\\u2026-]+\\s*|\\s+)${HM}(scratch that|strike that|never ?mind(?: that)?|forget (?:that|it)|no[,\\s]+wait|wait[,\\s]+no|no[,\\s]+actually|actually[,\\s]+no|no[,\\s]+sorry|sorry[,\\s]+no|or rather|i mean|i meant|correction|make (?:that|it)|actually|sorry|wait|no)\\b(?:[,\\s]+(?:i meant?|make (?:it|that)|let'?s (?:do|say|make it)|change (?:it|that) to|it'?s|that'?s))*[,:.\\s]+(?=\\S)`, "gi");
 const DROPS = /^(?:scratch|strike|never|forget)/i, SURE = /^(?:no[,\s]+wait|wait[,\s]+no|no[,\s]+actually|actually[,\s]+no|no[,\s]+sorry|sorry[,\s]+no|or rather|i mean|i meant|correction|scratch|strike|never|forget)/i;
 const VERB = /^(?:add|call|text|email|message|tell|ping|buy|get|pick up|order|book|schedule|move|push|cancel|delete|remind|set|make|create|send|pay|log|note|mark|finish|do|clean|fix|ask|write|draft|start|put|meet|go|drop|plan|check|return|wash|print|submit|sign|renew|remember)\b/i;
 const SPENT = /\b(?:spent|spend|paid|pay|cost|bought|owes?|lent|for \$)\b/i, SUM = /\$?\s?\d[\d,]*(?:\.\d{1,2})?(?:\s*(?:dollars|bucks))?/;
@@ -62,6 +62,10 @@ const PLAINER: [RegExp, string][] = [
   // "Remind me that I need to call Kim at 4", "remind me I owe Marco 40": what comes after is the thing itself.
   [/^((?:(?:please|can you|could you|hey)[,\s]+)*remind\s+me)\s+(?:that\s+)?(?:i|we)(?:['\u2019]ve)?\s+(?:(?:really|still|also)\s+)*(?:(?:need|have|got|ought|want|have\s+got)\s+to|gotta|should|must)\s+(?=[a-z])/i, "$1 to "],
   [/^(?:(?:please|can you|could you|hey)[,\s]+)*remind\s+me\s+(?:that\s+)?(?=(?:i\s+(?:still\s+)?owe|(?:my\s+|the\s+)?[A-Za-z][\w'\u2019-]*(?:\s+[\w'\u2019-]+){0,2}\s+(?:still\s+)?owes?\s+(?:me|us))\b)(?!.*\b(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|at\s+\d))/i, ""],
+  // "Remind me the night before dinner with Marco", "two days before the report is due": what it is about, then how far ahead of it.
+  [/^((?:(?:please|can you|could you|hey)[,\s]+)*remind\s+me)\s+(?:on\s+)?((?:the\s+)?(?:night|evening|day|morning)\s+(?:before|of)|(?:an?|one|two|three|four|five|six|ten|\d{1,2})\s+(?:days?|weeks?)\s+before)\s+(?!(?:to|i|we|it|that|this|they|he|she)\b)((?:(?!\sto\s).)+?)(?:\s+(?:is|are|comes)\s+(?:due|up))?[.!]*$/i, "$1 about $3 $2"],
+  // "Need to call Kim", "now I need to call the vet": what he has to do, and none of it is its name.
+  [/^(?:(?:now|so|and|then|also)[,\s]+)*(?:(?:really|still|also|just)\s+)*(?:need|have|got)\s+to\s+(?=[a-z])|^(?:(?:now|so|and|then|also)[,\s]+)*gotta\s+(?=[a-z])|^now[,\s]+(?:i|we)\s+(?:need|have|got)\s+to\s+(?=[a-z])/i, "I need to "],
   // "Record the $200 deposit from Kim", "log $200 from the club": it came in. "Note the $40 I owe Marco" is what he owes.
   [/^(?:please\s+)?(?:log|record|enter|track|note|jot\s+down|put\s+down|write\s+down|mark\s+down|add)\s+(?:an?\s+|the\s+|my\s+)?(\$\s?\d[\d,]*(?:\.\d{1,2})?)\s+(?:(?:deposit|payment|check|cheque|refund|income|cash)\s+)?from\s+(?=\S)/i, "got $1 from "],
   [/^(?:please\s+)?(?:log|record|track|note|remember|write\s+down)\s+(?:that\s+|the\s+)?(\$\s?\d[\d,]*(?:\.\d{1,2})?)\s+(?:that\s+)?(i\s+owe\s+.{2,40}|.{2,40}?\s+owes?\s+me)$/i, "$2 $1"],
@@ -107,6 +111,8 @@ const PLAINER: [RegExp, string][] = [
   [/^((?:my\s+|our\s+|the\s+)?[A-Za-z][\w-]*)\s+(?:has|is\s+having)\s+(?:an?|her|his)\s+birthday\s+(?!party\b)(?=\S)/i, "$1's birthday is "],
   // "We're playing Friday" is a game.
   [/^(?:we|the\s+(?:boys|girls|team|kids|guys))(?:['\u2019]re|\s+are)?\s+play(?:ing)?\s+(?=(?:(?:on|this|next)\s+)?(?:(?:sun|mon|tues|wednes|thurs|fri|satur)day|tomorrow|tonight|today)\b)/i, "game "],
+  // "The plumber wants $200": it is his to pay.
+  [/^((?:the|my|our)\s+[a-z][\w'\u2019-]*|[A-Z][\w'\u2019-]*(?:\s+[A-Z][\w'\u2019-]*)?)\s+(?:wants|needs|is\s+asking\s+for)\s+(\$\s?\d[\d,]*(?:\.\d{1,2})?)(?=$|[.!]|\s+(?:for|by|before|today|tomorrow|tonight|on|this|next)\b)/, "pay $1 $2"],
   // "I should really call my mom" is said as plainly as "I should call my mom".
   [/^(i|we)\s+(should|must|need|have|ought|gotta)\s+(?:(?:really|probably|definitely|just|also|still|actually|seriously)\s+)+(?=\S)/i, "$1 $2 "],
   [/^i\s+should\s+(?=(?:work\s+out|sleep|read|run|walk|stretch|save|train|exercise|eat)\s+(?:more|better|healthier|less)\b|(?:lose\s+(?:some\s+)?weight|get\s+(?:in\s+shape|stronger|fit)|quit\s+\w+ing|drink\s+(?:more\s+water|less))\b)/i, "i want to "],
@@ -186,7 +192,7 @@ const CARD_SAYS = /^(?:(?:save|add|put\s+in|put|note|store|update|change|set|fix
 /** HOW A LINE STARTS WHEN IT GOES ON FROM THE ONE BEFORE ("and order the trophies by Friday", "oh and buy tape", "one more thing, call the vet"). He is
  *  listing, a line at a time, and the word is no part of the thing: it was saved as "And Order the Trophies". */
 const FORGOT = /^(?:and |but |also )?i(?: (?:totally|completely|just|still|almost|kinda|also))* (?:forgot|keep forgetting|never got around|didn'?t get around|haven'?t gotten around|still need|still have|need to remember|gotta remember|have to remember) to (?!(?:tell you|mention|say|add|let you know)\b)(?=[a-z])/i;
-const GOES_ON = /^(?:(?:oh(?! (?:no|my|well|yes|yeah|man|wow|god|shit|fuck|hell|really|nice|good|great)\b)|oh yeah|and|also|plus|then|so(?! (?:far|so|that|much|many|long|good)\b)|ok(?:ay)?|alright|um+|uh+|next(?=\s*[,:])|next up|(?:one (?:more|other|last)|another|last) thing(?! i\b)|(?:another|last) one(?=\s*[,:])|(?:i )?almost forgot|before i forget|i forgot(?=\s*[,:.])|(?:i )?(?:also )?(?:forgot|meant|wanted|needed) to (?:tell you|mention|say|add|let you know)(?: that| about)?|while (?:i['\u2019]?m|we['\u2019]?re|you['\u2019]?re) at it|on top of that|(?:oh )?(?:shit|crap|damn(?: it)?|dang(?: it)?|fuck|ugh+|omg|oh my god|yikes|wow|haha+|lol|hmm+|well|yo|hey|alrighty)|(?:man|dude|bro|bruh|yeah|yes|yep|sure|sorry|please|haigen|jarvis|alfred)(?=\s*,|\s+(?:i|i'?m|i'?ll|i'?ve|we|we'?re|you|it|it'?s|that|that'?s|my|can|could|just|don'?t|remind|also)\b))\b[\s,.:;!\u2014-]*)+(?=[a-z\d"'\u201c$])/i;
+const GOES_ON = /^(?:(?:oh(?! (?:no|my|well|yes|yeah|man|wow|god|shit|fuck|hell|really|nice|good|great)\b)|oh yeah|and|also|plus|then|so(?! (?:far|so|that|much|many|long|good)\b)|ok(?:ay)?|alright|um+|uh+|next(?=\s*[,:])|next up|(?:one (?:more|other|last)|another|last) thing(?! i\b)|(?:another|last) one(?=\s*[,:])|(?:i )?almost forgot|before i forget|i forgot(?=\s*[,:.])|(?:i )?(?:also )?(?:forgot|meant|wanted|needed) to (?:tell you|mention|say|add|let you know)(?: that| about)?|while (?:i['\u2019]?m|we['\u2019]?re|you['\u2019]?re) at it|on top of that|(?:oh )?(?:shit|crap|damn(?: it)?|dang(?: it)?|fuck|ugh+|omg|oh my god|yikes|wow|haha+|lol|hmm+|well|yo|hey|alrighty)|(?:man|dude|bro|bruh|yeah|yes|yep|sure|sorry|please|haigen|jarvis|alfred)(?=\s*,|\s+(?:i|i'?m|i'?ll|i'?ve|we|we'?re|you|it|it'?s|that|that'?s|my|can|could|just|don'?t|remind|also)\b))\b[\s,.:;!\u2013-\u2015-]*)+(?=[a-z\d"'\u201c$])/i;
 /** Said to put the last thing right: what follows belongs to it, so it stays on the line. */
 const PUTS_RIGHT = /^(?:no|nope|nah|wait|actually|sorry|oops|whoops|my (?:bad|mistake)|not\b|that'?s (?:not|wrong)|wrong|never ?mind|nvm|forget|scratch|stop|cancel|hold (?:on|up))\b/i;
 /** Words for somebody else, or words to keep: "thanks" at the end of them is one of them. */
@@ -234,7 +240,7 @@ export function plainly(line: string): string {
   const first = /\bbill\b/i.test(line) && /\$\s?\d[\d,.]*(?:\s*(?:\/|an?|per|each|every)\s*(?:month|mo|year|yr|quarter))?\s+[a-z]/i.test(line) ? asBill(line) : null;
   if (first) return first;
   const added = ADD_IT.exec(line.trim());
-  if (added && !/\s(?:to|on|in|into|onto|for|as|under|with)\s/i.test(added[1]!) && added[1]!.split(/\s+/).length <= 6 && !/\bsubscription\b/i.test(added[1]!) && !/^(?:up|a\s+(?:new\s+)?(?:task|event|note|reminder|bill|contact|person|goal|project|list|decision|area)|(?:task|event|note|reminder|bill|contact|goal|project|decision|area)s?)\b/i.test(added[1]!)) return added[1]!;
+  if (added && !/\s(?:to|on|in|into|onto|for|as|under|with)\s/i.test(added[1]!) && added[1]!.split(/\s+/).length <= 6 && !/\bsubscription\b/i.test(added[1]!) && !/^(?:up|an?\s+(?:new\s+)?(?:task|event|note|reminder|bill|contact|person|goal|project|list|decision|area)|(?:task|event|note|reminder|bill|contact|goal|project|decision|area)s?)\b/i.test(added[1]!)) return added[1]!;
   return asBill(line) ?? dayHolds(line) ?? line;
 }
 
@@ -246,7 +252,7 @@ export function finalMeaning(line: string, today: string, names: readonly string
     const all = [...t.matchAll(MARK)].filter((m) => m.index! > 0 && !/^(?:(?:no|nope|oh|ok|okay|yes|yeah|yep|hey|hmm+|um+|uh+|wait|sorry|actually|well|so|and|but)\b[,.\s]*)*$/i.test(t.slice(0, m.index)));
     let next: string | null = null;
     for (const m of all) {
-      const before = t.slice(0, m.index).trimEnd(), after = t.slice(m.index! + m[0].length).trim(), mark = m[1]!, pause = /[,;.\u2014\u2026-]/.test(m[0].slice(0, m[0].toLowerCase().indexOf(mark.toLowerCase())));
+      const before = t.slice(0, m.index).trimEnd(), after = t.slice(m.index! + m[0].length).trim(), mark = m[1]!, pause = /[,;.\u2013-\u2015\u2026-]/.test(m[0].slice(0, m[0].toLowerCase().indexOf(mark.toLowerCase())));
       if (!after) continue;
       if (DROPS.test(mark)) {
         // "Milk and bread, scratch that, milk and eggs": the one thing before it goes, not the whole line.

@@ -66,10 +66,27 @@ const LET_KNOW = /^(?:please\s+)?let\s+\S+(?:\s+\S+)?\s+know\s+(?!(?:when|if|wha
 /** "Text Kim the game is at 7 and add it to my calendar": what goes on the calendar is what the message says. */
 const PUT_IT = /^(?:add|put|save|stick)\s+(?:it|that|this)\s+(?:to|on|in|into)\s+(?:my|the)\s+(?:calendar|schedule)$/i;
 const TOLD_TO = /^(?:please\s+)?(?:text|tell|email|message|msg|let|write|ping)\s+(?:(?:my|the)\s+\S+|[A-Z][\w'\u2019.-]*(?:\s+[A-Z][\w'\u2019.-]*)?|\S+)\s+(?:know\s+)?(?:that\s+)?(?=\S)/;
+/** "Add milk to my list and the dentist Friday at 9 to my calendar": the add was said once, and each says where it goes. */
+const ADDS = /^(?:(?:please|can you|could you|and|also)\s+)*(?:add|put|stick|throw)\b/i, LANDS = /\s(?:to|on|onto|in|into)\s+(?:my|the|our)\s+(?:(?:[a-z][\w'\u2019-]*\s+){0,3}list|calendar|schedule|tasks|inbox)[.!]*$/i;
 /** The end of a sentence, or a word that starts another. */
 const FRESH = /[.!?;]|^\s+$|\b(?:then|also|plus|after that|finally|later)\b/i;
 /** News about how something went. In a line that holds something to do, it is why he is saying it. */
 export const NEWS = /\b(?:went|was|were|ran|got|ended|started|is over|finished|took|came|ate|lost|won|tied|beat)\b/i;
+/** "Practice is moved to 6", "dinner got cancelled": what he tells about his calendar changes it, clock or no clock. */
+const IS_MOVED = /^(?:the\s+|my\s+|our\s+)?\S.*?(?:\s(?:is|are|was|were|got|has\s+been|have\s+been)|['\u2019]s)\s+(?:(?:now|just|been)\s+)*(?:moved|pushed|bumped|cancell?ed|called\s+off|rescheduled|delayed|postponed|rained\s+out)\b/i;
+/** "I bought the milk", "sent the invoice", "the report's done": what he did is said, and what follows it is a thing by itself. With nobody named as the
+ *  one who did it, the word has to be one that is only ever said of something done: "baked ziti" and "fixed gear bike" are things to buy. */
+const SURELY_DID = "bought|grabbed|deposited|forwarded|transferred|applied|attended|joined|voted|donated|withdrew|sent|paid|called|texted|emailed|e-mailed|messaged|mailed|shipped|ordered|booked|got|took|did|brought|wrote|gave|sold|met|went|finished|completed|submitted|returned|renewed|cancell?ed|scheduled|talked|spoke|told|asked|replied|answered|visited|confirmed|dropped\\s+off|picked\\s+up|turned\\s+in|signed\\s+up|followed\\s+up|filled\\s+out|mowed|walked";
+const DID_TO = "signed|filed|printed|scanned|uploaded|downloaded|posted|cleaned|fixed|repaired|replaced|installed|washed|watered|folded|packed|unpacked|charged|refilled|filled|updated|reviewed|checked|invited|dropped|picked|wrapped|cooked|baked|painted|organized|sorted|moved|trimmed|vacuumed|swept|dusted|made|built|found|fed|ran|left|hung|taught|coached|trained|registered|paid\\s+off";
+export const HE_DID = new RegExp(`^(?:(?:i|we)(?:['\\u2019]ve|\\s+have)?\\s+(?:(?:just|already|finally|also)\\s+)*(?:\\w+[^e\\W]ed|${SURELY_DID}|${DID_TO}|saw|had|ate|won|lost|cut|put|set|read)\\b|(?:(?:just|already|finally|also)\\s+)*(?:${SURELY_DID})\\s+\\S|(?:(?:just|already|finally|also)\\s+)*(?:had\\s+(?:an?\\s+|some\\s+)?(?:\\w+\\s+)?(?:breakfast|brunch|lunch|dinner|coffee|drinks|meeting|call|practice|game|session|lesson|appointment|talk|chat)|(?:saw|ate\\s+with|played|watched)\\s+(?:[a-z]\\S*\\s+)?\\S+)\\b|(?:(?:just|already|finally|also)\\s+)*(?:${DID_TO})\\s+(?:(?:up|off|out|in|over|down)\\s+)?(?:the|my|our|his|her|their|all|both|it|them|him|a|an)\\b)|(?:\\s(?:is|are)|['\\u2019]s)\\s+(?:(?:all|now|already|finally)\\s+)*(?:done|finished|completed?)[.!]*$`, "i");
+/** "Kim called, I need to text her the address": what somebody else did is said, and what he makes of it is a thing by itself. */
+const THEY_DID = /^(?:[A-Z][\w'\u2019-]*(?:\s+[A-Z][\w'\u2019-]*)?|(?:my|the|our|his|her)\s+[\w'\u2019-]+(?:\s+[\w'\u2019-]+)?)\s+(?:(?:just|already|finally|also)\s+)*(?:called|texted|emailed|e-mailed|messaged|said|asked|told\s+(?:me|us)|replied|answered|wrote\s+back|(?:got|called)\s+back|(?:came|stopped|dropped|swung)\s+(?:by|in|over)|dropped\s+off|paid|sent|agreed|confirmed|quit|left|is\s+(?:here|back|sick|in\s+town))\b/, THEY_SAID = /^(?:said|says|asked|asks|wants|wanted|told|needs|needed|is|was|has|had|will|can)\b/i;
+/** Exactly that, with nothing he could want kept: "Kim called", "the plumber came by". */
+export const THEIR_NEWS = (text: string): boolean => { const m = THEY_DID.exec(text.trim()); return !!m && /^(?:\s+(?:me|us|him|her|them|back|today|earlier|just\s+now|this\s+(?:morning|afternoon)|yesterday|again))*[.!]*$/i.test(text.trim().slice(m[0].length)); };
+/** "Kim called and wants the roster": who wants it was said first. */
+const WANTS_THAT = /^(?:wants|needs|owes)\s+(?:the|an?|his|her|their|my|our|me|us|some|more|new|\$?\d)\b/i;
+/** "He needs the roster by Friday": what somebody wants of him, and when. */
+const THEY_NEED = /^(?:he|she|they|(?:my|the|our)\s+\S+|[A-Z][\w'\u2019-]*)\s+(?:(?:still|also|really)\s+)*(?:needs?|wants?|owes?)\s+\S/i;
 /** "Whats Thursday look like" is a question by itself, wherever in the sentence it stands. */
 const asksIt = (raw: string): boolean => readQuestion(bare(raw).replace(/\?+$/, "").replace(/^(what|when|where|who|how)s\b/i, "$1's"));
 const NAME = /^[A-Za-z][\w'\u2019.-]*(?:\s+[A-Za-z][\w'\u2019.-]*){0,2}$/;
@@ -118,13 +135,19 @@ function stands(raw: string, today: string, before: string | undefined, seam = "
   if (!text) return false;
   if (before !== undefined && asksIt(raw)) return true;
   if (onlyWhen(lower, today)) return before !== undefined;
-  const w = readWhen(lower, today), lead = lower.replace(DAY_FIRST, "").replace(WANTS, "");
+  const w = readWhen(lower, today), lead = lower.replace(DAY_FIRST, "").replace(WANTS, "").replace(/^(pick|drop|turn|send|give|take|bring|hand)\s+(it|them|him|her|that|those|these)\s+(up|off|in|back|out|over)\b/, "$1 $3 $2");
   if (REMIND.test(text) || LET_KNOW.test(text)) return true;
   const does = (TO_DO.test(lead) || CHANGES.test(lead)) && /^\S+(?:\s+(?:up|off|out|by|to))?\s+\S/.test(lead) && !/^\S+\s+(?:it|that|this|them)$/.test(lead);
   if (before !== undefined && does && ((!w.time && LEANS.test(lead)) || LEANS_ON.test(lead))) return false;
-  if (w.time || does) return true;
+  if (w.time || does || (IS_MOVED.test(text) && !/^(?:i|we|he|she|they|it|that|this)\b/i.test(text))) return true;
   if (/\$\s?\d|\b(?:paid|spent)\s+\d/.test(lower) || (before !== undefined && (PAID.test(before) || AMOUNT_FIRST.test(lowerOf(before))) && AMOUNT_FIRST.test(lower))) return true;
   if (NEXT_UP.test(seam) && EVENT_WORD.test(lower)) return true;
+  // "Picture day is Friday", "the kids' practice is Tuesday": a thing and its day, said whole.
+  const isOn = /^(?!(?:i|we|he|she|they|it|that|this|there|what|who|today|tomorrow)\b)(.{3,50}?)(?:['\u2019]s|\s+(?:is|are|starts|begins|ends|falls))\s+(?:on\s+)?(\S.*)$/.exec(lower);
+  if (isOn && w.day && onlyWhen(isOn[2]!, today) && (EVENT_WORD.test(isOn[1]!) || /\b(?:day|night|birthday|deadline|exam|test|recital|wedding|show|trip|tryouts?)$/.test(isOn[1]!))) return true;
+  if (before !== undefined && WANTS_THAT.test(text) && THEY_DID.test(before)) return true;
+  if (before !== undefined && THEY_NEED.test(text) && (HE_DID.test(before) || THEY_DID.test(before))) return true;
+  if (before !== undefined && ADDS.test(before) && LANDS.test(before) && LANDS.test(text)) return true;
   // "I have practice", "a game tomorrow": a thing he goes to, said as one. No clock on it is the reader's question, not this one's.
   return EVENT_WORD.test(lower) && (/^(?:i|we)\b|^there\b/.test(lower) || (/^(?:an?|the|my|our)\s/.test(lower) && !!(w.day || w.repeat)));
 }
@@ -191,6 +214,7 @@ export function splitParts(line: string, today: string): Said[] | null {
     const before = parts[parts.length - 1];
     // "Practice went late, remind me to text coach": the news is said, and what follows is a thing by itself.
     if (open && NEWS.test(open.text) && !(MESSAGE.test(bare(open.text)) && !FRESH.test(p.seam) && (!ORDER.test(bare(p.text)) || TO_THEM.test(p.text.trim()))) && !readWhen(lowerOf(open.text), today).time && stands(p.text, today, before?.text, p.seam)) { parts.push(open, p); open = null; continue; }
+    if (open && (HE_DID.test(bare(open.text)) || (THEY_DID.test(bare(open.text)) && (!THEY_SAID.test(bare(p.text)) || WANTS_THAT.test(bare(p.text))))) && !MESSAGE.test(bare(open.text)) && !readWhen(lowerOf(open.text), today).time && stands(p.text, today, WANTS.test(bare(p.text)) ? undefined : open.text, p.seam)) { parts.push(open, p); open = null; continue; }
     // "Text Marco practice is at 5 and bring the jerseys" is one message; "what do I need to buy and pick up" is one question.
     if (before && !open && !FRESH.test(p.seam) && ((MESSAGE.test(bare(before.text)) && !ABOUT_ONLY.test(bare(before.text)) && TO_THEM.test(p.text.trim())) || (MESSAGE.test(bare(before.text)) && !ORDER.test(bare(p.text)) && !asksIt(p.text) && !(ABOUT_ONLY.test(bare(before.text)) && stands(p.text, today, before.text, p.seam)) && !(BARE_MESSAGE.test(bare(before.text)) && TO_DO.test(bare(p.text)) && !IN_MESSAGE.test(bare(p.text)))) || (asksIt(before.text) && !REMIND.test(bare(p.text)) && !asksIt(p.text)))) { before.text += p.seam + p.text; continue; }
     if (before && !open && PUT_IT.test(bare(p.text)) && TOLD_TO.test(before.text) && readWhen(lowerOf(before.text), today).time) { parts.push({ text: before.text.replace(TOLD_TO, ""), seam: p.seam }); continue; }
@@ -247,6 +271,9 @@ export function readParts(line: string, today: string, ctx: CaptureContext, clas
     else if (asked && !timed[i] && !own[i] && REMIND.test(texts[i]!)) out.push(read(i, asked.startDate ? { day: asked.startDate } : {}, `${texts[i]!} at ${clockWords(asked.time)}`));
     else out.push(read(i, ends ? { after: ends } : {}));
   }
+  // "Remind me to call Kim and buy milk tomorrow at 9": said once, at the end, and it is when both are wanted.
+  const end = n > 1 && !REMIND.test(bare(parts[n - 1]!.text)) ? out[n - 1]!.reminder : undefined;
+  if (end?.time) for (let i = 0; i < n - 1; i++) if (REMIND.test(texts[i]!) && !timed[i] && !own[i] && !repeats[i] && !out[i]!.reminder?.time) out[i] = read(i, end.startDate ? { day: end.startDate } : {}, `${texts[i]!} at ${clockWords(end.time)}`);
   // What comes after settles what is still open: "practice at 9, then lunch at noon" is the morning.
   for (let i = out.length - 2; i >= 0; i--) {
     const e = out[i]!, next = out[i + 1]!;
@@ -293,7 +320,8 @@ function withHead(text: string, first: string, before: string, today: string): s
     if (every) return `${head} ${plain}`;
     return `${head} ${/^\d/.test(plain) && clocked ? "at " : ""}${plain}`;
   }
-  if (REMIND.test(first) && !REMIND.test(text) && !EVENT_WORD.test(lower) && !/^(?:i|we)\b/i.test(text)) return `remind me to ${text.replace(WANTS, "")}`;
+  if (REMIND.test(first) && !REMIND.test(text) && !EVENT_WORD.test(lower) && !/^(?:i|we)\b/i.test(text)) return `remind me ${/^(?:please\s+)?remind me (about|of)\b/i.exec(first)?.[1]?.toLowerCase() ?? "to"} ${text.replace(WANTS, "")}`;
+  if (ADDS.test(before) && LANDS.test(text) && !TO_DO.test(lower) && !CHANGES.test(lower)) return `add ${text}`;
   if (PAID.test(first) && !PAID.test(text) && AMOUNT_FIRST.test(lower)) return `spent ${text}`;
   if (TO_DO.test(lower) || CHANGES.test(lower) || EVENT_WORD.test(lower)) return text;
   if (!NAME.test(spanned(plain, w))) return text;

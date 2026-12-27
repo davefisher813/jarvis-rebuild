@@ -126,7 +126,8 @@ describe("a model's claim alone never marks work done", () => {
     let id = "";
     await act(async () => { id = (await tasks!.createTask("Call the plumber"))!; });
     ai.completeTurn.mockResolvedValue({ text: "Done. I marked Call the plumber as complete and moved your dinner to 8.", toolCalls: [], stop: "end_turn" });
-    await type("the plumber thing is sorted, tick it off for me");
+    // His plain words for it ("the plumber thing is sorted, tick it off for me") are ticked off by the app itself. This one only the model can read.
+    await type("you know that thing with the plumber, we're good on that now");
     await settle(800);
     expect((await tasks!.task(id))!.done).toBeFalsy();
     expect(screen.queryByText(/I marked Call the plumber as complete/)).toBeNull();

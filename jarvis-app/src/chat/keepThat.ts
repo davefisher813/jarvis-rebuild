@@ -9,12 +9,14 @@ import type { Shown } from "./pointing";
 import type { ProposalContent } from "./tools/proposals";
 import { askOf, keepAct } from "./ask";
 import { handOpen } from "./hand";
-import { filedAs } from "./build";
+import { filedAs, ringTask } from "./build";
 import { isAllDay, addDays, fmtTime, nextOccurrence } from "../schedule/calendar";
 import { aheadOf, isAhead } from "./remindBefore";
 import { eventsNamed } from "./eventChange";
 import { namedBy, whichNamed } from "./matching";
 import { isPaid } from "../money/ledger/status";
+import { birthdayMonthDay } from "../people/birthdays";
+import { namePatterns } from "../people/mentions";
 import { lastShown, pointed } from "./pointing";
 import { lineBefore } from "./itThat";
 import { onlyWhen, readWhen } from "../paste/when";
@@ -181,9 +183,9 @@ function whenToRing(title: string, desk: Desk, make: (at: { time: string; date: 
 async function remindOf(refs: readonly Shown[], when: string, text: string, desk: Desk, c: LineContext, read: Reader): Promise<Read | null> {
   const tasks = refs.filter((r) => r.kind === "task"), one = refs.length === 1 ? refs[0]! : null, gone = (at: { date: string; time: string }) => at.date < desk.today || (at.date === desk.today && at.time <= desk.now);
   const passed = (at: { date: string; time: string }) => tell(`${weekdayShortDate(at.date)}, ${clock(at.time)} Has Passed\nNothing Was Changed`, one ? [one] : undefined);
-  const ring = (t: Shown, at: { time: string; date: string }): ProposalContent => ({ kind: "edit", of: "task", items: [{ id: t.id, title: t.label }], set: { act: "remind", time: at.time, date: at.date } });
+  const all = tasks.length ? await desk.tasks() : [], ring = (t: Shown, at: { time: string; date: string }): ProposalContent => ringTask({ id: t.id, text: t.label, due: all.find((x) => x.id === t.id)?.data.due }, at, text);
   if (tasks.length) {
-    const row = one ? (await desk.tasks()).find((t) => t.id === one.id) : undefined;
+    const row = one ? all.find((t) => t.id === one.id) : undefined;
     const at = when ? (isAhead(when) ? (row?.data.due ? aheadOf(when, { date: row.data.due, start: null }, morningTime()) : null) : ringOf(when, desk, c)) : null;
     if (at) return gone(at) ? passed(at) : { kind: "do", jobs: tasks.map((t) => ({ content: ring(t, at), own: true })) };
     if (when && !isAhead(when)) return read(`remind me about ${tasks[0]!.label} ${when}`, one?.id);
@@ -205,6 +207,17 @@ async function remindOf(refs: readonly Shown[], when: string, text: string, desk
   return at ? (gone(at) ? passed(at) : doing(save(at))) : whenToRing(title, desk, save, `remind me about ${one.label} `);
 }
 
+/** "A week before my mom's birthday": when that is, by what he told it or by her card. */
+async function dayTold(name: string, text: string, when: string, desk: Desk): Promise<Read | null> {
+  const who = /^(.+?)['\u2019]s\s+(?:birthday|b-?day)$/i.exec(name)?.[1], card = who ? (await desk.people()).filter((p) => p.data.birthday && namePatterns(p.data.name, p.data.aliases ?? []).some((re) => re.test(who))) : [];
+  const md = card.length === 1 ? birthdayMonthDay(card[0]!.data.birthday) : null, year = Number(desk.today.slice(0, 4));
+  const told = md ? null : (await desk.facts()).map((f) => ({ f, day: readWhen(normalizeSpoken(f.text).toLowerCase(), desk.today).day })).filter((x) => x.f.text.toLowerCase().includes(name.toLowerCase()) && x.day && !x.day.past);
+  const date = md ? (`${year}-${md}` >= desk.today ? `${year}-${md}` : `${year + 1}-${md}`) : told?.length === 1 ? told[0]!.day!.iso : null, at = date ? aheadOf(when, { date, start: null }, morningTime()) : null;
+  if (!at) return null;
+  if (at.date < desk.today || (at.date === desk.today && at.time <= desk.now)) return tell(`${weekdayShortDate(at.date)}, ${clock(at.time)} Has Passed\nNothing Was Changed`);
+  const title = titleCase(name);
+  return doing({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, date: at.date, reminder: { time: at.time, repeat: { kind: "once" }, startDate: at.date } }, write: { raw: text } }] });
+}
 const NAMED = new RegExp(`^${LEAD}(?:remind\\s+me\\s+(?:about|of)|(?:set|make|create|add|give\\s+me)\\s+(?:me\\s+)?a\\s+reminder\\s+(?:for|about|on|of))\\s+(.+)$`, "i");
 /** "Remind me about the dentist", "remind me about the report tomorrow at 9": one thing of his by its name, and only when exactly one fits. With a clock of its
  *  own beside an event it is a thing to be reminded of then, and is read as one. */
@@ -215,7 +228,13 @@ export async function remindNamed(text: string, desk: Desk, c: LineContext, read
   const open = (await desk.tasks()).filter((t) => !t.data.done && !t.data.bill && !t.data.recurrence && (!t.data.reminder || t.data.reminder.scheduleKind === "unscheduled"));
   const tasks = whichNamed(name, open, (t) => t.data.text), events = eventsNamed(name, await desk.events(), desk.today).filter((n) => namedBy(name, n.ev.data.title)?.sure), ids = [...new Set(events.map((n) => n.ev.id))];
   const bills = whichNamed(name.replace(/\s+bill$/i, ""), (await desk.bills()).filter((b) => !isPaid(b.data)), (b) => b.data.vendor);
-  if (tasks.length + ids.length + bills.length !== 1) return null;
+  if (tasks.length + ids.length + bills.length !== 1) {
+    // "The night before the dentist", and which dentist, or when it is, is the one thing missing.
+    if (!when || !isAhead(when)) return null;
+    const all = [...events.filter((n, i) => events.findIndex((x) => x.ev.id === n.ev.id) === i).map((n) => ({ id: n.ev.id, label: n.ev.data.title, sub: weekdayShortDate(n.on) })), ...tasks.map(({ row }) => ({ id: row.id, label: row.data.text, sub: row.data.due ? `Due ${weekdayShortDate(row.data.due)}` : "No Date" }))];
+    return all.length > 1 ? { kind: "choose", title: "Which One?", lines: ["Nothing saved yet"], options: all.slice(0, 4).map((o) => ({ key: o.id, label: o.label, sub: o.sub, say: `remind me about ${o.label} ${when}`, pin: o.id })) }
+      : (await dayTold(name, text, when, desk)) ?? { kind: "question", title: `When Is ${/^(?:the|my|our)\s/i.test(body) ? `${titleCase(body.split(/\s+/)[0]!)} ` : ""}${titleCase(name)}?`, fill: `${name} \u2026 and remind me ${when}`, lines: ["Nothing saved yet"] };
+  }
   if (ids.length && when && !isAhead(when)) return null;
   return remindOf([tasks[0] ? { kind: "task", id: tasks[0].row.id, label: tasks[0].row.data.text } : ids[0] ? { kind: "event", id: ids[0], label: events[0]!.ev.data.title } : { kind: "bill", id: bills[0]!.row.id, label: bills[0]!.row.data.vendor }], when, text, desk, c, read);
 }

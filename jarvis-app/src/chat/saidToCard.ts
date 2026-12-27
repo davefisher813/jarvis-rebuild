@@ -105,7 +105,7 @@ export function answerAndMore(a: Ask, raw: string): { how: SaidToCard | null; re
   const w = text.split(" ");
   for (let n = Math.min(4, w.length - 2); n >= 1; n--) {
     const head = w.slice(0, n).join(" "), stop = /[,.;!:]$/.test(head), tail = w.slice(n).join(" ");
-    const join = /^(and(?:\s+(?:then|also))?|then|also|plus|but(?:\s+also)?|except|only)\s+/i.exec(tail), how = saidToCard(a, head.replace(/[,;:\u2014-]+$/, ""));
+    const join = /^(and(?:\s+(?:then|also))?|then|also|plus|but(?:\s+also)?|except|only)\s+/i.exec(tail), how = saidToCard(a, head.replace(/[,;:\u2013-\u2015-]+$/, ""));
     if (!how || "which" in how || "wait" in how) continue;
     if ("yes" in how && REASON.test(tail)) return { how, rest: "" };
     // "No make it 8", "no delete the milk one": said without a breath, and what comes after it is an order of its own.

@@ -38,7 +38,7 @@ import { notShared, sourcesForAI } from "./sharedDesk";
 import { ToolFailure, type RecordRef, type ToolImpl } from "./dispatcher";
 import { fence } from "./fence";
 import { utf8Bytes } from "./wire";
-import { OUTSIDE_TEXT_WARNING } from "./toolPrompt";
+import { LOOKUP_TEXT, OUTSIDE_TEXT_WARNING } from "./toolPrompt";
 import type { ToolName } from "./registry";
 
 export interface ReadDeps {
@@ -111,14 +111,14 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
     const r = look(query, [...docsOf(src), ...spent.map(spentDoc)].filter((d) => kinds.has(d.kind)), src.people);
     // Two of his people fit the name: neither one's records are shown until he says which.
     if (r.ask) {
-      return { data: { query, which_person: r.ask.people.map((p) => ({ ref: `person:${p.id}`, name: p.name })), note: `"${clip(r.ask.said, 40)}" fits ${r.ask.people.length} of their contacts. Work out which from what was said, or put it to them with offer_choices, then search with the whole name.` },
+      return { data: { query, which_person: r.ask.people.map((p) => ({ ref: `person:${p.id}`, name: p.name })), note: LOOKUP_TEXT.which_person(clip(r.ask.said, 40), r.ask.people.length) },
         refs: r.ask.people.map((p): RecordRef => ({ kind: "person", id: p.id, label: p.name })) };
     }
     // Live state is rendered, never remembered: a finished task is absent unless it was asked for, and is said to be there.
     const finished = (h: Hit) => h.kind === "task" && done.has(h.id), open = input.include_done === true ? r.hits : r.hits.filter((h) => !finished(h)), shown = open.slice(0, limit);
     const rows = shown.map((h) => ({ ref: `${h.kind}:${h.id}`, kind: h.kind, title: clip(h.label, 120), ...(h.date ? { when: h.date } : {}), ...(h.line ? { why: clip(h.line, 110) } : {}), ...(finished(h) ? { done: true } : {}) }));
     return {
-      data: { query, ...notShared(), ...(unread.length ? { couldNotRead: unread } : {}), ...(r.loose && rows.length ? { note: "Nothing holds all of those words. These hold the most of them." } : {}), items: rows, total: open.length, ...(open.length > shown.length ? { more: open.length - shown.length } : {}),
+      data: { query, ...notShared(), ...(unread.length ? { couldNotRead: unread } : {}), ...(r.loose && rows.length ? { note: LOOKUP_TEXT.nearest_words } : {}), items: rows, total: open.length, ...(open.length > shown.length ? { more: open.length - shown.length } : {}),
         ...(open.length < r.hits.length ? { finishedTasksLeftOut: r.hits.length - open.length } : {}) },
       refs: shown.map((h): RecordRef => ({ kind: h.kind, id: h.id, label: clip(h.label, 90) })),
     };
@@ -216,12 +216,12 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
   const check_records: ToolImpl = async (input) => {
     const question = String(input.question), r = await deps.answer(question);
     const of = (x: Extract<Read, { kind: "answer" }>) => ({ lines: x.text.split("\n").filter(Boolean).slice(0, 40), refs: (x.refs ?? []).filter((y) => y.id && y.kind !== "door").slice(0, 25) });
-    const say = (x: Extract<Read, { kind: "answer" }>, sure: boolean) => { const a = of(x); return { data: { question, ...notShared(), answer: a.lines, ...(sure ? {} : { note: "This is the nearest the records have. It may not be what was asked: say it only for what it is." }), ...(a.refs.length ? { records: a.refs.map((y) => ({ ref: `${y.kind}:${y.id}`, title: clip(y.label, 90) })) } : {}) }, refs: a.refs.map((y): RecordRef => ({ kind: y.kind, id: y.id, label: clip(y.label, 90) })) }; };
+    const say = (x: Extract<Read, { kind: "answer" }>, sure: boolean) => { const a = of(x); return { data: { question, ...notShared(), answer: a.lines, ...(sure ? {} : { note: LOOKUP_TEXT.nearest_answer }), ...(a.refs.length ? { records: a.refs.map((y) => ({ ref: `${y.kind}:${y.id}`, title: clip(y.label, 90) })) } : {}) }, refs: a.refs.map((y): RecordRef => ({ kind: y.kind, id: y.id, label: clip(y.label, 90) })) }; };
     if (r?.kind === "answer" && !r.talk) return say(r, true);
     if (r?.kind === "unsure" && r.otherwise?.kind === "answer") return say(r.otherwise, false);
-    if (r?.kind === "choose") return { data: { question, ...notShared(), which: r.options.map((o) => o.label), note: "More than one thing fits. Work out which from what was said and ask again with its whole name, or put it to them with offer_choices." } };
+    if (r?.kind === "choose") return { data: { question, ...notShared(), which: r.options.map((o) => o.label), note: LOOKUP_TEXT.which_one } };
     if (r?.kind === "unread") throw new ToolFailure("could_not_read", "Those records could not be read just now. Say that, and never that there are none.");
-    return { data: { question, ...notShared(), answer: null, note: "The records have no worked-out answer to that. Look for it with search_items, search_conversation or search_email before saying it is not there." } };
+    return { data: { question, ...notShared(), answer: null, note: LOOKUP_TEXT.no_answer } };
   };
 
   // ---- WHAT WAS SAID ----
@@ -235,7 +235,7 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
   const search_conversation: ToolImpl = async (input) => {
     const { sent } = await deps.said(), r = saidWith(sent, String(input.words), { ...(input.from ? { from: String(input.from) } : {}), ...(input.to ? { to: String(input.to) } : {}), who: (input.who as "me" | "haigen" | "any" | undefined) ?? "any", limit: typeof input.limit === "number" ? input.limit : 8 });
     const f = fit(r.hits.map((m) => line(m, 700)));
-    return { data: { words: input.words, ...(r.loose ? { note: "No line holds all of those words. These hold the most of them." } : {}), items: f.rows, total: r.total, linesSearched: sent.length }, refs: refsFor(f.rows) };
+    return { data: { words: input.words, ...(r.loose ? { note: LOOKUP_TEXT.nearest_lines } : {}), items: f.rows, total: r.total, linesSearched: sent.length }, refs: refsFor(f.rows) };
   };
 
   const read_conversation: ToolImpl = async (input, ctx) => {
@@ -245,7 +245,7 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
     // What became of each thing he said, read from the whole of it: a receipt for something closed to the AI is still a thing that was done.
     const fates = new Map(turnsOf(all).map((t) => [t.his.id, { f: fateOf(t), open: t.after.every((m) => sent.includes(m)) }]));
     const f = fit(r.lines.map((m) => {
-      const x = m.data.role === "user" ? fates.get(m.id) : undefined, words = (l: string[]) => (x!.open ? l.slice(0, 8).map((t) => clip(t, 110)) : [`${l.length} not shared with the AI`]);
+      const x = m.data.role === "user" ? fates.get(m.id) : undefined, words = (l: string[]) => (x!.open ? l.slice(0, 8).map((t) => clip(t, 110)) : [`Not shared with the AI: ${l.length}`]);
       return { ...line(m, m.data.role === "user" ? 700 : 320), ...(x?.f.made.length ? { made: words(x.f.made) } : {}), ...(x?.f.waiting.length ? { waiting: words(x.f.waiting) } : {}), ...(x?.f.not.length ? { not_done: words(x.f.not) } : {}) };
     }));
     return { data: { lines: f.rows, ...(r.more + f.cut ? { earlier: r.more + f.cut } : {}) }, refs: refsFor(f.rows) };

@@ -28,13 +28,16 @@ import { readDoor } from "./doors";
 import { eachDayOf, readSpan, type DayPart } from "./askSpan";
 import { openings } from "./records/days";
 import { METRIC_PRESETS } from "../gym/metrics";
-import { addDays, addMinutes, minToHHMM } from "../schedule/calendar";
+import { addDays, addMinutes, minToHHMM, nextOccurrence } from "../schedule/calendar";
 import { lineCase, titleCase } from "../shared/casing";
 import { shortDate, weekdayShortDate } from "../shared/dateFormat";
 import { eventsNamed, slotWords, tidyAsk } from "./eventChange";
+import { readRecordEdit } from "./changeWords";
 import { namedBy, whichNamed } from "./matching";
 import { lastShown, lastTurn, pointed } from "./pointing";
 import { eventFacts } from "./tools/changes";
+import { aheadOf, doBefore } from "./remindBefore";
+import { thatDay } from "./itThat";
 
 const doing = (content: ProposalContent): Read => ({ kind: "do", jobs: [{ content, own: true }] });
 const tell = (text: string, refs?: Refs): Read => ({ kind: "answer", text, ...(refs?.length ? { refs } : {}) });
@@ -96,20 +99,44 @@ function rings(t: string, text: string, desk: Desk): Read | null {
 // ---- A REMINDER HUNG ON SOMETHING ELSE ----
 
 const LONG = "(\\d{1,3}|an?|half\\s+an?|one|two|three|five|ten|fifteen|twenty|thirty)\\s*(minutes?|mins?|hours?|hrs?|days?)";
-const NEAR_IT: [RegExp, (m: RegExpExecArray) => { long?: string; side: string; rest: string; what?: string }][] = [
+/** "The night before", "the morning of": a part of a day, and not a count of hours. */
+const PART = "((?:the\\s+)?(?:night|evening|day|morning)\\s+(?:before|of)|(?:an?|one|two|three|four|five|six|ten|\\d{1,2})\\s+(?:days?|weeks?)\\s+before)";
+const NEAR_IT: [RegExp, (m: RegExpExecArray) => { long?: string; side: string; rest: string; what?: string; ahead?: string }][] = [
+  [new RegExp(`^remind\\s+me\\s+(?:on\\s+)?${PART}\\s+(?!to\\b)(.+)$`, "i"), (m) => ({ ahead: m[1]!, side: "before", rest: m[2]! })],
+  [new RegExp(`^remind\\s+me\\s+(?:to|about)\\s+(.+?)\\s+(?:on\\s+)?${PART}\\s+(?!to\\b)(.+)$`, "i"), (m) => ({ what: m[1]!, ahead: m[2]!, side: "before", rest: m[3]! })],
   [new RegExp(`^remind\\s+me\\s+(?:about\\s+)?(?:(${LONG})\\s+|right\\s+)?(before|after)\\s+(.+)$`, "i"), (m) => ({ ...(m[1] ? { long: m[1] } : {}), side: m[4]!, rest: m[5]! })],
   [new RegExp(`^remind\\s+me\\s+(?:to|about)\\s+(.+?)\\s+(?:(${LONG})\\s+|right\\s+)?(before|after)\\s+(.+)$`, "i"), (m) => ({ what: m[1]!, ...(m[2] ? { long: m[2] } : {}), side: m[5]!, rest: m[6]! })],
   [new RegExp(`^(?:(${LONG})\\s+|right\\s+)?(before|after)\\s+(.+?),?\\s+remind\\s+me\\s+(?:to|about)\\s+(.+)$`, "i"), (m) => ({ ...(m[1] ? { long: m[1] } : {}), side: m[4]!, rest: m[5]!, what: m[6]! })],
 ];
 /** "Remind me 30 minutes before dinner with Marco to grab the gift": a reminder with its own words, at an hour his calendar gives. With no words of its
  *  own ("remind me an hour before practice") it is the event's own alert, which changeWords.ts reads. */
-async function beforeIt(t: string, text: string, desk: Desk): Promise<Read | null> {
+const remindOn = (title: string, at: { date: string; time: string }, raw: string): Read => doing({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, date: at.date, reminder: { time: at.time, repeat: { kind: "once" }, startDate: at.date } }, write: { raw } }] });
+async function beforeIt(t: string, text: string, desk: Desk, c: LineContext, morning: string): Promise<Read | null> {
+  // "Remind me to pack the night before", with nothing said that it comes before: the event last on the screen, or he says which.
+  const plain = doBefore(t);
+  if (plain) {
+    const shown = lastShown(c.history.slice(0, -1), ["event"]), ev = shown.length === 1 ? (await desk.events()).find((e) => e.id === shown[0]!.id) : undefined, job = titleCase(strip(plain.job.replace(/^to\s+/i, "")));
+    // "That morning", and no day it could be of.
+    const that = /^that\s+(\w+)$/i.exec(plain.ahead);
+    // "Remind me to call her that morning", and the day was said a moment ago (itThat.ts).
+    if (!ev && that && thatDay(text, c.history, desk.today) !== text) return null;
+    if (!ev && that) return ask("What Day?", `remind me ${plain.job} \u2026 ${that[1]!.toLowerCase()}`, [job, "Nothing saved yet"]);
+    if (!ev) return ask(`${titleCase(plain.ahead.replace(/^(?=night|evening|day|morning)/i, "the "))} What?`, `remind me ${plain.job} ${plain.ahead} `, [job, "Nothing saved yet"]);
+    const all = ev.data.start === "00:00" && !ev.data.end, at = aheadOf(plain.ahead, { date: nextOccurrence(ev.data, desk.today) ?? ev.data.date, start: all ? null : ev.data.start }, morning);
+    if (at) return at.date < desk.today || (at.date === desk.today && at.time <= desk.now) ? tell(lineCase(`${slotWords({ date: at.date, start: at.time })} Has Passed · Nothing Was Saved`)) : remindOn(job, at, text);
+  }
   const hit = NEAR_IT.map(([re, get]) => { const m = re.exec(t); return m ? get(m) : null; }).find(Boolean);
   if (!hit) return null;
   const events = await desk.events(), find = (q: string) => eventsNamed(q.replace(/^(?:my|the)\s+/i, ""), events, desk.today)[0];
   let what = hit.what, on = hit.what ? find(hit.rest) : undefined;
   // Where the event's name stops and what to do begins: the first "to" with an event of his in front of it.
   if (!hit.what) for (const m of hit.rest.matchAll(/,?\s+(?:to|about)\s+/gi)) { const e = find(hit.rest.slice(0, m.index)); if (e) { on = e; what = hit.rest.slice(m.index! + m[0].length); break; } }
+  if (hit.ahead) {
+    const say = strip(what ?? ""), at = on && say ? aheadOf(hit.ahead.replace(/^(?!the|\d|an?\b|one|two|three|four|five|six|ten)/i, "the "), { date: on.on, start: on.ev.data.start === "00:00" && !on.ev.data.end ? null : on.ev.data.start }, morning) : null;
+    if (!at) return null;
+    if (at.date < desk.today || (at.date === desk.today && at.time <= desk.now)) return tell(lineCase(`${slotWords({ date: at.date, start: at.time })} Has Passed · Nothing Was Saved`));
+    return remindOn(titleCase(say), at, text);
+  }
   if (!on || !what || on.ev.data.start === "00:00") return null;
   const e = on.ev.data, mins = hit.long ? minutesIn(hit.long.replace(/^an?\s/i, "1 ").replace(/^half\s+an?\s/i, "30 min ")) ?? 30 : hit.side.toLowerCase() === "before" ? 30 : 0;
   const base = hit.side.toLowerCase() === "before" ? e.start : e.end ?? addMinutes(e.start, 60), at = Number(base.slice(0, 2)) * 60 + Number(base.slice(3)) + (hit.side.toLowerCase() === "before" ? -mins : mins), day = addDays(on.on, Math.floor(at / 1440)), time = minToHHMM(((at % 1440) + 1440) % 1440), title = titleCase(strip(what));
@@ -380,8 +407,11 @@ async function billPaid(t: string, desk: Desk, only?: string): Promise<Read | nu
   const last = fits.sort((a, b) => (b.data.paidAt ?? "").localeCompare(a.data.paidAt ?? ""))[0];
   if (last && !cents) return tell(lineCase(`${last.data.vendor} Is Paid Already${last.data.paidAt ? ` · ${shortDate(last.data.paidAt.slice(0, 10))}` : ""}`), [{ kind: "bill", id: last.id, label: last.data.vendor }]);
   // A bill of his that is a task (the older kind) is ticked off like any task.
-  if (cents || !says || (await desk.tasks()).some((x) => !x.data.done && !!x.data.bill && namedBy(name, x.data.text))) return null;
-  return ask(`How Much Was the ${titleCase(name)} Bill?`, `paid the ${name} bill `);
+  const kind = /^(?:rent|mortgage|insurance|tuition|daycare|(?:car|loan|credit\s+card)(?:\s+payment)?|(?:car|health|home|life)\s+insurance|property\s+tax(?:es)?|electric(?:ity)?|water|gas|internet|cable|phone|utilities)$/i.test(name);
+  if (cents || (!says && !kind) || (await desk.tasks()).some((x) => !x.data.done && !!x.data.bill && namedBy(name, x.data.text))) return null;
+  // "Paid for gas" is a tank of it, and no bill.
+  if (/\bpaid\s+for\b/i.test(t)) return ask(`How Much Was the ${titleCase(name)}?`, `paid for ${name} `);
+  return /^(?:rent|mortgage|insurance|tuition|daycare)$|insurance$|payment$|tax(?:es)?$/i.test(name) ? ask(`How Much Was the ${titleCase(name)}?`, `paid the ${name} `) : ask(`How Much Was the ${titleCase(name)} Bill?`, `paid the ${name} bill `);
 }
 
 const SAVED = new RegExp(`^(?:(i|we)\\s+)?(?:just\\s+)?(put|putting|saved?|add(?:ed)?|set\\s+aside|moved?|transfer(?:red)?|contributed?|deposit(?:ed)?|stashed)\\s+(?:away\\s+)?(?:another\\s+)?${AMOUNT}(?:\\s+more)?\\s+(?:away\\s+)?(?:in|into|to|toward|towards|for|on)\\s+(?:my\\s+|the\\s+|our\\s+)?(.+)$`, "i");
@@ -685,7 +715,7 @@ async function opens(t: string, desk: Desk): Promise<Read | null> {
 /** Chores in his mailbox are his agents' work: the conversation reads his mail and writes drafts, and changes nothing in it. */
 const MAIL_JOB = /^(?:(?:can|could|would) you\s+|please\s+)*(?:(?:e-?mail|send|forward)\s+(?:me|us)\b(?!\s+(?:a\s+)?reminder).*|(?:play|pause|resume|skip)\s+(?:some\s+|my\s+|the\s+)?(?:music|songs?|playlist|podcast|video|movie|radio|spotify)\b.*|(?:turn|switch)\s+(?:on|off|up|down)\s+.*\b(?:lights?|lamp|tv|heat|ac|a\/c|air|fan|thermostat|volume|music|alarm system)\b.*|(?:turn|switch)\s+(?:the\s+|my\s+)?.*\b(?:lights?|lamp|tv|heat|ac|a\/c|air|fan|thermostat|volume|music)\b\s+(?:on|off|up|down)\b.*|set\s+(?:the\s+)?(?:thermostat|temperature|heat|ac|volume|lights?)\b.*|(?:lock|unlock)\s+(?:the\s+|my\s+)?(?:doors?|car|house)\b.*|(?:archive|unarchive|star|flag|snooze|unsubscribe|unsubscribe me|unsubscribe us|label)\b.*|(?:delete|trash|clear out|clean up|clean out|organize|sort|go through|forward|mark)\s+.*\b(?:e-?mails?|inbox|mail|newsletters?|spam|threads?)\b.*|forward\s+.+\s+to\s+.+)$/i;
 
-const NOTE_ON = /^(?:(?:please|can you|could you)\s+)*(?:(?:take|make|start|create|write|add|jot(?:\s+down)?|leave|save)\s+(?:me\s+)?(?:an?\s+|some\s+|the\s+)?(?:new\s+|quick\s+)?notes?|(?:new\s+|quick\s+)?notes?)\s+(?:about|on|for|from|regarding|called|titled|named)\s+(.+?)\s*(?::|\s[\u2013\u2014-]\s|,\s*(?:it\s+)?(?:says?|saying)\s)\s*(.+)$/i;
+const NOTE_ON = /^(?:(?:please|can you|could you)\s+)*(?:(?:take|make|start|create|write|add|jot(?:\s+down)?|leave|save)\s+(?:me\s+)?(?:an?\s+|some\s+|the\s+)?(?:new\s+|quick\s+)?notes?|(?:new\s+|quick\s+)?notes?)\s+(?:about|on|for|from|regarding|called|titled|named)\s+(.+?)\s*(?::|\s[\u2013-\u2015-]\s|,\s*(?:it\s+)?(?:says?|saying)\s)\s*(.+)$/i;
 /** "Take a note about the parents meeting: we agreed on Saturday games": what it is about is its name, and the rest is what it says. */
 async function noteOn(t: string, text: string, desk: Desk): Promise<Read | null> {
   const m = NOTE_ON.exec(t);
@@ -745,10 +775,12 @@ export async function alsoDoes(text: string, asked: string, desk: Desk, c: LineC
   const free = await findTime(t, text, desk, c);
   if (free) return free;
   if (/\?\s*$/.test(text)) return null;
-  if (MAIL_JOB.test(t) && !/^(?:mark|label|flag|star|snooze)\b(?!.*\b(?:e-?mails?|inbox|mail|thread|message)\b)/i.test(t)) return { kind: "errand", job: lineCase(titleCase(t)), text };
+  // "Mark email Josh about Friday done" is a task of his by that name, and never his mailbox.
+  const edits = MAIL_JOB.test(t) ? readRecordEdit(t) : null, own = !!edits && whichNamed(edits.query, (await desk.tasks()).filter((x) => !x.data.done), (x) => x.data.text).some((h) => h.sure);
+  if (MAIL_JOB.test(t) && !own && !/^(?:mark|label|flag|star|snooze)\b(?!.*\b(?:e-?mails?|inbox|mail|thread|message)\b)/i.test(t)) return { kind: "errand", job: lineCase(titleCase(t)), text };
   if (!t || /^(?:if|unless|when|maybe)\b/i.test(t)) return null;
   const bill = desk.has.ledger ? billIt(t, c) : null, his = bill ? (await billChange(bill.t, text, desk, c, bill.id)) ?? (await billPaid(bill.t, desk, bill.id)) : null;
   if (his) return his;
-  return newCard(t, desk, c) ?? (await beforeIt(t, text, desk)) ?? (await remindThat(t, text, desk, c, c.ctx.morning ?? "08:00")) ?? putOn(t, text, desk, c.ctx.morning ?? "08:00") ?? whenThere(t, text, desk, c.ctx.morning ?? "08:00") ?? rings(t, text, desk) ?? hisHours(t, desk) ?? keptFree(t, text, desk) ?? (await newList(t, desk)) ?? (await starts(t, desk)) ?? (await came(text, desk, c)) ?? (await onCard(t, text, desk, c))
+  return newCard(t, desk, c) ?? (await beforeIt(t, text, desk, c, c.ctx.morning ?? "08:00")) ?? (await remindThat(t, text, desk, c, c.ctx.morning ?? "08:00")) ?? putOn(t, text, desk, c.ctx.morning ?? "08:00") ?? whenThere(t, text, desk, c.ctx.morning ?? "08:00") ?? rings(t, text, desk) ?? hisHours(t, desk) ?? keptFree(t, text, desk) ?? (await newList(t, desk)) ?? (await starts(t, desk)) ?? (await came(text, desk, c)) ?? (await onCard(t, text, desk, c))
     ?? (await billChange(t, text, desk, c)) ?? (await billPaid(t, desk)) ?? (await savedUp(t, desk)) ?? (await budgetBy(t, desk)) ?? (await budget(t, desk)) ?? (await balance(t, desk)) ?? subscription(t, desk) ?? body(t, desk) ?? ranked(t, desk, c) ?? (await steps(t, desk, c)) ?? (await joins(t, desk));
 }

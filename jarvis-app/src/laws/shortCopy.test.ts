@@ -118,6 +118,8 @@ const EXEMPT_FILES = new Set([
   "brain/docs/BrainDocPage.tsx",
   // 24 December 2026: how the model speaks in AI Coach Chat. Written for the model, never rendered.
   "gym/coachPrompt.ts",
+  // 27 December 2026: the definitions of the chat's own tools, sent to the model by the server. No screen draws one.
+  "chat/tools/registry.ts",
   // 24 December 2026 (the workout redesign, Dave: "a new design"): the lines the workout says out loud. Heard, never drawn.
   "gym/spokenLines.ts",
   // TRACK 3 (2026-09-19): the booking confirmation and cancellation EMAILS.
@@ -151,6 +153,8 @@ describe("law: no long sentences in the UI", () => {
       lines.forEach((line, i) => {
         const t = line.trim();
         if (t.startsWith("//") || t.startsWith("*") || t.startsWith("/*")) return;
+        // Why a tool call was turned down goes back to the model in that call's result (chat/tools/dispatcher.ts `threw`), and to no screen.
+        if (r.startsWith("chat/tools/") && t.includes("new ToolFailure(")) return;
         // String literals on this line (double-quoted or template), with a
         // sentence boundary inside: ". " then a capital letter.
         for (const m of line.matchAll(/["`]((?:[^"`\\\n]|\\.)*?\. [A-Z](?:[^"`\\\n]|\\.)*?)["`]/g)) {

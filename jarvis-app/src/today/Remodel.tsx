@@ -47,7 +47,7 @@ export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[
 }
 
 /** A line of the queue, with what a tap on it does. */
-type Line=Need&{open:()=>void;follow?:string};
+type Line=Need&{open:()=>void;follow?:string;parts?:readonly string[]};
 const DAY_MS=86_400_000;
 
 export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,more,waiting,today,openWaiting,addressesOf,above,onLead,clash,countOnly,also,onUnread,asks}:{limit:number;
@@ -222,7 +222,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   const known=(kind:string)=>kind==="task"||kind==="reminder" ? !!everyTask : kind==="event" ? !!events : !!waitNames;
   const raised=raisedAll.filter(f=>!said.has(f.key) && stillThere(f,titleOf,known));
   if(raised.length) lines.push({key:"raised",about:"raised",cls:"blocker",kind:"assistant",title:raisedHead(raised.length),why:raisedNames(raised,titleOf),always:true,list:"raised",open:()=>{fail("");setRaisedOpen(true);}});
-  for(const a of asks ?? []) lines.push({key:"ask:"+a.id,about:a.about,cls:"decision",kind:a.kind,title:a.title,...(a.why ? {why:a.why.join(" \u00b7 ")} : {}),half:true,list:"ask",open:a.open});
+  for(const a of asks ?? []) lines.push({key:"ask:"+a.id,about:a.about,cls:"decision",kind:a.kind,title:a.title,...(a.why ? {parts:a.why} : {}),half:true,list:"ask",open:a.open});
   const {queue}=rankNeeds(lines,now);
   const byKey=new Map(lines.map(l=>[l.key,l]));
   const {shown,left}=fit(queue,limit);
@@ -264,7 +264,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   if(countOnly) return null;
   return <>
     {shown.map(n=>{ const l=byKey.get(n.key)!; return <button className="hg-line" key={n.key} {...(l.follow ? {"data-follow":l.follow} : {})} onClick={l.open}><KindGlyph kind={n.kind} /><span className="hg-line-words">{n.title}
-      {n.why && <span className="detail">{n.tone ? <span className={"fact "+n.tone}>{n.why}</span> : n.why.includes(" \u00b7 ") ? n.why.split(" \u00b7 ").map((w,i)=><span className="core-fact" key={i}>{w}</span>) : n.why}</span>}</span></button>; })}
+      {l.parts ? <span className="detail">{l.parts.map((w,i)=><span className="core-fact" key={i}>{w}</span>)}</span> : n.why && <span className="detail">{n.tone ? <span className={"fact "+n.tone}>{n.why}</span> : n.why}</span>}</span></button>; })}
     {!!left.ask && <HomeDoor kind="decision" onClick={()=>byKey.get(queue.filter(n=>n.list==="ask" && !shown.includes(n))[0]!.key)?.open()} left={left.ask}>All Waiting in the Chat</HomeDoor>}
     {!!left.follow && <HomeDoor kind="mail" onClick={more} left={left.follow}>All You’re Waiting On</HomeDoor>}
     {!!left.look && <HomeDoor kind="assistant" onClick={hub} left={left.look}>{STATE_WORDS.all}</HomeDoor>}

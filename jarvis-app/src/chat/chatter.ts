@@ -61,7 +61,7 @@ export function readChatter(raw: string): Chatter | null {
   }
   if (smallTalk(said)) return { kind: "mood" };
   // "Thanks, you're the best", "wow, that's crazy", "ok cool, sounds good": several said at once, and a thing in none of them.
-  const bits = said.split(/\s*[,.;:!?\u2014]+\s+|\s+(?:and|but)\s+/).filter(Boolean);
+  const bits = said.split(/\s*[,.;:!?\u2013-\u2015]+\s+|\s+(?:and|but)\s+/).filter(Boolean);
   if (bits.length > 1 && bits.length < 7) {
     const each = bits.map(readChatter);
     if (each.every((c) => c && c.kind !== "request")) return each.find((c) => c!.kind === "thanks") ?? each.find((c) => c!.kind === "mood") ?? each.find((c) => c!.kind === "greeting") ?? HEARD_YOU;

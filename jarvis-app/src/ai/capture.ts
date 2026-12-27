@@ -292,7 +292,7 @@ export async function applyCapture(
   // Phase 0.5 (behind memory_v1, passed only by smartPaste): the person's name
   // for a note's person connection, and the line kept on a task's Notes.
   // Absent, every write below is exactly what it was.
-  extra?: { personName?: string; taskNotes?: string },
+  extra?: { personName?: string; taskNotes?: string; /** The same, on an event's own notes. */ eventNotes?: string },
   // The id the record is made under, when a card waiting for his answer already chose it: a second yes or a retry is the same record.
   given?: string,
 ): Promise<Applied> {
@@ -333,7 +333,7 @@ export async function applyCapture(
     id = await svc.schedule.createEvent(r.title, {
       date: r.date ?? today, start: r.start ?? "09:00", category: catId, source, recurrence: evRepeat, ...(r.end ? { end: r.end } : {}),
       ...(evRepeat ? { ...(r.days ? { days: r.days } : {}), ...(r.interval ? { interval: r.interval } : {}), ...(r.nth ? { nth: r.nth } : {}), ...(r.until ? { until: r.until } : {}) } : {}),
-      ...(r.place ? { location: r.place } : {}), ...(r.alertMin !== undefined ? { remindMin: r.alertMin } : {}), ...(r.personId ? { personId: r.personId } : {}),
+      ...(r.place ? { location: r.place } : {}), ...(r.alertMin !== undefined ? { remindMin: r.alertMin } : {}), ...(r.personId ? { personId: r.personId } : {}), ...(extra?.eventNotes ? { notes: extra.eventNotes } : {}),
     }, ...as);
   } else if (r.kind === "note") {
     // UP-CORE-05 (2026-09-05): a captured note carries the same provenance

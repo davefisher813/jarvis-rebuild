@@ -24,6 +24,7 @@ import { moveOf, taskChange } from "./build";
 import { dueBills } from "./records/work";
 import { whichNamed } from "./matching";
 import { inPrivateArea } from "../categories/privateAreas";
+import { checkIn } from "../people/messageDraft";
 import { upcomingBirthdays } from "../people/birthdays";
 import { morningTime } from "../tasks/quickReminder";
 import { rankOpen } from "../upnext/upnext";
@@ -133,7 +134,7 @@ async function follows(desk: Desk, watch?: (list: readonly WaitingItem[]) => Pro
     if (d.threadId && p?.kind !== "follow_up") return [];
     const bare = thing.replace(/^(?:the|a|an|his|her|their)\s+/i, ""), said = /^(?:the|a|an|his|her|their)\s/i.test(thing) ? thing.charAt(0).toLowerCase() + thing.slice(1) : `the ${/^[A-Z][a-z]/.test(bare) ? bare.charAt(0).toLowerCase() + bare.slice(1) : bare}`;
     const text = !!who?.data.phone || !who?.data.email, medium = text ? "text" as const : "email" as const;
-    const body = text ? `Hi ${first}, checking in on ${said}. Is there any update?` : `Hi ${first},\n\nChecking in on ${said}. Is there any update?`;
+    const body = checkIn(first, said, medium);
     return [{
       kind: "follow", key: `follow:${w.id}:${on}`, rank: 3, day: on, about, refs, title: lineCase(`Still Waiting on ${name} for ${thing}`), lines: [`Since ${shortDate(d.startedAt.slice(0, 10))}`],
       why: on === desk.today ? "You Set Today to Follow Up" : `Follow Up Was Due ${weekdayShortDate(on)}`,

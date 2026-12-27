@@ -27,12 +27,12 @@ const NUM: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, ten: 1
 
 /** "an hour" as "60 minutes", so a shift is one of the ways to say when and `landing` reads it like the rest. */
 function shift(length: string, way: "later" | "earlier"): string {
-  const l = length.toLowerCase().replace(/\s+/g, " ").trim(), half = / and a half$/.test(l);
-  if (/^(?:an? )?half (?:an )?hour$/.test(l)) return `30 minutes ${way}`;
+  const l = length.toLowerCase().replace(/\s+/g, " ").trim(), half = / and a half$/.test(l), by = (n: number, unit: "days" | "minutes") => [n, unit, way].join(" ");
+  if (/^(?:an? )?half (?:an )?hour$/.test(l)) return by(30, "minutes");
   const n = Number(/^\d+/.exec(l)?.[0] ?? NUM[/^(?:forty-?\s?five|[a-z]+)/.exec(l)?.[0] ?? ""] ?? 1);
-  if (/day/.test(l)) return `${n} days ${way}`;
-  if (/week/.test(l)) return `${n * 7} days ${way}`;
-  return `${(/hour|hr/.test(l) ? n * 60 : n) + (half ? 30 : 0)} minutes ${way}`;
+  if (/day/.test(l)) return by(n, "days");
+  if (/week/.test(l)) return by(n * 7, "days");
+  return by((/hour|hr/.test(l) ? n * 60 : n) + (half ? 30 : 0), "minutes");
 }
 
 // "Do it again" has no time in it: "again" is a word that goes with one.
@@ -61,6 +61,8 @@ function splitTo(rest: string): { query: string; when: string } | null {
 
 const CALLED_OFF = /^(?:it|that|this)(?:['\u2019]s|\s+(?:is|was|got|has been))\s+(?:now\s+|just\s+|officially\s+|been\s+)?(?:cancell?ed|called off|rained out)[.!]*$/i;
 /** What the line changes on his calendar, or null. The day and the time are read later, against the event it names. */
+/** Who did it, where he tells it as news. */
+const WHOEVER = "(?:[Ii]|[Ww]e|[Tt]hey|[Hh]e|[Ss]he|[Cc]oach|(?:[Mm]y|[Tt]he|[Oo]ur)\\s+[a-z]+|[A-Z][a-z]+(?:\\s+[A-Z][a-z]+)?)", NOT_WHO = "(?!(?:i|we|he|she|they|it|that|this|these|those|who|what|when|which|if|has|have|had|is|are|was|were|be|been|get|got|just|already)\\b)";
 export function readEventChange(raw: string): EventChange | null {
   if (raw.length > 240 || /\n/.test(raw.trim())) return null;
   let t = tidyAsk(raw);
@@ -99,11 +101,19 @@ export function readEventChange(raw: string): EventChange | null {
   // "Make the camp project due March 1" ends on a date, and its 1 is no hour.
   if (make && !/^(?:it|that|this|a|an|sure|time|\d)\b|\b(?:due|jan\w*|feb\w*|mar(?:ch)?|apr\w*|may|june?|july?|aug\w*|sep\w*|oct\w*|nov\w*|dec\w*)$/i.test(make[1]!) && onlyWhen(normalizeSpoken(make[2]!).toLowerCase(), "2026-01-05")) return out({ kind: "move", query: naming(make[1]!), when: make[2]!.trim() });
 
+  // "The report can wait till Monday" is an order all the same.
+  const wait = /^(.+?)\s+(?:can|could)\s+(?:probably\s+|just\s+)?wait\s+(?:until|till|for|to)\s+(.+)$/i.exec(t);
+  if (wait && !/^(?:i|we|you|he|she|they|who|what|which)$/i.test(wait[1]!) && isWhen(wait[2]!)) return out({ kind: "move", query: naming(wait[1]!), when: wait[2]! });
+
   // Told as news.
   const told = new RegExp(`^(.+?)(?:\\s+(?:has been|have been|had been|was|were|is|are|got|gets|is being|is getting)|['\\u2019]s(?:\\s+been)?)\\s+(?:just\\s+|now\\s+|been\\s+)?(?:${MOVED})\\s+(.+)$`, "i").exec(t);
   if (told) { const s = splitTo("x " + told[2]!.replace(/^(?=(?:up|back|out|over)?\s*(?:to|for|until|till)\b)/i, "")); return s ? out({ kind: "move", query: naming(told[1]! + s.query.replace(/^x\b/, "")), when: s.when }, true) : null; }
-  const did = new RegExp(`^(?:[Ii]|[Ww]e|[Tt]hey|[Hh]e|[Ss]he|[Cc]oach|[A-Z][a-z]+(?:\\s+[A-Z][a-z]+)?)\\s+(?:just\\s+|already\\s+)?(?:${MOVED})\\s+(.+)$`).exec(t);
-  if (did) { const s = splitTo(did[1]!); return s ? out({ kind: "move", ...s }, true) : null; }
+  const did = new RegExp(`^${WHOEVER}\\s+(?:just\\s+|already\\s+)?(?:${MOVED})\\s+(.+)$`).exec(t);
+  if (did) { const s = splitTo(did[1]!); if (s) return out({ kind: "move", ...s }, true); }
+  // "Practice moved to 6": the same news with no "is" in it.
+  const went = new RegExp(`^${NOT_WHO}(.+?)\\s+(?:just\\s+|already\\s+)?(?:${MOVED})\\s+(?:(?:up|back|out|over)\\s+)?(?:to|until|till)\\s+(.+)$`, "i").exec(t);
+  if (went && isWhen(went[2]!)) return out({ kind: "move", query: naming(went[1]!), when: went[2]!.trim() }, true);
+  if (did) return null;
   const now = /^(.+?)(?:\s+(?:is|are|will be|starts|start)|['\u2019]s)\s+now\s+(?:at\s+|on\s+|from\s+)?(.+)$/i.exec(t) ?? (/\bnow[.!]*$/i.test(raw.trim()) ? /^(.+?)\s+(?:is|are|will be|starts|start)\s+(?:at\s+|on\s+|from\s+)?(.+?)(?:\s+now)?$/i.exec(t) : null) ?? /^(.+?)(?:\s+(?:is|are|will be|starts|start)|['\u2019]s)\s+(?:at\s+|on\s+|from\s+)?(.+?)\s+instead(?:\s+of\s+.+)?$/i.exec(t);
   if (now && onlyWhen(normalizeSpoken(now[2]!).toLowerCase(), "2026-01-05")) return out({ kind: "move", query: naming(now[1]!), when: now[2]!.trim() }, true);
 
@@ -111,6 +121,11 @@ export function readEventChange(raw: string): EventChange | null {
   if (cancel) return out({ kind: "cancel", query: naming(cancel[1]!.replace(/\s+(?:from|on|off)\s+(?:my\s+|the\s+)?(?:calendar|schedule)$/i, "")) }, /^(?:skip|drop|kill|axe)/i.test(t));
   const off = /^(.+?)(?:\s+(?:is|was|are|were|has been|have been|got|gets)|['\u2019]s(?:\s+been)?)\s+(?:now\s+|officially\s+|been\s+)?(?:cancell?ed|called off|scrapped|rained out|off)(?:\s+(.+))?$/i.exec(t);
   if (off && (CALLED_OFF.test(t) || !/^(?:i|we|he|she|they|it|that|this|who|what|when|if)\b/i.test(off[1]!))) return out({ kind: "cancel", query: naming(off[1]! + (off[2] ? " " + off[2] : "")) }, true);
+  // "Kim cancelled practice", "practice cancelled tomorrow".
+  const dropped = new RegExp(`^${WHOEVER}\\s+(?:(?:just|already|had\\s+to)\\s+)*(?:cancell?ed|called\\s+off|scrapped)\\s+(?!on\\b)(.+)$`).exec(t);
+  if (dropped) return out({ kind: "cancel", query: naming(dropped[1]!) }, true);
+  const gone = new RegExp(`^${NOT_WHO}(.+?)\\s+(?:just\\s+|already\\s+)?(?:cancell?ed|called\\s+off|rained\\s+out)(?:\\s+on\\s+(?:me|us))?(?:\\s+(?:(?:on|for)\\s+)?(.+))?$`, "i").exec(t);
+  if (gone && (!gone[2] || isWhen(gone[2]))) return out({ kind: "cancel", query: naming(gone[1]! + (gone[2] ? ` ${gone[2]}` : "")) }, true);
   const none = /^(?:there(?:['\u2019]s|\s+is|\s+isn['\u2019]?t)\s+|(?:i|we)\s+(?:have|don['\u2019]?t\s+have|no longer have)\s+)?(?:no\s+(?:more\s+)?|any\s+|a\s+)?(.+)$/i.exec(t);
   if (none && /^(?:no\s+(?!,)|there(?:['\u2019]s|\s+is)\s+no\s|there\s+isn|(?:i|we)\s+(?:have\s+no\s|don['\u2019]?t\s+have\s|no longer have\s))/i.test(t)) return out({ kind: "cancel", query: naming(none[1]!) }, true);
   return null;

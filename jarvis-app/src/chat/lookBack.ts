@@ -24,7 +24,7 @@ import { dayOf, NOT_DONE, turnsOf, type Turn } from "./saidBefore";
 import { looksLikeQuestion } from "./answers";
 import { normalizeSpoken } from "../paste/spoken";
 import { clock12 } from "../shared/clock";
-import { titleCase } from "../shared/casing";
+import { lineCase, titleCase } from "../shared/casing";
 import { weekdayShortDate } from "../shared/dateFormat";
 import { meaning } from "./matching";
 
@@ -310,7 +310,7 @@ export function tallyLines(b: Back, a: Again, l: LookBack, today: string): { tit
   const jobs = a.parts.flatMap((p) => (p.read.kind === "do" ? p.read.jobs.map((j) => nameOf(j.content) || titleCase(p.text)) : [p.read.kind === "unsure" && p.read.otherwise?.kind === "choose" ? p.read.otherwise.title : p.text]));
   const missed = [...jobs, ...b.failed.map(failedName), ...a.changes], total = b.made.length + missed.length + b.waiting.length;
   const lines = [...b.made.slice(-8).map((m) => `${atWhen(m.at, today)} · ${short(m.text)}`), ...uniq(missed).slice(0, 8).map((x) => `Not Saved · ${short(x)}`), ...besides({ ...b }, a)];
-  const n = b.made.length, title = !total && !a.there.length && !a.passed.length && !b.no.length ? nothingIn(l.label) : missed.length ? `${one(uniq(missed).length, "Thing")} Not Saved` : b.waiting.length ? (n ? `${n} of ${total} Saved` : `${one(b.waiting.length, "Thing")} ${b.waiting.every((w) => w.how === "you") ? "Waiting for You" : b.waiting.every((w) => w.how === "team") ? "With Your Team" : "Not Saved Yet"}`) : n === 2 ? "Both Are Saved" : n > 1 ? `All ${n} Are Saved` : n ? "That Is Saved" : a.there.length ? "Everything You Asked For Is There" : "Nothing Left to Add";
+  const n = b.made.length, title = !total && !a.there.length && !a.passed.length && !b.no.length ? nothingIn(l.label) : missed.length ? `${one(uniq(missed).length, "Thing")} Not Saved` : b.waiting.length ? (n ? lineCase(`${n} of ${total} saved`) : `${one(b.waiting.length, "Thing")} ${b.waiting.every((w) => w.how === "you") ? "Waiting for You" : b.waiting.every((w) => w.how === "team") ? "With Your Team" : "Not Saved Yet"}`) : n === 2 ? "Both Are Saved" : n > 1 ? `All ${n} Are Saved` : n ? "That Is Saved" : a.there.length ? "Everything You Asked For Is There" : "Nothing Left to Add";
   return { title, lines, refs: b.made.slice(-8).flatMap((m) => m.refs.slice(0, 1)), missed: uniq(missed).length };
 }
 /** A failed change of his, as it was: for the line that says what came of trying it again. */

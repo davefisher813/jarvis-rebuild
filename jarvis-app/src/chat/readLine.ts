@@ -54,7 +54,7 @@ export function readDelete(raw: string): DeleteAsk | null {
     return { kind: "other", what: rest };
   }
   // "Remove the old deck boards", "clear the garage" and "empty the dishwasher" are chores. Only these verbs are said to an app about one thing.
-  if (!/^(?:delete|erase|trash)$/.test(verb) && !/^(?:the\s+|my\s+)?(?:task|event|note|reminder)\b/i.test(rest)) return null;
+  if (!/^(?:delete|erase|trash)$/.test(verb) && !/^(?:the\s+|my\s+)?(?:task|event|note|reminder)\b|\s(?:task|to-?do|event|note|reminder)$/i.test(rest)) return null;
   // "the task X" and "the X task" both name X.
   const query = rest.replace(/^(?:the\s+|my\s+|this\s+)?(?:(?:task|event|note|reminder)\s+(?:called\s+|named\s+)?)?/i, "").replace(/\s+(?:task|event|note|reminder)$/i, "").replace(/^["“]|["”]$/g, "").trim();
   return query ? { kind: "one", query } : { kind: "other", what: "that" };

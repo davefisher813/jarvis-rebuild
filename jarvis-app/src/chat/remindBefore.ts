@@ -1,6 +1,7 @@
 // "THE NIGHT BEFORE", "AN HOUR BEFORE", "THAT MORNING": a reminder set by what it comes ahead of, worked out in code to a day and a clock. For a thing the same
 // line just said ("dentist Friday at 9 and remind me the night before", wholeLine.ts) and for one said or shown a moment ago (keepThat.ts). Pure.
-import { partOfDayTime } from "../paste/spoken";
+import { normalizeSpoken, partOfDayTime } from "../paste/spoken";
+import { readWhen } from "../paste/when";
 import { addDays, minToHHMM } from "../schedule/calendar";
 
 const COUNT: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, ten: 10, fifteen: 15, twenty: 20, thirty: 30, "half an": 0.5 };
@@ -34,10 +35,28 @@ export function minutesAhead(text: string): number | null {
   const mins = Math.round((COUNT[m[3].toLowerCase()] ?? Number(m[3])) * (unit === "h" ? 60 : 1));
   return mins > 0 && mins <= 1440 ? mins : null;
 }
+const said = (at: { date: string; time: string }): string => { const [y, mo, d] = at.date.split("-").map(Number), [h, min] = at.time.split(":").map(Number); return `on ${mo}/${d}/${y} at ${((h! + 11) % 12) + 1}:${String(min).padStart(2, "0")} ${h! < 12 ? "am" : "pm"}`; };
+/** "Remind me to pack the night before", "remind me the night before to pack": what to do and how far ahead, with what it comes before left to the line or
+ *  the talk around it. */
+const DO_IT = new RegExp(`^(?:(?:please|also|then|and)\\s+)*remind\\s+me\\s+(to\\s+\\S.*?)\\s+(?:on\\s+)?(${AHEAD})[.!]*$`, "i"), DO_FIRST = new RegExp(`^(?:(?:please|also|then|and)\\s+)*remind\\s+me\\s+(?:on\\s+)?(${AHEAD})\\s+(to\\s+\\S.*?)[.!]*$`, "i");
+export function doBefore(text: string): { job: string; ahead: string } | null {
+  const a = DO_IT.exec(text.trim()), b = a ? null : DO_FIRST.exec(text.trim()), hit = a ? { job: a[1]!, ahead: a[2]! } : b ? { job: b[6]!, ahead: b[1]! } : null;
+  return hit && isAhead(hit.ahead) ? hit : null;
+}
+const ALONG = /^(?:(?:please|also|then|and)\s+)*(remind\s+me\s+to\s+(?:bring|take|pack|grab|wear|carry|print|load|charge)\s+\S.*?)[.!]*$/i, ANY = /^(?:(?:please|also|then|and)\s+)*(remind\s+me\s+to\s+\S.*?)[.!]*$/i;
+/** "Dinner Friday at 7 and remind me to bring the wine": what he takes along he needs before he goes, so it rings an hour ahead of the thing, or that
+ *  morning where the thing has no hour. `theirs`: it is about who he is seeing there ("and remind me to ask her about the check"). */
+export function bringAlong(text: string, of: { title: string; date: string; start: string | null } | null, morning: string, theirs: boolean, today: string): string | null {
+  const ahead = of ? doBefore(text) : null, then = ahead && of ? aheadOf(ahead.ahead, of, morning) : null;
+  if (then) return `remind me ${ahead!.job} ${said(then)}`;
+  const m = of && (theirs ? ANY : ALONG).exec(text.trim()), w = m ? readWhen(normalizeSpoken(m[1]!).toLowerCase(), today) : null;
+  if (!m || !of || w!.day || w!.time || w!.repeat) return null;
+  const at = of.start ? aheadOf("an hour before", of, morning) : { date: of.date, time: morning };
+  return at && `${m[1]!} ${said(at)}`;
+}
 /** The words of that reminder with its day and its clock worked out, or null when it cannot be. */
 export function remindBefore(text: string, of: { title: string; date: string; start: string | null } | null, morning: string): string | null {
   const m = BEFORE.exec(text.trim().replace(/[.!]+$/, "")), at = m && of ? aheadOf(m[1]!, of, morning) : null;
   if (!at || !of) return null;
-  const [y, mo, d] = at.date.split("-").map(Number), [h, min] = at.time.split(":").map(Number);
-  return `remind me about ${of.title} on ${mo}/${d}/${y} at ${((h! + 11) % 12) + 1}:${String(min).padStart(2, "0")} ${h! < 12 ? "am" : "pm"}`;
+  return `remind me about ${of.title} ${said(at)}`;
 }

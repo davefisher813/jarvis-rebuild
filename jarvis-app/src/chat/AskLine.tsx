@@ -123,14 +123,13 @@ export function PlanLine({ m, plan, said = false, jobs, openId, now, on, line, f
   const undo = done.filter((j) => canUndo(j.ask, now)), one = (n: number, w: string) => (n > 0 ? `${n} ${w}` : null);
   // A message is written, and nobody has it until he sends it: it is counted as that, and never as something done.
   const isDraft = (a: Ask) => actOf(a.act)?.kind === "draft_message", drafts = done.filter((j) => isDraft(j.ask)).length, did = done.length - drafts, all = done.length === plan.n;
+  const facts: [string | null, string?][] = [
+    [did > 0 || !all ? (!all ? `${did} of ${plan.n} Done` : drafts ? `${did} Done` : plan.n === 2 ? "Both Done" : `All ${plan.n} Done`) : null, all ? "good" : undefined],
+    [drafts > 0 ? (drafts === 1 ? "Message Ready, Not Sent" : `${drafts} Messages Ready, Not Sent`) : null], [one(not, "Not Done"), "warn"], [one(back, "Undone")],
+  ];
   return <div className="ask-plan" role="group" aria-label="Plan" data-mid={m.id}>
     {!said && <div className="ask-plan-title chat-text" data-user-text="">{plan.title}</div>}
-    <div className="facts">
-      {(did > 0 || !all) && <span className={all ? "fact good" : "fact"}>{all ? (drafts ? `${did} Done` : plan.n === 2 ? "Both Done" : `All ${plan.n} Done`) : `${did} of ${plan.n} Done`}</span>}
-      {drafts > 0 && <span className="fact">{drafts === 1 ? "Message Ready, Not Sent" : `${drafts} Messages Ready, Not Sent`}</span>}
-      {not > 0 && <span className="fact warn">{one(not, "Not Done")}</span>}
-      {back > 0 && <span className="fact">{one(back, "Undone")}</span>}
-    </div>
+    <div className="facts">{facts.map(([words, tone]) => words && <span key={words} className={"fact" + (tone ? " " + tone : "")}>{words}</span>)}</div>
     {jobs.map((j) => {
       const x = find(j.id);
       if (!x) return null;
