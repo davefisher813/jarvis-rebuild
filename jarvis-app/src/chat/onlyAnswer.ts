@@ -13,6 +13,9 @@ const NAME = /^(?:(?:to|for|with|it'?s|that'?s)\s+)?((?:my\s+|the\s+)?[A-Za-z][\
 /** A first word that starts an order, not a name. */
 const ORDER = /^(?:add|put|move|cancel|delete|remind|text|email|call|show|open|find|search|what|when|where|who|why|how|note|log|mark|undo|change|make|set|buy|pick|send|skip|stop|start|done|nothing|nobody|no|yes|yeah|yep|nope|ok|okay|sure|thanks|thank|hey|hi|hello|later|wait|never|forget)\b/i;
 
+/** Said to the app, not to somebody: a change to his own things, or a question only his own records answer. */
+const ORDER_TO_IT = /^(?:(?:please|can you|could you)\s+)*(?:add|put|move|cancel|delete|remind me|show me|open|find me|search|note|log|mark|undo|make|set|skip)\b|\b(?:my|our) (?:calendar|schedule|list|tasks?|to-?dos?|notes?|day|week|reminders?)\b|^what(?:'?s| is) (?:on|next|due)\b|^(?:am i|do i have|when(?:'?s| is) my)\b/i;
+
 /** The answer his line is, in the words that finish the question's own sentence. Null: it is about something else. `next`: nothing of his has been said since. */
 export function onlyAnswer(a: Pick<Ask, "title" | "fill">, text: string, today: string, next: boolean): string | null {
   const plain = text.trim().replace(/[.!]+$/, "");
@@ -25,7 +28,9 @@ export function onlyAnswer(a: Pick<Ask, "title" | "fill">, text: string, today: 
   const tells = /^What (?:Was|Were)\b/.test(a.title);
   if (!tells && onlyWhen(normalizeSpoken(plain).toLowerCase(), today)) return /\b(?:When|Time|Day)\b/.test(a.title) ? plain.replace(/^(?:at|on|for)\s+/i, "") : null;
   if (tells) return next && !readNeverMind(plain) && !readUndo(plain) && !looksLikeQuestion(plain) && !ORDER.test(plain) ? plain.replace(/^(?:it|they)\s+(?:was|were)\s+/i, "") : null;
+  // "What Should It Say?" is asked for somebody else's eyes: "running late", "thanks" and "are you coming tonight?" are all of them words for a message.
+  if (/^What Should It Say\?$/.test(a.title)) return next && !readNeverMind(plain) && !readUndo(plain) && !ORDER_TO_IT.test(plain) && readChatter(plain)?.kind !== "ack" ? plain.replace(/^(?:say|that|tell (?:him|her|them))\s+/i, "") : null;
   if (!next || readChatter(plain) || readNeverMind(plain) || readUndo(plain) || looksLikeQuestion(plain)) return null;
   if (/\bWho\b/.test(a.title)) { const m = NAME.exec(plain); return m && !ORDER.test(m[1]!) ? m[1]! : null; }
-  return /\bSay\?$|\bof What\?$|^What's at\b/.test(a.title) ? plain.replace(/^to\s+/i, "") : null;
+  return /\bSay\?$|\b(?:of|for) What\?$|^What['\u2019]s (?:at|on|Done)\b/.test(a.title) ? plain.replace(/^to\s+/i, "") : null;
 }

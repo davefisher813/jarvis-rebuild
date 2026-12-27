@@ -30,7 +30,7 @@ export function turnsOf(msgs: readonly ChatMessage[]): Turn[] {
 /** What became of what he said: what was made of it, what is waiting for him or for his agents, and what was left undone. */
 export interface Fate { made: string[]; waiting: string[]; not: string[] }
 /** The app's words for a change that did not happen, from every build that wrote one. */
-const NOT_DONE = /^(?:left (?:it|them) alone|not (?:saved|moved|cancelled|tracked|logged|changed|sent)|nothing\b|undone\b|kept for later|couldn['’]?t|i can(?:['’]?t|not)|no draft|what (?:did you mean|time)\b)/i;
+export const NOT_DONE = /^(?:left (?:it|them) alone|not (?:saved|moved|cancelled|tracked|logged|changed|sent)|nothing\b|undone\b|kept for later|couldn['’]?t|i can(?:['’]?t|not)|no draft|what (?:did you mean|time)\b)/i;
 export function fateOf(t: Turn): Fate {
   const f: Fate = { made: [], waiting: [], not: [] };
   for (const m of t.after) {

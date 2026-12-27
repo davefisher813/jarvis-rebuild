@@ -140,6 +140,10 @@ export const answers = (text: string): AITurn => ({ text, toolCalls: [], stop: "
 export const sent = () => ai.completeTurn.mock.calls as [{ role: string; content: unknown }[], unknown, { tools?: string[] }][];
 /** No answer of any kind may say it can't, offer something less, or ask to do what he just said to do. */
 export const NEVER = /\bI (?:don.t have a way|can.t (?:add|do that|help|see any))|want me to|only tasks|as tasks if you want|(?:didn.t get an answer back|try again)$/i;
+/** The conversation as an older build left it: who said what, how many minutes before now, and what kind of line it was. */
+export const earlier = async (rows: readonly [role: "user" | "jarvis", text: string, minsAgo: number, provenance?: object, pasted?: true][]) => {
+  for (const [role, text, mins, provenance, pasted] of rows) await s.store!.create(user, "chat_message", { role, text, ts: new Date(Date.now() - mins * 60_000).toISOString(), ...(provenance ? { provenance } : {}), ...(pasted ? { pasted } : {}) } as never);
+};
 /** The same account open on a second screen. */
 export const secondScreen = (store: Store) => render(<NotesProvider userId={user} store={store}><ChatFlow /></NotesProvider>);
 /** Every write as it was made, and what the server holds of one kind for whoever is signed in. */

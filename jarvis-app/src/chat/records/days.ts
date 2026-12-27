@@ -347,6 +347,11 @@ export async function aboutDays(w: World): Promise<Read | null> {
     const mine = await free(w, s ?? today_, "when am i free");
     return mine.kind === "answer" ? { ...mine, text: [`I Can’t See ${who.map((p) => `${p.data.name}’s`).join(" or ")} Calendar`, "Yours", mine.text].join("\n") } : mine;
   }
+  // "When do I see Kim": the seeing is no part of what it is called, and with nobody on his calendar by that name he is told so.
+  if (who.length && SEES.test(q)) {
+    const hit = await oneEvent(w, words.filter((x) => !/^(?:see|seeing|meet|meets|meeting|hang|hanging|talk|talking|get|getting|together|out|up|again|play|playing|train|training)$/.test(x)), s, past);
+    return hit ?? answered([`Nothing With ${who.map((p) => p.data.name).join(" or ")} ${s ? s.label : "Coming Up"}`, "From Your Calendar"]);
+  }
   const who_ = /^who (?:am|are|do|did) (?:i|we)\b/.test(q) && s && !who.length ? words.filter((x) => !/^(?:meeting|seeing|meet|see|with)$/.test(x)) : words;
   // "Do I have time for a run tomorrow" is about the time, whatever it is for.
   if (/^(?:do|will|would|did) (?:i|we) (?:still )?have (?:any |enough |some |the )?(?:time|room) (?:for|to)\b|^is there (?:any |enough |some )?(?:time|room) (?:for|to)\b/.test(q)) return free(w, s ?? today_, q);
@@ -367,6 +372,7 @@ export async function aboutDays(w: World): Promise<Read | null> {
   return null;
 }
 
+const SEES = /^(?:when|what (?:time|day)) (?:am|are|do|will|is|can) (?:i|we|my|our)\b.*\b(?:see|seeing|meet|meeting|get(?:ting)? together|hang(?:ing)? out|talk(?:ing)? to|training)\b/;
 const SEEING = /^who(?:m|se)?\b.*\b(?:am|are|do|will|did|have) (?:i|we)\b.*\b(?:see|seeing|meet|meeting|with|have)\b/;
 /** "Who am I seeing this week": everybody named on what is on his calendar, by contact or by name in the title. */
 async function seeing(w: World, s: AskSpan): Promise<Read | null> {

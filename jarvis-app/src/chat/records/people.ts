@@ -54,6 +54,9 @@ async function owes(w: World, side: Side, ask: OwesAsk | null): Promise<Read | n
   const a = owesAnswer(o, { waiting: waiting.filter(mine), tasks: tasks.filter((t) => (!who.length || who.some((p) => t.data.personId === p.id || peopleSaid(t.data.text.toLowerCase(), [p]).length > 0)) && (!words.length || !!namedBy(words.join(" "), t.data.text))), jobs, people: people as never, }, today);
   if (!a.card && (who.length || words.length)) {
     const about = [who.length ? ` ${side === "owe" ? "to" : "from"} ${who.map((p) => p.data.name).join(" or ")}` : "", words.length ? ` About ${titleCase(words.join(" "))}` : ""].join("");
+    // He is telling it, not asking: what he is waiting for is the half that was not said.
+    const on = side === "owed" && !/\?\s*$/.test(w.ask.raw) && /^(?:(?:so|and|still|ok|okay)[,\s]+)*(?:i['\u2019]?m|i am|we['\u2019]?re|we are)?\s*(?:still\s+)?waiting (?:on|for)\s+(.+?)[.!]*$/i.exec(w.ask.raw.trim());
+    if (on) return { kind: "question", title: `Waiting on ${titleCase(on[1]!)} for What?`, fill: `waiting on ${on[1]} for `, lines: ["Nothing saved yet"] };
     return answered([side === "owe" ? `Nothing You Owe${about.replace(/^ to/, "")}` : side === "handled" ? `Nothing Handled${about}` : `You’re Not Waiting on Anything${about}`, side === "owed" ? "From Your Waiting List" : null]);
   }
   return { kind: "answer", text: a.text, ...(a.card ? { card: a.card, refs: a.card.rows.map((r) => ({ kind: r.kind, id: r.id, label: r.label })) } : {}) };

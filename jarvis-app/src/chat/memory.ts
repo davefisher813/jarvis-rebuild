@@ -14,7 +14,7 @@ import { looksLikeQuestion } from "./answers";
 import { meaning } from "./matching";
 import { EVENT_WORD, readWhen } from "../paste/when";
 import { normalizeSpoken } from "../paste/spoken";
-import { FOR_NOW, selfFact } from "../paste/selfFact";
+import { FOR_NOW, selfFact, passing } from "../paste/selfFact";
 import type { StrandCategory } from "../brain/strands/types";
 
 type Rel = "is" | "where" | "born" | "lives" | "works" | "food" | "likes" | "does" | "self";
@@ -48,7 +48,9 @@ const SAID: { rel: Rel; one: boolean; re: RegExp }[] = [
   { rel: "likes", one: false, re: new RegExp(`^(${WHO})\\s+((?:really |only |always )?(?:likes|loves|hates|prefers|enjoys|dislikes|can['\u2019]?t stand|is into|is a fan of)\\s+.+)$`) },
   { rel: "lives", one: true, re: new RegExp(`^(${WHO}|I)\\s+((?:lives?|live|stays?|is staying)\\s+(?:in|at|on|near|by|off)\\s+.+|(?:just |has )?moved to\\s+.+)$`) },
   { rel: "works", one: true, re: new RegExp(`^(${WHO}|I)\\s+((?:works?|work)\\s+(?:at|for|with|in)\\s+.+|(?:is|am) (?:now )?(?:at|with)\\s+[A-Z].+|(?:started|got a job|just started) at\\s+.+)$`) },
-  { rel: "does", one: false, re: new RegExp(`^(${WHO}|I)\\s+((?:plays?|throws?|bats?|coach(?:es)?|pitch(?:es)?|catch(?:es)?|speaks?|drives?|wears?|goes by|went to|graduated from|is from|was born|is (?:a )?(?:left|right)[- ]?hand(?:ed|y)|is a (?:lefty|righty))\\b.*)$`) },
+  // "Marco drives a truck", "I coach U12". "Hard drive", "toy drive" and "camp plays" are things, and were kept as facts about a person called Hard.
+  { rel: "does", one: false, re: new RegExp(`^(${WHO})\\s+((?:plays|throws|bats|coaches|pitches|catches|speaks|drives|wears|goes by|went to|graduated from|is from|was born)\\s+.+|is (?:a )?(?:left|right)[- ]?hand(?:ed|y)\\b.*|is a (?:lefty|righty)\\b.*)$`) },
+  { rel: "does", one: false, re: /^(I)\s+((?:play|throw|bat|coach|pitch|catch|speak|drive|wear|go by|went to|graduated from|am from|was born)\s+.+|am (?:a )?(?:left|right)[- ]?hand(?:ed|y)\b.*|am a (?:lefty|righty)\b.*)$/ },
 ];
 const KEPT = new RegExp(`^I\\s+(?:just\\s+|always\\s+)?(?:put|left|leave|hid|hide|stored?|keep|kept|stashed|moved)\\s+((?:the|my|our|his|her|a|an|some|[A-Z][\\w.-]*['\u2019]s)\\s+.+?)\\s+((?:${SPOT}|to|into)\\s+(?:${OWN}\\s+.+|[A-Z].+|(?:storage|the back|there)\\b.*))$`, "i");
 const PARKED = new RegExp(`^(?:I(?:['\u2019]m|\\s+am)?\\s+)?parked\\s+(${SPOT}\\s+.+)$`, "i");
@@ -63,7 +65,7 @@ const timed = (s: string, today: string) => { const w = readWhen(normalizeSpoken
 /** Something he said that will be true tomorrow, or null. */
 export function readFact(raw: string, today: string): Fact | null {
   // "Note to self" is a note, whatever the rest of it says.
-  if (/^\s*(?:a\s+)?(?:note|reminder)\s+to\s+self\b/i.test(raw)) return null;
+  if (/^\s*(?:(?:a\s+)?(?:note|reminder)\s+to\s+self\b|(?:please\s+)?(?:make a )?note\b|jot\b|write\s+(?:(?:this|that|it)\s+)?down\b)/i.test(raw)) return null;
   const told = /^\s*(?:[a-z]+[,\s]+)?(?:remember|don['\u2019]?t forget that|remind me that|keep in mind|for (?:future )?reference|just so you know|fyi)\b/i.test(raw);
   // A password may end on the mark a sentence would.
   const said = raw.trim().replace(LEAD, "").replace(/(?<!\S*\d\S*)!+$/, "").replace(/[.\s]+$/, "").trim();
@@ -97,7 +99,7 @@ export function readFact(raw: string, today: string): Fact | null {
   }
   // "I like Fridays", "I love that new gym": what he likes, unless it has a day of its own on it ("I love practice tomorrow").
   const likes = /^i\s+(?:like|love|enjoy|dislike|hate|prefer|can['\u2019]?t stand)\s+(?!(?:to|that|it|this|you|them|him|her)\b)(.+)$/i.exec(t);
-  if (likes && (!timed(likes[1]!, today) || /^(?:mon|tues|wednes|thurs|fri|satur|sun)days$/i.test(likes[1]!.trim()))) return { text, about: "me", rel: "self", value: t, one: false, self: "values" };
+  if (likes && !passing(t) && (!timed(likes[1]!, today) || /^(?:mon|tues|wednes|thurs|fri|satur|sun)days$/i.test(likes[1]!.trim()))) return { text, about: "me", rel: "self", value: t, one: false, self: "values" };
   // What he says of himself, in the shapes the capture box already keeps (paste/selfFact.ts). "My back is sore" is today, not him.
   const own = selfFact(t), my = /^my\s+\w+(?:\s+\w+)?\s+(?:is|are)\s+(.+)$/i.exec(t);
   if (own && !(my && FOR_NOW.test(my[1]!)) && !(my && timed(my[1]!, today))) return { text, about: "me", rel: "self", value: t, one: false, self: own.category };

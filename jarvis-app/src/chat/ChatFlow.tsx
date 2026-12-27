@@ -60,6 +60,7 @@ import { useAI } from "../ai/useAI";
 import { useAIContext, todayISO, gatherFiledMemory } from "../ai/useAIContext";
 import { contextToText } from "../ai/context";
 import { alreadyDone, chatSystemPrompt, documentAsk, saidThen, teamForModel } from "./chatPrompt";
+import { backOver, besides, failedName, readAgain, readLookBack, tallyLines, type Back, type LookBack, nothingIn } from "./lookBack";
 import { chatFailure, teamCanFix } from "./failureWords";
 import { HAND_OFF, canHandOff, handOff } from "../shared/handOff";
 import { readProblem } from "./readProblem";
@@ -948,11 +949,12 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   };
 
   /** His line with everything it is read against, as things stood when he said it. */
-  const readied = async (text: string, o: Omit<Line, "text" | "asked" | "desk" | "off" | "c">): Promise<Line> => {
+  const readied = async (text: string, o: Omit<Line, "text" | "asked" | "desk" | "off" | "c">, /** A line from before: what was last asked now is not what it was about. */ earlier = false): Promise<Line> => {
+    const before = earlier ? null : prior;
     const desk = makeDesk({ tasks: tasksSvc, schedule, notes, people: peopleSvc, areas: catsSvc, decisions: decisionsSvc, waiting: waitingStore && waitingUid ? new WaitingService(waitingStore, waitingUid) : null, projects: projectsSvc, goals: goalsSvc, ledger, tracker, accounts: moneySvc, metrics: !!metricsSvc, strands, memory: brainMemory }, { power: power.now(), ai: aiOn(), at: o.at });
     const [people, areas] = await Promise.all([desk.people(), desk.areas()]);
-    const asked = o.pasted ? text : o.about ? readAbout(text, o.about) : meant(text, { prior, history: o.history, people, now: o.at.getTime() });
-    const pin = o.pin ?? (o.about && asked !== text ? o.about.id : undefined), given = { history: o.history, prior, about: o.about, ...(pin ? { pin } : {}) };
+    const asked = o.pasted ? text : o.about ? readAbout(text, o.about) : meant(text, { prior: before, history: o.history, people, now: o.at.getTime() });
+    const pin = o.pin ?? (o.about && asked !== text ? o.about.id : undefined), given = { history: o.history, prior: before, about: o.about, ...(pin ? { pin } : {}) };
     const deps: PasteDeps = { ai, gather, tasks: tasksSvc, schedule, notes, categories: areas, today: desk.today, peopleSvc, ...money, ...(strands ? { strands } : {}), ...(decisionsSvc ? { decisions: decisionsSvc } : {}), ...(flagOn("memory_v1") ? { people: capturePeople(people) } : {}) };
     const off = elsewhere(given);
     return { text, asked, desk, off, ...o, c: { ...given, last: lastDone(o.history, o.at.getTime()), from: o.from, ctx: { ...await contextFor(deps), now: desk.now },
@@ -1093,6 +1095,46 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     return await able() ? theirs("off", f.text) : keep(isUnavailableError(r.e) || isBudgetError(r.e) ? "off" : "down", f.text);
   };
 
+  /** "LOOK BACK A FEW MINUTES AND ADD THE TASKS I ASKED FOR" (lookBack.ts; it could not see any, 26 December 2026). His own lines in that stretch, in every
+   *  conversation; the ones nothing came of are read again as he meant them when he said them, and done the way they would have been then. */
+  const goBack = async (text: string, line: Omit<Line, "text" | "asked" | "desk" | "off" | "c">): Promise<"held" | "went" | null> => {
+    const asked = readLookBack(text, todayISO(line.at), line.at);
+    if (!asked) return null;
+    const today = todayISO(line.at), all = [...await chat.list()].sort((a, b) => a.data.ts.localeCompare(b.data.ts));
+    const over = (l: LookBack) => backOver(all, l, line.from, today, line.at), none = (b: Back) => !b.made.length && !b.waiting.length && !b.no.length && !b.failed.length && !b.owed.length;
+    let l = asked, b = over(l);
+    // He said a few minutes and it was longer ago than that: the last day, then the last week, before he is told there is nothing.
+    for (const days of [1, 7]) if (none(b) && !asked.from && !asked.last) { l = { ...asked, since: line.at.getTime() - days * 86_400_000, label: days === 1 ? "The Last Day" : "The Last Week" }; b = over(l); }
+    if (asked.soft && none(b)) return null;
+    const now_ = await readied(text, line);
+    const again = await readAgain(b.owed, now_.desk, async (m) => {
+      if (m.data.pasted && (m.data.text.length > 300 || m.data.text.includes("\n"))) return [{ text: m.data.text, read: { kind: "unsure" } }];
+      const there = all.filter((x) => (x.data.chat ?? "") === (m.data.chat ?? "")), then = await readied(m.data.text, { from: m.id, at: new Date(m.data.ts), pasted: !!m.data.pasted, about: null, history: there.slice(0, there.findIndex((x) => x.id === m.id) + 1) }, true);
+      return wholeLine(then.text, then.desk, then.c, then.asked);
+    });
+    const tally = tallyLines(b, again, l, today), said = [tally.title, ...tally.lines].join("\n");
+    if (asked.want === "check") {
+      if (!tally.missed) { await records(none(b) && b.heard ? `Heard · “${outcomeOf(b.heard)}”\nThere Was Nothing in It to Save` : said, tally.refs); return "went"; }
+      const day = /^(?:today|yesterday|this week|last week)$/i.test(l.label) ? ` ${l.label.toLowerCase()}` : "";
+      spoke.current = true;
+      await asks.choose(tally.title, [{ key: "add", label: tally.missed === 1 ? "Add It" : `Add All ${tally.missed}`, say: `add the tasks I asked for${asked.about ? ` about ${asked.about}` : ""}${day}` }], { seed: seed(), lines: tally.lines });
+      return "went";
+    }
+    // Worked out already and it did not get there: that very step again, on its own line.
+    for (const m of b.failed) { spoke.current = true; await asks.retry(m.id, askOf(m)!); }
+    const after = b.failed.length ? await chat.list() : [], tried = b.failed.map((m) => { const a = askOf(after.find((x) => x.id === m.id)); return a?.state === "done" ? after.find((x) => x.id === m.id)!.data.text.split("\n")[0]! : `Not Saved Yet · ${failedName(m)}`; });
+    const done = again.parts.filter((p) => p.read.kind === "do").map((p) => p.text), left = again.parts.length ? await carry(now_, again.parts) : [];
+    if (again.changes.length) await asks.choose(again.changes.length === 1 ? "This One Never Happened Either" : "These Never Happened Either", again.changes.slice(0, 4).map((c, i) => ({ key: `c${i}`, label: outcomeOf(c), say: c, pin: "" })), { seed: seed(), lines: ["Nothing Changed Yet"], quiet: true });
+    if (!again.parts.length && !tried.length && !again.changes.length) {
+      if (!none(b) || again.there.length) { await records(said, tally.refs); return "went"; }
+      // Nothing he asked for was found by its lines. The AI has the whole conversation in front of it; without one, he is told what was looked at.
+      return theRest(now_, [{ text, read: { kind: "unsure", otherwise: { kind: "answer", text: [nothingIn(l.label), ...(b.heard ? [`The Last Thing You Said Was “${outcomeOf(b.heard)}”`] : [])].join("\n") } } }], []);
+    }
+    const more = [...tried, ...besides(b, again)];
+    if (more.length) await records(more.join("\n"));
+    return left.length ? theRest(now_, left, done) : "went";
+  };
+
   /** Words he pasted, with no AI to read them: whatever the rules are sure of is one card, and nothing in them is done on its own say. */
   const byRules = async (l: Line): Promise<"went"> => {
     const got = await readOnly(l.text);
@@ -1148,7 +1190,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       // WHAT IT ASKS FOR IS PLACED LIKE EVERYTHING ELSE. The model is how his words are read, so a change it asks for may be his own words or its own
       // idea, and code says which (tools/own.ts): his own goes by his settings, with a receipt and an Undo, and anything else is a card. A second change
       // makes it a plan, each job with its own permission (asks.ts, together).
-      const mineBefore = now.filter((m) => m.data.role === "user" && !m.data.pasted && m.id !== request?.id).slice(-12).reverse().map((m) => m.data.text);
+      const mineBefore = now.filter((m) => m.data.role === "user" && !m.data.pasted && m.id !== request?.id).slice(-40).reverse().map((m) => m.data.text);
       const near = now.slice(-8).flatMap((m) => m.data.provenance?.refs?.map((r) => r.label) ?? []);
       let first: string | null = null, plan: string | null = null;
       // The ids of what it makes come from his line and from what is being made, never from the order it was asked for in: the same line answered again
@@ -1320,6 +1362,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         const whole = !o.held?.l.left && !o.doc, there = () => (inPlace.current?.used ? "there" as const : "went" as const);
         if (!pasted && !line.about && await sayASet(text)) return there();
         if (!pasted && whole && await settle(text, history)) return there();
+        // Before his team hears of it: "you didn't save my tasks" is mended by saving them.
+        const back = !pasted && whole && !line.about ? await goBack(text, { ...line, history }) : null;
+        if (back) { ended = back; return back === "held" ? back : there(); }
         if (!pasted && whole && await toTheTeam(text, history, from, line.about)) return there();
         if (turn.current !== mine) return "went";
         if (!pasted && await coachSays(text, line.about?.kind === "workout" ? line.about.id : null)) return there();

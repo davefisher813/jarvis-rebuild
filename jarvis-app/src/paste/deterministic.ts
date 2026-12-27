@@ -117,7 +117,7 @@ import { normalizeSpoken, partOfDayTime } from "./spoken";
 import { exactMentions } from "../people/mentions";
 import { readDuration, readAreaTag, cutWords } from "../tasks/quickWords";
 import { addDays, minToHHMM, todayISO } from "../schedule/calendar";
-import { EVENT_WORD, clocksOf, endAfter, firstDay, firstOf, matchDue, matchSoon, matchStretch, nextDate, readWhen, reminderRule, sameNight, settle, type TimeHit } from "./when";
+import { EVENT_WORD, clocksOf, endAfter, firstDay, firstOf, matchDue, matchSoon, matchStretch, nextDate, readWhen, reminderRule, sameNight, settle, type TimeHit, matchBegins } from "./when";
 import { eventTitle } from "./eventTitle";
 import { readParts } from "./parts";
 export { resolveDay, resolveRepeat, resolveTime } from "./when";
@@ -184,7 +184,7 @@ export function plainWords(line: string): string {
   const polite = t.replace(POLITE, "");
   if (polite && polite !== t) t = polite.replace(/\s*(?:please|pls)?\s*\?+$/i, "").trim() || t;
   // "... tomorrow at 10am please", "... thanks": the asking words at the end go the same way.
-  t = t.replace(/[,\s]+(?:please|pls|thanks|thank you|thx)[.!]*$/i, "").trim() || t;
+  t = t.replace(/(?<!\b(?:an?|the|my|our|big|quick|nice|say|saying|for|with|of|and))[,\s]+(?:please|pls|thanks|thank you|thx)[.!]*$/i, "").trim() || t;
   t = t.replace(MUST, "").replace(ASIDE, "").replace(CALENDAR_FIRST, "");
   const cal = ON_CALENDAR.exec(t);
   if (cal) t = (cal[1] + " " + t.slice(cal[0].length)).trim();
@@ -290,7 +290,7 @@ const WHEN_I = /[\s,]*\b(?:when|before|once|after|as soon as|as)\s+i(?:'?m| am| 
 
 // SOMEBODY ELSE SAID IT (Dave's team, 22 December 2026: "Coach said practice is moving indoors for January" is a note). It is worth keeping, in the
 // words it came in, and it is never a change to anything of his: that is for him to say.
-const THEY_SAID = /^(?:(?:so|and|hey|oh|fyi|btw)[,\s]+)*(?:my |the |our )?[a-z][\w'\u2019.-]*(?:\s+[A-Z][\w'\u2019-]*)?\s+(?:said|says|told (?:me|us)|mentioned|let (?:me|us) know|confirmed)\s+(?:that\s+)?(?!to\b|yes\b|no\b|ok(?:ay)?\b|hi\b|hello\b|thanks?\b|so\b)(?:\S+\s+){2,}\S/i;
+const THEY_SAID = /^(?:(?:so|and|hey|oh|fyi|btw)[,\s]+)*(?!(?:i|we|you)\s)(?:my |the |our )?[a-z][\w'\u2019.-]*(?:\s+[A-Z][\w'\u2019-]*)?\s+(?:said|says|told (?:me|us)|mentioned|let (?:me|us) know|confirmed)\s+(?:that\s+)?(?!to\b|yes\b|no\b|ok(?:ay)?\b|hi\b|hello\b|thanks?\b|so\b)(?:\S+\s+){2,}\S/i;
 /** The first words of something longer, never ending on one that only leads to the next ("The Party Is Saturday At"). */
 const headline = (s: string, n: number): string => {
   const words = s.trim().split(/\s+/), cut = words.length <= n ? words : words.slice(0, n);
@@ -390,7 +390,7 @@ function followUpOpener(t: string, spans: string[]): boolean {
 // A DAY WITH NO CLOCK THAT IS STILL HIS CALENDAR'S (26 December 2026). "I'm off Friday", "I'm in Boston Thursday through Sunday", "tournament
 // all day Saturday": said about the whole day, so nothing is missing and nothing is asked.
 const ALL_DAY = /\ball[- ]day(?:\s+long)?\b|\bthe (?:whole|entire) day\b/i;
-const AWAY = /^(?:i|we)(?:['\u2019](?:m|re|ll be)|\s+(?:am|are|will be))\s+(?:also\s+|still\s+)?(?:off|out|away|gone|on (?:vacation|pto|leave|the road)|out of (?:town|office|the office)|travell?ing|in\s+(?!a\b|the middle|trouble|charge)\S+|(?:going|headed|heading|flying|driving) to\b)/i;
+const AWAY = /^(?:i|we)(?:['\u2019](?:m|re|ll be)|\s+(?:am|are|will be))\s+(?:also\s+|still\s+)?(?:off|out|away|gone|on (?:vacation|pto|leave|the road|call|duty|jury duty|a trip|the trip)|out of (?:town|office|the office)|travell?ing|in\s+(?!a\b|the middle|trouble|charge)\S+|(?:going|headed|heading|flying|driving) to\b)|^(?:i|we)(?:['\u2019]ve(?:\s+got)?|\s+(?:have|got|have\s+got|will\s+have))\s+(?:the|my|our)\s+(?:kids?|children|son|daughter|boys?|girls?|grand(?:kids?|sons?|daughters?)|nephews?|nieces?|baby|twins)\b(?!['\u2019]|\s+(?!(?:on|this|next|all|today|tonight|tomorrow|for|from|until|through|\w+day)\b))/i;
 /** "I'm free tomorrow at 5" says there is nothing there. It is not a thing on the calendar. */
 const FREE = /^(?:i|we)(?:['\u2019](?:m|re|ll be)|\s+(?:am|are|will be))\s+(?:also\s+|still\s+|totally\s+)?(?:free|available|open|around|good)\b/i;
 /** A thing people meet for. Every day at one clock it is still an appointment; "vitamins every day at 9" is a habit, which is a reminder. */
@@ -403,6 +403,8 @@ const GOING = /^(?:pick\s+up|drop\s+off|take|bring|get\s+to|go|leave|head|drive|
 /** Somebody off, out or away, whoever it is: "Marco is out next week", "the kids are off school". */
 const OUT = /\b(?:is|are|will be|['\u2019](?:s|re))\s+(?:also\s+|still\s+)?(?:off|out|away|gone|closed|visiting|in town|out of town|on (?:vacation|leave|pto))\b|^no\s+(?:school|work|class|classes|daycare|office)\b/i;
 /** What takes the whole of a week when it is said to be that week. */
+/** What a school calls a day is the whole of it. */
+const DAY_LONG = /\b(?:(?:the|a|an?\s+extra)\s+days?\s+off|half[\s-]days?|early\s+(?:dismissal|release)|snow\s+day|picture\s+day|field\s+day|spirit\s+day|teacher\s+(?:work\s*day|in-?service))\b/i;
 const LASTS = /\b(?:vacation|trip|camp|holidays?|retreat|(?:spring|winter|summer|fall|christmas)\s+break|tour|cruise|pto|time off)\b/i;
 
 // One line, one verdict.
@@ -427,7 +429,8 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   const dayHit = anyDay && !heard && new RegExp(`\\b(?:about|regarding|re:?)\\s+(?:this\\s+|next\\s+)?${anyDay.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[.!?]*$`).test(lower) ? null : anyDay;
   // "Call the plumber next week": a stretch, and for a thing to do it is a day. A meeting next week has no day yet, and "I'm off next week" is all of it.
   const due = !heard && !anyDay && !repeat && (remindLead || sureOpener(t) || SAID_TODO.test(t) || !(AWAY.test(t) || OUT.test(t) || EVENT_WORD.test(lower) || /\?\s*$/.test(t))) ? matchDue(lower, today) : null;
-  const named = soon?.date ?? dayHit?.iso ?? due?.iso ?? null;
+  const begins = repeat && !soon?.date && !dayHit ? matchBegins(lower, today) : null;
+  const named = soon?.date ?? dayHit?.iso ?? due?.iso ?? begins?.iso ?? null;
   // AM OR PM NOBODY SAID is settled from the sentence, the clock now and his own calendar before it is ever called open (when.ts).
   const timeHit = heard ? settle(heard, lower, { today, date: named ?? ctx.day, ...(repeat ? {} : { now: ctx.now, after: ctx.after, before: ctx.before }), habit: ctx.habit }) : null;
   const time = timeHit?.hhmm ?? null;
@@ -438,7 +441,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
     ? firstDay({ ...rule!, ...(onDays ? { days: onDays } : {}) }, said ?? (time && ctx.now && time <= ctx.now ? addDays(today, 1) : today)) : said;
   const money = matchAmount(lower);
   const remindMe = remindLead ? REMIND_RE.exec(t) : null;
-  const spans = [dayHit?.text, due?.text, timeHit?.text, repeat && !repeat.odd ? repeat.text : null, when.until?.text, money?.text, remindMe?.[0]].filter(Boolean) as string[];
+  const spans = [begins?.text, dayHit?.text, due?.text, timeHit?.text, repeat && !repeat.odd ? repeat.text : null, when.until?.text, money?.text, remindMe?.[0]].filter(Boolean) as string[];
 
   // WHO AND WHICH PROJECT. Attached to whatever the line turns out to be,
   // because "call Marco about the Kitchen remodel invoice" is one line with
@@ -496,7 +499,8 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
     if (rule?.recurrence === "weekdays") return { recurrence: "weekly", days: [1, 2, 3, 4, 5], ...last };
     if (rule) return { recurrence: rule.recurrence, ...(rule.nth ? { nth: rule.nth } : rule.days && rule.days.length > 1 && !on.length ? { days: rule.days } : {}), ...(rule.interval ? { interval: rule.interval } : {}), ...last, ...also };
     // "Camp Monday through Wednesday, 9 to 12": the same clock on each of those days.
-    return dayHit?.through ? { recurrence: "daily", until: dayHit.through } : dayHit?.more ? { alsoOn: dayHit.more } : {};
+    // A weekend that is down to its Sunday is one day.
+    return dayHit?.through && dayHit.through > first ? { recurrence: "daily", until: dayHit.through } : dayHit?.more ? { alsoOn: dayHit.more } : {};
   };
   const eventExtra = (start: string, first: string) => {
     const end = timeHit?.end ?? (dur ? endAfter(start, dur.minutes) : start === "00:00" ? "01:00" : undefined);
@@ -552,7 +556,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // Bare "note" with no colon or comma is left alone, because "Note the score" is something to do.
   // "Idea: canoe day for camp", "jot down that Kim prefers mornings" and "make a note that ..." say it as plainly (26 December 2026). An idea is
   // found again by that word, so the note keeps it.
-  const noteLead = orig.match(/^\s*(?:(?:please|can you|could you)\s+)*(note to self\s*[:,.\-]?|note\s*[:,]|note that\b|(?:new\s+)?ideas?\s*[:\-]|jot (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|write (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|(?:make|take|add|save) a note\s*(?:[:,]|\bthat\b|\bsaying\b|\bto self\b)[:,]?)\s*(.+)$/is);
+  const noteLead = orig.match(/^\s*(?:(?:please|can you|could you)\s+)*(note to self\s*[:,.\-]?|note\s*[:,]|note that\b|note\b(?=\s+(?:the|my|our|his|her|their|this|[\w'\u2019-]+['\u2019]s)\s+.*\b(?:is|are|was|were|has|have|had|will|needs?|opens?|closes?|starts?|ends?|changed|changes|costs?|wants?|goes)\b)|(?:new\s+)?ideas?\s*[:\-]|jot (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|write (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|(?:make|take|add|save) a note\s*(?:[:,]|\bthat\b|\bsaying\b|\bto self\b)[:,]?)\s*(.+)$/is);
   if (noteLead && noteLead[2]!.trim()) {
     const said = noteLead[2]!.trim(), body = /^(?:new\s+)?idea/i.test(noteLead[1]!) ? orig.trim() : said[0]!.toUpperCase() + said.slice(1);
     return { kind: "note", title: titleCase(headline(said, 6)), body, confident: true, raw: orig, inferred: [] };
@@ -595,7 +599,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
     return { kind: "event", title: titleCase(eventTitle(words)), date: starts, start: time, ...eventExtra(time, starts), ...clocks(true), ...clash, confident: settled, raw: orig, ...who };
   }
   // The whole day is his, or a stretch of days is ("camp Monday through Wednesday"): nothing is missing, so nothing is asked.
-  const whole = !time && date && !remindMe && !money && !repeat ? ALL_DAY.test(t) || AWAY.test(t) || (!!dayHit?.through && (EVENT_WORD.test(lower) || LASTS.test(lower))) : false;
+  const whole = !time && date && !remindMe && !money && !repeat ? ALL_DAY.test(t) || DAY_LONG.test(t) || AWAY.test(t) || (!!dayHit?.through && (EVENT_WORD.test(lower) || LASTS.test(lower))) : false;
   if (whole && date && !sureOpener(t)) {
     const title = eventTitle(words.replace(ALL_DAY, " ").replace(/\s{2,}/g, " ").trim() || words);
     return { kind: "event", title: titleCase(title), date, start: "00:00", allDay: true, ...series(date), ...(area ? { category: area.id } : {}), ...clash, confident: settled, raw: orig, ...who };

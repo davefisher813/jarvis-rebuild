@@ -176,7 +176,7 @@ function whenThere(t: string, text: string, desk: Desk, morning: string): Read |
 const BLOCK = /^(?:block|hold|protect|guard|reserve|keep|save|clear)\s+(?:(?:off|out)\s+)?(.+)$/i;
 const PARTS: [RegExp, string, string][] = [[/\bmorning\b/, "08:00", "12:00"], [/\bafternoon\b/, "12:00", "17:00"], [/\bevening\b/, "17:00", "21:00"], [/\b(?:night|tonight)\b/, "18:00", "22:00"]];
 /** "Block off Friday afternoon for family" is one thing on that day. "Protect 6 to 8 every night for the kids" is time nothing is planned into. */
-const WORKS = /^(?:i|we)\s+(?:always\s+|usually\s+)?(work|teach|coach|train|have\s+(?:work|school|class|practice))\s+(?!on\s+the\b|for\b|with\b|at\s+(?!\d))(.+)$/i;
+const WORKS = /^(?:i|we)\s+(?:always\s+|usually\s+)?(work|teach|coach|train|have\s+(?:work|school))\s+(?!on\s+the\b|for\b|with\b|at\s+(?!\d))(.+)$/i;
 /** "I work Monday to Friday 9 to 5": those hours are kept, every week, the same as an hour he asks to have kept free. */
 function hisHours(t: string, desk: Desk): Read | null {
   const m = WORKS.exec(t);

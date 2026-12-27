@@ -37,7 +37,7 @@ function theClock(w: World): Read | null {
   return null;
 }
 
-const HELP = /^(?:what (?:can|do) you do(?: for me)?|what (?:can|could|should) i (?:say|ask)(?: you)?|help|how (?:do you work|does this work|do i use (?:this|you))|what are you (?:good for|able to do))$/;
+const HELP = /^(?:(?:please )?help me(?: please)?|i need (?:some )?help|what (?:can|do) you do(?: for me)?|what (?:can|could|should) i (?:say|ask)(?: you)?|help|how (?:do you work|does this work|do i use (?:this|you))|what are you (?:good for|able to do))$/;
 const WHO = /^(?:who|what) (?:are|r) you(?: exactly| anyway)?$|^what is your name$|^introduce yourself$/;
 const CAN = ["Tell me and it is done · Events, tasks, reminders, notes, what you spent, what you decided", "Ask me anything in your records · Your day, what is late, who owes you, bills, what you said before", "What I can’t do here goes to your team · The answer comes back in this chat"];
 

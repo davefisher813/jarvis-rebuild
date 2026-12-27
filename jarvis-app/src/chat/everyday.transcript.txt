@@ -75,8 +75,8 @@
   “Saved: Practice Mon, Dec 28, 5:00 PM to 7:00 PM Every Mon, Wed Through Wed, Mar 31 Overlaps Team Practice at 5:00 PM Done Undo Practice”
 
 *> I have to be at the airport by 5:30 am Friday
-  + event Be at the Airport
-  “Saved: Be at the Airport Fri, Jan 1, 5:30 AM Done Undo Be at the Airport”
+  + event At the Airport
+  “Saved: At the Airport Fri, Jan 1, 5:30 AM Done Undo At the Airport”
 
 > the kids are off school January 18
   + event Kids Off School
@@ -520,6 +520,219 @@
 > the kids need to be picked up tomorrow at 3
   + event Get the Kids Picked Up
   “Saved: Get the Kids Picked Up Sun, Dec 27, 3:00 PM Done Undo Get the Kids Picked Up”
+
+*> we're playing Lincoln Friday at 5
+  + event Playing Lincoln
+  “Saved: Playing Lincoln Fri, Jan 1, 5:00 PM Done Undo Playing Lincoln”
+
+> I'm having lunch with Sam tomorrow at noon
+  + event Lunch with Sam
+  “Saved: Lunch with Sam Sun, Dec 27, 12:00 PM Done Undo Lunch with Sam”
+
+> I'm flying to Boston Friday at 8
+  + event Flying to Boston
+  “Saved: Flying to Boston Fri, Jan 1, 8:00 AM Done Undo Make It 8:00 PM Flying to Boston”
+
+> Kim's coming over Saturday at 2
+  + event Kim's Coming Over
+  “Saved: Kim's Coming Over Sat, Jan 2, 2:00 PM Done Undo Kim's Coming Over”
+
+> the boys have a game Friday at 6
+  + event Boys Game
+  “Saved: Boys Game Fri, Jan 1, 6:00 PM Done Undo Boys Game”
+
+> I'm working Saturday 9 to 5
+  + event Working
+  “Saved: Working Sat, Jan 2, 9:00 AM to 5:00 PM Done Undo Working”
+
+> I'll be at the gym from 5 to 6 tomorrow
+  + event At the Gym
+  “Saved: At the Gym Sun, Dec 27, 5:00 PM to 6:00 PM Done Undo At the Gym”
+
+> I have the kids Friday
+  + event With the Kids
+  “Saved: With the Kids Fri, Jan 1, All Day Done Undo With the Kids”
+
+> I have the kids next weekend
+  + event With the Kids
+  “Saved: With the Kids Sat, Jan 2, All Day Every Day Through Sun, Jan 3 Done Undo With the Kids”
+
+> I'm on call Friday
+  + event On Call
+  “Saved: On Call Fri, Jan 1, All Day Done Undo On Call”
+
+> my flight lands at 4 Friday
+  + event Flight Lands
+  “Saved: Flight Lands Fri, Jan 1, 4:00 PM Done Undo Flight Lands”
+
+> the plumber is coming Tuesday between 10 and 12
+  + event Plumber Is Coming
+  “Saved: Plumber Is Coming Tue, Dec 29, 10:00 AM to 12:00 PM Done Undo Plumber Is Coming”
+
+*> they're delivering the couch Thursday at 2
+  + event Delivering the Couch
+  “Saved: Delivering the Couch Thu, Dec 31, 2:00 PM Done Undo Delivering the Couch”
+
+> he's coming Thursday at 2
+  + event He's Coming
+  “Saved: He's Coming Thu, Dec 31, 2:00 PM Done Undo He's Coming”
+
+> we leave for camp Monday at 7am
+  + event Leave for Camp
+  “Saved: Leave for Camp Mon, Dec 28, 7:00 AM Done Undo Leave for Camp”
+
+> church is at 9 Sunday
+  + event Church
+  “Saved: Church Sun, Dec 27, 9:00 AM Done Undo Church”
+
+> I'm picking up the kids at 3 tomorrow
+  + event Picking Up the Kids
+  “Saved: Picking Up the Kids Sun, Dec 27, 3:00 PM Done Undo Picking Up the Kids”
+
+> we've got a tournament all next weekend
+  + event Tournament
+  “Saved: Tournament Sat, Jan 2, All Day Every Day Through Sun, Jan 3 Done Undo Tournament”
+
+> I've got back to back lessons from 3 to 7 tomorrow
+  + event Back to Back Lessons
+  “Saved: Back to Back Lessons Sun, Dec 27, 3:00 PM to 7:00 PM Done Undo Back to Back Lessons”
+
+*> me and Kim are doing dinner Friday at 7
+  + event Dinner with Kim
+  “Saved: Dinner with Kim Fri, Jan 1, 7:00 PM Done Undo Dinner with Kim”
+
+*> tomorrow is packed, film at 9, lunch at 12, lift at 5
+  + event Film
+  + event Lunch
+  + event Lift
+  “Tomorrow is packed, film at 9, lunch at 12, lift at 5 All 3 Done Saved: Film Sun, Dec 27, 9:00 AM Saved: Lunch Sun, Dec 27, 12:00 PM Saved: Lift Sun, Dec 27, 5:00 PM Undo All 3”
+
+> Kim has a recital Friday at 6
+  + event Kim's Recital
+  “Saved: Kim's Recital Fri, Jan 1, 6:00 PM Done Undo Make It 6:00 AM Kim's Recital”
+
+> school has a half day Friday
+  + event School's Half Day
+  “Saved: School's Half Day Fri, Jan 1, All Day Done Undo School's Half Day”
+
+> everyone has the day off Friday
+  + event Everyone's Day Off
+  “Saved: Everyone's Day Off Fri, Jan 1, All Day Done Undo Everyone's Day Off”
+
+> we're playing Friday
+  “What Time? Game · Fri, Jan 1 Nothing saved yet Something Else All Day Not Now”
+> 6
+  + event Game
+  “Saved: Game Fri, Jan 1, 6:00 PM Done Undo Game”
+
+> Friday we've got practice at 5 and film at 7
+  + event Practice
+  + event Film
+  “Friday we've got practice at 5 and film at 7 All 2 Done Saved: Practice Fri, Jan 1, 5:00 PM Saved: Film Fri, Jan 1, 7:00 PM Undo All 2”
+
+> I got practice at 5 and then dinner with my mom at 7 tomorrow
+  + event Practice
+  + event Dinner with My Mom
+  “I got practice at 5 and then dinner with my mom at 7 tomorrow All 2 Done Saved: Practice Sun, Dec 27, 5:00 PM Saved: Dinner with My Mom Sun, Dec 27, 7:00 PM Overlaps Dinner with Marco at 7:00 PM Undo All 2”
+
+*> Saturday the kids have soccer at 9 and a birthday party at 1
+  + event Kids Soccer
+  + event Birthday Party
+  “Saturday the kids have soccer at 9 and a birthday party at 1 All 2 Done Saved: Kids Soccer Sat, Jan 2, 9:00 AM Saved: Birthday Party Sat, Jan 2, 1:00 PM Undo All 2”
+
+*> Monday's gonna be lift at 6am, lessons 3 to 6, then the board meeting at 7
+  + event Lift
+  + event Lessons
+  + event Board Meeting
+  “Monday's gonna be lift at 6am, lessons 3 to 6, then the board meeting at 7 All 3 Done Saved: Lift Mon, Dec 28, 6:00 AM Saved: Lessons Mon, Dec 28, 3:00 PM to 6:00 PM Overlaps Team Practice at 5:00 PM Saved: Board Meeting Mon, Dec 28, 7:00 PM Undo All 3”
+
+> I have a call with the bank Tuesday at 11 and I need to bring the forms
+  + event Call with the Bank
+  + task Bring the Forms
+  “I have a call with the bank Tuesday at 11 and I need to bring the forms All 2 Done Saved: Call with the Bank Tue, Dec 29, 11:00 AM Saved: Bring the Forms Undo All 2”
+
+> the meeting with Josh is at 3 on Tuesday not 2
+  + event Meeting with Josh
+  “Saved: Meeting with Josh Tue, Dec 29, 3:00 PM Done Undo Meeting with Josh”
+
+*> I have practice from 5 to 7 on Tuesdays and Thursdays
+  + event Practice
+  “Saved: Practice Tue, Dec 29, 5:00 PM to 7:00 PM Every Tue, Thu Done Undo Practice”
+
+> lessons with Ryan every Saturday at 11 starting next week
+  + event Lessons with Ryan
+  “Saved: Lessons with Ryan Sat, Jan 2, 11:00 AM Every Week Done Undo Make It 11:00 PM Lessons with Ryan”
+
+> piano every Tuesday at 4 starting in March
+  + event Piano
+  “Saved: Piano Tue, Mar 2, 4:00 PM Every Week Done Undo Piano”
+
+> remind me every Friday to send the invoices starting next month
+  + task Send the Invoices
+  “Saved: Send the Invoices Fri, Jan 1, 8:00 AM Fri Done Undo Send the Invoices”
+
+> the kids have to leave at 9 tomorrow
+  + event Kids Leave
+  “Saved: Kids Leave Sun, Dec 27, 9:00 AM Done Undo Make It 9:00 PM Kids Leave”
+
+> Kim has to be at the airport at 6am Friday
+  + event Kim at the Airport
+  “Saved: Kim at the Airport Fri, Jan 1, 6:00 AM Done Undo Kim at the Airport”
+
+> we need to be there at 5 tomorrow
+  + event Be There
+  “Saved: Be There Sun, Dec 27, 5:00 PM Done Undo Be There”
+
+> add film at 6 not 7 on Friday
+  + event Film
+  “Saved: Film Fri, Jan 1, 6:00 PM Done Undo Film”
+
+> doors open at 7 Saturday
+  + event Doors Open
+  “Saved: Doors Open Sat, Jan 2, 7:00 AM Done Undo Make It 7:00 PM Doors Open”
+
+*> piano Monday at 5
+  + event Piano
+  “Saved: Piano Mon, Dec 28, 5:00 PM Overlaps Team Practice at 5:00 PM Done Undo Piano”
+> and Wednesday
+  + event Piano
+  “Saved: Piano Wed, Dec 30, 5:00 PM Done Undo Piano”
+
+> piano every Monday at 5
+  + event Piano
+  “Saved: Piano Mon, Dec 28, 5:00 PM Every Week Overlaps Team Practice at 5:00 PM Done Undo Piano”
+> and Wednesday
+  ~ event Piano
+  “Piano · Every Mon, Wed From Mon, Dec 28 Done Undo Piano”
+
+> piano Monday at 5
+  + event Piano
+  “Saved: Piano Mon, Dec 28, 5:00 PM Overlaps Team Practice at 5:00 PM Done Undo Piano”
+> Tuesday
+  ~ event Piano
+  “Moved Piano, Now Tue, Dec 29, 5:00 PM Was Mon, Dec 28, 5:00 PM Done Undo Piano”
+
+> Friday at 5
+  “What's on Friday at 5? Nothing saved yet Answer Not Now”
+> dinner with Sam
+  + event Dinner with Sam
+  “Saved: Dinner with Sam Fri, Jan 1, 5:00 PM Done Undo Dinner with Sam”
+
+> oh and dinner with Sam Friday at 7
+  + event Dinner with Sam
+  “Saved: Dinner with Sam Fri, Jan 1, 7:00 PM Done Undo Dinner with Sam”
+
+> almost forgot, dentist on the 5th at 9
+  + event Dentist
+  “Saved: Dentist Tue, Jan 5, 9:00 AM Done Undo Make It 9:00 PM Dentist”
+
+> and then lunch with Marco Tuesday at noon
+  + event Lunch with Marco
+  “Saved: Lunch with Marco Tue, Dec 29, 12:00 PM Done Undo Lunch with Marco”
+
+> I don't know, maybe dinner with Sam Friday at 7
+  + event Maybe Dinner with Sam
+  “Saved: Maybe Dinner with Sam Fri, Jan 1, 7:00 PM Done Undo Maybe Dinner with Sam”
 
 ## Moved, Changed or Called Off
 
@@ -1457,6 +1670,57 @@
 > do that Friday
   “Which One? Nothing Changed Yet Session with Kim Sun, Dec 27, 10:00 AM to Fri, Jan 1, 10:00 AM Dinner with Marco Sun, Dec 27, 7:00 PM to Fri, Jan 1, 7:00 PM Team Practice Mon, Dec 28, 5:00 PM to Fri, Jan 1, 5:00 PM Something Else Not Now”
 
+> dinner with Marco is at 8 not 7
+  ~ event Dinner with Marco
+  “Moved Dinner with Marco, Now Sun, Dec 27, 8:00 PM Was Sun, Dec 27, 7:00 PM Done Undo Dinner with Marco”
+
+> team practice is on Thursday not Tuesday
+  ~ event Team Practice
+  “Moved Team Practice, Now Thu, Dec 31, 5:00 PM Was Mon, Dec 28, 5:00 PM Done Undo Team Practice”
+
+> practice Thursday at 5
+  + event Practice
+  “Saved: Practice Thu, Dec 31, 5:00 PM Done Undo Practice”
+> I said Friday not Thursday
+  ~ event Practice
+  “Moved Practice, Now Fri, Jan 1, 5:00 PM Was Thu, Dec 31, 5:00 PM Done Undo Practice”
+
+> practice Thursday at 5
+  + event Practice
+  “Saved: Practice Thu, Dec 31, 5:00 PM Done Undo Practice”
+> no I said 6
+  ~ event Practice
+  “Moved Practice, Now Thu, Dec 31, 6:00 PM Was Thu, Dec 31, 5:00 PM Done Undo Practice”
+
+> I'm not going to practice tonight
+  “Nothing Called Practice on Your Calendar Today Nothing Was Changed”
+
+> I'm not going to practice Tuesday
+  “Nothing Called Practice on Your Calendar Tuesday, Dec 29 Nothing Was Changed”
+
+> I can't make it tonight
+  “Nothing on Your Calendar Today Nothing Was Changed”
+
+> I can't make it
+  “Which One? Nothing Was Changed Session with Kim Sun, Dec 27, 10:00 AM Dinner with Marco Sun, Dec 27, 7:00 PM Team Practice Mon, Dec 28, 5:00 PM Something Else Not Now”
+
+> I won't be there Friday
+  “Nothing on Your Calendar Friday, Jan 1 Nothing Was Changed”
+
+> there's no practice Friday
+  “No Practice Friday, Jan 1 · Next Is Mon, Dec 28, 5:00 PM Nothing Was Changed Team PracticeOpen Event”
+
+> I forgot to tell you practice is cancelled Monday
+  “Cancel Team Practice? Mon, Dec 28, 5:00 PM Approve Not Now”
+
+> awesome, and move dinner with Marco to 8
+  ~ event Dinner with Marco
+  “Moved Dinner with Marco, Now Sun, Dec 27, 8:00 PM Was Sun, Dec 27, 7:00 PM Done Undo Dinner with Marco”
+
+> also move dinner with Marco to 8
+  ~ event Dinner with Marco
+  “Moved Dinner with Marco, Now Sun, Dec 27, 8:00 PM Was Sun, Dec 27, 7:00 PM Done Undo Dinner with Marco”
+
 ## To Do
 
 *> Move the plumber task to Friday
@@ -2306,6 +2570,188 @@
   + task Get Notes from Kim
   “Saved: Get Notes from Kim Done Undo Get Notes from Kim”
 
+*> buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+> Tuesday
+  ~ task Buy Eggs
+  “Moved to Tue, Dec 29: Buy Eggs Done Undo Buy Eggs”
+
+> buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+> and Tuesday
+  ~ task Buy Eggs
+  “Moved to Tue, Dec 29: Buy Eggs Done Undo Buy Eggs”
+
+> call the vet Monday
+  + task Call the Vet
+  “Saved: Call the Vet Due Mon, Dec 28 Done Undo Call the Vet”
+> and Tuesday
+  + task Call the Vet
+  “Saved: Call the Vet Due Tue, Dec 29 Done Undo Call the Vet”
+
+*> there's no milk
+  + task Get Milk
+  “Saved: Get Milk Done Undo Get Milk”
+
+> we don't have any paper towels
+  + task Get Paper Towels
+  “Saved: Get Paper Towels Done Undo Get Paper Towels”
+
+> I'm out of gas
+  + task Get Gas
+  “Saved: Get Gas Done Undo Get Gas”
+
+> we're out of balls
+  + task Get Balls
+  “Saved: Get Balls Done Undo Get Balls”
+
+> we need more pitchers
+  + task Get More Pitchers
+  “Saved: Get More Pitchers Done Undo Get More Pitchers”
+
+> I need a new truck
+  + task Get a New Truck
+  “Saved: Get a New Truck Done Undo Get a New Truck”
+
+*> I forgot to call the bank
+  + task Call the Bank
+  “Saved: Call the Bank Done Undo Call the Bank”
+
+> oh shit, I forgot to call mom
+  + task Call Mom
+  “Saved: Call Mom Done Undo Call Mom”
+
+> I should really call my mom
+  + task Call My Mom
+  “Saved: Call My Mom Done Undo Call My Mom”
+
+> I should work out more
+  “Work Out More Nothing saved yet Something Else Make It a Goal Add to My Tasks Not Now”
+
+> I need to lose weight
+  “Lose Weight Nothing saved yet Something Else Make It a Goal Add to My Tasks Not Now”
+
+> I need someone to cover practice
+  “Find Someone to Cover Practice Nothing Is Done Yet Something Else Hand It to the Team Add to My Tasks Not Now”
+
+> I need more help with camp
+  “Find Someone to Help with Camp Nothing Is Done Yet Something Else Hand It to the Team Add to My Tasks Not Now”
+
+*> thanks man, add milk
+  + task Milk
+  “Saved: Milk Done Undo Milk”
+
+> nice, now add bread
+  + task Bread
+  “Saved: Bread Done Undo Bread”
+
+> so annoying, add tape to the list
+  + task Tape
+  “Saved: Tape Done Undo Tape”
+
+> add milk, thanks
+  + task Milk
+  “Saved: Milk Done Undo Milk”
+
+> add milk thanks man
+  + task Milk
+  “Saved: Milk Done Undo Milk”
+
+> call the vet tomorrow. thank you!
+  + task Call the Vet
+  “Saved: Call the Vet Due Sun, Dec 27 Done Undo Call the Vet”
+
+> send Kim a thank you
+  + task Send Kim a Thank You
+  “Saved: Send Kim a Thank You Done Undo Send Kim a Thank You”
+
+> send Kim a thank you note
+  + task Send Kim a Thank You Note
+  “Saved: Send Kim a Thank You Note Done Undo Send Kim a Thank You Note”
+
+*> and order the trophies by Friday
+  + task Order the Trophies
+  “Saved: Order the Trophies Due Fri, Jan 1 Done Undo Order the Trophies”
+
+> oh and buy tape
+  + task Buy Tape
+  “Saved: Buy Tape Done Undo Buy Tape”
+
+> also buy tape
+  + task Buy Tape
+  “Saved: Buy Tape Done Undo Buy Tape”
+
+> plus the dry cleaning
+  + task The Dry Cleaning
+  “Saved: The Dry Cleaning Done Undo The Dry Cleaning”
+
+> then call the vet
+  + task Call the Vet
+  “Saved: Call the Vet Done Undo Call the Vet”
+
+> one more thing buy tape
+  + task Buy Tape
+  “Saved: Buy Tape Done Undo Buy Tape”
+
+> and also remind me to call mom at 5
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 5:00 PM Just Once Done Undo Call Mom”
+
+> next, call the vet
+  + task Call the Vet
+  “Saved: Call the Vet Done Undo Call the Vet”
+
+> ok also buy tape
+  + task Buy Tape
+  “Saved: Buy Tape Done Undo Buy Tape”
+
+> while you're at it add milk
+  + task Milk
+  “Saved: Milk Done Undo Milk”
+
+> last thing, wash the van
+  + task Wash the Van
+  “Saved: Wash the Van Done Undo Wash the Van”
+
+> buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+> and bread
+  + task Bread
+  “Saved: Bread Done Undo Bread”
+
+> buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+> and milk and bread
+  + task Milk and Bread
+  “Saved: Milk and Bread Done Undo Milk and Bread”
+
+> closed toe shoes
+  + task Closed Toe Shoes
+  “Saved: Closed Toe Shoes Done Undo Closed Toe Shoes”
+
+> lost dog posters
+  + task Lost Dog Posters
+  “Saved: Lost Dog Posters Done Undo Lost Dog Posters”
+
+> hard drive
+  + task Hard Drive
+  “Saved: Hard Drive Done Undo Hard Drive”
+
+> I'm done with the report
+  ~ task Finish the monthly report
+  “Done: Finish the monthly report Undo Finish the monthly report”
+
+> it's done
+  “What’s Done? Nothing Was Changed Answer Not Now”
+
+> I told Kim I'd call her
+  + task Call Kim
+  “Tracking: Call Kim You owe Kim Lee Done Undo Call Kim”
+
 ## Notes and Lists
 
 *> idea: summer pitching camp in august
@@ -2462,6 +2908,16 @@
   + note Kim Likes the Blue One
   ~ note Kim Likes the Blue One
   “Saved: Kim Likes the Blue One Done Undo Kim Likes the Blue One”
+
+*> note the gate code is 4412
+  + note The Gate Code Is 4412
+  ~ note The Gate Code Is 4412
+  “Saved: The Gate Code Is 4412 Done Undo The Gate Code Is 4412”
+
+> note the score was 6 to 2
+  + note The Score Was 6 to 2
+  ~ note The Score Was 6 to 2
+  “Saved: The Score Was 6 to 2 Done Undo The Score Was 6 to 2”
 
 ## Money
 
@@ -2766,6 +3222,13 @@
 > the rent needs to be paid by the 1st
   + task Rent
   “Saved: Rent Due Fri, Jan 1 Done Undo Rent”
+
+> and I spent 20 at Target
+  + money_tx Target
+  “Saved: Target Paid Sat, Dec 26 $20 Done Undo Target”
+
+> before I forget, pay the ref $40
+  “Add Bill? Pay the Ref $40 Approve Not Now”
 
 ## Told Once, Kept
 
@@ -3122,6 +3585,26 @@
   + brain_memory Trash day is Tuesday
   “HAiGEN will remember that: Trash day is Tuesday Done Undo Trash day is Tuesday”
 
+> my mom has a birthday Friday
+  + brain_memory My mom's birthday is January 1
+  “HAiGEN will remember that: My mom's birthday is January 1 Done Undo My mom's birthday is January 1”
+
+> and Marco is allergic to nuts
+  + brain_memory Marco is allergic to nuts
+  “HAiGEN will remember that: Marco is allergic to nuts Done Undo Marco is allergic to nuts”
+
+> I hate Mondays
+  + strand I hate Mondays
+  “HAiGEN will remember that: I hate Mondays Done Undo I hate Mondays”
+
+> I always lose my keys
+  + strand I always lose my keys
+  “HAiGEN will remember that: I always lose my keys Done Undo I always lose my keys”
+
+> also Kim's number is 555-201-9999
+  ~ person Kim Lee
+  “Saved Kim's number Done Undo Saved Kim's number”
+
 ## Waiting On Somebody
 
 *> Kim said she'd send the contract by Friday
@@ -3169,6 +3652,20 @@
   “Tracking: The Roster Waiting on Kim Lee Done Undo The Roster”
 > what am I waiting on
   “1 Owed to You Waiting On Open Waiting No Date The RosterKim Lee”
+
+*> I'm waiting on Kim
+  “Waiting on Kim for What? Nothing saved yet Answer Not Now”
+> the contract
+  + waiting The Contract
+  “Tracking: The Contract Waiting on Kim Lee Done Undo The Contract”
+
+> I promised Marco I'd send him the roster
+  + task Send Marco the Roster
+  “Tracking: Send Marco the Roster You owe Marco Diaz Done Undo Send Marco the Roster”
+
+> Marco still owes me an answer
+  + waiting An Answer
+  “Tracking: An Answer Waiting on Marco Diaz Done Undo An Answer”
 
 ## To Somebody Else
 
@@ -3294,6 +3791,21 @@
 > send me the latest roster
   “Going to your team · send me the latest roster No agent is connected yet · Kept here, and it goes the moment one is Add to My Tasks Take It Back Open The Room”
 
+> text Marco: running late, thanks
+  “Text Marco Diaz? To (555) 201-3344 Running late, thanks. Open in Messages Not Now”
+
+> text Marco thanks
+  “Text Marco Diaz? To (555) 201-3344 Thanks. Open in Messages Not Now”
+
+> I want Kim to run practice
+  “Email Kim Lee? To kim@example.com Can you run practice? Open the Draft Not Now”
+
+> text Marco
+  + task Text Marco
+  “Saved: Text Marco Done Undo Text Marco”
+> running late
+  “Got it”
+
 ## Health and Training
 
 *> I weighed 205 this morning
@@ -3337,6 +3849,16 @@
 > I drank 20 oz of water
   ~ metric_log 
   “Logged Hydration · 20 Oz Sat, Dec 26 · 40 Oz in All Done Undo”
+
+> I just ran 3 miles
+  + metric_def Running
+  + metric_log 
+  “Logged Running · 3 Mi Sat, Dec 26 Done Undo”
+
+> I slept 5 hours
+  + metric_def Sleep
+  + metric_log 
+  “Logged Sleep · 5 Hrs Sat, Dec 26 Done Undo”
 
 ## Asked and Answered
 
@@ -4028,6 +4550,229 @@
 > show me what I told you about Marco
   ““remember Marco is allergic to shellfish” · Today at 5:45 PM”
 
+*> Tuesday
+  “Tuesday, Dec 29 · Nothing Scheduled”
+
+> yesterday
+  “Yesterday · Nothing Scheduled”
+
+> tomorrow
+  “Tomorrow · 2 Events Session with Kim · 10:00 AM Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+
+> this weekend
+  “This Weekend · 2 Events Sun · Session with Kim · 10:00 AM Sun · Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+
+*> what's on tomorrow
+  “Tomorrow · 2 Events Session with Kim · 10:00 AM Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+> and Monday?
+  “Monday, Dec 28 · 1 Event Team Practice · 5:00 PM Team PracticeOpen Event”
+
+*> what's on tomorrow
+  “Tomorrow · 2 Events Session with Kim · 10:00 AM Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+> and the day after?
+  “Monday, Dec 28 · 1 Event Team Practice · 5:00 PM Team PracticeOpen Event”
+> and the day after that?
+  “Tuesday, Dec 29 · Nothing Scheduled”
+
+> what's due Monday
+  “Monday, Dec 28 · No Tasks Due”
+> and Tuesday?
+  “Tuesday, Dec 29 · No Tasks Due”
+
+*> what did I spend this week
+  “No Purchases in Your Finances Yet · Tell me one, like “spent 42 on gas””
+> and last week?
+  “No Purchases in Your Finances Yet · Tell me one, like “spent 42 on gas””
+> and the week before?
+  “No Purchases in Your Finances Yet · Tell me one, like “spent 42 on gas””
+
+> what's on this week
+  “The Rest of This Week · 2 Events Sun · Session with Kim · 10:00 AM Sun · Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+> and next week?
+  “Dec 28 to Jan 3 · 1 Event Mon · Team Practice · 5:00 PM Team PracticeOpen Event”
+
+*> am I free Monday at 5
+  “No · Monday, Dec 28 at 5:00 PM Is Full Team Practice · 5:00 PM Team PracticeOpen Event”
+> and at 6?
+  “Yes · Nothing on Your Calendar Monday, Dec 28 at 6:00 PM”
+> what about Tuesday
+  “Yes · Nothing on Your Calendar Tuesday, Dec 29 at 6:00 PM”
+> and at 5?
+  “Yes · Nothing on Your Calendar Tuesday, Dec 29 at 5:00 PM”
+
+*> when do I see Kim
+  “Session with Kim · Tomorrow, 10:00 AM Session with KimOpen Event”
+> and Marco?
+  “Dinner with Marco · Tomorrow, 7:00 PM Dinner with MarcoOpen Event”
+
+> when do I see Josh Rudd
+  “Nothing With Josh Rudd Coming Up From Your Calendar”
+
+> what's Marco's number
+  “Marco Diaz · (555) 201-3344 Marco DiazOpen Contact”
+> and Kim's?
+  “No Phone Number Saved for Kim Lee Kim LeeOpen Contact”
+
+> what's Kim's email
+  “Kim Lee · kim@example.com Kim LeeOpen Contact”
+> what about Marco
+  “No Email Saved for Marco Diaz Marco DiazOpen Contact”
+
+> how much did I spend on gas this month
+  “No Purchases in Your Finances Yet · Tell me one, like “spent 42 on gas””
+> and food?
+  “No Purchases in Your Finances Yet · Tell me one, like “spent 42 on gas””
+
+> do I have any notes about camp
+  “Camp ideas, a Note Camp ideasOpen Note”
+> and the roster?
+  “I Can’t Find Roster in Your Notes”
+
+> what's on tomorrow morning
+  “Tomorrow Morning · 1 Event Session with Kim · 10:00 AM Session with KimOpen Event”
+> and in the afternoon?
+  “Tomorrow Afternoon · Nothing Scheduled”
+
+> do I have anything on Monday
+  “Monday, Dec 28 · 1 Event Team Practice · 5:00 PM Team PracticeOpen Event”
+> and Tuesday
+  “Tuesday, Dec 29 · Nothing Scheduled”
+
+> so what's on tomorrow
+  “Tomorrow · 2 Events Session with Kim · 10:00 AM Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+
+> and what's on Monday
+  “Monday, Dec 28 · 1 Event Team Practice · 5:00 PM Team PracticeOpen Event”
+
+> one last thing: what's due this week?
+  “The Rest of This Week · No Tasks Due”
+
+> what's on tomorrow
+  “Tomorrow · 2 Events Session with Kim · 10:00 AM Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+> and buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+
+*> buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+> did you get that?
+  “That Is Saved 5:45 PM · Saved: Buy Eggs Buy EggsOpen Task”
+
+*> buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+> call the vet tomorrow
+  + task Call the Vet
+  “Saved: Call the Vet Due Sun, Dec 27 Done Undo Call the Vet”
+> did you get all that?
+  “All 2 Are Saved 5:45 PM · Saved: Buy Eggs 5:45 PM · Saved: Call the Vet Buy EggsOpen Task 1 More SourceCall the Vet All Tasks”
+
+*> buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+> add the tasks I asked for
+  “That Is Saved 5:45 PM · Saved: Buy Eggs Buy EggsOpen Task”
+
+> what's on tomorrow
+  “Tomorrow · 2 Events Session with Kim · 10:00 AM Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+> did you get that?
+  “Heard · “What's on tomorrow” There Was Nothing in It to Save”
+
+> practice went late
+  “Got it · Nothing was saved”
+> did you get that?
+  “Heard · “Practice went late” There Was Nothing in It to Save”
+
+> put a pin in the uniform thing
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
+> did you get all of that
+  “1 Thing Not Saved Yet Held Until It Can Go · Put a Pin in the Uniform Thing”
+
+> what did you miss
+  “Nothing You Asked For in the Last Week”
+
+> look back a few minutes
+  “Nothing You Asked For in the Last Week”
+
+> look back and add the tasks I asked for
+  “Nothing You Asked For in the Last Week”
+
+> coffee with Josh Rudd saturday
+  “What Time? Coffee with Josh Rudd · Sat, Jan 2 Nothing saved yet Something Else All Day Not Now”
+> add the tasks I asked for
+  “1 Thing Waiting for You Waiting for You · What Time? · Coffee with Josh Rudd · Sat, Jan 2”
+
+> buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+> what did I ask you to add
+  “That Is Saved 5:45 PM · Saved: Buy Eggs Buy EggsOpen Task”
+
+> buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+> {Undo}
+  - task Buy Eggs
+  “Undone · Nothing Is Saved Buy EggsOpen Task”
+> add what I asked for
+  “Nothing Left to Add Left Out, You Said No · Buy Eggs”
+
+> buy bread, call the vet and wash the van
+  + task Buy Bread
+  + task Call the Vet
+  + task Wash the Van
+  “Buy bread, call the vet and wash the van All 3 Done Saved: Buy Bread Saved: Call the Vet Saved: Wash the Van Undo All 3”
+> did you get everything I said?
+  “All 3 Are Saved 5:45 PM · Saved: Buy Bread 5:45 PM · Saved: Call the Vet 5:45 PM · Saved: Wash the Van Buy BreadOpen Task 2 More SourcesCall the Vet Wash the Van All Tasks”
+
+> buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+> you didn't save my tasks
+  “That Is Saved 5:45 PM · Saved: Buy Eggs Buy EggsOpen Task”
+
+*> buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+> nothing saved
+  “That Is Saved 5:45 PM · Saved: Buy Eggs Buy EggsOpen Task”
+
+> add bread
+  + task Bread
+  “Saved: Bread Done Undo Bread”
+> it's not there
+  “That Is Saved 5:45 PM · Saved: Bread BreadOpen Task”
+
+> add bread and eggs
+  + task Bread and Eggs
+  “Saved: Bread and Eggs Done Undo Bread and Eggs”
+> they're not on my list
+  “That Is Saved 5:45 PM · Saved: Bread and Eggs Bread and EggsOpen Task”
+
+> add bread and eggs
+  + task Bread and Eggs
+  “Saved: Bread and Eggs Done Undo Bread and Eggs”
+> where are the tasks I asked for
+  “That Is Saved 5:45 PM · Saved: Bread and Eggs Bread and EggsOpen Task”
+
+> add bread and eggs
+  + task Bread and Eggs
+  “Saved: Bread and Eggs Done Undo Bread and Eggs”
+> where did they go
+  “That Is Saved 5:45 PM · Saved: Bread and Eggs Bread and EggsOpen Task”
+
+> nothing saved
+  “Nothing You Asked For in the Last Week”
+
+> did my tasks save
+  “Nothing You Asked For in the Last Week”
+
+> delete the milk task
+  “Delete this task? Buy milk My Inbox · No due date Delete Task Not Now”
+> add the tasks I asked for
+  “1 Thing Waiting for You Waiting for You · Delete This Task? · Buy Milk”
+
 ## Put to Him First
 
 > Move the dentist task to Friday
@@ -4400,13 +5145,13 @@
   “Got it · Nothing was saved”
 
 > you're the best
-  “Got it · Nothing was saved”
+  “Anytime”
 
 > I can't sleep
   “Got it · Nothing was saved”
 
 > test
-  “Got it · Nothing was saved”
+  “I'm here · Tell me anything, or ask”
 
 > haha that's great
   “Got it · Nothing was saved”
@@ -4448,7 +5193,7 @@
   “Got it · Nothing was saved”
 
 > it's cancelled
-  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
+  “Got it · Nothing was saved”
 
 > tomorrow is going to be crazy
   “Got it · Nothing was saved”
@@ -4497,3 +5242,1708 @@
   “Saved: Buy Eggs Done Undo Buy Eggs”
 > no don't
   - task Buy Eggs
+
+> oh wow that's great
+  “Got it · Nothing was saved”
+
+> oh no
+  “Got it · Nothing was saved”
+
+> oh shit
+  “Got it · Nothing was saved”
+
+> oh man
+  “Got it · Nothing was saved”
+
+> oh my god
+  “Got it · Nothing was saved”
+
+> oh my goodness
+  “Got it · Nothing was saved”
+
+> omg
+  “Got it · Nothing was saved”
+
+> wtf
+  “Got it · Nothing was saved”
+
+> wtf is this
+  “Got it · Nothing was saved”
+
+> what the fuck
+  “Got it · Nothing was saved”
+
+> what the hell
+  “Got it · Nothing was saved”
+
+> are you kidding me
+  “Got it · Nothing was saved”
+
+> you've got to be kidding me
+  “Got it · Nothing was saved”
+
+> no way
+  “Got it · Nothing was saved”
+
+> yikes
+  “Got it · Nothing was saved”
+
+> jeez
+  “Got it · Nothing was saved”
+
+> sheesh
+  “Got it · Nothing was saved”
+
+> holy crap
+  “Got it · Nothing was saved”
+
+> holy cow
+  “Got it · Nothing was saved”
+
+> damn
+  “Got it · Nothing was saved”
+
+> damn it
+  “Got it · Nothing was saved”
+
+> dammit
+  “Got it · Nothing was saved”
+
+> dang
+  “Got it · Nothing was saved”
+
+> crap
+  “Got it · Nothing was saved”
+
+> shit
+  “Got it · Nothing was saved”
+
+> fuck
+  “Got it · Nothing was saved”
+
+> fuck this
+  “Got it · Nothing was saved”
+
+> fuck off
+  “Got it · Nothing was saved”
+
+> screw it
+  “Got it · Nothing was saved”
+
+> screw this
+  “Got it · Nothing was saved”
+
+> ugh
+  “Got it · Nothing was saved”
+
+> argh
+  “Got it · Nothing was saved”
+
+> haha
+  “Got it · Nothing was saved”
+
+> haha ok
+  “Got it · Nothing was saved”
+
+> haha nice
+  “Got it · Nothing was saved”
+
+> lol
+  “Got it · Nothing was saved”
+
+> lol ok
+  “Got it · Nothing was saved”
+
+> lmao
+  “Got it · Nothing was saved”
+
+> that's funny
+  “Got it · Nothing was saved”
+
+> that's hilarious
+  “Got it · Nothing was saved”
+
+> you're funny
+  “Got it · Nothing was saved”
+
+> you're hilarious
+  “Got it · Nothing was saved”
+
+> you're awesome
+  “Got it · Nothing was saved”
+
+> you rock
+  “Got it · Nothing was saved”
+
+> you suck
+  “Got it · Nothing was saved”
+
+> you're useless
+  “Got it · Nothing was saved”
+
+> this sucks
+  “Got it · Nothing was saved”
+
+> this is stupid
+  “Got it · Nothing was saved”
+
+> this is dumb
+  “Got it · Nothing was saved”
+
+> this app sucks
+  “Going to your team · this app sucks No agent is connected yet · Kept here, and it goes the moment one is Add to My Tasks Take It Back Open The Room”
+
+> this is so annoying
+  “Got it · Nothing was saved”
+
+> so annoying
+  “Got it · Nothing was saved”
+
+> annoying
+  “Got it · Nothing was saved”
+
+> so frustrating
+  “Got it · Nothing was saved”
+
+> I'm so frustrated
+  “Got it · Nothing was saved”
+
+> I hate this
+  “Got it · Nothing was saved”
+
+> I hate this app
+  “Got it · Nothing was saved”
+
+> I love it
+  “Got it · Nothing was saved”
+
+> love it
+  “Got it · Nothing was saved”
+
+> love this
+  “Got it · Nothing was saved”
+
+> love you
+  “Got it · Nothing was saved”
+
+> miss you
+  “Got it · Nothing was saved”
+
+> thanks man
+  “Anytime”
+
+> thanks bro
+  “Anytime”
+
+> thanks so much
+  “Anytime”
+
+> thank you so much for that
+  “Anytime”
+
+> thanks for that
+  “Anytime”
+
+> thanks for the help
+  “Anytime”
+
+> thanks for everything
+  “Anytime”
+
+> awesome thank you
+  “Anytime”
+
+> perfect thanks
+  “Got it · Nothing was saved”
+
+> perfect thank you
+  “Anytime”
+
+> great thanks
+  “Got it · Nothing was saved”
+
+> ok great thanks
+  “Got it · Nothing was saved”
+
+> appreciate you
+  “Anytime”
+
+> appreciate that
+  “Anytime”
+
+> I appreciate it
+  “Anytime”
+
+> no thanks
+  “Got it · Nothing was saved”
+
+> no thank you
+  “Got it · Nothing was saved”
+
+> yes please
+  “Got it · Nothing was saved”
+
+> yes sir
+  “Got it · Nothing was saved”
+
+> sure thing
+  “Got it · Nothing was saved”
+
+> for sure
+  “Got it · Nothing was saved”
+
+> of course
+  “Got it · Nothing was saved”
+
+> absolutely
+  “Got it · Nothing was saved”
+
+> definitely
+  “Got it · Nothing was saved”
+
+> totally
+  “Got it · Nothing was saved”
+
+> exactly right
+  “Got it · Nothing was saved”
+
+> that's right
+  “Got it · Nothing was saved”
+
+> that's correct
+  “Got it · Nothing was saved”
+
+> that's wrong
+  “Got it · Nothing was saved”
+
+> that's not right
+  “Got it · Nothing was saved”
+
+> that's not it
+  “Got it · Nothing was saved”
+
+> not that one
+  “Got it · Nothing was saved”
+
+> wrong one
+  “Got it · Nothing was saved”
+
+> not yet
+  “Got it · Nothing was saved”
+
+> not really
+  “Got it · Nothing was saved”
+
+> not sure
+  “Got it · Nothing was saved”
+
+> I'm not sure
+  “Got it · Nothing was saved”
+
+> I don't know
+  “Got it · Nothing was saved”
+
+> idk
+  “Got it · Nothing was saved”
+
+> no idea
+  “Got it · Nothing was saved”
+
+> no clue
+  “Got it · Nothing was saved”
+
+> who knows
+  “Got it · Nothing was saved”
+
+> whatever
+  “Got it · Nothing was saved”
+
+> doesn't matter
+  “Got it · Nothing was saved”
+
+> it doesn't matter
+  “Got it · Nothing was saved”
+
+> it's fine
+  “Got it · Nothing was saved”
+
+> that's fine
+  “Got it · Nothing was saved”
+
+> I'm fine
+  “Got it · Nothing was saved”
+
+> I'm good
+  “Got it · Nothing was saved”
+
+> I'm ok
+  “Got it · Nothing was saved”
+
+> we're good
+  “Got it · Nothing was saved”
+
+> all good
+  “Got it · Nothing was saved”
+
+> all set
+  “Got it · Nothing was saved”
+
+> I'm all set
+  “Got it · Nothing was saved”
+
+> good to go
+  “Got it · Nothing was saved”
+
+> good deal
+  “Got it · Nothing was saved”
+
+> good stuff
+  “Got it · Nothing was saved”
+
+> good job
+  “Got it · Nothing was saved”
+
+> good work
+  “Got it · Nothing was saved”
+
+> good call
+  “Got it · Nothing was saved”
+
+> good point
+  “Got it · Nothing was saved”
+
+> good idea
+  “Got it · Nothing was saved”
+
+> great idea
+  “Got it · Nothing was saved”
+
+> great job
+  “Got it · Nothing was saved”
+
+> great work
+  “Got it · Nothing was saved”
+
+> nice work
+  “Got it · Nothing was saved”
+
+> nice one
+  “Got it · Nothing was saved”
+
+> nice job
+  “Got it · Nothing was saved”
+
+> well done
+  “Got it · Nothing was saved”
+
+> way to go
+  “Got it · Nothing was saved”
+
+> fair enough
+  “Got it · Nothing was saved”
+
+> makes sense
+  “Got it · Nothing was saved”
+
+> sounds like a plan
+  “Got it · Nothing was saved”
+
+> sounds good to me
+  “Got it · Nothing was saved”
+
+> works for me
+  “Got it · Nothing was saved”
+
+> that works
+  “Got it · Nothing was saved”
+
+> that'll work
+  “Got it · Nothing was saved”
+
+> that would be great
+  “Got it · Nothing was saved”
+
+> that would be awesome
+  “Got it · Nothing was saved”
+
+> I see
+  “Got it · Nothing was saved”
+
+> I see that
+  “Got it · Nothing was saved”
+
+> I know
+  “Got it · Nothing was saved”
+
+> I know right
+  “Got it · Nothing was saved”
+
+> I get it
+  “Got it · Nothing was saved”
+
+> gotcha
+  “Got it · Nothing was saved”
+
+> got you
+  “Got it · Nothing was saved”
+
+> copy that
+  “Got it · Nothing was saved”
+
+> roger that
+  “Got it · Nothing was saved”
+
+> understood
+  “Got it · Nothing was saved”
+
+> noted
+  “Got it · Nothing was saved”
+
+> will do
+  “Got it · Nothing was saved”
+
+> on it
+  “Got it · Nothing was saved”
+
+> my bad
+  “Got it · Nothing was saved”
+
+> my mistake
+  “Got it · Nothing was saved”
+
+> my fault
+  “Got it · Nothing was saved”
+
+> sorry about that
+  “Got it · Nothing was saved”
+
+> sorry man
+  “Got it · Nothing was saved”
+
+> excuse me
+  “Got it · Nothing was saved”
+
+> no worries
+  “Got it · Nothing was saved”
+
+> no problem
+  “Got it · Nothing was saved”
+
+> no biggie
+  “Got it · Nothing was saved”
+
+> np
+  “Got it · Nothing was saved”
+
+> don't worry about it
+  “Got it · Nothing was saved”
+
+> never mind then
+  “Got it · Nothing was saved”
+
+> forget about it
+  “Got it · Nothing was saved”
+
+> let me think
+  “Got it · Nothing was saved”
+
+> let me think about it
+  “Got it · Nothing was saved”
+
+> I'll think about it
+  “Got it · Nothing was saved”
+
+> let me check
+  “Got it · Nothing was saved”
+
+> let me see
+  “Got it · Nothing was saved”
+
+> one sec
+  “Got it · Nothing was saved”
+
+> hold up
+  “Got it · Nothing was saved”
+
+> wait what
+  “Got it · Nothing was saved”
+
+> wait a minute
+  “Got it · Nothing was saved”
+
+> wait no
+  “Got it · Nothing was saved”
+
+> hmm
+  “Got it · Nothing was saved”
+
+> hmm ok
+  “Got it · Nothing was saved”
+
+> huh
+  “Got it · Nothing was saved”
+
+> interesting
+  “Got it · Nothing was saved”
+
+> that's interesting
+  “Got it · Nothing was saved”
+
+> cool cool
+  “Got it · Nothing was saved”
+
+> ok cool
+  “Got it · Nothing was saved”
+
+> ok bye
+  “Talk soon”
+
+> bye
+  “Talk soon”
+
+> goodbye
+  “Talk soon”
+
+> see you later
+  “Talk soon”
+
+> see you tomorrow
+  “Talk soon”
+
+> talk later
+  “Talk soon”
+
+> talk soon
+  “Talk soon”
+
+> ttyl
+  “Talk soon”
+
+> good night
+  “Good night”
+
+> goodnight
+  “Good night”
+
+> night night
+  “Good night”
+
+> sweet dreams
+  “Good night”
+
+> morning
+  “Hi · Ask, tell or paste, and I'll help”
+
+> good afternoon
+  “Hi · Ask, tell or paste, and I'll help”
+
+> happy new year
+  “Got it · Nothing was saved”
+
+> happy holidays
+  “Got it · Nothing was saved”
+
+> merry christmas
+  “Got it · Nothing was saved”
+
+> happy birthday to me
+  “Got it · Nothing was saved”
+
+> congrats
+  “Got it · Nothing was saved”
+
+> congratulations
+  “Got it · Nothing was saved”
+
+> cheers
+  “Anytime”
+
+> bless you
+  “Got it · Nothing was saved”
+
+> amen
+  “Got it · Nothing was saved”
+
+> thank god
+  “Got it · Nothing was saved”
+
+> thank goodness
+  “Got it · Nothing was saved”
+
+> finally
+  “Got it · Nothing was saved”
+
+> about time
+  “Got it · Nothing was saved”
+
+> it's about time
+  “Got it · Nothing was saved”
+
+> at last
+  “Got it · Nothing was saved”
+
+> here we go
+  “Got it · Nothing was saved”
+
+> here we go again
+  “Got it · Nothing was saved”
+
+> let's go
+  “Got it · Nothing was saved”
+
+> let's do this
+  “Got it · Nothing was saved”
+
+> let's do it
+  “Got it · Nothing was saved”
+
+> let's get it
+  “Got it · Nothing was saved”
+
+> we got this
+  “Got it · Nothing was saved”
+
+> I got this
+  “Got it · Nothing was saved”
+
+> bring it on
+  “Got it · Nothing was saved”
+
+> game on
+  “Got it · Nothing was saved”
+
+> hell yeah
+  “Got it · Nothing was saved”
+
+> heck yeah
+  “Got it · Nothing was saved”
+
+> yeah buddy
+  “Got it · Nothing was saved”
+
+> yes yes yes
+  “Got it · Nothing was saved”
+
+> no no no
+  “Got it · Nothing was saved”
+
+> please
+  “Got it · Nothing was saved”
+
+> pretty please
+  “Got it · Nothing was saved”
+
+> help me
+  “Tell me and it is done · Events, tasks, reminders, notes, what you spent, what you decided Ask me anything in your records · Your day, what is late, who owes you, bills, what you said before What I can’t do here goes to your team · The answer comes back in this chat”
+
+> testing
+  “I'm here · Tell me anything, or ask”
+
+> testing 123
+  “I'm here · Tell me anything, or ask”
+
+> hello?
+  “Hi · Ask, tell or paste, and I'll help”
+
+> are you there
+  “I'm here · Tell me anything, or ask”
+
+> you there?
+  “I'm here · Tell me anything, or ask”
+
+> anybody home
+  “I'm here · Tell me anything, or ask”
+
+> can you hear me
+  “I'm here · Tell me anything, or ask”
+
+> is this working
+  “I'm here · Tell me anything, or ask”
+
+> is this thing on
+  “I'm here · Tell me anything, or ask”
+
+> how are you
+  “Hi · Ask, tell or paste, and I'll help”
+
+> how's it going
+  “Hi · Ask, tell or paste, and I'll help”
+
+> what's new
+  “Nothing Is Slipping · Nothing late, nothing to chase, no bill this week”
+
+> what's good
+  “Hi · Ask, tell or paste, and I'll help”
+
+> what's going on
+  “Today · Nothing Scheduled”
+
+> nothing much
+  “Got it · Nothing was saved”
+
+> not much
+  “Got it · Nothing was saved”
+
+> same here
+  “Got it · Nothing was saved”
+
+> same old same old
+  “Got it · Nothing was saved”
+
+> me too
+  “Got it · Nothing was saved”
+
+> me neither
+  “Got it · Nothing was saved”
+
+> you too
+  “Got it · Nothing was saved”
+
+> same to you
+  “Got it · Nothing was saved”
+
+> that's what I thought
+  “Got it · Nothing was saved”
+
+> that's what I said
+  “Got it · Nothing was saved”
+
+> I told you so
+  “Got it · Nothing was saved”
+
+> like I said
+  “Got it · Nothing was saved”
+
+> as I was saying
+  “Got it · Nothing was saved”
+
+> anyway
+  “Got it · Nothing was saved”
+
+> anyways
+  “Got it · Nothing was saved”
+
+> moving on
+  “Got it · Nothing was saved”
+
+> back to work
+  “Got it · Nothing was saved”
+
+> time for bed
+  “Good night”
+
+> going to bed
+  “Good night”
+
+> heading home
+  “Got it · Nothing was saved”
+
+> I'm home
+  “Got it · Nothing was saved”
+
+> I'm back
+  “Got it · Nothing was saved”
+
+> I'm here
+  “Got it · Nothing was saved”
+
+> I'm leaving
+  “Got it · Nothing was saved”
+
+> on my way
+  “Got it · Nothing was saved”
+
+> be right there
+  “Got it · Nothing was saved”
+
+> almost there
+  “Got it · Nothing was saved”
+
+> just woke up
+  “Got it · Nothing was saved”
+
+> just got home
+  “Got it · Nothing was saved”
+
+> just finished
+  “Got it · Nothing was saved”
+
+> just landed
+  “Got it · Nothing was saved”
+
+> just got back
+  “Got it · Nothing was saved”
+
+> long day
+  “Got it · Nothing was saved”
+
+> rough day
+  “Got it · Nothing was saved”
+
+> great day
+  “Got it · Nothing was saved”
+
+> big day tomorrow
+  “Got it · Nothing was saved”
+
+> busy day
+  “Got it · Nothing was saved”
+
+> busy week
+  “Got it · Nothing was saved”
+
+> crazy week
+  “Got it · Nothing was saved”
+
+> good week
+  “Got it · Nothing was saved”
+
+> bad week
+  “Got it · Nothing was saved”
+
+> I'm hungry
+  “Got it · Nothing was saved”
+
+> I'm starving
+  “Got it · Nothing was saved”
+
+> I'm exhausted
+  “Got it · Nothing was saved”
+
+> I'm bored
+  “Got it · Nothing was saved”
+
+> I'm sick
+  “Got it · Nothing was saved”
+
+> I'm late
+  “Got it · Nothing was saved”
+
+> I'm early
+  “Got it · Nothing was saved”
+
+> running late
+  “Got it · Nothing was saved”
+
+> I need a break
+  “Got it · Nothing was saved”
+
+> I need a vacation
+  “Got it · Nothing was saved”
+
+> I need coffee
+  “Got it · Nothing was saved”
+
+> I need help
+  “Tell me and it is done · Events, tasks, reminders, notes, what you spent, what you decided Ask me anything in your records · Your day, what is late, who owes you, bills, what you said before What I can’t do here goes to your team · The answer comes back in this chat”
+
+> I need sleep
+  “Got it · Nothing was saved”
+
+> I can't believe it
+  “Got it · Nothing was saved”
+
+> I can't do this
+  “Got it · Nothing was saved”
+
+> I give up
+  “Got it · Nothing was saved”
+
+> I quit
+  “Got it · Nothing was saved”
+
+> it's raining
+  “Got it · Nothing was saved”
+
+> it's cold
+  “Got it · Nothing was saved”
+
+> it's hot
+  “Got it · Nothing was saved”
+
+> it's late
+  “Got it · Nothing was saved”
+
+> it's early
+  “Got it · Nothing was saved”
+
+> it's Friday
+  “Got it · Nothing was saved”
+
+> it's over
+  “Got it · Nothing was saved”
+
+> it is what it is
+  “Got it · Nothing was saved”
+
+> such is life
+  “Got it · Nothing was saved”
+
+> life is good
+  “Got it · Nothing was saved”
+
+> life is hard
+  “Got it · Nothing was saved”
+
+> kids are asleep
+  “Got it · Nothing was saved”
+
+> kids are crazy
+  “Got it · Nothing was saved”
+
+> game was great
+  “Got it · Nothing was saved”
+
+> practice was good
+  “Got it · Nothing was saved”
+
+> we won
+  “Got it · Nothing was saved”
+
+> we lost
+  “Got it · Nothing was saved”
+
+> we won the game
+  “Got it · Nothing was saved”
+
+> we lost again
+  “Got it · Nothing was saved”
+
+> won 6 to 2
+  “Got it · Nothing was saved”
+
+> I can't find my keys
+  “Got it · Nothing was saved”
+
+> I can't find the van keys
+  “Got it · Nothing was saved”
+
+> I can't believe we won
+  “Got it · Nothing was saved”
+
+> I can't wait for camp
+  “Got it · Nothing was saved”
+
+> I can't wait until Friday
+  “Got it · Nothing was saved”
+
+> I don't feel good
+  “Got it · Nothing was saved”
+
+> I don't feel like working out today
+  “Got it · Nothing was saved”
+
+> I don't want to go to practice
+  “Got it · Nothing was saved”
+
+> I don't want to do this today
+  “Got it · Nothing was saved”
+
+> I don't have time for this
+  “Got it · Nothing was saved”
+
+> I don't have any milk
+  + task Get Milk
+  “Saved: Get Milk Done Undo Get Milk”
+
+> I don't remember where I parked
+  “Got it · Nothing was saved”
+
+> I don't think Marco is coming
+  “Got it · Nothing was saved”
+
+> I don't think we need the field Friday
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
+
+> I don't like this new layout
+  “Got it · Nothing was saved”
+
+> I don't like how that looks
+  “Got it · Nothing was saved”
+
+> I love how practice went today
+  “Got it · Nothing was saved”
+
+> I love my kids
+  “Got it · Nothing was saved”
+
+> I hate traffic
+  + strand I hate traffic
+  “HAiGEN will remember that: I hate traffic Done Undo I hate traffic”
+
+> I never got the invoice
+  “Got it · Nothing was saved”
+
+> I never heard back from Kim
+  “Got it · Nothing was saved”
+
+> I never got my refund
+  “Got it · Nothing was saved”
+
+> I always forget to eat lunch
+  + strand I always forget to eat lunch
+  “HAiGEN will remember that: I always forget to eat lunch Done Undo I always forget to eat lunch”
+
+> I won't be home until 8
+  “Got it · Nothing was saved”
+
+> I'm going to the store
+  “Got it · Nothing was saved”
+
+> I'm going to the store later
+  “Got it · Nothing was saved”
+
+> I'm going to the gym
+  “Got it · Nothing was saved”
+
+> I'm heading to practice
+  “Got it · Nothing was saved”
+
+> I'm at the gym
+  “Got it · Nothing was saved”
+
+> I'm at the store
+  “Got it · Nothing was saved”
+
+> I'm at the field with the kids
+  “Got it · Nothing was saved”
+
+> I'm in the car
+  “Got it · Nothing was saved”
+
+> I'm in a meeting
+  “Got it · Nothing was saved”
+
+> I'm in the middle of something
+  “Got it · Nothing was saved”
+
+> I'm driving
+  “Got it · Nothing was saved”
+
+> I'm with Marco
+  “Got it · Nothing was saved”
+
+> I'm with Kim right now
+  “Got it · Nothing was saved”
+
+> I'm waiting on Kim
+  “Waiting on Kim for What? Nothing saved yet Answer Not Now”
+
+> I'm working on the roster
+  “Got it · Nothing was saved”
+
+> I'm working on the camp plan
+  “Got it · Nothing was saved”
+
+> I'm trying to figure out the lineup
+  “Got it · Nothing was saved”
+
+> I'm thinking about switching gyms
+  “Got it · Nothing was saved”
+
+> I'm thinking about buying a new truck
+  “Got it · Nothing was saved”
+
+> I'm looking at the schedule
+  “Got it · Nothing was saved”
+
+> I'm watching film
+  “Got it · Nothing was saved”
+
+> I'm making dinner
+  “Got it · Nothing was saved”
+
+> I'm cooking
+  “Got it · Nothing was saved”
+
+> I'm making a list
+  “Got it · Nothing was saved”
+
+> I'm writing the letter now
+  “Got it · Nothing was saved”
+
+> I'm calling Kim now
+  “Got it · Nothing was saved”
+
+> I'm about to call the bank
+  “Got it · Nothing was saved”
+
+> I'm on the phone with the bank
+  “Got it · Nothing was saved”
+
+> I'm on hold with the bank
+  “Got it · Nothing was saved”
+
+> I'm low on gas
+  + task Get Gas
+  “Saved: Get Gas Done Undo Get Gas”
+
+> I'm behind on everything
+  “Nothing Is Slipping · Nothing late, nothing to chase, no bill this week”
+
+> I'm behind on emails
+  “Got it · Nothing was saved”
+
+> I'm so far behind
+  “Got it · Nothing was saved”
+
+> I'm proud of the kids
+  “Got it · Nothing was saved”
+
+> I'm mad at Marco
+  “Got it · Nothing was saved”
+
+> I'm excited for camp
+  “Got it · Nothing was saved”
+
+> I'm nervous about the game Friday
+  “Got it · Nothing was saved”
+
+> I'm worried about the budget
+  “Got it · Nothing was saved”
+
+> I'm worried about Kim
+  “Got it · Nothing was saved”
+
+> I'm done with the roster
+  “Got it · Nothing was saved”
+
+> I'm finished with practice
+  “Got it · Nothing was saved”
+
+> I'm almost done with the letter
+  “Got it · Nothing was saved”
+
+> I just finished the report
+  ~ task Finish the monthly report
+  “Done: Finish the monthly report Undo Finish the monthly report”
+
+> I just got off the phone with Kim
+  “Got it · Nothing was saved”
+
+> I just talked to Marco
+  “Got it · Nothing was saved”
+
+> I just ate
+  “Got it · Nothing was saved”
+
+> I just worked out
+  “Got it · Nothing was saved”
+
+> I just spent an hour on hold
+  “Got it · Nothing was saved”
+
+> I just saw Josh at the store
+  “Got it · Nothing was saved”
+
+> I just remembered something
+  “Got it · Nothing was saved”
+
+> I just need to vent
+  “Got it · Nothing was saved”
+
+> I just want to go home
+  “Got it · Nothing was saved”
+
+> I had a great workout
+  “Got it · Nothing was saved”
+
+> I had a bad day
+  “Got it · Nothing was saved”
+
+> I had lunch with Marco
+  “Got it · Nothing was saved”
+
+> I had a good talk with Kim
+  “Got it · Nothing was saved”
+
+> I had to cancel practice
+  “Got it · Nothing was saved”
+
+> I got a flat tire
+  “Got it · Nothing was saved”
+
+> I got a new phone
+  “Got it · Nothing was saved”
+
+> I got a parking ticket
+  “Got it · Nothing was saved”
+
+> I got the job
+  “Got it · Nothing was saved”
+
+> I got the contract
+  “Got it · Nothing was saved”
+
+> I got stuck in traffic
+  “Got it · Nothing was saved”
+
+> I got home late
+  “Got it · Nothing was saved”
+
+> I got nothing done today
+  “Got it · Nothing was saved”
+
+> I lost my wallet
+  “Got it · Nothing was saved”
+
+> I lost my keys
+  “Got it · Nothing was saved”
+
+> I lost 5 pounds
+  “Got it · Nothing was saved”
+
+> I hurt my knee
+  “Got it · Nothing was saved”
+
+> I hurt my shoulder yesterday
+  “Got it · Nothing was saved”
+
+> I feel great today
+  “Got it · Nothing was saved”
+
+> I feel like I'm forgetting something
+  “Got it · Nothing was saved”
+
+> I feel like quitting
+  “Got it · Nothing was saved”
+
+> I think I'm getting sick
+  “Got it · Nothing was saved”
+
+> I think I left the gate open
+  “Got it · Nothing was saved”
+
+> I think Marco is mad at me
+  “Got it · Nothing was saved”
+
+> I think we should move practice
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
+
+> I think it's Friday
+  “Got it · Nothing was saved”
+
+> I hope Kim comes
+  “Got it · Nothing was saved”
+
+> I hope it doesn't rain Friday
+  “Got it · Nothing was saved”
+
+> I wish we had more time
+  “Got it · Nothing was saved”
+
+> I wonder if Kim got my email
+  “Got it · Nothing was saved”
+
+> I guess we'll see
+  “Got it · Nothing was saved”
+
+> I guess I'll go to bed
+  “Got it · Nothing was saved”
+
+> I might go to the gym later
+  “Got it · Nothing was saved”
+
+> I might skip practice
+  “Got it · Nothing was saved”
+
+> I should probably eat something
+  “Got it · Nothing was saved”
+
+> I should go to bed
+  “Got it · Nothing was saved”
+
+> I want to go home
+  “Got it · Nothing was saved”
+
+> I want pizza
+  “Got it · Nothing was saved”
+
+> I want to win Friday
+  “Got it · Nothing was saved”
+
+> I need to think
+  “Got it · Nothing was saved”
+
+> I need to eat
+  “Got it · Nothing was saved”
+
+> I need to calm down
+  “Got it · Nothing was saved”
+
+> I need to get out of here
+  “Got it · Nothing was saved”
+
+> I need to get in shape
+  “Get in Shape Nothing saved yet Something Else Make It a Goal Add to My Tasks Not Now”
+
+> I miss my grandpa
+  “Got it · Nothing was saved”
+
+> I used to play baseball
+  “Got it · Nothing was saved”
+
+> I used to coach U12
+  “Got it · Nothing was saved”
+
+> I met a guy named Pete at the gym
+  “Got it · Nothing was saved”
+
+> I met Kim's husband today
+  “Got it · Nothing was saved”
+
+> I talked to the bank
+  “Got it · Nothing was saved”
+
+> I talked to Marco about Friday
+  “Got it · Nothing was saved”
+
+> I told Marco no
+  “Got it · Nothing was saved”
+
+> I told the parents practice is cancelled
+  “Got it · Nothing was saved”
+
+> I said no
+  “Got it · Nothing was saved”
+
+> I said Friday not Thursday
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
+
+> I asked Kim to cover
+  “Got it · Nothing was saved”
+
+> I asked Marco about the van
+  “Got it · Nothing was saved”
+
+> I called Kim but she didn't answer
+  “Got it · Nothing was saved”
+
+> I texted Marco
+  “Got it · Nothing was saved”
+
+> I sent the letter
+  “Got it · Nothing was saved”
+
+> I sent Kim the invoice
+  “Got it · Nothing was saved”
+
+> I paid Marco back
+  “Got it · Nothing was saved”
+
+> I signed the contract
+  “Got it · Nothing was saved”
+
+> I dropped the kids off
+  “Got it · Nothing was saved”
+
+> I picked up the uniforms
+  “Got it · Nothing was saved”
+
+> I bought a grill
+  “Got it · Nothing was saved”
+
+> I bought new cleats
+  “Got it · Nothing was saved”
+
+> I cleaned the garage
+  “Got it · Nothing was saved”
+
+> I watched the game
+  “Got it · Nothing was saved”
+
+> I slept terrible
+  “Got it · Nothing was saved”
+
+> I woke up late
+  “Got it · Nothing was saved”
+
+> I missed practice
+  “Got it · Nothing was saved”
+
+> I missed the call
+  “Got it · Nothing was saved”
+
+> I forgot my wallet
+  “Got it · Nothing was saved”
+
+> I forgot what I was going to say
+  “Got it · Nothing was saved”
+
+> my back hurts
+  “Got it · Nothing was saved”
+
+> my back hurts so bad today
+  “Got it · Nothing was saved”
+
+> my phone is dying
+  “Got it · Nothing was saved”
+
+> my phone is about to die
+  “Got it · Nothing was saved”
+
+> my truck won't start
+  “Got it · Nothing was saved”
+
+> my flight is delayed
+  “Got it · Nothing was saved”
+
+> my wife is mad at me
+  “Got it · Nothing was saved”
+
+> my wife is picking up the kids
+  “Got it · Nothing was saved”
+
+> my mom called
+  “Got it · Nothing was saved”
+
+> my mom is coming over
+  “Got it · Nothing was saved”
+
+> my knee is killing me
+  “Got it · Nothing was saved”
+
+> my head hurts
+  “Got it · Nothing was saved”
+
+> my kids are driving me nuts
+  “Got it · Nothing was saved”
+
+> my day was awful
+  “Got it · Nothing was saved”
+
+> my week is packed
+  “Got it · Nothing was saved”
+
+> my schedule is insane
+  “Got it · Nothing was saved”
+
+> we need to talk
+  “Got it · Nothing was saved”
+
+> we need a bigger field
+  + task Get a Bigger Field
+  “Saved: Get a Bigger Field Done Undo Get a Bigger Field”
+
+> we had a good practice
+  “Got it · Nothing was saved”
+
+> we had 12 kids today
+  “Got it · Nothing was saved”
+
+> we got the field
+  “Got it · Nothing was saved”
+
+> we got rained out
+  “Got it · Nothing was saved”
+
+> we lost by 2
+  “Got it · Nothing was saved”
+
+> we're playing Friday
+  “What Time? Game · Fri, Jan 1 Nothing saved yet Something Else All Day Not Now”
+
+> we're short a coach
+  “Got it · Nothing was saved”
+
+> we're doing great
+  “Got it · Nothing was saved”
+
+> we're almost there
+  “Got it · Nothing was saved”
+
+> he said he'd call me back
+  “Got it · Nothing was saved”
+
+> he's not coming
+  “Got it · Nothing was saved”
+
+> she's running late
+  “Got it · Nothing was saved”
+
+> she said yes
+  “Got it · Nothing was saved”
+
+> they said no
+  “Got it · Nothing was saved”
+
+> they cancelled on me
+  “Got it · Nothing was saved”
+
+> they didn't show up
+  “Got it · Nothing was saved”
+
+> nobody showed up
+  “Got it · Nothing was saved”
+
+> nobody told me
+  “Got it · Nothing was saved”
+
+> everyone was late
+  “Got it · Nothing was saved”
+
+> everyone loved it
+  “Got it · Nothing was saved”
+
+> somebody broke the net
+  “Got it · Nothing was saved”
+
+> the kids had fun
+  “Got it · Nothing was saved”
+
+> the kids played well
+  “Got it · Nothing was saved”
+
+> the kids are hungry
+  “Got it · Nothing was saved”
+
+> the van broke down
+  “Got it · Nothing was saved”
+
+> the van is making a noise
+  “Got it · Nothing was saved”
+
+> the van is running great
+  “Got it · Nothing was saved”
+
+> the field was a mess
+  “Got it · Nothing was saved”
+
+> the game got rained out
+  “Got it · Nothing was saved”
+
+> the meeting ran long
+  “Got it · Nothing was saved”
+
+> the meeting went well
+  “Got it · Nothing was saved”
+
+> the bank is closed
+  “Got it · Nothing was saved”
+
+> the store was packed
+  “Got it · Nothing was saved”
+
+> the traffic is terrible
+  “Got it · Nothing was saved”
+
+> the weather is awful
+  “Got it · Nothing was saved”
+
+> the food was cold
+  “Got it · Nothing was saved”
+
+> the app is slow today
+  “Got it · Nothing was saved”
+
+> the internet is down
+  “Got it · Nothing was saved”
+
+> Kim is sick
+  “Got it · Nothing was saved”
+
+> Kim is running late
+  “Got it · Nothing was saved”
+
+> Kim is out of town
+  “Got it · Nothing was saved”
+
+> Kim is out of town this week
+  + event Kim Out of Town
+  “Saved: Kim Out of Town Sat, Dec 26, All Day Every Day Through Sun, Dec 27 Done Undo Kim Out of Town”
+
+> Kim isn't coming
+  “Session with Kim Is Sun, Dec 27, 10:00 AM Nothing Was Changed Something Else Cancel It Move It Not Now”
+
+> Kim said yes
+  “Got it · Nothing was saved”
+
+> Kim loved the idea
+  “Got it · Nothing was saved”
+
+> Kim quit
+  “Got it · Nothing was saved”
+
+> Kim had her baby
+  “Got it · Nothing was saved”
+
+> Marco is a good guy
+  “Got it · Nothing was saved”
+
+> Marco is mad
+  “Got it · Nothing was saved”
+
+> Marco is late again
+  “Got it · Nothing was saved”
+
+> Marco was great today
+  “Got it · Nothing was saved”
+
+> Marco pitched well
+  “Got it · Nothing was saved”
+
+> Marco hit a home run
+  “Got it · Nothing was saved”
+
+> Marco broke his arm
+  “Got it · Nothing was saved”
+
+> Marco called
+  “Got it · Nothing was saved”
+
+> Marco never called me back
+  “Got it · Nothing was saved”
+
+> practice got moved
+  “Got it · Nothing was saved”
+
+> practice ran long
+  “Got it · Nothing was saved”
+
+> practice went late
+  “Got it · Nothing was saved”
+
+> camp was amazing
+  “Got it · Nothing was saved”
+
+> camp is going to be great
+  “Got it · Nothing was saved”
+
+> camp sold out
+  “Got it · Nothing was saved”
+
+> dinner was great
+  “Got it · Nothing was saved”
+
+> dinner ran late
+  “Got it · Nothing was saved”
+
+> lunch was good
+  “Got it · Nothing was saved”
+
+> work was crazy
+  “Got it · Nothing was saved”
+
+> work is killing me
+  “Got it · Nothing was saved”
+
+> school was cancelled
+  “Got it · Nothing was saved”
+
+> school starts soon
+  “Got it · Nothing was saved”
+
+> there's a lot going on
+  “Got it · Nothing was saved”
+
+> there's nothing to eat
+  “Got it · Nothing was saved”
+
+> there's a hole in the net
+  “Got it · Nothing was saved”
+
+> there was an accident
+  “Got it · Nothing was saved”
+
+> there were 12 kids
+  “Got it · Nothing was saved”

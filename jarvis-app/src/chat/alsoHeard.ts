@@ -11,13 +11,13 @@ import { cancelOf } from "./build";
 import type { ProposalContent } from "./tools/proposals";
 import { classifyLine, type ParsedEntity } from "../paste/deterministic";
 import { normalizeSpoken } from "../paste/spoken";
-import { readWhen } from "../paste/when";
+import { EVENT_WORD, readWhen } from "../paste/when";
 import { namePatterns } from "../people/mentions";
-import { addDays, nextOccurrence } from "../schedule/calendar";
+import { addDays, isAllDay, nextOccurrence } from "../schedule/calendar";
 import type { EventItem } from "../schedule/types";
 import { lineCase, titleCase } from "../shared/casing";
 import { shortDate, weekdayShortDate } from "../shared/dateFormat";
-import { eachDayOf, readSpan } from "./askSpan";
+import { dayLabel, eachDayOf, readSpan } from "./askSpan";
 import { eventsNamed, slotWords } from "./eventChange";
 import { namedBy } from "./matching";
 import { eventFacts } from "./tools/changes";
@@ -33,7 +33,9 @@ const CANT = new RegExp(`^(.+?)\\s*${NOT}\\s+(?:make|come(?:\\s+to)?|do|be\\s+at
 const NOT_COMING = /^(.+?)\s*(?:(?:is|are|am)(?:n['\u2019]?t|\s+not)|['\u2019](?:m|s|re)\s+not)\s+coming(?:\s+(?:to|for))?\s*(.*)$/i;
 /** "Marco can't make dinner tomorrow": the dinner is what it is about, and whether it is off or moved is his to say. */
 export async function cantCome(t: string, desk: Desk): Promise<Read | null> {
-  const m = CANT.exec(t) ?? NOT_COMING.exec(t);
+  // "I'm not going to practice tonight": "practice" is what is on, and "I'm not going to call Kim" is not this.
+  const skip = /^(i|we)\s*(?:['\u2019](?:m|re)|\s+am|\s+are)\s+not\s+(?:going|gonna\s+go)\s+(?:to\s+)?(?:the\s+|my\s+)?(.+)$/i.exec(t), at_ = skip && readWhen(lower(skip[2]!), desk.today).day, gone = skip && !/^(?:to\s+)?(?:be|do|call|text|make)\b/i.test(skip[2]!) ? lower(skip[2]!).replace(at_?.text ?? /$^/, " ").replace(/\s+(?:any\s?more|after all|either)\b/, " ").trim() : "";
+  const m = CANT.exec(t) ?? NOT_COMING.exec(t) ?? (skip && gone && (EVENT_WORD.test(gone) || eventsNamed(gone, await desk.events(), desk.today).length) ? skip : null);
   if (!m || m[1]!.split(/\s+/).length > 4) return null;
   const who = m[1]!.trim(), rest = m[2]!.trim().replace(/^(?:the|our|my)\s+/i, ""), events = await desk.events(), w = readWhen(lower(rest), desk.today), bare = rest.toLowerCase().replace(w.day?.text ?? /$^/, " ").replace(/\b(?:it|anymore|any more|after all|either|at all|on|the)\b/g, " ").trim();
   const names = /^(?:i|we|you)$/i.test(who) ? [] : namePatterns(who, []), his = (e: EventItem) => names.length > 0 && names.some((re) => re.test(e.data.title));
@@ -44,6 +46,15 @@ export async function cantCome(t: string, desk: Desk): Promise<Read | null> {
     const days = w.day && !w.day.past ? [w.day.iso] : eachDayOf({ from: desk.today, to: addDays(desk.today, 14) });
     for (const on of days) { const e = (await desk.eventsOn(on)).find((x) => his(events.find((y) => y.id === x.id) ?? x) && (on > desk.today || x.data.start > desk.now)); if (e) { hit = { ev: events.find((y) => y.id === e.id)!, on, named: true }; break; } }
   }
+  // "I can't make it tonight": what he has then. With nothing on, he is told so; with several, it is his to say which.
+  const me = /^(?:i|we)$/i.test(who), day = w.day && !w.day.past ? w.day.iso : null;
+  if (!hit && me && bare.length <= 1) {
+    const left = (days: string[]) => Promise.all(days.map(async (on) => (await desk.eventsOn(on)).filter((x) => on > desk.today || isAllDay(x.data) || x.data.start > desk.now).map((x) => ({ ev: events.find((y) => y.id === x.id) ?? x, on, named: true as const })))).then((all) => all.flat());
+    const rows = day ? await left([day]) : (await left(eachDayOf({ from: desk.today, to: addDays(desk.today, 7) }))).slice(0, 3);
+    if (rows.length === 1) hit = rows[0];
+    else if (rows.length) return { kind: "choose", title: "Which One?", lines: [NOTHING], quiet: true, options: rows.slice(0, 4).map(({ ev, on }) => ({ key: `${ev.id}:${on}`, label: ev.data.title, sub: slotWords({ date: on, start: ev.data.start, ...(ev.data.end ? { end: ev.data.end } : {}) }), act: keepAct(cancelOf(ev, "cancel", repeats(ev) ? on : undefined)) })) };
+  }
+  if (!hit && me && day) return { kind: "answer", text: `Nothing${bare.length > 1 ? ` Called ${titleCase(bare)}` : ""} on Your Calendar ${dayLabel(day, desk.today)}\nNothing Was Changed` };
   if (!hit) return null;
   const { ev, on } = hit, at = slotWords({ date: on, start: ev.data.start });
   return {
@@ -129,7 +140,38 @@ const SAID_OF = /^\S+(?:\s+(?:today|yesterday|tonight|just))?\s+(?:was|were|went
 const DOES = /^(?:call|email|text|send|pay|buy|book|get|make|ask|tell|find|check|see|figure|look|write|read|fix|finish|clean|pick|drop|bring|take|cook|order|schedule|plan|remind|remember|don['\u2019]?t|do|go|meet|talk|follow|confirm|return|renew|sign|print|pack|learn|watch|prep|prepare|update|review|submit|register|start|stop|try|use|keep|let|have|help|give|show|put|set|turn|move|work|train|study|practice|visit|wash|walk|feed|water)\b/i;
 /** The name still holds an order to the app, an amount or a colon: it was not read through, and is never saved half read ("Add a Bill: Internet 80"). */
 export const halfRead = (title: string): boolean => HALF_READ.test(title);
-export const isTold = (title: string): boolean => TELLS.test(title) && (!DOES.test(title) || SAID_OF.test(title));
+/** Somebody or something, and what it did or does: "Kim loved the idea", "dinner ran late", "school starts soon". The word has to come after a name for
+ *  who did it, because "closed toe shoes" and "lost dog posters" are things. */
+const DID = /^(?:(?:the|my|our|his|her|their|that|this)\s+)?[\w'\u2019-]+(?:\s+[\w'\u2019-]+)?\s+(?:(?:just|finally|really|already|totally|actually|still|barely|almost|never)\s+)*(?:ran|loved|liked|hated|enjoyed|pitched|hit|threw|caught|scored|struck|played|sold|fell|slept|woke|ate|drank|cost|spent|grew|hurt|cried|laughed|smiled|helped|worked|turned|stayed|opened|closed|sounded|looked|felt|seemed|became|began|lasted|rained|snowed|crashed|froze|leaked|stopped|failed|passed|agreed|decided|refused|forgot|remembered|loves|likes|hates|hopes|knows|feels|looks|seems|sounds|starts|begins|ends|opens|closes|keeps|hurts|thinks|says|wants|got|gets|became|took|made|gave|showed|missed|asked|wanted|needed|dropped|kept|let|sent|bought|brought|threw)\b(?!\s+(?:up|down)?\s*(?:sheet|form|list|sign|shoes?|goods?)\b)/i;
+/** "Lost dog posters" are posters. "Lost my wallet" is told. */
+const A_THING = /^(?:lost|tied|moved|started|finished|left|beat|won|cancell?ed|delayed)\s+(?!(?:my|the|an?|our|his|her|their|to|by|again|it|that|this|him|them|in|on|at|for|with|some|all|another|\d)\b)\S+\s*\S*/i;
+export const isTold = (title: string): boolean => !A_THING.test(title) && (TELLS.test(title) || DID.test(title)) && (!DOES.test(title) || SAID_OF.test(title));
+
+// ---- TOLD, AND NOTHING ASKED ----
+//
+// "I'm at the gym", "Kim said yes", "the van broke down", "I might skip practice": 139 of 267 of these were held "until the AI is on", as though he had
+// asked for something. It is the last reader there is: whatever could be saved, changed, looked up or asked about has been by then. With the AI on he is
+// answered by it; without it he is told he was heard, and that nothing was saved. What wants something, counts something or holds a day still to come is
+// never let go this way, except how he feels about it.
+const SOFTLY = "(?:(?:just|really|so|very|pretty|kind of|kinda|still|already|finally|also|actually|honestly|totally|completely|super|a (?:little|bit)|almost|about|not|too|only|always|definitely|probably|literally|now|way|lowkey|highkey|far|getting|feeling|barely|never|even|all|both)\\s+)*";
+const WANTS_IT = /\b(?:needs?|needed\s+to|should|must|gotta|(?:have|has|got)\s+to|had\s+better|remind|remember\s+to|don't\s+(?:forget|let)|make\s+sure|please|can\s+you|could\s+you|let's|want(?:s|ed)?\s+(?:you|him|her|them|me|us|[A-Z][\w'-]+)\s+to|(?:i|we)(?:\s+\w+)?\s+want\s+to|would\s+like|i'd\s+like|instead|put\s+(?:it|that)|add\s+(?:it|that))\b/i;
+const COUNTS = /\$|%|\b\d{3,}\b|\d:\d\d|\b\d+(?:\.\d+)?\s*(?:am|pm|dollars|bucks|percent|pounds?|lbs?|kg|kilos?|miles?|km|reps?|sets?|hours?|hrs?|minutes?|mins?|oz|ounces|grams|calories|steps)\b/i;
+const FEELING = new RegExp(`^(?:(?:i|we)(?:'m|'re|'ve been| am| are| was| were| feel| felt| have been)|feeling)\\s+${SOFTLY}(?:excited|nervous|worried|mad|angry|proud|happy|sad|glad|scared|afraid|anxious|stressed|pumped|hyped|pissed|upset|annoyed|disappointed|jealous|embarrassed|sick\\s+(?:of|about)|tired\\s+of|over\\s+(?:it|this|that)|fed\\s+up|grateful|thankful|lucky|swamped|slammed|sorry|surprised|confused|obsessed|frustrated|overwhelmed|behind|dreading|looking\\s+forward|counting\\s+down|ready\\s+for|bummed|stoked|psyched|ashamed|impressed|amazed|shocked|relieved|hopeful)\\b|^(?:i|we)\\s+${SOFTLY}(?:hope|wish|can't\\s+wait|cannot\\s+wait|can't\\s+believe|miss|dread|appreciate|look\\s+forward)\\b`, "i");
+const HIM = new RegExp(`^(?:i|we)(?:'m|'re| am| are| was| were)\\s+${SOFTLY}(?:at|in|on|with|by|near|over|outside|inside|here|home|back|off|out|up|down|done|good|short|stuck|late|early|sick|hurt|sore|fine|going|\\w+ing|about\\s+to|supposed)\\b`, "i");
+const HE_DID = new RegExp(`^(?:i|we)(?:'ve|'d)?\\s+${SOFTLY}(?:had|have|did|didn't|got|went|came|said|told|asked|talked|spoke|saw|met|paid|bought|dropped|hurt|broke|lost|won|woke|slept|ate|drank|left|quit|made|took|gave|found|sent|ran|drove|cut|hit|fell|read|wrote|heard|knew|know|think|thought|guess|figure|suppose|doubt|bet|wonder|believe|love|like|hate|enjoy|forget|forgot|used\\s+to|might|may|could|couldn't|can't|cannot|won't|wouldn't|don't|haven't|hadn't|feel|felt|want(?!\\s+to\\b)|wanted|kept|let|sold|taught|caught|threw|played|\\w{3,}ed)\\b`, "i");
+const WHO_ELSE = "(?:(?:he|she|it|they|that|this|nobody|no\\s+one|somebody|someone|everybody|everyone)|(?:my|the|our|his|her|their|this|that|these|those|some|a|an|one\\s+of\\s+(?:my|the|our))\\s+(?:[\\w'-]+\\s+){0,3}?[\\w'-]+|[A-Za-z][\\w'-]*(?:\\s+[A-Z][\\w'-]*)?(?:\\s+and\\s+[A-Z][\\w'-]*)?)";
+const THEY_DO = new RegExp(`^${WHO_ELSE}(?:'s|'re|'ve|'d|'ll)?\\s+${SOFTLY}(?:is|are|was|were|isn't|aren't|wasn't|weren't|has|have|had|hasn't|haven't|did|didn't|does|doesn't|do|don't|can't|won't|will|got|went|came|said|says|told|asked|loved|loves|hated|hates|liked|likes|thinks|thought|looks|looked|seems|seemed|sounds|sounded|feels|felt|keeps|kept|quit|broke|hurt|hit|ran|runs|won|lost|tied|left|fell|made|took|gave|sent|paid|bought|sold|pitched|threw|caught|struck|wants|wanted|knows|knew|forgot|starts|ends|opens|closes|works|sucks|rocks|blew|died|woke|slept|ate|drove|started|\\w{3,}ed|\\w+ing|good|great|bad|late|mad|down|out|gone|closed|open|full|empty|broken|sick|here|there|home|back|fine|ok|okay|ready|insane|crazy)\\b`, "i");
+const THERE_IS = /^there(?:'s|\s+is|\s+are|\s+was|\s+were|\s+isn't|\s+aren't|\s+wasn't)\s/i;
+export function justTold(line: string, today: string): boolean {
+  const t = line.trim().replace(/[\u2018\u2019]/g, "'").replace(/[.!\s]+$/, "");
+  if (!t || t.length > 160 || /[?\n]/.test(line.trim()) || WANTS_IT.test(t) || COUNTS.test(t)) return false;
+  if (FEELING.test(t)) return true;
+  // Who he spoke to about it is told, whatever day it was about.
+  if (/^(?:i|we)(?:'ve)?\s+(?:just\s+|already\s+|finally\s+)?(?:talked|spoke|spoken|chatted|met)\s+(?:to|with)\b.*\babout\b|^i\s+think\s+(?:it|today|tomorrow|that)(?:'s|\s+is|\s+was)\b/i.test(t)) return true;
+  const day = readWhen(lower(t), today).day;
+  if (day && !day.past && (day.iso > today || /\b(?:tonight|later|this\s+(?:afternoon|evening))\b/i.test(day.text))) return false;
+  return HIM.test(t) || HE_DID.test(t) || THERE_IS.test(t) || (THEY_DO.test(t) && !DOES.test(t));
+}
 
 // ---- CALLED OFF FOR A STRETCH ----
 

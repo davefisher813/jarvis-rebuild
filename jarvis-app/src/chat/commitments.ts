@@ -138,6 +138,8 @@ export interface Suggested { side: "owed" | "owe"; who: string; what: string; re
 
 const NAME = "([A-Z][\\p{L}'’-]+(?: [A-Z][\\p{L}'’-]+)?|(?:[Tt]he|[Mm]y|[Oo]ur) [\\p{L}'’-]+(?: [\\p{L}'’-]+)??)";
 const PRONOUN = /^(?:He|She|They|It|We|You|I|Who|That|This|There)$/;
+/** "I told Kim I'd call her": what he said he would do is call Kim. */
+const facing = (s: Suggested | null): Suggested | null => { if (!s) return null; const what = s.what.replace(/^(call|text|email|phone|ring|see|meet|pay|visit|help|send|give|bring|get|show|tell|ask|let|take|buy|make|drive|pick) (?:her|him|them)\b/i, (_m, v: string) => `${v} ${s.who}`); return { ...s, what, rest: what }; };
 /** "Kim said she'd send the contract by Friday", "waiting on Kim for the contract", "I told Kim I'd send the roster Friday",
  *  "I owe Kim the roster by Friday", "I promised Kim I would call her Monday". The person is the name as written, never looked up here. */
 export function readCommitment(raw: string): Suggested | null {
@@ -152,6 +154,6 @@ export function readCommitment(raw: string): Suggested | null {
     ?? hit(/^NAME (?:said|says|promised|agreed|told me) (?:(?:that )?(?:he|she|they)(?:'d|'ll| would| will)|to) (?:send|get|give|bring|confirm|sign|return|approve|review|finish|share|pay|call|email|text)(?: me| us)? (.+)$/, "owed")
     ?? hit(/^NAME (?:still )?owes me (.+)$/, "owed")
     ?? hit(/^[Ii] (?:just |already )?(?:lent|loaned|spotted|fronted|let) NAME (?:borrow )?(.+)$/, "owed")
-    ?? hit(/^[Ii] (?:told|promised) NAME (?:(?:that )?[Ii](?:'d|'ll| would| will)|to) (.+)$/, "owe")
+    ?? facing(hit(/^[Ii] (?:told|promised) NAME (?:(?:that )?[Ii](?:'d|'ll| would| will)|to) (.+)$/, "owe"))
     ?? hit(/^[Ii] owe NAME (.+)$/, "owe");
 }

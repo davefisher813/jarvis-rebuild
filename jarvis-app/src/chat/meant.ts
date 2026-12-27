@@ -5,6 +5,7 @@
 import type { ChatMessage } from "./ChatService";
 import type { Person } from "../people/types";
 import { looksLikeQuestion, rewriteFollowUp, type Prior } from "./answers";
+import { carriedOn } from "./carriedOn";
 import { readQuestion } from "../capture/intent";
 import { namePatterns } from "../people/mentions";
 import { lastShown } from "./pointing";
@@ -35,6 +36,8 @@ export function meant(text: string, c: { prior: Prior | null; history: readonly 
   const t = text.trim(), asks = readQuestion(t) || looksLikeQuestion(t);
   if (CLOCK.test(t)) return text;
   const before = c.history.at(-1)?.data.role === "user" ? c.history.slice(0, -1) : c.history;
+  const on = carriedOn(t, before, c.people, c.now);
+  if (on) return on;
   const and = /^(?:and|ok(?:ay)? and|what about|how about)\s/i.test(t) ? rewriteFollowUp(t, c.prior) : null;
   if (and) return and;
   if ((HIM.test(t) || THEM.test(t)) && !c.people.some((p) => namePatterns(p.data.name, p.data.aliases ?? []).some((re) => re.test(t)))) {

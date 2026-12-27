@@ -132,7 +132,8 @@ function rawDays(lower: string, today: string, hasTime: boolean): Raw[] {
     return { iso: sat, kind: "near", through: now === 0 && m[1] !== "next" ? today : addDays(sat, 1) };
   });
   each(`\\bnext week(?:\\s+on)?\\s+(${names})\\b${PART}`, (m) => ({ iso: weekdayDate(today, weekdayOf(m[1]!), "next"), kind: "weekday", wd: weekdayOf(m[1]!), how: "next" }));
-  each(`\\b(?:(this coming|this upcoming|the coming|coming|upcoming|this|next|last|this past)\\s+)?(${names})(?:['\\u2019]s)?${PART}(?:\\s+(?:of\\s+)?(next week))?\\b`, (m) => {
+  // "He's coming Thursday": the coming is what he does, not which Thursday.
+  each(`\\b(?:(this coming|this upcoming|the coming|(?<!(?:['\\u2019](?:s|re|m)|\\b(?:is|are|am|was|were|be|not|keeps?))\\s)coming|upcoming|this|next|last|this past)\\s+)?(${names})(?:['\\u2019]s)?${PART}(?:\\s+(?:of\\s+)?(next week))?\\b`, (m) => {
     const wd = weekdayOf(m[2]!), how = m[3] ? "next" : /^last$|past$/.test(m[1] ?? "") ? "last" : /coming$/.test(m[1] ?? "") ? "" : m[1] ?? "";
     return { iso: weekdayDate(today, wd, how), kind: "weekday", wd, how, ...(how === "last" ? { past: true as const } : {}) };
   });
@@ -687,6 +688,15 @@ const DUE_BY: readonly [RegExp, (today: string) => string][] = [
   [/\b(?:(?:by|before|at)\s+)?(?:the\s+)?end\s+of\s+(?:the\s+|this\s+)?month\b|\bby\s+eom\b|\b(?:(?:some\s?time|at\s+some\s+point|later|by|before|during)\s+)*this\s+month\b/, (t) => monthEnd(t, 0)],
   [/\b(?:by|before)\s+(?:the\s+)?end\s+of\s+(?:the\s+|this\s+)?year\b|\bby\s+(?:year[\s-]end|eoy)\b/, (t) => `${t.slice(0, 4)}-12-31`],
 ];
+/** When something that comes round begins, said as a stretch: "every Saturday at 11 starting next week", "starting in March". */
+export function matchBegins(lower: string, today: string): { iso: string; text: string } | null {
+  const m = new RegExp(`\\b(?:starting|beginning|effective|as\\s+of|from)\\s+(?:(?:in|with|the|on)\\s+)*(next\\s+(?:week|month|year)|this\\s+(?:week|month)|new\\s+year(?:'?s)?|${MONTH})\\b(?!\\s*\\d)(?:\\s+on(?=\\s*$))?`).exec(lower);
+  if (!m) return null;
+  const w = m[1]!, y = Number(today.slice(0, 4)), month = MONTHS.findIndex((n) => n.includes(w));
+  const iso = /^this/.test(w) ? today : /week$/.test(w) ? nextMonday(today) : /month$/.test(w) ? addDays(monthEnd(today, 0), 1) : /year/.test(w) ? `${y + 1}-01-01` : comingDate(today, month, 1);
+  return iso ? { iso, text: m[0] } : null;
+}
+
 /** The day a stretch of time means for a thing to do, with the words that said it. "Next week's roster" and "the plan for next week" are what it is about. */
 export function matchDue(lower: string, today: string): { iso: string; text: string } | null {
   for (const [re, day] of DUE_BY) {

@@ -4,6 +4,7 @@
 //
 // It swaps like for like and nothing else: a day for a day, a clock for a clock, an amount for an amount, one of his people for another, one
 // instruction for another. Words that only look like a change of mind ("I actually like Friday") are left alone. Pure.
+import { readChatter } from "./chatter";
 import { normalizeSpoken } from "../paste/spoken";
 import { onlyWhen, readWhen } from "../paste/when";
 
@@ -55,6 +56,8 @@ function person(before: string, after: string, names: readonly string[]): string
 
 /** What he means by the end of the line. The line itself when he never changed his mind. */
 const PLAINER: [RegExp, string][] = [
+  // "There's no milk", "we have no paper towels left": it ran out. "There's no practice Friday" is his calendar's to say, and a day is no thing to buy.
+  [/^(?:there(?:['\u2019]s|\s+is|\s+are)\s+no|there\s+isn['\u2019]?t\s+any|(?:i|we)(?:['\u2019]ve)?\s+(?:have|got)\s+no|(?:i|we)\s+don['\u2019]?t\s+have\s+any)\s+(?:more\s+)?(?!(?:\S+\s+){0,3}(?:practice|games?|session|lesson|school|work|class|classes|camp|meetings?|time|way|room|rush|reason|problem|need|doubt|point|chance|idea|ideas|news|one|hurry|traffic|power|internet|signal|wi-?fi|service|parking|excuse|answer|money|cash|place|plan|plans|choice|energy|help|words|cure|limit|event|events|tasks?|notes?|today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)\b)([\w'\u2019-]+(?:\s+[\w'\u2019-]+){0,3}?)(?:\s+(?:left|at home|in the (?:house|fridge|pantry|kitchen|cabinet|closet|garage)|any\s?more))?[.!]*$/i, "we're out of $1"],
   // "Mom said to call her": the thing to do is the call, and "her" is Mom.
   [/^((?:my\s+)?[A-Za-z][\w'\u2019-]*)\s+(?:said|asked\s+me|told\s+me|wants\s+me|needs\s+me|reminded\s+me|texted\s+me|says)\s+to\s+(call|text|email|phone|ring|see|meet|pay|visit)\s+(?:her|him|them)(?:\s+back)?(?=\s|$|[.!])/i, "$2 $1"],
   [/^((?:my\s+)?[A-Za-z][\w'\u2019-]*)\s+(?:asked\s+me|told\s+me|wants\s+me|needs\s+me|reminded\s+me)\s+to\s+(send|give|bring|get|show|mail|buy|make|write|tell)\s+(?:her|him|them)\s+(?=\S)/i, "$2 $1 "],
@@ -81,6 +84,17 @@ const PLAINER: [RegExp, string][] = [
   // "I have tomorrow off", "I'm taking Friday off": the day is what he has.
   [/^(?:(?:i|we)(?:['\u2019](?:ve|m|re|ll))?\s+(?:(?:have|got|am|are|will|just|also)\s+)*(?:take|taking|took|get|getting|have|got|having)?|take|taking)\s*((?:this\s+|next\s+)?(?:today|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)(?:\s+(?:and|through|to)\s+(?:tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day))?)\s+off[.!]*$/i, "day off $1"],
   [/^(i|we)\s+(?:(?:still|also|really|just|definitely|probably|kinda|kind of)\s+)+(?=(?:need|have|got|gotta|should|must|want)\b)/i, "$1 "],
+  // "My mom has a birthday Friday": her birthday is Friday.
+  [/^((?:my\s+|our\s+|the\s+)?[A-Za-z][\w-]*)\s+(?:has|is\s+having)\s+(?:an?|her|his)\s+birthday\s+(?!party\b)(?=\S)/i, "$1's birthday is "],
+  // "We're playing Friday" is a game.
+  [/^(?:we|the\s+(?:boys|girls|team|kids|guys))(?:['\u2019]re|\s+are)?\s+play(?:ing)?\s+(?=(?:(?:on|this|next)\s+)?(?:(?:sun|mon|tues|wednes|thurs|fri|satur)day|tomorrow|tonight|today)\b)/i, "game "],
+  // "I should really call my mom" is said as plainly as "I should call my mom".
+  [/^(i|we)\s+(should|must|need|have|ought|gotta)\s+(?:(?:really|probably|definitely|just|also|still|actually|seriously)\s+)+(?=\S)/i, "$1 $2 "],
+  [/^i\s+should\s+(?=(?:work\s+out|sleep|read|run|walk|stretch|save|train|exercise|eat)\s+(?:more|better|healthier|less)\b|(?:lose\s+(?:some\s+)?weight|get\s+(?:in\s+shape|stronger|fit)|quit\s+\w+ing|drink\s+(?:more\s+water|less))\b)/i, "i want to "],
+  // "I need someone to cover practice", "I need help with camp": somebody has to be found, by him or by his team. "I want Kim to run practice" is said to Kim.
+  [/^(?:i|we)\s+need\s+(?:to\s+find\s+)?(someone|somebody)\s+to\s+(?=\S)/i, "find someone to "],
+  [/^(?:i|we)\s+need\s+(?:some\s+|more\s+|a\s+little\s+)*help\s+(with|on|for)\s+(?!this\b|that\b|it\b)(?=\S)/i, "find someone to help $1 "],
+  [/^(?:[Ii]|[Ww]e)\s+want\s+([A-Z][\w'\u2019-]+)\s+to\s+(?=\S)/, "ask $1 to "],
 ];
 /** "Friday at the latest", "no later than the 5th", "Friday latest": all of them are "by Friday", and none of those words is part of what is due. */
 const A_DAY_THEN = "(?:the\\s+)?(?:end\\s+of\\s+(?:the\\s+|this\\s+|next\\s+)?(?:day|week|month)|(?:this\\s+|next\\s+)?(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day|week|month)|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}/\\d{1,2}|\\d{1,2}(?:st|nd|rd|th))(?:\\s+(?:morning|afternoon|evening|night))?(?:\\s+(?:at\\s+)?(?:noon|\\d{1,2}(?::\\d{2})?\\s*(?:am|pm|a\\.m\\.?|p\\.m\\.?)))?";
@@ -138,8 +152,40 @@ const ADD_IT = /^(?:(?:please|can you|could you)\s+)*add\s+(?!["\u201c])(.+?)[.!
 /** "Save Kim's email: kim@x.com", "change Kim's number to 555 0134", "Kim's new number is ...": what her card says now. */
 const CARD_SAYS = /^(?:(?:save|add|put\s+in|put|note|store|update|change|set|fix|correct)\s+)?([A-Z][\w.'\u2019-]*(?:\s+[A-Z][\w.'\u2019-]*)?['\u2019]s)\s+(?:(?:new|current|correct|right|cell|work|home)\s+)*(phone(?:\s+number)?|number|cell|mobile|e-?mail(?:\s+address)?|address|birthday)\s*(?:\s+(?:is\s+now|is|to|as|=)\s+|\s*[:,\u2013-]\s*|\s+(?=\+?[\d(][\d\s().-]{5,}\d$|\S+@\S+$))(\S.*)$/;
 /** The plain way of saying the same thing: "I need a reminder to call the vet" is "remind me to call the vet". */
+/** HOW A LINE STARTS WHEN IT GOES ON FROM THE ONE BEFORE ("and order the trophies by Friday", "oh and buy tape", "one more thing, call the vet"). He is
+ *  listing, a line at a time, and the word is no part of the thing: it was saved as "And Order the Trophies". */
+const FORGOT = /^(?:and |but |also )?i(?: (?:totally|completely|just|still|almost|kinda|also))* (?:forgot|keep forgetting|never got around|didn'?t get around|haven'?t gotten around|still need|still have|need to remember|gotta remember|have to remember) to (?!(?:tell you|mention|say|add|let you know)\b)(?=[a-z])/i;
+const GOES_ON = /^(?:(?:oh(?! (?:no|my|well|yes|yeah|man|wow|god|shit|fuck|hell|really|nice|good|great)\b)|oh yeah|and|also|plus|then|so(?! (?:far|so|that|much|many|long|good)\b)|ok(?:ay)?|alright|um+|uh+|next(?=\s*[,:])|next up|(?:one (?:more|other|last)|another|last) thing(?! i\b)|(?:another|last) one(?=\s*[,:])|(?:i )?almost forgot|before i forget|i forgot(?=\s*[,:.])|(?:i )?(?:also )?(?:forgot|meant|wanted|needed) to (?:tell you|mention|say|add|let you know)(?: that| about)?|while (?:i['\u2019]?m|we['\u2019]?re|you['\u2019]?re) at it|on top of that|(?:oh )?(?:shit|crap|damn(?: it)?|dang(?: it)?|fuck|ugh+|omg|oh my god|yikes|wow|haha+|lol|hmm+|well|yo|hey|alrighty)|(?:man|dude|bro|bruh|yeah|yes|yep|sure|sorry|please|haigen|jarvis|alfred)(?=\s*,|\s+(?:i|i'?m|i'?ll|i'?ve|we|we'?re|you|it|it'?s|that|that'?s|my|can|could|just|don'?t|remind|also)\b))\b[\s,.:;!\u2014-]*)+(?=[a-z\d"'\u201c$])/i;
+/** Said to put the last thing right: what follows belongs to it, so it stays on the line. */
+const PUTS_RIGHT = /^(?:no|nope|nah|wait|actually|sorry|oops|whoops|my (?:bad|mistake)|not\b|that'?s (?:not|wrong)|wrong|never ?mind|nvm|forget|scratch|stop|cancel|hold (?:on|up))\b/i;
+/** Words for somebody else, or words to keep: "thanks" at the end of them is one of them. */
+const HIS_TEXT = /^(?:(?:please|can you|could you)\s+)*(?:text|tell|email|message|let|ask|note|write|jot|remember|idea|draft|reply|say)\b|["\u201c:]/i;
+/** "Thanks man, add milk", "nice, now add bread", "add milk, thanks": what he asks for, without what was only said around it. */
+function withoutTalk(line: string): string {
+  if (readChatter(line)) return line;
+  const talk = (s: string) => { const c = readChatter(s); return !!c && c.kind !== "request"; };
+  const front = /^([^,.;!?\n]{1,60})[,.;!?]+\s+(?=\S)([\s\S]+)$/.exec(line);
+  if (front && !PUTS_RIGHT.test(front[1]!.trim()) && talk(front[1]!)) return front[2]!.replace(/^(?:and|but|so|now|then)\s+/i, "");
+  // "Add milk thanks man" has no pause in it. "Send Kim a thank you" ends on the thing itself.
+  const polite = HIS_TEXT.test(line.trim()) ? null : /^([\s\S]+?)\s+(?:please (?:and|&) (?:thank you|thanks|ty)|thanks|thank you|thx|tysm|ty|pls|plz)(?:\s+(?:man|bro|dude|buddy|boss|so much|a lot|again|haigen|jarvis|alfred))*[.!]*$/i.exec(line);
+  if (polite && !/\b(?:an?|the|my|our|his|her|their|your|big|quick|nice|short|say|says|saying|said|for|with|of|and|write|him|them|us)$|^(?:send|say|tell|text|email|write|give)\s/i.test(polite[1]!)) return polite[1]!.replace(/[,;\s]+$/, "");
+  const back = HIS_TEXT.test(line.trim()) ? null : /^([\s\S]+?)[,.;!]+\s+([^,.;!?\n]{1,60})[.!]*$/.exec(line);
+  return back && talk(back[2]!) && !talk(back[1]!) && !/^(?:no|not)\b/i.test(back[2]!.trim()) ? back[1]! : line;
+}
+/** "It's at 3 on Tuesday, not 2": the end of it is what it is not. */
+const IS_NOT = /^(.*?\S)[,\s]+(?:and\s+)?not\s+((?:(?:at|on)\s+)?(?:(?:this|next)\s+)?[^\s,.!?]+(?:\s?[ap]\.?m\b\.?)?)(?=$|[\s,.!])[.!]*(.*)$/i;
+/** "Dinner is at 8, not 7" is about the dinner that is there, so it is read with his calendar in hand (oneThing.ts). */
+export const NOT_THEN = /^(.+?)\s+(?:is|are|starts?|begins?)\s+(?:actually\s+)?((?:at|on)\s+.+?)[,\s]+(?:and\s+)?not\s+((?:(?:at|on)\s+)?[^\s,.!?]+(?:\s?[ap]\.?m\b\.?)?)[.!]*$/i;
 export function plainly(line: string): string {
   if (line.length > 400) return line;
+  const isNot = IS_NOT.exec(line), day0 = "2026-01-01";
+  if (isNot && !NOT_THEN.test(line) && onlyWhen(low(isNot[2]!), day0) && ((w) => !!w.time || !!w.day)(readWhen(low(isNot[1]!), day0))) return plainly(isNot[1]! + isNot[3]!);
+  const bare = withoutTalk(line);
+  if (bare !== line) return plainly(bare);
+  // "I forgot to call the bank" is still to be done.
+  if (FORGOT.test(line.replace(/[\u2018\u2019]/g, "'")) && !/\?\s*$/.test(line)) return plainly(line.replace(/[\u2018\u2019]/g, "'").replace(FORGOT, "").replace(/\s+(?:yesterday|last (?:night|week)|earlier|this morning)(?=[.!]*$)/i, ""));
+  // "Ok great" and "so tired" are said to it, whole.
+  if (GOES_ON.test(line) && !readChatter(line)) { const rest = line.replace(GOES_ON, ""); if (rest && rest !== line) return plainly(rest); }
   line = byThen(line);
   for (const [re, to] of PLAINER) if (re.test(line)) return line.replace(re, to).replace(/^push(?:e)\b|^bumpe\b/i, (v) => v.slice(0, -1)).replace(/^(resched|cancel|postpon)~/i, (v) => ({ r: "reschedule", c: "cancel", p: "postpone" } as Record<string, string>)[v[0]!.toLowerCase()]!);
   // An amount said with no dollar sign is dollars, and what it was for is what it is called.

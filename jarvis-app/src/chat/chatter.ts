@@ -8,6 +8,8 @@
 //
 // What it answers with is words only. Nothing here writes.
 
+import { BYE, HEARD_IT, NIGHT, pastSounds, smallTalk, THANKS, THERE, NOBODY } from "./smallTalk";
+
 export type ChatterKind = "thanks" | "greeting" | "ack" | "mood" | "request";
 
 export interface Chatter {
@@ -18,8 +20,8 @@ export interface Chatter {
 
 const norm = (raw: string) => raw.trim().toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[.!,…]+$/g, "").replace(/\s+/g, " ");
 
-const THANKS = /^(thanks|thank you|thx|ty|cheers|much appreciated|appreciate it|thanks (a lot|so much|jarvis)|thank you (so much|jarvis))$/;
-const GREETING = /^(hi|hello|hey|yo|howdy|good (morning|afternoon|evening|night)|morning|evening|sup|what's up|whats up)( there| jarvis)?$/;
+const OLD_THANKS = /^(thanks|thank you|thx|ty|cheers|much appreciated|appreciate it|thanks (a lot|so much|jarvis)|thank you (so much|jarvis))$/;
+const GREETING = /^(hi|hello|hey|yo|howdy|good (morning|afternoon|evening|night)|morning|evening|sup|what'?s (?:up|good|crackin'?|poppin'?|cooking|the word|happening)|wass?up|how'?s it going|how are (?:you|ya|things)(?: doing)?|how you doing)( there| jarvis| haigen| man| bro| dude| buddy| boss| today)*$/;
 const ACK = /^(ok|okay|k|kk|cool|nice|great|awesome|perfect|sounds good|got it|gotcha|sure|yes|yeah|yep|yup|no|nope|nah|never ?mind|nvm|forget it|forget that|alright|fine|right|i see|makes sense|that makes sense|good job|well done|wow|oh|ah|hmm+|huh|interesting|lol|lmao|haha+|hehe|ha|true|exactly|agreed|same|oops|whoops|sorry|my bad|stop|cancel)$/;
 const FEELING = "stressed out|worn out|wiped out|wiped|beat|fried|burnt|toast|dead|down|low|depressed|lonely|scared|afraid|mad|upset|pissed|pissed off|annoyed|over it|over this|pumped|hyped|grateful|thankful|blessed|optimistic|confused|distracted|all over the place|falling behind|running on fumes|starving|thirsty|hurting|sore|in pain|done with this|so done|sick of this|sick of it|losing it|losing my mind|bummed|bummed out|disappointed|in a (?:good|bad|great|weird) mood|having a (?:rough|bad|hard|good|great|long|tough|crazy|weird) (?:day|week|night|morning|time)|not (?:okay|ok|feeling (?:good|great|well|it|this)|happy|great|good|sure|in the mood)|tired|exhausted|stressed|overwhelmed|anxious|nervous|worried|happy|sad|bored|hungry|sick|fine|good|great|okay|busy|excited|angry|frustrated|stuck|lost|behind|drained|burned out|burnt out|swamped|annoyed|proud|relieved|calm|sleepy|cold|hot";
 const MOOD = new RegExp(`^(i'?m|i am|im|i feel|i'?m feeling|feeling|so|ugh,? i'?m|ugh,? i feel)\\s+(so |really |very |a bit |kinda |pretty |super |too )?(${FEELING})( (today|right now|lately|again|tonight|this morning|this week|honestly|man|bro|about (?:it|this|that|everything|work|school|today|tomorrow)|with (?:everything|work|school|this|that)))*$`);
@@ -37,15 +39,30 @@ const WAIT = /^(?:hold on|hang on|(?:one|just a|give me a) (?:sec|second|minute|
 /** "Don't add anything yet", "don't touch my calendar": what not to do, so nothing is done. It was saved as a task by that name. */
 const HOLD_OFF = /^(?:(?:no|wait|hold on|hold up|hang on|actually|oh|ok|okay|hey|please),? )*(?:please )?(?:don'?t|do not) (?:you )?(?:add|save|keep|log|put|file|do|make|create|schedule|track|record|write|send|change|move|touch|delete|remove|cancel|mess with)(?: down)? (?:(?:anything|nothing|any of (?:it|that|those|this|them)|any (?:tasks?|events?|notes?|reminders?|changes?)|it|that|this|those|these|them)(?: (?:to|on|in|from) (?:my|the) (?:calendar|schedule|list|tasks|to-?do list|notes))?|(?:my|the) (?:calendar|schedule|list|tasks|to-?do list|notes))(?: (?:yet|now|right now|for now|please|just yet|until i (?:say|tell you)(?: so)?|for me))*$/;
 
+const HERE: Chatter = { kind: "greeting", reply: "I'm here · Tell me anything, or ask" }, HEARD_YOU: Chatter = { kind: "ack", reply: "Got it · Nothing was saved" };
 export function readChatter(raw: string): Chatter | null {
-  const t = norm(raw);
-  if (!t || t.length > 120) return null;
+  const t = norm(raw), said = t.replace(/[?\s]+$/, "");
+  if (!t || t.length > 120 || NOBODY.test(t)) return null;
+  if (THERE.test(said)) return HERE;
   // A line with a time, a date word or a number in it is a thing to do or remember, not talk.
   if (/\d/.test(t)) return null;
-  if (THANKS.test(t)) return { kind: "thanks", reply: "Anytime" };
-  if (GREETING.test(t)) return { kind: "greeting", reply: "Hi · Ask, tell or paste, and I'll help" };
-  if (ACK.test(t) || WAIT.test(t) || HOLD_OFF.test(t)) return { kind: "ack", reply: "Got it · Nothing was saved" };
-  if (MOOD.test(t) || TALK.test(t) || DAY_TALK.test(t) || ACHES.test(t)) return { kind: "mood" };
+  // "Awesome, thank you" is thanks, and "ok bye" is goodbye: what stands in front of it is only a sound.
+  for (const s of new Set([said, pastSounds(said)])) {
+    if (!s) break;
+    if (OLD_THANKS.test(s) || THANKS.test(s)) return { kind: "thanks", reply: "Anytime" };
+    if (NIGHT.test(s)) return { kind: "greeting", reply: "Good night" };
+    if (BYE.test(s)) return { kind: "greeting", reply: "Talk soon" };
+    if (GREETING.test(s)) return { kind: "greeting", reply: "Hi · Ask, tell or paste, and I'll help" };
+    if (ACK.test(s) || WAIT.test(s) || HOLD_OFF.test(s) || HEARD_IT.test(s)) return HEARD_YOU;
+    if (MOOD.test(s) || TALK.test(s) || DAY_TALK.test(s) || ACHES.test(s)) return { kind: "mood" };
+  }
+  if (smallTalk(said)) return { kind: "mood" };
+  // "Thanks, you're the best", "wow, that's crazy", "ok cool, sounds good": several said at once, and a thing in none of them.
+  const bits = said.split(/\s*[,.;:!?\u2014]+\s+|\s+(?:and|but)\s+/).filter(Boolean);
+  if (bits.length > 1 && bits.length < 7) {
+    const each = bits.map(readChatter);
+    if (each.every((c) => c && c.kind !== "request")) return each.find((c) => c!.kind === "thanks") ?? each.find((c) => c!.kind === "mood") ?? each.find((c) => c!.kind === "greeting") ?? HEARD_YOU;
+  }
   if (REQUEST.test(t)) return { kind: "request" };
   return null;
 }
