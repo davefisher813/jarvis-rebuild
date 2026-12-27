@@ -16,6 +16,7 @@ import type { ParsedEntity } from "../paste/deterministic";
 import { classifyLine } from "../paste/deterministic";
 import { normalizeSpoken, partOfDayTime } from "../paste/spoken";
 import { matchDay, onlyWhen, readWhen } from "../paste/when";
+import { readFact } from "./memory";
 import { personReceipt, type PersonField } from "../paste/personLine";
 import { birthdayMonthDay } from "../people/birthdays";
 import { namePatterns } from "../people/mentions";
@@ -123,11 +124,13 @@ function remindThat(t: string, text: string, desk: Desk, morning: string): Read 
   if (!says || !STATES.test(says)) return null;
   const w = readWhen(lower(says), desk.today), day = w.day && !w.day.past ? w.day : null;
   if (w.repeat || w.time) return null;
+  // "Remind me that Kim likes tea" has no day in it and will be true tomorrow: something to know, not something to do.
+  if (!day && readFact(text, desk.today)) return null;
   const rest = strip((day ? `${says.slice(0, day.at)} ${says.slice(day.end)}` : says).replace(/\s{2,}/g, " ").replace(/^(?:the|my|our)\s+/i, "").trim().replace(/\s+(?:on|by|for|at)$/i, "")), title = titleCase(rest);
   const reminder = day ? { time: morning, repeat: { kind: "once" as const }, startDate: day.iso } : { time: "", scheduleKind: "unscheduled" as const, repeat: { kind: "once" as const }, startDate: desk.today };
   return doing({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, ...(day ? { date: day.iso } : {}), reminder }, write: { raw: text } }] });
 }
-const CARD_LINE = /^(?:(?:please|can you|could you)\s+)*(?:add|save|new\s+contact|create)\s*:?\s+(?:a\s+(?:new\s+)?contact(?:\s+(?:for|called|named))?\s*:?\s+)?([A-Z][\w.'\u2019-]*(?:\s+[A-Z][\w.'\u2019-]*){0,2})\s*(?:,|:|-|\u2013|\s)\s*(?:(?:his|her|their|the)?\s*(?:phone|number|cell|email)\s*(?:is|:)?\s*)?(\+?[\d(][\d\s().-]{6,}\d|\S+@\S+\.\w+)\s*(?:[,.;]\s*|\s+)?(.*)$/;
+const CARD_LINE = /^(?:(?:please|can you|could you)\s+)*(?:add|save|new\s+contact|create)\s*:?\s+(?:a\s+(?:new\s+)?contact(?:\s+(?:for|called|named))?\s*:?\s+)?(?![^,:\d@]*['\u2019]s\b)([A-Z][\w.'\u2019-]*(?:\s+[A-Z][\w.'\u2019-]*){0,2})\s*(?:,|:|-|\u2013|\s)\s*(?:(?:his|her|their|the)?\s*(?:phone|number|cell|email)\s*(?:is|:)?\s*)?(\+?[\d(][\d\s().-]{6,}\d|\S+@\S+\.\w+)\s*(?:[,.;]\s*|\s+)?(.*)$/;
 /** "Add Sam Brown, 555 444 3322, he coaches the U12s": a card with the number on it, and the rest kept about him by name. */
 function newCard(t: string, desk: Desk, c: LineContext): Read | null {
   const m = CARD_LINE.exec(t);
@@ -163,7 +166,7 @@ function whenThere(t: string, text: string, desk: Desk, morning: string): Read |
   const save = (time: string): ProposalContent => { const on = day ?? (time > desk.now ? desk.today : addDays(desk.today, 1)); return { kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, date: on, reminder: { time, repeat: { kind: "once" }, startDate: on } }, write: { raw: text } }] }; };
   if (hours.length === 1) return doing(save(hours[0]!));
   const seen = /\b(?:get|leave|arrive|home|there|store|gym|office|walk)\b/.test(said) ? "HAiGEN can’t tell where you are, so give it an hour" : "Which hour is that?";
-  return { kind: "choose", title: "What Time?", lines: [title, seen, "Nothing saved yet"], fill: `remind me to ${what} at `, options: hours.map((h): AskOption => { const c = save(h) as Extract<ProposalContent, { kind: "save" }>; return { key: h, label: slotWords({ date: c.plan[0]!.result!.reminder!.startDate!, start: h }), act: keepAct(c) }; }) };
+  return { kind: "choose", title: "What Time?", lines: [title, seen, "Nothing saved yet"], fill: `remind me to ${what} at `, options: hours.map((h) => { const c = save(h) as Extract<ProposalContent, { kind: "save" }>; return { on: c.plan[0]!.result!.reminder!.startDate! + h, key: h, label: slotWords({ date: c.plan[0]!.result!.reminder!.startDate!, start: h }), act: keepAct(c) }; }).sort((a, b) => a.on.localeCompare(b.on)).map(({ on, ...o }): AskOption => o) };
 }
 
 // ---- TIME KEPT FREE ----
@@ -300,6 +303,22 @@ export async function came(text: string, desk: Desk, c: LineContext): Promise<Re
 // ---- MONEY ----
 
 const PAID = /^(?:(?:i|we)(?:['’]ve|\s+have)?\s+)?(?:just\s+|already\s+|finally\s+)*paid\s+(?:off\s+)?(.+)$/i, IS_PAID = /^(.+?)\s+(?:bill\s+|payment\s+)?(?:is|has been|got|was)\s+(?:all\s+|already\s+|now\s+)?paid(?:\s+(?:off|for))?$/i, MARK_PAID = /^mark\s+(.+?)\s+(?:as\s+)?paid$/i;
+const BILL_NOW = [/^(?:change|update|set|make|fix|correct)\s+(?:the\s+|my\s+|our\s+)?(.+?)\s+(?:bill|payment)(?:\s+amount|\s+due\s+date)?\s+(?:to|at)\s+(.+)$/i,
+  /^(?:the\s+|my\s+|our\s+)?(.+?)\s+bill\s+(?:just\s+)?(?:went\s+(?:up|down)|goes\s+(?:up|down)|is\s+going\s+(?:up|down)|changed|jumped|dropped|is\s+now(?:\s+due)?|got\s+moved|moved)\s+(?:to\s+|on\s+)?(.+)$/i];
+/** "My gym bill went up to 60", "change the internet bill to the 20th": what it comes to now, or when it is due. One he has not told of is a new one. */
+async function billChange(t: string, text: string, desk: Desk, c: LineContext): Promise<Read | null> {
+  const m = desk.has.ledger ? BILL_NOW.map((re) => re.exec(t)).find(Boolean) : null;
+  if (!m) return null;
+  const amt = /^\$?\s?(\d[\d,]*(?:\.\d{1,2})?)(?:\s*(?:dollars|bucks|a\s+month))?$/i.exec(m[2]!.trim()), cents = amt ? centsOf(amt[1]!) : null, day = cents ? null : readWhen(lower(m[2]!), desk.today).day?.iso ?? null;
+  if (!cents && !day) return null;
+  const open = (await desk.bills()).filter((b) => namedBy(m[1]!, b.data.vendor) && !isPaid(b.data)).sort((a, b) => (a.data.dueDate ?? "9999").localeCompare(b.data.dueDate ?? "9999"));
+  const put = (b: (typeof open)[number]): ProposalContent => ({ kind: "edit", of: "bill", items: [{ id: b.id, title: b.data.vendor }], set: cents ? { act: "amount", cents } : { act: "due", due: day } });
+  if (new Set(open.map((b) => b.data.vendor.toLowerCase())).size > 1) return { kind: "choose", title: "Which Bill?", options: open.slice(0, 4).map((b): AskOption => ({ key: b.id, label: b.data.vendor, ...(b.data.dueDate ? { sub: `Due ${weekdayShortDate(b.data.dueDate)}` } : {}), act: keepAct(put(b)) })) };
+  if (open[0]) return doing(put(open[0]));
+  if (!cents) return tell(lineCase(`No ${titleCase(m[1]!)} Bill Saved`) + "\nNothing Was Changed");
+  const got = await c.planned(classifyLine(`${m[1]} bill $${cents / 100}`, desk.today, c.ctx));
+  return got ? doing({ kind: "save", plan: [{ ...got.plan, write: { raw: text } }], ...(got.names ? { names: got.names } : {}) }) : null;
+}
 async function billPaid(t: string, desk: Desk): Promise<Read | null> {
   const m = MARK_PAID.exec(t) ?? IS_PAID.exec(t) ?? PAID.exec(t);
   if (!m || !desk.has.ledger || /^(?:me|us|back)\b/i.test(m[1]!)) return null;
@@ -549,7 +568,7 @@ export async function spentRight(t: string, text: string, desk: Desk, c: LineCon
 // ---- WHEN COULD IT BE ----
 
 const SOMETIME = /\b(?:some\s?time|whenever\s+i(?:['\u2019]?m|\s+am)\s+(?:free|open)|when\s+i(?:['\u2019]?m|\s+am)\s+(?:free|open)|in\s+an?\s+open\s+(?:slot|spot|time))\b/i;
-const FIND_TIME = /^(?:(?:find|get|look\s+for|pick|suggest)\s+(?:me\s+|us\s+)?(?:an?\s+|some\s+|the\s+)?(?:good\s+|best\s+|open\s+|free\s+)*(?:times?|slots?|spots?|openings?|windows?|days?)\s+(?:for|to)\s+|(?:fit|squeeze)\s+in\s+|(?:when|what\s+time|what\s+day)\s+(?:can|could|should|would)\s+(?:i|we)\s+(?:fit(?:\s+in)?|squeeze\s+in|do|schedule|get\s+in)\s+|(?:what['\u2019]?s|what\s+is|when['\u2019]?s|when\s+is)\s+(?:an?\s+|the\s+)?(?:good|best|open|free)\s+(?:time|day)\s+(?:for|to)\s+)(.+)$/i;
+const FIND_TIME = /^(?:(?:find|get|look\s+for|pick|suggest)\s+(?:me\s+|us\s+)?(?:an?\s+|some\s+|the\s+)?(?:good\s+|best\s+|open\s+|free\s+)*(?:times?|slots?|spots?|openings?|windows?|days?)\s+(?:for|to)\s+|(?:fit|squeeze)\s+in\s+|(?:when|what\s+time|what\s+day)\s+(?:can|could|should|would)\s+(?:i|we)\s+(?:(?:fit(?:\s+in)?|squeeze\s+in|do|schedule|get\s+in)\s+|(?=(?:meet|meet\s+up|get\s+together|work\s?out|train|lift|golf|play|practice|have\s+(?:lunch|dinner|coffee|breakfast))\b))|(?:what['\u2019]?s|what\s+is|when['\u2019]?s|when\s+is)\s+(?:an?\s+|the\s+)?(?:good|best|open|free)\s+(?:time|day)\s+(?:for|to)\s+)(.+)$/i;
 /** The hour a thing like that is at, when his calendar has none to go by. */
 const HOUR_OF: [RegExp, string][] = [[/\bbreakfast\b/i, "08:00"], [/\bbrunch\b/i, "10:30"], [/\bcoffee\b/i, "10:00"], [/\blunch\b/i, "12:00"], [/\b(?:drinks?|happy hour)\b/i, "17:30"], [/\b(?:dinner|supper)\b/i, "18:30"]];
 const DAY_SAID = /\s*\b(?:(?:on|for|by|this|next|coming|later|any\s?time|early|late|in\s+the|over\s+the|sometime)\s+)*(?:today|tonight|tomorrow|week(?:end|day)?s?|month|morning|afternoon|evening|night|(?:sun|mon|tues|wednes|thurs|fri|satur)days?)\b/gi;
@@ -559,6 +578,8 @@ async function findTime(t: string, text: string, desk: Desk, c: LineContext): Pr
   const said = m?.[1] ?? put?.[1];
   if (!said) return null;
   const long = new RegExp(`\\b(?:for\\s+)?${SPAN}\\b(?:\\s+(?:long|of))?`, "i").exec(said), mins = long ? minutesIn(long[1]!) ?? 60 : 60;
+  // "When can I meet Kim": the thing to do is the meeting.
+  const doing_ = !!m && /^(?:when|what)\b/i.test(t) && /^(?:meet|get\s+together|work\s?out|train|lift|golf|play|practice|have)\b/i.test(said);
   const what = strip(said.replace(long?.[0] ?? /$^/, " ").replace(SOMETIME, " ").replace(DAY_SAID, " ").replace(/\s+/g, " ").trim()).replace(/^(?:an?|my|the)\s+/i, "").replace(/\s+(?:in|at|on|for)$/i, "");
   if (!what || what.split(/\s+/).length > 9) return null;
   const asked = readSpan(lower(said), desk.today), week = { from: desk.today, to: addDays(desk.today, 6), label: "in the Next 7 Days" } as { from: string; to: string; label: string; part?: DayPart };
@@ -576,7 +597,7 @@ async function findTime(t: string, text: string, desk: Desk, c: LineContext): Pr
   const len = mins % 60 ? `${mins} Minutes` : `${mins / 60} ${mins === 60 ? "Hour" : "Hours"}`;
   if (!spots.length) return tell(lineCase(`Nothing Open for ${len} ${s.label} · ${title} Is Not on Your Calendar`));
   const slot = (x: { day: string; at: number }) => ({ date: x.day, start: minToHHMM(x.at), end: minToHHMM(x.at + mins) });
-  return { kind: "choose", title: lineCase(`When for ${title}?`), lines: [lineCase(`${len} · Open on Your Calendar`), "Nothing saved yet"], fill: `${title} `, options: spots.sort((a, b) => a.day.localeCompare(b.day) || a.at - b.at).map((x): AskOption => ({ key: `${x.day}:${x.at}`, label: slotWords(slot(x)), act: keepAct({ kind: "save", plan: [{ kind: "event", title, result: { kind: "event", title, ...slot(x) }, write: { raw: text } }] }) })) };
+  return { kind: "choose", title: lineCase(`When ${doing_ ? "to" : "for"} ${title}?`), lines: [lineCase(`${len} · Open on Your Calendar`), "Nothing saved yet"], fill: `${title} `, options: spots.sort((a, b) => a.day.localeCompare(b.day) || a.at - b.at).map((x): AskOption => ({ key: `${x.day}:${x.at}`, label: slotWords(slot(x)), act: keepAct({ kind: "save", plan: [{ kind: "event", title, result: { kind: "event", title, ...slot(x) }, write: { raw: text } }] }) })) };
 }
 
 // ---- A PAGE, OR ONE OF HIS THINGS, OPENED ----
@@ -668,5 +689,5 @@ export async function alsoDoes(text: string, asked: string, desk: Desk, c: LineC
   if (MAIL_JOB.test(t) && !/^(?:mark|label|flag|star|snooze)\b(?!.*\b(?:e-?mails?|inbox|mail|thread|message)\b)/i.test(t)) return { kind: "errand", job: lineCase(titleCase(t)), text };
   if (!t || /^(?:if|unless|when|maybe)\b/i.test(t)) return null;
   return newCard(t, desk, c) ?? (await beforeIt(t, text, desk)) ?? remindThat(t, text, desk, c.ctx.morning ?? "08:00") ?? putOn(t, text, desk, c.ctx.morning ?? "08:00") ?? whenThere(t, text, desk, c.ctx.morning ?? "08:00") ?? rings(t, text, desk) ?? hisHours(t, desk) ?? keptFree(t, text, desk) ?? (await newList(t, desk)) ?? (await starts(t, desk)) ?? (await came(text, desk, c)) ?? (await onCard(t, text, desk, c))
-    ?? (await billPaid(t, desk)) ?? (await savedUp(t, desk)) ?? (await budget(t, desk)) ?? (await balance(t, desk)) ?? subscription(t, desk) ?? body(t, desk) ?? ranked(t, desk, c) ?? (await steps(t, desk, c)) ?? (await joins(t, desk));
+    ?? (await billChange(t, text, desk, c)) ?? (await billPaid(t, desk)) ?? (await savedUp(t, desk)) ?? (await budget(t, desk)) ?? (await balance(t, desk)) ?? subscription(t, desk) ?? body(t, desk) ?? ranked(t, desk, c) ?? (await steps(t, desk, c)) ?? (await joins(t, desk));
 }

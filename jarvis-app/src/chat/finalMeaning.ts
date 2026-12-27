@@ -55,8 +55,12 @@ function person(before: string, after: string, names: readonly string[]): string
 
 /** What he means by the end of the line. The line itself when he never changed his mind. */
 const PLAINER: [RegExp, string][] = [
+  // "Mom said to call her": the thing to do is the call, and "her" is Mom.
+  [/^((?:my\s+)?[A-Za-z][\w'\u2019-]*)\s+(?:said|asked\s+me|told\s+me|wants\s+me|needs\s+me|reminded\s+me|texted\s+me|says)\s+to\s+(call|text|email|phone|ring|see|meet|pay|visit)\s+(?:her|him|them)(?:\s+back)?(?=\s|$|[.!])/i, "$2 $1"],
+  [/^((?:my\s+)?[A-Za-z][\w'\u2019-]*)\s+(?:asked\s+me|told\s+me|wants\s+me|needs\s+me|reminded\s+me)\s+to\s+(send|give|bring|get|show|mail|buy|make|write|tell)\s+(?:her|him|them)\s+(?=\S)/i, "$2 $1 "],
+  [/^(?:my\s+)?[A-Za-z][\w'\u2019-]*\s+(?:asked\s+me|wants\s+me|needs\s+me|reminded\s+me)\s+to\s+(?=[a-z])/i, "i need to "],
   // "Add a task to call the bank", "new event: dinner Friday at 7": what it is comes after the word for it.
-  [/^(?:(?:please|can you|could you)\s+)*(?:add|make|create|put\s+in|new|start)\s+(?:an?\s+|another\s+|the\s+)?(?:new\s+)?(?:task|to-?do|to-?do\s+item)\s*(?:\s+(?:to|for|called|named|that\s+says)\s+|\s*[:\u2013-]\s*)(?=\S)/i, ""],
+  [/^(?:(?:please|can you|could you)\s+)*(?:add|make|create|put\s+in|new|start)\s+(?:an?\s+|another\s+|the\s+)?(?:new\s+)?(?:task|to-?do|to-?do\s+item)\s*(?:\s+(?:to|for|called|named|that\s+says)\s+(?!(?:my|the|our)\s+(?:[\w'\u2019-]+\s+){0,4}(?:inbox|list|tasks|to-?dos?|project|area)\b)|\s*[:\u2013-]\s*)(?=\S)/i, ""],
   [/^(?:(?:please|can you|could you)\s+)*(?:add|make|create|put\s+in|new|schedule|set\s+up)\s+(?:an?\s+|another\s+|the\s+)?(?:new\s+)?(?:event|calendar\s+event|appointment)\s*(?:\s+(?:for|called|named)\s+(?!(?:today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next|this|\d)\b)|\s*[:\u2013-]\s*)(?=\S)/i, ""],
   [/^(?:(?:please|can you|could you)\s+)*(?:i(?:['\u2019]d|\s+would)?\s+(?:need|want|like)\s+to\s+be|i\s+need\s+(?:you\s+)?to\s+be|get\s+me)\s+reminded\s+(?=(?:to|about|of|that)\b)/i, "remind me "],
   [/^(?:(?:please|can you|could you|can i|could i)\s+)*(?:i\s+(?:need|want)|give\s+me|get|set(?:\s+me)?(?:\s+up)?|add|make(?:\s+me)?|create|put\s+in)\s+a(?:nother)?\s+(?:new\s+)?reminder\s+(?=(?:to|about|that)\b)/i, "remind me "],
@@ -68,7 +72,7 @@ const SENT = /^((?:i|we)\s+)?(?:just\s+)?(?:venmo(?:['\u2019]?d|ed)|zelle(?:['\u
 /** "I paid Marco 20 for pizza". */
 const PAID_THEM = /^((?:[Ii]|[Ww]e)\s+)?(?:[Jj]ust\s+)?(?:[Pp]aid|[Gg]ave|[Ss]ent)\s+((?!(?:the|for|on|at|my|off|out|in)\b)[A-Za-z][\w'\u2019-]*(?:\s+[A-Z][\w'\u2019-]*)?)\s+\$?(\d[\d,]*(?:\.\d{1,2})?)(?:\s+(?:dollars|bucks))?(\s+(?:for|on|at|yesterday|today|last|this)\b.*|)[.!]*$/;
 /** "The rent is due on the 1st": the thing is the rent, not "The Rent Is". */
-const IS_DUE = /^(?!remind\b)(?:the\s+|my\s+|our\s+)?([a-z][\w'\u2019 -]{1,50}?)\s+(?:is|are)\s+due\s+((?!to\b)\S.*)$/i;
+const IS_DUE = /^(?!remind\b)(?!(?:the\s+)?(?:first|second|third|fourth|fifth|last|next|other|rest)\b|(?:it|that|this|these|those|they|everything|what|when|which|nothing)\b)(?:the\s+|my\s+|our\s+)?([a-z][\w'\u2019 -]{1,50}?)\s+(?:is|are)\s+due\s+((?!to\b)\S.*)$/i;
 const REFUND = /^(?:(?:i|we)\s+)?(?:just\s+)?(?:got\s+|received\s+)?(?:an?\s+|my\s+|the\s+)?(?:\$\s?(\d[\d,]*(?:\.\d{1,2})?)\s+)?refund(?:ed)?\s*(?:of\s+|for\s+)?(?:\$?\s?(\d[\d,]*(?:\.\d{1,2})?)\s*(?:dollars\s+|bucks\s+)?)?(?:back\s+)?(?:from|by|at)\s+(.+)$/i;
 const OWED_FOR = "rent|mortgage|electric(?:ity)?|water|gas|internet|wifi|phone|cable|insurance|car insurance|health insurance|car payment|car note|tuition|day\\s?care|hoa|trash|heat|heating|credit card|student loans?|gym";
 const BILL_LEAD = /^(?:(?:can|could)\s+you\s+|please\s+)*(?:add|new|save|track|put\s+in|log|enter)\s+(?:(?:an?|the|my)\s+)?(?:new\s+)?bill\b\s*(?:for\s+|from\s+|called\s+|[:,\u2013-]\s*)?(?:my\s+|the\s+)?/i;
@@ -93,7 +97,7 @@ export function namesBig(line: string, names: readonly string[]): string {
 }
 const ADD_IT = /^(?:(?:please|can you|could you)\s+)*add\s+(?!["\u201c])(.+?)[.!]*$/i;
 /** "Save Kim's email: kim@x.com", "change Kim's number to 555 0134", "Kim's new number is ...": what her card says now. */
-const CARD_SAYS = /^(?:(?:save|add|put\s+in|put|note|store|update|change|set|fix|correct)\s+)?([A-Z][\w.'\u2019-]*(?:\s+[A-Z][\w.'\u2019-]*)?['\u2019]s)\s+(?:(?:new|current|correct|right|cell|work|home)\s+)*(phone(?:\s+number)?|number|cell|mobile|e-?mail(?:\s+address)?|address|birthday)\s*(?:\s+(?:is\s+now|is|to|as|=)\s+|\s*[:,\u2013-]\s*)(\S.*)$/;
+const CARD_SAYS = /^(?:(?:save|add|put\s+in|put|note|store|update|change|set|fix|correct)\s+)?([A-Z][\w.'\u2019-]*(?:\s+[A-Z][\w.'\u2019-]*)?['\u2019]s)\s+(?:(?:new|current|correct|right|cell|work|home)\s+)*(phone(?:\s+number)?|number|cell|mobile|e-?mail(?:\s+address)?|address|birthday)\s*(?:\s+(?:is\s+now|is|to|as|=)\s+|\s*[:,\u2013-]\s*|\s+(?=\+?[\d(][\d\s().-]{5,}\d$|\S+@\S+$))(\S.*)$/;
 /** The plain way of saying the same thing: "I need a reminder to call the vet" is "remind me to call the vet". */
 export function plainly(line: string): string {
   if (line.length > 400) return line;
@@ -107,10 +111,10 @@ export function plainly(line: string): string {
   const back = REFUND.exec(line.trim().replace(/[.!]+$/, "")), much = back?.[1] ?? back?.[2];
   if (back && much) return `got paid $${much} from ${back[3]}`;
   // "Add milk" is milk. "Add photos to the website" is a thing to do.
-  const added = ADD_IT.exec(line.trim());
-  if (added && !/\s(?:to|on|in|into|onto|for|as|under|with)\s/i.test(added[1]!) && added[1]!.split(/\s+/).length <= 6 && !/^(?:up|a\s+(?:new\s+)?(?:task|event|note|reminder|bill|contact|person|goal|project|list|decision|area)|(?:task|event|note|reminder|bill|contact|goal|project|decision|area)s?)\b/i.test(added[1]!)) return added[1]!;
   const card = CARD_SAYS.exec(line.trim().replace(/[.!]+$/, ""));
   if (card) return `${card[1]} ${card[2]!.replace(/\s+(?:number|address)$/i, (x) => (/^e-?mail/i.test(card[2]!) ? "" : x))} is ${card[3]}`;
+  const added = ADD_IT.exec(line.trim());
+  if (added && !/\s(?:to|on|in|into|onto|for|as|under|with)\s/i.test(added[1]!) && added[1]!.split(/\s+/).length <= 6 && !/\bsubscription\b/i.test(added[1]!) && !/^(?:up|a\s+(?:new\s+)?(?:task|event|note|reminder|bill|contact|person|goal|project|list|decision|area)|(?:task|event|note|reminder|bill|contact|goal|project|decision|area)s?)\b/i.test(added[1]!)) return added[1]!;
   return asBill(line) ?? line;
 }
 

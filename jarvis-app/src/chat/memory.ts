@@ -29,7 +29,7 @@ export interface Fact {
   self?: StrandCategory;
 }
 
-const LEAD = /^(?:(?:hey|ok(?:ay)?|so|btw|by the way|fyi|also|and|oh|just so you know|for the record|for (?:future )?reference|heads up|update|remember that|remember(?!\s+(?:to|when|how|if|the time)\b)|don['\u2019]?t forget that|keep in mind(?: that)?|you should know(?: that)?)(?=[,:\s])[,:\s]+)+/i;
+const LEAD = /^(?:(?:hey|ok(?:ay)?|so|btw|by the way|fyi|also|and|oh|just so you know|for the record|for (?:future )?reference|heads up|update|remember that|remember(?!\s+(?:to|when|how|if|the time)\b)|don['\u2019]?t forget that|remind me that|keep in mind(?: that)?|you should know(?: that)?)(?=[,:\s])[,:\s]+)+/i;
 const UNSURE = /\b(?:if|when|maybe|probably|might|i think|i guess|i hope|i wish|not sure|supposed to|should|could|would|will|gonna|going to|need(?:s)? to|have to|has to|want(?:s)? to|almost|until|unless|because)\b/i;
 
 /** Things that have an answer: a code, a size, a name, a favorite. The last words of what the sentence is about. */
@@ -62,7 +62,7 @@ const timed = (s: string, today: string) => { const w = readWhen(normalizeSpoken
 
 /** Something he said that will be true tomorrow, or null. */
 export function readFact(raw: string, today: string): Fact | null {
-  const told = /^\s*(?:[a-z]+[,\s]+)?(?:remember|don['\u2019]?t forget that|keep in mind|for (?:future )?reference|just so you know|fyi)\b/i.test(raw);
+  const told = /^\s*(?:[a-z]+[,\s]+)?(?:remember|don['\u2019]?t forget that|remind me that|keep in mind|for (?:future )?reference|just so you know|fyi)\b/i.test(raw);
   // A password may end on the mark a sentence would.
   const said = raw.trim().replace(LEAD, "").replace(/(?<!\S*\d\S*)!+$/, "").replace(/[.\s]+$/, "").trim();
   // "I actually like Fridays" says he likes them; the word is how he talks, and it stays in what is kept.

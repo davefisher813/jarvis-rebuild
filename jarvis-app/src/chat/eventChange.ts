@@ -94,7 +94,7 @@ export function readEventChange(raw: string): EventChange | null {
   if (told) { const s = splitTo("x " + told[2]!.replace(/^(?=(?:up|back|out|over)?\s*(?:to|for|until|till)\b)/i, "")); return s ? out({ kind: "move", query: naming(told[1]! + s.query.replace(/^x\b/, "")), when: s.when }, true) : null; }
   const did = new RegExp(`^(?:[Ii]|[Ww]e|[Tt]hey|[Hh]e|[Ss]he|[Cc]oach|[A-Z][a-z]+(?:\\s+[A-Z][a-z]+)?)\\s+(?:just\\s+|already\\s+)?(?:${MOVED})\\s+(.+)$`).exec(t);
   if (did) { const s = splitTo(did[1]!); return s ? out({ kind: "move", ...s }, true) : null; }
-  const now = /^(.+?)(?:\s+(?:is|are|will be|starts|start)|['\u2019]s)\s+now\s+(?:at\s+|on\s+|from\s+)?(.+)$/i.exec(t) ?? /^(.+?)(?:\s+(?:is|are|will be|starts|start)|['\u2019]s)\s+(?:at\s+|on\s+|from\s+)?(.+?)\s+instead(?:\s+of\s+.+)?$/i.exec(t);
+  const now = /^(.+?)(?:\s+(?:is|are|will be|starts|start)|['\u2019]s)\s+now\s+(?:at\s+|on\s+|from\s+)?(.+)$/i.exec(t) ?? (/\bnow[.!]*$/i.test(raw.trim()) ? /^(.+?)\s+(?:is|are|will be|starts|start)\s+(?:at\s+|on\s+|from\s+)?(.+?)(?:\s+now)?$/i.exec(t) : null) ?? /^(.+?)(?:\s+(?:is|are|will be|starts|start)|['\u2019]s)\s+(?:at\s+|on\s+|from\s+)?(.+?)\s+instead(?:\s+of\s+.+)?$/i.exec(t);
   if (now && onlyWhen(normalizeSpoken(now[2]!).toLowerCase(), "2026-01-05")) return out({ kind: "move", query: naming(now[1]!), when: now[2]!.trim() }, true);
 
   const cancel = /^(?:cancel|call off|scratch|scrap|nix|skip)\s+(.+)$/i.exec(t) ?? /^take\s+(.+?)\s+off\s+(?:of\s+)?(?:my\s+|the\s+)?(?:calendar|schedule)$/i.exec(t);

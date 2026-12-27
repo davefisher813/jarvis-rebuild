@@ -285,7 +285,7 @@ async function v(own: OwnWrites, of: StepKind, id: string): Promise<{ v?: string
 }
 
 const GONE: Record<EditOf, string> = { task: "That task is gone · Nothing was changed", event: "That Event Is Gone · Nothing Was Changed", note: "That Note Is Gone · Nothing Was Changed",
-  waiting: "That Follow-Up Is Gone · Nothing Was Changed", project: "That Project Is Gone · Nothing Was Changed", goal: "That Goal Is Gone · Nothing Was Changed", expense: "That Expense Is Gone · Nothing Was Changed" };
+  waiting: "That Follow-Up Is Gone · Nothing Was Changed", project: "That Project Is Gone · Nothing Was Changed", goal: "That Goal Is Gone · Nothing Was Changed", expense: "That Expense Is Gone · Nothing Was Changed", bill: "That Bill Is Gone · Nothing Was Changed" };
 
 /** A record made, a bill paid, a number set. */
 async function other(c: OtherChange, own: OwnWrites): Promise<Executed> {
@@ -308,6 +308,9 @@ async function other(c: OtherChange, own: OwnWrites): Promise<Executed> {
       // Its tasks first. With the project gone they are nobody's, and would look as if he had changed them.
       steps: [...await Promise.all(put.map(async (t): Promise<UndoStep> => ({ act: "drop", of: "task", id: t.id, name: t.title, ...(await v(own, "task", t.id)) }))), { act: "drop", of: c.of, id: r.id, name, ...(await v(own, c.of, r.id)) }] });
   }
+  // On top of what the day had: the line says what it comes to.
+  const had = c.kind === "log_metric" && c.add && typeof r.was?.value === "number" ? r.was.value : 0;
+  if (had && c.kind === "log_metric") says.receipt = `${says.receipt} · ${(Math.round((had + c.value) * 100) / 100).toLocaleString("en-US")}${c.unit ? ` ${titleCase(c.unit)}` : ""} in All`;
   const step: UndoStep = c.kind === "create_record" ? { act: "drop", of: c.of, id: r.id, name, ...(await v(own, c.of, r.id)) } : { act: "other", change: c, id: r.id, name, was: r.was ?? null };
   return done(own, { ...says, refs: kind ? [ref(kind, r.id, name)] : [], steps: [step] });
 }
@@ -318,7 +321,7 @@ async function edit(c: Extract<AppChange, { kind: "edit" }>, own: OwnWrites): Pr
   for (const item of c.items) {
     const now = await own.read(c.of, item.id).catch(() => null) as (TaskData & EventData) | null;
     if (!now) { why = GONE[c.of]; continue; }
-    const name = c.of === "task" ? now.text : c.of === "expense" ? (now as unknown as { merchant: string }).merchant : now.title || "Untitled";
+    const name = c.of === "task" ? now.text : c.of === "expense" ? (now as unknown as { merchant: string }).merchant : c.of === "bill" ? (now as unknown as { vendor: string }).vendor : now.title || "Untitled";
     if (name !== item.title) { why = `That ${EDIT_NOUN[c.of]} Changed Since · Nothing Was Changed`; continue; }
     const was = Object.fromEntries(fieldsOf(c.of, c.set, !!now.reminder).map((k) => [k, (now as unknown as Record<string, unknown>)[k] ?? null]));
     const r = await own.edit(c.of, item.id, c.set).catch(() => null);

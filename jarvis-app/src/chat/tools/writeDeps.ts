@@ -104,6 +104,7 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
         case "goal": return (await k.goals?.get(id))?.data ?? null;
         case "area": return (await k.areas?.get(id))?.data ?? null;
         case "expense": return await expense(id);
+        case "bill": return (await k.ledger?.getBill(id))?.data ?? null;
       }
     },
     // Only what the app reads back today: the rest are taken back by their own rules (undoSaved).
@@ -126,6 +127,7 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
         case "goal": if (k.projects) await unfileGoal(id, k.projects); await k.goals?.remove(id); break;
         case "area": await k.areas?.remove(id); break;
         case "expense": await k.tracker?.removeTx(id); break;
+        case "bill": await k.ledger?.removeBill(id); break;
       }
     },
     put: async (of, id, data) => !!(of === "task" ? await tasks.recreateFrom(data as never, id) : await events().recreateFrom(data as unknown as EventData, id)),
@@ -139,6 +141,7 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
         case "project": return await k.projects?.update(id, data as never) ?? false;
         case "goal": return await k.goals?.update(id, data as never) ?? false;
         case "expense": { const now = await expense(id); return !!now && !!await k.tracker!.saveTx(id, { ...now, ...data } as never); }
+        case "bill": return (await k.ledger?.correctBill(id, { ...(typeof data.amountCents === "number" ? { amount: data.amountCents / 100 } : {}), dueDate: (data.dueDate as string | null | undefined) ?? null }))?.ok ?? false;
       }
     },
     edit: async (of, id, set) => {
@@ -193,6 +196,10 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
           case "saved": return ok(k.goals.update(id, { saved: [...(g.data.saved ?? []), { d: set.on, amount: set.cents / 100 }] }));
           default: return no;
         }
+      }
+      if (of === "bill") {
+        const r = set.act === "amount" ? await k.ledger?.correctBill(id, { amount: set.cents / 100 }) : set.act === "due" ? await k.ledger?.correctBill(id, { dueDate: set.due }) : null;
+        return r?.ok ? { ok: true, changed: r.changed !== false } : no;
       }
       if (of === "expense") {
         const x = await expense(id);

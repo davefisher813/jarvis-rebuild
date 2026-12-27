@@ -11,8 +11,8 @@ import { weekdayShortDate } from "../../shared/dateFormat";
 import { formatMoney } from "../../money/types";
 import { plain } from "./plain";
 
-export type EditOf = "task" | "event" | "note" | "waiting" | "project" | "goal" | "expense";
-export const EDIT_NOUN: Record<EditOf, string> = { task: "Task", event: "Event", note: "Note", waiting: "Follow-Up", project: "Project", goal: "Goal", expense: "Expense" };
+export type EditOf = "task" | "event" | "note" | "waiting" | "project" | "goal" | "expense" | "bill";
+export const EDIT_NOUN: Record<EditOf, string> = { task: "Task", event: "Event", note: "Note", waiting: "Follow-Up", project: "Project", goal: "Goal", expense: "Expense", bill: "Bill" };
 export type RecordSet =
   | { act: "done" } | { act: "reopen" }
   | { act: "due"; due: string | null }
@@ -47,6 +47,7 @@ export function fieldsOf(of: EditOf, set: RecordSet, reminder: boolean): string[
   if (of === "project" && set.act !== "due" && set.act !== "rename" && set.act !== "area") return ["status", "closedOn", "holdUntil"];
   if (of === "goal" && set.act !== "rename") return set.act === "due" ? ["by"] : set.act === "area" ? ["tags"] : set.act === "saved" ? ["saved"] : ["state", "achievedOn"];
   if (of === "expense") return ["merchant", "name", "amountCents", "category", "date", "month"];
+  if (of === "bill") return ["amountCents", "dueDate"];
   switch (set.act) {
     case "done": return reminder ? ["reminder", "done"] : ["done", "due", "lastDone", "runLen", "bestRun", "doneCount", "lastCounted"];
     case "reopen": return reminder ? ["reminder", "done"] : ["done"];
@@ -105,6 +106,7 @@ export function editReceipt(set: RecordSet, names: string[], next?: string, of: 
   // What each of these is called when it is finished: a thing he waits for arrives, and a goal is reached.
   if (!many && set.act === "done" && of === "waiting") return `Off Your Waiting List: ${one}`;
   if (!many && set.act === "reopen" && of === "waiting") return `Waiting Again: ${one}`;
+  if (!many && of === "bill") return lineCase(`${one} · ${saysOf(set)}`);
   if (!many && set.act === "done" && of === "goal") return `Goal Achieved: ${one}`;
   if (!many && set.act === "saved") return `${formatMoney(set.cents / 100, { always: true })} Toward ${one}\n${weekdayShortDate(set.on)}`;
   if (set.act === "steps") return `Added to ${one}\n${set.add.map(plain).join("\n")}`;

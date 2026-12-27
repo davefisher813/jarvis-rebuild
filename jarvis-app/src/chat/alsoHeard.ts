@@ -94,10 +94,13 @@ const WILL_BE = /^(?!(?:i|we|it|that|this|there|what|who|where|when|how|practice
 /** Kept as he said it, with the day written out, because "tomorrow" is not tomorrow for long. */
 export function whereabouts(text: string, today: string): string | null {
   const t = text.trim().replace(/[.!]+$/, ""), w = readWhen(t.toLowerCase(), today);
-  if (!WILL_BE.test(t) || !w.day || w.day.past || w.time || w.repeat || t.length > 120) return null;
+  // Off school, out of town, visiting: that is the whole day, and it goes on the calendar (dayOff).
+  if (!WILL_BE.test(t) || OFF.test(t) || NO.test(t) || !w.day || w.day.past || w.time || w.repeat || t.length > 120) return null;
   const on = w.day.through ? `${shortDate(w.day.iso)} to ${shortDate(w.day.through)}` : weekdayShortDate(w.day.iso), out = `${t.slice(0, w.day.at).replace(/\s+(?:on|from|for)\s*$/i, "").trimEnd()} ${w.day.through ? "from " : ""}${on}${t.slice(w.day.end)}`.replace(/\s+/g, " ").trim();
   return out[0]!.toUpperCase() + out.slice(1);
 }
+/** Talk about time he spent, or about how he is: nothing to file, and nothing to look for. */
+export const PASSED = /^(?:i\s+|we\s+)?(?:just\s+)?spent\s+(?:about\s+|like\s+|over\s+)?(?:\d+(?:\.\d+)?|an?|half\s+an?|all|the\s+(?:whole|entire)|most\s+of|a\s+(?:few|couple)(?:\s+of)?)\s*(?:hours?|hrs?|min(?:ute)?s?|days?|weeks?|morning|afternoon|evening|night|day|week)\b/i;
 const TELLS = /^(?:i|we|you|he|she|they|it|that|this|there)(?:['\u2019](?:m|s|re|ve|ll|d))?\s|\b(?:can(?:['\u2019]?t|not)|won['\u2019]?t|didn['\u2019]?t|doesn['\u2019]?t|don['\u2019]?t|isn['\u2019]?t|aren['\u2019]?t|wasn['\u2019]?t|weren['\u2019]?t|was|were|went|has been|have been|had|said|says|told|thinks|wants|moved|delayed|postponed|cancell?ed|happened|sucks|sucked|rocks|came|left|arrived|showed up|called back|broke|died|quit|texted|emailed|answered|paid me|won|lost|tied|beat|ended|started|finished)\b/i;
 /** "Practice went well" opens on a word that is also something to do. What is said of it right after says which. */
 const SAID_OF = /^\S+(?:\s+(?:today|yesterday|tonight|just))?\s+(?:was|were|went|is|are|has|had|got|came|ended|started|finished|moved|happened|sucked|rocked|ran)\b/i;

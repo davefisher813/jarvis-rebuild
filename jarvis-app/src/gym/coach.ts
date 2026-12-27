@@ -102,6 +102,10 @@ export function readCoach(programs: Program[], workouts: Workout[], today: strin
     if (!o.here && !o.about && !(/^(?:how|what|when|show|recap|sum)/.test(t) && /\b(?:my|i|i'm)\b/.test(t) && !/\btasks?\b/.test(t))) return null;
     const named = liftsNamed(t, rows);
     // "What's my next workout" is his program. "What's my workout tomorrow" may be one on his calendar, and is read there.
+    // A lift he asks about by name and has never logged: that is the answer, said plainly.
+    const lift = named.length ? null : /\b(bench(?: press)?|squats?|deadlifts?|overhead press|military press|shoulder press|incline(?: press)?|curls?|pull-?ups?|chin-?ups?|push-?ups?|leg press|lat pulldowns?)\b/.exec(t);
+    if (lift && !/\b(?:buy|sell|should|remind|schedule|add|move|sit|park|team)\b/.test(t) && /\b(?:how (?:much|many|did|was|is)|what(?:'s| is| was| did)|when did|best|max|pr|last time)\b/.test(t) && /\b(?:i|my|i'm)\b/.test(t))
+      return { text: `No ${liftTitle(lift[1]!)} Logged Yet · Say a set like “bench 185 for 8” and it’s in`, refs: [] };
     const open = o.here || !!o.about || (OWN.test(t) && (!NEXT.test(t) || /\bnext (?:workout|lift|training day)\b|^what(?:'s|s| is)? (?:my )?(?:workout|lift)(?: for)?(?: today)?\??$/.test(t)));
     if (!open && !named.length) return null;
     const newest = all[all.length - 1];

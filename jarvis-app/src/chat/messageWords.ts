@@ -72,7 +72,11 @@ export function askedOf(rest: string): string | null {
 }
 
 /** `changed`: something of his was moved or called off a moment ago, so "the new time" has an answer. */
-export function readMessage(raw: string, people: readonly Person[], o: { changed?: boolean } = {}): MessageAsk | null {
+/** "Invite Kim to dinner tomorrow": a message to Kim, asking. */
+const INVITE = /^(?:please\s+|can you\s+|could you\s+)*invite\s+(.+?)\s+(?:to|over\s+for|for)\s+(.+?)[.!]*$/i;
+const invited = (raw: string): string => { const m = INVITE.exec(raw.trim()); return m && !/\b(?:event|calendar|practice group)\b/i.test(m[2]!) ? `text ${m[1]} do you want to come to ${m[2]}?` : raw; };
+export function readMessage(raw_: string, people: readonly Person[], o: { changed?: boolean } = {}): MessageAsk | null {
+  const raw = invited(raw_);
   const t = raw.trim().replace(/\s+/g, " ").replace(POLITE, "");
   if (t.length > 1200 || /\?\s*$/.test(t) && !/^(?:text|email|message|tell|send)\b/i.test(t)) return null;
   const m = OPENS.exec(t);

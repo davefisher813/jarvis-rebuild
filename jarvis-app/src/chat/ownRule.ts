@@ -31,7 +31,8 @@ export function ruleFor(c: ProposalContent, power: Power, own: boolean): Ruled {
       case "draft_message": return { rule: c.medium ? "card" : "free" };
       case "move_event": return tier("eventMove");
       // Its name, its place or how long it runs: a change to his calendar by his own words, under the same setting as its hour.
-      case "edit": return c.of === "event" && c.set.act !== "note" && c.set.act !== "alert" ? tier("eventMove") : { rule: "free" };
+      // What a bill comes to, or when it is due, is money owed: it is read before it changes, as adding one is.
+      case "edit": return c.of === "bill" ? { rule: "card" } : c.of === "event" && c.set.act !== "note" && c.set.act !== "alert" ? tier("eventMove") : { rule: "free" };
       // Several things in one save: the strictest of them holds for the whole. An event whose day or time was a guess is not his words yet.
       case "save": return strictest(c.plan.map((p) => p.kind === "event" ? (p.unsure ? strictest([tier("eventAdd"), { rule: "card" }]) : tier("eventAdd")) : { rule: p.kind === "bill" ? "card" as const : "free" as const }));
       // A task, a change to one, what he waits for, a set he says between two lifts, a decision, a correction, and words put in the composer

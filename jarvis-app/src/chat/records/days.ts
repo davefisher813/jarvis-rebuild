@@ -107,7 +107,7 @@ async function free(w: World, s: AskSpan, q: string): Promise<Read> {
   ];
   if (!hits.length && whole.length) return answered([`${whole.map((e) => e.data.title).join(" and ")} ${whole.length === 1 ? "Is" : "Are"} All Day ${s.label} · Nothing Else Is on It`, ...tail.filter((l) => !l?.startsWith("All Day"))], whole.map(eventRef));
   if (!hits.length) return answered([`${yes ? (busy || any ? "No · " : "Yes · ") : ""}Nothing on Your Calendar ${label}`, ...tail], [...whole, ...(next ? [next] : [])].map(eventRef));
-  if (timeFor && !fit) { const room = gaps.filter((g) => g.to - g.from >= 45); return answered([room.length ? `Yes · ${label} · ${room.map(gapWords).join(", ")}` : `No · ${label} Has No Stretch of 45 Minutes`, ...hits.map((e) => `${e.data.title} · ${at(e)}`), ...tail], hits.map(eventRef)); }
+  if (timeFor && !fit) { const room = gaps.filter((g) => g.to - g.from >= 45); return answered([room.length ? `Yes · ${label} · ${room.map(gapWords).join(", ")}` : `No · ${label} ${gaps.length ? "Has No Stretch of 45 Minutes" : "Is Full"}`, ...hits.map((e) => `${e.data.title} · ${at(e)}`), ...tail], hits.map(eventRef)); }
   if (fit) { const n = Number(fit[1]) || (/^half/.test(fit[1]!) ? 0.5 : ({ a: 1, an: 1, one: 1, two: 2, three: 3 } as Record<string, number>)[fit[1]!] ?? 1), need = n * (/^h/.test(fit[2]!) ? 60 : 1), room = gaps.filter((g) => g.to - g.from >= need); if (room.length) return answered([`Yes · ${label} · ${room.map(gapWords).join(" · ")}`, ...hits.map((e) => `${e.data.title} · ${at(e)}`), ...tail], hits.map(eventRef)); }
   const head = !gaps.length ? `${yes ? (busy || any ? "Yes · " : "No · ") : ""}${label} Is Full` : `${yes ? (busy || any ? "Yes · " : "Partly · ") : ""}${label}`;
   return answered([head, ...hits.map((e) => `${e.data.title} · ${at(e)}`), gaps.length ? `Free ${gaps.map(gapWords).join(" · ")}` : null, ...tail], hits.map(eventRef));
@@ -319,6 +319,13 @@ export async function aboutDays(w: World): Promise<Read | null> {
   const near = await beside(w, q);
   if (near) return near;
   if (LEAVE.test(q) && /^(?:when|what time|how (?:early|soon|late)|do i|should i|leave)\b/.test(q)) return leaving(w, s);
+  // "Who's at practice Tuesday", and it is not on that day: said, with the next one, before anybody is named.
+  if (s && s.from === s.to && /^who(?:'?s| is| all is| else is|'?ll be| will be)? (?:going to be |gonna be )?(?:at|coming to|going to|in|making it to|on)\b/.test(q)) {
+    const said = subjectOf(q, new RegExp(`${DROP.source}|\\b(?:coming|going|making|else|gonna)\\b`)), on = said.length ? (await named(w, said, s, false))[0] : undefined, next = said.length && !on ? (await named(w, said, null, false))[0] : undefined;
+    // What he told about it is still the answer when he told something.
+    const told = next ? (await desk.facts()).some((k) => said.every((x) => k.text.toLowerCase().includes(x))) : false;
+    if (next && !told) return answered([`No ${titleCase(said.join(" "))} ${s.label}`, `Next Is ${dayLabel(next.on, today)}, ${at(next.ev)}`], [eventRef(next.ev)]);
+  }
   const words = subjectOf(q, DROP), who = peopleSaid(q, await desk.people()), today_: AskSpan = { from: today, to: today, label: "Today" };
   // Whether somebody else is free is on their calendar, not his. What his says about that time is what can be said.
   if (who.length && FREE.test(q) && /^(?:is|are|will|when (?:is|are)) (?!i\b|we\b)/.test(q)) {

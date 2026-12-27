@@ -59,7 +59,7 @@ const RANK: Record<string, "high" | "low" | null> = { high: "high", top: "high",
 const NUM: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40, "forty five": 45, "forty-five": 45 };
 
 /** His list of things to do, which is the app's own and not a note. */
-const OWN_LIST = /^(?:to-?do|task|tasks|waiting|reminders?)\s+list$/i;
+const OWN_LIST = /^(?:(?:my|the|our)\s+)?(?:(?:to-?do|task|tasks|waiting|reminders?)\s+)?list$/i;
 const strip = (s: string) => s.trim().replace(/^["“]|["”]$/g, "").trim();
 /** "The plumber task" is the plumber; "my vitamins reminder" is the vitamins, and a reminder. */
 function named(q: string): { query: string; of?: Which } {
@@ -150,7 +150,7 @@ const RULES: Rule[] = [
 
   // ---- where an event is, and how long ----
   [/^(?:set|change|update)\s+the\s+(?:location|place|address|venue)\s+(?:of|for)\s+(.+?)\s+to\s+(.+)$/i, (m) => ({ act: "place", query: m[1]!, to: m[2]!, of: "event" })],
-  [/^(.+?)(?:\s+(?:is|will be|got moved to|moved to)|['\u2019]s)\s+(?:now\s+)?(?:at|in)\s+(?!\d)(.+)$/i, (m) => (isWhen(m[2]!) || /^(?:i|we|he|she|they|it|what|who|where|there)$/i.test(m[1]!) || readsWhen(m[2]!) ? null : { act: "place", query: m[1]!, to: m[2]!.replace(/\s+(?:now|instead)$/i, ""), of: "event", ...said })],
+  [/^(.+?)(?:\s+(?:is|will be|got moved to|moved to)|['\u2019]s)\s+(?:now\s+)?(?:at|in)\s+(?!\d)(.+)$/i, (m) => (isWhen(m[2]!) || /^(?:i|we|he|she|they|it|what|who|where|there)$/i.test(m[1]!) || readsWhen(m[2]!) ? null : { act: "place", query: m[1]!, to: m[2]!.replace(/\s+(?:now|instead)$/i, "").replace(/^the\s+(?=\S)/i, ""), of: "event", ...said })],
   [/^the\s+(?:location|place|address|venue)\s+(?:of|for)\s+(.+?)\s+is\s+(.+)$/i, (m) => ({ act: "place", query: m[1]!, to: m[2]!, of: "event", ...said })],
   [/^(?:make|set)\s+(.+?)\s+((?:\d{1,3}(?:\.5)?|half an?|an?|one|two|three|four)\s*(?:minutes?|mins?|hours?|hrs?)(?:\s+and\s+a\s+half)?)(?:\s+long)?$/i, (m) => ({ act: "length", query: m[1]!, when: m[2]!, of: "event" })],
   [/^(?:extend|shorten|stretch|cut)\s+(.+?)\s+(?:to|until|till)\s+(.+)$/i, (m) => ({ act: "length", query: m[1]!, when: /\d\s*(?:h|m)/i.test(m[2]!) && !/[ap]\.?m/i.test(m[2]!) ? m[2]! : `until ${m[2]!}`, of: "event" })],

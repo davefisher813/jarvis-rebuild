@@ -768,6 +768,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     // not answer, still has its lines about "my agents" read, so the answer is an honest none or an honest unknown and never a guess.
     if (!supabase) return false;
     const line = readTeam(text, now.members) ?? (now.members.length && readProblem(text) ? { kind: "all" as const } : null);
+    // Something wrong with the app, and nobody in the Room to hear it yet: it is kept for them, and goes the moment one is there.
+    if (!line && readProblem(text)) { await handOver(text, "past"); return true; }
     if (!line) return false;
     if (line.kind === "can") {
       // WHO CAN DO THIS (10/10 item 06): answered from his tiers as the server holds them now, read fresh, never from an earlier read.

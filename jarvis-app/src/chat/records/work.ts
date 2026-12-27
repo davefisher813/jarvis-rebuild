@@ -96,7 +96,7 @@ async function gotDone(w: World, s: AskSpan): Promise<Read> {
 
 const VERBS: [RegExp, RegExp, string][] = [
   [/\b(?:call|phone|ring)\b/, /^(?:call|phone|ring|call back)\b/i, "Call"], [/\b(?:e-?mail|write to|reply to)\b/, /^(?:e-?mail|write|reply)\b/i, "Email"], [/\btext\b/, /^text\b/i, "Text"],
-  [/\bpay\b/, /^pay\b/i, "Pay"], [/\b(?:buy|get|pick up|shop for)\b/, /^(?:buy|get|pick up|grab|order)\b/i, "Get"], [/\b(?:order)\b/, /^order\b/i, "Order"], [/\b(?:meet|see|talk to)\b/, /^(?:meet|see|talk to|speak to|visit)\b/i, "See"], [/\b(?:fix|repair)\b/, /^(?:fix|repair)\b/i, "Fix"],
+  [/\bpay\b/, /^pay\b/i, "Pay"], [/\b(?:get back to|respond to|reply to|answer)\b/, /^(?:call|text|e-?mail|reply|respond|write|get back|follow up|answer)\b/i, "Get Back To"], [/\b(?:buy|get(?! back)|pick up|shop for)\b/, /^(?:buy|get|pick up|grab|order)\b/i, "Get"], [/\b(?:order)\b/, /^order\b/i, "Order"], [/\b(?:meet|see|talk to)\b/, /^(?:meet|see|talk to|speak to|visit)\b/i, "See"], [/\b(?:fix|repair)\b/, /^(?:fix|repair)\b/i, "Fix"],
 ];
 const HAVE_TO = /^(?:who|whom|what|which|anyone|anybody|anything|is there (?:anyone|anybody|anything)|do i have (?:anyone|anybody|anything)) .*?\b(?:need|have|got|supposed|should|owe|left|want|meant)\b.*?\bto (.+)$/;
 /** "Who do I need to call": the ones on his list that start with it. */

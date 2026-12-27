@@ -16,7 +16,12 @@ const ORDER = /^(?:add|put|move|cancel|delete|remind|text|email|call|show|open|f
 export function onlyAnswer(a: Pick<Ask, "title" | "fill">, text: string, today: string, next: boolean): string | null {
   const plain = text.trim().replace(/[.!]+$/, "");
   if (!plain || /\n/.test(plain) || plain.length > 200 || a.fill === undefined) return null;
-  if (onlyWhen(normalizeSpoken(plain).toLowerCase(), today)) return /\b(?:When|Time)\b/.test(a.title) ? plain.replace(/^(?:at|on|for)\s+/i, "") : null;
+  // "How Much Was the Electric Bill?" and he says "120", "$84.20" or "about 40 bucks".
+  if (/^How Much\b/.test(a.title)) { const n = /^(?:(?:it\s+was|it'?s|about|around|like|exactly)\s+)*\$?\s*(\d[\d,]*(?:\.\d{1,2})?)(?:\s*(?:dollars|bucks|even))?$/i.exec(plain); return next && n ? n[1]! : null; }
+  // "What Was the Score of the Game?" and he says "6 to 2", which is no time of day here.
+  const tells = /^What (?:Was|Were)\b/.test(a.title);
+  if (!tells && onlyWhen(normalizeSpoken(plain).toLowerCase(), today)) return /\b(?:When|Time)\b/.test(a.title) ? plain.replace(/^(?:at|on|for)\s+/i, "") : null;
+  if (tells) return next && !readNeverMind(plain) && !readUndo(plain) && !looksLikeQuestion(plain) && !ORDER.test(plain) ? plain.replace(/^(?:it|they)\s+(?:was|were)\s+/i, "") : null;
   if (!next || readChatter(plain) || readNeverMind(plain) || readUndo(plain) || looksLikeQuestion(plain)) return null;
   if (/\bWho\b/.test(a.title)) { const m = NAME.exec(plain); return m && !ORDER.test(m[1]!) ? m[1]! : null; }
   return /\bSay\?$|\bof What\?$|^What's at\b/.test(a.title) ? plain.replace(/^to\s+/i, "") : null;
