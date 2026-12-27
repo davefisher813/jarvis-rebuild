@@ -13,7 +13,7 @@ const TOKEN = "jarvis_agent_" + "d".repeat(43);
 const M1 = "70000000-0000-0000-0000-000000000001";
 const M2 = "70000000-0000-0000-0000-000000000002";
 
-function rig(opts: { no0083?: boolean; owed?: { id: string; at: string }[][] } = {}) {
+function rig(opts: { no0083?: boolean; owed?: { id: string; at: string }[][]; waiting?: number } = {}) {
   const calls: { fn: string; args: Record<string, unknown> }[] = [];
   let clock = Date.parse("2026-12-21T15:00:00Z");
   const owed = [...(opts.owed ?? [])];
@@ -29,7 +29,7 @@ function rig(opts: { no0083?: boolean; owed?: { id: string; at: string }[][] } =
         const ms = args.p_wait_ms as number;
         const batch = owed.shift() ?? [];
         if (!batch.length) clock += ms;
-        return { data: { messages: batch, seat: args.p_seat, acked: Array.isArray(args.p_ack) ? (args.p_ack as unknown[]).length : 0, answered_at: new Date(clock).toISOString() }, error: null };
+        return { data: { messages: batch, seat: args.p_seat, acked: Array.isArray(args.p_ack) ? (args.p_ack as unknown[]).length : 0, answered_at: new Date(clock).toISOString(), ...(opts.waiting === undefined ? {} : { waiting: opts.waiting }) }, error: null };
       }
       if (fn === "continuity_room_ack") return { data: { acked: (args.p_ids as unknown[]).length }, error: null };
       if (fn === "continuity_room_post_seat") return { data: { id: M1, purpose: args.p_purpose }, error: null };
@@ -136,6 +136,32 @@ describe("the group chat's delivery (0083)", () => {
     await handleAgentRequest(post("board", {}), deps);
     expect(fns(calls)).toContain("continuity_room_deliver");
     expect(fns(calls)).not.toContain("continuity_room_take");
+  });
+
+  // 27 December 2026: a seat that had fallen behind was handed 200 old messages on every call, and the one that woke it was not among them.
+  it("a hand-over is a page: a database that sends 200 is cut to its newest 20 here, and what is left out is counted", async () => {
+    const many = Array.from({ length: 200 }, (_, i) => ({ id: "70000000-0000-0000-0000-" + String(i).padStart(12, "0"), at: new Date(Date.parse("2026-12-21T10:00:00Z") + i * 1000).toISOString() }));
+    const lead = rig({ owed: [many] });
+    const r = await handleAgentRequest(post("board", {}), lead.deps);
+    const room = (r.body as { room: { messages: { id: string }[]; more?: number; cursor: string; needs_ack?: boolean } }).room;
+    expect(room.messages.map((m) => m.id)).toEqual(many.slice(-20).map((m) => m.id));
+    expect(room).toMatchObject({ more: 180, cursor: many.at(-1)!.at, needs_ack: true });
+    const wait = rig({ owed: [many] });
+    const w = await handleAgentRequest(post("room.wait", { seat: "Duet", wait_seconds: 5 }), wait.deps);
+    expect((w.body as { messages: unknown[] }).messages).toHaveLength(20);
+    expect(w.body).toMatchObject({ rang: true, more: 180, cursor: many.at(-1)!.at });
+    // Nothing is confirmed for the seat: the only thing that acknowledges is the runtime's own ack.
+    expect(fns(lead.calls).concat(fns(wait.calls))).not.toContain("continuity_room_ack");
+  });
+
+  it("with 0104 the database sends the newest page and its count, and the count is passed on; a page that is everything says nothing more", async () => {
+    const page = [{ id: M1, at: "2026-12-21T14:59:00Z" }, { id: M2, at: "2026-12-21T14:59:30Z" }];
+    const behind = rig({ owed: [page], waiting: 311 });
+    const r = await handleAgentRequest(post("board", {}), behind.deps);
+    expect((r.body as { room: unknown }).room).toMatchObject({ messages: page, more: 311 });
+    const level = rig({ owed: [page], waiting: 0 });
+    const q = await handleAgentRequest(post("board", {}), level.deps);
+    expect((q.body as { room: Record<string, unknown> }).room).not.toHaveProperty("more");
   });
 
   it("with 0083 and nothing owed, a touch leads with nothing: it never falls back to 0080's take and hands a message over twice", async () => {

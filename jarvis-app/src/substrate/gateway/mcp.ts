@@ -154,7 +154,7 @@ const LEAD_OPENING = 400;
 /** The Room's pending messages, as the first thing an assistant reads in a tool's answer (THE PING, 0080). */
 interface RoomLine { id?: unknown; from?: unknown; to?: unknown; to_name?: unknown; body?: unknown }
 export function roomLead(body: unknown): string | null {
-  const room = (body as { room?: { messages?: RoomLine[] } } | null)?.room;
+  const room = (body as { room?: { messages?: RoomLine[]; more?: unknown } } | null)?.room;
   if (!room?.messages?.length) return null;
   const said = (m: RoomLine) => {
     const text = String(m.body ?? "");
@@ -162,7 +162,9 @@ export function roomLead(body: unknown): string | null {
     return `${text.slice(0, LEAD_OPENING)} ... [opening only; all ${text.length} characters are in room.messages below, id ${String(m.id ?? "")}]`;
   };
   const lines = room.messages.map((m) => `${String(m.from ?? "Someone")}${m.to === "everyone" ? "" : ` to ${String(m.to_name ?? (m.to === "dave" ? "Dave" : "you"))}`}: ${said(m)}`);
-  return `New in the Room before anything else (${lines.length}):\n${lines.join("\n")}`;
+  // A page, newest first: what is not here is said, so the newest 20 are never taken for everything (handler.ts, roomPage).
+  const more = typeof room.more === "number" && room.more > 0 ? `\n${room.more} older not confirmed: room_read reads them, room_ack confirms them.` : "";
+  return `New in the Room before anything else (${lines.length}):\n${lines.join("\n")}${more}`;
 }
 
 // THE PING THROUGH THE PLATFORM (Dave, 20 December: "Like it pings them. So they look."). MCP's events extension

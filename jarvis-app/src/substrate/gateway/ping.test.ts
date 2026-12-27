@@ -87,6 +87,9 @@ describe("the ping", () => {
     const content = (out.body as { result: { content: { text: string }[] } }).result.content;
     expect(content[0]!.text).toBe("New in the Room before anything else (1):\nDave: Look at this.");
     expect(roomLead({ board: [] })).toBeNull();
+    // A page, newest first (27 December 2026): what is not in it is said in the first thing an assistant reads.
+    expect(roomLead({ room: { messages: [{ from: "Dave", to: "everyone", body: "Now" }], more: 180 } }))
+      .toBe("New in the Room before anything else (1):\nDave: Now\n180 older not confirmed: room_read reads them, room_ack confirms them.");
   });
 
   it("offers the events extension: room.message by poll and push, and no webhook", async () => {

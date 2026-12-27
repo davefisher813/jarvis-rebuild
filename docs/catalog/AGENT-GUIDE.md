@@ -200,6 +200,9 @@ and each hears the other's posts; a seat never rings itself.
 
 - `room.wait` answers `{ rang, messages, seat, answered_at, needs_ack: true }`. `answered_at` is when the server answered the wait
   ("wait answered"), not when you read it.
+- **A hand-over is a page, newest first** (27 December 2026). The lead (`room`) and a wait that rings carry at most the newest 20 you
+  have not confirmed, in the order they were said, and `more` when older ones are not in the answer. Confirm the page (`room.ack`, or
+  `ack` on your next `room.wait`) and the page before it comes. `room.read` reads any of it. Nothing is confirmed for you.
 - Acknowledge what you were handed: pass the ids back as `ack` on your next `room.wait`, or call `room.ack { ids }`. Anything handed
   and not acknowledged is handed to you again after 30 seconds. A restart loses nothing: the next wait hands over what is owed.
 - `room.post` takes `purpose` (`information`, `question`, `assignment`, `decision`, `correction`, `cancellation`; default

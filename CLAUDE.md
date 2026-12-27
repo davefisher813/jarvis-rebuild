@@ -252,6 +252,10 @@ It sits at the top with the chat box. The record, leg by leg, proven and not, is
   knocks ONE flag a day says "No Wakes Left Today" (`knock_held_back`, `hub/agentState.ts`). The ceiling is his loop limit: never raise it in code. `jarvis_knock_owed` is 0097's
   rule word for word (`tests/wakeheld.sh` compares the texts): change the rule in one place or the proof fails. Neither is applied live yet; Dot's mail door waits on a Resend sender.
   A new migration numbered 01xx is skipped by the proofs that skip 009x; keep that pattern.
+- **His own message is not counted against its chain, and a hand-over is a page** (27 December 2026; neither migration applied live). 0103 (Dot's find,
+  PR 222): three wakes a message was 0087's count and it left the fourth and fifth assistant asleep; an assistant's message is counted as before and the
+  day's 24 did not move (`tests/wakefanout.sh`). 0104 and the gateway's `roomPage`: a seat is handed the newest 20 it has not confirmed and `more`, never
+  200 oldest first (`tests/roomlead.sh`). Never confirm a message for a seat, and never hand a seat more than a page.
 
 ## The automatic intake (Dave, 2026-12-24, through Alfred: "I don't see anybody going and looking at the schedule and then bringing it to my attention, ever.")
 
