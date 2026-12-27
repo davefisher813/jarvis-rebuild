@@ -13,6 +13,7 @@
 //
 // Pure: no service, no clock but the one handed in.
 
+import { phoneText } from "../../people/contactMethods";
 import type { PlannedSave } from "../../paste/smartPaste";
 import type { Correction } from "../../paste/correction";
 import type { EventData, EventItem } from "../../schedule/types";
@@ -156,8 +157,9 @@ export function faceOf(c: AppChange): Face {
       return { title: lineCase(`Delete ${c.title}?`), rows: [only(DELETED_WORD[c.of])], yes: `Delete ${DELETED_WORD[c.of]}`, danger: true };
     case "draft_message": {
       if (!c.medium) return { title: lineCase(`Draft a Message to ${c.name}?`), rows: [only(c.subject)], yes: "Write Draft" };
-      const text = c.medium === "text", none = text ? !c.phone : !c.email;
-      return { title: lineCase(`${text ? "Text" : "Email"} ${c.name}?`), rows: [...c.body.split(/\n+/).filter(Boolean).slice(0, 6).map((l) => only(l)), ...(none ? [only(text ? "No Number Saved · You Pick Them in Messages" : "No Email Saved · You Add It in the Draft")] : [])], yes: text ? "Open in Messages" : "Open the Draft" };
+      // Who it goes to is said by where it goes, before the tap: a name can be on two cards, an address cannot.
+      const text = c.medium === "text", none = text ? !c.phone : !c.email, to = text ? (c.phone ? phoneText(c.phone) : "") : c.email;
+      return { title: lineCase(`${text ? "Text" : "Email"} ${c.name}?`), rows: [...(to ? [only(`To ${to}`)] : []), ...c.body.split(/\n+/).filter(Boolean).slice(0, 6).map((l) => only(l)), ...(none ? [only(text ? "No Number Saved · You Pick Them in Messages" : "No Email Saved · You Add It in the Draft")] : [])], yes: text ? "Open in Messages" : "Open the Draft" };
     }
   }
 }

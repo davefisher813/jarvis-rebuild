@@ -109,7 +109,7 @@ import { normalizeSpoken, partOfDayTime } from "./spoken";
 import { exactMentions } from "../people/mentions";
 import { readDuration, readAreaTag, cutWords } from "../tasks/quickWords";
 import { addDays, minToHHMM, todayISO } from "../schedule/calendar";
-import { EVENT_WORD, endAfter, firstOf, matchRepeat, matchSoon, readWhen, settle, type TimeHit } from "./when";
+import { EVENT_WORD, endAfter, firstOf, matchRepeat, matchSoon, readWhen, sameNight, settle, type TimeHit } from "./when";
 import { eventTitle } from "./eventTitle";
 import { readParts } from "./parts";
 export { resolveDay, resolveRepeat, resolveTime } from "./when";
@@ -254,6 +254,8 @@ const headline = (s: string, n: number): string => {
   while (words.length > n && cut.length > 2 && /^(?:at|on|in|of|to|for|from|with|by|the|an?|my|our|his|her|and|or|but|is|are|was|that|this|around|about)$/i.test(cut[cut.length - 1]!)) cut.pop();
   return cut.join(" ").replace(/[.,;:]+$/, "");
 };
+/** "Mike said he'd check in with the league": what somebody will do may be more than a note, so the model may still read it. */
+const THEIR_WORD = /\b(?:he|she|they)(?:['\u2019](?:d|ll)|\s+(?:would|will))\b/i;
 const ABOUT_US = /\b(?:meet|see|pick|call|visit|join|have)(?:ing)?\s+(?:me|us)\b/i;
 
 // "remind me", the one phrase that says outright which lane this belongs in.
@@ -333,7 +335,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // "7pm" and "$42"; the reads below see the second spelling. `orig` is what he wrote or said, kept verbatim in `raw` and in a
   // note's body (copied text is never rewritten).
   const orig = line.trim();
-  const t = plainWords(normalizeSpoken(orig));
+  const t = sameNight(plainWords(normalizeSpoken(orig)), today, ctx.now);
   const lower = t.toLowerCase();
   const remindLead = REMIND_RE.test(t);
   const when = readWhen(lower, today);
@@ -452,7 +454,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
     return { kind: "note", title: titleCase(headline(said, 6)), body, confident: true, raw: orig, inferred: [] };
   }
   if (THEY_SAID.test(t) && !ABOUT_US.test(t) && !/\?\s*$/.test(t) && t.length <= 400) {
-    return { kind: "note", title: titleCase(headline(t, 8)), body: orig.trim(), confident: true, raw: orig, inferred: [] };
+    return { kind: "note", title: titleCase(headline(t, 8)), body: orig.trim(), confident: !THEIR_WORD.test(t), raw: orig, inferred: [] };
   }
   // "REMIND ME" ON A DAY IS A REMINDER THAT RUNS ONCE (the speech box, 2026-10-31). "Remind me to email the landlord tomorrow
   // morning" was filed for today, repeating every day: a reminder could not run once when this lane was written, so a dated

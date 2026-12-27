@@ -76,7 +76,9 @@ async function spent(w: World): Promise<Read | null> {
   if (!rows.length) return answered([`${s.label} · Nothing Recorded${about}`, gap, src]);
   const two = twins(rows), twin = two ? `${several(two, "Purchase")} ${two === 1 ? "Looks" : "Look"} Like a Double · Counted Here, Worth a Look` : null, ref = (t: TrackerTx): Refs[number] => ({ kind: "transaction", id: t.id, label: t.data.merchant });
   if (/\b(?:biggest|largest|most expensive|highest)\b/.test(q)) { const top = [...rows].sort((a, b) => b.data.amountCents - a.data.amountCents).slice(0, 3); return answered([`${s.label} · Biggest ${top.length === 1 ? "Purchase" : "Purchases"}`, ...top.map((t) => `${t.data.merchant} · ${inCurrency(t.data.amountCents, curOf(t))}, ${shortDate(t.data.date)}`), src]); }
-  const head = `${s.label} · ${totals(rows)}${about}`;
+  // What it was for comes first, then when: "Food This Month · $96.00".
+  const span = /^(?:This|Last|Next|Today|Yesterday|Tomorrow|Since|Before|After)\b/.test(s.label) ? s.label : /^The /.test(s.label) ? `in ${s.label}` : /,/.test(s.label) || s.from === s.to ? `on ${s.label}` : `in ${s.label}`;
+  const head = words ? `${titleCase(words)} ${span} · ${totals(rows)}` : `${s.label} · ${totals(rows)}`;
   const list = /^(?:what (?:did|have) i (?:buy|bought|purchase)|list|show|which)\b|\btransactions?\b/.test(q) || (s.from === s.to && !/^how much/.test(q));
   const parts = !words || rows.some((t) => t.data.category !== rows[0]!.data.category) ? byCategory(rows.filter((t) => curOf(t) === "USD")).slice(0, 5) : [];
   const where = /\b(?:merchants?|stores?|places?)\b/.test(q) || (words && parts.length < 2) ? topMerchants(rows.filter((t) => curOf(t) === "USD"), 4) : parts;

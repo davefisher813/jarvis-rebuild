@@ -4,6 +4,7 @@
 //
 // Every topic reads the same question (records/question.ts) and answers only what it is sure is its own; the rest goes on. What no topic knows
 // comes back null, or "unsure" with what can honestly be said if the AI cannot be asked. Nothing here writes.
+import { sameNight } from "../paste/when";
 import type { Read } from "./oneThing";
 import type { Desk } from "./desk";
 import { readClock, readNextAsk } from "./readLine";
@@ -36,7 +37,7 @@ const HELP = /^(?:what (?:can|do) you do(?: for me)?|what (?:can|could|should) i
 const CAN = ["Tell me and it is done · Events, tasks, reminders, notes, what you spent, what you decided", "Ask me anything in your records · Your day, what is late, who owes you, bills, what you said before", "What I can’t do here goes to your team · The answer comes back in this chat"];
 
 export async function fromRecords(asked: string, desk: Desk, elsewhere: Elsewhere): Promise<Read | null> {
-  const w: World = { ...elsewhere, desk, ask: readQuestion(asked) };
+  const w: World = { ...elsewhere, desk, ask: readQuestion(sameNight(asked, desk.today, desk.now)) };
   w.closest = (words, kinds) => closest(w, words, kinds);
   const { q } = w.ask;
   if (!q) return null;

@@ -31,7 +31,7 @@ import type { Person } from "../people/types";
 import type { CaptureContext, ParsedEntity } from "../paste/deterministic";
 import { classifyLine, sureTask } from "../paste/deterministic";
 import type { PlannedSave } from "../paste/smartPaste";
-import { EVENT_WORD, onlyWhen, readWhen } from "../paste/when";
+import { EVENT_WORD, onlyWhen, readWhen, sameNight } from "../paste/when";
 import { NEWS } from "../paste/parts";
 import { normalizeSpoken } from "../paste/spoken";
 import { correctionLead, resolveCorrection } from "../paste/correction";
@@ -513,9 +513,9 @@ async function toWhen(asked: string, desk: Desk): Promise<Read | null> {
 }
 
 async function changing(asked: string, text: string, desk: Desk, c: LineContext): Promise<Read | null> {
-  const day = readCancelDay(asked, desk.today);
+  const said = sameNight(asked, desk.today, desk.now), day = readCancelDay(said, desk.today);
   if (day) return cancelDay(day, desk);
-  const e = readEventChange(asked);
+  const e = readEventChange(said);
   if (e) { const r = await moving(e, text, desk, c); if (r) return r; }
   const to = e ? null : await toWhen(asked, desk);
   if (to) return to;
@@ -665,6 +665,8 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
     const at = e.date ? { time: c.ctx.morning ?? "08:00", repeat: { kind: "once" as const }, startDate: e.date } : { time: "", scheduleKind: "unscheduled" as const, repeat: { kind: "once" as const }, startDate: today };
     return keep({ ...e, kind: "task", confident: true, reminder: at });
   }
+  // What somebody told him is worth keeping as they said it, whatever else it may turn out to be.
+  if (e.kind === "note" && !e.confident) return keep({ ...e, confident: true });
   const sure = e.confident && (e.kind === "event" ? !!e.date && (!!e.start || !!e.allDay) : true);
   if (sure) return keep(e);
   // A thing people meet for, on a day, with no clock: his usual time when his calendar has one, or the whole day. Never a guess, never a task.

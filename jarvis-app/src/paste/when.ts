@@ -165,6 +165,16 @@ function rawDays(lower: string, today: string, hasTime: boolean): Raw[] {
   return out;
 }
 
+/** JUST AFTER MIDNIGHT THE DAY HE NAMES IS THE ONE THAT HAS BEGUN (26 December 2026): "am I free Thursday afternoon", asked at two minutes past
+ *  twelve on a Thursday, is asked on Wednesday night. A bare weekday is otherwise the next one. His own words are kept as he said them; only
+ *  the reading of the day changes. */
+export function sameNight(text: string, today: string, now?: string): string {
+  if (!now || now >= "05:00") return text;
+  const name = "sunday monday tuesday wednesday thursday friday saturday".split(" ")[dow(today)]!;
+  return text.replace(new RegExp(`(?<!\\b(?:next|last|every|each|other|past|coming|until|through|to|and)\\s+)\\b(?:on\\s+)?(?:this\\s+)?${name}(?:\\s+(morning|afternoon|evening|night))?\\b(?!['\u2019]?s\\b|\\s+(?:and|through|to|next)\\b)`, "gi"),
+    (_all, part?: string) => (!part ? "today" : /night/i.test(part) ? "tonight" : `this ${part.toLowerCase()}`));
+}
+
 const THROUGH = /^\s*(?:-|\u2013|to|through|thru|until|till|and through)\s*(?:the\s+)?$/;
 const LISTED = /^\s*(?:,\s*(?:and\s+)?|and\s+|&\s*|\/\s*|or\s+)(?:on\s+|the\s+)?$/;
 const REST_OF_RANGE = /^\s*(?:-|\u2013|to|through|thru|until)\s*(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\b(?!\s*(?::|\/|am\b|pm\b|\d))/;

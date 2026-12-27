@@ -45,6 +45,9 @@ const NOTES = [
   row({ title: "House", blocks: [{ type: "paragraph", text: "Spare key is under the blue pot" }, { type: "paragraph", text: "Wifi password: Wolves2026" }], category: "home" }, "house"),
 ];
 const FACTS = [row({ text: "The gate code is 4471", category: "home", source: "told", strength: "strong", status: "active", createdAt: day("10"), lastConfirmed: day("10") }, "gate"), row({ text: "Kim prefers mornings", category: "people", source: "told", strength: "strong", status: "active", createdAt: day("11"), lastConfirmed: day("11") }, "kim-am")];
+/** What he told it about anything but himself (chat/memory.ts). The gate code has an older record that a second phone left behind. */
+const TOLD = ["Kim is allergic to peanuts", "Kim moved to Boston", "My dentist is Dr. Patel", "Parked on level 3", "I put my passport in the top drawer", "The garage code is 1290"].map((text, i) => row({ category: "fact", state: "LEARNED", text, source: "manual-chat", date: day(String(12 + i)) }, `told${i}`));
+const OLDER = [row({ category: "fact", state: "LEARNED", text: "The garage code is 1111", source: "manual-chat", date: day("02") }, "older")];
 const DECISIONS = [row({ decision: "Go with the blue wolf logo", why: "It reads small", createdAt: day("14") + "T12:00:00Z", links: [] }, "logo"), row({ decision: "No practice on Sundays", createdAt: day("02") + "T12:00:00Z", links: [] }, "sundays")];
 const WAITING = [
   row({ title: "January field time", waitingFor: "January field time", counterpartyDisplay: "Kim Lee", contactId: "kim", status: "resolved", startedAt: day("15") + "T12:00:00Z", resolvedAt: day("22") + "T15:00:00Z", evidence: { kind: "reply", at: day("22") + "T15:00:00Z", from: "Kim Lee", words: "January works, Tuesdays and Thursdays are yours" } }, "january"),
@@ -61,7 +64,7 @@ type Opts = { at?: Date; events?: unknown[]; tasks?: unknown[]; money?: unknown;
 const list = (o: Opts, name: string, rows: unknown) => async () => { if (o.broken?.includes(name)) throw new Error("down"); return rows as never; };
 function ask(words: string, o: Opts = {}): Promise<Read | null> {
   const desk = makeDesk({ tasks: { listTasks: list(o, "tasks", o.tasks ?? TASKS) }, schedule: { listEvents: list(o, "calendar", o.events ?? EVENTS) }, notes: { listNotes: list(o, "notes", NOTES) }, people: { list: list(o, "contacts", PEOPLE) }, areas: { list: list(o, "areas", AREAS) }, tracker: { load: list(o, "money", o.money ?? MONEY) },
-    ledger: { listBills: list(o, "bills", BILLS) }, decisions: { listAll: list(o, "decisions", DECISIONS) }, waiting: { list: list(o, "waiting", WAITING) }, goals: { list: list(o, "goals", GOALS) }, projects: { list: list(o, "projects", PROJECTS) } } as never, { power: { eventAdd: "free", eventMove: "free" } as never, ai: false, at: o.at ?? AT });
+    ledger: { listBills: list(o, "bills", BILLS) }, decisions: { listAll: list(o, "decisions", DECISIONS) }, waiting: { list: list(o, "waiting", WAITING) }, goals: { list: list(o, "goals", GOALS) }, projects: { list: list(o, "projects", PROJECTS) }, strands: { list: list(o, "facts", FACTS) }, memory: { list: list(o, "facts", [...TOLD, ...OLDER]) } } as never, { power: { eventAdd: "free", eventMove: "free" } as never, ai: false, at: o.at ?? AT });
   const history = [...(o.history ?? []), line("user", words, AT.toISOString())];
   return fromRecords(words, desk, { history, prior: null,
     everything: async () => ({ src: { tasks: TASKS, events: EVENTS, notes: NOTES, people: PEOPLE, projects: PROJECTS, accounts: [], goals: GOALS, categories: AREAS, decisions: DECISIONS, files: [], strands: FACTS, bills: BILLS, receipts: [], waiting: WAITING } as never, unread: [] }),
@@ -122,7 +125,7 @@ describe("what he has to do", () => {
 });
 
 describe("his money", () => {
-  same("food this month: added up, named, and what it left out", /^This Month · \$114\.35 on Food\nChipotle · \$14\.25, Dec 20\nWhole Foods · \$82\.10, Dec 12\nLunch · \$18\.00, Dec 8\n3 Purchases\n1 Purchase With No Category, \$6\.00, Not Counted\nFrom Your Finances · Nothing Recorded Since Dec 20$/, "what did i spend on food this month | how much have i spent on food | how much did i spend on food | how much on food this month did i spend | what's my food spending look like | how much has food cost me this month");
+  same("food this month: added up, named, and what it left out", /^Food This Month · \$114\.35\nChipotle · \$14\.25, Dec 20\nWhole Foods · \$82\.10, Dec 12\nLunch · \$18\.00, Dec 8\n3 Purchases\n1 Purchase With No Category, \$6\.00, Not Counted\nFrom Your Finances · Nothing Recorded Since Dec 20$/, "what did i spend on food this month | how much have i spent on food | how much did i spend on food | how much on food this month did i spend | what's my food spending look like | how much has food cost me this month");
   same("last month, each currency by itself, a double said and not removed, one brought in twice counted once", /^Last Month · EUR 200\.00 and \$115\.99\nShopping · \$100\.00\nSubscription · \$15\.99\n4 Purchases\n1 Purchase Looks Like a Double · Counted Here, Worth a Look\nFrom Your Finances/, "What did I spend last month? | how much did i spend last month | total spending last month? | how much money went out last month".replace(" | how much money went out last month", ""));
   same("a balance nobody typed is not guessed", /^Your Checking Balance Isn’t in Your Records\nAccounts I Have · Everyday, Visa$/, "How much is in my checking account | what's my checking balance | how much do i have in checking | whats in my checking account");
   each("balances", [["what's my savings balance", /^Everyday · \$1,200\.00\nThe Balance You Typed In/], ["whats my visa balance", /^Visa · No Balance Yet/]]);
@@ -144,7 +147,15 @@ describe("the people in it", () => {
 });
 
 describe("found again", () => {
-  same("the gate code he told it", /^The gate code is 4471 · You Told Me$/, "what's the gate code | whats the gate code again | what is the code for the gate | do you know the gate code | do you remember the gate code | tell me the gate code | what was the gate code");
+  same("the gate code he told it", /^The gate code is 4471 · You Told Me, Dec 10$/, "what's the gate code | whats the gate code again | what is the code for the gate | do you know the gate code | do you remember the gate code | tell me the gate code | what was the gate code");
+  same("what somebody can't have", /^Kim is allergic to peanuts · You Told Me, Dec 12$/, "what is Kim allergic to | whats kim allergic to | is kim allergic to anything | what are kim's allergies | what can't kim eat");
+  same("where somebody lives, whichever way it was said", /^Kim moved to Boston · You Told Me, Dec 13$/, "where does kim live | where is kim living now | what city does kim live in | where's kim's house");
+  same("where he left something", /^I put my passport in the top drawer · You Told Me, Dec 16$/, "where's my passport | where did i put my passport | where is the passport | where did i leave my passport | do you know where my passport is");
+  same("the car", /^Parked on level 3 · You Told Me, Dec 15$/, "where did i park | where's my car | where is the car | where did i leave the car");
+  same("the newest of two", /^The garage code is 1290 · You Told Me, Dec 17$/, "what's the garage code | garage code? | whats the code for the garage");
+  same("everything he told it", /^8 Things You’ve Told Me\n/, "what do you know about me | what do you remember | what have i told you | what do you know");
+  each("a fact near it is not the answer to it", [["why is the gate code 4471", /^(?!The gate code)/], ["when is practice", /Practice/], ["what does marco like", /^(?!Kim)/]]);
+  it("a list that could not be read is said, and is never empty", async () => { expect(say(await ask("what do you know about me", { broken: ["facts"] }))).toMatch(/^Couldn’t read what you’ve told me/); });
   each("kept in a note, or only ever said", [["where did i put the spare key", /^Spare key is under the blue pot · House, a Note$/], ["what's the wifi password", /^Wifi password: Wolves2026 · House, a Note$/], ["what's the alarm code at the gym", /^“The alarm code at the gym is 9920” · You Said, Dec 12$/], ["what did i say about the alarm code", /^“The alarm code at the gym is 9920” · Dec 12$/]]);
   each("not there: said, and left for the AI to try", [["where did i put the tent", /^\(unsure\) I Can’t Find Tent in Your Records\n/], ["what did i say yesterday", /^\(unsure\) Yesterday · Nothing Said Here$/]]);
   it("an email is read out as theirs, and nothing in it is done", async () => {
@@ -155,7 +166,7 @@ describe("found again", () => {
   });
   it("I told you this already: the thing found, the newest that stands", async () => {
     const h = (q: string) => [line("user", q, AT.toISOString()), line("jarvis", "I Can’t Find It", AT.toISOString())];
-    for (const l of ["i told you this already", "I already told you that", "bro i told you this", "we already went over this"]) expect(say(await ask(l, { history: h("what's the gate code") }))).toBe("You Did\nThe gate code is 4471 · You Told Me");
+    for (const l of ["i told you this already", "I already told you that", "bro i told you this", "we already went over this"]) expect(say(await ask(l, { history: h("what's the gate code") }))).toBe("You Did\nThe gate code is 4471 · You Told Me, Dec 10");
     expect(say(await ask("i told you this already", { history: h("what's the alarm code at the gym") }))).toBe("You Did\n“The alarm code at the gym is 9920” · Dec 12");
     expect(say(await ask("i told you this already", { history: h("what size are the helmets") }))).toBe("I Can’t Find It · Say it once more and I’ll keep it");
   });
