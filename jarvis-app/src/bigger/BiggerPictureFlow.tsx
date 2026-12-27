@@ -1,4 +1,5 @@
 import { recordReads } from "../ai/whatItSees";
+import { useSaysSpot } from "../shell/lastPlace";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useProjects, useCategories, useGoals, useTasks, useNotes, useDecisions, useOptionalGym, useOptionalMetrics, useOptionalStrands, useOptionalPeople, useOptionalSchedule } from "../data/NotesProvider";
@@ -161,6 +162,8 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
   const [payoff, setPayoff] = useState<{ kind: "project" | "goal"; title: string; line: string } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(openId ?? null);
   const [goalDetailId, setGoalDetailId] = useState<string | null>(openGoalId ?? null);
+  // The project or goal whose page is open, for a return to it (shell/lastPlace.ts).
+  useSaysSpot(detailId ? "project" : goalDetailId ? "goal" : null, detailId ?? goalDetailId);
   // LIFE-F-07: open on an id that ARRIVES, the way TasksFlow already does for
   // a task (TasksFlow.tsx:349-352), not only on one that was there at mount.
   useEffect(() => {

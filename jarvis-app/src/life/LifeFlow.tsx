@@ -65,7 +65,10 @@ export default function LifeFlow({
     if (taskOpenId || startOpenId) setTaskHost(true);
   }, [segment, segmentNav, projectOpenId, goalOpenId, taskOpenId, startOpenId]);
   if (list) return (
-    <BiggerPictureFlow key={"list-" + list + (segmentNav ?? 0)} lens={list} title={list === "goals" ? "Goals" : "Projects"} onOpenNote={onOpenNote} onOpenDecision={onOpenDecision} onGoEmail={onGoEmail} />
+    <BiggerPictureFlow key={"list-" + list + (segmentNav ?? 0)} lens={list} title={list === "goals" ? "Goals" : "Projects"} onOpenNote={onOpenNote} onOpenDecision={onOpenDecision} onGoEmail={onGoEmail}
+      // A project or a goal named while its list is up opens over the list (a return to its page, shell/lastPlace.ts): its back is the list.
+      openId={list === "projects" ? projectOpenId : undefined} openNonce={projectNonce} onOpenConsumed={onProjectOpened}
+      openGoalId={list === "goals" ? goalOpenId : undefined} goalNonce={goalNonce} onGoalConsumed={onGoalOpened} />
   );
   if (bigger) {
     return (

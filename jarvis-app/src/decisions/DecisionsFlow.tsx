@@ -1,4 +1,5 @@
 import { KindGlyph, kindOf } from "../shared/anatomy";
+import { useSaysSpot } from "../shell/lastPlace";
 import { fieldDoor } from "../shared/FormSheet";
 import { PageHero } from "../core/CorePage";
 import { useCallback, useEffect, useMemo, useState, type ReactNode, useRef } from "react";
@@ -132,6 +133,8 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
   const [projCats, setProjCats] = useState<Record<string, string | undefined>>({});
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<{ kind: "list" } | { kind: "record"; id: string }>(openId ? { kind: "record", id: openId } : { kind: "list" });
+  // The decision whose page is open, for a return to it (shell/lastPlace.ts).
+  useSaysSpot(view.kind === "record" ? "decision" : null, view.kind === "record" ? view.id : null);
   useEffect(() => {
     if (!openId) return;
     setView({ kind: "record", id: openId });
