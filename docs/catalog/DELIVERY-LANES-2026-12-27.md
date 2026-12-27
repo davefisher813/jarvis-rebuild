@@ -99,3 +99,31 @@ that can be said in numbers, and it is not already handled. One missing, it is n
   Electrician, 2 Days Late.", one line, in view, typing moved it 0 points, the menu's mark and the page's count agree, swiped it is
   gone and the task is still on Needs You, the switch off and the next open says nothing.
 - Chromium with a stand-in server. NOT his iPhone and NOT his real records.
+
+## Found on Dave's own account the same night, and mended (27 December 2026)
+
+Alfred signed in on Dave's account and loaded the main conversation three times. The switch was on, Needs You said "More than twelve
+things need you. Start with Schedule Winter Practices", and the conversation said nothing.
+
+**The cause was in the build, not in the once-a-day rule.** The line ended an open "when he sends", and it told a send by the thread
+holding more messages than before. A saved thread arriving from the server goes from none to all of them, so on any account that has
+ever used the chat the open was over before Needs You's list had answered. It had only been walked on an empty thread: the test, the
+journey and the stand-in walk all started with no saved messages. Where the list answered first, the line was drawn for an instant,
+taken away, and marked as said for the day.
+
+**The mend.** The line is told when his newest own line was said (`deliver/handover.ts` `lastSaid`), and only one said after the
+line's own open is a send. A thread that loads, an answer that lands, an agent's reply and a line from his other phone end nothing.
+The marks the first build left are not read (`had`, not `said`): a thing he was never shown is still owed.
+
+**How it is held now.** `chat/ChatFlow.handover.test.tsx` is the real conversation over a saved thread; it fails three of four on the
+build that shipped. `tools/speech/handover.mjs` seeds forty saved lines and exits non-zero when the line is not found; run against
+the shipped build it times out waiting for the line, light and dark, and against the mend it finds it, newest in the thread and in view.
+
+**To see it on his account:** open the app on the conversation BEFORE opening Needs You that day, on that phone or browser. Opening
+Needs You first is the handover (he has seen the list), and the conversation then says nothing more that day unless a different thing
+leads. That part is as designed.
+
+**Suggestions You Dismissed** is drawn on What It Remembers only after a Dismiss, and a Dismiss needs a suggestion on the screen (the
+foot of Needs You: three or more changes of ten minutes or more to one area's times in Plan My Day, or a weekday that was heavy at
+every evening check-in). The memory is per account and per phone. With nothing dismissed on that phone, nothing is drawn: an empty
+section is not drawn. **The build's id** is on About HAiGEN ("Build 0045ce7 2026-12-27"): the menu's search, "About".

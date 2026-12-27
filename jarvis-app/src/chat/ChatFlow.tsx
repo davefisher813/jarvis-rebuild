@@ -85,6 +85,7 @@ import { chatBegun, fileOf, keepBox, readBox, dropFile, type BoxFile } from "../
 import { bringOver, cameBack, hearSaying, saidIt, savedIt, saying, sayNext, setSaying, type Saying } from "../box/saying";
 import { useCapturing } from "../box/capturing";
 import HandoverLine from "./HandoverLine";
+import { lastSaid } from "../deliver/handover";
 import { stepAgain } from "../ai/again";
 import { mark, modelTook } from "../box/trace";
 import { fmtTime, nextOccurrence } from "../schedule/calendar";
@@ -2830,7 +2831,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         {lines}
         {/* The handover (chat/HandoverLine.tsx): one line of what needs him first, when he opens the main conversation. Never while he is
             talking or typing, never over a card. Not a message: nothing of it is saved or sent to the model. */}
-        {main && goTo && <HandoverLine hold={capturing || busy || anyCard} turn={msgs.length} open={() => goTo("needs", "")} />}
+        {main && goTo && <HandoverLine hold={capturing || busy || anyCard} said={lastSaid(msgs)} open={() => goTo("needs", "")} />}
         {/* UP-PLAT-08: refile chips, Smart Paste's anatomy applied to bytes.
             Only on the file still in hand, and only the three places it did
             NOT go: a chip that files it where it already is does nothing and
