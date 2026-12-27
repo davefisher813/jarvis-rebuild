@@ -27,7 +27,8 @@ import { fmtTime } from "../../schedule/calendar";
 import { lineCase, titleCase } from "../../shared/casing";
 import { weekdayShortDate } from "../../shared/dateFormat";
 import { plain } from "./plain";
-import { saysOf, type EditOf, type RecordSet } from "./edits";
+import { EDIT_NOUN, saysOf, type EditOf, type RecordSet } from "./edits";
+import { isOther, OTHER_KINDS, otherFace, otherLeft, otherSlot, otherSubject, type OtherChange } from "./otherChanges";
 import type { StrandCategory, StrandType } from "../../brain/strands/types";
 
 /** What a card shows of an event. */
@@ -36,6 +37,7 @@ export interface EventFacts { title: string; date: string; start: string; end?: 
 export interface TaskFacts { text: string; due: string | null; done: boolean }
 
 export type AppChange =
+  | OtherChange
   /** What was read from his words, exactly as it will be written (paste/smartPaste.ts). `names`: its areas and people, by id, for the card. */
   | { kind: "save"; plan: PlannedSave[]; names?: Record<string, string> }
   | { kind: "delete_tasks"; tasks: { id: string; was: TaskFacts }[]; /** Bills and reminders were asked for too, and stay. */ stay?: true; /** One task: its area's name. */ area?: string }
@@ -67,13 +69,13 @@ export type AppChange =
 /** One thing he told it, and which list holds it. */
 export interface FactRef { of: "strand" | "memory"; id: string; text: string }
 /** What can be deleted by its name besides a task and an event, which have kinds of their own. The last two are things he told it. */
-export type DeletedOf = "note" | "project" | "goal" | "person" | "bill" | "strand" | "memory";
-export const DELETED_WORD: Record<DeletedOf, string> = { note: "Note", project: "Project", goal: "Goal", person: "Contact", bill: "Bill", strand: "Memory", memory: "Memory" };
+export type DeletedOf = "note" | "project" | "goal" | "person" | "bill" | "expense" | "waiting" | "strand" | "memory";
+export const DELETED_WORD: Record<DeletedOf, string> = { note: "Note", project: "Project", goal: "Goal", person: "Contact", bill: "Bill", expense: "Expense", waiting: "Follow-Up", strand: "Memory", memory: "Memory" };
 const isFact = (of: DeletedOf) => of === "strand" || of === "memory";
 
 export type AppChangeKind = AppChange["kind"];
 const APP_KINDS: readonly string[] = ["save", "delete_tasks", "move_event", "cancel_events", "track", "revoke_decision", "log_set", "amend_set", "correct", "draft_message", "edit", "add_to_note", "delete_record", "remember"] satisfies AppChangeKind[];
-export const isAppChange = (c: { kind: string }): c is AppChange => APP_KINDS.includes(c.kind);
+export const isAppChange = (c: { kind: string }): c is AppChange => APP_KINDS.includes(c.kind) || OTHER_KINDS.includes(c.kind);
 
 export const eventFacts = (e: Pick<EventData, "title" | "date" | "start" | "end" | "recurrence">): EventFacts =>
   ({ title: e.title, date: e.date, start: e.start, ...(e.end ? { end: e.end } : {}), ...(e.recurrence && e.recurrence !== "none" ? { repeats: true as const } : {}) });
@@ -84,6 +86,7 @@ export const sameTask = (a: TaskFacts, b: TaskFacts): boolean => a.text === b.te
 
 /** What the change is of, so a newer card for the same thing takes the older one's place. */
 export function slotOfChange(c: AppChange): string {
+  if (isOther(c)) return otherSlot(c);
   switch (c.kind) {
     case "save": return "save:" + c.plan.map((p) => `${p.kind}=${p.title.trim().toLowerCase()}`).join("|");
     case "delete_tasks": return c.tasks.length === 1 ? `update:${c.tasks[0]!.id}` : "delete:" + c.tasks.map((t) => t.id).join(",");
@@ -113,6 +116,7 @@ export interface Face { title: string; rows: CardRow[]; yes: string; danger?: tr
 
 /** The card: its question, its lines, and its button named for what it does. */
 export function faceOf(c: AppChange): Face {
+  if (isOther(c)) return otherFace(c);
   switch (c.kind) {
     case "save": return { ...planRows(c.plan, lookup(c.names)), yes: "Approve" };
     case "delete_tasks": {
@@ -148,7 +152,7 @@ export function faceOf(c: AppChange): Face {
     case "amend_set": return { title: `Log ${setWords(c.to, c.name)}?`, rows: [only(c.why)], yes: "Log It" };
     case "correct": return { title: "Apply Correction", rows: [only(`${c.title} · ${c.said}`)], yes: "Approve" };
     case "edit": {
-      const noun = c.of === "event" ? "Event" : c.of === "note" ? "Note" : "Task", many = c.items.length > 1;
+      const noun = EDIT_NOUN[c.of], many = c.items.length > 1;
       return { title: many ? `Change ${n(c.items.length, noun)}?` : `Change This ${noun}?`, rows: [...c.items.slice(0, 8).map((i) => only(plain(i.title))), ...(c.items.length > 8 ? [only(`${c.items.length - 8} More`)] : []), only(saysOf(c.set))], yes: "Approve" };
     }
     case "add_to_note": return { title: lineCase(c.make ? `Start a Note Called ${c.title}?` : `Add to ${c.title}?`), rows: c.lines.map((l) => only(plain(l))), yes: "Approve" };
@@ -166,6 +170,7 @@ export function faceOf(c: AppChange): Face {
 
 /** A few words for the change: the row a waiting card folds to, and the line kept when it is set aside. */
 export function subjectOfChange(c: AppChange): string {
+  if (isOther(c)) return otherSubject(c);
   switch (c.kind) {
     case "save": return c.plan.length === 1 ? c.plan[0]!.title : n(c.plan.length, "Item");
     case "delete_tasks": return c.tasks.length === 1 ? plain(c.tasks[0]!.was.text) : n(c.tasks.length, "Task");
@@ -177,7 +182,7 @@ export function subjectOfChange(c: AppChange): string {
     case "amend_set": return setWords(c.to, c.name);
     case "correct": return c.title;
     case "draft_message": return lineCase(`Message to ${c.name}`);
-    case "edit": return c.items.length === 1 ? plain(c.items[0]!.title) : n(c.items.length, c.of === "event" ? "Event" : c.of === "note" ? "Note" : "Task");
+    case "edit": return c.items.length === 1 ? plain(c.items[0]!.title) : n(c.items.length, EDIT_NOUN[c.of]);
     case "add_to_note": case "delete_record": return c.title;
     case "remember": return c.text;
   }
@@ -185,6 +190,7 @@ export function subjectOfChange(c: AppChange): string {
 
 /** What the thread says when he leaves a card alone. */
 export function leftAlone(c: AppChange): string {
+  if (isOther(c)) return otherLeft(c);
   switch (c.kind) {
     case "save": return "Left It Alone · Nothing Was Saved";
     case "delete_tasks": return c.tasks.length === 1 ? "Left it alone · Nothing was deleted" : "Left them alone · Nothing was deleted";
@@ -224,7 +230,7 @@ export function editChange(c: AppChange, key: string, value: string): AppChange 
     return null;
   }
   if (c.kind === "edit" && c.set.act === "due" && key === "due" && day) return { ...c, set: { act: "due", due: value } };
-  if (c.kind === "track" && key === "due" && day) return { ...c, due: value };
+  if ((c.kind === "track" || c.kind === "create_record") && key === "due" && day) return { ...c, due: value };
   if (c.kind !== "save") return null;
   const [i, field] = [Number(key.split(".")[0]), key.split(".")[1]];
   const p = c.plan[i], r = p?.result;
@@ -267,6 +273,8 @@ export function clashesOf(c: { kind: string }, events: readonly EventItem[], hom
 export function withChangeIds(c: AppChange, id: (i: number) => string): AppChange {
   if (c.kind === "save") return { ...c, plan: c.plan.map((p, i) => (p.write?.id ? p : { ...p, write: { raw: p.title, ...p.write, id: id(i) } })) };
   if (c.kind === "track" || (c.kind === "add_to_note" && c.make) || (c.kind === "remember" && !c.was)) return c.id ? c : { ...c, id: id(0) };
+  if (c.kind === "create_record" || c.kind === "add_sub" || c.kind === "protect" || (c.kind === "set_balance" && c.where === "new")) return c.id ? c : { ...c, id: id(0) };
+  if (c.kind === "pay_bill") return c.txId ? c : { ...c, txId: id(0) };
   if (c.kind === "move_event" && c.scope === "one") return c.copyId ? c : { ...c, copyId: id(0) };
   return c;
 }

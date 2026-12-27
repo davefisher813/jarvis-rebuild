@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useStore, useOptionalGym, useOptionalLedger, useOptionalTracker, useOptionalTasks, useOptionalDecisions, useTasks, useSchedule, useNotes, usePeople, useProjects, useMoney, useGoals, useCategories, useDecisions, useChat, useUserId, useOptionalFiles, useOptionalStrands, useOptionalBrainMemory } from "../../data/NotesProvider";
+import { useStore, useOptionalGym, useOptionalMetrics, useOptionalRoutine, useOptionalLedger, useOptionalTracker, useOptionalTasks, useOptionalDecisions, useTasks, useSchedule, useNotes, usePeople, useProjects, useMoney, useGoals, useCategories, useDecisions, useChat, useUserId, useOptionalFiles, useOptionalStrands, useOptionalBrainMemory } from "../../data/NotesProvider";
 import { useOptionalGoogle } from "../../connections/google/GoogleSession";
 import { noteBlockText } from "../../search/search";
 import { todayISO, useAIContext } from "../../ai/useAIContext";
@@ -68,7 +68,7 @@ export function useChatTools(ai: AIService) {
   const brainMemory = useOptionalBrainMemory();
   const google = useOptionalGoogle();
   const userId = useUserId();
-  const ledger = useOptionalLedger(), tracker = useOptionalTracker(), gym = useOptionalGym(), store0 = useStore();
+  const ledger = useOptionalLedger(), tracker = useOptionalTracker(), gym = useOptionalGym(), metrics = useOptionalMetrics(), routine = useOptionalRoutine(), store0 = useStore();
   const gather = useAIContext();
 
   const [working, setWorking] = useState<string | null>(null);
@@ -135,9 +135,9 @@ export function useChatTools(ai: AIService) {
       };
     },
     gym: () => gym,
-    kept: { notes, projects, goals, people, ...(ledger ? { ledger } : {}), ...(strands ? { strands } : {}), ...(brainMemory ? { memory: brainMemory } : {}) },
+    kept: { notes, projects, goals, people, areas: categories, accounts: money, ...(ledger ? { ledger } : {}), ...(tracker ? { tracker } : {}), ...(strands ? { strands } : {}), ...(brainMemory ? { memory: brainMemory } : {}), ...(metrics ? { metrics } : {}), ...(routine ? { routine } : {}) },
     waiting: () => (store0 && userId ? new WaitingService(store0, userId) : null),
-  } }), [tasks, decisions, schedule, notes, categories, people, projects, goals, strands, brainMemory, ledger, tracker, gym, store0, userId, ai, gather]);
+  } }), [tasks, decisions, schedule, notes, categories, people, projects, goals, money, metrics, routine, strands, brainMemory, ledger, tracker, gym, store0, userId, ai, gather]);
 
   const run = useCallback(async (history: AIMessage[], system: AISystem, { recordRead, place, signal, asOf }: TurnOpts): Promise<TurnResult> => {
     ctx.current.now = new Date();

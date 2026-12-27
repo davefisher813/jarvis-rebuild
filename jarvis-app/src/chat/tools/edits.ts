@@ -1,15 +1,18 @@
 // A CHANGE TO SOMETHING HE ALREADY HAS (Dave, 26 December 2026: "everything Dave can say to Alfred in Muse chat and have done, the HAiGEN chat
 // does too"). One thing set on a record, or the same thing on several ("mark the first two done"): finished or not, its day, its name, how much it
-// matters, its area, words added, when a reminder rings, where an event is, when it ends, how long before it he hears.
+// matters, its area, words added, when a reminder rings, where an event is, when it ends, how long before it he hears. The same words close what he
+// is waiting on, finish or park a project, reach a goal, and put right what he spent.
 //
 // What is set, what the receipt says of it, and which fields the Undo puts back. The writes themselves are the services' own (writeDeps.ts), so a
 // tick here rolls a repeating task and counts a run exactly as the tick on the page does. Pure.
 import { fmtTime } from "../../schedule/calendar";
 import { lineCase } from "../../shared/casing";
 import { weekdayShortDate } from "../../shared/dateFormat";
+import { formatMoney } from "../../money/types";
 import { plain } from "./plain";
 
-export type EditOf = "task" | "event" | "note";
+export type EditOf = "task" | "event" | "note" | "waiting" | "project" | "goal" | "expense";
+export const EDIT_NOUN: Record<EditOf, string> = { task: "Task", event: "Event", note: "Note", waiting: "Follow-Up", project: "Project", goal: "Goal", expense: "Expense" };
 export type RecordSet =
   | { act: "done" } | { act: "reopen" }
   | { act: "due"; due: string | null }
@@ -23,16 +26,36 @@ export type RecordSet =
   | { act: "area"; area: string; name: string }
   | { act: "place"; to: string }
   | { act: "length"; end: string }
-  | { act: "alert"; mins: number };
+  | { act: "alert"; mins: number }
+  /** A project put down for now, or picked up again. */
+  | { act: "hold"; on: boolean }
+  /** Whose it is. Null takes the person off. */
+  | { act: "person"; person: string | null; name: string }
+  | { act: "steps"; add: string[] }
+  /** One line of a list ticked off, or a step of a task. */
+  | { act: "tick"; line: string; done: boolean }
+  | { act: "pin"; on: boolean }
+  /** What something he bought really cost, and what it was for. */
+  | { act: "amount"; cents: number }
+  | { act: "category"; to: string };
 
 /** Which fields a change can touch, so the Undo puts back those and nothing else. */
 export function fieldsOf(of: EditOf, set: RecordSet, reminder: boolean): string[] {
+  if (of === "waiting") return set.act === "due" ? ["followUpOn"] : set.act === "rename" ? ["title"] : ["status", "resolvedAt", "resolutionNote", "evidence"];
+  if (of === "project" && set.act !== "due" && set.act !== "rename" && set.act !== "area") return ["status", "closedOn", "holdUntil"];
+  if (of === "goal" && set.act !== "rename") return set.act === "due" ? ["by"] : set.act === "area" ? ["tags"] : ["state", "achievedOn"];
+  if (of === "expense") return ["merchant", "name", "amountCents", "category", "date", "month"];
   switch (set.act) {
     case "done": return reminder ? ["reminder", "done"] : ["done", "due", "lastDone", "runLen", "bestRun", "doneCount", "lastCounted"];
     case "reopen": return reminder ? ["reminder", "done"] : ["done"];
-    case "due": return ["due", "slips", "moved"];
+    case "due": return of === "task" ? ["due", "slips", "moved"] : ["due"];
     case "priority": return ["priority"];
     case "rename": return [of === "task" ? "text" : "title"];
+    case "person": return ["personId"];
+    case "steps": return ["steps"];
+    case "tick": return of === "task" ? ["steps"] : [];
+    case "pin": return ["pinned"];
+    case "hold": case "amount": case "category": return [];
     case "note": return ["notes"];
     case "remind": return ["reminder", "due", "done", "slips", "moved"];
     case "snooze": case "pause": return ["reminder", "done"];
@@ -63,12 +86,25 @@ export function saysOf(set: RecordSet): string {
     case "place": return `At ${plain(set.to)}`;
     case "length": return `Ends at ${at(set.end)}`;
     case "alert": return `Alert ${spanWords(set.mins)} Before`;
+    case "hold": return set.on ? "On Hold" : "Active Again";
+    case "person": return set.person ? `With ${set.name}` : "No Person";
+    case "steps": return set.add.length === 1 ? `Step: ${plain(set.add[0]!)}` : `Steps: ${set.add.map(plain).join(", ")}`;
+    case "tick": return `${plain(set.line)} ${set.done ? "Checked Off" : "Back On"}`;
+    case "pin": return set.on ? "Pinned" : "Unpinned";
+    case "amount": return formatMoney(set.cents / 100, { always: true });
+    case "category": return `In ${set.to}`;
   }
 }
 
 /** The receipt. `next`: a repeating task went to its next day instead of finishing. */
-export function editReceipt(set: RecordSet, names: string[], next?: string): string {
+export function editReceipt(set: RecordSet, names: string[], next?: string, of: EditOf = "task"): string {
   const many = names.length > 1, list = "\n" + names.map(plain).join("\n"), one = plain(names[0] ?? "");
+  // What each of these is called when it is finished: a thing he waits for arrives, and a goal is reached.
+  if (!many && set.act === "done" && of === "waiting") return `Off Your Waiting List: ${one}`;
+  if (!many && set.act === "reopen" && of === "waiting") return `Waiting Again: ${one}`;
+  if (!many && set.act === "done" && of === "goal") return `Goal Achieved: ${one}`;
+  if (set.act === "steps") return `Added to ${one}\n${set.add.map(plain).join("\n")}`;
+  if (set.act === "tick") return `${saysOf(set)} · ${one}`;
   const count = `${names.length} ${set.act === "due" || set.act === "done" ? "Tasks" : "Things"}`;
   switch (set.act) {
     case "done": return many ? `Done: ${count}${list}` : next ? `Done for today: ${one} · Next ${weekdayShortDate(next)}` : `Done: ${one}`;

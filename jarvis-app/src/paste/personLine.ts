@@ -17,7 +17,8 @@
 
 import { birthdayMonthDay } from "../people/birthdays";
 
-export type PersonField = "relationship" | "phone" | "email" | "birthday" | "note";
+/** "name": a card with nothing on it yet ("new contact Dana Reyes"). */
+export type PersonField = "relationship" | "phone" | "email" | "birthday" | "note" | "name";
 
 export interface PersonLine {
   /** The name exactly as typed, for the caller to resolve against Contacts. */
@@ -70,5 +71,6 @@ export function personReceipt(p: PersonLine): string {
   if (p.field === "phone") return `Saved ${p.name}'s number`;
   if (p.field === "email") return `Saved ${p.name}'s email`;
   if (p.field === "birthday") return `Saved ${p.name}'s birthday`;
+  if (p.field === "name") return `Added ${p.name}`;
   return `Noted on ${p.name}'s card`;
 }

@@ -132,6 +132,17 @@ export function nodePlainText(n: JSONContent): string {
 // chip, and a list read whole glued its items with no space between them ("Tents and tablesSponsor banners"). An item is a
 // line of its own, so a list answers with its first item that has words in it.
 const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
+/** Every line of the lists in a note, with whether it is checked off. A plain bulleted line has no box, so it never is. */
+export function listLines(n: { doc?: Doc; blocks?: Block[] }): { text: string; checked: boolean }[] {
+  const out: { text: string; checked: boolean }[] = [];
+  const walk = (nodes: JSONContent[] | undefined) => (nodes ?? []).forEach((x) => {
+    if (x.type === "taskItem" || x.type === "listItem") out.push({ text: nodePlainText(x).trim(), checked: x.type === "taskItem" && !!x.attrs?.checked });
+    else walk(x.content);
+  });
+  walk((n.doc ?? blocksToDoc(n.blocks ?? [])).content);
+  return out.filter((l) => l.text);
+}
+
 export function firstLineOf(doc: Doc | undefined): string {
   const lines = (nodes: JSONContent[]): string => {
     for (const n of nodes) {

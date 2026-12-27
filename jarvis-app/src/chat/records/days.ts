@@ -10,7 +10,8 @@ import { leaveByOf, leadFor } from "../../schedule/leaveBy";
 import { lineCase, titleCase } from "../../shared/casing";
 import { shortDate } from "../../shared/dateFormat";
 import { readWhen } from "../../paste/when";
-import { eventsNamed, type NamedEvent } from "../eventChange";
+import { eventsNamed, slotWords, type NamedEvent } from "../eventChange";
+import type { Desk } from "../desk";
 import { dayAskAnswer } from "../readLine";
 import { dayLabel, eachDayOf, readPart, readSpan, type AskSpan, type DayPart } from "../askSpan";
 import { whichNamed } from "../matching";
@@ -97,6 +98,14 @@ async function free(w: World, s: AskSpan, q: string): Promise<Read> {
   if (fit) { const n = Number(fit[1]) || (/^half/.test(fit[1]!) ? 0.5 : ({ a: 1, an: 1, one: 1, two: 2, three: 3 } as Record<string, number>)[fit[1]!] ?? 1), need = n * (/^h/.test(fit[2]!) ? 60 : 1), room = gaps.filter((g) => g.to - g.from >= need); if (room.length) return answered([`Yes · ${label} · ${room.map(gapWords).join(" · ")}`, ...hits.map((e) => `${e.data.title} · ${at(e)}`), ...tail], hits.map(eventRef)); }
   const head = !gaps.length ? `${yes ? (busy || any ? "Yes · " : "No · ") : ""}${label} Is Full` : `${yes ? (busy || any ? "Yes · " : "Partly · ") : ""}${label}`;
   return answered([head, ...hits.map((e) => `${e.data.title} · ${at(e)}`), gaps.length ? `Free ${gaps.map(gapWords).join(" · ")}` : null, ...tail], hits.map(eventRef));
+}
+
+/** The next one of a thing he names, for a day it is not on: "No Practice Today", and when it is. */
+export async function nextFor(query: string, desk: Desk): Promise<{ said: string; when: string; ref: Refs[number] } | null> {
+  const w = readWhen(query.toLowerCase(), desk.today), name = query.toLowerCase().replace(w.day?.text ?? /$^/, " ").trim(), hit = name ? eventsNamed(name, await desk.events(), desk.today)[0] : undefined;
+  if (!hit) return null;
+  const day = w.day ? dayLabel(w.day.iso, desk.today) : "Today";
+  return { said: `No ${titleCase(name.replace(/^(?:my|the|our)\s+/, ""))} ${day}`, when: slotWords({ date: hit.on, start: hit.ev.data.start }), ref: eventRef(hit.ev) };
 }
 
 // ---- NEXT, FIRST, LAST ----

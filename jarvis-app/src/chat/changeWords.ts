@@ -7,10 +7,10 @@
 //
 // Moving and cancelling events is eventChange.ts. Pure.
 import { normalizeSpoken } from "../paste/spoken";
-import { onlyWhen } from "../paste/when";
+import { onlyWhen, readWhen } from "../paste/when";
 import { tidyAsk } from "./eventChange";
 
-export type Which = "task" | "event" | "note" | "reminder";
+export type Which = "task" | "event" | "note" | "reminder" | "project" | "goal";
 export type Edit =
   | { act: "done" } | { act: "reopen" } | { act: "delete" }
   /** The words of a day; null takes the day off. */
@@ -22,6 +22,11 @@ export type Edit =
   | { act: "remind"; when: string } | { act: "snooze"; when: string } | { act: "pause"; on: boolean }
   | { act: "area"; to: string }
   | { act: "place"; to: string }
+  /** A project put down for now, or picked up again. */
+  | { act: "hold"; on: boolean }
+  | { act: "pin"; on: boolean }
+  /** One line of a list, checked off or back on. */
+  | { act: "tick"; line: string; done: boolean }
   /** How long an event runs ("2 hours"), or when it ends ("until 7"). */
   | { act: "length"; when: string }
   /** Told this many minutes before an event. */
@@ -53,17 +58,21 @@ const IT = "(?:it|that|this|them|those|these|both|all of (?:it|them|those))";
 const RANK: Record<string, "high" | "low" | null> = { high: "high", top: "high", highest: "high", urgent: "high", important: "high", critical: "high", low: "low", lowest: "low", normal: null, no: null, regular: null, medium: null };
 const NUM: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40, "forty five": 45, "forty-five": 45 };
 
+/** His list of things to do, which is the app's own and not a note. */
+const OWN_LIST = /^(?:to-?do|task|tasks|waiting|reminders?)\s+list$/i;
 const strip = (s: string) => s.trim().replace(/^["“]|["”]$/g, "").trim();
 /** "The plumber task" is the plumber; "my vitamins reminder" is the vitamins, and a reminder. */
 function named(q: string): { query: string; of?: Which } {
   const t = strip(q).replace(/^(?:my|the|our|that|this)\s+(?=\S)/i, "");
-  const m = /^(?:(task|to-?do|event|note|reminder)\s+(?:(?:called|named|about|for|to)\s+)?(.+)|(.+?)\s+(task|to-?do|event|note|reminder))$/i.exec(t);
+  const m = /^(?:(task|to-?do|event|note|reminder|project|goal)\s+(?:(?:called|named|about|for|to|of)\s+)?(.+)|(.+?)\s+(task|to-?do|event|note|reminder|project|goal))$/i.exec(t);
   if (!m) return { query: strip(q) };
   const kind = (m[1] ?? m[4])!.toLowerCase().replace(/to-?do/, "task") as Which, query = (m[2] ?? m[3])!.trim();
   // "The first task", "that task": the words are which one, and stay whole for pointing.ts.
   return /^(?:first|second|third|fourth|fifth|last|next|other|same|\d+)$/i.test(query) ? { query: strip(q), of: kind } : { query, of: kind };
 }
 const isWhen = (s: string) => onlyWhen(normalizeSpoken(s).toLowerCase(), "2026-01-05") || /^(?:the\s+)?(?:next|following)\s+(?:day|week)$/i.test(s.trim());
+/** A day or a clock stands anywhere in it: "at the park tomorrow at 5". */
+const readsWhen = (s: string) => { const w = readWhen(normalizeSpoken(s).toLowerCase(), "2026-01-05"); return !!(w.time || w.day); };
 /** "An hour before", in minutes. */
 function minutes(s: string): number | null {
   const t = s.toLowerCase().trim();
@@ -79,6 +88,17 @@ type Rule = [RegExp, (m: RegExpExecArray) => Built | null];
 const said = { stated: true as const };
 
 const RULES: Rule[] = [
+  // ---- a line of a list, a note at the top ----
+  [/^(?:cross|check|tick|take|mark)\s+(?:off\s+)?(.+?)\s+(?:off|from|on)\s+(?:of\s+)?(?:my\s+|the\s+|our\s+)?((?:[a-z][\w'\u2019-]*\s+){1,4}list)$/i, (m) => (OWN_LIST.test(m[2]!) ? null : { act: "tick", line: m[1]!.replace(/^(?:the|my)\s+/i, ""), done: true, query: m[2]!, of: "note" })],
+  [/^(un-?)?pin\s+(.+)$/i, (m) => ({ act: "pin", on: !m[1], query: m[2]!, of: "note" })],
+  // ---- a project down for now, and picked up again ----
+  [/^(?:put|place)\s+(.+?)\s+on\s+(?:hold|pause|ice|the back ?burner)$/i, (m) => ({ act: "hold", on: true, query: m[1]! })],
+  [/^(?:hold|pause|shelve)\s+(?:the\s+|my\s+)?(.+?\s+project|project\s+.+)$/i, (m) => ({ act: "hold", on: true, query: m[1]!, of: "project" })],
+  [/^(?:resume|restart|un-?pause|pick (?:back )?up|re-?activate)\s+(?:the\s+|my\s+)?(.+?\s+project|project\s+.+)(?:\s+again)?$/i, (m) => ({ act: "hold", on: false, query: m[1]!, of: "project" })],
+  [/^(?:take)\s+(.+?)\s+off\s+(?:of\s+)?hold$/i, (m) => ({ act: "hold", on: false, query: m[1]! })],
+  [/^(.+?)(?:\s+(?:is|are)|['\u2019]s)\s+(?:now\s+)?on\s+(?:hold|pause|ice)$/i, (m) => ({ act: "hold", on: true, query: m[1]!, ...said })],
+  // ---- a goal reached ----
+  [/^(?:i|we)\s+(?:just\s+|finally\s+)?(?:hit|reached|achieved|met|crushed)\s+(?:my\s+|our\s+|the\s+)?(.+?)(?:\s+goal)$/i, (m) => ({ act: "done", query: m[1]!, of: "goal", ...said })],
   // ---- not finished after all ----
   [/^(?:un-?check|un-?tick|re-?open|un-?complete|un-?mark|bring back)\s+(.+)$/i, (m) => ({ act: "reopen", query: m[1]! })],
   [/^(?:mark|set)\s+(.+?)\s+(?:as\s+|to\s+)?(?:not\s+(?:done|finished|complete)|undone|incomplete|unfinished|open)$/i, (m) => ({ act: "reopen", query: m[1]! })],
@@ -130,6 +150,7 @@ const RULES: Rule[] = [
 
   // ---- where an event is, and how long ----
   [/^(?:set|change|update)\s+the\s+(?:location|place|address|venue)\s+(?:of|for)\s+(.+?)\s+to\s+(.+)$/i, (m) => ({ act: "place", query: m[1]!, to: m[2]!, of: "event" })],
+  [/^(.+?)(?:\s+(?:is|will be|got moved to|moved to)|['\u2019]s)\s+(?:now\s+)?(?:at|in)\s+(?!\d)(.+)$/i, (m) => (isWhen(m[2]!) || /^(?:i|we|he|she|they|it|what|who|where|there)$/i.test(m[1]!) || readsWhen(m[2]!) ? null : { act: "place", query: m[1]!, to: m[2]!.replace(/\s+(?:now|instead)$/i, ""), of: "event", ...said })],
   [/^the\s+(?:location|place|address|venue)\s+(?:of|for)\s+(.+?)\s+is\s+(.+)$/i, (m) => ({ act: "place", query: m[1]!, to: m[2]!, of: "event", ...said })],
   [/^(?:make|set)\s+(.+?)\s+((?:\d{1,3}(?:\.5)?|half an?|an?|one|two|three|four)\s*(?:minutes?|mins?|hours?|hrs?)(?:\s+and\s+a\s+half)?)(?:\s+long)?$/i, (m) => ({ act: "length", query: m[1]!, when: m[2]!, of: "event" })],
   [/^(?:extend|shorten|stretch|cut)\s+(.+?)\s+(?:to|until|till)\s+(.+)$/i, (m) => ({ act: "length", query: m[1]!, when: /\d\s*(?:h|m)/i.test(m[2]!) && !/[ap]\.?m/i.test(m[2]!) ? m[2]! : `until ${m[2]!}`, of: "event" })],
@@ -141,6 +162,8 @@ const RULES: Rule[] = [
   // ---- its name ----
   [/^rename\s+(.+?)\s+(?:to|as)\s+(.+)$/i, (m) => ({ act: "rename", query: m[1]!, to: m[2]! })],
   [/^(?:change|edit|update)\s+the\s+(?:name|title|wording)\s+of\s+(.+?)\s+to\s+(?:say\s+)?(.+)$/i, (m) => ({ act: "rename", query: m[1]!, to: m[2]! })],
+  [/^(?:change|edit|update|set)\s+(?:the\s+|my\s+)?(.+?)(?:['\u2019]s)?\s+(?:name|title|wording)\s+to\s+(?:say\s+)?(.+)$/i, (m) => ({ act: "rename", query: m[1]!, to: m[2]! })],
+  [/^call\s+(?:the\s+|my\s+)?(.+?\s+(?:task|event|note|project|goal))\s+(.+)$/i, (m) => ({ act: "rename", query: m[1]!, to: m[2]! })],
   [/^(?:change|edit|update|switch)\s+(.+?)\s+to\s+(?:say\s+)?(.+)$/i, (m) => (isWhen(m[2]!) ? null : { act: "rename", query: m[1]!, to: m[2]! })],
   [/^(.+?)\s+should\s+(?:say|read|be called)\s+(.+)$/i, (m) => ({ act: "rename", query: m[1]!, to: m[2]!, ...said })],
 
@@ -156,8 +179,15 @@ const RULES: Rule[] = [
 
 const SWEEP = /^(?:move|push|bump|shift|reschedule|roll|slide)\s+(?:all(?:\s+of)?\s+|every(?:thing)?\s*|the\s+rest(?:\s+of)?\s*)?(?:(?:my|the|today'?s|tomorrow'?s)\s+)*(?:(late|overdue|open|remaining|unfinished)\s+)?(?:tasks?|to-?dos?|stuff|things)?\s*(?:(?:that\s+(?:is|are|was|were)\s+)?(?:due|for|from|on|left)?\s*(today|tomorrow|late|overdue))?\s+(?:over\s+)?(?:to|until|till)\s+(.+)$/i;
 
-/** "Push everything today to tomorrow", "move my late tasks to Monday": every one of a sort, never one by name. */
-function sweep(t: string): RecordEdit | null {
+const SWEEP_DONE = /^(?:(?:mark|check|tick|cross|set|clear)\s+(?:off\s+)?|(?:i|we)(?:['\u2019]ve|\s+have)?\s+(?:just\s+|already\s+)*(?:finished|completed|did|done|knocked out)\s+)(?:all(?:\s+of)?\s+|every(?:thing)?\s*|the\s+rest(?:\s+of)?\s*)(?:(?:my|the|today'?s)\s+)*(?:(late|overdue|open|remaining)\s+)?(?:tasks?|to-?dos?|stuff|things)?\s*(?:(?:that\s+(?:is|are|was|were)\s+)?(?:due|for|from|on|left)?\s*(today|my list|the list|late|overdue))?\s*(?:as\s+)?(done|complete|completed|finished|off)?$/i;
+/** "Push everything today to tomorrow", "move my late tasks to Monday", "mark all my tasks for today done": every one of a sort, never one by name. */
+export function sweep(t: string): RecordEdit | null {
+  const d = SWEEP_DONE.exec(t);
+  if (d) {
+    const told = /^(?:i|we)\b/i.test(t), sort = `${d[1] ?? ""} ${d[2] ?? ""} ${/today'?s/i.test(t) ? "today" : ""}`.toLowerCase();
+    if (!told && !d[3]) return null;
+    return { act: "done", query: "", of: "task", bulk: /late|overdue/.test(sort) ? "late" : /today/.test(sort) ? "today" : "all", ...(told ? { stated: true as const } : {}) };
+  }
   const m = SWEEP.exec(t);
   if (!m || !isWhen(m[3]!) || !/\b(?:all|every|everything|rest|tasks|to-?dos|stuff|things)\b/i.test(t.slice(0, t.length - m[3]!.length))) return null;
   const sort = `${m[1] ?? ""} ${m[2] ?? ""} ${/today'?s/i.test(t) ? "today" : /tomorrow'?s/i.test(t) ? "tomorrow" : ""} ${/\brest\b/i.test(t) ? "rest" : ""}`.toLowerCase();

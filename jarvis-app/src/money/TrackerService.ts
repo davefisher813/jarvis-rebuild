@@ -125,10 +125,10 @@ export class TrackerService {
     return this.write(ENTITY_MONEY_BUDGET, existing?.id ?? null, data);
   }
 
-  async saveSub(id: string | null, data: TrackerSubData): Promise<string | null> {
+  async saveSub(id: string | null, data: TrackerSubData, given?: string): Promise<string | null> {
     const clean: TrackerSubData = { ...data, merchantName: data.merchantName.trim() };
     if (!clean.merchantName || !clean.amountCents) return null;
-    return this.write(ENTITY_MONEY_SUB, id, clean);
+    return this.write(ENTITY_MONEY_SUB, id, clean, given);
   }
   removeSub(id: string): Promise<void> { return this.drop(ENTITY_MONEY_SUB, id); }
 

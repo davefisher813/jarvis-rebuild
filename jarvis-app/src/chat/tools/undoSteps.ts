@@ -17,9 +17,10 @@ import type { SetLogged } from "../../capture/logSpokenSet";
 import type { OwnWrites } from "./carryOut";
 import type { DeletedOf } from "./changes";
 import type { EditOf } from "./edits";
+import type { OtherChange } from "./otherChanges";
 
 /** Which records a step may name. Everything else his words can save goes back through its own saved entry. */
-export type StepKind = "task" | "event" | "waiting" | "note";
+export type StepKind = EditOf | "area";
 export type UndoStep =
   /** A thing his words saved: removed, or (a person's card) put back as it was. */
   | { act: "unsave"; entity: SavedEntity; v?: string }
@@ -34,6 +35,10 @@ export type UndoStep =
   /** Something he told it: `words` puts back what it said before, and without them it is forgotten again. `now` is what this change left there. */
   | { act: "fact"; of: "strand" | "memory"; id: string; name: string; now: string; words?: string }
   | { act: "unrevoke"; id: string; name: string }
+  /** A bill marked paid, a budget, a balance, a number logged, a stretch kept free: put back to `was`, and null is nothing there before. */
+  | { act: "other"; change: OtherChange; id: string; name: string; was: Record<string, unknown> | null }
+  /** A line of a note ticked off, back on. */
+  | { act: "tick"; id: string; name: string; line: string; done: boolean }
   | { act: "set"; where: SetLogged["where"]; name: string; at: SetLogged["at"]; /** The weight and reps it had; absent takes the set off. */ back?: { w?: number; r?: number } };
 
 /** What a record looks like now, in one short word, so a later look can tell whether anybody has touched it since. */
@@ -75,6 +80,8 @@ export async function playSteps(steps: readonly UndoStep[], own: OwnWrites): Pro
           break;
         }
         case "unrevoke": if (!await own.unrevoke(s.id)) missed = true; break;
+        case "other": { const r = await own.putOther(s.change, s.id, s.was); if (r === "changed") left.push(s.name); else if (!r) missed = true; break; }
+        case "tick": if (!await own.tick(s.id, s.line, s.done)) left.push(s.name); break;
         case "set": {
           const at = { where: s.where, name: s.name, at: s.at };
           if (!await (s.back ? own.amendSet(at, s.back) : own.removeSet(at))) missed = true;

@@ -21,7 +21,8 @@ import { slotWords, type Slot } from "../eventChange";
 import type { RecordRef } from "./dispatcher";
 import type { Executed } from "./execute";
 import { DELETED_WORD, eventFacts, sameEvent, sameTask, taskFacts, type AppChange, type DeletedOf } from "./changes";
-import { editReceipt, fieldsOf, type EditOf, type RecordSet } from "./edits";
+import { EDIT_NOUN, editReceipt, fieldsOf, type EditOf, type RecordSet } from "./edits";
+import { isOther, otherSays, otherSubject, type OtherChange } from "./otherChanges";
 import { fingerprint, playSteps, type StepKind, type UndoStep } from "./undoSteps";
 
 type Logged = Pick<SetLogged, "where" | "name" | "at">;
@@ -39,6 +40,12 @@ export interface OwnWrites {
   fields(of: EditOf, id: string, data: Record<string, unknown>): Promise<boolean>;
   /** One thing set on a record, through the service's own write for it. `changed` is false when it was already so. */
   edit(of: EditOf, id: string, set: RecordSet): Promise<{ ok: boolean; changed: boolean; next?: string }>;
+  /** The changes in otherChanges.ts. `was` is what stood there before; `no` says why it was not made. */
+  other(c: OtherChange): Promise<{ id: string; was?: Record<string, unknown> | null } | { no: string }>;
+  /** Back to what it was. "changed": somebody has changed it since, so it is left. */
+  putOther(c: OtherChange, id: string, was: Record<string, unknown> | null): Promise<boolean | "changed">;
+  /** One line of a note's list checked, or unchecked. False when no such line is there. */
+  tick(id: string, line: string, done: boolean): Promise<boolean>;
   /** Lines on the end of a note; `make` starts one under this id first. The note's id, or null. */
   addLines(id: string, title: string, lines: string[], make: boolean): Promise<string | null>;
   cut(id: string, lines: string[]): Promise<boolean>;
@@ -84,6 +91,7 @@ const done = (own: OwnWrites, d: Done): Executed => ({
 });
 
 export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> {
+  if (isOther(c)) return other(c, own);
   switch (c.kind) {
     case "save": return save(c, own);
 
@@ -261,7 +269,17 @@ async function v(own: OwnWrites, of: StepKind, id: string): Promise<{ v?: string
   return print ? { v: print } : {};
 }
 
-const GONE: Record<EditOf, string> = { task: "That task is gone · Nothing was changed", event: "That Event Is Gone · Nothing Was Changed", note: "That Note Is Gone · Nothing Was Changed" };
+const GONE: Record<EditOf, string> = { task: "That task is gone · Nothing was changed", event: "That Event Is Gone · Nothing Was Changed", note: "That Note Is Gone · Nothing Was Changed",
+  waiting: "That Follow-Up Is Gone · Nothing Was Changed", project: "That Project Is Gone · Nothing Was Changed", goal: "That Goal Is Gone · Nothing Was Changed", expense: "That Expense Is Gone · Nothing Was Changed" };
+
+/** A record made, a bill paid, a number set. */
+async function other(c: OtherChange, own: OwnWrites): Promise<Executed> {
+  const r = await own.other(c);
+  if ("no" in r) return failed(r.no || OFFLINE);
+  const says = otherSays(c), name = otherSubject(c), kind = c.kind === "create_record" ? (c.of === "area" ? "category" : c.of) : c.kind === "pay_bill" ? "bill" : c.kind === "set_balance" && c.where !== "tracker" ? "account" : null;
+  const step: UndoStep = c.kind === "create_record" ? { act: "drop", of: c.of, id: r.id, name, ...(await v(own, c.of, r.id)) } : { act: "other", change: c, id: r.id, name, was: r.was ?? null };
+  return done(own, { ...says, refs: kind ? [ref(kind, r.id, name)] : [], steps: [step] });
+}
 /** One change to one record or to several. Each is read again just before it is touched; what could not be changed is said, and is `rest`. */
 async function edit(c: Extract<AppChange, { kind: "edit" }>, own: OwnWrites): Promise<Executed> {
   const made: { id: string; name: string; was: Record<string, unknown> }[] = [], missed: typeof c.items = [], already: string[] = [];
@@ -269,8 +287,8 @@ async function edit(c: Extract<AppChange, { kind: "edit" }>, own: OwnWrites): Pr
   for (const item of c.items) {
     const now = await own.read(c.of, item.id).catch(() => null) as (TaskData & EventData) | null;
     if (!now) { why = GONE[c.of]; continue; }
-    const name = c.of === "task" ? now.text : now.title;
-    if (name !== item.title) { why = `That ${c.of === "event" ? "Event" : c.of === "note" ? "Note" : "Task"} Changed Since · Nothing Was Changed`; continue; }
+    const name = c.of === "task" ? now.text : c.of === "expense" ? (now as unknown as { merchant: string }).merchant : now.title || "Untitled";
+    if (name !== item.title) { why = `That ${EDIT_NOUN[c.of]} Changed Since · Nothing Was Changed`; continue; }
     const was = Object.fromEntries(fieldsOf(c.of, c.set, !!now.reminder).map((k) => [k, (now as unknown as Record<string, unknown>)[k] ?? null]));
     const r = await own.edit(c.of, item.id, c.set).catch(() => null);
     if (!r?.ok) { why = OFFLINE; missed.push(item); continue; }
@@ -280,10 +298,10 @@ async function edit(c: Extract<AppChange, { kind: "edit" }>, own: OwnWrites): Pr
   }
   if (!made.length) return failed(already.length ? `${already.length > 1 ? "Those Are" : lineCase(already[0]!) + " Is"} Already That Way · Nothing Changed` : why || GONE[c.of]);
   const names = made.map((m) => m.name), lost = c.items.length - made.length - already.length;
-  const words = editReceipt(c.set, names, next);
+  const words = editReceipt(c.set, names, next, c.of), set = c.set;
   return done(own, {
     receipt: words + (lost ? `\n${lost} Not Changed · ${why}` : ""), toast: words.split("\n")[0]!, refs: made.map((m) => ref(c.of, m.id, c.set.act === "rename" ? c.set.to : m.name)),
-    steps: await Promise.all(made.map(async (m): Promise<UndoStep> => ({ act: "fields", of: c.of, id: m.id, name: m.name, data: m.was, ...(await v(own, c.of, m.id)) }))),
+    steps: await Promise.all(made.map(async (m): Promise<UndoStep> => (set.act === "tick" && c.of === "note" ? { act: "tick", id: m.id, name: m.name, line: set.line, done: !set.done } : { act: "fields", of: c.of, id: m.id, name: m.name, data: m.was, ...(await v(own, c.of, m.id)) }))),
     back: names.length === 1 ? `Undone · ${names[0]} Is as It Was` : `Undone · ${names.length} Put Back`,
     ...(missed.length ? { rest: { ...c, items: missed } } : {}),
   });

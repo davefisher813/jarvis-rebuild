@@ -34,6 +34,8 @@ function shift(length: string, way: "later" | "earlier"): string {
   return `${(/hour|hr/.test(l) ? n * 60 : n) + (half ? 30 : 0)} minutes ${way}`;
 }
 
+const isWhen = (s: string) => { const l = normalizeSpoken(hourSaid(s)).toLowerCase().trim(); return onlyWhen(/^\d{1,2}(?::\d{2})?$/.test(l) ? `at ${l}` : l, "2026-01-05"); };
+
 /** His words with the asking taken off: "hey can you please move it to 8, thanks" is "move it to 8". */
 export const tidyAsk = (raw: string): string => {
   let t = raw.trim().replace(/[.!?]+$/, "").replace(ASKED, "");
@@ -72,6 +74,13 @@ export function readEventChange(raw: string): EventChange | null {
   }
   const news = new RegExp(`^(.+?)(?:\\s+(?:is|are|will be|starts|got|was)|['\\u2019]s)\\s+(${LENGTH})\\s+(later|earlier)(?:\\s+(.+))?$`, "i").exec(t);
   if (news && !/^(?:i|we|he|she|they|it)$/i.test(news[1]!)) return out({ kind: "move", query: naming(news[1]! + (news[4] ? " " + news[4] : "")), when: shift(news[2]!, news[3]!.toLowerCase() as "later" | "earlier") }, true);
+
+  // "Practice is at 6 not 5", "dinner is at 7, not 6:30", "it's Thursday not Friday": the time that is right, and the one it is not.
+  const not = /^(.+?)(?:\s+(?:is|are|will be|starts|start)|['\u2019]s)\s+(?:actually\s+|really\s+)?(?:at\s+|on\s+)?(.+?)\s*,?\s+(?:and\s+|but\s+)?(?:not|instead of|rather than)\s+(?:at\s+|on\s+)?(.+)$/i.exec(t);
+  if (not && isWhen(not[2]!) && isWhen(not[3]!) && !/^(?:it|that|this)$/i.test(not[1]!)) return out({ kind: "move", query: naming(not[1]!), when: not[2]!.trim() }, true);
+  // "Practice runs from 5 to 7": both ends said.
+  const runs = /^(.+?)(?:\s+(?:is|runs|goes|will be|lasts|starts)|['\u2019]s)\s+(?:now\s+)?from\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm)?|noon)\s*(?:to|-|until|till)\s*(\d{1,2}(?::\d{2})?\s*(?:am|pm)?|noon|midnight)(?:\s+(.+))?$/i.exec(t);
+  if (runs && !/^(?:i|we|he|she|they|it|that|this)$/i.test(runs[1]!) && (!runs[4] || isWhen(runs[4]))) return out({ kind: "move", query: naming(runs[1]! + (runs[4] ? " " + runs[4] : "")), when: `${runs[2]} to ${runs[3]}` }, true);
 
   // "Move X to Y", "change the time of X to Y", "move up X to 4".
   const ask = new RegExp(`^(?:${MOVES})\\s+(?:(?:up|back|out)\\s+)?(?:the\\s+(?:time|date|day)\\s+(?:of|for)\\s+)?(.+)$`, "i").exec(t);

@@ -29,6 +29,8 @@ const NOUN: Record<PlannedSave["kind"], string> = {
   task: "Task", event: "Event", note: "Note", fact: "Remember", decision: "Decision", person: "Contact", bill: "Bill", expense: "Expense",
 };
 const isReminder = (p: PlannedSave) => p.kind === "task" && !!p.result?.reminder;
+/** A minus is money that came in. */
+const cameIn = (p: PlannedSave) => p.kind === "expense" && (p.result?.expense?.amountCents ?? 0) < 0;
 
 export interface PlanNames { area(id: string): string | undefined; person(id: string): string | undefined }
 
@@ -72,13 +74,13 @@ function factRows(p: PlannedSave, names: PlanNames, i: number | null): CardRow[]
     out.push(only(m.repeat ? describeRepeat(m.repeat) : m.days?.length ? m.days.map((d) => DAYS[d]).join(", ") : "Every Day"));
     }
   } else if (r.date) {
-    out.push([{ text: p.kind === "expense" ? "Paid" : "Due" }, { text: weekdayShortDate(r.date), ...(day(r.date) ? { edit: day(r.date)! } : {}) }]);
+    out.push([{ text: cameIn(p) ? "Came In" : p.kind === "expense" ? "Paid" : "Due" }, { text: weekdayShortDate(r.date), ...(day(r.date) ? { edit: day(r.date)! } : {}) }]);
   }
   // The calendar has no weekdays repeat, and the save leaves it off (applyCapture); so does the card. A week on named days says them.
   if (p.kind === "event") out.push(...seriesWords(r));
   else if (r.recurrence) out.push(only(REPEATS[r.recurrence] ?? r.recurrence));
   if (r.bill) out.push(only(formatMoney(r.bill.amount, { always: true })));
-  if (r.expense) out.push(only(formatMoney(r.expense.amountCents / 100, { always: true })));
+  if (r.expense) out.push(only(`${formatMoney(Math.abs(r.expense.amountCents) / 100, { always: true })}${cameIn(p) && !r.date ? " Came In" : ""}`));
   if (r.estimateMin && p.kind === "task") out.push(only(`${r.estimateMin} Minutes`));
   const who = r.personId ? names.person(r.personId) : undefined;
   if (who) out.push(only(`With ${who}`));
@@ -100,12 +102,12 @@ export function planLines(plan: PlannedSave[], names: PlanNames): string {
 export function planRows(plan: PlannedSave[], names: PlanNames): { title: string; rows: CardRow[] } {
   if (plan.length === 1) {
     const p = plan[0]!;
-    const title = isReminder(p) ? "Add Reminder?" : p.kind === "person" && !p.known ? "Add Contact?" : HEAD[p.kind];
+    const title = isReminder(p) ? "Add Reminder?" : cameIn(p) ? "Add Money In?" : p.kind === "person" && !p.known ? "Add Contact?" : HEAD[p.kind];
     return { title, rows: [only(p.title), ...factRows(p, names, 0)] };
   }
   return {
     title: `Save ${plan.length} Items?`,
-    rows: plan.flatMap((p, i) => [...(i ? [only("")] : []), only(`${isReminder(p) ? "Reminder" : NOUN[p.kind]}: ${p.title}`), ...factRows(p, names, i)]),
+    rows: plan.flatMap((p, i) => [...(i ? [only("")] : []), only(`${isReminder(p) ? "Reminder" : cameIn(p) ? "Money In" : NOUN[p.kind]}: ${p.title}`), ...factRows(p, names, i)]),
   };
 }
 /** The card: its question, and under it the content, one line each. */

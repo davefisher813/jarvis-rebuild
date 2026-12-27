@@ -557,9 +557,9 @@ export async function writePlanned(p: PlannedSave, deps: PasteDeps, saved: Saved
       : line.field === "phone" ? { phone: line.value }
         : line.field === "email" ? { email: line.value }
           : line.field === "birthday" ? { birthday: line.value }
-            : { notes };
+            : line.field === "name" ? {} : { notes };
     const id = before
-      ? (await deps.peopleSvc!.update(before.id, patch) ? before.id : null)
+      ? (line.field === "name" || await deps.peopleSvc!.update(before.id, patch) ? before.id : null)
       : await once(() => deps.peopleSvc!.create({ name: line.name, group: "contacts", ...patch }, ...as));
     if (!id) return "refused";
     return done({

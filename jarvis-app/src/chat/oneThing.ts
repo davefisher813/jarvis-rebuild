@@ -31,22 +31,26 @@ import type { Person } from "../people/types";
 import type { CaptureContext, ParsedEntity } from "../paste/deterministic";
 import { classifyLine, sureTask } from "../paste/deterministic";
 import type { PlannedSave } from "../paste/smartPaste";
-import { EVENT_WORD, onlyWhen, readWhen, sameNight } from "../paste/when";
+import { EVENT_WORD, endAfter, onlyWhen, readWhen, sameNight } from "../paste/when";
 import { NEWS } from "../paste/parts";
 import { normalizeSpoken } from "../paste/spoken";
 import { correctionLead, resolveCorrection } from "../paste/correction";
-import { addDays, addMinutes, fmtTime, isAllDay, minToHHMM, nextOccurrence, shiftFitsDay } from "../schedule/calendar";
+import { addDays, addMinutes, fmtTime, isAllDay, minToHHMM, minutesBetween, nextOccurrence, shiftFitsDay } from "../schedule/calendar";
+import { namePatterns } from "../people/mentions";
 import { homeZone } from "../schedule/reality";
 import { lineCase, titleCase } from "../shared/casing";
 import { weekdayShortDate } from "../shared/dateFormat";
 import { isBillTask } from "../money/bills";
 import { readEventChange, readMoveAgain, readCancelDay, eventsNamed, hourSaid, landing, slotWords, tidyAsk, type EventChange, type NamedEvent } from "./eventChange";
-import { readRecordEdit, type RecordEdit } from "./changeWords";
+import { readRecordEdit, sweep, type RecordEdit } from "./changeWords";
+import { alsoDoes } from "./alsoDoes";
+import { listLines } from "../notes/docModel";
+import { nextFor } from "./records/days";
 import { lastShown, lastTurn, pointed, type Shown } from "./pointing";
 import { factsNamed, meets, newWords, putRight, readFact, readForget, type Kept } from "./memory";
 import { personLine } from "../paste/personLine";
 import { readPrefix } from "../paste/prefixes";
-import { whichNamed, type Named } from "./matching";
+import { namedBy, whichNamed, type Named } from "./matching";
 import { readMessage } from "./messageWords";
 import { readDelete, readErrand, readNonsense, tasksToDelete } from "./readLine";
 import { decisionWords, inboxTitle } from "./handled";
@@ -284,8 +288,15 @@ async function cancelDay(day: string, desk: Desk): Promise<Read> {
 /** What an event would look like after the change, from the day his words mean. */
 const placedOn = (n: NamedEvent) => (repeats(n.ev) ? { ...n.ev.data, date: n.on } : n.ev.data);
 
+/** "Move it to the Home area" is about where it is filed, and "move dinner to Lupa" is about where it is. Neither one is a time. */
+const VAGUE = /\b(?:later|earlier|another|some|sometime|whenever|time|day|week|month|morning|afternoon|evening|night|next|noon|then)\b/i;
+const readsWhen = (words: string, today: string) => { const w = when(words, today); return !!(w.day || w.clock) || VAGUE.test(words) || /^\d/.test(words.trim()); };
 async function moving(e: EventChange, text: string, desk: Desk, c: LineContext): Promise<Read | null> {
-  const today = desk.today, events = await desk.events();
+  const today = desk.today, events = await desk.events(), elsewhere = e.kind === "move" && !readsWhen(e.when, today);
+  if (elsewhere) {
+    const to = e.when.toLowerCase().replace(/^(?:my|the)\s+/, "").replace(/\s+(?:area|category|folder)$/, "");
+    if (/\b(?:area|category|folder)$/i.test(e.when.trim()) || (await desk.areas()).some((a) => a.data.name.toLowerCase() === to)) return null;
+  }
   const next = (ev: EventItem): NamedEvent => ({ ev, on: repeats(ev) ? nextOccurrence(ev.data, today) ?? ev.data.date : ev.data.date, named: false });
   let hits: NamedEvent[] = [], rows: Named<TaskItem>[] = [];
   const shown = c.pin ? null : pointed(e.query, c.history, ["event", "task"]);
@@ -303,7 +314,7 @@ async function moving(e: EventChange, text: string, desk: Desk, c: LineContext):
     else if (hits.length && rows.some((r) => r.exact) && !hits.some((h) => h.ev.data.title.toLowerCase() === lower(e.query))) hits = [];
   }
   if (e.stated) rows = rows.filter((r) => r.sure);
-  if (hits.length + rows.length === 0) return notThere(e, text, desk, c);
+  if (hits.length + rows.length === 0) return await notThere(e, text, desk, c);
   if (hits.length + rows.length > 1) {
     // Several he pointed at, given one new day: all of them.
     if (shown && !hits.length && e.kind === "move") { const to = when(e.when, today); if (to.day && !to.clock) return doing({ kind: "edit", of: "task", items: rows.map((r) => ({ id: r.row.id, title: r.row.data.text })), set: { act: "due", due: to.day } }); }
@@ -323,6 +334,7 @@ async function moving(e: EventChange, text: string, desk: Desk, c: LineContext):
   const n = hits[0]!, ev = n.ev, was = ev.data;
   if (e.kind === "cancel") return doing(repeats(ev) && e.scope === "all" ? { ...(cancelOf(ev, "cancel", n.on) as Extract<ProposalContent, { kind: "cancel_events" }>), rest: true } : cancelOf(ev, "cancel", repeats(ev) ? n.on : undefined));
   const to = landing(placedOn(n), e.when, today);
+  if (!to && elsewhere) return doing({ kind: "edit", of: "event", items: [{ id: ev.id, title: was.title }], set: { act: "place", to: titleCase(e.when.replace(/^(?:at|in)\s+/i, "")) } });
   if (!to) return { kind: "question", title: "When To?", fill: `Move ${was.title} to `, lines: ["Nothing Changed"] };
   if (!repeats(ev)) return doing(moveOf(ev, to));
   // A REPEAT IS ASKED ABOUT (10/10 item 20): this one or every one is not in his words, unless he said so.
@@ -331,7 +343,12 @@ async function moving(e: EventChange, text: string, desk: Desk, c: LineContext):
   return { kind: "choose", title: r.title, options: r.options, lines: r.lines, clash: clashesOf(moveOf(ev, to), events, homeZone()) };
 }
 /** A CHANGE TO SOMETHING THAT IS NOT THERE IS NEVER A NEW EVENT (10/10 item 07: zero wrong writes). He is told so, and offered it as one tap. */
-function notThere(e: EventChange, text: string, desk: Desk, c: LineContext): Read | null {
+async function notThere(e: EventChange, text: string, desk: Desk, c: LineContext): Promise<Read | null> {
+  // "Skip practice today", and there is none today: the next one is what he may have meant, and nothing is touched.
+  if (e.kind === "cancel" && /^(?:please\s+)?skip\b/i.test(text.trim())) {
+    const next = await nextFor(e.query, desk);
+    if (next) return tell(lineCase(`${next.said} · Next Is ${next.when}`) + `\n${NOTHING}`, [next.ref]);
+  }
   if (e.stated) return null;
   const would = c.entity ?? classifyLine(text, desk.today, c.ctx);
   if (would.kind !== "event" && e.kind === "cancel") return null;
@@ -351,17 +368,27 @@ function notThere(e: EventChange, text: string, desk: Desk, c: LineContext): Rea
 
 async function editing(e: RecordEdit, text: string, desk: Desk, c: LineContext): Promise<Read | null> {
   const today = desk.today, tasks = await desk.tasks();
-  if (e.act === "due" && e.bulk) {
-    const day = e.when ? when(e.when, today).day : null;
+  if ((e.act === "due" || e.act === "done") && e.bulk) {
+    const day = e.act === "due" && e.when ? when(e.when, today).day : null;
     const rows = open(tasks).filter((t) => !isBillTask(t) && !t.data.reminder).filter((t) => (e.bulk === "all" ? true : e.bulk === "late" ? !!t.data.due && t.data.due < today : e.bulk === "tomorrow" ? t.data.due === addDays(today, 1) : !!t.data.due && t.data.due <= today));
+    if (e.act === "done") {
+      if (!rows.length) return e.stated ? null : tell("No tasks like that · Nothing changed");
+      const all: ProposalContent = { kind: "edit", of: "task", items: rows.map((t) => ({ id: t.id, title: t.data.text })), set: { act: "done" } };
+      // "I finished everything" is his day talking. Every name it would tick off is shown first.
+      return e.stated ? asking(all) : doing(all);
+    }
     if (!day) return null;
     if (!rows.length) return tell("No tasks like that · Nothing changed");
     return doing({ kind: "edit", of: "task", items: rows.map((t) => ({ id: t.id, title: t.data.text })), set: { act: "due", due: day } });
   }
   if (e.act === "area") {
     // Only when the place he names is one of his areas is this about an area at all.
-    const want = e.to.toLowerCase().replace(/^(?:my|the)\s+/, "").replace(/\s+area$/, ""), area = (await desk.areas()).find((a) => a.data.name.toLowerCase() === want);
-    if (!area) return null;
+    const want = e.to.toLowerCase().replace(/^(?:my|the)\s+/, "").replace(/\s+(?:area|category|folder)$/, ""), area = (await desk.areas()).find((a) => a.data.name.toLowerCase() === want);
+    if (!area) {
+      if (!/\b(?:area|category)$/i.test(e.to.trim())) return null;
+      const name = titleCase(want);
+      return { kind: "choose", title: lineCase(`You Have No Area Called ${name}`), lines: [NOTHING], options: [{ key: "make", label: `Make ${name}`, sub: "Then say it once more to file it there", act: keepAct({ kind: "create_record", of: "area", title: name }) }] };
+    }
     return onRecord(e, text, desk, c, () => ({ act: "area", area: area.id, name: area.data.name }));
   }
   if (e.act === "delete") return e.stated && !whichNamed(e.query, open(tasks), (t) => t.data.text).some((h) => h.sure) ? null : deleteNamed(e.query, desk, c.pin, text);
@@ -372,15 +399,24 @@ async function editing(e: RecordEdit, text: string, desk: Desk, c: LineContext):
     if (hits[0]) return doing({ kind: "add_to_note", id: hits[0].id, title: hits[0].data.title || "Untitled", lines });
     return e.list ? doing({ kind: "add_to_note", title: titleCase(e.list), lines, make: true }) : null;
   }
+  if (e.act === "tick") {
+    const notes = (await desk.notes()).filter((n) => !n.data.deletedAt), hits = (c.pin ? notes.filter((n) => n.id === c.pin) : whichNamed(e.query, notes, (n) => n.data.title || "").map((h) => h.row));
+    if (!hits.length) return { kind: "unsure", otherwise: tell(`${lineCase(`I can't find ${titleCase(e.query)} in your notes`)} · ${NOTHING}`) };
+    const on = hits.flatMap((n) => whichNamed(e.line, listLines(n.data).filter((l) => l.checked !== e.done), (l) => l.text).map((h) => ({ n, line: h.row.text })));
+    if (!on.length) return tell(lineCase(`${titleCase(e.line)} Is Not on ${hits[0]!.data.title || "It"} · ${NOTHING}`), [{ kind: "note", id: hits[0]!.id, label: hits[0]!.data.title || "Untitled" }]);
+    return doing({ kind: "edit", of: "note", items: [{ id: on[0]!.n.id, title: on[0]!.n.data.title || "Untitled" }], set: { act: "tick", line: on[0]!.line, done: e.done } });
+  }
   return onRecord(e, text, desk, c, (row) => setOf(e, row, desk));
 }
 
-type Row = { of: "task"; t: TaskItem } | { of: "event"; n: NamedEvent } | { of: "note"; id: string; title: string };
+type Row = { of: "task"; t: TaskItem } | { of: "event"; n: NamedEvent } | { of: "note" | "project" | "goal"; id: string; title: string };
 /** What is set, worked out for the one it is set on. Null: his words do not say it whole. */
 function setOf(e: RecordEdit, row: Row, desk: Desk): RecordSet | null {
   const today = desk.today;
   switch (e.act) {
     case "done": case "reopen": return { act: e.act };
+    case "hold": return row.of === "project" ? { act: "hold", on: e.on } : null;
+    case "pin": return row.of === "note" ? { act: "pin", on: e.on } : null;
     case "priority": return { act: "priority", priority: e.to };
     case "rename": return { act: "rename", to: titleCase(e.to) };
     case "note": return { act: "note", add: capital(e.add.trim()) };
@@ -423,10 +459,15 @@ const spanOf = (s: string): number | null => {
   return Math.round((n + (m[3] ? 0.5 : 0)) * (/^h/.test(m[2]!) ? 60 : 1));
 };
 
-const TASK_ONLY = new Set(["done", "reopen", "due", "priority", "snooze", "pause", "remind"]), EVENT_ONLY = new Set(["place", "length", "alert"]);
+const TASK_ONLY = new Set(["done", "reopen", "due", "priority", "snooze", "pause", "remind", "hold"]), EVENT_ONLY = new Set(["place", "length", "alert"]);
+/** What can be said about a project or a goal too, when none of his tasks or events is meant. */
+const BIGGER = new Set(["done", "reopen", "due", "rename", "area", "hold"]);
 async function onRecord(e: RecordEdit, text: string, desk: Desk, c: LineContext, make: (row: Row) => RecordSet | null): Promise<Read | null> {
   const today = desk.today, tasks = await desk.tasks(), events = await desk.events();
-  const wantTask = !EVENT_ONLY.has(e.act) && (!e.of || e.of === "task" || e.of === "reminder"), wantEvent = !TASK_ONLY.has(e.act) && (!e.of || e.of === "event"), wantNote = !TASK_ONLY.has(e.act) && !EVENT_ONLY.has(e.act) && (!e.of || e.of === "note");
+  const larger = BIGGER.has(e.act) && (!e.of || e.of === "project" || e.of === "goal") ? async (): Promise<{ row: Row; sure: boolean; exact: boolean }[]> => [
+    ...(e.of !== "goal" ? whichNamed(e.query, (await desk.projects()).filter((p) => (e.act === "reopen" ? p.data.status === "done" : e.act === "hold" && !e.on ? p.data.status === "on_hold" : p.data.status !== "done")), (p) => p.data.title).map((h) => ({ ...h, row: { of: "project" as const, id: h.row.id, title: h.row.data.title } })) : []),
+    ...(e.of !== "project" && e.act !== "hold" ? whichNamed(e.query, (await desk.goals()).filter((g) => (g.data.state === "achieved") === (e.act === "reopen")), (g) => g.data.title).map((h) => ({ ...h, row: { of: "goal" as const, id: h.row.id, title: h.row.data.title } })) : [])] : null;
+  const wantTask = e.act !== "pin" && e.act !== "hold" && !EVENT_ONLY.has(e.act) && (!e.of || e.of === "task" || e.of === "reminder"), wantEvent = !TASK_ONLY.has(e.act) && (!e.of || e.of === "event"), wantNote = !TASK_ONLY.has(e.act) && !EVENT_ONLY.has(e.act) && (!e.of || e.of === "note");
   const pool = e.act === "reopen" ? tasks.filter((t) => t.data.done || t.data.reminder?.lastDone === today) : e.act === "pause" || e.act === "snooze" ? tasks.filter((t) => !!t.data.reminder) : open(tasks);
   const kinds = [...(wantTask ? ["task"] : []), ...(wantEvent ? ["event"] : []), ...(wantNote ? ["note"] : [])];
   let rows: { row: Row; sure: boolean; exact: boolean }[] = [];
@@ -444,16 +485,18 @@ async function onRecord(e: RecordEdit, text: string, desk: Desk, c: LineContext,
     }
   } else {
     const t = wantTask ? whichNamed(e.query, pool, (x) => x.data.text).map((h) => ({ ...h, row: { of: "task", t: h.row } as Row })) : [];
-    const ev = wantEvent ? eventsNamed(e.query, events, today).map((n) => ({ row: { of: "event", n } as Row, sure: true, exact: false })) : [];
+    // Told as news it has to be the thing's own name: "Marco is at the gym" is not about Dinner with Marco.
+    const people = e.stated ? await desk.people() : [], ev = wantEvent ? eventsNamed(e.query, events, today).map((n) => ({ row: { of: "event", n } as Row, sure: !e.stated || itsOwnName(e.query, n.ev.data.title, people, today), exact: false })) : [];
     const nt = wantNote ? whichNamed(e.query, (await desk.notes()).filter((n) => !n.data.deletedAt), (n) => n.data.title || "").map((h) => ({ ...h, row: { of: "note", id: h.row.id, title: h.row.data.title || "Untitled" } as Row })) : [];
     rows = [...t, ...ev, ...nt];
     const exact = rows.filter((r) => r.exact);
     if (exact.length) rows = exact;
     if (e.stated) rows = rows.filter((r) => r.sure);
+    if (larger && (!rows.length || e.of === "project" || e.of === "goal")) rows = (await larger()).filter((r) => !e.stated || r.sure);
   }
   // "Finish the report" is how a new thing to do is said too. The whole line being a task of his, or its own name, ticks it off; a name that
   // only fits is put to him; and nothing of his is a new thing to do.
-  if (e.todo && !c.pin) {
+  if (e.todo && !c.pin && !rows.some((r) => r.row.of === "project" || r.row.of === "goal")) {
     const whole = open(tasks).filter((t) => exactTask(oneShot(text), t.data.text));
     if (whole.length) return doing(edit({ of: "task", t: whole[0]! }, { act: "done" })!);
     if (!rows.length) return null;
@@ -477,7 +520,7 @@ async function onRecord(e: RecordEdit, text: string, desk: Desk, c: LineContext,
       const change = edit(r.row, make(r.row));
       if (!change) return null;
       if (r.row.of === "task") return taskRow(r.row.t, desk, change);
-      return r.row.of === "event" ? { key: r.row.n.ev.id, label: r.row.n.ev.data.title, sub: slotWords(placedOn(r.row.n)), act: keepAct(change) } : { key: r.row.id, label: r.row.title, sub: "Note", act: keepAct(change) };
+      return r.row.of === "event" ? { key: r.row.n.ev.id, label: r.row.n.ev.data.title, sub: slotWords(placedOn(r.row.n)), act: keepAct(change) } : { key: r.row.id, label: r.row.title, sub: r.row.of === "note" ? "Note" : r.row.of === "project" ? "Project" : "Goal", act: keepAct(change) };
     }))).filter((o): o is AskOption => !!o);
     return options.length ? { kind: "choose", title: "Which One?", options } : null;
   }
@@ -495,6 +538,11 @@ async function onRecord(e: RecordEdit, text: string, desk: Desk, c: LineContext,
   const now = row.of === "task" ? row.t.data : null;
   if (now && set.act === "done" && now.reminder?.lastDone === today) return tell(lineCase(`${now.text} Is Ticked Off for Today Already`), [{ kind: "task", id: row.of === "task" ? row.t.id : "", label: now.text }]);
   return doing(edit(row, set)!);
+}
+/** His words are what the event is called, not somebody it is with. */
+function itsOwnName(query: string, title: string, people: readonly Person[], today: string): boolean {
+  const q = readWhen(lower(query), today), words = [q.day?.text, q.time?.text].reduce<string>((t, x) => (x ? t.replace(x, " ") : t), lower(query)).replace(/^(?:my|the|our)\s+/, "").trim();
+  return !!namedBy(words, title)?.sure && !people.some((p) => [p.data.name, p.data.name.split(/\s+/)[0]!, ...(p.data.aliases ?? [])].some((n) => n.toLowerCase() === words));
 }
 function edit(row: Row, set: RecordSet | null): ProposalContent | null {
   if (!set) return null;
@@ -515,6 +563,8 @@ async function toWhen(asked: string, desk: Desk): Promise<Read | null> {
 async function changing(asked: string, text: string, desk: Desk, c: LineContext): Promise<Read | null> {
   const said = sameNight(asked, desk.today, desk.now), day = readCancelDay(said, desk.today);
   if (day) return cancelDay(day, desk);
+  const all = sweep(tidyAsk(asked));
+  if (all && c.may("update_task")) { const r = await editing(all, text, desk, c); if (r) return r; }
   const e = readEventChange(said);
   if (e) { const r = await moving(e, text, desk, c); if (r) return r; }
   const to = e ? null : await toWhen(asked, desk);
@@ -657,6 +707,16 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
     if (x.kind === "event" && x.date && x.start && !x.recurrence) {
       const had = (await desk.events()).find((e) => e.data.date === x.date && e.data.start === x.start && !repeats(e) && e.data.title.trim().toLowerCase() === x.title.trim().toLowerCase());
       if (had) return tell(lineCase(`${had.data.title} Is on Your Calendar Already · ${slotWords(had.data)}`), [{ kind: "event", id: had.id, label: had.data.title }]);
+      // "Practice is at 6 tomorrow", and practice stands there at 5: whether it moved or there are two is his to say, and either way it is one tap.
+      const day = await desk.eventsOn(x.date), other = day.filter((e) => !isAllDay(e.data) && namedBy(x.title, e.data.title)?.sure && !people.some((p) => namePatterns(p.data.name).some((re) => re.test(x.title))));
+      if (other.length === 1 && !(await c.planned(x) === null)) {
+        const ev = (await desk.events()).find((e) => e.id === other[0]!.id) ?? null, to = { date: x.date, start: x.start, ...(x.end ? { end: x.end } : ev?.data.end ? { end: endAfter(x.start, minutesBetween(ev.data.start, ev.data.end)) } : {}) } as { date: string; start: string; end?: string };
+        if (ev && ev.data.start === x.start && (!x.end || ev.data.end === x.end)) return tell(lineCase(`${ev.data.title} Is on Your Calendar Already · ${slotWords({ ...ev.data, date: x.date })}`), [{ kind: "event", id: ev.id, label: ev.data.title }]);
+        const got = ev ? await c.planned(x) : null;
+        if (ev && got) return { kind: "choose", title: lineCase(`${ev.data.title} Is There at ${clockOf(ev.data.start)}`), lines: [slotWords({ ...ev.data, date: x.date }), NOTHING], options: [
+          { key: "move", label: `Move It to ${clockOf(x.start)}`, ...(repeats(ev) ? { sub: `Just ${weekdayShortDate(x.date)}` } : {}), act: keepAct(moveOf(ev, to, repeats(ev) ? { scope: "one", on: x.date } : undefined)) },
+          { key: "both", label: "Add a Second One", sub: slotWords({ date: x.date, start: x.start }), act: keepAct({ kind: "save", plan: [got.plan], ...(got.names ? { names: got.names } : {}) }) }] };
+      }
     }
     const got = await c.planned(x); return got ? doing({ kind: "save", plan: [got.plan], ...(got.names ? { names: got.names } : {}) }) : null; };
   // "Remind me to call the bank", with no day and no clock: a reminder all the same, on his list until he gives it a time.
@@ -721,6 +781,8 @@ async function reading(text: string, desk: Desk, c: LineContext, asked: string):
   const people = await desk.people(), names = people.map((p) => p.data.name);
   const again = (await sameThingAgain(text, desk, c)) ?? (await puttingRight(text, desk, c)) ?? (await factPutRight(text, desk, c)) ?? (await revoking(asked, desk, c)) ?? (await deleting(text, desk, c)) ?? (await owing(text, desk));
   if (again) return again;
+  const also = await alsoDoes(text, asked, desk, c);
+  if (also) return also;
   // "Find me a cheaper phone plan" is not in his records, and is not looked for there.
   const out = /\bfind (?:me|us)\b/i.test(text) ? readErrand(text) : null;
   if (out) return { kind: "errand", job: out.task, text };

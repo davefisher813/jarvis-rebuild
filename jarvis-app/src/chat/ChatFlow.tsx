@@ -41,7 +41,7 @@ import type { Executed } from "./tools/execute";
 import { asHis } from "./tools/own";
 import { weekdayLongDate } from "../shared/dateFormat";
 import { canSpeak, speak, stopSpeaking } from "../messages/readAloud";
-import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, useOptionalLedger, useOptionalTracker, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useStore } from "../data/NotesProvider";
+import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, useOptionalLedger, useOptionalTracker, useOptionalMoney, useOptionalMetrics, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useStore } from "../data/NotesProvider";
 import { WaitingService } from "../substrate/waiting/WaitingService";
 import { routeFile, parseRouteAnswer, ROUTE_PROMPT, DESTINATION_LABEL, isPdf, type FileDestination } from "../files/route";
 import { fileStem, sizeLabel } from "../files/types";
@@ -235,7 +235,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const brainMemory = useOptionalBrainMemory();
   const strands = useOptionalStrands();
   // Where a bill and a payment already made go. Without them "spent 42 on gas" was answered "Nothing to save in that" (23 December 2026).
-  const ledger = useOptionalLedger(), tracker = useOptionalTracker();
+  const ledger = useOptionalLedger(), tracker = useOptionalTracker(), moneySvc = useOptionalMoney(), metricsSvc = useOptionalMetrics();
   const money = { ...(ledger ? { ledger } : {}), ...(tracker ? { tracker } : {}) };
   const decisionsSvc = useOptionalDecisions();
   const goalsSvc = useOptionalGoals();
@@ -916,7 +916,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
 
   /** His line with everything it is read against, as things stood when he said it. */
   const readied = async (text: string, o: Omit<Line, "text" | "asked" | "desk" | "c">): Promise<Line> => {
-    const desk = makeDesk({ tasks: tasksSvc, schedule, notes, people: peopleSvc, areas: catsSvc, decisions: decisionsSvc, waiting: waitingStore && waitingUid ? new WaitingService(waitingStore, waitingUid) : null, projects: projectsSvc, goals: goalsSvc, ledger, tracker, strands, memory: brainMemory }, { power: power.now(), ai: aiOn(), at: o.at });
+    const desk = makeDesk({ tasks: tasksSvc, schedule, notes, people: peopleSvc, areas: catsSvc, decisions: decisionsSvc, waiting: waitingStore && waitingUid ? new WaitingService(waitingStore, waitingUid) : null, projects: projectsSvc, goals: goalsSvc, ledger, tracker, accounts: moneySvc, metrics: !!metricsSvc, strands, memory: brainMemory }, { power: power.now(), ai: aiOn(), at: o.at });
     const [people, areas] = await Promise.all([desk.people(), desk.areas()]);
     const asked = o.pasted ? text : o.about ? readAbout(text, o.about) : meant(text, { prior, history: o.history, people, now: o.at.getTime() });
     const pin = o.pin ?? (o.about && asked !== text ? o.about.id : undefined), given = { history: o.history, prior, about: o.about, ...(pin ? { pin } : {}) };

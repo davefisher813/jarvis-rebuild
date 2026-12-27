@@ -361,6 +361,25 @@ export class NotesService {
     return cut > 0 && this.setDoc(id, { ...note.doc, content: content.length ? content : [{ type: "paragraph" }] });
   }
 
+  /** One line of a list checked off, or back on, by what it says (the chat's "cross milk off the grocery list"). A plain bulleted line has no
+   *  box to check, so checking it off takes the line out and `done: false` puts one back on the end. False when no line says that. */
+  async tickLine(id: string, line: string, done: boolean): Promise<boolean> {
+    const note = await this.getNote(id);
+    if (!note) return false;
+    const { blocksToDoc, nodePlainText } = await import("./docModel");
+    const doc = note.doc ?? blocksToDoc(note.blocks), said = line.trim().toLowerCase();
+    let hit = false;
+    const walk = (nodes: import("@tiptap/core").JSONContent[]): import("@tiptap/core").JSONContent[] => nodes.flatMap((n) => {
+      if (hit) return [n];
+      if (n.type === "taskItem" && nodePlainText(n).trim().toLowerCase() === said && !!n.attrs?.checked !== done) { hit = true; return [{ ...n, attrs: { ...n.attrs, checked: done } }]; }
+      if (done && n.type === "listItem" && nodePlainText(n).trim().toLowerCase() === said) { hit = true; return []; }
+      return n.content ? [{ ...n, content: walk(n.content) }] : [n];
+    }).filter((n) => !["bulletList", "orderedList", "taskList"].includes(n.type ?? "") || !!n.content?.length);
+    const content = walk(doc.content ?? []);
+    if (hit) return this.setDoc(id, { ...doc, content: content.length ? content : [{ type: "paragraph" }] });
+    return done ? false : this.addLines(id, [line]);
+  }
+
   async moveBlock(id: string, from: number, to: number): Promise<boolean> {
     const note = await this.getNote(id);
     if (!note) return false;

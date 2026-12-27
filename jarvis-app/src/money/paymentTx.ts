@@ -12,11 +12,13 @@ export async function fileTrackerPayment(
   p: { merchant: string; amountCents: number; date: string },
   given?: string,
 ): Promise<string | null> {
-  let category = "Other";
+  // Money in is a minus, and it is income whoever it came from; it never takes the category of what was spent there.
+  const came = p.amountCents < 0;
+  let category = came ? "Income" : "Other";
   let account = "";
   try {
     const data = await tracker.load();
-    category = lastCategoryFor(p.merchant, data.txs, []) ?? category;
+    if (!came) category = lastCategoryFor(p.merchant, data.txs, []) ?? category;
     account = data.accounts[0]?.data.name ?? "";
   } catch {
     /* defaults only */

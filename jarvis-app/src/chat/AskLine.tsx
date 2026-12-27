@@ -6,6 +6,8 @@ import AskCard from "./AskCard";
 import { actOf, canUndo, isStale, type Ask, type Job, type Plan } from "./ask";
 import type { ChatMessage } from "./ChatService";
 import { CANCEL_LABEL, cardFace, confirmLabel, subjectOf } from "./tools/proposals";
+import type { DeletedOf } from "./tools/changes";
+import type { EditOf } from "./tools/edits";
 
 // ONE LINE OF THE CONVERSATION THAT NEEDS HIM, OR DID (Dave's order, 26 December 2026; the team's agreement, 22 December 2026). The same
 // record in every state it has: a card while it is the one open, one plain row while another is, a card that takes no second tap while it is
@@ -43,6 +45,7 @@ export function askName(a: Ask): string {
   if (a.kind === "choice") return "Choice";
   return a.tool ? "Proposed Change" : "Approval Required";
 }
+const OF: Record<EditOf | DeletedOf, RowKind> = { task: "task", event: "event", note: "note", project: "project", goal: "goal", person: "person", waiting: "person", bill: "money", expense: "money", strand: "insight", memory: "insight" };
 const glyphFor = (a: Ask): RowKind => {
   const c = actOf(a.act);
   switch (c?.kind) {
@@ -51,10 +54,13 @@ const glyphFor = (a: Ask): RowKind => {
     case "revoke_decision": case "capture_decision": return "decision";
     case "log_set": case "amend_set": return "gym";
     case "draft_message": return "mail";
-    case "edit": return c.of;
+    case "edit": case "delete_record": return OF[c.of];
+    case "pay_bill": case "set_budget": case "set_balance": case "add_sub": return "money";
+    case "create_record": return c.of === "area" ? "insight" : c.of;
+    case "log_metric": return "health";
+    case "protect": return "event";
     case "add_to_note": return "note";
     case "remember": return "insight";
-    case "delete_record": return c.of === "bill" ? "money" : c.of === "strand" || c.of === "memory" ? "insight" : c.of;
     case "save": {
       const k = c.plan[0]?.kind;
       return k === "event" || k === "note" || k === "person" || k === "decision" ? k : k === "bill" || k === "expense" ? "money" : k === "fact" ? "insight" : "task";

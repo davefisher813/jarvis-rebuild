@@ -10,6 +10,7 @@ import type { ProjectsService } from "../projects/ProjectsService";
 import type { GoalService } from "../life/GoalService";
 import type { LedgerService } from "../money/ledger/LedgerService";
 import type { TrackerService } from "../money/TrackerService";
+import type { MoneyService } from "../money/MoneyService";
 import type { Category } from "../categories/types";
 import type { WaitingService } from "../substrate/waiting/WaitingService";
 import type { StrandsService } from "../brain/strands/StrandsService";
@@ -26,7 +27,9 @@ export interface DeskServices {
   tasks: Pick<TasksService, "listTasks">; schedule: Pick<ScheduleService, "listEvents">; notes: Pick<NotesService, "listNotes">; people: Pick<PeopleService, "list">;
   areas: { list(): Promise<Category[]> };
   decisions?: Pick<DecisionService, "listAll"> | null; waiting?: Pick<WaitingService, "list"> | null; projects?: Pick<ProjectsService, "list"> | null; goals?: Pick<GoalService, "list"> | null;
-  ledger?: Pick<LedgerService, "listBills"> | null; tracker?: Pick<TrackerService, "load"> | null;
+  ledger?: Pick<LedgerService, "listBills"> | null; tracker?: Pick<TrackerService, "load"> | null; accounts?: Pick<MoneyService, "list"> | null;
+  /** There is somewhere to log a number about his body. */
+  metrics?: boolean;
   /** What he told it to know: about himself, and everything else (chat/memory.ts). */
   strands?: Pick<StrandsService, "list"> | null; memory?: Pick<BrainMemoryService, "list"> | null;
 }
@@ -58,13 +61,14 @@ export function makeDesk(s: DeskServices, o: { power: Power; ai: boolean; at?: D
     goals: once("goals", () => s.goals?.list(), []),
     bills: once("bills", () => s.ledger?.listBills(), []),
     money: once("money", () => s.tracker?.load(), EMPTY_TRACKER),
+    accounts: once("accounts", () => s.accounts?.list(), []),
     /** One list of what he told it, wherever it is kept. What the app worked out for itself is not his word, and is not here. */
     facts: once<Kept[]>("facts", async () => {
       const [a, b] = await Promise.all([s.strands?.list() ?? [], s.memory?.list() ?? []]);
       return standing([...a.filter((x) => x.data.status === "active" && !x.data.derivation).map((x): Kept => ({ id: x.id, of: "strand", text: x.data.text, at: x.data.lastConfirmed || x.data.createdAt, ...(x.data.strength === "rule" ? { rule: true } : {}) })),
         ...b.filter((x) => x.data.category === "fact" && !x.data.supersededBy && x.data.status !== "archived").map((x): Kept => ({ id: x.id, of: "memory", text: x.data.text, at: x.data.date ?? x.updated_at }))], today);
     }, []),
-    has: { decisions: !!s.decisions, waiting: !!s.waiting, projects: !!s.projects, goals: !!s.goals, ledger: !!s.ledger, tracker: !!s.tracker, facts: !!s.memory || !!s.strands },
+    has: { decisions: !!s.decisions, waiting: !!s.waiting, projects: !!s.projects, goals: !!s.goals, ledger: !!s.ledger, tracker: !!s.tracker, accounts: !!s.accounts, metrics: !!s.metrics, facts: !!s.memory || !!s.strands },
     fresh: () => { held.clear(); },
   };
 }

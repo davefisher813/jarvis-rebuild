@@ -208,9 +208,44 @@ const NOT_DONE = /\b(?:not|never|haven'?t|hasn'?t|didn'?t|don'?t|won'?t|unpaid|y
 const DOLLAR_AMOUNT = /\$\s?(\d[\d,]*(?:\.\d{1,2})?)/;
 const BARE_AMOUNT = /\b(?:paid|spent)\s+(\d[\d,]*(?:\.\d{1,2})?)(?=\s+(?:on|at|for|to)\b|\s*[.!]*\s*$|\s+(?:already|just now|today|yesterday|this (?:morning|afternoon|evening)|tonight|last night)\b)/i;
 
-/** The payment a line reports as already made, or null. `spans` are the day and time words already read, cut from the payee. */
-export function readExpense(t: string, spans: string[]): { amountCents: number; merchant: string } | null {
-  if (!PAID_WORD.test(t) || NOT_DONE.test(t)) return null;
+// MONEY THAT CAME IN (26 December 2026: "I got paid 2000 today" was saved as two thousand dollars SPENT). Said the ways people say it, it is a
+// row in the tracker the other way round: a minus is money in, and the category is Income.
+const SUM = "\\$?\\s?(\\d[\\d,]*(?:\\.\\d{1,2})?)(?:\\s*(?:dollars|bucks))?", WHO_PAID = "((?:the\\s+|my\\s+)?[A-Za-z][\\w'\u2019&.-]*(?:\\s+[\\w'\u2019&.-]+){0,4}?)";
+const CAME_IN: [RegExp, (m: RegExpExecArray) => [string, string | undefined]][] = [
+  [new RegExp(`^(?:i\\s+|we\\s+)?(?:just\\s+|finally\\s+)?(?:got|was|were|been|get)\\s+paid\\s+${SUM}(?:\\s+(?:from|by|for)\\s+(.+))?$`, "i"), (m) => [m[1]!, m[2]]],
+  [new RegExp(`^${WHO_PAID}\\s+(?:just\\s+|finally\\s+|already\\s+)?(?:paid|venmo'?d|zelled|sent|gave)\\s+(?:me|us)\\s+(?:back\\s+)?${SUM}(?:\\s+(?:for|back)\\b.*)?$`, "i"), (m) => [m[2]!, m[1]]],
+  [new RegExp(`^(?:i\\s+|we\\s+)?(?:just\\s+)?(?:got|received|collected|made|earned|brought in|deposited)\\s+${SUM}(?:\\s+(?:today|yesterday))?(?:\\s+(?:from|off|for|doing|in)\\s+(.+))?$`, "i"), (m) => [m[1]!, m[2]]],
+  [new RegExp(`^(?:my\\s+)?(?:pay ?check|paycheck|check|direct deposit|deposit)\\s+(?:came in|cleared|hit|landed|was|is|for|of)\\s*(?:for\\s+|of\\s+)?${SUM}$`, "i"), (m) => [m[1]!, "Paycheck"]],
+];
+/** Something bought, with what it cost and where: "bought groceries for 84.20 at Target", "lunch was $14". A small bare number after "for" may be how
+ *  many ("got a table for 4"), so without a dollar sign, cents or a place it is not taken for a price. */
+const BOUGHT = new RegExp(`^(?:(?:i|we)\\s+)?(?:just\\s+)?(bought|got|grabbed|picked up|ordered|purchased)\\s+(.+?)\\s+for\\s+(\\$?\\s?\\d[\\d,]*(?:\\.\\d{1,2})?)(\\s*(?:dollars|bucks))?(?:\\s+(?:at|from|on)\\s+(.+))?$`, "i");
+const BOUGHT_AT = new RegExp(`^(?:(?:i|we)\\s+)?(?:just\\s+)?(?:bought|got|grabbed|picked up|ordered|purchased)\\s+(.+?)\\s+(?:at|from)\\s+(.+?)\\s+for\\s+${SUM}$`, "i");
+const COST = /^(?:the\s+|my\s+)?(.+?)\s+(?:was|cost(?:\s+(?:me|us))?|came to|ran me|set me back)\s+(\$\s?\d[\d,]*(?:\.\d{1,2})?|\d[\d,]*\.\d{2}|\d[\d,]*(?:\.\d{1,2})?(?=\s*(?:dollars|bucks)))(?:\s*(?:dollars|bucks))?$/i, COST_ME = /\bcost(?:\s+(?:me|us))\b/i;
+const PAID_NAME = /^(?:(?:i|we)\s+)?(?:just\s+|already\s+)?paid\s+(?:the\s+|my\s+)?([a-z][^\d$]*?)\s*[:,]?\s+\$?(\d[\d,]*(?:\.\d{1,2})?)(?:\s*(?:dollars|bucks))?$/i;
+const cutSpans = (t: string, spans: readonly string[]) => spans.reduce((s, sp) => (sp ? s.replace(new RegExp("\\s*(?:\\b(?:at|on|from)\\s+)?\\b" + sp.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i"), " ") : s), t).replace(/\s+(?:today|yesterday|tonight|just now|already)\b/gi, " ").replace(/\s{2,}/g, " ").trim().replace(/[.!,]+$/, "");
+const payee = (s: string | undefined) => (s ?? "").replace(/^(?:the|my|a|an|some)\s+/i, "").replace(/\s+/g, " ").trim();
+
+/** The money a line says moved, or null. `spans` are the day and time words already read, cut from the payee. Below nothing is money in. */
+export function readExpense(raw: string, spans: string[]): { amountCents: number; merchant: string } | null {
+  if (NOT_DONE.test(raw)) return null;
+  const said = cutSpans(raw, spans), of = (n: string) => Math.round(Number(n.replace(/[$,\s]/g, "")) * 100);
+  for (const [re, get] of CAME_IN) {
+    const m = re.exec(said), got = m && get(m);
+    // "I got 20 for Marco": who it is for is not where it came from, and "made 12 cookies" is not money.
+    if (!got || !of(got[0]) || (/^(?:i\s+|we\s+)?(?:just\s+)?(?:got|made|collected)\b/i.test(said) && !/\bpaid\b|\$|dollars|bucks/i.test(said) && !/\bfrom\b/i.test(said))) continue;
+    if (/^(?:i|we|he|she|they|it|who|what)$/i.test(got[1] ?? "")) continue;
+    return { amountCents: -of(got[0]), merchant: payee(got[1]) || "Paycheck" };
+  }
+  const at = BOUGHT_AT.exec(said), b = at ? null : BOUGHT.exec(said), priced = b && (/\$|\.\d{2}\b/.test(b[3]!) || b[4] || b[5] || (/^(?:bought|purchased)$/i.test(b[1]!) && of(b[3]!) >= 1000));
+  if (at && of(at[3]!)) return { amountCents: of(at[3]!), merchant: payee(at[2]) };
+  if (b && priced && of(b[3]!)) return { amountCents: of(b[3]!), merchant: payee(b[5]) || payee(b[2]) };
+  const c = COST.exec(said) ?? (COST_ME.test(said) ? /^(?:the\s+|my\s+)?(.+?)\s+cost\s+(?:me|us)\s+(\d[\d,]*(?:\.\d{1,2})?)$/i.exec(said) : null);
+  if (c && of(c[2]!) && !/^(?:it|that|this|he|she|they|i|we|what|how|which)$|\b(?:budget|balance|account|bill|rent|goal|limit)\b/i.test(c[1]!)) return { amountCents: of(c[2]!), merchant: payee(c[1]) };
+  const t = raw;
+  if (!PAID_WORD.test(t)) return null;
+  const n = PAID_NAME.exec(said);
+  if (n && of(n[2]!) && !/\b(?:for|on|to|at)\s*$/i.test(n[1]!)) return { amountCents: of(n[2]!), merchant: payee(n[1]) };
   const dollar = DOLLAR_AMOUNT.exec(t);
   const bare = dollar ? null : BARE_AMOUNT.exec(t);
   const m = dollar ?? bare;
