@@ -148,7 +148,7 @@ export default function CallPrepSheet({
               <button className="btn btn-primary btn-block" onClick={() => void call()}>Call</button>
             )}
             {dialed && captureText.trim() && (
-              <button className="btn btn-primary btn-block" disabled={saving} onClick={() => void capture()}>{saving ? "Saving..." : "Save Note"}</button>
+              <button className="btn btn-primary btn-block" disabled={saving} onClick={() => void capture()}>{saving ? "Saving…" : "Save Note"}</button>
             )}
           </div>
         </div>

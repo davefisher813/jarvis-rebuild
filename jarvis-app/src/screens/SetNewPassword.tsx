@@ -60,7 +60,7 @@ export default function SetNewPassword() {
         </div>
         {error && <div className="input-error">{error}</div>}
         <button className="btn btn-primary btn-block btn-lg" onClick={() => void save()} disabled={busy}>
-          {busy ? "Saving..." : "Set Password"}
+          {busy ? "Saving…" : "Set Password"}
         </button>
         {/* The way out for someone who opened the link by accident, or who
             changed their mind. Signing out drops the recovery session, which

@@ -43,7 +43,7 @@ export default function TestBench() {
   const fxToggle = () => { const next = !fxDone; setFxDone(next); if (next) { setFxBurst(true); setTimeout(() => setFxBurst(false), 650); } };
   const testAll = useCallback(async () => {
     setTesting(true);
-    setLog(["Running all checks..."]);
+    setLog(["Running all checks…"]);
     let passed = 0;
     const lines: string[] = [];
     for (const c of CHECKS) {
@@ -78,7 +78,7 @@ export default function TestBench() {
       <div className="test-summary">Tap buttons. Real engine + services run in your browser.</div>
 
       <div className="test-runbar">
-        <button className="btn btn-primary btn-block" onClick={testAll} disabled={testing}>{testing ? "Running..." : "Test All"}</button>
+        <button className="btn btn-primary btn-block" onClick={testAll} disabled={testing}>{testing ? "Running…" : "Test All"}</button>
         <button className="btn btn-secondary btn-block" onClick={() => { setLog(["Reset."]); location.reload(); }}>Reset everything</button>
       </div>
 

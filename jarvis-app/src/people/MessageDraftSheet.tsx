@@ -116,7 +116,7 @@ export default function MessageDraftSheet({
           <div className="field">
             <textarea
               className="input input-multiline"
-              placeholder={ai.available ? (drafting ? "Drafting..." : "Say it your way.") : "Type your message."}
+              placeholder={ai.available ? (drafting ? "Drafting…" : "Say it your way.") : "Type your message."}
               value={text}
               onChange={(e) => setText(e.target.value)}
             />

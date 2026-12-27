@@ -1342,20 +1342,12 @@ a.row.person-reach { color: inherit; text-decoration: none; }
   html:not([data-motion="reduce"]):not([data-celebrate="off"]) .dring.just-full { animation: dringHalo var(--dur-celebrate) var(--ease-out); }
 }
 
-/* Skeleton building blocks for loading screens (pairs with .skel-line etc.).
-   All sizing lives here so SkeletonScreen.tsx carries no inline styles. */
-.skel-card { border-radius: var(--r-xl); background: var(--surface-1); padding: var(--s-4); margin: 0 var(--s-4) var(--s-3); }
-.skel-hero { padding: var(--s-1) var(--s-4) var(--s-3); }
-.skel-screen .skel-line { margin-bottom: var(--s-2h); }
-.skel-screen .skel-line:last-child { margin-bottom: 0; }
-.skel-screen .skel-hero .skel-line:nth-child(1) { width: 120px; }
-.skel-screen .skel-hero .skel-line:nth-child(2) { width: 220px; height: 22px; }
-.skel-screen .skel-hero .skel-line:nth-child(3) { width: 160px; }
-.skel-screen .skel-card:nth-of-type(1) .skel-line:nth-child(1) { width: 70%; }
-.skel-screen .skel-card:nth-of-type(1) .skel-line:nth-child(2) { width: 45%; }
-.skel-screen .skel-card:nth-of-type(2) .skel-line:nth-child(1) { width: 60%; }
-.skel-screen .skel-card:nth-of-type(2) .skel-line:nth-child(2) { width: 80%; }
-.skel-screen .skel-card:nth-of-type(2) .skel-line:nth-child(3) { width: 35%; }
+/* THE HEAD OF A PAGE THAT IS STILL ARRIVING (27 December 2026): where its name goes and where its one sentence goes, inside the real head's
+   own boxes (.core-hero, .core-title, .core-lead), so the page does not move when it lands. It was a hero of three bars over two grey boxes. */
+.skel-head .core-title { display: flex; align-items: center; min-height: calc(var(--t-h1) * 1.08); }
+.skel-head .core-lead { display: flex; align-items: center; min-height: calc(15px * 1.55); max-width: none; }
+.skel-head .skel-name { width: 46%; height: 24px; }
+.skel-head .skel-say { width: 78%; }
 
 /* Compact empty state for use inside cards; the base .empty-state is sized
    for full screens (65vh). */
@@ -2942,6 +2934,14 @@ button {
 .chat-row { scroll-margin-top: calc(var(--safe-top, 0px) + 72px); }
 /* The wait is said only once there is one: an answer that is already here never flashes it. */
 .chat-thinking { animation: chat-thinking-in 200ms ease 250ms both; }
+/* THE LINE THAT SAYS IT IS WORKING IS SEEN TO BE WORKING (27 December 2026; Dave: "loading, processing, ect still are subpar"). Three small
+   dots in the line's own ink lead its words and light one after the other. An indicator, not a moment: it loops while the answer is on
+   its way and is gone with the line. Opacity only, so nothing swells or shifts the words beside it. */
+.chat-live { display: inline-flex; align-items: center; gap: var(--s-1); margin-right: var(--s-2); vertical-align: middle; }
+.chat-live i { width: 5px; height: 5px; border-radius: var(--r-circle); background: currentColor; opacity: 0.25; animation: chat-live 1.2s ease-in-out infinite; }
+.chat-live i:nth-child(2) { animation-delay: 160ms; }
+.chat-live i:nth-child(3) { animation-delay: 320ms; }
+@keyframes chat-live { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
 @keyframes chat-thinking-in { from { opacity: 0; } }
 .chat-stop > .chat-stop-mark { width: 12px; height: 12px; border-radius: 25%; background: currentColor; }
 .chat-jump { position: absolute; right: 0; bottom: calc(100% + var(--s-2)); left: 0; display: flex; justify-content: center; pointer-events: none; }

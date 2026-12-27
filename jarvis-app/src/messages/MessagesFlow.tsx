@@ -1091,7 +1091,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
     <ListFloor>
       <>
         <div>Showing What&rsquo;s Loaded So Far.</div>
-        <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading..." : "Load More"}</button>
+        <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading…" : "Load More"}</button>
       </>
     </ListFloor>
   ));
@@ -3493,7 +3493,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
             <div className="empty-sub">
               {atEnd ? "Your Inbox Is Already Down to What Matters." : "What's Loaded Is Cleaned Out \u00b7 There May Be More in Your Inbox"}
             </div>
-            {!atEnd && <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading..." : "Load More"}</button>}
+            {!atEnd && <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading…" : "Load More"}</button>}
           </div></div></div>
         ) : (
           <>
@@ -3534,7 +3534,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                     await deleteThreads(selectedRows(piles, picks, unmutedRows), () => { setPurgePicks(null); setView("list"); });
                   } finally { setPurging(false); }
                 })()}>
-                {purging ? "Deleting..." : purgeLabel(n)}
+                {purging ? "Deleting…" : purgeLabel(n)}
               </button>
               <div className="conn-meta purge-promise">{purgePromise()}</div>
             </div>
@@ -4411,7 +4411,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                 ))}
               </div>
               <button className="quiet-action" onClick={() => setHandTargets(null)}>
-                {handing ? "Writing the note..." : "Never mind"}
+                {handing ? "Writing the note…" : "Never mind"}
               </button>
             </div>
           )}
@@ -4984,7 +4984,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
           {g.accounts.length > 1 ? f.email + " · " + f.why : f.why}
         </div>
       ))}
-      {searching && <div className="pad-x conn-status">Searching everything...</div>}
+      {searching && <div className="pad-x conn-status">Searching everything…</div>}
       {/* E13: the sort renders the first batch and keeps working, so the list
           below is real but incomplete. Saying so is the difference between
           "that is everything" and "that is everything so far". Disappears the
@@ -5129,7 +5129,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
             {results === null && !atEnd && (
               <>
                 <div className="empty-sub">Everything loaded is dealt with {"\u00b7"} There may be more in your inbox</div>
-                <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading..." : "Load More"}</button>
+                <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading…" : "Load More"}</button>
               </>
             )}
             {/* B14: a failed search that offers nothing is a dead end six
@@ -5170,7 +5170,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
               {/* EMAIL-F-18: quiet is a fact about the inbox; this screen
                   only knows it once an account has answered short. */}
               <div className="empty-title">{atEnd ? "Inbox Is Quiet" : "Nothing More Loaded"}</div>
-              {!atEnd && <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading..." : "Load More"}</button>}
+              {!atEnd && <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading…" : "Load More"}</button>}
             </div></div></div>
           )}
           {/* N14: once a week, everything nobody chased. Needs-you is NEVER
@@ -5369,7 +5369,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                 <ListFloor>
                   <>
                     <div>That&rsquo;s Every One Loaded So Far.</div>
-                    <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading..." : "Load More"}</button>
+                    <button className="quiet-action" disabled={loading} onClick={loadMore}>{loading ? "Loading…" : "Load More"}</button>
                   </>
                 </ListFloor>
               )}

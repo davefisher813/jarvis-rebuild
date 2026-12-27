@@ -1040,12 +1040,12 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
               {text.trim() || dupAge !== null || saved.length === 0 ? (
                 dupAge === null ? (
                   <button className="btn btn-primary btn-block" onClick={() => void capture()} disabled={!text.trim() || phase === "saving"}>
-                    {phase === "saving" ? "Saving..." : workout ? "Log Sets" : intent?.kind === "question" ? "Ask HAiGEN" : intent?.kind === "set" ? "Log Set" : intent?.kind === "fix" ? "Fix Set" : "Capture"}
+                    {phase === "saving" ? "Saving…" : workout ? "Log Sets" : intent?.kind === "question" ? "Ask HAiGEN" : intent?.kind === "set" ? "Log Set" : intent?.kind === "fix" ? "Fix Set" : "Capture"}
                   </button>
                 ) : (
                   // B12: the sibling Capture button already disables while
                   // saving; this branch could still double-fire.
-                  <button className="btn btn-primary btn-block" disabled={phase === "saving"} onClick={() => void capture(true)}>{phase === "saving" ? "Saving..." : "Save Anyway"}</button>
+                  <button className="btn btn-primary btn-block" disabled={phase === "saving"} onClick={() => void capture(true)}>{phase === "saving" ? "Saving…" : "Save Anyway"}</button>
                 )
               ) : (
                 <button className="btn btn-primary btn-block" onClick={() => {

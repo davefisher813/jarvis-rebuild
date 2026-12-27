@@ -985,7 +985,7 @@ export default function PlanDaySheet({
             </button>
           ) : (
             <button className="btn btn-primary btn-block" disabled={saving} onClick={commit}>
-              {saving ? "Adding..." : count === 1 ? "Add This One" : `Add These ${count}`}
+              {saving ? "Adding…" : count === 1 ? "Add This One" : `Add These ${count}`}
             </button>
           )}
           <button className="btn btn-tertiary btn-block" onClick={onClose}>Cancel</button>

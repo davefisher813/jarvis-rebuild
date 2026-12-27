@@ -250,7 +250,7 @@ export default function SyllabusUploadFlow({
         )}
         <div className="pad-x sheet-actions">
           <button className="btn btn-primary btn-block" disabled={active === 0 || saving} onClick={() => void doImport()}>
-            {saving ? "Adding..." : `Add ${active}`}
+            {saving ? "Adding…" : `Add ${active}`}
           </button>
           <button className="btn btn-secondary btn-block" onClick={onCancel}>Cancel</button>
         </div>
@@ -269,7 +269,7 @@ export default function SyllabusUploadFlow({
           <input ref={fileRef} className="visually-hidden-input" type="file" accept="image/*"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
           <button className="btn btn-primary btn-block" disabled={busy} onClick={() => fileRef.current?.click()}>
-            {busy ? "Reading..." : "Photo or Screenshot"}
+            {busy ? "Reading…" : "Photo or Screenshot"}
           </button>
           <div className="field">
             <div className="input-label">Or Paste It</div>
@@ -277,7 +277,7 @@ export default function SyllabusUploadFlow({
           </div>
           <button className="btn btn-secondary btn-block" disabled={busy || !text.trim()}
             onClick={() => void runExtract({ role: "user", content: SYLLABUS_EXTRACT_PROMPT + "\n\nCONTENT:\n" + text.trim().slice(0, 12000) })}>
-            {busy ? "Reading..." : "Read the Pasted Text"}
+            {busy ? "Reading…" : "Read the Pasted Text"}
           </button>
           <button className="btn btn-secondary btn-block" onClick={onCancel}>Cancel</button>
         </div>
