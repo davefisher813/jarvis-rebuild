@@ -394,6 +394,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   });
   const [notesChrome, setNotesChrome] = useState(true);
   const [ready, setReady] = useState(false);
+  const [bootLate, setBootLate] = useState(false);
   const [, bumpCatVer] = useState(0);
 
   // ONE DOOR, AND IT IS FOCUS (2026-09-18, Dave: "why don't we combine focus
@@ -479,17 +480,9 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     // on the phone except the two account settings below, which were asked of the server one after the other with fifteen seconds each,
     // and nothing was drawn until both gave up: the splash lifts itself at ten. So the settings get a moment and are taken late if they
     // come late, and the whole boot has a limit after which the shell opens on what the phone holds while the rest goes on behind it.
-    let opened = false;
-    const open = () => {
-      if (!on || opened) return;
-      opened = true;
-      if (firstBoot.current) {
-        setActive("chat");
-        firstBoot.current = false;
-      }
-      setReady(true);
-    };
-    const limit = setTimeout(open, BOOT_LIMIT_MS);
+    // Past the limit the shell is opened by the effect under this one (bootLate), and this boot goes on to its end as before.
+    let late = false;
+    const limit = setTimeout(() => { late = true; if (on) setBootLate(true); }, BOOT_LIMIT_MS);
     (async () => {
       // Audit 2026-09-11 item 6 (fixed 2026-09-13): the whole boot in one
       // guard. Any read here throwing used to skip setReady, which is a
@@ -515,7 +508,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       if (!on) return;
       setCategoryRegistry(cats.map((c) => ({ id: c.id, name: c.data.name, color: c.data.color })));
       // The shell is already up: the lines on it are told the names have arrived.
-      if (opened) bumpCatVer((v) => v + 1);
+      if (late) bumpCatVer((v) => v + 1);
       // Dynamic, and behind the build constant, so the real bundle never
       // contains the seed module at all (see vite.config.ts).
       if (__DEMO_SEED__ && seedDemo) {
@@ -551,11 +544,25 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
         console.error("boot", e);
         showToast({ error: true, message: "Couldn't Load Everything · Try Again in a Moment" });
       }
+      if (!on) return;
       clearTimeout(limit);
-      open();
+      if (firstBoot.current) {
+        setActive("chat");
+        firstBoot.current = false;
+      }
+      setReady(true);
     })();
     return () => { on = false; clearTimeout(limit); };
   }, [seedDemo, tasks, schedule, categories, profile, areas, goals, projects, money, people, decisions, sealSvc, ledgerSvc, gym, settings]);
+  // The boot ran past its limit: the shell opens on what the phone holds, on the conversation, while the boot goes on behind it.
+  useEffect(() => {
+    if (!bootLate || ready) return;
+    if (firstBoot.current) {
+      setActive("chat");
+      firstBoot.current = false;
+    }
+    setReady(true);
+  }, [bootLate, ready]);
 
   // Keep the category name/color resolver in sync when a category is created,
   // renamed, recolored, or deleted, so edits reflect live everywhere (schedule,

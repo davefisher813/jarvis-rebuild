@@ -44,6 +44,7 @@ import { getAIControl, setAIControl } from "../ai/levelStore";
 import { useAdminAiBlocked } from "../ai/useAdminAiGate";
 import { DEFAULT_AI_LEVEL, type AIControlState } from "../ai/aiGate";
 import { overTryAgain, COMMAND_LINES, failure, type CommandFailure } from "../substrate/commands/errors";
+import { useSlow } from "../shared/useSlow";
 import { ADMIN_OFF, HUB_TITLE, NOTE_NOT_FOUND, TABS, sweepLine, type ActivityFilter, type HubTab } from "./copy";
 import { checkDependencies, continuityOverview, questionSeen, answerQuestion, decideRequest, settleRequest, undoRequest, recordStage, type WorkRequest, type WorkItem, type TrackState, hubOverview, addManualAssistant, sweepExpiredShares, type ContinuityOverview, type WorkQuestion, type HubOverview, type ProposalSegment, type RpcClient } from "./hubClient";
 import AgentsTab from "./AgentsTab";
@@ -108,8 +109,9 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   const [overview, setOverview] = useState<HubOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<CommandFailure | null>(null);
-  // The Room's own read, apart from the Hub's: it failed, or it has taken longer than a person waits (ROOM_WAIT_MS).
+  // The Room's own read, apart from the Hub's: it failed (roomError), or it has taken longer than a person waits (roomSlow, below).
   const [roomError, setRoomError] = useState<CommandFailure | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [offline, setOffline] = useState(typeof navigator !== "undefined" && navigator.onLine === false);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [segment, setSegment] = useState<ProposalSegment>("decided");
@@ -142,14 +144,14 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
     if (!client) { setLoading(false); setError(failure("UNAVAILABLE")); return; }
     setLoading(true);
     setRoomError(null);
+    setAttempt((n) => n + 1);
     // The Room waits for nothing but its own read.
     // A read that fails keeps what is shown: throwing it away took the box, his words and the keyboard off the screen.
     // AND IT SAYS SO WHEN THAT READ DOES NOT COME (27 December 2026, live, signed in as Dave: "grey skeleton bars for over 13 seconds and
     // never loaded"). The server had stopped answering. The bars stood for as long as EVERY read of the Hub took, one of them waited for
     // before the others began: fifteen seconds, then fifteen more. The Room's reads start at once now, its own failure is its own, and
-    // past ROOM_WAIT_MS it says it cannot be reached with Try Again while the read goes on; an answer that lands late is still drawn.
-    const slow = setTimeout(() => setRoomError((e) => e ?? failure("UNAVAILABLE")), ROOM_WAIT_MS);
-    const room = agentHub(client).then((h) => { clearTimeout(slow); if (h.ok) { setHub(h.value); setRoomError(null); } else setRoomError(h); return h; });
+    // past ROOM_WAIT_MS it says it cannot be reached with Try Again while the read goes on (roomSlow); an answer that lands late is still drawn.
+    const room = agentHub(client).then((h) => { if (h.ok) { setHub(h.value); setRoomError(null); } else setRoomError(h); return h; });
     const cards = roomJobs(client).then((j) => { if (j.ok) setJobs(j.value); });
     const who = roomState(client).then((st) => { if (st.ok) setState(st.value); });
     if (check) await checkDependencies(client);
@@ -168,6 +170,7 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
     setRefreshKey((k) => k + 1);
   }, [client]);
   useEffect(() => { void load(true); }, [load]);
+  const roomSlow = useSlow(loading && !hub, ROOM_WAIT_MS, attempt);
 
   // The open Room stays current (useRoomRefresh): only while it is on screen, visible and online.
   useRoomRefresh(client, screen.kind === "room", offline, setHub, roomPollMs, setJobs, setState, setFresh);
@@ -399,7 +402,7 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   // One place on the page whether it is open yet or not, so the box he is typing in is never taken down and put back.
   if (client && (hub || front) && screen.kind === "room") {
     return <div className={pushCls}><RoomScreen {...(front ? { front } : {})} client={client} room={hub?.room ?? NO_ROOM} agents={hub?.agents ?? NO_AGENTS} offline={offline} onBack={() => setScreen({ kind: "root" })} onChanged={changed}
-      closed={hub ? null : loading && !roomError ? "loading" : { line: offline ? OFFLINE_LINE : COMMAND_LINES[(roomError ?? error)?.code ?? "UNAVAILABLE"], retry: () => void load(true) }}
+      closed={hub ? null : loading && !roomError && !roomSlow ? "loading" : { line: offline ? OFFLINE_LINE : COMMAND_LINES[(roomError ?? error)?.code ?? "UNAVAILABLE"], retry: () => void load(true) }}
       state={state} fresh={fresh} onFlag={(id, act) => void flagAct(id, act)}
       jobs={{ waiting: jobs?.waiting ?? work?.requests ?? [], settled: jobs?.settled ?? [], busy,
         onApprove: (r) => void roomApprove(r), onDecline: (r) => void declineRequest(r), onOpen: openRequest, onUndo: (r, u) => void roomUndo(r, u) }} />

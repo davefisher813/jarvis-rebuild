@@ -37,6 +37,9 @@ server for nothing in fifteen seconds (`askedAtRestIn15s: 0`, both themes).
 - `shell/AppShell.tsx`: the two settings are asked together, waited for `SETTINGS_WAIT_MS` (1.5 s) and **taken whenever they land**; the
   whole boot has `BOOT_LIMIT_MS` (4 s), after which the shell opens on what the phone holds while the rest goes on behind it. Area names
   that arrive after the shell is up are told to the lines on it.
+- `shared/useSlow.ts`: true once something has been waited on for longer than a person waits. It runs no work; the read it times goes on.
+  Two laws flagged the first shape of this mend and both hold as written: the boot's opening lines stay after its guard (`shell/boot.test.ts`),
+  and the Hub module holds no timer of its own (`laws/substrateBoundary.test.ts`, law 5), so the wait lives in the shared hook.
 - `hub/HubFlow.tsx`: the Room's reads (its messages, its cards, who is here) start at once and wait for nothing else. Its own failure is
   its own, and past `ROOM_WAIT_MS` (6 s) it says "Couldn't Reach HAiGEN" with Try Again while the read goes on; an answer that lands
   late is still drawn. An overview with nothing in it is a failure with Try Again.
