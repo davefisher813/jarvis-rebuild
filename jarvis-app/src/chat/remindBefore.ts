@@ -1,7 +1,7 @@
 // "THE NIGHT BEFORE", "AN HOUR BEFORE", "THAT MORNING": a reminder set by what it comes ahead of, worked out in code to a day and a clock. For a thing the same
 // line just said ("dentist Friday at 9 and remind me the night before", wholeLine.ts) and for one said or shown a moment ago (keepThat.ts). Pure.
 import { partOfDayTime } from "../paste/spoken";
-import { addDays, addMinutes, shiftFitsDay } from "../schedule/calendar";
+import { addDays, minToHHMM } from "../schedule/calendar";
 
 const COUNT: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, ten: 10, fifteen: 15, twenty: 20, thirty: 30, "half an": 0.5 };
 const AHEAD = "(?:(?:the\\s+|that\\s+)?(night|evening|day|morning)(?:\\s+(before|of))?|(half an|an?|one|two|three|four|five|six|ten|fifteen|twenty|thirty|\\d{1,3})\\s*(hours?|hrs?|minutes?|mins?|days?|weeks?)\\s+(?:before|early|ahead(?:\\s+of\\s+time)?|prior)(?:\\s+(?:it|that))?)";
@@ -22,10 +22,18 @@ export function aheadOf(when: string, of: { date: string; start: string | null }
   const n = COUNT[m[3]!.toLowerCase()] ?? Number(m[3]), unit = m[4]![0]!.toLowerCase(), days = unit === "d" ? n : unit === "w" ? n * 7 : 0;
   if (days) return { date: addDays(of.date, -Math.round(days)), time: of.start ?? morning };
   if (!of.start) return null;
-  const mins = Math.round(n * (unit === "h" ? 60 : 1));
-  return { date: shiftFitsDay(of.start, undefined, -mins) ? of.date : addDays(of.date, -1), time: addMinutes(of.start, -mins) };
+  // Two hours before 1:00 AM is 11:00 PM the day before.
+  const left = Number(of.start.slice(0, 2)) * 60 + Number(of.start.slice(3)) - Math.round(n * (unit === "h" ? 60 : 1)), back = Math.floor(left / 1440);
+  return { date: addDays(of.date, back), time: minToHHMM(left - back * 1440) };
 }
 
+/** "Remind me an hour before": how many minutes ahead, where an event's own alert can say it. Null: it is said in nights and days, which are a reminder's. */
+export function minutesAhead(text: string): number | null {
+  const m = ONLY.exec(BEFORE.exec(text.trim().replace(/[.!]+$/, ""))?.[1] ?? ""), unit = m?.[4]?.[0]?.toLowerCase();
+  if (!m?.[3] || (unit !== "h" && unit !== "m")) return null;
+  const mins = Math.round((COUNT[m[3].toLowerCase()] ?? Number(m[3])) * (unit === "h" ? 60 : 1));
+  return mins > 0 && mins <= 1440 ? mins : null;
+}
 /** The words of that reminder with its day and its clock worked out, or null when it cannot be. */
 export function remindBefore(text: string, of: { title: string; date: string; start: string | null } | null, morning: string): string | null {
   const m = BEFORE.exec(text.trim().replace(/[.!]+$/, "")), at = m && of ? aheadOf(m[1]!, of, morning) : null;

@@ -219,3 +219,26 @@ note ; summarize my week ; nowrite
 note ; why is the sky blue ; nowrite
 mail ; tell Marco about the plan tomorrow ; nowrite || task|Tell Marco About the Plan|tomorrow
 cal ; tell me what's on tomorrow ; answer
+# An amount in a line does not make it a bill (26 December 2026: "Add Bill? Ask Josh About The"). It is something to do, something spent, a price told, or a bill he names.
+task ; bring $20 for the gift Friday ; task|Bring $20 for the Gift|fri
+task ; collect $50 from each parent by Friday ; task|Collect $50 from Each Parent|fri
+task ; venmo Josh $15 ; task|Venmo Josh $15
+task ; pay the ref $40 ; task|Pay the Ref $40
+task ; call the bank about the $35 fee ; task|Call the Bank About the $35 Fee
+note ; lunch $12 ; expense|Lunch
+note ; $60 at Target ; expense|Target
+note ; log $40 for gas ; expense|Gas
+note ; camp costs $450 a kid ; fact
+note ; pay Geico $214 ; bill
+note ; the electric bill is $95 due Friday ; bill
+# A reminder says when he wants to hear it, or when the thing is, and a question put as one is answered.
+cal ; remind me that the meeting is at 3 tomorrow ; event|Meeting|tomorrow|15:00
+task ; remind me to ask Josh about the $40 tomorrow at 9am ; remind|Ask Josh About the $40|09:00
+task ; remind me that I need to call Kim at 7pm ; remind|Call Kim|19:00
+cal ; remind me when practice is ; answer
+task ; remind me who Kim is ; nowrite
+# "It" and "that" with nothing before them are asked about, and never the name of anything.
+task ; put it on my list ; nowrite
+note ; save that ; nowrite
+task ; remind me about it ; nowrite
+note ; never mind, I'll do it myself ; nowrite

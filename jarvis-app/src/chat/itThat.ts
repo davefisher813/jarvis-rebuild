@@ -70,7 +70,7 @@ const DET = "(?:the|an?|my|our|his|her|their|some|another|\\d+|two|three|four|fi
 const STOP = `(?:by|on|at|before|after|from|to|with|and|but|so|or|because|since|until|till|today|tonight|tomorrow|this|next|is|are|was|were|has|have|needs?|if|when|that|who|which|in|into|under|about|for\\s+(?:today|tonight|tomorrow|the\\s+(?:week|weekend)|(?:next\\s+|this\\s+)?(?:${DAYS})day)|(?:${DAYS})day)`;
 const NP = new RegExp(`\\b(${DET})\\s+((?:(?!${STOP}\\b)[\\w'\\u2019&-]+(?:\\s+|$|(?=[^\\w\\s]))){1,5})`, "gi");
 const HAS_THING = new RegExp(NP.source, "i");
-const NOT_A_THING = new RegExp(`^(?:morning|afternoon|evening|night|day|days|week|weeks|weekend|month|year|hour|hours|minute|minutes|second|lot|bit|few|while|time|way|other|same|moment|${SHE}|${HE}|${ANY})s?\\b`, "i");
+const NOT_A_THING = new RegExp(`^(?:morning|afternoon|evening|night|day|days|week|weeks|weekend|month|year|hour|hours|minute|minutes|second|lot|bit|few|while|time|way|other|same|moment|${SHE}|${HE}|${ANY})s?\\b(?!['\\u2019]s\\s)`, "i");
 const LEAD = /^(?:(?:ok(?:ay)?|so|and|also|please|oh|then)[,\s]+)*(?:(?:i|we)(?:['\u2019](?:ve|d|ll))?\s+(?:(?:really|still|also|just)\s+)*(?:need|have|want|got|should|must|gotta|ought|will)\s+(?:to\s+)?|remind\s+me\s+(?:to\s+)?|(?:don['\u2019]?t|do\s+not)\s+(?:let\s+me\s+)?forget\s+(?:to\s+)?|add\s+|remember\s+to\s+)/i;
 const DOES = "buy|get|grab|order|pick\\s+up|return|fix|repair|clean|wash|print|sign|scan|copy|post|file|submit|finish|review|read|write|edit|cancel|renew|book|check|charge|wrap|pack|build|paint|sell|donate|deliver|collect|share|forward|download|upload|drop\\s+off|mail|ship|send|make|bake|cook|find|bring|pay|install|hang|assemble|water|feed|mow";
 const BARE = new RegExp(`^(?:${DOES})\\s+((?!(?:${DET}|it|that|this|them|him|her|me|us|up|off|out|on|in|to|for|with)\\b)(?:(?!${STOP}\\b)[\\w'\\u2019&-]+(?:\\s+|$|(?=[^\\w\\s]))){1,4})`, "i");
@@ -137,7 +137,7 @@ export function gapped(text: string): string | null {
   return m ? `${text.slice(0, m.index)}\u2026${text.slice(m.index + m[0].length)}` : null;
 }
 /** Nothing in it but the word that points: "It", "That", "Do the First One", "Save That". It is never the name of anything. */
-export const onlyPoints = (title: string): boolean => /^(?:(?:do|get|save|note|add|keep|put|log|make|remember|handle|finish)\s+)?(?:about\s+)?(?:it|that|this|them|those|these|both|all\s+of\s+(?:it|them|those)|(?:this|that)\s+one|(?:the\s+)?(?:first|second|third|fourth|fifth|last|top|other|next)(?:\s+(?:one|ones|two|three|couple|thing|task|item))?)(?:\s+(?:down|too|also))?[.!]*$/i.test(title.trim());
+export const onlyPoints = (title: string): boolean => /^(?:just\s+|only\s+)?(?:every|each|this|that)\s+(?:one|time)$/i.test(title.trim()) || /^(?:(?:do|get|save|note|add|keep|put|log|make|remember|handle|finish)\s+)?(?:about\s+)?(?:it|that|this|them|those|these|both|all\s+of\s+(?:it|them|those)|(?:this|that)\s+one|(?:the\s+)?(?:first|second|third|fourth|fifth|last|top|other|next)(?:\s+(?:one|ones|two|three|couple|thing|task|item))?)(?:\s+(?:down|too|also))?[.!]*$/i.test(title.trim());
 
 const THAT_DAY = /\b(?:on\s+)?that\s+(morning|afternoon|evening|night|day)\b/i;
 /** "Call her that morning": the day the line before was about, written out. */

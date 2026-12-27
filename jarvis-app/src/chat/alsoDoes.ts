@@ -121,7 +121,8 @@ const SO_THAT = /^remind\s+me\s+(?:that\s+)?(?!to\b|about\b|of\b|at\b|on\b|in\b|
 const STATES = /^(?:the\s+|my\s+|our\s+)?[$\w'\u2019-]+(?:\s+[\w'\u2019-]+){0,4}?\s+(?:is|are|has|have|starts?|needs?|ends?|expires?|closes?|opens?|leaves?|arrives?|gets?|wants?|likes?|said)\b/i;
 /** "Remind me the rent is due on the 1st": what it says is the reminder, on the day it names, at the hour his mornings start. */
 async function remindThat(t: string, text: string, desk: Desk, c: LineContext, morning: string): Promise<Read | null> {
-  const about = /^remind\s+me\s+(?:about|of)\s+(.+)$/i.exec(t)?.[1]?.trim(), says = about ?? SO_THAT.exec(t)?.[1]?.trim();
+  // A line the app put back in full words says when to ring, and is nothing he told it.
+  const about = c.asSaid ? undefined : /^remind\s+me\s+(?:about|of)\s+(.+)$/i.exec(t)?.[1]?.trim(), says = about ?? SO_THAT.exec(t)?.[1]?.trim();
   if (!says) return null;
   const w = readWhen(lower(says), desk.today), day = w.day && !w.day.past ? w.day : null, states = !about && STATES.test(says);
   // "Remind me that the trash goes out at 7 tonight": told when to be told.

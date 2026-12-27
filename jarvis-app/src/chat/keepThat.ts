@@ -164,6 +164,11 @@ function monthSaid(words: string, today: string): string | null {
   const year = Number(today.slice(0, 4)), on = `${year}-${String(n).padStart(2, "0")}-01`;
   return on > today ? on : `${year + 1}${on.slice(4)}`;
 }
+/** "Remind me about it at 5", and it is dinner on Friday at 7: 5 on that day. An hour that has no day beside it and comes after the thing is the next one. */
+function dayOfIt(when: string, on: string, start: string | null, desk: Desk): { time: string; date: string } | null {
+  const w = readWhen(normalizeSpoken(when).toLowerCase(), desk.today);
+  return w.time && !w.day && !w.repeat && on > desk.today && start && w.time.hhmm < start ? { time: w.time.hhmm, date: on } : null;
+}
 /** Asked for the one thing that is missing, with the two times most people want, and the month he named when he named one. */
 function whenToRing(title: string, desk: Desk, make: (at: { time: string; date: string }) => ProposalContent, fill: string, then: string | null = null): Read {
   const morning = morningTime(), next = addDays(desk.today, 1);
@@ -190,7 +195,7 @@ async function remindOf(refs: readonly Shown[], when: string, text: string, desk
     const on = nextOccurrence(e.data, desk.today) ?? e.data.date, all = isAllDay(e.data);
     // Minutes and hours ahead are the event's own alert. The night before is a reminder of its own, at that hour.
     if (!all && (!when || /\b(?:minutes?|mins?|hours?|hrs?)\b/i.test(when)) && (!when || isAhead(when))) return read(`remind me about ${e.data.title} ${when || "an hour before"}`, e.id);
-    const at = !when || isAhead(when) ? aheadOf(when || "the morning of", { date: on, start: all ? null : e.data.start }, morningTime()) : ringOf(when, desk, c);
+    const at = !when || isAhead(when) ? aheadOf(when || "the morning of", { date: on, start: all ? null : e.data.start }, morningTime()) : dayOfIt(when, on, all ? null : e.data.start, desk) ?? ringOf(when, desk, c);
     if (!at) return null;
     if (gone(at)) return passed(at);
     return doing({ kind: "save", plan: [{ kind: "task", title: e.data.title, result: { kind: "task", title: e.data.title, date: at.date, reminder: { time: at.time, repeat: { kind: "once" }, startDate: at.date } }, write: { raw: text } }] });

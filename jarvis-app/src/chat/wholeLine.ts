@@ -26,7 +26,7 @@ import { BY_PHONE, blind, oneThing, type LineContext, type Read, type Refs } fro
 import { pointed } from "./pointing";
 import { wholly } from "./alsoDoes";
 import { finalMeaning, namesBig, plainly } from "./finalMeaning";
-import { BEFORE, remindBefore } from "./remindBefore";
+import { BEFORE, minutesAhead, remindBefore } from "./remindBefore";
 import { readPlan, scoped, tellWords, type PlanStep } from "./plan";
 
 /** One thing the line holds, in his own words, and what it came to. */
@@ -106,8 +106,16 @@ export async function wholeLine(said_: string, desk: Desk, c: LineContext, asked
   const parts: Part[] = [];
   for (const [i, s] of said.entries()) {
     const words = s.text, before = parts[i - 1]?.read, last = before?.kind === "do" ? before.jobs.at(-1)?.content : undefined;
+    // "Dentist Friday at 9 and remind me an hour before" is one event with its alert, and "move it to 3 and remind me an hour before" is that event's.
+    const mins = minutesAhead(words), made = mins && before?.kind === "do" && last?.kind === "save" && last.plan.length === 1 ? last.plan[0]! : null;
+    if (made?.result?.kind === "event" && made.result.start && !(made.result.start === "00:00" && !made.result.end)) {
+      const jobs = before as Extract<Read, { kind: "do" }>, at = jobs.jobs.length - 1;
+      parts[i - 1] = { text: `${parts[i - 1]!.text} and ${words}`, read: { ...jobs, jobs: jobs.jobs.map((j, n) => (n === at && j.content.kind === "save" ? { ...j, content: { ...j.content, plan: [{ ...made, result: { ...made.result!, alertMin: mins! } }] } } : j)) } };
+      continue;
+    }
+    if (mins && last?.kind === "move_event") { parts.push({ text: words, read: { kind: "do", jobs: [{ content: { kind: "edit", of: "event", items: [{ id: last.id, title: last.was.title }], set: { act: "alert", mins } }, own: true }] } }); continue; }
     const lead = BEFORE.test(words.replace(/[.!]+$/, "")) ? remindBefore(words, whenIs(last), c.ctx.morning ?? "08:00") : null;
-    if (lead) { parts.push({ text: words, read: await oneThing(lead, desk, { ...c, part: true, entity: { ...classifyLine(lead, today, c.ctx), raw: words } }) }); continue; }
+    if (lead) { parts.push({ text: words, read: await oneThing(lead, desk, { ...c, part: true, asSaid: true, entity: { ...classifyLine(lead, today, c.ctx), raw: words } }) }); continue; }
     if (i && LEANS.test(words)) { parts.push({ text: words, read: { kind: "unsure" } }); continue; }
     parts.push({ text: words, read: await oneThing(words, desk, { ...c, part: true, entity: read[i] as ParsedEntity }) });
   }

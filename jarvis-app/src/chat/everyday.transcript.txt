@@ -734,6 +734,111 @@
   + event Maybe Dinner with Sam
   “Saved: Maybe Dinner with Sam Fri, Jan 1, 7:00 PM Done Undo Maybe Dinner with Sam”
 
+*> remind me that the meeting is at 3 tomorrow
+  + event Meeting
+  “Saved: Meeting Sun, Dec 27, 3:00 PM Alert 1 Hour Before Done Undo Meeting”
+
+> remind me practice is Friday at 5
+  + event Practice
+  “Saved: Practice Fri, Jan 1, 5:00 PM Alert 1 Hour Before Done Undo Practice”
+
+> remind me that team practice is Monday at 5
+  ~ event Team Practice
+  “Team Practice · Alert 1 Hour Before Done Undo Team Practice”
+
+> remind me that my flight leaves at 6 tomorrow
+  + event Flight
+  “Saved: Flight Sun, Dec 27, 6:00 PM Alert 1 Hour Before Done Undo Make It 6:00 AM Flight”
+
+> remind me that I have a meeting at 3 tomorrow
+  + event Meeting
+  “Saved: Meeting Sun, Dec 27, 3:00 PM Alert 1 Hour Before Done Undo Meeting”
+
+> remind me about the meeting at 3 tomorrow
+  + event Meeting
+  “Saved: Meeting Sun, Dec 27, 3:00 PM Alert 1 Hour Before Done Undo Meeting”
+
+> remind me about dinner with Marco tomorrow at 7
+  ~ event Dinner with Marco
+  “Dinner with Marco · Alert 1 Hour Before Done Undo Dinner with Marco”
+
+> remind me about dinner tomorrow
+  ~ event Dinner with Marco
+  “Dinner with Marco · Alert 1 Hour Before Done Undo Dinner with Marco”
+
+> remind me of the dentist appointment Friday at 2
+  + event Dentist Appointment
+  “Saved: Dentist Appointment Fri, Jan 1, 2:00 PM Alert 1 Hour Before Done Undo Dentist Appointment”
+
+> remind me that practice is every Monday at 5
+  ~ event Team Practice
+  “Team Practice · Alert 1 Hour Before Done Undo Team Practice”
+
+> practice is at 5 Friday
+  + event Practice
+  “Saved: Practice Fri, Jan 1, 5:00 PM Done Undo Practice”
+> remind me
+  ~ event Practice
+  “Practice · Alert 1 Hour Before Done Undo Practice”
+
+> dentist Friday at 9
+  + event Dentist
+  “Saved: Dentist Fri, Jan 1, 9:00 AM Done Undo Make It 9:00 PM Dentist”
+> remind me an hour before
+  ~ event Dentist
+  “Dentist · Alert 1 Hour Before Done Undo Dentist”
+
+> dentist Friday at 9
+  + event Dentist
+  “Saved: Dentist Fri, Jan 1, 9:00 AM Done Undo Make It 9:00 PM Dentist”
+> remind me about it the night before
+  + task Dentist
+  “Saved: Dentist Thu, Dec 31, 8:00 PM Just Once Done Undo Dentist”
+
+> Kim said the gym is closed Friday
+  + note Kim Said the Gym Is Closed Friday
+  ~ note Kim Said the Gym Is Closed Friday
+  “Saved: Kim Said the Gym Is Closed Friday Done Undo Kim Said the Gym Is Closed Friday”
+> put it on my calendar
+  + event Gym Is Closed
+  “Saved: Gym Is Closed Fri, Jan 1, All Day Done Undo Gym Is Closed”
+
+> a table for four at Carmine's at 7 tomorrow
+  + event Table for Four at Carmine's
+  “Saved: Table for Four at Carmine's Sun, Dec 27, 7:00 PM Overlaps Dinner with Marco at 7:00 PM Done Undo Table for Four at Carmine's”
+
+> put it on my calendar
+  “Put What on Your Calendar? Nothing saved yet Answer Not Now”
+
+*> practice Friday
+  “What Time? Practice · Fri, Jan 1 Nothing saved yet 5:00 PM When It Usually Is All Day Something Else Not Now”
+> 5
+  + event Practice
+  “Saved: Practice Fri, Jan 1, 5:00 PM Done Undo Practice”
+
+> practice Friday
+  “What Time? Practice · Fri, Jan 1 Nothing saved yet 5:00 PM When It Usually Is All Day Something Else Not Now”
+> all day
+  + event Practice
+
+> dentist Friday
+  “What Time? Dentist · Fri, Jan 1 Nothing saved yet Something Else All Day Not Now”
+> 9 and remind me an hour before
+  + event Dentist
+  “Saved: Dentist Fri, Jan 1, 9:00 AM Alert 1 Hour Before Done Undo Make It 9:00 PM Dentist”
+
+> move practice to 6
+  ~ event Team Practice
+  “Moved Team Practice, Now Mon, Dec 28, 6:00 PM Was Mon, Dec 28, 5:00 PM Done Undo Team Practice”
+> just this one
+  “Team Practice · Your Calendar, Dec 28 Team PracticeOpen Event”
+
+> move practice to 6
+  ~ event Team Practice
+  “Moved Team Practice, Now Mon, Dec 28, 6:00 PM Was Mon, Dec 28, 5:00 PM Done Undo Team Practice”
+> every one
+  “What Should It Say? Nothing saved yet Answer Not Now”
+
 ## Moved, Changed or Called Off
 
 *> move practice to 5
@@ -2752,6 +2857,176 @@
   + task Call Kim
   “Tracking: Call Kim You owe Kim Lee Done Undo Call Kim”
 
+> remind me about dinner at 5 tomorrow
+  + task Dinner with Marco
+  “Saved: Dinner with Marco Sun, Dec 27, 5:00 PM Just Once Done Undo Dinner with Marco”
+
+> remind me that the trash goes out at 7 tonight
+  + task The Trash Goes Out
+  “Saved: The Trash Goes Out Sat, Dec 26, 7:00 PM Just Once Done Undo The Trash Goes Out”
+
+> remind me that trash day is every Tuesday
+  + task Trash Day
+  “Saved: Trash Day 8:00 AM Tue Done Undo Trash Day”
+
+*> remind me that I need to call Kim at 7
+  + task Call Kim
+  “Saved: Call Kim Sat, Dec 26, 7:00 PM Just Once Done Undo Call Kim”
+
+> remind me we need to order jerseys
+  + task Order Jerseys
+  “Saved: Order Jerseys No Time Set Done Undo Order Jerseys”
+
+> remind me about my taxes Friday
+  + task Taxes
+  “Saved: Taxes Fri, Jan 1, 8:00 AM Just Once Done Undo Taxes”
+
+> remind me about Kim's birthday on March 3
+  + task Kim's Birthday
+  “Saved: Kim's Birthday Wed, Mar 3, 8:00 AM Just Once Done Undo Kim's Birthday”
+
+> remind me my mom's birthday is March 3
+  + task Mom's Birthday
+  “Saved: Mom's Birthday Wed, Mar 3, 8:00 AM Just Once Done Undo Mom's Birthday”
+
+> remind me the party is Saturday
+  + task Party
+  “Saved: Party Sat, Jan 2, 8:00 AM Just Once Done Undo Party”
+
+> remind me about the plumber tomorrow
+  ~ task Call the plumber
+  “Call the Plumber · Reminds You Sun, Dec 27, 8:00 AM Done Undo Call the plumber”
+
+> remind me about the plumber
+  “Remind You When? Call the Plumber Nothing Changed Yet Something Else Tonight, 7:00 PM Tomorrow, 8:00 AM Not Now”
+
+*> my mom's birthday is March 3
+  + brain_memory My mom's birthday is March 3
+  “HAiGEN will remember that: My mom's birthday is March 3 Done Undo My mom's birthday is March 3”
+> remind me
+  + task Mom's Birthday
+  “Saved: Mom's Birthday Wed, Mar 3, 8:00 AM Just Once Done Undo Mom's Birthday”
+
+*> buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+> remind me tomorrow at 9
+  ~ task Buy Eggs
+  “Buy Eggs · Reminds You Sun, Dec 27, 9:00 AM Done Undo Buy Eggs”
+
+> buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+> remind me
+  “Remind You When? Buy Eggs Nothing Changed Yet Something Else Tonight, 7:00 PM Tomorrow, 8:00 AM Not Now”
+> {Tomorrow}
+  ~ task Buy Eggs
+  “Buy Eggs · Reminds You Sun, Dec 27, 8:00 AM Done Undo Buy Eggs”
+
+> the field permit runs out in March
+  “Got it · Nothing was saved”
+> remind me about it
+  “Remind You When? The Field Permit Runs Out in March Nothing Changed Yet Tonight, 7:00 PM Tomorrow, 8:00 AM Mon, Mar 1, 8:00 AM Something Else Not Now”
+> {Mon, Mar 1}
+  + task The Field Permit Runs Out in March
+  “Saved: The Field Permit Runs Out in March Mon, Mar 1, 8:00 AM Just Once Done Undo The Field Permit Runs Out in March”
+
+> Kim said the gym is closed Friday
+  + note Kim Said the Gym Is Closed Friday
+  ~ note Kim Said the Gym Is Closed Friday
+  “Saved: Kim Said the Gym Is Closed Friday Done Undo Kim Said the Gym Is Closed Friday”
+> remind me
+  + task Kim Said the Gym Is Closed
+  “Saved: Kim Said the Gym Is Closed Fri, Jan 1, 8:00 AM Just Once Done Undo Kim Said the Gym Is Closed”
+
+*> find me a babysitter for Friday
+  “Going to your team · find me a babysitter for Friday No agent is connected yet · Kept here, and it goes the moment one is Add to My Tasks Take It Back Open The Room”
+> put it on my list
+  + task Find a Babysitter for Friday
+  “Saved: Find a Babysitter for Friday Done Undo Find a Babysitter for Friday”
+
+> who is Kim
+  “Kim Lee kim@example.com Next · Session with Kim, Sun, Dec 27 Kim LeeOpen Contact 1 More SourceSession with Kim”
+> call her tomorrow
+  + task Call Kim
+  “Saved: Call Kim Due Sun, Dec 27 Done Undo Call Kim”
+
+> buy a cake for Kim
+  + task Buy a Cake for Kim
+  “Saved: Buy a Cake for Kim Done Undo Buy a Cake for Kim”
+> remind me to pick it up Friday
+  + task Pick Up the Cake for Kim
+  “Saved: Pick Up the Cake for Kim Fri, Jan 1, 8:00 AM Just Once Done Undo Pick Up the Cake for Kim”
+
+> Kim needs the roster by Friday
+  + task Kim Needs the Roster
+  “Saved: Kim Needs the Roster Due Fri, Jan 1 Done Undo Kim Needs the Roster”
+> remind me to send it to her
+  + task Send the Roster to Kim
+  “Saved: Send the Roster to Kim No Time Set Done Undo Send the Roster to Kim”
+
+*> what's on my list
+  “4 Open Finish the monthly report Call the plumber Email Josh about Friday Show All 4 All Tasks”
+> do the first one tomorrow
+  ~ task Finish the monthly report
+  “Moved to Sun, Dec 27: Finish the monthly report Done Undo Finish the monthly report”
+
+> what's on my list
+  “4 Open Finish the monthly report Call the plumber Email Josh about Friday Show All 4 All Tasks”
+> remind me about the first two tomorrow
+  ~ task Finish the monthly report
+  ~ task Call the plumber
+  “Remind me about the first two tomorrow All 2 Done Finish the Monthly Report · Reminds You Sun, Dec 27, 8:00 AM Call the Plumber · Reminds You Sun, Dec 27, 8:00 AM Undo All 2”
+
+> what's on my list
+  “4 Open Finish the monthly report Call the plumber Email Josh about Friday Show All 4 All Tasks”
+> move the plumber one to Friday
+  ~ task Call the plumber
+  “Moved to Fri, Jan 1: Call the plumber Done Undo Call the plumber”
+
+> dentist Friday at 9
+  + event Dentist
+  “Saved: Dentist Fri, Jan 1, 9:00 AM Done Undo Make It 9:00 PM Dentist”
+> put it on my list too
+  + task Dentist
+  “Added: Dentist Done Undo Dentist”
+
+> my mom's birthday is March 3
+  + brain_memory My mom's birthday is March 3
+  “HAiGEN will remember that: My mom's birthday is March 3 Done Undo My mom's birthday is March 3”
+> remind me to call her that morning
+  + task Call My Mom
+  “Saved: Call My Mom Wed, Mar 3, 8:00 AM Just Once Done Undo Call My Mom”
+
+> call the plumber tomorrow
+  ~ task Call the plumber
+  “Moved to Sun, Dec 27: Call the plumber Done Undo Call the plumber”
+
+> remind me to call the plumber tomorrow at 9
+  ~ task Call the plumber
+  “Call the Plumber · Reminds You Sun, Dec 27, 9:00 AM Done Undo Call the plumber”
+
+> put it on my list
+  “Put What on Your List? Nothing saved yet Answer Not Now”
+
+> remind me about it
+  “Remind You of What? Nothing saved yet Answer Not Now”
+
+*> order more baseballs
+  “Order More Baseballs Nothing Is Ordered Yet Something Else Hand It to the Team Add to My Tasks Not Now”
+> I'll do it
+  + task Order More Baseballs
+
+> order more baseballs
+  “Order More Baseballs Nothing Is Ordered Yet Something Else Hand It to the Team Add to My Tasks Not Now”
+> put it on my list
+  + task Order More Baseballs
+
+> order more baseballs
+  “Order More Baseballs Nothing Is Ordered Yet Something Else Hand It to the Team Add to My Tasks Not Now”
+> have the team do it
+  “Going to your team · order more baseballs No agent is connected yet · Kept here, and it goes the moment one is Add to My Tasks Take It Back Open The Room”
+
 ## Notes and Lists
 
 *> idea: summer pitching camp in august
@@ -2918,6 +3193,32 @@
   + note The Score Was 6 to 2
   ~ note The Score Was 6 to 2
   “Saved: The Score Was 6 to 2 Done Undo The Score Was 6 to 2”
+
+> the gate code is 4471
+  + brain_memory The gate code is 4471
+  “HAiGEN will remember that: The gate code is 4471 Done Undo The gate code is 4471”
+> put it in a note
+  + note The Gate Code Is 4471
+  ~ note The Gate Code Is 4471
+  “Saved: The Gate Code Is 4471 Done Undo The Gate Code Is 4471”
+
+> the gate code is 4471
+  + brain_memory The gate code is 4471
+  “HAiGEN will remember that: The gate code is 4471 Done Undo The gate code is 4471”
+> save that
+  “I have that one already · The gate code is 4471 The gate code is 4471Open Fact”
+
+> buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+> save that
+  “Buy Eggs Is Saved Already Buy EggsOpen Task”
+
+*> remember that
+  “What Should I Remember? Nothing saved yet Answer Not Now”
+
+> save that
+  “What Should the Note Say? Nothing saved yet Answer Not Now”
 
 ## Money
 
@@ -3230,6 +3531,250 @@
 > before I forget, pay the ref $40
   + task Pay the Ref $40
   “Saved: Pay the Ref $40 Done Undo Pay the Ref $40”
+
+*> remind me to ask Josh about the $40 Friday
+  + task Ask Josh About the $40
+  “Saved: Ask Josh About the $40 Fri, Jan 1, 8:00 AM Just Once Done Undo Ask Josh About the $40”
+
+> ask Marco for the $60 he owes me
+  + task Ask Marco for the $60 He Owes Me
+  “Saved: Ask Marco for the $60 He Owes Me Done Undo Ask Marco for the $60 He Owes Me”
+
+*> bring $20 for the gift Friday
+  + task Bring $20 for the Gift
+  “Saved: Bring $20 for the Gift Due Fri, Jan 1 Done Undo Bring $20 for the Gift”
+
+> deposit the $500 check tomorrow
+  + task Deposit the $500 Check
+  “Saved: Deposit the $500 Check Due Sun, Dec 27 Done Undo Deposit the $500 Check”
+
+> collect $50 from each parent by Friday
+  + task Collect $50 from Each Parent
+  “Saved: Collect $50 from Each Parent Due Fri, Jan 1 Done Undo Collect $50 from Each Parent”
+
+> give Marco $40 Friday
+  + task Give Marco $40
+  “Saved: Give Marco $40 Due Fri, Jan 1 Done Undo Give Marco $40”
+
+> get $60 out of the ATM tomorrow
+  + task Get $60 Out of the ATM
+  “Saved: Get $60 Out of the ATM Due Sun, Dec 27 Done Undo Get $60 Out of the ATM”
+
+> call the bank about the $35 fee
+  + task Call the Bank About the $35 Fee
+  “Saved: Call the Bank About the $35 Fee Done Undo Call the Bank About the $35 Fee”
+
+> buy a $25 gift card for Kim by Friday
+  + task Buy a $25 Gift Card for Kim
+  “Saved: Buy a $25 Gift Card for Kim Due Fri, Jan 1 Done Undo Buy a $25 Gift Card for Kim”
+
+> return the $80 shoes Saturday
+  + task Return the $80 Shoes
+  “Saved: Return the $80 Shoes Due Sat, Jan 2 Done Undo Return the $80 Shoes”
+
+*> pay Kim $50 tomorrow
+  + task Pay Kim $50
+  “Saved: Pay Kim $50 Due Sun, Dec 27 Done Undo Pay Kim $50”
+
+> pay the electrician $300 Friday
+  + task Pay the Electrician $300
+  “Saved: Pay the Electrician $300 Due Fri, Jan 1 Done Undo Pay the Electrician $300”
+
+> pay Verizon $120 Friday
+  “Add Bill? Pay Verizon Due Fri, Jan 1 $120 Approve Not Now”
+
+> pay Geico $214
+  “Add Bill? Pay Geico $214 Approve Not Now”
+
+> pay Marco back the $40
+  + task Pay Marco Back the $40
+  “Saved: Pay Marco Back the $40 Done Undo Pay Marco Back the $40”
+
+> I need to pay $50 for the field trip
+  + task Pay $50 for the Field Trip
+  “Saved: Pay $50 for the Field Trip Done Undo Pay $50 for the Field Trip”
+
+> pay the $120 water bill Friday
+  “Add Bill? Pay the Water Bill Due Fri, Jan 1 $120 Approve Not Now”
+
+> venmo Josh $15
+  + task Venmo Josh $15
+  “Saved: Venmo Josh $15 Done Undo Venmo Josh $15”
+
+> tip the driver $10
+  + task Tip the Driver $10
+  “Saved: Tip the Driver $10 Done Undo Tip the Driver $10”
+
+> sell the couch for $200
+  + task Sell the Couch for $200
+  “Saved: Sell the Couch for $200 Done Undo Sell the Couch for $200”
+
+> invoice the club $300 Friday
+  + task Invoice the Club $300
+  “Saved: Invoice the Club $300 Due Fri, Jan 1 Done Undo Invoice the Club $300”
+
+> refund Kim $75 by Friday
+  + task Refund Kim $75
+  “Saved: Refund Kim $75 Due Fri, Jan 1 Done Undo Refund Kim $75”
+
+> charge the parents $40 each
+  + task Charge the Parents $40 Each
+  “Saved: Charge the Parents $40 Each Done Undo Charge the Parents $40 Each”
+
+> email Kim about the $200 deposit
+  + task Email Kim About the $200 Deposit
+  “Saved: Email Kim About the $200 Deposit Done Undo Email Kim About the $200 Deposit”
+
+> raise $500 for uniforms by March 1
+  + task Raise $500 for Uniforms
+  “Saved: Raise $500 for Uniforms Due Mon, Mar 1 Done Undo Raise $500 for Uniforms”
+
+> split the $90 with Marco
+  + task Split the $90 with Marco
+  “Saved: Split the $90 with Marco Done Undo Split the $90 with Marco”
+
+> quote the parents $450
+  + task Quote the Parents $450
+  “Saved: Quote the Parents $450 Done Undo Quote the Parents $450”
+
+> I need $200 for camp
+  + task Get $200 for Camp
+  “Saved: Get $200 for Camp Done Undo Get $200 for Camp”
+
+> we need $500 by March 1
+  + task Get $500
+  “Saved: Get $500 Due Mon, Mar 1 Done Undo Get $500”
+
+*> lunch $12
+  + money_tx Lunch
+  “Saved: Lunch Paid Sat, Dec 26 $12 Done Undo Lunch”
+
+> gas 40
+  + money_tx Gas
+  “Saved: Gas Paid Sat, Dec 26 $40 Done Undo Gas”
+
+> groceries 84.20
+  + money_tx Groceries
+  “Saved: Groceries Paid Sat, Dec 26 $84.20 Done Undo Groceries”
+
+*> $60 at Target
+  + money_tx Target
+  “Saved: Target Paid Sat, Dec 26 $60 Done Undo Target”
+
+> $25 for parking
+  + money_tx Parking
+  “Saved: Parking Paid Sat, Dec 26 $25 Done Undo Parking”
+
+> lunch with Marco $32
+  + money_tx Lunch with Marco
+  “Saved: Lunch with Marco Paid Sat, Dec 26 $32 Done Undo Lunch with Marco”
+
+> lunch at Chipotle $14
+  + money_tx Chipotle
+  “Saved: Chipotle Paid Sat, Dec 26 $14 Done Undo Chipotle”
+
+> dinner $45 yesterday
+  + money_tx Dinner
+  “Saved: Dinner Paid Fri, Dec 25 $45 Done Undo Dinner”
+
+> uber 23
+  + money_tx Uber
+  “Saved: Uber Paid Sat, Dec 26 $23 Done Undo Uber”
+
+*> log $40 for gas
+  + money_tx Gas
+  “Saved: Gas Paid Sat, Dec 26 $40 Done Undo Gas”
+
+> log 40 for gas
+  + money_tx Gas
+  “Saved: Gas Paid Sat, Dec 26 $40 Done Undo Gas”
+
+> put down $12 for lunch
+  + money_tx Lunch
+  “Saved: Lunch Paid Sat, Dec 26 $12 Done Undo Lunch”
+
+> record $30 haircut
+  + money_tx Haircut
+  “Saved: Haircut Paid Sat, Dec 26 $30 Done Undo Haircut”
+
+> add a $25 parking expense
+  + money_tx Parking
+  “Saved: Parking Paid Sat, Dec 26 $25 Done Undo Parking”
+
+> log a $60 Target purchase
+  + money_tx Target
+  “Saved: Target Paid Sat, Dec 26 $60 Done Undo Target”
+
+> log rent $1500
+  + money_tx Rent
+  “Saved: Rent Paid Sat, Dec 26 $1,500 Done Undo Rent”
+
+> expense 40 gas
+  + money_tx Gas
+  “Saved: Gas Paid Sat, Dec 26 $40 Done Undo Gas”
+
+> it cost me 40 to park
+  + money_tx Park
+  “Saved: Park Paid Sat, Dec 26 $40 Done Undo Park”
+
+> record the $200 deposit from Kim
+  + money_tx Kim
+  “Saved: Kim Came In Sat, Dec 26 $200 Done Undo Kim”
+
+> log $200 from the club
+  + money_tx Club
+  “Saved: Club Came In Sat, Dec 26 $200 Done Undo Club”
+
+*> tickets $25
+  “Tickets $25 Nothing saved yet Something Else I Spent It I Have to Pay It Not Now”
+> {I Spent It}
+  + money_tx Tickets
+  “Saved: Tickets Paid Sat, Dec 26 $25 Done Undo Tickets”
+
+> Target $60
+  “Target $60 Nothing saved yet Something Else I Spent It I Have to Pay It Not Now”
+> {I Have to Pay It}
+  “Add Bill? Target Bill $60 Approve Not Now”
+
+> Verizon $80 a month
+  “Add Bill? Verizon Every Month $80 Approve Not Now”
+
+> rent $1500 a month
+  “Add Bill? Rent Every Month $1,500 Approve Not Now”
+
+> car insurance $600 a year
+  “Add Bill? Car Insurance Every Year $600 Approve Not Now”
+
+> gym membership is $30 a month
+  “Add Subscription? Gym $30 Every Month Approve Not Now”
+
+> dispute the $40 electric bill
+  + task Dispute the $40 Electric Bill
+  “Saved: Dispute the $40 Electric Bill Done Undo Dispute the $40 Electric Bill”
+
+> phone Kim about the $40
+  + task Phone Kim About the $40
+  “Saved: Phone Kim About the $40 Done Undo Phone Kim About the $40”
+
+> set my food budget to $400
+  + money_budget 
+  “Food Budget · $400 December Done Undo”
+> add $50 to my food budget
+  ~ money_budget 
+  “Food Budget · $450 December Done Undo”
+> cut the food budget by 100
+  ~ money_budget 
+  “Food Budget · $350 December Done Undo”
+
+> add $50 to my food budget
+  “How Much Is the Food Budget? No Food Budget This Month Nothing Was Changed Answer Not Now”
+
+> note the $40 I owe Marco
+  + task $40
+  “Tracking: $40 You owe Marco Diaz Done Undo $40”
+
+> how much does the water bill cost
+  “No Bill Called Water From Your Bills and Your Finances”
 
 ## Told Once, Kept
 
@@ -3606,6 +4151,52 @@
   ~ person Kim Lee
   “Saved Kim's number Done Undo Saved Kim's number”
 
+*> camp costs $450 a kid
+  + brain_memory Camp costs $450 a kid
+  “HAiGEN will remember that: Camp costs $450 a kid Done Undo Camp costs $450 a kid”
+> how much is camp
+  “Camp costs $450 a kid · You Told Me, Dec 26 Camp costs $450 a kidOpen Fact”
+
+> the field is $75 an hour
+  + brain_memory The field is $75 an hour
+  “HAiGEN will remember that: The field is $75 an hour Done Undo The field is $75 an hour”
+> how much does the field cost an hour
+  “The field is $75 an hour · You Told Me, Dec 26 The field is $75 an hourOpen Fact”
+
+> the field is $75 an hour
+  + brain_memory The field is $75 an hour
+  “HAiGEN will remember that: The field is $75 an hour Done Undo The field is $75 an hour”
+> what's the price of the field
+  “The field is $75 an hour · You Told Me, Dec 26 The field is $75 an hourOpen Fact”
+
+> lessons are $60 an hour
+  + brain_memory Lessons are $60 an hour
+  “HAiGEN will remember that: Lessons are $60 an hour Done Undo Lessons are $60 an hour”
+> actually lessons are $70 an hour
+  ~ brain_memory Lessons are $60 an hour
+  “HAiGEN will remember that: Lessons are $70 an hour It was: Lessons are $60 an hour Done Undo Lessons are $70 an hour”
+> how much are lessons
+  “Lessons are $70 an hour · You Told Me, Dec 26 Lessons are $70 an hourOpen Fact”
+
+> lessons are $60 an hour
+  + brain_memory Lessons are $60 an hour
+  “HAiGEN will remember that: Lessons are $60 an hour Done Undo Lessons are $60 an hour”
+> no, $70
+  ~ brain_memory Lessons are $60 an hour
+  “HAiGEN will remember that: Lessons are $70 an hour It was: Lessons are $60 an hour Done Undo Lessons are $70 an hour”
+
+> it's $75 for the field
+  + brain_memory The field is $75
+  “HAiGEN will remember that: The field is $75 Done Undo The field is $75”
+
+> the field is going to be $75
+  + brain_memory The field is going to be $75
+  “HAiGEN will remember that: The field is going to be $75 Done Undo The field is going to be $75”
+
+> parking is $20
+  + brain_memory Parking is $20
+  “HAiGEN will remember that: Parking is $20 Done Undo Parking is $20”
+
 ## Waiting On Somebody
 
 *> Kim said she'd send the contract by Friday
@@ -3667,6 +4258,14 @@
 > Marco still owes me an answer
   + waiting An Answer
   “Tracking: An Answer Waiting on Marco Diaz Done Undo An Answer”
+
+> remind me that I owe Marco 40
+  + task $40
+  “Tracking: $40 You owe Marco Diaz Done Undo $40”
+
+> remind me that Josh owes me $20
+  + waiting $20
+  “Tracking: $20 Waiting on Josh Done Undo $20”
 
 ## To Somebody Else
 
@@ -3806,6 +4405,30 @@
   “Saved: Text Marco Done Undo Text Marco”
 > running late
   “Got it”
+
+*> text Marco I'm late
+  “Text Marco Diaz? To (555) 201-3344 I'm late. Open in Messages Not Now”
+> no, say 20 minutes late
+  “Text Marco Diaz? To (555) 201-3344 20 minutes late. Open in Messages Not Now”
+
+> text Marco I'm late
+  “Text Marco Diaz? To (555) 201-3344 I'm late. Open in Messages Not Now”
+> yes, but say I'm 20 minutes late
+  “Text Marco Diaz? To (555) 201-3344 I'm 20 minutes late. Open in Messages Not Now”
+
+> text Marco I'm late
+  “Text Marco Diaz? To (555) 201-3344 I'm late. Open in Messages Not Now”
+> not now
+
+> text Josh I'm late
+  “Which One? Something Else Josh Miller Josh Rudd Not Now”
+> Josh Rudd
+  “Text Josh Rudd? I'm late. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+> text Josh I'm late
+  “Which One? Something Else Josh Miller Josh Rudd Not Now”
+> the second one
+  “Text Josh Rudd? I'm late. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
 
 ## Health and Training
 
@@ -4774,6 +5397,30 @@
 > add the tasks I asked for
   “1 Thing Waiting for You Waiting for You · Delete This Task? · Buy Milk”
 
+> remind me who Kim is
+  “Kim Lee kim@example.com Next · Session with Kim, Sun, Dec 27 Kim LeeOpen Contact 1 More SourceSession with Kim”
+
+> remind me what my balance is
+  “An Account Balance Isn’t in Your Records No account has been added, and your bank is not connected”
+
+> remind me what time practice is
+  “Team Practice · Monday, Dec 28, 5:00 PM · In 2 Days Team PracticeOpen Event”
+
+> remind me where practice is
+  “Team Practice Has No Place on It Monday, Dec 28 · 5:00 PM Team PracticeOpen Event”
+
+> remind me when practice is
+  “Team Practice · Monday, Dec 28, 5:00 PM · In 2 Days Team PracticeOpen Event”
+
+> remind me what's on my list
+  “4 Open Finish the monthly report Call the plumber Email Josh about Friday Show All 4 All Tasks”
+
+> remind me what I need to do tomorrow
+  “Tomorrow · No Tasks Due”
+
+> remind me how much I spent on gas
+  “No Purchases in Your Finances Yet · Tell me one, like “spent 42 on gas””
+
 ## Put to Him First
 
 > Move the dentist task to Friday
@@ -5109,6 +5756,63 @@
 > {Add to My Tasks}
   + task Sort Out the Plumber Situation
   “Saved: Sort Out the Plumber Situation Done Undo Sort Out the Plumber Situation”
+
+*> cancel dinner with Marco
+  “Cancel Dinner with Marco? Sun, Dec 27, 7:00 PM Approve Not Now”
+> yes
+  - event Dinner with Marco
+
+> cancel dinner with Marco
+  “Cancel Dinner with Marco? Sun, Dec 27, 7:00 PM Approve Not Now”
+> no
+
+> cancel dinner with Marco
+  “Cancel Dinner with Marco? Sun, Dec 27, 7:00 PM Approve Not Now”
+> not now
+
+> cancel dinner with Marco
+  “Cancel Dinner with Marco? Sun, Dec 27, 7:00 PM Approve Not Now”
+> hold on
+  “Take your time · Nothing has changed”
+
+*> cancel dinner with Marco
+  “Cancel Dinner with Marco? Sun, Dec 27, 7:00 PM Approve Not Now”
+> no, move it to 8
+  ~ event Dinner with Marco
+  “Moved Dinner with Marco, Now Sun, Dec 27, 8:00 PM Was Sun, Dec 27, 7:00 PM Done Undo Dinner with Marco”
+
+> cancel dinner with Marco
+  “Cancel Dinner with Marco? Sun, Dec 27, 7:00 PM Approve Not Now”
+> yes and add buy eggs
+  - event Dinner with Marco
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+
+> cancel dinner with Marco
+  “Cancel Dinner with Marco? Sun, Dec 27, 7:00 PM Approve Not Now”
+> yes and text Marco that I'm sick
+  - event Dinner with Marco
+  “Text Marco Diaz? To (555) 201-3344 I'm sick. Open in Messages Not Now”
+
+> delete the milk task
+  “Delete this task? Buy milk My Inbox · No due date Delete Task Not Now”
+> yes
+  - task Buy milk
+
+> delete the milk task
+  “Delete this task? Buy milk My Inbox · No due date Delete Task Not Now”
+> no it's already done
+  ~ task Buy milk
+  “Done: Buy milk Undo Buy milk”
+
+> delete the milk task
+  “Delete this task? Buy milk My Inbox · No due date Delete Task Not Now”
+> nah leave it
+
+> delete the milk task
+  “Delete this task? Buy milk My Inbox · No due date Delete Task Not Now”
+> no, delete the plumber one
+  “Delete this task? Call the plumber My Inbox · No due date Delete Task Not Now”
 
 ## Just Talk
 
@@ -6947,4 +7651,13 @@
   “Got it · Nothing was saved”
 
 > there were 12 kids
+  “Got it · Nothing was saved”
+
+> never mind I'll do it myself
+  “Got it · Nothing was saved”
+
+> I got it
+  “Got it · Nothing was saved”
+
+> I'll handle it
   “Got it · Nothing was saved”

@@ -5,6 +5,7 @@
 //
 // A bare "yes" is his only over a card with one thing to say yes to. Pure.
 import { actOf, type Ask } from "./ask";
+import { readChatter } from "./chatter";
 import { readNeverMind } from "./readLine";
 import { pointsAt } from "./pointing";
 import type { ProposalContent } from "./tools/proposals";
@@ -37,7 +38,7 @@ const VERB: Partial<Record<ProposalContent["kind"], string>> = {
   update_task: "move|change|mark|finish|complete|push|do", save: "save|add|put|schedule|book|log|keep|remember", create_task: "save|add|put|make", create_record: "save|add|make|create|start", add_sub: "save|add", track: "track|save|add|watch",
   draft_message: "send|text|email|open|write|message", revoke_decision: "revoke|drop|undo|take", pay_bill: "pay|mark", edit: "change|move|save|fix|update|make", correct: "change|fix|save|update", log_set: "log|save|add", remember: "remember|save|keep|change", protect: "keep|save|block|add", set_budget: "set|save|change", set_balance: "set|save|change", capture_decision: "save|log|keep", add_to_note: "add|save|put", log_metric: "log|save|add",
 };
-const THING = "(?:it|that|them|this|these|those|him|her|(?:the )?(?:task|event|note|bill|text|email|message|both|all of (?:it|them))s?|both|all(?: of (?:it|them))?)(?: (?:off|out|up|down|away|in|on|back|paid|done))?";
+const THING = "(?:it|that|them|this|these|those|him|her|(?:(?:the|that|this|those|these) )?(?:task|event|note|bill|text|email|message|both|all of (?:it|them))s?|both|all(?: of (?:it|them))?)(?: (?:off|out|up|down|away|in|on|back|paid|done))?";
 
 /** Words that carry an option's meaning: the rest is how people say one. */
 const SMALL = new Set("i it its it's the that that's thats a an please ok okay yes yeah yep just only one ones already to on for me do go with lets let's at and is are be them they they're put of in my choose pick want i'd i'll like would option number".split(" "));
@@ -108,9 +109,11 @@ export function answerAndMore(a: Ask, raw: string): { how: SaidToCard | null; re
     if (!how || "which" in how || "wait" in how) continue;
     if ("yes" in how && REASON.test(tail)) return { how, rest: "" };
     // "No make it 8", "no delete the milk one": said without a breath, and what comes after it is an order of its own.
-    if (!stop && !join && !("no" in how && /^(?:make|move|delete|cancel|change|add|put|say|text|email|tell|remind|show|do|keep|the\s+other)\b/i.test(tail))) continue;
+    if (!stop && !join && !("no" in how && /^(?:make|move|delete|cancel|change|add|put|say|text|email|tell|remind|show|do|keep|the\s+other|(?:it|that)(?:['\u2019]?s|\s+(?:is|was))|(?:i|we)(?:['\u2019]ve)?\s+(?:did|already|finished|have|just))\b/i.test(tail))) continue;
     const rest = (join ? tail.slice(join[0].length) : tail).trim();
     if (rest.split(" ").length < 2) continue;
+    // "No, it's fine", "yes, that sounds good": talk behind an answer is part of the answer.
+    if (readChatter(rest) && readChatter(rest)!.kind !== "request") return { how, rest: "" };
     // Said all one way is one answer: "no, leave it", "yes, delete it".
     const both = saidToCard(a, rest);
     if (both) return JSON.stringify(both) === JSON.stringify(how) ? { how, rest: "" } : null;
