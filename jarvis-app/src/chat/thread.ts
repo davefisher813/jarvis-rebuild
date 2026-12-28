@@ -33,7 +33,11 @@ export function entryOf(m: ChatMessage): { who: "him" | "app" | "team"; name?: s
   const a = askOf(m);
   if (a) {
     const about = [a.title, ...(a.lines ?? [])].join(" · ");
-    const said = a.state === "done" ? `(Done) ${text}` : a.state === "undone" ? `(He took this back) ${text}` : a.state === "declined" ? `(He said no to this, so it was not done) ${about}`
+    // What one of his assistants flagged (raised.ts). Its reason is that assistant's own words, and is not handed on as the app's.
+    const from = a.idea?.raised ? `${a.by ?? "One of his agents"} flagged this to him` : null;
+    const said = a.state === "done" ? `(Done) ${text}` : a.state === "undone" ? `(He took this back) ${text}`
+      : from && a.state === "declined" ? `(${from}${a.idea?.why === "fine" ? ", and he has seen it" : ", and he left it for now"}) ${about}` : from && a.state === "open" ? `(${from}, he has not answered) ${about}`
+      : a.state === "declined" ? `(He said no to this, so it was not done) ${about}`
       : a.state === "failed" ? `(This did not work, nothing was changed) ${about}` : a.state === "blocked" ? `(Not done, what it stood on was not done) ${about}`
         : a.kind === "approval" ? `(On a card, waiting for his tap, not done yet) ${about}` : a.kind === "suggestion" ? `(Suggested, he has not answered) ${about}`
           : `(Asked him, no answer yet) ${about}${a.options?.length ? ` · ${a.options.map((o) => o.label).join(" / ")}` : ""}`;

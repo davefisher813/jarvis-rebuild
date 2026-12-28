@@ -94,12 +94,47 @@ function minutes(s: string): number | null {
 
 type Built = Edit & { query: string } & Partial<Pick<RecordEdit, "of" | "stated" | "todo" | "bulk">>;
 type Rule = [RegExp, (m: RegExpExecArray) => Built | null];
+/** What he says of reminders he was just shown. "It" by itself, so "turn it off" about the oven is asked about and changes nothing. */
+const SHOWN = "(?:it|that|them|those|these|both|all|all of (?:them|those|these)|them all)(?: (?:one|ones|reminders?))?|the (?:first|second|third|fourth|fifth|last)(?: (?:one|two|three|reminders?))?";
 const said = { stated: true as const };
 
 /** A place as his calendar keeps it: "the church from now on" is Church. "From now on" says which of them, and never where. */
 export const placeName = (said: string): string =>
   said.trim().replace(/\s*,?\s+(?:from\s+(?:now|here|then)\s+on(?:ward)?s?|going\s+forward|permanently|for\s+good|now|instead)$/i, "").replace(/^the\s+(?=\S)/, "");
 
+// ---- WHAT RINGS, TURNED OFF AND ON (27 December 2026) ----
+// "Turn the reminder off for call mom", "take the alert off practice", "no reminder on that", "don't remind me about dinner with Marco". The thing stays as it is
+// and nothing rings for it. Each of these was kept as a chore with those words for a name, and "remove the reminder from practice" was read as deleting practice.
+const RINGS = "(?:reminders?|alerts?|notifications?)", ONE = "(?:(?:the|my|that|this|its)\\s+)*(?:reminder|alert|notification)", ANY = `(?:(?:the|my|that|this|its|all|any|those|these)\\s+)*${RINGS}`, FOR_IT = "(?:for|on|about|to|of|from)\\s+(.+?)";
+/** What people start on before they say it. */
+const FIRST = "(?:(?:actually|ok|okay|no|nah|wait|and|so|also|please|just|oh|yeah|yes)[,\\s]+)*", NOT_ME = "(?:don['\\u2019]?t|do\\s+not|no\\s+need\\s+to|you\\s+don['\\u2019]?t\\s+(?:have|need)\\s+to|(?:you\\s+can\\s+)?(?:stop|quit))\\s+(?:remind|alert|ping|notify|warn|bugg?|buzz)(?:ing)?\\s+me";
+const bells = (body: string) => new RegExp(`^${FIRST}${body}$`, "i");
+/** With nothing it is for, it is the one just said or shown. */
+const bell = (of: string | undefined, on: boolean, stated = false): Built => ({ act: "pause", on, query: of?.trim() || "it", of: "reminder", ...(stated ? said : {}) });
+const BELLS: Rule[] = [
+  [bells(`(?:turn|switch|shut)\\s+${ONE}\\s+(?:back\\s+)?(on|off)(?:\\s+again)?`), (m) => bell(undefined, /on/i.test(m[1]!))],
+  [bells(`(?:turn|switch|shut)\\s+(?:back\\s+)?(on|off)\\s+${ONE}`), (m) => bell(undefined, /on/i.test(m[1]!))],
+  [bells(`(?:turn|switch|shut)\\s+${ANY}\\s+(?:back\\s+)?(on|off)\\s+(?:again\\s+)?${FOR_IT}`), (m) => bell(m[2], /on/i.test(m[1]!))],
+  [bells(`(?:turn|switch|shut)\\s+(?:back\\s+)?(on|off)\\s+${ANY}\\s+${FOR_IT}`), (m) => bell(m[2], /on/i.test(m[1]!))],
+  [bells(`(?:turn|switch)\\s+${ANY}\\s+${FOR_IT}\\s+(?:back\\s+)?(on|off)(?:\\s+again)?`), (m) => bell(m[1], /on/i.test(m[2]!))],
+  [bells(`(?:take|get)\\s+${ANY}\\s+off(?:\\s+(?:of\\s+)?(.+))?`), (m) => bell(m[1], false)],
+  // "Delete the reminder" is the whole of it gone, and "remove the reminder from call mom" leaves Call Mom.
+  [bells(`(?:remove|clear|lose|kill|drop|delete|strip)\\s+${ANY}\\s+(?:off|from)\\s+(?:of\\s+)?(?!(?:my|the)\\s+(?:list|calendar|schedule|phone|app)$)(.+)`), (m) => bell(m[1], false)],
+  [bells(`(?:mute|silence|pause|stop|disable|kill|quiet)\\s+(?:${ANY}\\s+${FOR_IT}|${ONE})`), (m) => bell(m[1], false)],
+  [bells(`(?:un-?mute|un-?pause|resume|enable|restart)\\s+(?:${ANY}\\s+${FOR_IT}|${ONE})`), (m) => bell(m[1], true)],
+  [bells(`(?:(?:with\\s+)?no|without(?:\\s+an?|\\s+any)?|(?:i|we)\\s+(?:(?:really|still)\\s+)?(?:don['\\u2019]?t|do\\s+not|no\\s+longer)\\s+(?:need|want)(?:\\s+(?:to\\s+(?:have|get|hear)|any|an?|the))*)\\s+(?:more\\s+)?${RINGS}(?:\\s+(?:needed|necessary|required))?(?:\\s+${FOR_IT})?`), (m) => bell(m[1], false, true)],
+  [bells(`${NOT_ME}\\s+(?:to|about|for)\\s+(.+?)(?:\\s+any\\s?more)?`), (m) => bell(m[1], false)],
+  // Only a word for what was just done. Said to anything else it is a way of talking (oneThing.ts asks which).
+  [bells(NOT_ME), () => bell(undefined, false, true)],
+  [/^(?:mute|silence|shush|hush)\s+(.+)$/i, (m) => bell(m[1], false, true)],
+];
+/** What rings for something, turned off or on, or null. */
+export function readBell(raw: string): RecordEdit | null {
+  if (raw.length > 240 || /\n/.test(raw.trim()) || /\?\s*$/.test(raw)) return null;
+  const t = tidyAsk(raw);
+  for (const [re, build] of BELLS) { const m = re.exec(t), e = m && build(m); if (e) return about(e); }
+  return null;
+}
 const RULES: Rule[] = [
   // ---- a line of a list, a note at the top ----
   [/^(?:cross|check|tick|take|mark)\s+(?:off\s+)?(.+?)\s+(?:off|from|on)\s+(?:of\s+)?(?:my\s+|the\s+|our\s+)?((?:[a-z][\w'\u2019-]*\s+){1,4}list)$/i, (m) => (OWN_LIST.test(m[2]!) ? null : { act: "tick", line: m[1]!.replace(/^(?:the|my)\s+/i, ""), done: true, query: m[2]!, of: "note" })],
@@ -145,8 +180,12 @@ const RULES: Rule[] = [
 
   // ---- a reminder, off and on ----
   [/^(?:stop|quit)\s+reminding\s+me\s+(?:to|about)\s+(.+)$/i, (m) => ({ act: "pause", on: false, query: m[1]!, of: "reminder" })],
-  [/^(?:pause|mute|turn off|switch off|stop)\s+(.+?)\s+(reminders?|alerts?)$/i, (m) => ({ act: "pause", on: false, query: m[1]!, of: "reminder" })],
+  [/^(?:pause|mute|turn off|switch off|stop)\s+(?!(?:the|my|our|all|any|these|those|all\s+(?:the|my|of\s+my))\s+\S+$)(.+?)\s+(reminders?|alerts?)$/i, (m) => ({ act: "pause", on: false, query: m[1]!, of: "reminder" })],
   [/^(?:resume|un-?pause|un-?mute|turn (?:back )?on|switch on|restart|start)\s+(.+?)\s+reminders?(?:\s+(?:again|back on))?$/i, (m) => ({ act: "pause", on: true, query: m[1]!, of: "reminder" })],
+  // "Turn it back on", "pause those": the ones just shown.
+  [new RegExp(`^(?:turn|switch)\\s+(${SHOWN})\\s+(?:back\\s+)?(on|off)(?:\\s+again)?$`, "i"), (m) => ({ act: "pause", on: /on/i.test(m[2]!), query: m[1]!, of: "reminder" })],
+  [new RegExp(`^(?:turn|switch)\\s+(?:back\\s+)?(on|off)\\s+(${SHOWN})(?:\\s+again)?$`, "i"), (m) => ({ act: "pause", on: /on/i.test(m[1]!), query: m[2]!, of: "reminder" })],
+  [new RegExp(`^(pause|mute|un-?pause|un-?mute|resume)\\s+(${SHOWN})$`, "i"), (m) => ({ act: "pause", on: /^(?:un|res)/i.test(m[1]!), query: m[2]!, of: "reminder" })],
   [/^(?:snooze|remind me again about)\s+(.+?)\s+(?:for|until|till|to|in)\s+(.+)$/i, (m) => ({ act: "snooze", query: m[1]!, when: m[2]!, of: "reminder" })],
   [/^(?:snooze|remind me again|ask me again|try me again)\s*(?:it|that)?\s*(?:(?:for|until|till|to|in|at)\s+(.+))?$/i, (m) => ({ act: "snooze", query: "it", when: m[1] ?? "half an hour", of: "reminder" })],
   [/^snooze\s+(.+)$/i, (m) => ({ act: "snooze", query: m[1]!, when: "half an hour", of: "reminder" })],
@@ -158,7 +197,9 @@ const RULES: Rule[] = [
 
   // ---- how much it matters ----
   [/^(?:make|mark|set|flag)\s+(.+?)\s+(?:as\s+|to\s+|to be\s+)?(?:a\s+|my\s+)?(?:(high|highest|top|low|lowest|normal|regular|medium|no)\s+priority|(urgent|important|critical))$/i, (m) => ({ act: "priority", query: m[1]!, to: RANK[(m[2] ?? m[3])!.toLowerCase()]! })],
-  [/^(?:prioritize|flag|star)\s+(.+)$/i, (m) => ({ act: "priority", query: m[1]!, to: "high" })],
+  // Flag football is a game.
+  [/^(?:prioritize|flag(?!\s+(?:football|day)\b)|star)\s+(.+)$/i, (m) => ({ act: "priority", query: m[1]!, to: "high" })],
+  [/^(?:un-?flag|un-?star|un-?prioritize)\s+(.+)$/i, (m) => ({ act: "priority", query: m[1]!, to: null })],
   [/^(?:take|remove)\s+the\s+priority\s+(?:off|from)\s+(?:of\s+)?(.+)$/i, (m) => ({ act: "priority", query: m[1]!, to: null })],
   [/^(.+?)(?:\s+(?:is|are)|['\u2019]s)\s+(?:now\s+)?(?:a\s+|my\s+)?(?:(?:number one|#1|(high|top|low))\s+priority|(urgent|important|critical))$/i, (m) => (/^(?:what|which|who|it|that|this)$/i.test(m[1]!) && !/^(?:it|that|this)$/i.test(m[1]!) ? null : { act: "priority", query: m[1]!, to: RANK[(m[2] ?? m[3] ?? "top").toLowerCase()]!, ...said })],
 
@@ -225,6 +266,8 @@ export function readRecordEdit(raw: string): RecordEdit | null {
   if (!t || /^(?:if|unless|maybe|when)\b/i.test(t)) return null;
   const all = sweep(t);
   if (all) return all;
+  const quiet = readBell(t);
+  if (quiet) return quiet;
   for (const [re, build] of RULES) {
     const m = re.exec(t), e = m && build(m);
     if (e) return about(e);

@@ -246,6 +246,9 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
         case "remind": {
           // A task that never rang becomes one that does, at the time he said.
           if (!t.reminder) return ok(tasks.putBack(id, { reminder: { time: set.time, repeat: { kind: "once" }, startDate: set.date ?? today }, due: set.date ?? today }));
+          // One that is turned off goes off at the time he gives it: he is told it will.
+          const on = t.reminder.paused ? await tasks.pauseReminder(id, false) : true;
+          if (!on) return no;
           if (set.date) return ok(tasks.moveOccurrence(id, set.from ?? set.date, set.date, set.time));
           return ok(tasks.editReminder(id, { time: set.time, movedTimes: undefined, snoozedTo: undefined, snoozeDate: undefined }));
         }

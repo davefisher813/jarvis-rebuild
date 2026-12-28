@@ -41,10 +41,24 @@ describe("which lines are for his agents", () => {
 describe("who can do this", () => {
   it.each([
     ["Who can do this?", "can:this"], ["who can change my tasks", "can:request"], ["Who can add a task for me?", "can:request"], ["which of my agents can delete things?", "can:delete"],
-    ["Who can see my calendar?", "can:calendar"], ["who can email people for me", "can:send"], ["Who can spend money?", "can:spend"], ["who can post in the room", "can:talk"],
+    ["who can move my calendar around", "can:calendar"], ["who can email people for me", "can:send"], ["Who can spend money?", "can:spend"], ["who can post in the room", "can:talk"],
     ["Who can read my notes?", "can:read"], ["can any of my agents move my meetings?", "can:calendar"], ["What can Dot do?", "can:Dot:null"], ["what is Alfred allowed to do", "can:Alfred:null"],
     ["Can Dot delete my tasks?", "can:Dot:delete"], ["Is Duet allowed to change my calendar?", "can:Duet:calendar"], ["which of my agents can juggle?", "can:null"],
   ])("%s → %s", (t, want) => expect(read(t)).toBe(want));
+
+  // WHO SEES HIS DAY, and who looked at it, are the server's own record (records/flagged.ts). "Who can see my calendar" was told that no assistant can change it.
+  it.each(["Who can see my calendar?", "can Dot see my schedule", "which of my agents can see my reminders?", "is Duet able to look at my day", "does Dot check my schedule", "did Alfred look at my calendar today?", "do my agents have access to my schedule", "who can read my schedule and reminders"])("%s is answered from the record of it", (t) => expect(read(t)).toBeNull());
+  it("a job for one of them that starts with his schedule still goes to that one", () => {
+    expect(read("have Dot look at my schedule")).toBe("one:Dot");
+    expect(read("ask Alfred to go through my calendar")).toBe("one:Alfred");
+    expect(read("Dot, look at my schedule and tell me what to move")).toBe("one:Dot");
+    expect(read("can Dot look at my schedule and tell me what to move")).toBe("one:Dot");
+    expect(read("Dot, look at my schedule")).toBe("one:Dot");
+  });
+  it.each(["let Dot see my schedule", "don't let Dot see my calendar", "stop letting Duet look at my day", "give Dot access to my schedule", "revoke Dot's access to my calendar", "have my agents looked at my schedule"])("%s is his switch or the record of it, and never a message to one of them", (t) => expect(read(t)).toBeNull());
+  it("what he says to one of them about it is still said to that one", () => {
+    expect(read("let Dot know my schedule changed")).toBe("one:Dot");
+  });
 
   // His people, and a thing he wants an agent to do, are not questions about power.
   it.each(["Who can drive Saturday?", "Who can pick up the kids Friday", "Can anyone cover practice?", "Who can I ask about the lease"])("%s is his life", (t) => expect(read(t)).toBeNull());
@@ -76,7 +90,7 @@ describe("who can do this", () => {
     expect(canWords(r, "talk", true)).toBe("Duet can post in the Room");
     // Added: there at the next read.
     r = rosterOf(hub(agent("b", "Duet"), agent("c", "Gemini", { policy: { read: "never", talk: "free", ask: "never", coordinate: "never", request: "never" } })), null, NOW);
-    expect(canWords(r, "read", true)).toBe("Duet can read what you’ve shared with it\nGemini is set to Never for that");
+    expect(canWords(r, "read", true)).toBe("Duet can read what you’ve shared\nGemini is set to Never for that");
     expect(canWords(r, null, true, r[1])).toBe("Gemini\nGemini can post in the Room\nSet to Never: reading, questions, jobs, asking for changes\nNothing of yours changes without your tap · No assistant can delete, send, spend or change your calendar");
   });
 

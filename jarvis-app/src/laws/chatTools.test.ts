@@ -300,6 +300,18 @@ describe("a write takes a card, his own words under his own setting, or the Dec 
     // What was done is counted off the lines themselves, never off what the model says of them.
     expect(chat).toMatch(/tallyOf\(/);
     // The model's raw text is stored in one place only: the branch that found nothing to screen.
-    expect(chat.match(/say\("jarvis", turn\.text/g)).toHaveLength(1);
+    expect(chat.match(/(?:say\("jarvis", |answer\()turn\.text/g)).toHaveLength(1);
+  });
+
+  it("nothing the model is still writing is drawn as it came: every telling of it is judged first, by the module the whole answer's rules live in", () => {
+    const chat = read(join(SRC, "chat", "ChatFlow.tsx")), heard = [...chat.matchAll(/arriving\.hear\(([^\n]*)/g)].map((m) => m[1]!);
+    expect(heard.length).toBeGreaterThanOrEqual(3);
+    for (const h of heard) expect(h).toMatch(/^(?:wordsSoFar\(|plainSoFar\(|""\))/);
+    // The line that draws it is given that and nothing else.
+    expect(chat.match(/<LiveAnswer /g)).toHaveLength(1);
+    expect(chat).toMatch(/<LiveAnswer text=\{arriving\.text\}/);
+    const live = read(join(SRC, "chat", "tools", "liveWords.ts"));
+    expect(live).toMatch(/withoutClaims\(/);
+    expect(live).toMatch(/deadEnd\(/);
   });
 });

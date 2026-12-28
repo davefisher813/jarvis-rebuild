@@ -146,7 +146,8 @@ select intake_data('event', '{"title":"x","nth":[1]}'::jsonb) ? 'nth' as event_n
        has_function_privilege('authenticated', 'intake_rows(uuid,uuid)', 'execute') as browser_reads;
 ```
 
-Expected: `t | t | f`. Rollback: `rollback/0105_intake_repeats_down.sql`. Proof: `tests/intakerepeats.sh` (15 checks, local Postgres).
+Expected: `t | t | f`. Then record it: `insert into supabase_migrations.schema_migrations (version, name) values ('0105', 'intake_repeats') on conflict (version) do nothing;`
+NOT run as of the night of 27 December 2026: the chat seat was given it, and its Supabase connection shows two other projects and not the live one. Rollback: `rollback/0105_intake_repeats_down.sql`. Proof: `tests/intakerepeats.sh` (15 checks, local Postgres).
 
 ## Rollback
 

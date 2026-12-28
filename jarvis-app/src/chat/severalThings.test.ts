@@ -53,6 +53,18 @@ describe("one thing said in two halves", () => {
   });
 });
 
+describe("a question in the middle of it", () => {
+  // "Remind me to send coach a text, also what do I have Thursday": the reminder was saved for Thursday.
+  it.each(["remind me to text coach, and what do I have Thursday", "remind me to text coach, also what's on Thursday", "practice went late, remind me to text coach, and what's on Thursday"])("its day is its own: %s", (line) => {
+    const r = readParts(line, "2026-12-26", { now: "17:45" } as never, classifyLine)!, e = r.find((x) => /text coach/i.test(x.title))!;
+    expect(e.date ?? null).toBeNull(); expect(e.reminder?.startDate ?? "2026-12-26").toBe("2026-12-26");
+  });
+  it("and a day said for all of it still is", () => {
+    const r = readParts("Friday call Kim and email Marco", "2026-12-26", {} as never, classifyLine)!;
+    expect(r.map((x) => x.date)).toEqual(["2027-01-01", "2027-01-01"]);
+  });
+});
+
 describe("what he did, and what others did", () => {
   it.each(["I called the plumber", "I already paid the electric bill", "just finished the report", "we met with the coaches"])("he did it: %s", (t) => expect(HE_DID.test(t)).toBe(true));
   it.each(["I need milk", "feed the dog", "call the plumber", "I have a meeting at 3"])("still to do: %s", (t) => expect(HE_DID.test(t)).toBe(false));

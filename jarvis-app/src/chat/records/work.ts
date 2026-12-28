@@ -18,6 +18,7 @@ import { dayLabel, readSpan, type AskSpan } from "../askSpan";
 import { whichNamed } from "../matching";
 import { taskListAnswer, whatNowAnswer } from "../oneDoor";
 import { answered, several, subjectOf } from "./question";
+import { ringsWhen } from "../reminderPile";
 import { nameWords, peopleSaid } from "./who";
 import { clock, OFTEN } from "./days";
 import type { World } from "./world";
@@ -172,6 +173,8 @@ async function list(w: World): Promise<Read | null> {
   const many = lineCase(`${several(rows.length, high || low ? `${state} ${noun}` : noun)}${high || low ? "" : ` ${state}`}`.trim());
   const rem = count && !s && !late && !reminders ? tasks.filter((t) => !t.data.done && !!t.data.reminder).length : 0;
   const head = label + [rows.length ? many + where : null, rem ? several(rem, "Reminder") : null, bills.length ? lineCase(`${several(bills.length, "bill")} due`) : null].filter(Boolean).join(" · ");
+  // Reminders are drawn as a list, each line with the day or the hour it is for. Asked about one day, the hour is enough.
+  if (reminders) return { kind: "answer", text: head, refs: ranked.map((t) => ({ ...taskRef(t), as: "reminder" as const, when: s && s.from === s.to && t.data.reminder?.time ? clock(t.data.reminder.time) : ringsWhen(t, today), ...(t.data.category ? { area: t.data.category } : {}) })) };
   const line = (t: TaskItem) => { const r = t.data.reminder; return `${t.data.text} · ${r ? (scheduleKindOf(r) === "unscheduled" || !r.time ? "No Time" : clock(r.time)) : late && t.data.due ? lineCase(several(daysBetween(t.data.due, today), "day") + " late") : s && s.from === s.to ? "Due" : dueWord(t.data.due, today)}`; };
   return answered([head, ...ranked.slice(0, 12).map(line), ...(ranked.length > 12 ? [`${ranked.length - 12} More in Tasks`] : []), ...bills.map((b) => `${b.name} · ${b.amount}${s && s.from === s.to ? "" : `, ${b.when}`}`)], [...ranked.map(taskRef), ...bills.map((b) => b.ref)]);
 }

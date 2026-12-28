@@ -4452,7 +4452,7 @@ export default function TodayFlow({
   const allProblems: Problem[] = [...connectionProblems, ...sweepProblem];
   // EVERY FLAGGED ROW NAMES THE ACTUAL THING (Dave, 26 December 2026): Needs You reads a name from every task and reminder he has and from
   // his calendar, once they have been read, never only from today's tasks.
-  const namesForNeeds = dayRead ? { everyTask: taskItems, events: allEvents.map((e) => ({ id: e.id, title: e.data.title })), openEvent: readEvent } : {};
+  const namesForNeeds = dayRead ? { everyTask: taskItems, events: allEvents, openEvent: readEvent } : {};
   const problems = allProblems.filter((p) => !isAway(p.notice, p.sign));
   const parked = allProblems.filter((p) => isAway(p.notice, p.sign));
   // Trouble that is over is over: the same thing going wrong later is a new notice, not one already put away.

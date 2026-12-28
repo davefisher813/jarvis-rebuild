@@ -88,7 +88,7 @@ export default function HandoverLine({ hold, said, open, onUp }: {
     <SwipeAway id={"handover:" + line.about} sign={line.sign} label="What Needs You" onAway={away} className="email-note quiet" role="status" data-handover="" data-lane={line.lane}>
       <LineGlyph name="task" />
       <span className="handover-says">
-        {count > 0 && <>{needsSays(count)} </>}{count > 1 ? "Start with " : ""}<span className="said-name" {...pressable(go)}>{titleCase(line.title)}</span>{line.why && <>, {line.why}</>}.
+        {count > 0 && <>{needsSays(count)} </>}{count > 1 ? "Start with " : ""}<span className="said-name" {...pressable(go)}>{titleCase(line.title)}</span>{line.why && <>{line.holds ? ": " : ", "}{line.why}</>}.
       </span>
     </SwipeAway>
   );

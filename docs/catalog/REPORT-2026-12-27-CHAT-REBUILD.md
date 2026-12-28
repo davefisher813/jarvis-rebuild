@@ -6,7 +6,8 @@ the app in one shot", "I want everything IN THE FUCKING APP").
 **Live build: `93292a1`**, on main at 3:38 PM New York and served from jarvis-rebuild.vercel.app one minute later. `/version.json` and
 About HAiGEN say it. This file went up after it; its own push adds words and one number in a walk, and nothing in the app.
 
-The rules a later session needs are in `CHAT-REBUILD-2026-12-26.md`. This page is what landed and how it was checked.
+The rules a later session needs are in `CHAT-REBUILD-2026-12-26.md`. This page is what landed and how it was checked. What was added to it the next day, his agents looking at his
+day the moment they come in, is in `REPORT-2026-12-27-AGENT-INTAKE.md`.
 
 ## In the app now
 

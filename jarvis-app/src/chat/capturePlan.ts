@@ -91,7 +91,7 @@ function factRows(p: PlannedSave, names: PlanNames, i: number | null): CardRow[]
   if (r.estimateMin && p.kind === "task") out.push(only(`${r.estimateMin} Minutes`));
   if (r.priority && p.kind === "task") out.push(only(`${titleCase(r.priority)} Priority`));
   if (p.kind === "event" && r.place) out.push(only(`At ${r.place}`));
-  if (p.kind === "event" && r.alertMin !== undefined) out.push(only(r.alertMin ? `Alert ${spanWords(r.alertMin)} Before` : "Alert When It Starts"));
+  if (p.kind === "event" && r.alertMin !== undefined) out.push(only(r.alertMin < 0 ? "No Reminder" : r.alertMin ? `Alert ${spanWords(r.alertMin)} Before` : "Alert When It Starts"));
   const who = r.personId ? names.person(r.personId) : undefined;
   if (who) out.push(only(`With ${who}`));
   const area = r.category ? names.area(r.category) : undefined;

@@ -230,7 +230,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
     tier: 0,
     working: "Checking your records",
     description: [
-      "Ask the app's own reader one plain question about the person's records and get its worked-out answer: what they spent and on what, what is left, which bills are coming, who owes them, who they owe, what they are waiting on, when they last saw somebody, how their week looks, how a goal stands, when they are free.",
+      "Ask the app's own reader one plain question about the person's records and get its worked-out answer: what they spent and on what, what is left, which bills are coming, who owes them, who they owe, what they are waiting on, when they last saw somebody, how their week looks, how a goal stands, when they are free, what needs them, what their assistants flagged and why, which assistants have looked at their day and which may see it.",
       "Write the question the way a person would, one thing at a time (\"how much did I spend on gas in December\", \"what bills are due next week\").",
       "Money, dates and counts come from here and are exact: use them as they are, never add up or estimate your own.",
       "When it has no worked-out answer it says so: look with the searches before you tell them it is not there.",
@@ -394,7 +394,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
       end: clock("Its new end."),
       title: words(120, "Its new name."),
       location: words(120, "Its place."),
-      alert_minutes: { type: "integer", minimum: 0, maximum: 40320, description: "How long before it to alert them." },
+      alert_minutes: { type: "integer", minimum: -1, maximum: 40320, description: "How long before it to alert them. -1: no alert for it at all." },
       person_ref: ref("Who it is with."),
       add_note: words(2000, "Words to add to it."),
       on: day("For one that repeats: which day of it they mean."),

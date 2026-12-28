@@ -80,6 +80,9 @@ function days(q: string, today: string, past: boolean): AskSpan | null {
   }
   const ahead = new RegExp(`\\b(?:next|coming)\\s+(${N})\\s+(days?|weeks?|months?)\\b`).exec(q);
   if (ahead) { const n = count(ahead[1]!), k = ahead[2]![0] === "d" ? n : ahead[2]![0] === "w" ? n * 7 : n * 30; return { from: today, to: addDays(today, k), label: `The Next ${n} ${cap(ahead[2]!.replace(/s$/, ""))}${n === 1 ? "" : "s"}` }; }
+  // "Tuesday of last week", "last week on Tuesday": that one day. It was answered for the whole week.
+  const ofWeek = new RegExp(`\\b(${DAYS.join("|")})\\s+(?:of|in|from)\\s+(last|this|next)\\s+week\\b|\\b(last)\\s+week(?:'s)?\\s+(?:on\\s+)?(${DAYS.join("|")})\\b`).exec(q);
+  if (ofWeek) { const which = ofWeek[2] ?? ofWeek[3]!, n = (DAYS.indexOf(ofWeek[1] ?? ofWeek[4]!) + 6) % 7; return one(addDays(mon, n + (which === "last" ? -7 : which === "next" ? 7 : 0))); }
   if (/\b(?:rest of|left (?:of|in)|remaining|else) (?:the |my |this )?(?:day|today|tonight)\b|\bleft (?:for )?(?:today|tonight)\b|\b(?:else|remaining)\b.*\b(?:today|tonight)\b/.test(q)) return { ...one(today), label: "The Rest of Today", rest: true };
   if (/\blast week(?!end)\b/.test(q)) return { from: addDays(mon, -7), to: addDays(mon, -1), label: "Last Week" };
   if (/\bnext week(?!end)\b(?!\s+(?:on\s+)?(?:sun|mon|tue|wed|thu|fri|sat))/.test(q)) return { from: addDays(mon, 7), to: addDays(mon, 13), label: "Next Week" };

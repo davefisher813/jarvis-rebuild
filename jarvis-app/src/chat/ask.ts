@@ -63,6 +63,8 @@ export interface Ask {
   fill?: string;
   /** Why now (a suggestion). */
   why?: string;
+  /** `why` is the words of the assistant it is from (`by`): shown, and kept, as a quote of them. */
+  quoted?: true;
   /** Which suggestion it is, and, once he has waved it off, why and for how long (ideas.ts). */
   idea?: IdeaMark;
   /** The record it is about, so Needs You never lists the same thing twice. */
@@ -123,7 +125,8 @@ export const openAsks = (msgs: readonly ChatMessage[]): ChatMessage[] => msgs.fi
 export const waitingAsks = (msgs: readonly ChatMessage[]): ChatMessage[] => openAsks(msgs).filter((m) => !askOf(m)!.quiet);
 
 /** What a screen reader and the assistant's own memory hear of a card: its question, then its lines. */
-export const askWords = (a: Pick<Ask, "title" | "lines" | "clash" | "why">): string => [a.title, ...(a.lines ?? []), ...(a.clash ?? []), ...(a.why ? [a.why] : [])].filter((l) => l !== "").join("\n");
+export const askWords = (a: Pick<Ask, "title" | "lines" | "clash" | "why" | "quoted" | "by">): string =>
+  [a.title, ...(a.lines ?? []), ...(a.clash ?? []), ...(a.why ? [a.quoted ? `${a.by ?? "Your Assistant"}: \u201c${a.why}\u201d` : a.why] : [])].filter((l) => l !== "").join("\n");
 
 const NONE: ReadonlySet<string> = new Set();
 /** What he did last with a card, on this screen. */

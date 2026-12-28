@@ -20,7 +20,7 @@ import { planLines, sameThings } from "../capturePlan";
 import { slotWords, type Slot } from "../eventChange";
 import type { RecordRef } from "./dispatcher";
 import type { Executed } from "./execute";
-import { DELETED_WORD, eventFacts, sameEvent, sameTask, taskFacts, type AppChange, type DeletedOf } from "./changes";
+import { DELETED_WORD, deletedNoun, eventFacts, sameEvent, sameTask, taskFacts, type AppChange, type DeletedOf } from "./changes";
 import { EDIT_NOUN, editReceipt, fieldsOf, saysOf, type EditOf, type RecordSet } from "./edits";
 import { isOther, otherSays, otherSubject, type OtherChange } from "./otherChanges";
 import { fingerprint, playSteps, type StepKind, type UndoStep } from "./undoSteps";
@@ -109,15 +109,15 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
         if (!sameTask(taskFacts(now), t.was)) { why = "That task changed since this card was drawn · Nothing was changed"; continue; }
         try { await own.drop("task", t.id); gone.push({ id: t.id, data: now }); } catch { why = "Couldn't delete that · Nothing was deleted"; break; }
       }
-      const one = c.tasks.length === 1;
+      const one = c.tasks.length === 1, noun = deletedNoun(c);
       if (!gone.length) return failed(one ? why : "Couldn't delete them · Nothing was deleted");
       const left = c.tasks.length - gone.length;
       return done(own, {
-        receipt: one ? `Deleted: ${gone[0]!.data.text}` : `Deleted ${count(gone.length, "Task")}${left ? ` · ${left} Left · Changed or Not Reached` : ""}`,
-        toast: one ? `Deleted: ${gone[0]!.data.text}` : `Deleted ${count(gone.length, "Task")}`,
+        receipt: one ? `Deleted: ${gone[0]!.data.text}` : `Deleted ${count(gone.length, noun)}${left ? ` · ${left} Left · Changed or Not Reached` : ""}`,
+        toast: one ? `Deleted: ${gone[0]!.data.text}` : `Deleted ${count(gone.length, noun)}`,
         refs: [],
         steps: gone.map((g) => ({ act: "put", of: "task", id: g.id, name: g.data.text, data: g.data as unknown as Record<string, unknown> })),
-        back: one ? `Undone · Deleted: ${gone[0]!.data.text}` : `Undone · ${count(gone.length, "Task")} Back`,
+        back: one ? `Undone · Deleted: ${gone[0]!.data.text}` : `Undone · ${count(gone.length, noun)} Back`,
       });
     }
 
@@ -319,7 +319,7 @@ async function other(c: OtherChange, own: OwnWrites): Promise<Executed> {
 /** One change to one record or to several. Each is read again just before it is touched; what could not be changed is said, and is `rest`. */
 async function edit(c: Extract<AppChange, { kind: "edit" }>, own: OwnWrites): Promise<Executed> {
   if (c.of === "event" && c.set.act === "repeat" && c.set.again) return comeBack(c.items[0]!, c.set, own);
-  const made: { id: string; name: string; was: Record<string, unknown> }[] = [], missed: typeof c.items = [], already: string[] = [];
+  const made: { id: string; name: string; was: Record<string, unknown>; rings: boolean }[] = [], missed: typeof c.items = [], already: string[] = [];
   let why = "", next: string | undefined;
   for (const item of c.items) {
     const now = await own.read(c.of, item.id).catch(() => null) as (TaskData & EventData) | null;
@@ -331,11 +331,11 @@ async function edit(c: Extract<AppChange, { kind: "edit" }>, own: OwnWrites): Pr
     if (!r?.ok) { why = OFFLINE; missed.push(item); continue; }
     if (!r.changed) { already.push(name); continue; }
     next = r.next;
-    made.push({ id: item.id, name, was });
+    made.push({ id: item.id, name, was, rings: c.of === "task" && !!now.reminder });
   }
   if (!made.length) return failed(already.length ? `${already.length > 1 ? "Those Are" : lineCase(already[0]!) + " Is"} Already That Way · Nothing Changed` : why || GONE[c.of]);
   const names = made.map((m) => m.name), lost = c.items.length - made.length - already.length;
-  const words = editReceipt(c.set, names, next, c.of), set = c.set;
+  const words = editReceipt(c.set, names, next, c.of, made.every((m) => m.rings)), set = c.set;
   return done(own, {
     receipt: words + (lost ? `\n${lost} Not Changed · ${why}` : ""), toast: words.split("\n")[0]!, refs: made.map((m) => ref(c.of, m.id, c.set.act === "rename" ? c.set.to : m.name)),
     steps: await Promise.all(made.map(async (m): Promise<UndoStep> => (set.act === "tick" && c.of === "note" ? { act: "tick", id: m.id, name: m.name, line: set.line, done: !set.done } : { act: "fields", of: c.of, id: m.id, name: m.name, data: m.was, ...(await v(own, c.of, m.id)) }))),
@@ -368,7 +368,7 @@ async function editOne(c: Extract<AppChange, { kind: "edit" }>, day: string, own
   const title = set.act === "rename" ? set.to : now.title;
   const made = await own.moveOneDay(item.id, day, { title, opts: {
     ...dayCopy(now), date: day, start: now.start, ...(now.end ? { end: now.end } : {}),
-    ...(set.act === "place" ? { location: set.to } : set.act === "length" ? { end: set.end } : set.act === "alert" ? { remindMin: set.mins } : set.act === "area" ? { category: set.area }
+    ...(set.act === "place" ? { location: set.to } : set.act === "length" ? { end: set.end } : set.act === "alert" ? { remindMin: set.mins ?? undefined } : set.act === "area" ? { category: set.area }
       : set.act === "note" ? { notes: [now.notes, set.add].filter(Boolean).join("\n") } : {}),
     ...(set.act === "person" ? { personId: set.person ?? undefined } : {}),
   } }, c.copyId);

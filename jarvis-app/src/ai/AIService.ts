@@ -7,6 +7,7 @@ import { AIBudgetError, isBudgetCode } from "./aiBudget";
 import { budgetBlocked, clearBudgetBlock, noteBudgetRefusal } from "./budgetBlock";
 import { parseProviderRefusal } from "./providerFailure";
 import { clearProviderBlock, noteProviderFailure, providerBlocked } from "./providerBlock";
+import { STREAM_TYPE, frames } from "./streamWire";
 import type { ToolName } from "../chat/tools/registry";
 import { isOwnKind, ownBlockOk, type OwnBlock, type RawBlock, type ToolCall } from "../chat/tools/wire";
 
@@ -31,6 +32,11 @@ export type AIBlock =
   | OwnBlock
   | { type: "tool_use"; id: string; name: string; input: Record<string, unknown> }
   | { type: "tool_result"; tool_use_id: string; content: string | AIBlock[]; is_error?: boolean };
+
+/** AS IT IS WRITTEN (line 19 of his list of 26 December 2026). A caller that passes this is told the reply's words so far each time more land, and
+ *  `calling` once the model has begun asking for a tool. It is only ever told words: what is fit to DRAW is the caller's to judge
+ *  (chat/tools/liveWords.ts). The call still resolves with the whole reply, the same one a call that did not listen gets. */
+export type OnWords = (soFar: string, calling?: boolean) => void;
 
 /** What one step of a tool turn comes back with: the model's words, the calls it asked for, and why it stopped. */
 export interface AITurn {
@@ -114,7 +120,7 @@ export class AIService {
   async complete(
     messages: AIMessage[],
     system?: string | AISystem,
-    opts?: { tier?: "write" | "chat"; kind?: string; background?: boolean; pin?: AIPinKey; schema?: Record<string, unknown>; reads?: readonly SeeKey[]; asOf?: number; signal?: AbortSignal },
+    opts?: { tier?: "write" | "chat"; kind?: string; background?: boolean; pin?: AIPinKey; schema?: Record<string, unknown>; reads?: readonly SeeKey[]; asOf?: number; signal?: AbortSignal; onWords?: OnWords },
   ): Promise<string> {
     return (await this.send(messages, system, opts)).text ?? "";
   }
@@ -127,7 +133,7 @@ export class AIService {
   async completeTurn(
     messages: AIMessage[],
     system: string | AISystem | undefined,
-    opts: { tools: readonly ToolName[]; last?: boolean; kind?: string; pin?: AIPinKey; reads?: readonly SeeKey[]; asOf?: number; signal?: AbortSignal },
+    opts: { tools: readonly ToolName[]; last?: boolean; kind?: string; pin?: AIPinKey; reads?: readonly SeeKey[]; asOf?: number; signal?: AbortSignal; onWords?: OnWords },
   ): Promise<AITurn> {
     const r = await this.send(messages, system, { ...opts, tier: "chat" }), toolCalls = sanitizeCalls(r.toolCalls), raw = sanitizeRaw(r.raw, toolCalls);
     return { text: r.text ?? "", toolCalls, stop: typeof r.stop === "string" ? r.stop : null, ...(raw ? { raw } : {}) };
@@ -136,7 +142,7 @@ export class AIService {
   private async send(
     messages: AIMessage[],
     system?: string | AISystem,
-    opts?: { tier?: "write" | "chat"; kind?: string; background?: boolean; pin?: AIPinKey; schema?: Record<string, unknown>; reads?: readonly SeeKey[]; asOf?: number; signal?: AbortSignal; tools?: readonly ToolName[]; last?: boolean },
+    opts?: { tier?: "write" | "chat"; kind?: string; background?: boolean; pin?: AIPinKey; schema?: Record<string, unknown>; reads?: readonly SeeKey[]; asOf?: number; signal?: AbortSignal; tools?: readonly ToolName[]; last?: boolean; onWords?: OnWords },
   ): Promise<WireReply> {
     // Every "AI is not available" below is a typed error (aiGate.AIUnavailableError) carrying the same sentence it always did, so a
     // caller that wants to tell "you turned AI off" from "the provider is down" reads a code instead of English.
@@ -190,46 +196,84 @@ export class AIService {
         ...(opts?.schema ? { schema: opts.schema } : {}),
         ...(opts?.tools ? { tools: opts.tools } : {}),
         ...(opts?.last ? { last: true } : {}),
+        // A caller that listens is answered as the words are written. A structured call is one value and never is.
+        ...(opts?.onWords && !opts.schema ? { stream: true } : {}),
       }),
     });
+    // The proxy answers that way only when asked and able (an older deploy answers whole, and is read whole, below).
+    if (res.ok && opts?.onWords && res.body && (res.headers?.get?.("content-type") ?? "").includes(STREAM_TYPE)) return this.hear(res.body, opts.onWords);
     const reply = res.ok ? (await res.json()) as WireReply : null;
     const late = reply && reply.text === undefined && typeof reply.error === "string" ? reply : null;
-    if (!res.ok || late) {
-      const detail = late ? JSON.stringify(late) : await res.text().catch(() => ""), status = late ? (typeof late.status === "number" ? late.status : 502) : res.status;
-      // The proxy is the authority on the admin switch. A refusal with its code
-      // means this session was still offering AI to an account that has had it
-      // turned off (the app had not asked yet, or the admin just flipped it):
-      // remember it so the rest of the session stops trying, and say why.
-      if (status === 403 && adminRefusal(detail)) {
-        setAdminAiBlocked(true);
-        throw new AIUnavailableError(ADMIN_AI_CODE, ADMIN_AI_MESSAGE);
-      }
-      // The proxy read the stored profile and said no: this client's copy of the level was out of date (changed on another device).
-      const gate = status === 403 ? parseGateRefusal(detail) : null;
-      if (gate) {
-        const shut = gate.code === "AI_READ_OFF" ? shutIn(detail) : null;
-        if (shut) setAIReads(shut); // so the very next ask is put together without it
-        throw gate;
-      }
-      const refusal = parseBudgetRefusal(detail);
-      if (refusal) {
-        const err = new AIBudgetError(refusal);
-        noteBudgetRefusal(err);
-        throw err;
-      }
-      // The provider refused, and the proxy has already read WHY from its body (api/ai.ts, providerFailure).
-      const provider = parseProviderRefusal(detail);
-      if (provider) {
-        noteProviderFailure(provider);
-        throw provider;
-      }
-      throw new Error(`AI request failed (${status}). ${detail}`.trim());
-    }
+    if (!res.ok || late) throw late ? this.refused(statusIn(late), JSON.stringify(late)) : this.refused(res.status, await res.text().catch(() => ""));
     clearBudgetBlock();
     clearProviderBlock();
     return reply!;
   }
+
+  // A REPLY AS IT IS WRITTEN. The words are handed on as they land; the call resolves with the closing frame, which is the whole reply in
+  // the same envelope as ever. Three ways it can end badly, and each is thrown as the failure it is, so the thread's words and Try Again
+  // follow the rules they always did (chat/failureWords.ts, ai/again.ts):
+  //   refused, or the provider failed part-way   the proxy's typed body, read exactly as a refused request's is
+  //   his Stop, or the time limit    the reader's own AbortError, passed on untouched
+  //   the body just ended            a dropped connection, in the words every reader of a network failure already knows
+  private async hear(body: ReadableStream<Uint8Array>, onWords: OnWords): Promise<WireReply> {
+    let said = "";
+    let end: WireReply | Error | null = null;
+    try {
+      for await (const f of frames(body)) {
+        let j: Record<string, unknown>;
+        try { j = JSON.parse(f.data) as Record<string, unknown>; } catch { continue; }
+        if (f.event === "text" && typeof j.t === "string") { said += j.t; onWords(said); }
+        else if (f.event === "tool") onWords(said, true);
+        else if (f.event === "done") { end = j as WireReply; break; }
+        else if (f.event === "error") { end = this.refused(statusIn(j), f.data); break; }
+      }
+    } catch (e) {
+      if ((e as { name?: unknown } | null)?.name === "AbortError") throw e;
+      // Anything else that broke the reading is the connection: said below, the same for every browser's own wording of it.
+    }
+    if (end instanceof Error) throw end;
+    if (!end) throw new TypeError("The network connection was lost");
+    clearBudgetBlock();
+    clearProviderBlock();
+    return end;
+  }
+
+  /** What a refusal from the proxy is, as the error to throw. What it means for the rest of the session is noted on the way. */
+  private refused(status: number, detail: string): Error {
+    // The proxy is the authority on the admin switch. A refusal with its code
+    // means this session was still offering AI to an account that has had it
+    // turned off (the app had not asked yet, or the admin just flipped it):
+    // remember it so the rest of the session stops trying, and say why.
+    if (status === 403 && adminRefusal(detail)) {
+      setAdminAiBlocked(true);
+      return new AIUnavailableError(ADMIN_AI_CODE, ADMIN_AI_MESSAGE);
+    }
+    // The proxy read the stored profile and said no: this client's copy of the level was out of date (changed on another device).
+    const gate = status === 403 ? parseGateRefusal(detail) : null;
+    if (gate) {
+      const shut = gate.code === "AI_READ_OFF" ? shutIn(detail) : null;
+      if (shut) setAIReads(shut); // so the very next ask is put together without it
+      return gate;
+    }
+    const refusal = parseBudgetRefusal(detail);
+    if (refusal) {
+      const err = new AIBudgetError(refusal);
+      noteBudgetRefusal(err);
+      return err;
+    }
+    // The provider refused, and the proxy has already read WHY from its body (api/ai.ts, providerFailure).
+    const provider = parseProviderRefusal(detail);
+    if (provider) {
+      noteProviderFailure(provider);
+      return provider;
+    }
+    return new Error(`AI request failed (${status}). ${detail}`.trim());
+  }
 }
+
+/** The status a refusal would have had, where it came after the reply had begun and so travels in the body. */
+const statusIn = (late: { status?: unknown }): number => (typeof late.status === "number" ? late.status : 502);
 
 // The calls in a proxy reply, kept only if each is shaped as the proxy sends them. The proxy already dropped anything else; this is the
 // second look, so the dispatcher only ever sees { id, name, input } with a plain-object input.

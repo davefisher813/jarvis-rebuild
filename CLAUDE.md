@@ -19,7 +19,14 @@ the ones a future session would otherwise get wrong.
 - **The conversation remembers.** His exact words, in every chat, weeks back (`saidBefore.ts`); facts saved as he says them, one record per thing that can only be one way (`memory.ts`); "look back and add
   what I asked for" in code (`lookBack.ts`). It puts his own real records to him unasked, one at a time (`ideas.ts`); that is the chat's, and the page's one at the foot of Needs You is still one.
 - **The strongest model first, the everyday one last** (`ai/chatModel.ts`; `AI_MODEL_CHAT` takes the list's place). A `schema` call stays on `AI_MODEL`: the newest models refuse a forced tool.
+- **The main conversation's day turns at five in the morning, not midnight** (`ChatFlow.tsx` `dayStart`, as `paste/when.ts` `sameNight` already read his weekdays): he is up past midnight, and what he had just
+  said folded away in front of him. "A reminder" is a new one and "the reminder" is one he has (`paste/remindWords.ts`).
 - **A fresher list drops the store's three-second copy before a page is told** (`data/store.ts` `tellFresh`). Do not call `notifyFreshLists` from a sync path by itself: the page then draws the old list and never looks again.
+- **His line is put into plain words once, before anything reads it** (27 December 2026): his shorthand is spelled out and his slips are mended (`chat/spelled.ts`, `chat/typos.ts`), the talk around a thing is taken off it (`chat/toThePoint.ts`), a thing said
+  another way round is turned into the order the readers know (`chat/otherWay.ts`), and a question is matched to the one the answers know (`chat/records/sameAsk.ts`). A new way of saying an old thing goes in one of those four, as the
+  shape of a sentence and never as one phrase, with lines it must leave alone in its test. What he said stays in the conversation as he said it, and pasted words are never put through it. A time said in words is read in ONE place, for both doors (`paste/spoken.ts` `clocksSaid`).
+- **A scrap of a sentence is never a name** (`chat/alsoHeard.ts` `aScrap`): where one would be, code saves nothing from that line and the whole of it goes on. An answer never says a scrap back either (`records/question.ts` `aTopic`).
+- **"Got it · Nothing was saved" is only for a line that asks for nothing** (`chat/alsoHeard.ts` `wantsDone`): an order, a question or money he paid anywhere in it, and it is held or read by the AI instead.
 - **To change how a line is read:** add it to `chat/everyday.transcript.txt`, run with `EVERYDAY_OUT=<path>`, and READ every line that changed before it is kept. Then the battery, the corpus and the journeys.
   Walk: `tools/speech/chatRebuild.mjs` (32 checks at 430). Proven in Chromium with a stand-in account, Room and model: NOT on his iPhone and NOT against the live model until the record says so.
 - It supersedes, below: "Still a card" for facts, decisions, money and changes to older tasks; `ProposalCards.tsx`; six reads and three proposals (`CHAT-TOOLS.md` has the thirty-two); the plan as one line.
@@ -55,7 +62,9 @@ the ones a future session would otherwise get wrong.
 - **The pinned line is the one thing drawn above his conversation, and only when he pins.** It is close to "nothing is stacked on it": if he calls it stacking, take it out of `chat/ConversationTools.tsx`.
 - An event from a message always asks its day and time. Nothing in the menu sends anything to anyone: forward to a person is the phone's share sheet.
 - What waited on 26 December (reopen, Room edit and delete, a mute in the Room, the exact message from an alert, travel) was built on 27 December: see the note above.
-  **Answers word by word are NOT in the app.** They were built on the old chat path and held out when the rebuilt chat landed the same day (strongest model first, with fall-backs): it has to be built again on `ai/chatModel.ts`'s path.
+- **Answers arrive as they are written** (27 December 2026; `api/_aiStream.ts`, `ai/streamWire.ts`, `chat/tools/liveWords.ts`, `chat/LiveAnswer.tsx`). Only a whole sentence that will stand is drawn: each goes through the claim filter
+  first (`turnWords.ts` `withoutClaims`), so "Done, I added it" is never on the screen for a frame when nothing was added. The reply sent at the end is the one that is saved, once. A try that dies takes its words back and is
+  asked again whole. Never draw the model's raw words (`laws/chatTools.test.ts`). Walk: `tools/speech/answerArrives.mjs`. NOT proven against the live model.
 - Tests: `chat/ChatFlow.messageMenu.test.tsx`, `hub/roomMessageMenu.test.tsx`. Walk: `tools/speech/messageMenu.mjs`. Proven in Chromium at 430 with a stand-in account and a scripted model, NOT on his iPhone and NOT against the live model.
 
 ## Every wait looks like the app and reads one way (Dave, 27 December 2026, in the Room). Record: `docs/catalog/WAITING-2026-12-27.md`
@@ -146,7 +155,7 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
   with `data-forwards` (a folded head does, `today/oneOpen.ts`). `.cb::after` is -13, not -11: the bleed is measured from inside the box's border.
 - **The bar's blank ground goes to the top** (`shell/TopBar.tsx` `toTop`), and the menu line of the page he is on does too (`Sidebar` `again`), never on the conversation.
 - **Not met, and not to be claimed:** Dot's evidence standard (a signed-in phone, a database diff). The live site cannot be signed into from a code seat. PRODUCT.md, DESIGN.md and SECURITY.md are not in the repository.
-- Still open: answers word by word, the emailed sign-in code (Duet's branch `claude/sign-in-code-2026-12-25`, waiting on the email template), reopen-where-he-left-off (his redesign opens on the conversation), sheets and pages inside a place not walked.
+- Still open: the emailed sign-in code (Duet's branch `claude/sign-in-code-2026-12-25`, waiting on the email template), reopen-where-he-left-off (his redesign opens on the conversation), sheets and pages inside a place not walked.
 
 ## Strong heads, the Full Day fold and the Briefing (Dave, 2026-12-26). Record: `docs/catalog/STRONG-HEADS-2026-12-26.md`
 
@@ -341,10 +350,17 @@ It sits at the top with the chat box. The record, leg by leg, proven and not, is
 
 ## The automatic intake (Dave, 2026-12-24, through Alfred: "I don't see anybody going and looking at the schedule and then bringing it to my attention, ever.")
 
-`checkin` LEADS with `intake` (0093, `src/intake/`): now, late and due, idle, waiting on him, and the assistant's own section lines. Record: `docs/catalog/AGENT-INTAKE.md`.
+`checkin` LEADS with `intake` (0093, `src/intake/`): what matters first, now, late and due, idle, waiting on him, and the assistant's own section lines. Record: `docs/catalog/AGENT-INTAKE.md`.
+- **Coming in brings it, not the call** (Dave through Alfred, 26 December 2026: "When an agent enters HAiGEN it automatically checks the schedule, reminders, and idle or due items, and surfaces what
+  matters"). Whatever a seat calls first, by either door, leads with the short one: once an hour for each seat, and at once after it connects or is woken (`substrate/gateway/entry.ts`, `intakeDesk.ts`; the
+  visits are one small row per connection, `api/_visits.ts`). It never fails or slows the call it rides on. A new gateway method leads with it unless it is named in `NO_ENTRY`.
+- **What is raised is one card in his conversation** (`chat/raised.ts`, by the rules of `chat/ideas.ts`) and the one line in Needs You, and settling it in either settles it in both (`intake/standing.ts`).
+  He asks about it, clears it and turns an assistant's sight of his day on or off in his own words, read in code, AI on or off (`chat/records/flagged.ts`, `chat/reminderPile.ts`). A clear is told to
+  the server when its Undo is over, because nothing there brings one back. Do not add a second surface for it.
+- **An answer about a thing that belongs to a day carries the day** (`rev@date`), so a weekly event answered once comes up again. `continuity_overview` marks his questions delivered: read it only where they are really put in front of him.
 - The blocks are computed by the app's own modules (`intake/build.ts`), never by recurrence re-invented in SQL. Unavailable is never shown as empty.
 - One assistant raises a thing, once (`intake.answer`, by key and rev). No answer changes a record of his. Everything raised reaches him as ONE line in Needs You.
-- Seeing his day is his switch per assistant ("See Your Day at Check-In"). The migration gives it to nobody; `ops/intake_day_on.sql` turns it on for ONE owner's assistants, by his order. Never backfill a power level across accounts.
+- Seeing his day is his switch per assistant ("See Your Day"). The migration gives it to nobody; `ops/intake_day_on.sql` turns it on for ONE owner's assistants, by his order. Never backfill a power level across accounts.
 - Sentences an assistant reads and no screen draws live in `intake/words.ts`, which the short-copy law names. A string the app draws never goes there.
 - 0093 is applied live (Alfred, 2026-12-24), his day turned on for his own five assistants. A check-in that cannot read the intake says so, in those words.
 - Settings was rebuilt as his closed list of five on 26 December 2026 (see the top of this file). `docs/catalog/SETTINGS-DESIGN.md` is the older design and no longer governs.

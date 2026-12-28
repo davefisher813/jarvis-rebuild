@@ -8,7 +8,9 @@ import type { Desk } from "../desk";
 import type { MailFound } from "../searchMail";
 import type { InboxRow } from "../../email/emailClient";
 import type { Everything } from "../../search/everything";
-import type { WorkItem } from "../../hub/hubClient";
+import type { RoomMessage, WorkItem } from "../../hub/hubClient";
+import type { Member } from "../team";
+import type { FlagsNow, Looked, NeedsNow, TheirAsks } from "./flagged";
 import type { Account } from "../../money/types";
 import type { LearnedRule } from "../../rules/LearnedRulesService";
 import type { WeatherSnapshot } from "../../weather/weather";
@@ -33,6 +35,19 @@ export interface Elsewhere {
   /** A whole message, by thread or message id. */
   letter?: (id: string) => Promise<{ from: string; subject: string; text: string; at?: string } | null>;
   jobs?: () => Promise<readonly WorkItem[] | null>;
+  /** His assistants, by every name he has for them (chat/team.ts). */
+  agents?: () => Promise<readonly Member[]>;
+  /** What they flagged from his own day, which of them may see it, and what of theirs is still open (records/flagged.ts). Null: it could not be read.
+   *  Absent: this account is not signed in, so there is nobody to ask. */
+  flags?: () => Promise<FlagsNow | null>;
+  /** When each of them last had his day in front of it. */
+  looked?: () => Promise<readonly Looked[] | null>;
+  /** The newest of what was said in the Room, oldest first. */
+  room?: () => Promise<readonly RoomMessage[] | null>;
+  /** Their questions, what waits for his OK, and what went wrong. */
+  asked?: () => Promise<TheirAsks | null>;
+  /** What needs him, as Needs You draws it. Null: that list has not read yet. */
+  needs?: () => NeedsNow | null;
   /** Balances he typed on his accounts. */
   accounts?: () => Promise<readonly Account[] | null>;
   /** Hours slept, by day, where he logs them. Null: he does not. */

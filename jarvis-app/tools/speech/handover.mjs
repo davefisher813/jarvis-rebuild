@@ -17,6 +17,9 @@ for (const pass of ["light", "dark"]) {
   const browser = await chromium.launch({ executablePath: CHROME });
   const context = await browser.newContext({ ...VIEW, colorScheme: pass });
   await standInBackend(context);
+  // Every open here is a fresh one, on the conversation. Inside thirty minutes the app goes back to where he was (shell/lastPlace.ts, 27 December 2026), so after
+  // the Needs You step each reload stood on that page: the line was looked for where it is never drawn, and "not said again" was true of the wrong page.
+  await context.addInitScript(() => { try { for (const k of Object.keys(localStorage)) if (k.startsWith("jarvis.place.last.")) localStorage.removeItem(k); } catch { /* no storage on a blank page */ } });
   const rows = await itemTable(context, USER);
   const at = () => new Date().toISOString();
   const put = (entity_type, data) => { const id = crypto.randomUUID(); rows.set(id, { id, owner_id: USER.id, entity_type, data, updated_at: at(), created_at: at() }); return id; };
@@ -76,6 +79,7 @@ for (const pass of ["light", "dark"]) {
     // Back at the conversation: handed over once, it is not said again today.
     await load();
     await page.waitForTimeout(2500);
+    res.onConversation = await page.locator(".chat-thread .chat-row").count() > 0 && !(await page.locator(".needs-page").isVisible().catch(() => false));
     res.saidAgain = await line.count();
     // A fresh phone (nothing remembered): swipe it away with the key a screen reader gets, and the task is still on Needs You.
     await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("haigen.handover.")) localStorage.removeItem(k); });
@@ -103,4 +107,4 @@ for (const pass of ["light", "dark"]) {
 }
 console.log(JSON.stringify(results, null, 1));
 // A walk that could not find the line has failed, and says so to whatever ran it.
-if (Object.values(results).some((r) => r.error || r.lines !== 1 || !r.newestInThread || !r.inView || r.errors.length)) process.exit(1);
+if (Object.values(results).some((r) => r.error || r.lines !== 1 || !r.newestInThread || !r.inView || !r.onConversation || r.saidAgain || r.afterSwipe || !r.stillOnNeeds || r.offSays || r.errors.length)) process.exit(1);

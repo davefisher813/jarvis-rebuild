@@ -6,18 +6,21 @@ import { clipId, dropClip, forgetKept, keepClip, keptClips } from "./kept";
 /** The smallest IndexedDB that will do: one store, keyed by `id`, answering on the next turn as the real one does. */
 function plantDisk(): Map<string, unknown> {
   const rows = new Map<string, unknown>();
-  const later = <T,>(result: T) => { const r: { result: T; onsuccess: (() => void) | null; onerror: (() => void) | null } = { result, onsuccess: null, onerror: null }; setTimeout(() => r.onsuccess?.(), 0); return r; };
+  let unanswered = 0;
+  const later = <T,>(result: T) => { const r: { result: T; onsuccess: (() => void) | null; onerror: (() => void) | null } = { result, onsuccess: null, onerror: null }; unanswered++; setTimeout(() => { unanswered--; r.onsuccess?.(); }, 0); return r; };
   const store = {
     put: (row: { id: string }) => { rows.set(row.id, structuredClone(row)); return later(row.id); },
     delete: (id: string) => { rows.delete(id); return later(undefined); },
     getAll: (range: { lower: string; upper: string }) => later([...rows.entries()].filter(([k]) => k >= range.lower && k <= range.upper).map(([, v]) => v)),
   };
-  // A transaction is done a turn after its request, as on a phone. `abortNext` makes the next one take the request and then give the write up.
+  // A transaction is done a turn after its request, as on a phone, and never before it is answered (a busy machine once ran the two clocks the other way
+  // round and failed this file). `abortNext` makes the next one take the request and then give the write up.
   const transaction = () => {
     const tx: { objectStore: () => unknown; oncomplete: (() => void) | null; onabort: (() => void) | null; onerror: (() => void) | null } = { objectStore: () => store, oncomplete: null, onabort: null, onerror: null };
     const before = new Map(rows), abort = abortNext;
     abortNext = false;
-    setTimeout(() => { if (abort) { rows.clear(); for (const [k, v] of before) rows.set(k, v); tx.onabort?.(); } else tx.oncomplete?.(); }, 3);
+    const end = () => { if (unanswered) { setTimeout(end, 1); return; } if (abort) { rows.clear(); for (const [k, v] of before) rows.set(k, v); tx.onabort?.(); } else tx.oncomplete?.(); };
+    setTimeout(end, 3);
     return tx;
   };
   const db = { createObjectStore: () => store, transaction };

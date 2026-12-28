@@ -471,11 +471,13 @@ export class TasksService {
   async moveOccurrence(id: string, fromDate: string, toDate: string, time: string): Promise<boolean> {
     const t = await this.getTask(id);
     if (!t?.reminder) return false;
-    const r = t.reminder;
+    const r = t.reminder, once = repeatRuleOf(r).kind === "once", loose = scheduleKindOf(r) === "unscheduled";
     let ok: boolean;
-    if (toDate === fromDate) {
+    // A new hour on a day it already runs on. One with no time runs on no day, and a one-time one runs on its own day and no other: until 27 December 2026
+    // both took the hour here, kept the day they had, and never went off.
+    if (toDate === fromDate && !loose && !(once && r.startDate !== toDate)) {
       ok = await this.patchReminder(id, { movedTimes: { ...(r.movedTimes ?? {}), [fromDate]: time }, snoozedTo: undefined, snoozeDate: undefined });
-    } else if (repeatRuleOf(r).kind === "once" || scheduleKindOf(r) === "unscheduled") {
+    } else if (once || loose) {
       ok = await this.patchReminder(id, { scheduleKind: "timed", startDate: toDate, time, repeat: { kind: "once" }, days: undefined, skippedDates: undefined, movedTimes: undefined, snoozedTo: undefined, snoozeDate: undefined });
       if (ok) await this.setDue(id, toDate);
     } else {

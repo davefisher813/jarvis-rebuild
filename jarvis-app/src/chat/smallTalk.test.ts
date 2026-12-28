@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { smallTalk } from "./smallTalk";
 import { justTold } from "./alsoHeard";
 import { readChatter } from "./chatter";
-import { plainly } from "./finalMeaning";
+import { finalMeaning, plainly } from "./finalMeaning";
 import { selfFact } from "../paste/selfFact";
 
 const TODAY = "2026-12-26";
@@ -29,6 +29,15 @@ describe("what is only told, with nothing asked", () => {
 describe("what is true of him, and what is only true now", () => {
   it.each(["I never work out on Sundays", "I don't do mornings", "I hate long meetings", "I can't do mornings", "I hate Mondays", "I always lose my keys", "my shoe size is 11"])("“%s” stands", (s) => expect(selfFact(s) ?? /shoe/.test(s)).toBeTruthy());
   it.each(["I can't find my keys", "I can't make it tonight", "I can't believe we won", "I can't wait for camp", "I don't feel like working out today", "I don't want to go to practice", "I don't have any milk", "I don't remember where I parked", "I don't think Marco is coming", "I don't like how that looks", "I love how practice went today", "I never got the invoice", "I never heard back from Kim", "I won't be there Friday", "my flight is delayed"])("“%s” is only now", (s) => expect(selfFact(s)).toBeNull());
+});
+
+// He puts it right before he is done saying it (finalMeaning.ts). The hour is the one he ends on, whatever comes after it.
+describe("a change of mind about the hour", () => {
+  it.each<[string, string]>([
+    ["dinner at 6 no wait 7 tomorrow", "dinner at 7 tomorrow"], ["lunch at 12, actually 1 tomorrow", "lunch at 1 tomorrow"], ["dinner tomorrow at 6 no wait 7", "dinner tomorrow at 7"], ["practice at 5, no, 6 on Friday", "practice at 6 friday"],
+    ["move practice to 4, sorry, 5", "move practice to 5"], ["move practice to 4 sorry 5", "move practice to 5"], ["practice from 4 to 5, no, 5:30", "practice from 4 to 5:30"], ["remind me at 5, no 6, to call Kim", "remind me at 6 to call Kim"], ["dinner at 6 no my bad 7", "dinner at 7"],
+  ])("“%s”", (said, means) => expect(finalMeaning(said, "2026-12-26")).toBe(means));
+  it.each(["I need 6 no wait 7 tomorrow", "move practice to 4 sorry 5 people can't come", "we lost 6 to 4 sorry", "at 5 no one is there", "text Kim my bad I'm late"])("“%s” is no change of the hour", (s) => expect(finalMeaning(s, "2026-12-26")).toBe(s));
 });
 
 describe("the talk around what he wants comes off", () => {

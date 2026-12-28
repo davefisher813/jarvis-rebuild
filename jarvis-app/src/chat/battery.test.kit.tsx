@@ -1,7 +1,8 @@
 // THE BENCH BOTH BATTERIES STAND ON: the real conversation over a store in memory, on a night that does not move (Saturday, December 26, 2026,
 // 5:45 PM in New York), with the AI on, off or out of reach. A test file imports this before anything else, because the stand-ins below have to be
 // in place before the conversation is read in.
-import { afterAll, afterEach, beforeAll, vi } from "vitest";
+import { appendFileSync } from "node:fs";
+import { afterAll, afterEach, beforeAll, expect, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { InMemoryAdapter, Store } from "@core";
@@ -13,11 +14,11 @@ import { forgetCapture } from "../box/capturing";
 import { FIRST_WIN_ASK } from "./firstWin";
 import { powerKey } from "./power";
 import { writeMirror } from "../data/SettingsService";
+import { resetToasts } from "../shared/toast";
 
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
 const ai = vi.hoisted(() => ({ available: true, complete: vi.fn(), completeTurn: vi.fn() }));
 vi.mock("../ai/useAI", () => ({ useAI: () => ai as unknown as AIService }));
-vi.mock("../shared/toast", () => ({ showToast: () => {}, takeLastUndo: () => null }));
 const db = vi.hoisted(() => ({ client: null as object | null }));
 vi.mock("../auth/supabaseClient", async (real) => ({ ...(await real<object>()), get supabase() { return db.client; } }));
 vi.mock("../data/realtimeSync", async (real) => ({ ...(await real<object>()), wireRealtime: () => () => {} }));
@@ -102,7 +103,7 @@ export async function seed(over: { marcos?: number; people?: boolean; plain?: tr
   });
 }
 export async function open(way: Way, o: { when?: string; seed?: Parameters<typeof seed>[0] | false; store?: Store; keep?: boolean; power?: { eventAdd: "free" | "ask" | "never"; eventMove: "free" | "ask" | "never" }; room?: { client: object }; /** The conversation the app opens on, and not one of his separate chats. */ main?: true } = {}) {
-  if (!o.keep) { cleanup(); localStorage.clear(); forgetCapture(); }
+  if (!o.keep) { cleanup(); localStorage.clear(); forgetCapture(); resetToasts(); }
   at(o.when ?? NIGHT);
   wrote = []; watching = false; kinds.clear(); names.clear(); db.client = o.room?.client ?? {};
   ai.available = way !== "off";
@@ -130,7 +131,10 @@ export async function say(line: string): Promise<string> {
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
   for (let w = 0; w < 4000 && drawn().length <= before && wrote.length === had; w += 20) await wait(20);
   await wait(60);
-  return drawn().slice(before).map(words).join(" | ");
+  const got = drawn().slice(before).map(words).join(" | ");
+  // BATTERY_OUT=<path>: every line said and exactly what came of it, one JSON object a line, for the record a person reads and grades.
+  if (process.env.BATTERY_OUT) appendFileSync(process.env.BATTERY_OUT, `${JSON.stringify({ test: expect.getState().currentTestName, line: line.length > 200 ? `${line.slice(0, 120)} … (${line.length} characters)` : line, got, wrote: [...new Set(wrote.slice(had))], asked: asked() })}\n`);
+  return got;
 }
 export const tap = async (name: string | RegExp) => { const b = screen.getAllByRole("button", { name }).at(-1)!; await act(async () => { fireEvent.click(b); }); await wait(60); };
 /** The thumb rule: a tap right after another is the end of that one (asks.ts). */

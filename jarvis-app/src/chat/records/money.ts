@@ -14,7 +14,7 @@ import { titleCase } from "../../shared/casing";
 import { shortDate, weekdayShortDate } from "../../shared/dateFormat";
 import { readSpan, type AskSpan } from "../askSpan";
 import { namedBy } from "../matching";
-import { answered, several, subjectOf } from "./question";
+import { answered, aTopic, several, subjectOf } from "./question";
 import { dueBills } from "./work";
 import type { World } from "./world";
 
@@ -73,6 +73,7 @@ async function spent(w: World): Promise<Read | null> {
   const loose = words && GROUPS.some(([re]) => re.test(words)) ? inside.filter((t) => !fits(t) && /^(?:other|uncategorized)?$/i.test(t.data.category)) : [];
   const gap = loose.length ? `${several(loose.length, "Purchase")} With No Category, ${totals(loose)}, Not Counted` : null, src = fresh(all, s, today);
   if (!all.length) return answered(["No Purchases in Your Finances Yet · Tell me one, like “spent 42 on gas”"]);
+  if (!rows.length && words && !aTopic(words)) return null;
   if (!rows.length) return answered([`${s.label} · Nothing Recorded${about}`, gap, src]);
   const two = twins(rows), twin = two ? `${several(two, "Purchase")} ${two === 1 ? "Looks" : "Look"} Like a Double · Counted Here, Worth a Look` : null, ref = (t: TrackerTx): Refs[number] => ({ kind: "transaction", id: t.id, label: t.data.merchant });
   if (/\b(?:biggest|largest|most expensive|highest)\b/.test(q)) { const top = [...rows].sort((a, b) => b.data.amountCents - a.data.amountCents).slice(0, 3); return answered([`${s.label} · Biggest ${top.length === 1 ? "Purchase" : "Purchases"}`, ...top.map((t) => `${t.data.merchant} · ${inCurrency(t.data.amountCents, curOf(t))}, ${shortDate(t.data.date)}`), src]); }
@@ -92,11 +93,12 @@ async function earned(w: World): Promise<Read> {
   return answered([rows.length ? `${s.label} · ${totals(rows)} Came In` : `${s.label} · No Money In Recorded`, ...rows.slice(0, 5).map((t) => `${t.data.merchant} · ${inCurrency(Math.abs(t.data.amountCents), curOf(t))}, ${shortDate(t.data.date)}`), fresh(all, s, desk.today)]);
 }
 
-async function balance(w: World): Promise<Read> {
+async function balance(w: World): Promise<Read | null> {
   const { desk } = w, { q } = w.ask, m = await desk.money(), typed = (await w.accounts?.().catch(() => null)) ?? [];
   const words = subjectOf(q, /\b(?:balances?|accounts?|bank|money|cash|total|much|have|left|net worth|worth)\b/).join(" "), type = /\bchecking\b/.test(q) ? "checking" : /\bsavings?\b/.test(q) ? "savings" : /\bcredit\b/.test(q) ? "credit card" : null;
   const a = m.accounts.filter((x) => (type ? x.data.type === type || x.data.name.toLowerCase().includes(type) : words ? !!namedBy(words, x.data.name) : true)), t = typed.filter((x) => (type ? x.data.name.toLowerCase().includes(type.split(" ")[0]!) || (type === "savings" && x.data.kind === "savings") : words ? !!namedBy(words, x.data.name) : true));
   const what = type ? `Your ${titleCase(type)} Balance` : words ? `A Balance for ${titleCase(words)}` : "An Account Balance";
+  if (!a.length && !t.length && !type && words && !aTopic(words)) return null;
   if (!a.length && !t.length) return answered([`${what} Isn’t in Your Records`, m.accounts.length + typed.length ? `Accounts I Have · ${[...m.accounts.map((x) => x.data.name), ...typed.map((x) => x.data.name)].join(", ")}` : "No account has been added, and your bank is not connected"]);
   const lines = [...a.map((x) => `${x.data.name} · ${balanceWords(x.data, fmtCents)}`), ...t.map((x) => `${x.data.name} · ${formatMoney(x.data.balance)}${x.data.asOf ? `, as of ${shortDate(x.data.asOf)}` : ""}`)];
   return answered([...lines, "The Balance You Typed In · Your bank is not connected"], [...t.map((x) => ({ kind: "account", id: x.id, label: x.data.name }))]);
@@ -137,8 +139,10 @@ async function bills(w: World): Promise<Read | null> {
     const tx = once((await desk.money()).txs).filter((t) => t.data.amountCents > 0 && (namedBy(said, t.data.merchant) || namedBy(said, t.data.name))).sort((a, b) => b.data.date.localeCompare(a.data.date));
     const b = mine.find((x) => !isPaid(x.data)) ?? mine[0], name = b?.data.vendor ?? old[0]?.data.text ?? titleCase(said);
     if (!mine.length && !old.length && !(paidAsk && tx.length)) {
-      if (!paidAsk && !BILL.test(q)) return null;
-      return answered([paidAsk ? `I Can’t Find a Payment for ${titleCase(said)}` : `No Bill Called ${titleCase(said)}`, "From Your Bills and Your Finances"]);
+      if ((!paidAsk && !BILL.test(q)) || !aTopic(said)) return null;
+      if (paidAsk) return answered([`I Can’t Find a Payment for ${titleCase(said)}`, "From Your Bills and Your Finances"]);
+      // It may be a word he meant some other way, so the AI is asked where it is on, and this is what is said where it is not.
+      return { kind: "unsure", otherwise: answered([`No Bill Called ${titleCase(said)}`, "From Your Bills and Your Finances"]) };
     }
     if (paidAsk) {
       const last = mine.filter((x) => isPaid(x.data)).sort((a, b_) => (b_.data.paidAt ?? "").localeCompare(a.data.paidAt ?? ""))[0], owed = mine.find((x) => !isPaid(x.data)), when = last?.data.paidAt?.slice(0, 10) ?? old.find((t) => t.data.lastDone)?.data.lastDone ?? tx[0]?.data.date;

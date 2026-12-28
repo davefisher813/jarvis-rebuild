@@ -45,6 +45,8 @@ export function elsewhereForAI(e: Elsewhere, said: () => Promise<readonly import
   const { mail: _m, lastMail: _l, inbox: _i, wrote: _w, letter: _t, ...rest } = e, health = may("health"), money = may("money");
   return {
     ...rest, history: [], prior: null, about: null, pin: undefined, allSaid: said,
+    // Needs You draws everything of his, what he keeps from the AI too, and the Room is his and his assistants' own: neither goes. What waits for his OK names tasks.
+    needs: undefined, room: undefined, ...(may("tasks") ? {} : { asked: async () => null }),
     everything: async () => { const r = await e.everything(); return { src: sourcesForAI(r.src), unread: r.unread }; },
     ...(money ? {} : { accounts: async () => null, left: async () => null }), ...(health ? {} : { sleep: async () => null, workouts: async () => null }), ...(may("schedule") ? {} : { kept: async () => [] }), ...(may("tasks") ? {} : { ticked: () => [] }),
   };

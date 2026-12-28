@@ -11,11 +11,14 @@ import { readComesBack, readRecordEdit, placeName, type RecordEdit } from "./cha
 import type { ProposalContent } from "./tools/proposals";
 import type { PlannedSave } from "../paste/smartPaste";
 import { readWhen } from "../paste/when";
+import { NO_REMINDER } from "../schedule/eventRemind";
 import { titleCase } from "../shared/casing";
 import { minutesAhead } from "./remindBefore";
 import { normalizeSpoken } from "../paste/spoken";
 
-const SEAM = /\s*,\s*(?:(?:and|but)\s+)?(?:(?:then|also)\s+)?|\s+(?:and|then|so)\s+(?:(?:then|also)\s+)?/gi;
+const SEAM = /\s*,\s*(?:(?:and|but)\s+)?(?:(?:then|also)\s+)?|\s+(?:and|then|so|but)\s+(?:(?:then|also)\s+)?|\s+(?=(?:with\s+no|no|without\s+(?:an?|any))\s+(?:reminders?|alerts?|notifications?)\s*[.!]*$)/gi;
+/** Nothing is to ring for it. */
+const QUIET = /^(?:(?:with\s+)?no|without\s+(?:an?|any)|(?:i\s+)?(?:don['\u2019]?t|do\s+not)\s+(?:need|want)\s+(?:an?|any|the))\s+(?:reminders?|alerts?|notifications?)(?:\s+(?:for|on|about)\s+(?:it|that|this))?$|^(?:don['\u2019]?t|do\s+not|no\s+need\s+to)\s+(?:remind|alert|ping|notify|warn)\s+me(?:\s+(?:about|of|for)\s+(?:it|that|this))?$/i;
 const IT = /^(?:it|that|this|them|those|these|(?:that|this)\s+one)$/i;
 const ACTS = new Set<RecordEdit["act"]>(["priority", "area", "place", "note", "due", "repeat", "alert", "done"]);
 const CLOCK = "(?:\\d|noon\\b|midnight\\b|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|quarter)\\b)";
@@ -34,6 +37,7 @@ export interface Half {
 function about(words: string, areas: readonly string[]): RecordEdit | null {
   const t = words.trim().replace(/[.!]+$/, "").replace(/^(?:(?:so|please|just|also|now|go\s+ahead\s+and|you\s+can|can\s+you|could\s+you)\s+)+/i, ""), at = PUT_AT.exec(t)?.[1], note = A_NOTE.exec(t)?.[1];
   if (note) return { act: "note", query: "it", add: note };
+  if (QUIET.test(t)) return { act: "alert", query: "it", mins: NO_REMINDER };
   const mins = minutesAhead(t);
   if (mins) return { act: "alert", query: "it", mins };
   if (at) { const w = readWhen(normalizeSpoken(at).toLowerCase(), "2026-01-05"); return w.day || w.time ? null : { act: "place", query: "it", to: placeName(at) }; }
@@ -46,7 +50,7 @@ function about(words: string, areas: readonly string[]): RecordEdit | null {
 
 /** The last of a line that is about the thing said before it. Null: it says no more about it. */
 export function secondHalf(text: string, areas: readonly string[]): Half | null {
-  if (text.length > 400 || /\n|\?\s*$/.test(text) || /\b(?:if|unless|maybe|don['\u2019]?t|do not)\b/i.test(text)) return null;
+  if (text.length > 400 || /\n|\?\s*$/.test(text) || /\b(?:if|unless|maybe|don['\u2019]?t|do not)\b/i.test(text.replace(/\b(?:don['\u2019]?t|do\s+not)\s+(?=(?:remind|alert|ping|notify|warn)\s+me\b|(?:need|want)\s+(?:an?|any|the)\s+(?:reminder|alert|notification)s?\b)/gi, ""))) return null;
   const cuts = [...text.matchAll(SEAM)].filter((m) => m.index! > 0), ends = [...cuts.map((m) => m.index!), text.length];
   for (let i = cuts.length - 1; i >= 0; i--) {
     const from = cuts[i]!.index! + cuts[i]![0].length;
@@ -73,7 +77,8 @@ export function withIt(c: ProposalContent, e: RecordEdit, area: { id: string; na
   switch (e.act) {
     case "priority": return r.kind === "task" ? (e.to ? as({ priority: e.to }) : c) : null;
     case "place": return r.kind === "event" ? as({ place: titleCase(e.to) }) : null;
-    case "alert": return r.kind === "event" && r.start && !(r.start === "00:00" && !r.end) ? as({ alertMin: e.mins }) : null;
+    // A task with no hour of its own rings for nothing as it is.
+    case "alert": return e.mins < 0 && r.kind === "task" && !r.reminder ? c : r.kind === "event" && r.start && !(r.start === "00:00" && !r.end) ? as({ alertMin: e.mins }) : null;
     case "area": return area ? as({ category: area.id }, { [area.id]: area.name }) : null;
     case "due": return r.kind === "task" && day && !r.reminder && !r.recurrence ? as({ date: day }) : null;
     case "note": return r.kind === "note" ? null : { ...c, plan: [{ ...p, write: { ...(p.write ?? { raw: p.title }), details: [p.write?.details, e.add.charAt(0).toUpperCase() + e.add.slice(1)].filter(Boolean).join("\n") } }] };

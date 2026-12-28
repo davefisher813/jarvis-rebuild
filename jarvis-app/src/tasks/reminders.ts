@@ -106,6 +106,15 @@ export function runsOn(r: ReminderInfo, date: string): boolean {
   }
 }
 
+/** THE OLD ONES (Dave, 24 December 2026: "I have a bunch of reminders I need to clear out"). A one-time reminder whose day has gone by and that he never ticked:
+ *  the day it was for. Null for every other. A tick is written on the day he makes it, so one cleared days later is done with. One rule for the chat, the card
+ *  and his assistants (intake/build.ts). Until 27 December 2026 it began two days after, and the morning after he missed one nobody could see it. */
+export function dayGoneBy(r: ReminderInfo, today: string): string | null {
+  const on = r.startDate;
+  if (repeatRuleOf(r).kind !== "once" || typeof on !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(on)) return null;
+  return on < today && !(r.lastDone && r.lastDone >= on) ? on : null;
+}
+
 // The time it actually pings today: a snooze only counts on the day it was
 // set, so a reminder snoozed yesterday is back at its real time this morning.
 export function effectiveTime(r: ReminderInfo, today: string): string {

@@ -415,8 +415,8 @@ export async function answerQuestion(
 // reversible.
 export function looksLikeQuestion(raw: string): boolean {
   const t = raw.trim().toLowerCase();
-  // "Do it Friday" orders. "Notes about camp" and "emails from Kim" name his own things and nothing else: he wants to see them.
-  return t.endsWith("?") || (/^(what|when|where|who|how|why|is|are|do|does|did|can|should)\b/.test(t) && !/^do (?:it|that|this|them|those|these)\b/.test(t) && !doThis(t)) || namesHisOwn(t);
+  // "Any ideas for practice" asks for them, and was put on his list. "Do it Friday" orders. "Notes about camp" and "emails from Kim" name his own things and nothing else: he wants to see them.
+  return t.endsWith("?") || (/^(?:what|when|where|who|how|why|is|are|do|does|did|can|should|any(?:thing|one|body)|any\s+(?:(?:good|new|more|other)\s+)?(?:ideas?|thoughts|suggestions?|advice|tips|recommendations?|recs|news|word|updates?|luck|chance)|thoughts\s+(?:on|about))\b/.test(t) && !/^do (?:it|that|this|them|those|these)\b/.test(t) && !doThis(t)) || namesHisOwn(t);
 }
 
 // --- DECISIONS (C-52, Astra, 2026-09-12) ---

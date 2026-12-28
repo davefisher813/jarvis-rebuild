@@ -30,9 +30,13 @@ export interface ChatProvenance {
   hand?: import("./hand").Hand;
   operation?: { id: string; tool: import("./tools/proposals").ProposalTool | "delete_task"; state: "saved" | "undone" };
   /** `sub`: the exact line that put the record in a search answer, with the field it came from. `when`: its day. */
-  refs?: { kind: string; id: string; label: string; area?: string; sub?: string; when?: string }[];
+  refs?: { kind: string; id: string; label: string; area?: string; sub?: string; when?: string; /** What it is called and drawn as, where that is not its kind: a reminder is kept as a task. */ as?: "reminder" }[];
   /** Everything an answer showed, in its order, when it is more than the few it draws: "the fifth one" is one of these (chat/pointing.ts). */
   shown?: { kind: string; id: string; label: string }[];
+  /** What his assistants flagged, as it stood when this answer showed it (chat/records/flagged.ts). */
+  flags?: { key: string; rev: string }[];
+  /** Who may see his day was just changed here, and to what: "turn it back on" is about these. */
+  grant?: { see: { id: string; name: string }[]; to: "free" | "never" };
   /** A line kept for when the AI is back (10/10 item 11; chat/later.ts): his words, when he said them and what he was looking at. */
   later?: import("./later").Later;
   /** The saved-for-later line (its message id) this one picks up or drops. Written before anything is done with it. */
