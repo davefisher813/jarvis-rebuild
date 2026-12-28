@@ -103,11 +103,12 @@ describe("TasksFlow: Mark Done from the Edit Task sheet (issue 102)", () => {
     expect(withUndo()).toBeTruthy();
   });
 
-  it("a finished task opened from Done draws no Quick Actions, and stays finished", async () => {
+  // Since 28 December 2026 ("Everything should be EASY for users.") a finished task's sheet carries ONE quick action, named for what it
+  // does: Mark Not Done. The defect of issue 102 stays closed: nothing on a finished task says Mark Done, and Save leaves it finished.
+  it("a finished task opened from Done offers Mark Not Done alone, and stays finished when saved", async () => {
     const { svc, id } = await mountWithTask("send invoice", { done: true, openFilter: "done" });
     await openSheet("Send Invoice");
-    expect(document.querySelector(".xs-do")).toBeNull();
-    expect(screen.queryByText("Quick Actions")).not.toBeInTheDocument();
+    expect([...document.querySelectorAll(".xs-do .conn-name")].map((n) => n.textContent)).toEqual(["Mark Not Done"]);
     expect(screen.queryByText("Mark Done")).not.toBeInTheDocument();
     expect(screen.queryByText("Start")).not.toBeInTheDocument();
     // Its other groups are untouched: the sheet is still the task's sheet.

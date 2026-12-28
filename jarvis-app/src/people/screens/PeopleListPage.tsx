@@ -262,7 +262,6 @@ export default function PeopleListPage({
               here said the same thing. */}
           {/* THE OTHER HALF OF THAT SENTENCE HAS ITS DOOR HERE (28 December 2026, "Everything should be EASY for users."). The words above
               offer a file, and the only way to one was the head's More. A different action from Add Person, in words only. */}
-          {onImportFile && <button type="button" className="btn btn-tertiary" onClick={() => fileRef.current?.click()}>Import from File</button>}
         </div>
       ) : (
         <>
