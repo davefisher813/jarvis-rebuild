@@ -45,9 +45,13 @@ Each line: the step, the screen, what happened, and the cost to the user.
    became a reminder. "Pay rent Friday" became a task. A reminder's receipt says "Open Task". The user cannot predict
    which kind a line becomes, and each kind lives on a different page. **Think.**
 6. A new account asks before saving a typed event. That is the tier rule and it is right. But the user typed a second
-   line, the first card folded to a grey row, then a third line, and both events sat unsaved with a "2" on the menu
-   button. Each folded row is a grey line that still asks "Add to Your Calendar?" with no button on it.
+   line, the first card folded to one row, then a third line, and both events sat unsaved with a "2" on the menu
+   button. Each folded row reads "Add to Your Calendar?" with the event's name in grey under it. It does not say the
+   event is unsaved, it shows no day or time, and nothing on it says it can be tapped.
    **Think, then start over** when the event is missing later.
+   *Corrected at 1:20 PM the same day, after Dot's challenge: the first form of this step said the row had "no button
+   on it", which read as a dead row. It is not. The whole row is a button (`chat/AskLine.tsx`) and a tap opens the card
+   again with Approve and Not Now; walked. What is missing is the words.*
 
 ### Find the task list
 
@@ -196,9 +200,14 @@ Settings five. Steps 17, 18.
 "Event · Thursday 7:00 PM". The link names the kind (Open Reminder, never Open Task on a reminder). Where a line could
 fairly have been another kind, one more link: Make It a Task, Make It a Reminder. Step 5.
 
-**E8. The first event a new account types offers the setting on the card, once.** Beside Approve: "Save My Own Events
-Without Asking". It is the user setting their own tier, in the place they met the question. No default moves and the
-tiers stay his signed frame. And a folded card says "Not Saved Yet" on its row. Step 6.
+**E8. A waiting event says it is not saved, and the tier is offered on a count.** Two parts since the challenge
+(Part 8). *E8a:* a folded card's row says "Not Saved Yet" and carries the day and time, and the row stays the one
+control (a tap opens the card, as it does now). No button is added to the row: clean rows are his lock of 5 October
+2026. *E8b:* the offer to change the tier is not on the first card. After the user has approved a counted number of
+their own typed events unchanged, the one suggestion at the foot of Needs You says so with its count and offers "Save
+My Own Events Without Asking", through the suggestion gate as it stands. No default moves, nothing changes without the
+user's tap, and it touches only the "Your own words" tier for adding an event (`chat/power.ts`): never an assistant's
+tier, pasted words, a guessed reading or a cancel. Step 6.
 
 **E9. An empty Full Day gives the one next step.** No swipe tip until there is a task to swipe. The page ends in "Add a
 Task", as an area page already ends in "Add to ...". NN/g on empty states: say the true status and link straight to the
@@ -284,8 +293,11 @@ None is proposed for change.
 - One chat box (24 December 2026). One menu on every message (26 December 2026).
 - His own words save at once, no card (26 December 2026), and what still asks (`chat/ownRule.ts`): E5's restore is
   not on that list, a delete stays on it.
-- A card his next line talks past folds to one row and waits (26 December 2026): E8 changes the row's words only.
-- Power is the user's setting, three tiers (24 December 2026): E8 is the user setting it.
+- A card his next line talks past folds to one row and waits (26 December 2026): E8a changes the row's words only.
+- Power is the user's setting, three tiers (24 December 2026): E8b is the user setting it.
+- At most one suggestion, at the foot of Needs You, only from something counted in his records (26 December 2026):
+  E8b goes through that gate and adds no second place for a suggestion.
+- Clean rows, no pills inside a row (5 October 2026): E8a adds words to the folded row, never a button.
 - Settings is a closed list of five; Your Data is two doors (26 December 2026).
 - The sidebar is the one map; the order of its doors (25 December 2026).
 - Needs You is one ranked queue, as lines. Full Day opens one section at a time. Strong heads (26 December 2026).
@@ -304,8 +316,42 @@ For Alfred to carry, not for this seat to ask.
 
 1. On a goal with nothing under it, which button is filled: Add a Project (his August pick) or Mark Achieved.
 2. The plus button: a second box as now, or New (E11).
-3. Whether reminders show inside All Tasks or stay a door from it.
+3. Whether reminders show inside All Tasks or stay a door from it. *Since the challenge this seat recommends in, as a
+   named kind (Part 8). It stays on this list only because what "All Tasks" holds is his order's own phrase.*
 4. Whether Notes and Contacts may move up one fold (E13), if that grouping is his pick.
+
+## Part 8. After the first round: what the challenge changed
+
+Dot answered the round at 12:41 PM. No round from P1 or Duet was in the thread by 1:12 PM.
+
+**Conceded.**
+
+- **The folded card is not a dead row.** Dot asked for "a visible Open/Resolve action, never a dead grey row", from my
+  own words. I went back and tapped it: the row is a button and it opens the card. My step 6 was overstated and is
+  corrected above. The fix is smaller than either of us wrote: the words "Not Saved Yet" and the day and time on the
+  row. A button inside the row would cross his clean-rows lock; the row is the action.
+- **E8 was an escalation offered too early.** Dot: "offer permission changes only where authorized, not a default
+  escalation." The person at the phone is the account's owner and the tier is theirs to set, so it was authorized. But
+  an offer on the very first card has no evidence behind it, and his rule for anything the app suggests is a count from
+  the user's own records. E8b now goes through that gate. The first session's problem is carried by E8a alone.
+- **Reminders belong in All Tasks, as a named kind.** Dot: "the user shouldn't have to remember the type HAiGEN
+  inferred to find it." That is right and it is what step 5 showed: a reminder's own receipt calls it a task. I had left
+  this as an open call; I now recommend it, on three conditions so that it is one list and not a second copy. The
+  Reminders page is the same lines filtered, never a different drawing of them. A repeating reminder is one line with
+  its next time, never a line a day. And a reminder that is done or past goes to the list's foot with the finished
+  tasks (E1).
+- **Two acceptance cases added**, in Dot's words: "a goal with zero children can be achieved and undone, and an undated
+  task/deleted note can be recovered by both chat and tap." I add a third from the walk: the goal is achieved by the
+  button's own words said in the conversation ("mark X achieved"), with the AI off.
+
+**Held.**
+
+- **"Distinct reminder ... edit behavior."** The receipt, yes (E7). The sheet, no. E2 is one sheet for every record
+  with the same actions in the same order; a reminder differs in the fields inside Edit (its time, its repeat), not in
+  a flow of its own. A second flow for one kind is how the task sheet and the event sheet came apart (step 14).
+
+**What the list looks like now.** E1 to E7, E9 and E10 as written. E8 in two parts. The All Tasks list holds tasks and
+reminders, each line naming its kind, with No Date, Done and Recently Deleted at its foot.
 
 ## Sources
 
