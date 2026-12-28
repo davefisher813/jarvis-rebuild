@@ -2,7 +2,7 @@
 // ALL TASKS (Dave, 28 December 2026, on his phone: "And where is the full task list"; the same day: "Everything should be EASY for users.").
 // One page that holds every task he has: Overdue, Today, Later, No Date, Waiting, Done, in that order, with nothing hidden behind a view
 // that stands on when it opens, counts that are the rows under them, and the way to add one in view on an account that holds nothing.
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider } from "../data/NotesProvider";
@@ -14,6 +14,10 @@ import { addDays } from "../schedule/calendar";
 import { allTasks, allTasksLead, openCount, DONE_FIRST } from "./allTasks";
 import { WaitingService } from "../substrate/waiting/WaitingService";
 import { subscribeToast, resetToasts, type ToastState } from "../shared/toast";
+
+// The Trash is the Settings flow's own page, which needs the signed-in shell around it. Here it is a stand-in that says which page was
+// asked for and what its Back is called; the real one is walked in tools/speech/easy.mjs.
+vi.mock("../more/SettingsGuest", () => ({ default: ({ route, back, onLeave }: { route: string; back: string; onLeave: () => void }) => <button type="button" onClick={onLeave}>{`guest ${route}, back to ${back}`}</button> }));
 
 let seen: ToastState[] = [];
 let stop: () => void = () => {};
@@ -85,6 +89,22 @@ describe("All Tasks: every task in one list", () => {
     expect(drawn().find((x) => x.name === "Waiting")).toMatchObject({ count: 0, rows: [] });
   });
 
+  // WHERE THE REST IS: a task he cannot find here was saved as a reminder or deleted. Both doors stand at the foot, on an empty account too.
+  it("the foot of the page opens Reminders and the Trash, and the Trash comes back to the list", async () => {
+    const w = world();
+    const went: string[] = [];
+    render(<NotesProvider userId={w.userId} store={w.store}><TasksFlow all onOpenPlace={(to) => went.push(to)} /></NotesProvider>);
+    await screen.findByText("No Tasks Yet");
+    fireEvent.click(screen.getByRole("button", { name: "Reminders" }));
+    expect(went).toEqual(["reminders"]);
+    fireEvent.click(screen.getByRole("button", { name: "Trash" }));
+    const guest = await screen.findByRole("button", { name: "guest trash, back to All Tasks" });
+    expect(screen.queryByText("No Tasks Yet")).not.toBeInTheDocument();
+    expect(went).toEqual(["reminders"]);
+    fireEvent.click(guest);
+    expect(await screen.findByText("No Tasks Yet")).toBeInTheDocument();
+  });
+
   it("ticking a task moves it to Done on the same page, with Undo, and unticking brings it back", async () => {
     const w = world();
     const id = (await w.svc.createTask("Call the Bank", { due: today }))!;
@@ -98,6 +118,18 @@ describe("All Tasks: every task in one list", () => {
     expect(seen.some((t) => t.actionLabel === "Undo")).toBe(true);
     fireEvent.click(check());
     await waitFor(() => expect(drawn().find((x) => x.name === "Today")?.rows).toEqual(["Call the Bank"]));
+    expect((await w.svc.task(id))?.done).toBe(false);
+  });
+
+  // A FINISHED TASK'S OWN SHEET SAYS HOW TO TAKE IT BACK. Before, the only way was the small check on the row.
+  it("a finished task opens to Mark Not Done, and the tap puts it back among the open ones", async () => {
+    const w = world();
+    const id = (await w.svc.createTask("Pay the Deposit"))!;
+    await w.svc.toggleDone(id);
+    mount(w);
+    fireEvent.click(await screen.findByText("Pay the Deposit"));
+    fireEvent.click(await screen.findByText("Mark Not Done"));
+    await waitFor(() => expect(drawn().find((x) => x.name === "No Date")?.rows).toEqual(["Pay the Deposit"]));
     expect((await w.svc.task(id))?.done).toBe(false);
   });
 

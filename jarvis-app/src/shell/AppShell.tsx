@@ -220,6 +220,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // an app-wide history stack. `jump` is the one door every CROSS-TAB
   // navigation goes through; a tab tap is a new root and clears it.
   const [origin, setOrigin] = useState<NavOrigin | null>(null);
+  // Reminders opened from the foot of All Tasks: its Back says All Tasks and goes there ("Back is where you came from"). Any root move forgets it.
+  const [remFromTasks, setRemFromTasks] = useState(false);
   const placeRef = useRef<{ key: string; seg: LifeSegment | undefined }>({ key: "chat", seg: undefined });
   const jump = (run: () => void) => {
     const { key } = placeRef.current;
@@ -232,6 +234,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // December 2026: "talking is the app itself"), so "Conversation" at the top left always does.
   const goHome = () => {
     clearAllRef.current();
+    setRemFromTasks(false);
     setOrigin(null);
     setThread(null);
     setWithAgents(false);
@@ -377,7 +380,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     else if (kind === "event") { eventIntent.fire(targetId); setActive("schedule"); }
     // The way to the page an answer came from (F5 A).
     else if (kind === "place") {
-      if (targetId === "task") setActive("today");
+      // The link under an answer about his tasks says All Tasks. It opened Full Day, which is today alone, until 28 December 2026.
+      if (targetId === "task") goLife("tasks", "tasks");
       else if (targetId === "event") setActive("schedule");
       else if (targetId === "note") setActive("notes");
       else if (targetId === "waiting" || targetId === "thread") setActive("messages");
@@ -907,7 +911,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const newChat = () => { setOrigin(null); setWithAgents(false); setThread(newChatId(userId)); setActive("chat"); };
   // A line of the sidebar is a fresh start: the place opens at its own root with the way back to the conversation, never to the last place.
   // `hub` is the place the page lives inside (Contacts in Brain): its back leads to the conversation too, never to a place he was not in.
-  const open = (run: () => void, hub?: string) => { clearAllRef.current(); setOrigin(hub ? { key: "chat", label: "Conversation", hub } : null); setMoreRoute(null); setRootNonce((n) => n + 1); run(); };
+  const open = (run: () => void, hub?: string) => { clearAllRef.current(); setRemFromTasks(false); setOrigin(hub ? { key: "chat", label: "Conversation", hub } : null); setMoreRoute(null); setRootNonce((n) => n + 1); run(); };
   const sideDoors: SideDoors = {
     main: goHome,
     needs: () => open(() => setActive("needs")),
@@ -1015,7 +1019,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
 
   // THE DAY'S FLOW, NEVER TWICE AT ONCE. As Needs You and as Full Day it is a page; on the opening screen only its once-a-day jobs run (the sweep,
   // autopay, the draft), because the chat stands alone there (Dave, 23 December 2026, 12:41 AM: "Nothing stacked on top of it").
-  const dayFlow = (home: HomeDoors | undefined, jobsOnly = false) => <TodayFlow home={home} jobsOnly={jobsOnly} remindersOpen={remindersIntent.value} remindersNonce={remindersIntent.nonce} onRemindersOpened={remindersIntent.clear} onOpenAgents={() => jump(() => { brainIntent.fire("aihub"); setActive("brain"); })} key={dayKey} focusOpen={focusIntent.value === true} focusNonce={focusIntent.nonce} onFocusOpened={focusIntent.clear} onStartNow={(id) => jump(() => { startIntent.fire(id); goLife("tasks"); })} reminderOpenId={reminderIntent.value} reminderNonce={reminderIntent.nonce} onReminderOpened={reminderIntent.clear} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onGoSchedule={() => jump(() => setActive("schedule"))} onGoTasks={() => askTalkBar("What's due today?")} onGoTasksAll={() => jump(() => goLife("tasks", "tasks"))} onGoTasksOverdue={() => askTalkBar("What's late?")} onProfile={() => { setMoreRoute("account"); setActive("more"); }} onEditRoutine={goToRoutine} onGoEmail={(threadId?: string, draftId?: string) => jump(() => { if (threadId) mailIntent.fire(threadId); else mailIntent.clear(); if (draftId) draftIntent.fire(draftId); else draftIntent.clear(); setActive("messages"); })} onGoEmailFocus={(focus) => jump(() => { emailFocusIntent.fire(focus); setActive("messages"); })} onGoConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenNote={navigateToNote} onOpenProject={(id) => void navigateToEntity("project", id)} onRestoreSpot={(kind, id) => { if (kind === "note") navigateToNote(id); else if (kind === "gym") { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); } else void navigateToEntity(kind, id); }}
+  const dayFlow = (home: HomeDoors | undefined, jobsOnly = false) => <TodayFlow home={home} jobsOnly={jobsOnly}{...(remFromTasks ? { remindersFrom: { label: "All Tasks", onBack: () => { setRemFromTasks(false); setActive("life"); } } } : {})} remindersOpen={remindersIntent.value} remindersNonce={remindersIntent.nonce} onRemindersOpened={remindersIntent.clear} onOpenAgents={() => jump(() => { brainIntent.fire("aihub"); setActive("brain"); })} key={dayKey} focusOpen={focusIntent.value === true} focusNonce={focusIntent.nonce} onFocusOpened={focusIntent.clear} onStartNow={(id) => jump(() => { startIntent.fire(id); goLife("tasks"); })} reminderOpenId={reminderIntent.value} reminderNonce={reminderIntent.nonce} onReminderOpened={reminderIntent.clear} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onGoSchedule={() => jump(() => setActive("schedule"))} onGoTasks={() => askTalkBar("What's due today?")} onGoTasksAll={() => jump(() => goLife("tasks", "tasks"))} onGoTasksOverdue={() => askTalkBar("What's late?")} onProfile={() => { setMoreRoute("account"); setActive("more"); }} onEditRoutine={goToRoutine} onGoEmail={(threadId?: string, draftId?: string) => jump(() => { if (threadId) mailIntent.fire(threadId); else mailIntent.clear(); if (draftId) draftIntent.fire(draftId); else draftIntent.clear(); setActive("messages"); })} onGoEmailFocus={(focus) => jump(() => { emailFocusIntent.fire(focus); setActive("messages"); })} onGoConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenNote={navigateToNote} onOpenProject={(id) => void navigateToEntity("project", id)} onRestoreSpot={(kind, id) => { if (kind === "note") navigateToNote(id); else if (kind === "gym") { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); } else void navigateToEntity(kind, id); }}
           /* UP-MIND-24 (2026-09-05): the meeting line's two taps. Both go to
              screens that already answer the question: the person's own card
              for what is open, and Chat for what you told them. */
@@ -1104,7 +1108,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
         {active === "today" && dayFlow(undefined)}
         {active === "needs" && dayFlow(dayDoors)}
         {active === "chat" && dayFlow(undefined, true)}
-        {active === "life" && <LifeFlow list={lifeList} listAt={lifeAt} segment={lifeSegment} segmentNav={lifeNav} taskOpenId={taskIntent.value} taskNonce={taskIntent.nonce} onTaskOpened={taskIntent.clear} startOpenId={startIntent.value} startNonce={startIntent.nonce} onStartConsumed={startIntent.clear} projectOpenId={projectIntent.value} projectNonce={projectIntent.nonce} onProjectOpened={projectIntent.clear} goalOpenId={goalIntent.value} goalNonce={goalIntent.nonce} onGoalOpened={goalIntent.clear} onOpenNote={navigateToNote} onWhatNow={openFocus} onOpenDecision={(id) => void navigateToEntity("decision", id)} onGoEmail={(threadId) => jump(() => { mailIntent.fire(threadId); setActive("messages"); })} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenCategory={(id) => { setAreaFromLife(true); void navigateToEntity("category", id); }} />}
+        {active === "life" && <LifeFlow onOpenPlace={() => { setRemFromTasks(true); remindersIntent.fire(true); setActive("today"); }} list={lifeList} listAt={lifeAt} segment={lifeSegment} segmentNav={lifeNav} taskOpenId={taskIntent.value} taskNonce={taskIntent.nonce} onTaskOpened={taskIntent.clear} startOpenId={startIntent.value} startNonce={startIntent.nonce} onStartConsumed={startIntent.clear} projectOpenId={projectIntent.value} projectNonce={projectIntent.nonce} onProjectOpened={projectIntent.clear} goalOpenId={goalIntent.value} goalNonce={goalIntent.nonce} onGoalOpened={goalIntent.clear} onOpenNote={navigateToNote} onWhatNow={openFocus} onOpenDecision={(id) => void navigateToEntity("decision", id)} onGoEmail={(threadId) => jump(() => { mailIntent.fire(threadId); setActive("messages"); })} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenCategory={(id) => { setAreaFromLife(true); void navigateToEntity("category", id); }} />}
         {active === "schedule" && <ScheduleFlow core onEditRoutine={goToRoutine} openId={eventIntent.value} openNonce={eventIntent.nonce} onOpenConsumed={eventIntent.clear} onNavigate={(kind, id) => void navigateToEntity(kind, id)} onFocus={openFocus} />}
         {active === "brain" && <BrainFlow openKey={brainIntent.value} openNonce={brainIntent.nonce} onKeyConsumed={brainIntent.clear} routineBlockId={routineBlockIntent.value} onRoutineBlockConsumed={routineBlockIntent.clear} personOpenId={personIntent.value} personNonce={personIntent.nonce} onPersonConsumed={personIntent.clear} decisionOpenId={decisionIntent.value} decisionNonce={decisionIntent.nonce} onDecisionConsumed={decisionIntent.clear} factOpenId={factIntent.value} factNonce={factIntent.nonce} onFactConsumed={factIntent.clear} onOpenNote={navigateToNote} onOpenNotes={() => jump(() => setActive("notes"))} onOpenProject={(id) => void navigateToEntity("project", id)} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenMoney={() => jump(() => setActive("money"))} autoOpenGym={gymIntent.value === true} gymNonce={gymIntent.nonce} onGymConsumed={gymIntent.clear} openWorkoutId={workoutIntent.value} workoutNonce={workoutIntent.nonce} onWorkoutConsumed={workoutIntent.clear} healthLogKey={healthLogIntent.value} healthLogNonce={healthLogIntent.nonce} onHealthLogConsumed={healthLogIntent.clear} />}
         {active === "notes" && <NotesFlow seed={seedDemo} onChrome={(c) => setNotesChrome(c.tabBar)} onNavigate={navigateToEntity} openId={noteIntent.value} openNonce={noteIntent.nonce} onOpenConsumed={noteIntent.clear} />}

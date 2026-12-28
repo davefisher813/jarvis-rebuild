@@ -40,11 +40,12 @@ the ones a future session would otherwise get wrong.
 - **All Tasks is the one full list** (`tasks/screens/AllTasksPage.tsx`, `tasks/allTasks.ts`; the menu, My Day): Overdue, Today, Later, No Date, Waiting, Done,
   nothing filtered, each head's number the rows under it. It is `TasksFlow` with `all`: do not build a second list. A blocked task is under Waiting only.
   Waiting records are added and edited there (`tasks/WaitingSheet.tsx`). A door that says "all tasks" or "waiting" opens this page, never the chat.
+  Its foot opens Reminders and the Trash, each with a Back that says All Tasks.
 - **The seven doors did not move.** A new page is a line inside one. The doors that hold his things stand open the first time (`Sidebar` `OPEN_FIRST`);
   a line added later unfolds its door once on a phone with folds (`NEW_LINES`), and what he folds stays folded.
 - Where a fix would change a signed pick, it is listed in the record for him and not made. The Tracker's September offer is his data shipped to every
   account: named in the record, his call.
-- Walk: `tools/speech/easy.mjs` (25 checks, an empty account and a full one). Chromium with a stand-in database, NOT his iPhone.
+- Walk: `tools/speech/easy.mjs` (33 checks, an empty account and a full one). Chromium with a stand-in database, NOT his iPhone.
 
 ## A door per named agent (Dave through Alfred, 27 December 2026). Record: `docs/catalog/NAMED-DOORS-2026-12-27.md`
 

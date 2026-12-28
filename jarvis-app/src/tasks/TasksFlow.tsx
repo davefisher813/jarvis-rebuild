@@ -1,4 +1,5 @@
 import { recordReads } from "../ai/whatItSees";
+import SettingsGuest from "../more/SettingsGuest";
 import type { SeeKey } from "../ai/aiGate";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -81,10 +82,10 @@ import { ENTITY_TASK } from "../notes/types";
 const EMPTY: Partitioned = { all: [], today: [], tomorrow: [], overdue: [], nodate: [], email: [], done: [] };
 type SheetState = { mode: "new"; initial?: Partial<TaskDraft> } | { mode: "edit"; id: string; initial: TaskDraft; source?: import("../shared/provenance").Source } | null;
 
-export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, startNonce, onStartConsumed, openFilter, filterNonce, onFilterApplied, onOpenNote, onGoEmail, onOpenEntity, onWhatNow, title, segments, host, onCover, all, goTo }: {
+export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, startNonce, onStartConsumed, openFilter, filterNonce, onFilterApplied, onOpenNote, onGoEmail, onOpenEntity, onWhatNow, title, segments, host, onCover, all, goTo, onOpenPlace }: {
   /** ALL TASKS (Dave, 28 December 2026: "And where is the full task list"). The flow draws the one page that holds every task, in one
    *  list, with no view picked for him (screens/AllTasksPage.tsx). goTo opens it at one group, once (the menu's Waiting On). */
-  all?: boolean; goTo?: "waiting" | null;
+  all?: boolean; goTo?: "waiting" | null; onOpenPlace?: (to: "reminders") => void;
   /** THE TASKS PAGE FOLDS (remodel stage 2b, Alfred's audit item 10: "Done work is While You Were Away, what is waiting on Dave is
    *  Needs You, and anything else is a question for the talk bar"). Hosted, this flow draws no list: only a task's sheet and the
    *  Start screen, over whatever page hosts it. onCover says when the Start screen holds the whole screen. */
@@ -295,6 +296,8 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
   const [waiting, setWaiting] = useState<WaitingItem[]>([]);
   const [waitingOpen, setWaitingOpen] = useState<string | null>(null);
   const [waitingAdd, setWaitingAdd] = useState(false);
+  // The Trash, opened from the foot of All Tasks as a guest of it: its Back says All Tasks and lands where he was.
+  const [trashOpen, setTrashOpen] = useState(false);
   const reloadWaiting = useCallback(async () => {
     if (!waitingSvc) return;
     try { setWaiting(orderWaiting(await waitingSvc.list(), today).open); } catch { /* the group says nothing rather than something wrong */ }
@@ -1393,12 +1396,14 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     );
   }
 
+  if (!host && all && trashOpen) return <SettingsGuest route="trash" back="All Tasks" onLeave={() => { setTrashOpen(false); void reload(); }} />;
+
   return (
     <>
       {conflictSheet}
       {!host && all && <AllTasksPage
         groups={allTasks(allItems, today)} waiting={waiting} today={today} loading={loading} loadFailed={loadFailed} onRetryLoad={() => { setLoading(true); void reload(); }}
-        onNew={() => setSheet({ mode: "new", initial: undefined })} onAddWaiting={() => setWaitingAdd(true)} onOpenWaiting={setWaitingOpen} goTo={goTo ?? null}
+        onNew={() => setSheet({ mode: "new", initial: undefined })} onAddWaiting={() => setWaitingAdd(true)} onOpenWaiting={setWaitingOpen} goTo={goTo ?? null} onOpenPlace={(to) => to === "trash" ? setTrashOpen(true) : onOpenPlace?.(to)}
         rows={{
           onToggle, onOpen: (id) => void openRecord(id), onDelete: (id) => void onDeleteRow(id), onSnooze: (id) => void onSnooze(id),
           onStart: (id) => void onStartTask(id), startLabel: startLabelFor,

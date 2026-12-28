@@ -107,6 +107,23 @@ for (const pass of ["empty", "full"]) {
       await page.getByRole("heading", { level: 1, name: "All Tasks" }).waitFor({ timeout: 15000 });
       check(pass, "Waiting On in the menu opens the same list", true);
     }
+    // THE FOOT: where a task that is not here can be. Each door opens its page and Back comes back to the list.
+    if (!(await page.getByRole("heading", { level: 1, name: "All Tasks" }).count())) { side = await menu(); await side.locator("button", { hasText: /^All Tasks/ }).first().click(); }
+    for (const [door, lands] of [["Trash", /Trash/], ["Reminders", /Reminders/]]) {
+      await page.getByRole("heading", { level: 1, name: "All Tasks" }).waitFor({ timeout: 15000 });
+      const d = page.locator(".screen .core-door", { hasText: new RegExp("^" + door + "$") });
+      await d.scrollIntoViewIfNeeded();
+      if (door === "Trash") await shot("3b-foot-doors");
+      await d.click();
+      await page.waitForTimeout(1200);
+      const head = (await page.locator(".screen h1, .screen .pagehead-title, .screen .core-namebar, .screen .hero-title").allInnerTexts()).join(" | ");
+      check(pass, `${door} at the foot of All Tasks opens its page`, lands.test(head), head);
+      const back = page.locator(".shell-back button:visible").first();
+      res[door + "Back"] = await back.innerText().catch(() => null);
+      await back.click();
+      await page.waitForTimeout(900);
+      check(pass, `Back from ${door} returns to All Tasks`, (await page.getByRole("heading", { level: 1, name: "All Tasks" }).count()) === 1, (await page.locator("#root").innerText()).slice(0, 200));
+    }
     // THE GOAL WITH NOTHING UNDER IT.
     side = await menu();
     await side.locator("button", { hasText: /^Goals/ }).first().click();

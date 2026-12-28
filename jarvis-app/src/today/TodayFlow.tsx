@@ -300,6 +300,7 @@ export default function TodayFlow({
   reminderOpenId,
   reminderNonce,
   remindersOpen,
+  remindersFrom,
   remindersNonce,
   onRemindersOpened,
   onReminderOpened,
@@ -322,6 +323,8 @@ export default function TodayFlow({
   reminderNonce?: number;
   /** The sidebar's Reminders: open the whole list. */
   remindersOpen?: boolean;
+  /** Reminders opened from another page (All Tasks): its Back wears that page's name and goes there, not to Full Day. */
+  remindersFrom?: { label: string; onBack: () => void };
   remindersNonce?: number;
   onRemindersOpened?: () => void;
   onReminderOpened?: () => void;
@@ -4488,7 +4491,7 @@ export default function TodayFlow({
   if (remHome) {
     return (
       <RemindersFlow
-        chrome={{ back: "Full Day", onBack: () => { setRemHome(false); setRemOpenId(null); } }}
+        chrome={{ back: remindersFrom?.label ?? "Full Day", onBack: () => { setRemHome(false); setRemOpenId(null); remindersFrom?.onBack(); } }}
         onOpenEntity={onOpenEntity}
         openId={remOpenId ?? undefined}
         onOpened={() => setRemOpenId(null)}

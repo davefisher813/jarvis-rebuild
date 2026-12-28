@@ -11,7 +11,7 @@ import CategoriesFlow from "../categories/CategoriesFlow";
 export type LifeSegment = "areas" | "tasks" | "reminders" | "projects" | "goals";
 
 export default function LifeFlow({
-  list, listAt, segment, segmentNav, taskOpenId, taskNonce, onTaskOpened, projectOpenId, projectNonce, onProjectOpened, goalOpenId, goalNonce, onGoalOpened, onOpenNote, onWhatNow, onOpenDecision, onGoEmail, onOpenEntity, onOpenCategory, startOpenId, startNonce, onStartConsumed,
+  list, listAt, segment, segmentNav, taskOpenId, taskNonce, onTaskOpened, projectOpenId, projectNonce, onProjectOpened, goalOpenId, goalNonce, onGoalOpened, onOpenNote, onWhatNow, onOpenDecision, onGoEmail, onOpenEntity, onOpenCategory, startOpenId, startNonce, onStartConsumed, onOpenPlace,
 }: {
   /** Start Now from Today: open this task's Start screen on arrival. */
   startOpenId?: string; startNonce?: number; onStartConsumed?: () => void;
@@ -23,7 +23,7 @@ export default function LifeFlow({
   segment?: LifeSegment;
   /** The whole list, opened from the sidebar (Dave, 22 December 2026: "every page and list and setting ... opens from there"). */
   list?: LifeList | null;
-  /** All Tasks, opened at one of its groups: the menu's Waiting On line, which is then the line lit. */
+  /** The door to the Reminders page at the foot of All Tasks (the Trash opens inside the list's own flow). */
   listAt?: "waiting" | null;
   /** Bumped by the shell on every deep link, so a link to the lens already
    *  remembered still moves a page that has since changed lens. */
@@ -42,6 +42,8 @@ export default function LifeFlow({
   onProjectOpened?: () => void; onGoalOpened?: () => void;
   onOpenNote?: (id: string) => void;
   onWhatNow?: () => void;
+  /** All Tasks' two doors at its foot: the Reminders page and the Trash. */
+  onOpenPlace?: (to: "reminders") => void;
   onOpenDecision?: (id: string) => void;
   // EMAIL-F-19: a conversation filed under a project opens in the Email tab.
   onGoEmail?: (threadId: string) => void;
@@ -70,7 +72,7 @@ export default function LifeFlow({
   // ALL TASKS (Dave, 28 December 2026: "And where is the full task list"): the flow that holds every task write, drawing its one whole list.
   if (list === "tasks") return (
     <TasksFlow all key={"all-tasks" + (segmentNav ?? 0)} goTo={listAt ?? null} openId={taskOpenId} openNonce={taskNonce} onOpenConsumed={onTaskOpened} startId={startOpenId} startNonce={startNonce}
-      onStartConsumed={onStartConsumed} onOpenNote={onOpenNote} onGoEmail={onGoEmail} onOpenEntity={onOpenEntity} onWhatNow={onWhatNow} />
+      onStartConsumed={onStartConsumed} onOpenNote={onOpenNote} onGoEmail={onGoEmail} onOpenEntity={onOpenEntity} onWhatNow={onWhatNow}{...(onOpenPlace ? { onOpenPlace } : {})} />
   );
   if (list) return (
     <BiggerPictureFlow key={"list-" + list + (segmentNav ?? 0)} lens={list} title={list === "goals" ? "Goals" : "Projects"} onOpenNote={onOpenNote} onOpenDecision={onOpenDecision} onGoEmail={onGoEmail}

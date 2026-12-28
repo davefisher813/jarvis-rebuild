@@ -4,7 +4,7 @@ import { HeadAdd } from "../../shared/LifeHeader";
 import SkeletonRows from "../../shared/SkeletonRows";
 import LoadFailed from "../../shared/LoadFailed";
 import RefreshLine from "../../shared/RefreshLine";
-import { CoreLine } from "../../core/CorePage";
+import { CoreDoor, CoreLine } from "../../core/CorePage";
 import { lineMark } from "../../shared/lineIcons";
 import { titleCase } from "../../shared/casing";
 import { ENTITY_TASK } from "../../notes/types";
@@ -35,7 +35,7 @@ export interface AllTasksRows {
   personFor?: (t: TaskItem) => RowProps["person"];
 }
 
-export default function AllTasksPage({ groups, waiting, today, loading, loadFailed, onRetryLoad, onNew, onAddWaiting, onOpenWaiting, rows, goTo }: {
+export default function AllTasksPage({ groups, waiting, today, loading, loadFailed, onRetryLoad, onNew, onAddWaiting, onOpenWaiting, onOpenPlace, rows, goTo }: {
   groups: AllTasks;
   /** What he is waiting on from somebody, still open, soonest follow-up first. */
   waiting: WaitingItem[];
@@ -47,6 +47,8 @@ export default function AllTasksPage({ groups, waiting, today, loading, loadFail
   rows: AllTasksRows;
   /** A door that asked for one group (the menu's Waiting On): the page opens with that head at the top, once. */
   goTo?: "waiting" | null;
+  /** The two places a thing he is looking for here can be instead: a dated "remind me" is a reminder, and a deleted task waits in the Trash. */
+  onOpenPlace?: (to: "reminders" | "trash") => void;
 }) {
   const [allDone, setAllDone] = useState(false);
   const open = openCount(groups);
@@ -97,13 +99,13 @@ export default function AllTasksPage({ groups, waiting, today, loading, loadFail
             {head("Waiting", groups.waiting.length + waiting.length, <button type="button" className="see-all pill-action" aria-label="Add Something You’re Waiting On" onClick={onAddWaiting}>Add</button>, waitingHead)}
             {groups.waiting.length > 0 && list(groups.waiting)}
             {waiting.length > 0 && (
-              <div className="core-lines">
+              <div className="pad-x"><div className="core-lines">
                 {waiting.map((w) => (
                   <CoreLine key={w.id} mark={lineMark("clock")} title={titleCase(w.data.title)} onOpen={() => onOpenWaiting(w.id)}
                     {...(w.data.followUpOn && w.data.followUpOn <= today ? { tone: "due" as const } : {})}
                     facts={[w.data.counterpartyDisplay ? "From " + w.data.counterpartyDisplay : null, w.data.followUpOn ? (w.data.followUpOn <= today ? "Follow Up Now" : "Follow Up " + shortDay(w.data.followUpOn)) : null]} />
                 ))}
-              </div>
+              </div></div>
             )}
             {groups.done.length > 0 && <>
               {head("Done", groups.done.length)}
@@ -114,6 +116,14 @@ export default function AllTasksPage({ groups, waiting, today, loading, loadFail
             </>}
           </>
         )}
+      {/* WHERE THE REST IS ("Everything should be EASY for users."): a task he cannot find here was either saved as a reminder or deleted.
+          Both pages were reached only from the menu or its search. Drawn on an empty account too. */}
+      {!loading && !loadFailed && onOpenPlace && (
+        <div className="core-tools core-tools-under">
+          <CoreDoor mark={lineMark("bell")} onClick={() => onOpenPlace("reminders")}>Reminders</CoreDoor>
+          <CoreDoor mark={lineMark("trash")} onClick={() => onOpenPlace("trash")}>Trash</CoreDoor>
+        </div>
+      )}
       <div className="screen-foot" />
     </div>
   );
