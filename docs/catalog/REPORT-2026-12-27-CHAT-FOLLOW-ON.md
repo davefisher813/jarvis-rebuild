@@ -4,8 +4,8 @@ For Alfred and Dave, from the chat seat, the night of 27 December 2026. The orde
 "every outstanding item gets finished right now", with migration 0105 and the full battery as part of it.
 
 This file went to main in the same push as the code it is about, so the build that carries it is the build it describes: `/version.json` and About HAiGEN give the number.
-The rules a later session needs are in `CHAT-REBUILD-2026-12-26.md` and `AGENT-INTAKE.md`. The battery, line by line, is `BATTERY-2026-12-27.md`. What landed two hours before it, his agents looking
-at his day the moment they come in, is `REPORT-2026-12-27-AGENT-INTAKE.md`.
+The rules a later session needs are in `CHAT-REBUILD-2026-12-26.md` and `AGENT-INTAKE.md`. The battery, line by line, is `BATTERY-2026-12-27.md`. What landed earlier the same evening (`cb5a203e`), his
+agents looking at his day the moment they come in, is `REPORT-2026-12-27-AGENT-INTAKE.md`.
 
 ## In the app now
 
@@ -25,7 +25,15 @@ at his day the moment they come in, is `REPORT-2026-12-27-AGENT-INTAKE.md`.
 
 | What | Result |
 |---|---|
-@@CHECKS@@
+| The battery: Duet's 50, Dot's 8 and Dave's own sentence, with the AI on, off and out of reach | 57 right, 0 wrong, 2 honestly did not know (37, 40), 0 asked when it should have known. The answer is the same all three ways |
+| Sixty of the same meanings in words nobody here had seen, before anything was fixed because of them | AI on: 29 right by the app itself, 23 handed to the AI, 8 wrong or asked for nothing. AI off: 29 right, 16 held, 7 waved off, 8 wrong or asked for nothing |
+| The whole suite, once, on the reading work (1,384 files) | 23,181 passed and 15 failed: three real slips in new code and six lines marked wrongly in a test file. All fixed |
+| Everything those fixes touch, after them: chat, capture, laws, AI, intake, the agents' door | 298 files, 9,954 passed, none failed |
+| GitHub's own whole suite on the same code | 23,193 passed, 1 failed: a stand-in in a recording test that loses a race on a busy machine. Not the app. The stand-in is mended, and the race was forced to prove it |
+| 2,523 kept conversations, read back | As written. 134 are new; of the older ones six changed, each read, each better |
+| Walks at 430, light and dark: the chat, an answer arriving, the agents' intake | 32, 15 and 26 checks, all passed both ways |
+| Walks at 430: the message menu, the handover, problems, a bad connection, a server that never answers, a ping that opens the exact thing | No fault |
+| Build, the catalog and top bar gates, types, lint, the legal pages | Clean |
 
 The walks are Chromium with a stand-in account and a scripted model. Nothing of Dave's was opened or changed.
 
