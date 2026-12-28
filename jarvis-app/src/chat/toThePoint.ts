@@ -31,6 +31,10 @@ const MIDDLE: readonly (readonly [RegExp, string])[] = [
   // "I mean" is where he puts himself right ("Marco, I mean Kim") and never filler. "I guess" at the front is how he says he does not know.
   [/(?<=\S)\s*,?\s*\b(?:you\s+know\s+what|if\s+you\s+(?:could|can|don['\u2019]?t\s+mind|would)|when\s+you\s+(?:can|get\s+a\s+(?:chance|minute|sec(?:ond)?))|real\s+quick|or\s+whatever|or\s+something(?:\s+like\s+that)?|i\s+guess|for\s+real|at\s+the\s+end\s+of\s+the\s+day)\b,?(?!\s*(?:is|are|was)\b)/gi, " "],
   [/\b(?:go\s+(?:ahead|in\s+there|in|on)\s+and|(?:go\s+ahead|go\s+in\s+there),?)\s+(?=[a-z])/gi, ""],
+  // "I need to what was it oh yeah get new batteries": he stopped after a word nothing ends on, thought out loud, and went on.
+  [/(?<=\b(?:to|the|a|an|my|our|some|and|with|for|get|buy|grab|about|at|on))[\s,.]+(?:(?:let\s+me\s+(?:think|see)|hang\s+on|hold\s+on|one\s+sec(?:ond)?|shoot)[\s,.]+)*(?:um+|uh+|what\s+was\s+it(?:\s+called)?(?:\s+again)?|what(?:['\u2019]s|\s+is)\s+it\s+called(?:\s+again)?|oh\s+(?:yeah|yes|right))[\s,.]+(?:(?:um+|uh+|what\s+was\s+it(?:\s+called)?(?:\s+again)?|oh\s+(?:yeah|yes|right)|yeah|right)[\s,.]+)*(?=[a-z0-9$])/gi, " "],
+  // "This week if possible": how much he would like it, and no part of what it is.
+  [/(?<=\S)[\s,]+if\s+(?:(?:at\s+all|it['\u2019]?s|it\s+is)\s+)?possible(?=\s*(?:[.!,;]|$))/gi, ""],
   // "Like" between two halves of a sentence. "Looks like", "something like", "I'd like" say something.
   [/(?<!\b(?:looks?|looking|looked|feels?|feeling|felt|sounds?|sounded|seems?|seemed|something|anything|nothing|stuff|things?|places?|people|would|is|was|be|been|act(?:s|ing)?|taste[sd]?|smell(?:s|ed)?|not|don['\u2019]t|didn['\u2019]t|do|does|did|really|also|i|we|you|they|he|she|kids|to|more|just|much|some|one|ones|it['\u2019]?s|that['\u2019]?s|['\u2019]d))\s*,?\s+like,?\s+(?=(?:in|on|at|around|about|total|all|maybe|what|how|who|which|everything|\d|by|the\s+whole|right\s+now)\b)/gi, " "],
   // "Write this down for me the new kid Caleb throws lefty": where it goes, and who for.

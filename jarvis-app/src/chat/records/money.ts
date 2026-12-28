@@ -64,6 +64,7 @@ function fresh(all: readonly TrackerTx[], s: AskSpan, today: string): string {
 }
 const down = (w: World) => (w.desk.missed.has("money") ? answered(["Couldn’t read your finances · Nothing is added up"]) : null);
 
+const THE_LAST = /\b(?:last|latest|newest|most recent)\s+(?:thing|purchase|expense|charge|transaction|buy)\b|\b(?:spend|spent|buy|bought|pay for|paid for)\b.*\blast$/;
 async function spent(w: World): Promise<Read | null> {
   const { desk } = w, { q } = w.ask, today = desk.today, m = await desk.money(), bad = down(w);
   if (bad) return bad;
@@ -73,6 +74,9 @@ async function spent(w: World): Promise<Read | null> {
   const loose = words && GROUPS.some(([re]) => re.test(words)) ? inside.filter((t) => !fits(t) && /^(?:other|uncategorized)?$/i.test(t.data.category)) : [];
   const gap = loose.length ? `${several(loose.length, "Purchase")} With No Category, ${totals(loose)}, Not Counted` : null, src = fresh(all, s, today);
   if (!all.length) return answered(["No Purchases in Your Finances Yet · Tell me one, like “spent 42 on gas”"]);
+  // "What was the last thing I bought": one purchase, the newest there is, whatever month it was in.
+  const last = THE_LAST.test(q) ? (readSpan(q, today, { past: true }) ? inside : all.filter((t) => t.data.amountCents > 0)).filter(fits).sort((a, b) => b.data.date.localeCompare(a.data.date))[0] : undefined, bare = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (last) return answered([`Last Purchase${bare(last.data.merchant).includes(bare(words)) ? "" : about} · ${last.data.merchant} · ${inCurrency(last.data.amountCents, curOf(last))}, ${shortDate(last.data.date)}`, src], [{ kind: "transaction", id: last.id, label: last.data.merchant }]);
   if (!rows.length && words && !aTopic(words)) return null;
   if (!rows.length) return answered([`${s.label} · Nothing Recorded${about}`, gap, src]);
   const two = twins(rows), twin = two ? `${several(two, "Purchase")} ${two === 1 ? "Looks" : "Look"} Like a Double · Counted Here, Worth a Look` : null, ref = (t: TrackerTx): Refs[number] => ({ kind: "transaction", id: t.id, label: t.data.merchant });

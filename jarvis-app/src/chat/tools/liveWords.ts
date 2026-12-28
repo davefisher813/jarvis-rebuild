@@ -13,7 +13,7 @@
 import { deadEnd } from "./deadEnds";
 import type { Outcome } from "./dispatcher";
 import { WRITE_TOOL_NAMES } from "./registry";
-import { HANDED } from "./toolPrompt";
+import { HANDED, NOTHING_LEFT } from "./toolPrompt";
 import { besideTheCard, tallyOf, wholePieces, withoutClaims, type CardTally } from "./turnWords";
 
 /** The reads that say what was done before now. A turn that did nothing else is reporting it, and a report is true. */
@@ -38,6 +38,7 @@ const OPENING = 20;
 /** The part of a tool turn's answer that may be drawn now. Empty while there is nothing to draw, and again when what was drawn is not going to stand. */
 export function wordsSoFar(text: string, outcomes: readonly Outcome[], { change, own, needs, words, again }: LiveRead): string {
   let said = wholePieces(text);
+  if (NOTHING_LEFT.test(text)) return "";
   const cards = tallyOf(outcomes, () => undefined), { strict, report } = readingOf(outcomes, change);
   if (!cameOf(outcomes, cards)) {
     if (said.trim().length < OPENING || HANDED.test(said)) return "";

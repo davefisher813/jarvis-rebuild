@@ -34,6 +34,10 @@ describe("one of the ways he says it", () => {
     ["call the plumber should say get a new plumber, the old one's useless", "call the plumber should say get a new plumber"], ["dinner sat 1230 w Kim", "dinner Saturday at 12:30 with Kim"],
     ["get a haircut's gotta be done by Monday", "get a haircut by Monday"], ["the roster has to be done by Friday", "get the roster done by Friday"], ["the roster's gotta be done by Friday", "get the roster done by Friday"],
     ["quick question what's due Friday", "what's due Friday"],
+    ["remind me friday 7:30am bring extra tees", "remind me friday 7:30am to bring extra tees"], ["remind me sat 9am pick up cones", "remind me Saturday 9am to pick up cones"], ["remind me at 7:30 bring the tees", "remind me at 7:30 to bring the tees"],
+    ["remind me friday 8am practice is cancelled", "remind me friday 8am that practice is cancelled"], ["I need to what was it oh yeah get new batteries", "I need to get new batteries"], ["get a notary this week if possible", "get a notary this week"],
+    ["last thing I bought", "what was the last thing I bought"], ["my last purchase", "what was my last purchase"], ["last time I talked to Kim", "when was the last time I talked to Kim"], ["how's my week looking", "what's on this week"], ["how's my weekend looking", "what's on this weekend"],
+    ["the raffle's on the 9th", "the raffle is on the 9th"], ["team fundraiser's on the 28th", "team fundraiser is on the 28th"], ["the raffle's friday", "the raffle is friday"],
   ] as const)("%s", (said, is) => { expect(plain(said)).toBe(is); });
 });
 
@@ -43,5 +47,7 @@ describe("the same words, and nothing to put another way", () => {
     "what do you call it when a pitcher steps off", "dinner is at 7 on Friday, not 6", "Karen called, she can't make it", "Well check on Thursday", "who should I call to fix the sink", "what's the total", "ran 3.25",
     "practice 5.30", "Milk 4.29", "he said he'd do it by Friday", "I booked the hotel", "we're good", "how much on gas", "add milk and gas was 41", "add milk and lunch was 12", "I got nothing done today", "got a haircut today",
     "what did we decide about uniforms", "I'm waiting on Kim for a key", "they said Wednesday works", "buy a 60 w bulb", "no more Wednesdays",
+    "last thing I bought was a glove", "last night I went to dinner with Kim", "last time I saw Kim she said yes", "last practice before the tournament", "the kid's Friday lesson moved to 6", "call the vet tomorrow at 9, pick up milk", "is it possible to move practice",
+    "ask Kim what it was called", "mark my old reminders done", "mark all my reminders done", "check these tasks done",
   ])("%s", (l) => { expect(plain(l).toLowerCase()).toBe(l.toLowerCase()); });
 });

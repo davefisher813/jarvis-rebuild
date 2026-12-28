@@ -170,7 +170,7 @@ export function pileSays(which: PileSort, n: number): string {
 const say = (text: string): Read => ({ kind: "answer", text });
 const edit = (rows: readonly TaskItem[], set: RecordSet): ProposalContent => ({ kind: "edit", of: "task", items: rows.map((t) => ({ id: t.id, title: t.data.text })), set, reminders: true });
 const drop = (rows: readonly TaskItem[]): ProposalContent => ({ kind: "delete_tasks", tasks: rows.map((t) => ({ id: t.id, was: taskFacts(t.data) })) });
-const now_ = (...jobs: ProposalContent[]): Read => ({ kind: "do", jobs: jobs.map((content) => ({ content, own: true })) });
+const now_ = (...jobs: ProposalContent[]): Read => ({ kind: "do", jobs: jobs.map((content) => ({ content, own: true })), whole: true });
 const way = (key: string, label: string, content: ProposalContent): AskOption => ({ key, label, act: keepAct(content) });
 const names = (rows: readonly TaskItem[], today: string): string[] => [...rows.slice(0, NAMED).map((t) => lineCase(pileLine({ ...t, data: { ...t.data, text: titleCase(t.data.text) } }, today))), ...(rows.length > NAMED ? [`${rows.length - NAMED} More`] : [])];
 
@@ -180,7 +180,7 @@ export async function clearing(text: string, desk: Desk, answer: (asked: string)
   const tasks = await desk.tasks(), { today, now } = desk;
   if (desk.missed.has("tasks")) return { kind: "unread", lists: ["tasks"] };
   const every = tasks.filter((t) => !!t.data.reminder && !t.data.bill), to = ask.do, still = to === "delete" || to === "clear" ? "Nothing was deleted" : "Nothing was changed";
-  const none = (words: string): Read => say(`${words} \u00b7 ${still}`), ticked = (rows: readonly TaskItem[]): Read => ({ kind: "do", jobs: [{ content: edit(rows, { act: "done" }), own: true }] });
+  const none = (words: string): Read => say(`${words} \u00b7 ${still}`), ticked = (rows: readonly TaskItem[]): Read => ({ kind: "do", jobs: [{ content: edit(rows, { act: "done" }), own: true }], whole: true });
   if (!every.length) return none(NONE.all);
   if (ask.days) {
     const { days } = ask, on = pileOn(days, tasks, today, now), rows = ask.which === "all" ? on : on.filter((t) => pileOf(ask.which, tasks, today, now).includes(t)), one = days.from === days.to;

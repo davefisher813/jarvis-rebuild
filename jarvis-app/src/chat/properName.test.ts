@@ -11,7 +11,7 @@ describe("a name with an order, a reason or somebody in it", () => {
   it.each([
     ["Clinic Runs Til 1 Now Not", "event", false], ["The L Screen's Ordered", "task", false], ["Reggie There", "event", false], ["Twice", "task", false], ["Just the Number", "task", false],
     ["Meds Reminder Weekdays Only", "task", false], ["Reminder Lock the Shed", "event", false], ["Hector's Allergic to Shellfish", "task", false], ["Cancel Dinner Tessa's Sick", "event", false],
-    ["Take It Off", "event", false], ["Practice Plan Is Done, Take It Off, and to Print It", "task", false],
+    ["Alarm at 6 for Practice", "task", false], ["Take It Off", "event", false], ["Practice Plan Is Done, Take It Off, and to Print It", "task", false],
   ] as const)("no: %s", (name, kind, verb) => { expect(doubtName(name, kind, { own: OWN, verb })).not.toBeNull(); });
   it.each([
     ["Give Eli an Extra Half Hour", "task", true], ["Flip Arjun and Jaylen", "task", true], ["Cancel Dinner with Tessa", "task", true],
@@ -20,6 +20,7 @@ describe("a name with an order, a reason or somebody in it", () => {
     ["Pick Up Theo's Cleats", "task", true], ["Dinner with Marco and Kim", "event", false], ["Theo's Game", "event", false], ["Pay the Ref $40", "task", true], ["Buy 3 Boxes of Balls", "task", true],
     ["12U Tryouts", "event", false], ["Ask Marco if He's Coming", "task", true], ["Tell Kim I'm Running Late", "task", true], ["The Rent Is Due", "ring", false], ["Ice for the Clinic", "ring", false], ["Move the Couch", "task", true],
     ["Cancel Netflix", "task", true], ["Room 4", "event", false], ["Milk", "task", false], ["Kim", "event", false],
+    ["Buy Milk, Eggs and Bread", "task", true], ["Buy Eggs, Cheese and Bread", "task", true], ["Marco Needs the Roster", "task", false], ["The Bank Needs a Call", "task", false], ["Alarm Company Coming", "event", false], ["Phone Kim About the $40", "task", true],
   ] as const)("yes: %s", (name, kind, verb) => { expect(doubtName(name, kind, { own: OWN, verb })).toBeNull(); });
   it("asks about \"Be There\" while there is somebody to ask, and never throws the line out for it", () => { expect(doubtName("Be There", "event", { own: OWN, verb: false })).toBe("some"); });
   it("doubts what may be one of his only where nobody has looked yet", () => {

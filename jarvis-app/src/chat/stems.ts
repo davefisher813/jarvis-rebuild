@@ -6,6 +6,8 @@ const flat = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\
 export const wordsIn = (s: string): string[] => flat(s).match(/[a-z0-9][a-z0-9'$%.:/-]*[a-z0-9%]|[a-z0-9]/g) ?? [];
 export const stem = (w: string): string => {
   let t = w.replace(/'s$|s'$|'$/, "").replace(/[^a-z0-9]/g, "");
+  // "1099s" is more than one 1099, and "1100" is not 110.
+  if (/\d/.test(t)) return t.replace(/(?<=\d)s$/, "");
   if (t.length > 4) t = t.replace(/(?:ies|ied)$/, "y").replace(/(?:ing|ed|es)$/, "").replace(/(?<!s)s$/, "").replace(/([^aeiou])\1$/, "$1").replace(/e$/, "");
   else if (t.length > 3) t = t.replace(/(?<!s)s$/, "").replace(/e$/, "");
   return t;

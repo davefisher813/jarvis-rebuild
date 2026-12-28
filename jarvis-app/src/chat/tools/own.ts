@@ -31,6 +31,8 @@ export interface Said {
   before: readonly string[];
   /** Names of what the two of them were just talking about: the records on the last few lines. */
   near?: readonly string[];
+  /** The ids of the same records: an answer may call one a little differently than its own list does. */
+  shown?: ReadonlySet<string>;
   /** What his own things are called (hisWords.ts). */
   known?: readonly string[];
   /** Who a record of his is with, by its id. "Greg squared up with me" names the $340 Greg owes him as well as its own title would. */
@@ -66,6 +68,8 @@ const DONE = /\b(?:done|finished|finally|completed?|handled|already|took care|ta
 const NOT_YET = /\b(?:still (?:have|need|got|gotta|haven'?t)|haven'?t|hasn'?t|not (?:yet|done)|need to|have to|gotta|going to|gonna|don'?t forget)\b/i, SAYS_DONE = /\b(?:done|finished|cross|mark|check|tick|handled|already)\b/i;
 /** All of them, by no name: "everything I've got that afternoon", "both". */
 const ALL = /\b(?:everything|all|both|whatever|every one|anything|the (?:whole|rest)|each)\b/i;
+/** He goes on from the line before it: "n caleb at 5", right after "lesson w wyatt tmrw at 4", is the same day. */
+const GOES_ON = /^\s*(?:and|n|&|also|then|plus)\s/i;
 /** The words a change needs that sets no word, day or number of his. */
 const FOR: Partial<Record<string, RegExp>> = {
   reopen: /\b(?:re-?open|open|undo|un-?(?:check|tick|mark|do)|not (?:done|finished|yet)|(?:isn|wasn|haven|hasn|didn|don)'?t|still|back|again|never)\b/i,
@@ -84,19 +88,21 @@ export function asHis(c: ProposalContent, s: Said): ProposalContent | null {
   const now = [...new Set([s.line, ...(s.plain ? [s.plain] : [])].map(toldIn))].filter(Boolean);
   if (!now.length) return null;
   const lines = [...now, ...(back ? s.before : [])], said = lines.join("\n"), { his, names } = reader({ said, known: s.known, ...(back ? { near: s.near } : {}) });
+  // Its day may be the one he said a line ago; what it is, he says here.
+  const from = !back && GOES_ON.test(s.line) && s.line.length <= 80 ? s.before.slice(0, 1) : [], dated = [said, ...from].join("\n");
   let days: Set<string> | null = null;
-  const plain = () => (days ??= plainDays(lines, s.today)), day = (d: string | null | undefined) => !d || couldBeDay(d, said, s.today);
+  const plain = () => (days ??= plainDays([...lines, ...from], s.today)), day = (d: string | null | undefined) => !d || couldBeDay(d, dated, s.today);
   const time = (t: string | null | undefined, parts = false) => !t || couldBeTime(t, said, parts);
   // THE DUE DAY. He named none: there is none. One his words can mean is the model's to read, and the receipt says the day it took. One they cannot mean gives
   // way to the one plain day he did name.
   const due = (d: string | null | undefined): string | undefined => {
     if (!d || day(d)) return d ?? undefined;
-    if (!WHEN.test(said)) return undefined;
-    return plain().size === 1 && !TRICKY.test(said) ? [...plain()][0] : d;
+    if (!WHEN.test(dated)) return undefined;
+    return plain().size === 1 && !TRICKY.test(dated) ? [...plain()][0] : d;
   };
-  const near = (title: string) => back && !!s.near?.some((t) => t.toLowerCase() === title.toLowerCase());
+  const near = (title: string, id = "") => back && (!!s.shown?.has(id) || !!s.near?.some((t) => t.toLowerCase() === title.toLowerCase()));
   /** Is it the thing he named, or the one the two of them were just looking at? */
-  const about = (title: string, id = "") => names(title) || near(title) || ALL.test(said) || !!s.whose?.get(id)?.some((n) => names(n));
+  const about = (title: string, id = "") => names(title) || near(title, id) || ALL.test(said) || !!s.whose?.get(id)?.some((n) => names(n));
   switch (c.kind) {
     case "create_task": {
       if (!his(c.text)) return null;
@@ -129,7 +135,9 @@ export function asHis(c: ProposalContent, s: Said): ProposalContent | null {
     // One thing set on a record of his: he named it, or it is what the two of them were just looking at, and what is set is in his words.
     case "edit": {
       const { set } = c;
-      if (!c.items.every((i) => about(i.title, i.id)) || (c.of === "event" && passedOn(s.line))) return null;
+      // His words put on the end of a line in a note, with nothing taken out of it: what is written is his, and the receipt says where.
+      const adds = set.act === "reword" && set.to.toLowerCase().startsWith(set.line.toLowerCase().replace(/[.!\s]+$/, ""));
+      if ((!adds && !c.items.every((i) => about(i.title, i.id))) || (c.of === "event" && passedOn(s.line))) return null;
       switch (set.act) {
         case "done": return c.items.every((i) => finished(i.title, i.id)) ? c : null;
         case "reopen": case "pause": case "hold": case "pin": return FOR[set.act]!.test(said) ? c : null;
@@ -148,7 +156,7 @@ export function asHis(c: ProposalContent, s: Said): ProposalContent | null {
         case "repeat": return (set.again ? REPEATS.test(said) : /\b(?:stop|end|quit|once|repeat\w*|recur\w*|any ?more|no longer|one[- ]?time|done with|only)\b/i.test(said)) && time(set.start) && (!set.until || !!due(set.until)) ? c : null;
         case "until": return WHEN.test(said) && (day(set.day) || TRICKY.test(said) || LASTLY.test(said)) ? c : null;
         case "skip": return /\b(?:skip|not|no|off|miss|without|except|won'?t|can'?t|isn'?t)\b/i.test(said) && !!due(set.day) ? c : null;
-        case "alert": return (set.mins !== null && set.mins < 0 ? /\b(?:no|not|never|don['\u2019]?t|stop|off|mute|silence|quiet|without|kill)\b/i : LENGTH).test(said) ? c : null;
+        case "alert": return (set.mins !== null && set.mins < 0 ? /\b(?:no|not|never|don['\u2019]?t|stop|off|mute|silence|quiet|without|kill)\b/i.test(said) : LENGTH.test(said) || AHEAD.test(said)) ? c : null;
         case "person": return !set.person || names(set.name) ? c : null;
         case "amount": case "saved": return couldCost(set.cents, said) ? c : null;
       }
@@ -197,7 +205,7 @@ export function asHis(c: ProposalContent, s: Said): ProposalContent | null {
     const { personId: _who, recurrence, days: on_, interval, nth, until, place, alertMin, end, priority, notes, ...rest } = r, again = REPEATS.test(said);
     const kept: typeof r = { ...rest,
       ...(again && recurrence ? { recurrence, ...(on_ ? { days: on_ } : {}), ...(interval ? { interval } : {}), ...(nth ? { nth } : {}) } : !again && recurrence === "daily" && until && THROUGH.test(said) ? { recurrence } : {}),
-      ...((again || THROUGH.test(said)) && until ? { until } : {}), ...(place && his(place) ? { place } : {}), ...(alertMin !== undefined && LENGTH.test(said) ? { alertMin } : {}),
+      ...((again || THROUGH.test(said)) && until ? { until } : {}), ...(place && his(place) ? { place } : {}), ...(alertMin !== undefined && (LENGTH.test(said) || AHEAD.test(said)) ? { alertMin } : {}),
       ...(end && (time(end) || LENGTH.test(said)) ? { end } : {}), ...(priority && PRIORITY.test(said) ? { priority } : {}), ...(notes && his(notes) ? { notes } : {}) };
     if (!his(p.title)) return null;
     // Nor is a note under it that he never said.
@@ -239,6 +247,8 @@ const REPEATS = /\b(?:every|each|always|from now on|from here on|regularly|stand
 const THROUGH = /\b(?:through|thru|until|till|to|for (?:\d+|two|three|four|five|six|a) (?:days?|nights?|weeks?)|(?:\d+|two|three|four|five|six|seven|couple(?: of)?|few|both|all|whole|entire|long)[- ](?:days?|nights?|weekend|week)|(?:the|this|that|next|all) (?:weekend|week)|(?:\d{1,2}(?:st|nd|rd|th)?|\w+(?:th|st|nd|rd|first|second|third|eth)) and (?:the )?(?:\d{1,2}(?:st|nd|rd|th)?|\w+(?:th|first|second|third|eth)))\b|\d\s*[-\u2013]\s*\d/i;
 /** A length of time in his words: "2 hours before", "for an hour and a half", "in 20 minutes". */
 const LENGTH = /\b(?:\d+|an?|half|one|two|three|four|five|six|ten|fifteen|twenty|thirty|forty|sixty|couple)\b[\w\s-]{0,14}\b(?:min(?:ute)?s?|h(?:ou)?rs?|days?|weeks?)\b|\b(?:starts?|starting)\b/i;
+/** How far ahead of it, in no number: "remind me the day before", "the morning of". */
+const AHEAD = /\b(?:the|a)\s+(?:day|night|week|hour|morning|evening)\s+(?:before|ahead|prior|of)\b|\b(?:that|the\s+same)\s+(?:morning|day)\b/i;
 const AT_ALL = /\bat\s+\d|\d\s*(?:am|pm)\b|\d:\d\d/i;
 /** He asked for it to be written, so the words in it are the answer to him and not an idea nobody asked for. */
 const WRITE_ME = /\b(?:make|write|create|put together|draft|start|build|give|draw up|come up with|save|turn|jot)\b[\s\S]{0,60}\b(?:list|note|notes|plan|agenda|outline|summary|checklist|schedule|program|packing|menu|script|recap)\b/i;

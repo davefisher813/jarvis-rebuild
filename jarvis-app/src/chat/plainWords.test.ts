@@ -51,7 +51,7 @@ describe("the apostrophe a thumb leaves out", () => {
     ["ill be at the gym", "i'll be at the gym"], ["were meeting Marco at 7", "we're meeting Marco at 7"], ["milks done", "milk's done"], ["the oil changes done", "the oil change's done"], ["milks done and I need to call the vet", "milk's done and I need to call the vet"], ["milks done plumbers done", "milk's done plumber's done"],
   ];
   it.each(PUT)("%s", (said, is) => { expect(marked(said).toLowerCase()).toBe(is.toLowerCase()); });
-  it.each(["were you there", "he is ill", "the dog and its bowl", "get the dishes done", "is the milk done", "bring my id"])("leaves alone: %s", (l) => { expect(marked(l)).toBe(l); });
+  it.each(["were you there", "he is ill", "the dog and its bowl", "get the dishes done", "is the milk done", "bring my id", "mark my old reminders done", "mark all my reminders done", "check these tasks done", "the kid's Friday lesson", "Kim's Friday lesson is at 6", "it's on Friday"])("leaves alone: %s", (l) => { expect(marked(l)).toBe(l); });
   it("knows whose it is, and who is owed, when the name is typed small", () => {
     expect(whose("I owe steve jones 25 for lunch")).toBe("I owe Steve Jones 25 for lunch");
     expect(whose("steve jones owes me 40")).toBe("Steve Jones owes me 40");
@@ -85,8 +85,9 @@ describe("a pause he left out", () => {
   it("puts one in where the next thing starts", () => {
     expect(paused("add milk to my list scratch that add eggs to my list")).toBe("add milk to my list, scratch that add eggs to my list");
     expect(paused("milk's done plumber's done")).toBe("milk's done, plumber's done");
+    expect(paused("call the vet tomorrow at 9 pick up milk")).toBe("call the vet tomorrow at 9, pick up milk");
   });
-  it.each(["do laundry call mom", "who should I call to fix the sink", "Wait for Alfred"])("leaves alone, or cuts it in no wrong place: %s", (l) => { expect(paused(l).replace(/,/g, "")).toBe(l); });
+  it.each(["do laundry call mom", "who should I call to fix the sink", "Wait for Alfred", "remind me friday 7:30am bring extra tees", "remind me at 7:30 pick up the tees"])("leaves alone, or cuts it in no wrong place: %s", (l) => { expect(paused(l).replace(/,/g, "")).toBe(l); });
 });
 
 describe("the same thing, said another way round", () => {

@@ -13,7 +13,7 @@ const HOUR = "(?:(?:1[0-2]|[1-9])(?::[0-5]\\d)?(?:\\s*[ap]\\.?m\\b\\.?)?|noon|mi
 const SPAN = `${HOUR}\\s*(?:-|\\u2013|to|til|till|until)\\s*${HOUR}`;
 /** A time that is whole: a clock with its "at", both ends of one, or a day and a clock. */
 const TIMED = `(?:(?:on\\s+)?${DAY}\\s+(?:at\\s+|from\\s+|@\\s*)?(?:${SPAN}|${HOUR})|(?:(?:at|from|@)\\s*)?${SPAN}(?:\\s+(?:on\\s+)?${DAY})?|(?:at|@)\\s*${HOUR}(?:\\s+(?:on\\s+)?${DAY})?)`;
-const ENDS_TIMED = re(`${TIMED}\\s*$`);
+const ENDS_TIMED = re(`${TIMED}\\s*$`), REMIND_AT = re(`\\b(?:remind|ping|alert|nudge|buzz|bug|poke|notify)\\s+me\\s+(?:for\\s+|at\\s+|around\\s+|by\\s+)?(?:${TIMED}|(?:on\\s+)?${DAY}|${HOUR}(?:\\s+(?:on\\s+)?${DAY})?)\\s*$`);
 /** What goes on with the thing before it, so no new one has begun. */
 const GOES_ON = "(?:and|then|with|at|on|for|in|to|til|till|until|through|thru|but|because|cause|so|about|every|if|or|is|are|was|were|not|no|nope|wait|actually|sorry|make|each|from|after|before|plus|also|when|where|who|that|that's|which|it|it's|its|instead|i|we|he|she|they|you|as|by|of|the\\s+same|same|right|sharp|ish|or\\s+so|est|central|eastern|pacific|please|thanks|thank|ok|okay|starting|start|again|too|only|just|this|next|last|weekly|daily|monthly|per|around|like|maybe|now|later|instead|today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)days?|morning|afternoon|evening|night|am|pm|people|kids|guys|players|times|minutes|hours|dollars|bucks|remind|reminder|alert)\\b";
 /** "Practice Monday at 5 | lesson Tuesday at 4 | dentist Wednesday at 3", "film at 9 | lunch at 12". */
@@ -63,6 +63,8 @@ function betweenOrders(line: string): string {
     // "Have Kim call the vet", "tell Marco bring the bats": it is what somebody else does.
     if (i > 1 && SAID_OF.has(toks[i - 2]!.low) && /^[A-Z]/.test(p.w)) continue;
     const before = line.slice(cuts.at(-1) ?? 0, t.at);
+    // "Remind me Friday 7:30am | bring extra tees" is one thing: what comes after the time is what he is to be reminded of.
+    if (REMIND_AT.test(before)) continue;
     if (past && DID.has(t.low) && (two || THE.test(then.w))) { cuts.push(t.at); continue; }
     if ((plain || named) && (two || THE.test(then.w) || (!named && !past) || (list && i > first + 1)) && (orders || past || TOLD_IT.test(before) || ENDS_TIMED.test(before))) cuts.push(t.at);
   }

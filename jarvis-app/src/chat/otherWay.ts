@@ -127,7 +127,7 @@ function whenFirst(t: string): { when: string; rest: string } | null {
   for (let n = Math.min(6, w.length - 1); n > 0; n--) { if (/^[ap]\.?m\b/i.test(w[n]!)) continue; const head = w.slice(0, n).join(" ").replace(/,$/, ""); if (isWhenOnly(head) && !/\b(?:and|or|for|every)$/i.test(head)) return { when: head, rest: w.slice(n).join(" ") }; }
   return null;
 }
-const about = (s: string) => (sureTask(s) ? `to ${s}` : /^(?:the|my|our|his|her|a|an)\s+(?:\S+\s+){1,6}?(?:is|are|was|has|needs)\b/i.test(s) ? `that ${s}` : `about ${s}`);
+const about = (s: string) => (sureTask(s) ? `to ${s}` : /^(?:(?:the|my|our|his|her|a|an)\s+(?:\S+\s+){1,6}?|(?:[\w'\u2019-]+\s+){1,4}?)(?:is|are|was|has|needs)\b/i.test(s) ? `that ${s}` : `about ${s}`);
 /** "Dinner with Kim at 7" is dinner with Kim. */
 const noWhen = (s: string): string => { const w = clean(s).split(/\s+/); for (let n = Math.min(6, w.length - 1); n > 0; n--) if (isWhenOnly(w.slice(-n).join(" ").replace(/^(?=\d)/, "at "))) return noWhen(w.slice(0, -n).join(" ")); return w.join(" "); };
 const reminded: Way = (t) => {
@@ -164,7 +164,7 @@ const reminded: Way = (t) => {
 /** The words of a time as they go after "remind me": a bare clock takes its "at". */
 const at = (w: string) => { const s = w.trim().replace(/^for\s+/i, ""); return /^(?:\d{1,2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?|noon|midnight)(?=$|\s)/i.test(s) ? `at ${colon(s)}` : s; };
 /** "Remind me 9 call bank", "remind me text coach": the small words are left out. "Remind me 2 days before" is how far ahead. */
-const BARE_CLOCK = re(`^((?:please\\s+)?${ME})\\s+(?:for\\s+|at\\s+)?(\\d{1,2}(?::?[0-5]\\d)?(?:\\s*[ap]\\.?m\\.?)?(?:\\s+(?:today|tonight|tomorrow))?|(?:today|tonight|tomorrow)(?:\\s+at)?\\s+\\d{1,2}(?::?[0-5]\\d)?(?:\\s*[ap]\\.?m\\.?)?)\\s+(?!(?:days?|hours?|hrs?|minutes?|mins?|weeks?|months?|years?|times?|more|people|things?|of|x|and|or|before|after|am|pm|today|tonight|tomorrow|to|about|that|every|on|in|at)\\b)(?=[a-z])(\\S.*)$`);
+const BARE_CLOCK = re(`^((?:please\\s+)?${ME})\\s+(?:for\\s+|at\\s+)?(\\d{1,2}(?::?[0-5]\\d)?(?:\\s*[ap]\\.?m\\.?)?(?:\\s+(?:on\\s+)?(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day))?|(?:on\\s+)?(?:(?:this|next)\\s+)?(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)(?:\\s+at)?\\s+\\d{1,2}(?::?[0-5]\\d)?(?:\\s*[ap]\\.?m\\.?)?)\\s+(?!(?:days?|hours?|hrs?|minutes?|mins?|weeks?|months?|years?|times?|more|people|things?|of|x|and|or|before|after|am|pm|today|tonight|tomorrow|to|about|that|every|on|in|at)\\b)(?=[a-z])(\\S.*)$`);
 const BARE_DO = re(`^((?:please\\s+)?${ME})\\s+(?!(?:to|about|that|of|at|on|in|by|for|when|what|who|where|why|how|which|every|each|again|later|soon|today|tonight|tomorrow|next|this|the|my|our|a|an|i|we|if|once|before|after|if|not|it|\\d)\\b)(\\S+\\s+\\S.*)$`);
 const bareRemind: Way = (t) => {
   const c = BARE_CLOCK.exec(t);
@@ -509,7 +509,7 @@ const breath: Way = (t) => {
   const m = MID.exec(s);
   if (m && !isWhenOnly(s.slice(0, m.index)) && words(s.slice(0, m.index)) > 1 && !/^(?:when|if|once|after|before|as\s+soon)\b/i.test(s) && !/^(?:in|at|on|by|every|today|tonight|tomorrow)\b/i.test(s)) s = `${s.slice(0, m.index)}, ${s.slice(m.index + m[0].length)}`;
   s = s.replace(/(,\s*(?:and\s+|then\s+)?)(?:set\s+(?:me\s+)?a\s+reminder|(?:don['\u2019]?t|do\s+not)\s+let\s+me\s+forget)\s+to\b/gi, "$1remind me to");
-  s = s.replace(new RegExp(`(^|[,.;!]\\s*|\\s+(?:and|then|also)\\s+)(?:(?:and|then|also)\\s+)*(?:show|give|tell)\\s+me\\s+(${DAY})(?=\\s*[.!?]*$|\\s*[,;])`, "gi"), "$1what's on $2").replace(new RegExp(`(^|[,.;!]\\s*|\\s+(?:and|then|also)\\s+)how(?:['\\u2019]?s|\\s+is|\\s+does)\\s+(?:my\\s+)?(${DAY})(?:\\s+(?:look(?:ing)?|shaping\\s+up))?(?:\\s+like)?(?=\\s*[.!?]*$|\\s*[,;])`, "gi"), "$1what's on $2");
+  s = s.replace(new RegExp(`(^|[,.;!]\\s*|\\s+(?:and|then|also)\\s+)(?:(?:and|then|also)\\s+)*(?:show|give|tell)\\s+me\\s+(${DAY})(?=\\s*[.!?]*$|\\s*[,;])`, "gi"), "$1what's on $2").replace(new RegExp(`(^|[,.;!]\\s*|\\s+(?:and|then|also)\\s+)how(?:['\\u2019]?s|\\s+is|\\s+does)\\s+(?:my\\s+)?(${DAY})(?:\\s+(?:look(?:ing)?|shaping\\s+up))?(?:\\s+like)?(?=\\s*[.!?]*$|\\s*[,;])`, "gi"), (_m, a: string, d: string) => `${a}what's on ${/^(?:week|weekend|month)$/i.test(d) ? `this ${d}` : d}`);
   // "Also what do I have Thursday" with no comma: a question starts a line of its own.
   s = s.replace(/(?<=[a-z])(?:\s+and)?(?:\s+then)?\s*,?\s+(?=also\s+(?:what|when|where|who|how|do\s+i|am\s+i)\b)/i, ", ");
   return s === t ? null : s;
@@ -533,6 +533,9 @@ const phoned: Way = (t) => (PHONED.test(t) ? t.replace(PHONED, "$1call ") : null
 const LAST = re(`^${SO}(?:no\\s+|wait\\s+|actually\\s+)*(?:delete|remove|erase|trash|scratch|scrap|get\\s+rid\\s+of|take\\s+(?:off|out)|drop|kill|lose)\\s+(?:(?:that|the|my|this)\\s+)*(?:very\\s+)?(?:last|latest|most\\s+recent|newest)(?:\\s+(?:one|task|thing|item|entry|to-?\\s?do))?(?:\\s+(?:that\\s+)?(?:i|you|we)\\s+(?:just\\s+)?(?:added|put\\s+in|put\\s+(?:on|down)(?:\\s+there)?|made|said|gave\\s+you|entered|typed|saved|created|told\\s+you(?:\\s+about)?))?(?:\\s+(?:just\\s+now|from\\s+(?:my|the)\\s+list))?${END}`);
 /** "Last one delete", "that last one can go, take it off". */
 const LAST_THEN = re(`^${SO}(?:(?:that|the|my|this)\\s+)*(?:very\\s+)?(?:last|latest|most\\s+recent|newest)\\s+(?:one|task|thing|item|entry)(?:\\s+(?:i|you)\\s+(?:just\\s+)?(?:added|made|put\\s+in|saved))?(?:\\s*,\\s*|\\s+)(?:can\\s+go(?:[,\\s]+${SO}(?:take\\s+it\\s+(?:off|out)|get\\s+rid\\s+of\\s+it|delete\\s+it|remove\\s+it))?|${SO}(?:delete|remove|erase|trash|scratch|scrap|drop|kill|get\\s+rid\\s+of|take)(?:\\s+(?:it|that))?(?:\\s+(?:off|out))?)${END}`);
+/** "Last thing I bought", "last time I talked to Kim", "my last purchase": asked with the front of it left off. "Last thing I bought was a glove" tells. */
+const LAST_ASKED = re(`^${SO}(?:(my|the)\\s+)?(last|latest|most\\s+recent)\\s+(thing|purchase|expense|charge|transaction|time)((?:\\s+(?:that\\s+)?(?:i|we)\\s+(?:(?!(?:was|were|is|are|am|he|she|they|it|said|cost|so|and|but|because|cause)\\b)\\S+\\s*)+|\\s+(?:at|on|from|in)\\s+\\S+(?:\\s+\\S+){0,3})?)${END}`);
+const lastAsked: Way = (t) => { const m = LAST_ASKED.exec(t), time = m?.[3]?.toLowerCase() === "time"; return m && (m[4] || !/^(?:thing|time)$/i.test(m[3]!)) ? `${time ? "when" : "what"} was ${m[1] ?? (m[4] ? "the" : "my")} ${m[2]} ${m[3]}${m[4]!.trimEnd()}` : null; };
 const last: Way = (t) => ((LAST.test(t) || LAST_THEN.test(t)) && !/^delete the last one$/i.test(t.trim()) ? "delete the last one" : null);
 
 // ---- NOT THAT, THIS ----
@@ -743,7 +746,7 @@ const theySaidBy: Way = (t) => { const m = THEY_SAID_BY.exec(t); return m && isW
 const SO_MANY = re(`^${SO}(?:add|put\\s+down)\\s+(\\d{1,3}\\s+(?!(?:minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|sets?|reps?|dollars?|bucks|people|kids|players|more|or|and|to|for|at|on|from|with|in|by|of|am|pm|percent)\\b)(?!(?:lbs?|pounds?|kilos?|kg|miles?|k)\\b(?!\\s+of\\b))[a-z][a-z'\\u2019-]*(?:\\s+(?!(?:to|for|at|on|from|with|and|because|so|then|today|tomorrow|tonight|by|in)\\b)[a-z][a-z'\\u2019-]*){0,4}(?:\\s+for\\s+(?!\\d)[a-z][a-z'\\u2019-]*)?)${END}`);
 const soMany: Way = (t) => { const m = SO_MANY.exec(t); return m && !/\?\s*$/.test(t) ? `add ${m[1]} to my list` : null; };
 
-const WAYS: readonly Way[] = [soMany, gotDone, decidedIt, theySaidBy, notThenThen, onlyLong, inTotal, paidAt, sentMe, anythingThen, stuff, spentShort, gaveTime, heldAt, endsNow, goesLonger, comesFor, alarmLine, reminderLine, onlyOn, itWasDone, holdTo, toSay, flips, notBut, theyCalled, toldFirst, shoved, itIs, runsMe, knowThat, listed, sentFor, manners, pinged, leaving, last, newTime, sayTo, onto, getOn, topDone, bought, goesTo, gottaBe, thingThen, allOff, doneThen, keepIt, wantDo, moveIt, thingAsk, bareTop, moveBare, kindOfDay, saidBy, noteIt, money, howMany, reminded, bareRemind, namedReminder, breath, inner, dayThen, putDown, phone, phoned, outThere];
+const WAYS: readonly Way[] = [soMany, gotDone, decidedIt, theySaidBy, notThenThen, onlyLong, inTotal, paidAt, sentMe, anythingThen, stuff, spentShort, gaveTime, heldAt, endsNow, goesLonger, comesFor, alarmLine, reminderLine, lastAsked, onlyOn, itWasDone, holdTo, toSay, flips, notBut, theyCalled, toldFirst, shoved, itIs, runsMe, knowThat, listed, sentFor, manners, pinged, leaving, last, newTime, sayTo, onto, getOn, topDone, bought, goesTo, gottaBe, thingThen, allOff, doneThen, keepIt, wantDo, moveIt, thingAsk, bareTop, moveBare, kindOfDay, saidBy, noteIt, money, howMany, reminded, bareRemind, namedReminder, breath, inner, dayThen, putDown, phone, phoned, outThere];
 /** His line in the order the readers know. The same line when it already is. */
 export function otherWay(line: string): string {
   let t = line.trim();

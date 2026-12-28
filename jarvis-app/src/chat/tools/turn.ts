@@ -133,8 +133,9 @@ export async function runToolTurn(history: AIMessage[], deps: TurnDeps): Promise
       // AN EMPTY REPLY IS ASKED AGAIN, ONCE (26 December 2026: "I didn't get an answer back · Try again" on a message the server had
       // answered with a 200). The model sometimes ends a turn with no words and no call. Nothing was done with that reply, so the same
       // step is asked once more, with a line saying what happened; only a second empty one reaches him. One that declined would decline again. After a change
-      // it made, nothing more to say is what it was told it may say (DONE_NOTE), and asking again only makes it say the receipt twice.
-      if (turn.toolCalls.length === 0 && !said.trim() && !before && turn.stop !== "refusal" && !outcomes.some((o) => o.state === "done") && emptyLeft-- > 0) {
+      // it made, nothing more to say is what it was told it may say (DONE_NOTE), and asking again only makes it say the receipt twice. So it is with a card,
+      // a choice or a hand-off it put in front of him: the conversation shows it, and there is nothing it owes him beside it.
+      if (turn.toolCalls.length === 0 && !said.trim() && !before && turn.stop !== "refusal" && !outcomes.some((o) => o.state === "done" || o.state === "proposed" || o.talk) && emptyLeft-- > 0) {
         const last = messages.at(-1);
         const nudged: AIMessage[] = last && last.role === "user"
           ? [...messages.slice(0, -1), { role: "user", content: typeof last.content === "string" ? `${last.content}\n\n${EMPTY_AGAIN}` : [...last.content, { type: "text", text: EMPTY_AGAIN }] }]

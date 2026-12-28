@@ -48,12 +48,17 @@ const AFTER: readonly Swap[] = ([
   [`(\\b(?:about|for|before|after|to|of|from|with|is|was|move|push|bump|cancel|reschedule|change|the|what['\\u2019]?s|when['\\u2019]?s|where['\\u2019]?s|skip|miss)\\s+)((?:sun|mon|tues|wednes|thurs|fri|satur)day)s(?=\\s+${NOT_NOUN}[a-z])`, "$2's"],
   [`(${START})((?:sun|mon|tues|wednes|thurs|fri|satur)day)s(?=\\s+(?:(?:gonna|going\\s+to|looking|packed|full|wide\\s+open|open|free|busy)\\b|${NOT_NOUN}[a-z]+(?:\\s+${NOT_NOUN}[a-z]+)?\\s+(?:is|was|got|needs|has|starts|moved)\\b))`, "$2's"],
   // "Milks done", "the oil changes done and I need to call the vet": it is done. "Get the dishes done" is still to do.
-  [`(${START}|\\b(?:done|finished|handled|sorted)\\s+)((?:(?:the|my|our)\\s+)?(?!(?:is|was|has|does|this|its|his|hers|yes|all|get|got|have|need|want|make|i|we|it)\\b)(?:[a-z][\\w'\\u2019-]*\\s+){0,3}?(?!(?:is|was|has|does|this|its|his|always|us|as)\\b)[a-z][\\w-]+[a-rt-z])s(?=\\s+(?:(?:already|finally|now|all)\\s+)*(?:done|finished|handled|sorted|taken\\s+care\\s+of)(?:\\s*$|\\s*[,.;!]|\\s+(?:and|so|but|too|now|already)\\b|\\s+\\S+(?:\\s+\\S+){0,3}\\s+(?:done|finished)\\b))`, "$2's"],
+  [`(${START}|\\b(?:done|finished|handled|sorted)\\s+)((?:(?:the|my|our)\\s+)?(?!(?:is|was|has|does|this|its|his|hers|yes|all|both|these|those|get|got|have|need|want|make|mark|check|tick|cross|set|put|call|count|consider|keep|leave|show|list|see|log|are|were|i|we|it)\\b)(?:[a-z][\\w'\\u2019-]*\\s+){0,3}?(?!(?:is|was|has|does|this|its|his|always|us|as)\\b)[a-z][\\w-]+[a-rt-z])s(?=\\s+(?:(?:already|finally|now|all)\\s+)*(?:done|finished|handled|sorted|taken\\s+care\\s+of)(?:\\s*$|\\s*[,.;!]|\\s+(?:and|so|but|too|now|already)\\b|\\s+\\S+(?:\\s+\\S+){0,3}\\s+(?:done|finished)\\b))`, "$2's"],
 ] as const).map(([is, to]) => [re(is), to] as const);
+
+/** "Team fundraiser's on the 28th", "the raffle's Friday": it is. It was kept as "Raffle's". "The kid's Friday lesson" is whose it is. */
+const WHAT_IT_IS = "(?!(?:it|that|this|he|she|who|what|where|when|how|there|here|let|today|tomorrow|tonight|everybody|everyone|somebody|someone|nobody)\\b)[a-z][\\w-]*(?:\\s+[a-z][\\w-]*){0,3}";
+const IT_IS = [re(`^(\\s*(?:${LEADS}[,\\s]+)*)((?:(?:the|my|our)\\s+)?${WHAT_IT_IS})['\\u2019]s(?=\\s+on\\s+(?:the\\s+\\d|(?:this\\s+|next\\s+)?${DAY}\\b|${PART}\\b|\\d))`),
+  re(`^(\\s*(?:${LEADS}[,\\s]+)*)((?:the|my|our)\\s+${WHAT_IT_IS})['\\u2019]s(?=\\s+(?:this\\s+|next\\s+)?${DAY}(?:\\s+(?:morning|afternoon|evening|night))?(?:\\s*$|\\s*[,.;!]|\\s+(?:at|from|and|but|so)\\b))`)];
 
 /** His line with the marks he left out put back, where the word can only be that one. */
 export function marked(line: string): string {
-  let t = line;
+  let t = IT_IS.reduce((s, is) => s.replace(is, "$1$2 is"), line);
   for (const [is, to] of SWAPS) t = t.replace(is, (w: string) => (w === "ID" ? w : cased(w, to)));
   for (const [is, to] of AFTER) t = t.replace(is, (all: string, before: string, two: unknown) => (typeof two === "string" ? `${before}${two}'s` : before + cased(all.slice(before.length), to)));
   return t;

@@ -83,7 +83,8 @@ import type { RaisedRef } from "../intake/ownerSide";
 export type Refs = { kind: string; id: string; label: string; area?: string; sub?: string; when?: string; as?: "reminder" }[];
 export type Read =
   /** Sure. Each job goes by his settings, with its own receipt. */
-  | { kind: "do"; jobs: PlanJob[]; refs?: Refs }
+  /** `whole`: every word of it was in the shape it was read by ("mark my old reminders done", "delete what Dot flagged"), so nothing of it is left over (accounted.ts). */
+  | { kind: "do"; jobs: PlanJob[]; refs?: Refs; whole?: true }
   /** From his records, or a plain word from the app. `records`: false for talk, which is not an answer to a question. */
   | { kind: "answer"; text: string; card?: AnswerCard; refs?: Refs; /** Everything it showed, in order, when that is more than it draws. */ shown?: Refs; talk?: true; who?: string;
       /** He said to open it, so it opens (chat/doors.ts). */ open?: { kind: string; id: string }; /** What his assistants flagged, when the answer is those: "clear them" is about these, each as it stood when it was shown. */ flags?: readonly RaisedRef[] }
@@ -1203,7 +1204,9 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
   // "The lease ends March 1" is a day to know about.
   const ends = e.kind === "task" && !!e.date && e.date > desk.today && /\b(?:ends|starts|begins|opens|closes|expires|runs\s+out)$/i.test(e.title);
   // "Practice ran late, remind me to text coach": how it went is why he is saying it, and never a second thing to do.
-  if ((e.kind === "event" || e.kind === "task") && isTold(e.title) && (c.part ? NEWS.test(text) && !e.date && !e.start && !e.reminder : !toCome && !ends)) return null;
+  // "Remind me at 6 that the gym is closed" tells nobody anything: it is what he wants to hear at 6.
+  const ring = !!e.reminder && /\bremind\s+me\b/i.test(e.words ?? text);
+  if ((e.kind === "event" || e.kind === "task") && !ring && isTold(e.title) && (c.part ? NEWS.test(text) && !e.date && !e.start && !e.reminder : !toCome && !ends)) return null;
   // "Nothing on Sunday" is not a thing to do.
   if (/^(?:nothing|something|anything|everything|stuff|things?|it|that|this|(?:(?:no|ok|okay|so|wait|well|actually|instead|maybe|then|now|again|also|too|please|just|sorry|later|same|let['\u2019]?s)\s*)+)$/i.test(e.title)) return null;
   if ((e.kind === "event" || e.kind === "task") && !e.bill && halfRead(e.title)) return null;
@@ -1212,7 +1215,7 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
   const sure = e.confident && (e.kind === "event" ? !!e.date && (!!e.start || !!e.allDay) : true);
   if (sure) return keep(e);
   // A thing people meet for, on a day, with no clock: his usual time when his calendar has one, or the whole day. Never a guess, never a task.
-  if (e.kind === "task" && !e.confident && e.date && !e.start && !e.recurrence && !sureTask(text) && !DEADLINE.test(text) && EVENT_WORD.test(lower(e.title))) return whatTime(text, e, desk);
+  if (e.kind === "task" && !e.confident && e.date && !e.start && !e.recurrence && !sureTask(text) && !DEADLINE.test(text) && (EVENT_WORD.test(lower(e.title)) || IT_IS_ON.test(text))) return whatTime(text, e, desk);
   // "Meeting with Kim next week": everything but the day, and the day is asked for.
   const loose = e.kind === "task" && !e.confident && !e.date && !e.start && !e.often && !sureTask(text) && EVENT_WORD.test(lower(e.title)) && !looksLikeQuestion(text) ? matchDue(lower(text), today) : null;
   if (loose && !isTold(e.title)) { const said = oneShot(text), week = /week/.test(loose.text); return { kind: "question", title: "What Day?", fill: `${week ? said : said.replace(new RegExp(`\\s*${loose.text}`, "i"), "")} on `, lines: [lineCase(titleCase(said)), "Nothing saved yet"] }; }
@@ -1232,6 +1235,8 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
   if (e.kind === "task" && !e.date && shortThing(text, people) && !readNonsense(text, people.map((p) => p.data.name))) return keep({ ...e, confident: true });
   return null;
 }
+/** "The raffle is on the 9th": it takes place that day, whatever it is called. It was a thing to do by the 9th. */
+const IT_IS_ON = /^(?:(?:ok|okay|so|oh|and|also)[,\s]+)*(?:(?:the|my|our)\s+)?(?!(?:it|that|this|he|she|they|there|i|we|you|who|what)\b)(?!(?:[\w'\u2019-]+\s+){0,4}?(?:rent|mortgage|bills?|payments?|deposit|invoice|tuition|dues|fees?|taxes|balance|renewal|deadline|insurance|subscription)\b)[a-z][\w'\u2019-]*(?:\s+[\w'\u2019-]+){0,4}?\s+(?:is|are|will\s+be)\s+on\s+(?:the\s+\d|(?:(?:this|next)\s+)?(?:sun|mon|tues|wednes|thurs|fri|satur)day\b|(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d|\d{1,2}\/\d)/i;
 async function whatTime(text: string, e: ParsedEntity, desk: Desk): Promise<Read> {
   const events = await desk.events(), name = eventTitle(e.title) || e.title, date = e.date!;
   // "Every Last Thing on It Call It Off · Friday, What Time?" put a piece of his own sentence back to him as a question.

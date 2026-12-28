@@ -367,7 +367,7 @@ export async function aboutTheirs(w: World, history: readonly ChatMessage[]): Pr
     if (!now || !still) return answered([`Couldn\u2019t read what your assistants flagged \u00b7 ${still_}`], [NEEDS_DOOR]);
     const of = named(still, now, s, about), ids = new Set(of.flatMap((x) => (x.ref?.kind === "task" ? [x.ref.id] : []))), rows = (await w.desk.tasks()).filter((x) => ids.has(x.id));
     if (!rows.length) return answered([of.length ? `${of[0]!.name} Is Not a Task or a Reminder` : about.length ? `Nothing Flagged Has \u201c${about.join(" ")}\u201d in It` : `Nothing ${s.who ? `From ${called(s)} ` : ""}Is Flagged Right Now`, still_], still.length ? [NEEDS_DOOR] : [HUB]);
-    return { kind: "do", jobs: [{ content: kill ? dropped(rows) : { kind: "edit", of: "task", items: rows.map((x) => ({ id: x.id, title: x.data.text })), set: { act: "done" } }, own: true }] };
+    return { kind: "do", jobs: [{ content: kill ? dropped(rows) : { kind: "edit", of: "task", items: rows.map((x) => ({ id: x.id, title: x.data.text })), set: { act: "done" } }, own: true }], whole: true };
   }
   const stops = STOPS.exec(t), what = stops ? stops[1] ?? "" : FLAG.test(t) ? CLEARS.exec(t)?.[1] : undefined;
   if (what === undefined) return null;

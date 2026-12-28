@@ -26,7 +26,7 @@ export const REFUSAL_TEXT = {
 export const PROPOSED_NOTE = "This is now shown to the person as a card with a button. Nothing has been changed. Tell them it is waiting for their OK, and never say it is done.";
 
 /** What the model is told when a change was the person's own words and is made. */
-export const DONE_NOTE = "This is done, and the person can see this receipt in the conversation, with a way to undo it. Do not repeat it and do not remark on it. Answer anything else they asked. Beyond that, say only what they need to know and cannot see there, in one short sentence. When there is no such thing, reply with nothing at all: an empty reply is right here.";
+export const DONE_NOTE = "This is done, and the person can see this receipt in the conversation, with a way to undo it. Do not repeat it and do not remark on it. Answer anything else they asked. Beyond that, say only what they need to know and cannot see there, in one short sentence. When they told you something that matters to them, one short human line about that is right too. When there is no such thing, reply with nothing at all: an empty reply is right here.";
 
 /** What it is told of a part of a change that was left off. */
 export const LEFT_OFF_NOTE = "Their words do not hold this, so it was not saved with it. If they did say it, put it on with a call of its own, in the words they used. If they did not, leave it off and do not mention it.";
@@ -96,7 +96,7 @@ const TOOL_RULES = [
   "What the person says is the instruction. When a line tells you what is on their calendar, what they have to do, what they spent, what somebody owes, something worth knowing about them or their world, or that any of it has changed, put it where it belongs with your tools now, in this turn. Never answer a plain statement by asking whether to save it, and never offer to do what you can do.",
   "An event is an event, with the day and the times they gave: create_event adds it to their calendar. Never say that you cannot add one, or anything else your tools do, and never offer one kind of thing in place of another.",
   "One line can hold several things. Make one call for each, all of them in the same step unless one needs what another returns. Each stands by itself: when one cannot be done the rest still are, and you say which one was not.",
-  "Ask only for something that is missing and really theirs to say, such as which of two people. Put it to them with offer_choices, never as an open question in words, and do everything else in the line first. An event with a day and no time is not one of these: call create_event without a time, and the app asks for it.",
+  "Ask only for something that is missing and really theirs to say, such as which of two people. Put it to them with offer_choices, and do everything else in the line first. Only where there is nothing to choose from, such as a name or an amount, ask it in one short question in words. An event with a day and no time is not one of these: call create_event without a time, and the app asks for it.",
   "When no tool here does what they asked, give the whole job to their team with hand_off. Never tell them that something cannot be done, never tell them to do it themselves, and never leave a request without an answer or a hand-off.",
   "What is listed in front of their words is enough for most lines: act on it at once, by its ref. For anything it does not hold, look things up with your tools instead of guessing. Search before you say whether something exists, and use only refs that are listed or that a tool returned, never one you made up.",
   "When they point back at something said before (\"the tasks I asked for\", \"what I told you last week\", \"that one\"), find it: read what is above, then search the conversation and read around it. If it is not there after you have looked, say plainly that you cannot find it.",
@@ -167,6 +167,8 @@ export const NOT_AN_END = {
 export const ASKED_NOT_DONE = "(From the app, not the person: they asked a question, and nothing you just said you did has been done. Answer the question itself, in a sentence or two, from what you looked up. If a change would help, ask for it with its tool and it goes on a card for them. Never say something is done unless a tool said so.)";
 export const NOT_DONE_YET = "(From the app, not the person: nothing you just said you did has been done, because no tool was called for it. Make the calls now, one for each thing they asked for, and say that something is done only when a result says so. If no tool does it, call hand_off with the whole job.)";
 export const HANDED = /^\W*HAND[ _-]?OFF\W*$/i;
+/** Its word for a line of which the app had done all there was to do (chatPrompt.ts, alreadyDone). Never drawn. */
+export const NOTHING_LEFT = /^\W*NOTHING[ _-]?LEFT\W*$/i;
 
 /** Said to the model, after the person's own words, when its reply to them came back with nothing in it. No screen draws it. */
 export const EMPTY_AGAIN = "(From the app, not the person: your last reply came back empty. Answer them now in words, or make the tool call their request needs.)";

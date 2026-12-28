@@ -27,18 +27,23 @@ export interface Words {
 const parts = (s: string) => [...new Set(wordsIn(s).flatMap((w) => (/[:/-]/.test(w) ? w.split(/[:/-]/) : [w])).map(stem).filter((w) => w && !SMALL.has(w)))];
 const numeric = (w: string) => /^\d/.test(w);
 const COUNTED = /^(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|dozen|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|half|quarter)$/;
-/** The words that carry a name. */
-const carry = (s: string) => parts(s).filter((w) => !KINDS.has(w) && !DONE_WITH.has(w) && !numeric(w) && !COUNTED.test(w));
+/** The words that carry a name. One letter by itself carries nothing: "the L screen" is what he said as "the el screen". */
+const carry = (s: string) => parts(s).filter((w) => (w.length > 1 || numeric(w)) && !KINDS.has(w) && !DONE_WITH.has(w) && !numeric(w) && !COUNTED.test(w));
+
+/** How he writes a word short: "eye dr" is the Eye Doctor. */
+const SHORT: Record<string, string> = { dr: "doctor", doc: "doctor", docs: "documents", appt: "appointment", mtg: "meeting", bday: "birthday", st: "street", ave: "avenue", apt: "apartment", hw: "homework", bball: "basketball", tourney: "tournament", reg: "registration", ref: "referee", pic: "picture", pics: "pictures", vid: "video", res: "reservation", rez: "reservation", temp: "temperature", govt: "government", insur: "insurance", ortho: "orthodontist", derm: "dermatologist", pt: "physical therapy", dl: "driver license" };
+/** A number that a phone writes down as a word when it is said after what it numbers: "station to", "field for". For what a name may hold, never for what it cost. */
+const BY_EAR = /\b(?:station|field|court|room|gate|lane|group|team|number|level|week|game|phase|part|step|section|door|unit|page|aisle|row|table|bus|route|bay|cage|mound|hole|pod|zone|flight|track)\s+(to|too|two|for|fore|won|ate)\b/gi, EAR: Record<string, number> = { to: 2, too: 2, two: 2, for: 4, fore: 4, won: 1, ate: 8 };
 
 export function reader({ said, known = [], near = [] }: Words) {
-  const mine = parts(said), numbers = everyNumber(said), has = (w: string) => mine.some((h) => alike(h, w));
+  const mine = [...parts(said), ...wordsIn(said).flatMap((w) => (Object.hasOwn(SHORT, w) ? parts(SHORT[w]!) : []))], numbers = everyNumber(said), heard = [...said.matchAll(BY_EAR)].map((m) => EAR[m[1]!.toLowerCase()]!), has = (w: string) => mine.some((h) => alike(h, w));
   /** Things of his that he named in part, or by their number: the whole of such a name is his. */
   const theirs = [...near, ...known.filter((k) => carry(k).some(has) || [...everyNumber(k)].some((n) => n >= 10 && numbers.has(n)))];
-  const more = new Set(theirs.flatMap(parts)), counts = new Set([...numbers, ...theirs.flatMap((k) => [...everyNumber(k)])]);
+  const more = new Set(theirs.flatMap(parts)), counts = new Set([...numbers, ...heard, ...theirs.flatMap((k) => [...everyNumber(k)])]);
   const ok = (w: string) => has(w) || [...more].some((h) => alike(h, w));
   /** Is this name, or this sentence, made of what he said? One word in `of` may be somebody else's ("the certificate" is the Insurance Certificate), and no
    *  number may. */
-  const his = (text: string, of = 3): boolean => {
+  const holds = (text: string, of: number): boolean => {
     const need = carry(text), all = parts(text);
     // A day of the month is checked as a day, wherever a day is checked. "12U" is his when he said "12u".
     const bare = text.replace(/\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?:st|nd|rd|th)?\b/gi, " ").replace(/\b\d{1,2}(?::\d\d)?\s*(?:am|pm)\b/gi, " ")
@@ -47,6 +52,12 @@ export function reader({ said, known = [], near = [] }: Words) {
     if (wordsIn(bare).some((w) => /\d/.test(w) && !mine.includes(stem(w)) && !(w.match(/\d+(?:\.\d+)?/g) ?? []).every((n) => counts.has(Number(n))))) return false;
     if (!need.length) return all.length ? all.some((w) => ok(w) || (numeric(w) && counts.has(Number(w)))) : false;
     return need.filter(ok).length >= need.length - Math.floor(need.length / of);
+  };
+  /** A record of his named whole inside it is his too ("ask Tyler's dad about the $150 for December lessons"), as long as the rest of it is what he said. */
+  const his = (text: string, of = 3): boolean => {
+    if (holds(text, of)) return true;
+    const low = text.toLowerCase(), rest = known.filter((k) => wordsIn(k).length > 2 && low.includes(k.toLowerCase())).reduce((t, k) => t.split(k.toLowerCase()).join(" "), low);
+    return rest !== low && carry(rest).length > 0 && holds(rest, of);
   };
   /** Did he name this thing of his? One word of it is enough, or its number: which of two it was is what the receipt says. */
   const names = (title: string): boolean => {

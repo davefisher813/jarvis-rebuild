@@ -27,9 +27,9 @@ const NOT_AN_END = /\s(?:now\s+not|not\s+now|not|only|there|here|again|though|ei
 /** Nothing but how much, how many or how he wants it said: "Twice", "Just the Number", "Short Version". */
 const NO_THING = /^(?:(?:just|only|the|a|an|and|but|with|no|short|quick|simple|full|exact|one|word|line|sentence|liner)\s+)*(?:number|numbers|answer|version|gist|summary|basics|details|total|count|twice|once|thrice|again|short|quick|fast|asap|both|all|none|neither|same|words?|sentences?|lines?|yes|no|nope|yep|maybe|okay|alright|sure|times?|idea|clue|joke|kidding|curious|wondering|checking|asking|saying|sayin)$/;
 /** An alarm of his, or the list itself, named inside something new: "Reminder Lock the Shed", "Meds Reminder Weekdays Only". */
-const ITS_OWN_WORDS = /\b(?:reminders?|alarms?|calendar|to-?dos?|inbox)\b/, FOR_SOMEBODY = /^(?:send|text|email|make|write|print|post|give|share|draft|set|check|buy|order|get|hang|update|sync|clean|clear|sort)\b/;
+const ITS_OWN_WORDS = /\b(?:reminders?|alarms?(?!\s+(?:company|guys?|man|people|system|code|panel|tech\w*|installer|service|monitoring)\b)|calendar|to-?dos?|inbox)\b/, FOR_SOMEBODY = /^(?:send|text|email|make|write|print|post|give|share|draft|set|check|buy|order|get|hang|update|sync|clean|clear|sort)\b/;
 /** A number standing by itself is an hour, an amount or a count of something, and "12U", "5K", "Room 4", "Week 3" and "Buy 3 boxes" are not that. */
-const LOOSE_NUMBER = /(?:^|\s)(?:\$\s?)?(?:\d+(?:[.:]\d+)?|\d+\s?(?:-|to|til|till)\s?\d+)(?=\s*(?:$|[,.;]|\s(?:at|on|for|to|til|till|until|now|not|and|with|pm|am|today|tonight|tomorrow|is|was|in)\b))/, COUNTED = /\b(?:room|rm|court|field|grade|week|day|game|group|team|age|unit|route|exit|level|phase|part|no|number|section|cage|lane|hole|chapter|round|class|version|highway|gate|door|suite|apt|apartment|step|season|period|set|quarter|q|size|channel|vol|volume|track|page|platform|pool|station|area|zone|bus|flight|top|class\s+of|spring|summer|fall|winter|by)\s+#?\d+|\b(?:table|reservation|reservations|party|group|room|dinner|lunch|brunch|tee\s+time|seats?|spots?|tickets?)\s+(?:for|of)\s+\d+|\b20\d\d\b/;
+const LOOSE_NUMBER = /(?:^|\s)(?:\$\s?)?(?:\d+(?:[.:]\d+)?|\d+\s?(?:-|to|til|till)\s?\d+)(?=\s*(?:$|[,.;]|\s(?:at|on|for|to|til|till|until|now|not|and|with|pm|am|today|tonight|tomorrow|is|was|in)\b))/, COUNTED = /\b(?:room|rm|court|field|grade|week|day|game|group|team|age|unit|route|exit|level|phase|part|no|number|section|cage|lane|hole|chapter|round|class|version|highway|gate|door|suite|apt|apartment|step|season|period|set|quarter|q|size|channel|vol|volume|track|page|platform|pool|station|area|zone|bus|flight|top|class\s+of|spring|summer|fall|winter|by)\s+#?\d+|\b(?:table|reservation|reservations|party|group|room|dinner|lunch|brunch|tee\s+time|seats?|spots?|tickets?)\s+(?:for|of)\s+\d+|\b20\d\d\b|\b(?:the|that|his|her|their|my|our)\s+\$\s?\d/;
 /** What he pays, lends or puts away is an order with its amount in it: "Pay the Ref $40", "Loan Marco 40", "Put 200 in Savings". */
 const SUM_TO = /^(?:pay|repay|tip|loan|lend|venmo|zelle|cash\s?app|paypal|wire|deposit|transfer|withdraw|refund|invoice|bill|charge|quote|raise|split|sell|offer|donate|send|give|bring|take\s+out|put\s+\$?\d[\d,.]*\s+(?:in|into|toward|towards|on)|save|budget|collect|get|need|owe|bench|squat|deadlift|run|do|lift|press)\b/;
 /** What he does with a thing he has, and never what a new one is called: "Cancel Dinner", "Give Eli an Extra Half Hour", "Flip Arjun and Jaylen". */
@@ -45,6 +45,11 @@ const SMALL = new Set("a an the my our your his her their this that and or of to
 /** "Flip Kim and Marco", "cancel dinner with Tessa": what he wants done to something he has, whatever it could not be read as. */
 export const doneToHis = (name: string, own: readonly string[]): boolean => { const t = flat(name); return DONE_TO_IT.test(t) && touches(own, wordsIn(t).filter((w) => !SMALL.has(w)).slice(1)); };
 
+/** One trip, or one thing to do, with what is on it: "Buy Milk, Eggs and Bread", "Bring Cones, Water and a Rake". One verb, plain things, and an "and" before the last. */
+const ONE_ERRAND = /^(?:buy|get|grab|pick\s+up|bring|pack|order|return|drop\s+off|need|find|print|wash|clean|load|unload)\s+\S[^,]*(?:,\s+[^,]+)+(?:,\s+|\s+)(?:and|&)\s+\S[^,]*$/;
+/** Somebody needs something of him: "Marco Needs the Roster", "The Bank Needs a Call". What it is stands right after, and it is no order about anything ("Kim wants to move it"). */
+const THEY_NEED = /^(?:(?:the|my|our)\s+)?(?!(?:it|that|this|he|she|they|who|what)\b)[a-z][\w'-]*(?:\s+[\w'-]+)?\s+(?:needs|wants)\s+(?!(?:to|me|us|you|it|that|this|him|her|them|help)\b)\S+(?:\s+\S+){0,4}$/;
+
 /** What is wrong with the name of an event, a task or a reminder. `ring`: what a reminder says, which may be a sentence ("the rent is due"). */
 export function doubtName(name: string, kind: "event" | "task" | "ring", o: NameOf): Doubt | null {
   const t = flat(name), act = o.verb && kind !== "event", words = wordsIn(t).filter((w) => !SMALL.has(w));
@@ -54,11 +59,12 @@ export function doubtName(name: string, kind: "event" | "task" | "ring", o: Name
   if (NOT_AN_END.test(t)) return act || kind === "ring" || /^be there$/.test(t) ? "some" : "half";
   // Several things in one name, each cut off by a comma, where one of them is said rather than named.
   const cut = t.split(/\s*[,;]\s*/).filter(Boolean);
+  if (kind === "task" && ONE_ERRAND.test(t) && cut.every((c) => c.split(/\s+/).length < 8 && !LOOSE_NUMBER.test(c) && !SAID_OF.test(c) && !VERBS_IN.test(c) && !POINTS.test(c))) return null;
   if (cut.length > 1) { if (cut.length > 2 && cut.some((c) => LOOSE_NUMBER.test(c) || SAID_OF.test(c) || VERBS_IN.test(c) || /^(?:and\s+)?to\s/.test(c) || POINTS.test(c))) return "half"; if (kind === "event" && wordsIn(cut[0]!).length < 2) return "half"; return "some"; }
   if (ITS_OWN_WORDS.test(t) && !(act && FOR_SOMEBODY.test(t)) && !/^(?:my\s+)?alarm$/.test(t)) return "some";
   if (kind === "ring") return HE_IN_IT.test(t) || !act ? null : DONE_TO_IT.test(t) && (!o.own || touches(o.own, words)) && /^(?:cancel|move|push|bump|turn|stop|flip|swap|switch|change)/.test(t) ? "some" : null;
   if (LOOSE_NUMBER.test(t) && !COUNTED.test(t) && !(kind !== "event" && SUM_TO.test(t))) return "some";
-  if (!act && VERBS_IN.test(t)) return "some";
+  if (!act && VERBS_IN.test(t) && !(kind === "task" && THEY_NEED.test(t))) return "some";
   if (kind === "event" && POINTS.test(t)) return "some";
   if (kind === "task" && DONE_TO_IT.test(t) && (!o.own || touches(o.own, words.slice(1)))) return "some";
   // "The Clinic", said on the way to something else, is the one he has.

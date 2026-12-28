@@ -265,13 +265,14 @@ export function clashesOf(c: { kind: string }, events: readonly EventItem[], hom
   if (!isAppChange(c)) return [];
   // The rest of a series, moved, has an id of its own: "Overlaps Practice at 6:30" was said of the very practice that had just been moved there.
   const own_ = "copyId" in c ? c.copyId : undefined;
-  const lines = (moving: EventData, to: Slot, ignore?: string) => {
-    const hits = trueClashes(own_ ? events.filter((e) => e.id !== own_) : events, moving, to, home, ignore);
+  const lines = (moving: EventData, to: Slot, ignore?: string, itself: (e: EventItem) => boolean = () => false) => {
+    const hits = trueClashes(events.filter((e) => e.id !== own_ && !itself(e)), moving, to, home, ignore);
     return hits[0] ? [clashWords(hits[0]) + (hits.length > 1 ? ` · ${hits.length - 1} More` : "")] : [];
   };
   if (c.kind === "move_event" && !c.instead) {
     const ev = events.find((e) => e.id === c.id);
-    return ev ? lines(ev.data, c.to, c.id) : [];
+    // Every one of them, moved from a day on, is a series of its own by now: practice was said to overlap practice.
+    return ev ? lines(ev.data, c.to, c.id, (e) => e.data.title === ev.data.title && e.data.start === c.to.start) : [];
   }
   if (c.kind === "save") return c.plan.flatMap((p) => {
     const r = p.result;

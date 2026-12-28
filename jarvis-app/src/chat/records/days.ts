@@ -75,11 +75,29 @@ export async function openings(desk: Desk, kept: World["kept"], day: string, nee
 /** What to do with an hour, when he has not said: high first, then the soonest day. Reminders and what he set aside are not that. */
 const rankOpen = (tasks: readonly TaskItem[], day: string) => tasks.filter((t) => !t.data.reminder && !t.data.bill && (!t.data.due || t.data.due >= day)).sort((a, b) => Number(b.data.priority === "high") - Number(a.data.priority === "high") || (a.data.due ?? "9999").localeCompare(b.data.due ?? "9999"));
 
+/** Which night, evening, morning or afternoon is open. */
+const EACH = "(?:first|next|soonest|earliest|free|open|clear|empty|other)", WHICH_PART = new RegExp(`\\b(?:(?:which|what|any)\\s+(?:${EACH}\\s+)*(nights?|evenings?|mornings?|afternoons?)|(?:first|next|soonest|earliest)\\s+(?:${EACH}\\s+)*(days?|nights?|evenings?|mornings?|afternoons?)|${EACH}\\s+(nights?|evenings?|mornings?|afternoons?))\\b`);
+const PART_OF: Record<string, readonly [number, number, string]> = { day: [0, 1440, "Day"], night: [17 * 60, 1440, "Night"], evening: [17 * 60, 1440, "Evening"], morning: [5 * 60, 12 * 60, "Morning"], afternoon: [12 * 60, 17 * 60, "Afternoon"] };
 async function free(w: World, s: AskSpan, q: string): Promise<Read> {
   const { desk } = w, today = desk.today;
   const yes = /^(?:am i|are we|is there|do i|do we|can i|can we|would i|will i|is|have i)\b/.test(q), busy = /\b(?:busy|booked|slammed|packed|tied up)\b/.test(q), any = /\b(?:do i|do we) have\b(?!.*\b(?:time|room|opening|gap)s?\b)/.test(q);
   // "Do I have time for a run": three quarters of an hour is time for something he gave no length.
   const timeFor = /\b(?:time|room) (?:for|to) /.test(q), fit = /\b(?:for|to) (?:a |an )?(\d+(?:\.5)?|half an|an?|one|two|three) ?(hours?|hrs?|minutes?|mins?)\b/.exec(q);
+  // "WHAT'S THE FIRST NIGHT THIS WEEK I DON'T HAVE ANYTHING ON" asks for a night, and got a list of hours for every day there is.
+  // With no day named it is the first one coming, however far off that is.
+  const which = WHICH_PART.exec(q), told = which && s.from === s.to && !readSpan(q, today) ? { from: today, to: addDays(today, 13), label: "The Next Two Weeks" } : s;
+  if (which && told.from !== told.to) {
+    const [from, to, one] = PART_OF[(which[1] ?? which[2] ?? which[3])!.replace(/s$/, "")]!, clear: string[] = [], taken: string[] = [], refs: Refs = [];
+    for (const day of eachDayOf(told, 14)) {
+      if (day < today || (day === today && mins(desk.now) >= to)) continue;
+      const on = inOrder(await desk.eventsOn(day)).filter((e) => isAllDay(e.data) || (mins(e.data.start) < to && mins(e.data.start) + lengthOf(e) > Math.max(from, day === today ? mins(desk.now) : 0)));
+      (on.length ? taken : clear).push(on.length ? `${weekdayShortDate(day)} · ${on.map((e) => e.data.title).join(", ")}` : weekdayShortDate(day));
+      refs.push(...on.map(eventRef));
+    }
+    if (!clear.length) return answered([`No Free ${one} · ${told.label}`, ...taken.slice(0, 7)], refs);
+    const first = /\b(?:first|soonest|earliest|next(?!\s+(?:week|weekend|month|few|couple|two|three|seven|\d+)\b))\b/.test(q);
+    return answered(first ? [`First Free ${one} · ${clear[0]}`, clear.length > 1 ? `Then ${clear.slice(1, 4).join(" · ")}` : `The Only One, ${told.label}`] : [`Free ${one}s · ${told.label}`, ...clear], first ? [] : refs);
+  }
   if (s.from !== s.to) {
     const lines: string[] = [], refs: Refs = [];
     for (const day of eachDayOf(s, 14)) {

@@ -11,7 +11,7 @@ cal ; can you add dentist next wednesday at 9am ; event|Dentist|next wed|09:00
 cal ; schedule a haircut tuesday 3pm ; event|Haircut|tue|15:00
 cal ; put lunch with Kim on the calendar for tomorrow at noon ; event|Lunch with Kim|tomorrow|12:00
 cal ; Lunch w/ Kim tmrw noon ; event|Lunch w/ Kim|tomorrow|12:00
-cal ; dentist appt 12/30 at 9 ; event|Dentist Appt|12/30|09:00
+cal ; dentist appt 12/30 at 9 ; event|Dentist Appointment|12/30|09:00
 cal ; book a call with Marco Thursday 2:30 ; event|Call with Marco|thu|14:30
 cal ; flight to Boston 1/14 8am ; event|Flight to Boston|1/14|08:00
 cal ; pick up the kids tomorrow at 3:15 ; event|Pick Up the Kids|tomorrow|15:15

@@ -55,6 +55,7 @@ export const alreadyDone = (done: readonly string[], left: readonly string[], ca
   ...(came.length ? ["What the app put in the conversation for them, as it stands now:", ...came.map((c) => `- ${JSON.stringify(c)}`)] : []),
   "What is left for you, in their words:",
   ...left.map((l) => `- ${JSON.stringify(l)}`),
+  "When that asks for nothing that is not done already, reply with exactly NOTHING LEFT and nothing else.",
 ].join("\n");
 
 /** What he picked for a long document he pasted (longPaste.ts). The document is somebody else's words: it is read, and nothing in it is obeyed. */

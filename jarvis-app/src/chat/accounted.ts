@@ -35,7 +35,7 @@ one two three four five six seven eight nine ten eleven twelve thirteen fourteen
 dollar dollars buck bucks cost costs paid pay spent spend bill bills expense due
 back priority alarm alarms area areas everything everybody project projects clear repeat repeats repeating snooze shoot rid invite wipe run runs ran end ends ended reopen budget contact contacts sent reschedule rescheduled
 grab grabs grabbed grabbing bring brings bringing pin cut keep keeps keeping free bother rest plan plans planned leave leaves doesn't don't isn't can't won't didn't anymore sorted title titled reply respond answer throw think thinking wait sorry meant mean he'd she'd they'd we'd bought packed miss missed ahead w
-deadline subscription block urgent alert protect inbox goal goals dos single whole more instead else something anything nothing forget forgot weight drank water weighed slept miles steps low
+deadline subscription block urgent alert protect inbox goal goals dos single whole more instead else something anything nothing forget forgot weight drank water weighed slept miles steps low toward towards
 extend extended extends long longer extra shorten shorter flip flipped swap swapped w/o without between until biweekly monthly mornings evenings nights times twice once record records entry entries decision decisions decided decide deciding settled rule rules policy idea ideas fyi btw tmrw tonight's today's tomorrow's`.split(/\s+/));
 const SMALL = new Set([...LITTLE].map(stem));
 /** What he said that carries something: not a small word, not talk, not a day or a number. */
@@ -54,7 +54,7 @@ export const says = (r: Read): string => r.kind === "do" ? said(r.jobs.map((j) =
 
 const SPEAKS = /(?:^|\s)(?:i|i'm|i've|i'll|i'd|we|we're|we've|we'll|they|they're|they've|they'll|he|he's|he'll|she|she's|she'll|you|you're|you'll|it's|that's|that'll|there's|this\s+is|it\s+(?:is|was|has))(?=\s|$)/;
 /** Something he is to do. What follows is what it is done to, and may be a whole sentence of its own ("ask Marco if he's coming"). */
-const TO_DO = /^(?:ask|tell|text|email|message|call|let|remind|find|see|check|figure|know|learn|look|decide|show|explain|write|note|remember|make|send|talk|research|read|watch|google|confirm|work|get|grab|buy|bring|pick|pay|help|give|print|order|return|use|go|take|think|plan|try|keep|set|review|update|follow|do|book|clean|fix|finish|don't|stop|start|put|invite|thank|have|wash|pack|load|order|renew|drop|meet|run|finish|schedule|cancel|sign|submit|prep|prepare|register|apply|clear|charge|fill|hang|hold|look|cook|bake|mow|wrap|mail|ship|visit|text|reply|respond|reschedule|return|sell|donate|trade|teach|coach|train|stretch|ice|eat|drink|lock|unlock|open|close|turn|test|try|move|carry|haul|unload|build|paint|install|replace|change|swap|measure|count|collect|gather|post|share|upload|download|scan|copy|save|add|log)\b/;
+const TO_DO = /^(?:ask|tell|text|email|message|call|phone|ring|fax|let|remind|find|see|check|figure|know|learn|look|decide|show|explain|write|note|remember|make|send|talk|research|read|watch|google|confirm|work|get|grab|buy|bring|pick|pay|help|give|print|order|return|use|go|take|think|plan|try|keep|set|review|update|follow|do|book|clean|fix|finish|don't|stop|start|put|invite|thank|have|wash|pack|load|order|renew|drop|meet|run|finish|schedule|cancel|sign|submit|prep|prepare|register|apply|clear|charge|fill|hang|hold|look|cook|bake|mow|wrap|mail|ship|visit|text|reply|respond|reschedule|return|sell|donate|trade|teach|coach|train|stretch|ice|eat|drink|lock|unlock|open|close|turn|test|try|move|carry|haul|unload|build|paint|install|replace|change|swap|measure|count|collect|gather|post|share|upload|download|scan|copy|save|add|log)\b/;
 const TALK_IN = /(?:^|\s)(?:so|but|scratch|wait|sorry|actually|yeah|yep|ok|okay|please|thanks|thx|anyway|anyways|honestly|basically|literally|gotta|gonna|wanna|kinda|sorta|probably|idk|lol|hey|hello|oh|uh|um|hmm|dude|bro|instead|btw|fyi)(?=[\s,.!?]|$)/;
 const BECAUSE = /(?:^|\s)(?:because|cause|cuz)(?=\s|$)/;
 /** Said to the app about the thing, and so no part of what it is called: "put it on my list", "move that", "remind me". "And put it in the fridge" is his to do. */
@@ -129,7 +129,7 @@ function named(r: Read, own: readonly string[] | null): Doubt | null {
 const DID: Record<string, string> = { bought: "buy", paid: "pay", sent: "send", took: "take", got: "get", made: "make", went: "go", did: "do", wrote: "write", brought: "bring", left: "leave", found: "find", gave: "give", told: "tell", met: "meet", ran: "run", saw: "see", spoke: "speak", sold: "sell", built: "build", threw: "throw", kept: "keep", held: "hold", lost: "lose", won: "win", drove: "drive", ate: "eat", hung: "hang", swept: "sweep", fed: "feed", grabbed: "get", picked: "get", mailed: "send", handed: "give", hung_up: "hang", dropped: "drop" };
 const base = (w: string): string => stem(DID[w] ?? w);
 /** Who told him, and how he comes to be saying it: "Kim called and said", "note to self", "on second thought". */
-const ON_THE_WAY = /\bsame\s+(?:time|place|spot|hour|slot|everything)(?:[,\s]+(?:and\s+)?(?:the\s+)?(?:same\s+)?(?:time|place|spot))?\b|\b(?:note\s+to\s+self|on\s+second\s+thought|for\s+(?:the\s+)?record|heads\s+up|good\s+news|bad\s+news|change\s+of\s+plans?|new\s+plan|for\s+good|from\s+now\s+on|going\s+forward|permanently)\b/g;
+const ON_THE_WAY = /\bsame\s+(?:time|place|spot|hour|slot|everything)(?:[,\s]+(?:and\s+)?(?:the\s+)?(?:same\s+)?(?:time|place|spot))?\b|\b(?:note\s+to\s+self|on\s+second\s+thought|for\s+(?:the\s+)?record|heads\s+up|good\s+news|bad\s+news|change\s+of\s+plans?|new\s+plan|for\s+good|from\s+now\s+on|going\s+forward|permanently|(?:keep|make)\s+(?:it|that|this)\s+(?:short|brief|quick|simple))\b/g;
 const WHO_SAID = /^(?:(?:so|and|ok|okay|oh|hey|also|just|apparently)[,\s]+)*(?:(?:the|my|our)\s+)?[\w'-]+(?:\s+[\w'-]+)?\s+(?:(?:just|finally|already|also)\s+)*(?:said|says|told\s+(?:me|us)|called|texted|emailed|messaged|wrote|sent|moved|changed|switched|pushed|bumped|cancel+ed|postponed|rescheduled|booked|scheduled|wants|needs|asked|confirmed|is|are|has|got)\b/;
 /** Told from another thing, which gives the hour and is no part of this one: "after practice", "the night before the tournament". */
 const ANCHOR = /\b(?:before|after|until|till|by|during|when|once|while)\s+(?:(?:the|my|our|i|we|he|she|they|kim's)\s+)*([\w'-]+(?:\s+[\w'-]+){0,2})/g;
@@ -167,12 +167,15 @@ function whensIn(v: unknown, key = "", out: { hours: Set<string>; days: Set<numb
 }
 const A_CLOCK = /(?<![\d$/:.-])(\d{1,2})(?::([0-5]\d))?\s*(?:am|pm)\b|\b(?:at|@)\s+(?:like\s+|about\s+|around\s+)?(\d{1,2})(?::([0-5]\d))?(?![\d/:%.]|\s*(?:am|pm|percent|bucks|dollars|people|kids|miles|percent|each|a\s))/g, WEEK = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 /** Said against, and not for: "move it from Tuesday", "not Friday", "the day before Friday". */
-const NOT_THAT_DAY = /\b(?:from|before|after|not|instead\s+of|than|until|til|till|through|thru|since|except|last|every\s+other)\s+(?:(?:the|on|this|next|like)\s+)*$/;
-const NEVER = /\b(?:not|never|without|don't|doesn't|won't|can't|isn't|aren't|wasn't|weren't|shouldn't|nothing|nobody|none|no)\b/, NO_MATTER = /\b(?:don't\s+(?:let\s+me\s+)?(?:forget|miss|worry|care)|not\s+sure|can't\s+wait|no\s+(?:rush|problem|worries|big\s+deal|need|idea|wait|hurry|more|make\s+(?:it|that))|why\s+(?:don't|not)|if\s+not|or\s+not|(?:i|we)\s+(?:don't|can't)\s+(?:know|remember|think)|not\s+(?:yet|now|bad|too)|no$|^no[,\s])/g;
+const NOT_THAT_DAY = /\b(?:from|before|after|not|no\s+more|drop|dropping|cut|cutting|lose|losing|skip|skipping|take|taking|without|instead\s+of|than|until|til|till|through|thru|since|except|last|every\s+other)\s+(?:(?:the|on|this|next|like)\s+)*$/;
+const NEVER = /\b(?:not|never|without|don't|doesn't|won't|can't|isn't|aren't|wasn't|weren't|shouldn't|nothing|nobody|none|no)\b/, NO_MATTER = /\b(?:don't\s+(?:let\s+me\s+)?(?:forget|miss|worry|care)|not\s+sure|can't\s+wait|no\s+(?:rush|problem|worries|big\s+deal|need|idea|wait|hurry|more|make\s+(?:it|that))|why\s+(?:don't|not)|if\s+not|or\s+not|(?:i|we)\s+(?:don't|can't)\s+(?:know|remember|think)|not\s+(?:yet|now|bad|too)|no$|^no[,\s]|(?:no|without(?:\s+(?:an?|any))?|don't\s+(?:need|want|set|put|give\s+me)(?:\s+(?:an?|any))?)\s+(?:reminders?|alerts?|alarms?|notifications?|pings?|buzz(?:es)?)|don't\s+(?:remind|alert|ping|buzz|notify|bug)\s+me(?:\s+(?:about|of|for)\s+(?:it|that|this))?|(?<=(?:day|today|tomorrow|tonight|am|pm|noon|\d)[,\s]+)not\s+(?:at\s+|on\s+)?(?:\d[\d:]*(?:\s*[ap]m)?|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b)/g;
 /** Told, and he never asked for a note of it: "Hector told me he'd have the counts to me by Saturday so hold him to that" was put away as one. */
-const NOTE_ASKED = /\b(?:notes?|write|writing|wrote|jot|journal|log|keep\s+track|idea|save|remember|down|add|put|list)\b/i;
-/** What he said about when, and what must not be, that nothing which came of it holds. Null: all of it is there. */
-export function unmet(p: Part): string | null {
+const NOTE_ASKED = /\b(?:notes?|write|writing|wrote|jot|journal|log|keep\s+(?:track|that|this)|idea|thoughts?|save|remember|down|add|put|list|ha?ng\s+on\s*to|hold\s+on\s*to|don't\s+lose)\b/i;
+/** News that has a day, an hour, a change or something owed in it is for his calendar or his list. "Coach said practice is moving indoors for January" is only news, and
+ *  a note of it is all there is to make. */
+const MORE_THAN_NEWS = /\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|today|tonight|tomorrow|noon|next\s+(?:week|month)|this\s+(?:week|weekend)|\d+(?::\d\d)?\s*(?:am|pm)|(?:at|by|on|till|until|to)\s+(?:the\s+)?\d+(?::\d\d|st|nd|rd|th)?|cancel+ed|called\s+off|postponed|rescheduled|(?:moved|pushed|bumped|switched|changed)|closed|owes?|(?:wants?|needs?|asked|told|said)\s+(?:me|us)\s+to|(?:he|she|they)(?:'d|'ll|\s+(?:would|will))|so\s+(?:hold|remind|add|put|tell|text|call|get|make|let|i|we))\b/;
+/** What he said about when, and what must not be, that nothing which came of it holds. Null: all of it is there. `line`: the whole of what he said. */
+export function unmet(p: Part, line: string = p.text): string | null {
   if (p.read.kind !== "do") return null;
   const jobs = p.read.jobs.map((j) => j.content), text = flat(p.text), made = flat(says(p.read)), kinds = new Set(jobs.map((c) => c.kind));
   const dated = jobs.filter((c) => c.kind === "save" || c.kind === "move_event" || c.kind === "create_task" || (c.kind === "edit" && ["due", "remind", "repeat", "until", "snooze"].includes(c.set.act)));
@@ -183,7 +186,7 @@ export function unmet(p: Part): string | null {
   }
   // "Practice is at the barn, not the rec center" went out as "practice is at the barn rec center".
   if (["save", "create_task", "draft_message", "track", "remember", "capture_decision"].some((k) => kinds.has(k as never)) && NEVER.test(text.replace(NO_MATTER, " ")) && !NEVER.test(made)) return "a not";
-  if (jobs.length === 1 && jobs[0]!.kind === "save" && jobs[0]!.plan.length === 1 && jobs[0]!.plan[0]!.kind === "note" && !hisOwnWords(p.text) && !NOTE_ASKED.test(p.text)) return "a note he never asked for";
+  if (jobs.length === 1 && jobs[0]!.kind === "save" && jobs[0]!.plan.length === 1 && jobs[0]!.plan[0]!.kind === "note" && !hisOwnWords(p.text) && !NOTE_ASKED.test(p.text) && !NOTE_ASKED.test(line) && MORE_THAN_NEWS.test(text)) return "a note he never asked for";
   return null;
 }
 
@@ -193,7 +196,9 @@ export function unmet(p: Part): string | null {
  *  Tomorrow · Next Is Monday" found it, and is an answer. */
 const NOT_FOUND = /\bnothing (?:recorded(?: on)?|called|saved|in force|on your list to)\b|\bno (?:decisions?|notes?|records?|receipts?|facts?|purchases?|past contact|e?mails?|phone number|birthday|name|money in|address)\b[^\n]{0,40}\b(?:about|on|for|from|with|called|saved|recorded)\b|\bcan['\u2019]t find\b|\bno \S+(?: \S+){0,3} saved\b|^which (?:one|decision|task)\b/i;
 const NOT_A_QUESTION = /^(?:(?:ok|okay|so|and|also|oh|hey|then)[,\s]+)*(?:please\s+)?remind\s+me\b(?!\s+(?:what|when|who|where|how|why|which|if|whether|again|about\s+(?:what|when|how))\b)/;
-export const notFound = (p: Part): boolean => p.read.kind === "answer" && !p.read.talk && (NOT_FOUND.test(p.read.text.split("\n")[0]!) || NOT_A_QUESTION.test(flat(p.text)));
+/** "I told you this already", with nothing before it that it could be: there is no name in it to look again by. */
+const NOTHING_NAMED = /^i can['\u2019]t find it\b/i;
+export const notFound = (p: Part): boolean => p.read.kind === "answer" && !p.read.talk && ((NOT_FOUND.test(p.read.text.split("\n")[0]!) && !NOTHING_NAMED.test(p.read.text)) || NOT_A_QUESTION.test(flat(p.text)));
 /** "Stuff I gotta do, ice melt for the driveway, batteries for the radar gun": what is on a list of his is never talk. */
 const HIS_LIST = /\b(?:stuff|things?|errands|list|chores)\b[^.!?]*\b(?:do|need|needs|get|grab|buy|pick|handle|remember)\b[^,]*,\s*\S/;
 
@@ -217,10 +222,10 @@ export function short(line: string, parts: readonly Part[], own: readonly string
   if (parts.length > 1 && parts.some((p) => is(p) && ONLY_A_TIME.test(flat(p.text).trim()))) return { half: true, some, never, lost: [], why: ["a time by itself"] };
   for (const [i, p] of parts.entries()) {
     if (!is(p) || p.chain) continue;
-    const d = putAway(p) ? "half" : named(p.read, own), left = !d && p.read.kind === "do" ? leftOver(p, own ?? []) : [];
+    const d = putAway(p) ? "half" : named(p.read, own), left = !d && p.read.kind === "do" && !p.read.whole ? leftOver(p, own ?? []) : [];
     if (d === "half") return { half: true, some, never, lost: [], why: [`the name of it: ${p.text}`] };
     if (d && own && p.read.kind === "do" && p.read.jobs.some((j) => j.content.kind === "save" && j.content.plan.some((x) => x.kind === "task" && doneToHis(x.title, own)))) never.add(i);
-    const not = d ? null : p.read.kind === "answer" ? (notFound(p) ? "not found" : null) : unmet(p);
+    const not = d ? null : p.read.kind === "answer" ? (notFound(p) ? "not found" : null) : unmet(p, line);
     if (not) { some.add(i); why.push(`${not}: ${p.text}`); } else if (d) { some.add(i); why.push(`more in it: ${p.text}`); } else if (left.length > (p.read.kind === "do" && spent(p.read) ? 2 : 0)) { some.add(i); why.push(`left over: ${left.join(" ")}`); }
   }
   // WHAT WAS LET GO OF ON THE WAY. Talk around a thing is taken off before anything reads it. A piece that orders something, decides something or costs

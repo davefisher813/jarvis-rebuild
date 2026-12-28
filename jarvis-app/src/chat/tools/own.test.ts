@@ -79,6 +79,40 @@ describe("whose words a change is made of", () => {
     expect(ownWords(c("Door code is 4471, hit pound after.", "Door code is 5520, hit pound after."), { ...said("the hangar code changed it's 5520 now, fix my note"), known })).toBe(true);
     expect(ownWords(c("Door code is 4471, hit pound after.", "Door code is 9999, hit pound after."), { ...said("the hangar code changed it's 5520 now, fix my note"), known })).toBe(false);
   });
+  it("his shorthand, and a number the phone wrote as a word, are the words he said", () => {
+    expect(ownWords(event("Eye Doctor", tomorrow, "14:45"), said("eye dr tomorrow 2:45"))).toBe(true);
+    expect(ownWords(task("Get somebody to cover station 2"), said("I gotta get somebody to cover station to"))).toBe(true);
+    expect(ownWords(task("Get somebody to cover station 5"), said("I gotta get somebody to cover station to"))).toBe(false);
+    expect(ownWords(task("Bring the L-screen to practice"), said("I need to bring the el screen to practice"))).toBe(true);
+    expect(ownWords(event("Eye Surgeon", tomorrow, "14:45"), said("eye dr tomorrow 2:45"))).toBe(false);
+  });
+  it("a line that goes on from the one before it is on the same day, and only that is borrowed", () => {
+    expect(asHis(event("Lesson with Caleb", tomorrow, "17:00"), said("n caleb at 5", ["lesson w wyatt tomorrow at 4"], ["Lesson with Wyatt"]))).toMatchObject({ plan: [{ result: { date: tomorrow } }] });
+    expect(ownWords(event("Lesson with Caleb", tomorrow, "17:00"), said("caleb at 5", ["lesson w wyatt tomorrow at 4"]))).toBe(false);
+    expect(ownWords(event("Lesson with Wyatt", tomorrow, "17:00"), said("n caleb at 5", ["lesson w wyatt tomorrow at 4"]))).toBe(false);
+  });
+  it("what is in front of him is known by its id, whatever it was called there", () => {
+    const c = { kind: "edit", of: "waiting", items: [{ id: "w1", title: "January lesson money, $340" }], set: { act: "done" } } as ProposalContent, line = "he dropped it off this morning", there = ["the January lesson money"];
+    expect(ownWords(c, { ...said(line, ["does anybody still owe me?"], there), shown: new Set(["w1"]) })).toBe(true);
+    expect(ownWords(c, said(line, ["does anybody still owe me?"], there))).toBe(false);
+    expect(ownWords(c, { ...said(line, ["does anybody still owe me?"], there), shown: new Set(["w2"]) })).toBe(false);
+  });
+  it("a thing of his named whole inside it is his, when the rest is what he said", () => {
+    const known = ["$150 for December lessons", "Lesson with Tyler"];
+    expect(ownWords(task("Ask Tyler's dad about the $150 for December lessons"), { ...said("I need to ask Tyler's dad about the money"), known })).toBe(true);
+    expect(ownWords(task("Wire the landlord the $150 for December lessons"), { ...said("I need to ask Tyler's dad about the money"), known })).toBe(false);
+  });
+  it("\"the day before\" says how far ahead it rings", () => {
+    const c = (mins: number) => ({ kind: "edit", of: "event", items: [{ id: "e", title: "Junie's Recital" }], set: { act: "alert", mins } } as ProposalContent);
+    expect(ownWords(c(1440), said("Junie's recital is at 6, remind me the day before"))).toBe(true);
+    expect(ownWords(c(1440), said("Junie's recital is at 6"))).toBe(false);
+  });
+  it("his words put on the end of a line in a note need no name for the note", () => {
+    const c = (to: string) => ({ kind: "edit", of: "note", items: [{ id: "n", title: "Lesson Kids" }], set: { act: "reword", line: "Owen, 12, lefty.", to } } as ProposalContent), line = "he can't throw curveballs till March, put that somewhere I'll see it";
+    expect(ownWords(c("Owen, 12, lefty. No curveballs till March."), said(line))).toBe(true);
+    expect(ownWords(c("Owen, 12, lefty. Out for the season."), said(line))).toBe(false);
+    expect(ownWords(c("Owen, 13. No curveballs till March."), said(line))).toBe(false);
+  });
   it("a delete is never called his own: it asks whatever he typed", () => {
     expect(ownWords({ kind: "delete_tasks", tasks: [{ id: "t1", was: { text: "Call the plumber", due: null, done: false } }] }, said("delete call the plumber"))).toBe(false);
   });

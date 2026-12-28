@@ -28,7 +28,7 @@ describe("each thing with its ref, its day and its hour", () => {
     expect((await hand(w, "how do I repaint the mound")).refs).toContain(`task:${far.id}`);
   });
   it("a record of any other kind is there when it is near to what he said", async () => {
-    const w = world(), n = await w.notes.createNote("Camp ideas"); await task(w, "Buy milk");
+    const w = world(), n = await w.notes.createNote("Camp ideas", "c1"); await task(w, "Buy milk");
     expect((await hand(w, "what were my camp ideas")).refs.some((r) => r === `note:${n}` || r.startsWith("note:"))).toBe(true);
   });
 });

@@ -23,7 +23,7 @@ export interface MessageAsk {
 
 const POLITE = /^(?:(?:hey|ok|okay)[,\s]+)?(?:(?:haigen|jarvis)[,\s]+)?(?:(?:can|could|would|will)\s+(?:you|u)\s+(?:please\s+)?|please\s+|i\s+need\s+(?:you\s+)?to\s+|go\s+ahead\s+and\s+)*/i;
 const OPENS = /^(?:(?:send|shoot|write|draft|drop)\s+(?:an?\s+)?(quick\s+)?(text|email|message|note)\s+(?:to\s+)?|(?:(send|shoot)\s+)|(text|email|message|tell|ping|let|msg)\s+|(reply|respond|write back|get back|answer)\s+(?:back\s+)?(?:to\s+)?|(ask)\s+)(.+)$/i;
-const SAYS = /^(?:that|with|w\/|saying|to say|and say|(?:and|to) (?:tell|let) (?:him|her|them)(?: know)?(?: that)?|know that|know|:|-)\s*[,:]?\s*(.+)$/i;
+const SAYS = /^(?:that|with|w\/|saying|to say|and say|(?:(?:and|to|then) )?(?:tell|let) (?:him|her|them)(?: know)?(?: that)?|know that|know|:|-)\s*[,:]?\s*(.+)$/i;
 /** What was moved or called off a moment ago, named and not said: "the new time", "about the time change", "with the update". */
 const WHAT_CHANGED = /^(?:(?:about|re|regarding|with|w\/|on|of|that there(?:['\u2019]?s|\s+is|\s+was))\s+)?(?:(?:the|a|this|our)\s+)?((?:new|updated|changed)\s+(?:time|day|date|place|schedule)|(?:(?:time|day|date|schedule|practice|game)\s+)?change|update|move|switch|cancell?ation)(?:\s+(?:in|of|to|for)\s+(?:the\s+)?(?:time|day|date|schedule|practice|game))?[.!]*$/i;
 /** What follows the name reads as words said to somebody, not as a subject. */
@@ -162,7 +162,8 @@ export function readMessage(raw_: string, people: readonly Person[], o: { change
   if (!who && !group) {
     // Nobody saved under it: the name is what stands before the words themselves.
     // "Text Steve I'm running late": the second capital is his last name only when it is not the start of what is said.
-    const cut = /^([A-Za-z][\w'\u2019-]*(?:\s+[A-Z][\w'\u2019-]*)?)\s+(.+)$/.exec(after), two = cut && /^(\S+)\s+(\S+)$/.exec(cut[1]!);
+    // "Email mike delgado, tell him practice moved to 7": his whole name stands in front of the comma.
+    const cut = /^([A-Za-z][\w'\u2019-]*(?:\s+[A-Za-z][\w'\u2019-]*)?),\s+((?:(?:and|then)\s+)?(?:tell|let|say|ask)\b.+)$/.exec(after) ?? /^([A-Za-z][\w'\u2019-]*(?:\s+[A-Z][\w'\u2019-]*)?)\s+(.+)$/.exec(after), two = cut && /^(\S+)\s+(\S+)$/.exec(cut[1]!);
     if (!cut) return null;
     if (two && NO_NAME.test(two[2]!)) { to = two[1]!; rest = `${two[2]!} ${cut[2]!}`; } else { to = cut[1]!; rest = cut[2]!; }
   }

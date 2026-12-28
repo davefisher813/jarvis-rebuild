@@ -97,7 +97,7 @@ import { clock12 } from "../shared/clock";
 import { supabase } from "../auth/supabaseClient";
 import OptionsSheet from "../shared/OptionsSheet";
 import ToolPanel from "./ToolPanel";
-import { ASKED_NOT_DONE, beforeHisLine, chatToolPrompt, FILED_ALREADY, LOOK_AT_THIS, HANDED, NOT_AN_END, NOT_DONE_YET, REFUSAL_TEXT, UNDO_TEXT } from "./tools/toolPrompt";
+import { ASKED_NOT_DONE, beforeHisLine, chatToolPrompt, FILED_ALREADY, LOOK_AT_THIS, HANDED, NOT_AN_END, NOT_DONE_YET, NOTHING_LEFT, REFUSAL_TEXT, UNDO_TEXT } from "./tools/toolPrompt";
 import { citedRefs } from "./tools/turn";
 import { chatToolsOn, useChatTools, type TurnOpts } from "./tools/useChatTools";
 import AskCard from "./AskCard";
@@ -1348,6 +1348,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         const read = { question: looksLikeQuestion(asked), needs };
         const raw = (await stepHeard((heard) => ai.complete(turns, chatSystemPrompt(contextToText(ctx), instructions), { kind: "chat", background: false, reads: [], asOf, signal: stop.signal, ...(seen ? { tier: "chat" as const } : {}), ...(heard ? { onWords: heard } : {}) }),
           aloud ? (soFar) => arriving.hear(plainSoFar(soFar, read)) : undefined, stop.signal)).trim();
+        if (did.length && NOTHING_LEFT.test(raw)) return { ended: "done" };
         if (!raw) return { ended: "none", why: "empty" };
         if (deadEnd(raw, { made: false, ...read }) === "cannot") return { ended: "none", why: "cannot" };
         setPrior({ question: asked });
@@ -1362,7 +1363,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       // idea, and code says which (tools/own.ts): his own goes by his settings, with a receipt and an Undo, and anything else is a card. A second change
       // makes it a plan, each job with its own permission (asks.ts, together).
       const mineBefore = now.filter((m) => m.data.role === "user" && !m.data.pasted && m.id !== request?.id).slice(-40).reverse().map((m) => m.data.text);
-      const near = now.slice(-8).flatMap((m) => m.data.provenance?.refs?.map((r) => r.label) ?? []);
+      const lookedAt = now.slice(-8).flatMap((m) => m.data.provenance?.refs ?? []), near = lookedAt.map((r) => r.label), shown = new Set(lookedAt.map((r) => r.id));
       let first: string | null = null, plan: string | null = null, called: Promise<string[]> | null = null, withWhom: ReturnType<typeof whoOf> | null = null;
       // The ids of what it makes come from his line and from what is being made, never from the order it was asked for in: the same line answered again
       // finds what it made, however the model lists it the second time.
@@ -1386,7 +1387,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         if (all.length) await lay({ kind: "save", plan: all, ...(Object.keys(sheet.names).length ? { names: sheet.names } : {}) }, { own: false, tool: sheet.tool, pasted: true }, sheet.seed);
       };
       const place = async (tool: ProposalTool, asked_: ProposalContent): Promise<Placed> => {
-        const his = pasted ? null : asHis(asked_, { line: l.text, plain: asked, before: mineBefore, near, known: await (called ??= namesOf(l.desk)), whose: await (withWhom ??= whoOf(l.desk)), today: l.desk.today }), content = his ?? asked_, own = !!his, left = his ? leftOff(asked_, his) : [];
+        const his = pasted ? null : asHis(asked_, { line: l.text, plain: asked, before: mineBefore, near, shown, known: await (called ??= namesOf(l.desk)), whose: await (withWhom ??= whoOf(l.desk)), today: l.desk.today }), content = his ?? asked_, own = !!his, left = his ? leftOff(asked_, his) : [];
         // The same thing asked for twice in a few minutes is on his list once.
         const there = madeJustNow(await chat.list(), content, Date.now());
         if (there) return { state: "done", id: there.id, text: there.data.text, refs: there.data.provenance?.refs ?? [] };
@@ -1441,6 +1442,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       const stands = async () => { const list = await chat.list().catch(() => [] as ChatMessage[]); return tallyOf(turn.outcomes, (id) => askOf(list.find((m) => m.id === id))?.state); };
       let cards = await stands();
       const { strict } = readingOf(turn.outcomes, change);
+      // The app did the part of it that was asked for, and what was left was only talk ("what was it, oh yeah"): nothing more is said about it.
+      if (NOTHING_LEFT.test(turn.text)) { if (did.length && !cameOf(turn.outcomes, cards)) return { ended: "done" }; turn = { ...turn, text: "" }; }
       // NEVER "I CAN'T", NEVER AN OFFER OF THE THING HE JUST ASKED FOR (tools/deadEnds.ts). It is told once what it missed; after that it is somebody
       // else's job, and never his to say again.
       const came = () => cameOf(turn.outcomes, cards);

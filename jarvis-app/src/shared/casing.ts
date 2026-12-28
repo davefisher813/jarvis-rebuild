@@ -177,7 +177,7 @@ function ownSpelling(w: string): boolean {
 // Advisor" must read "AI"). Only words that cannot be anything else: no IT, OK, US or PR, which are also words.
 const ACRONYMS = new Set([
   "ai", "api", "asap", "ceo", "cfo", "coo", "crm", "diy", "eod", "eta", "faq", "fyi", "gps", "hr", "hvac", "ein", "irs",
-  "kpi", "llc", "pdf", "pto", "qa", "roi", "seo", "sms", "ssn", "tv", "ui", "url", "ux", "vip", "vp",
+  "kpi", "llc", "pdf", "pt", "pto", "qa", "roi", "seo", "sms", "ssn", "tv", "ui", "url", "ux", "vip", "vp",
 ]);
 
 function capWord(w: string): string {

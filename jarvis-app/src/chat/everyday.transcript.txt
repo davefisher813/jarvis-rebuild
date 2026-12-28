@@ -534,8 +534,8 @@
   “Saved: Flying to Boston Fri, Jan 1, 8:00 AM Done Undo Make It 8:00 PM Open Event”
 
 > Kim's coming over Saturday at 2
-  + event Kim's Coming Over
-  “Saved: Kim's Coming Over Sat, Jan 2, 2:00 PM Done Undo Open Event”
+  + event Kim Coming Over
+  “Saved: Kim Coming Over Sat, Jan 2, 2:00 PM Done Undo Open Event”
 
 > the boys have a game Friday at 6
   + event Boys Game
@@ -566,8 +566,8 @@
   “Saved: Flight Lands Fri, Jan 1, 4:00 PM Done Undo Open Event”
 
 > the plumber is coming Tuesday between 10 and 12
-  + event Plumber Is Coming
-  “Saved: Plumber Is Coming Tue, Dec 29, 10:00 AM to 12:00 PM Done Undo Open Event”
+  + event Plumber Coming
+  “Saved: Plumber Coming Tue, Dec 29, 10:00 AM to 12:00 PM Done Undo Open Event”
 
 *> they're delivering the couch Thursday at 2
   + event Delivering the Couch
@@ -4698,7 +4698,7 @@
   ~ note The Bus Leaves at 6
   “Saved: The Bus Leaves at 6 Done Undo Open Note”
 
-*> mom told me the party is saturday at 3
+> mom told me the party is saturday at 3
   + note Mom Told Me the Party Is Saturday
   ~ note Mom Told Me the Party Is Saturday
   “Saved: Mom Told Me the Party Is Saturday mom told me the party is saturday at 3 Done Undo Open Note”
@@ -6386,7 +6386,7 @@
 > what did i decide about the logo
   “No Decision Saved About Logo Checked Your Decisions, Notes and What You’ve Told Me”
 
-*> when did i last talk to marco
+> when did i last talk to marco
   “No Past Contact With Marco Diaz in Your Records No Email Saved for Marco Diaz, So Mail Was Not Checked Calls and texts are not kept here”
 
 > what bills are coming up
@@ -6422,7 +6422,7 @@
 > I told you this already
   “I Can’t Find It · Say it once more and I’ll keep it”
 
-*> delete the last one
+> delete the last one
   “Which one? · Say its name · Nothing was deleted”
 
 > the app is broken
@@ -6638,7 +6638,7 @@
 > what did we decide about uniforms
   “No Decision Saved About Uniforms Checked Your Decisions, Notes and What You’ve Told Me”
 
-*> what's Kim's email about
+> what's Kim's email about
   “No Email From Kim Lee From Your Mail · Looked Back to Dec 26”
 
 > free up Friday morning
@@ -6674,7 +6674,7 @@
 > am I free Friday at 3
   “Yes · Nothing on Your Calendar Friday, Jan 1 at 3:00 PM”
 
-*> when's my mom's birthday
+> when's my mom's birthday
   “No Birthday Saved for Your Mom Tell me and I’ll keep it”
 
 > what day is Christmas
@@ -6698,7 +6698,7 @@
 > if it's noon here what time is it in Tokyo
   “12:00 PM Here Is 2:00 AM in Tokyo, the Next Day”
 
-*> what's my wife's name
+> what's my wife's name
   “No Name Saved for Your Wife Tell me and I’ll keep it”
 
 > how much did I bench last time
@@ -10849,7 +10849,7 @@
   “Nothing with Kim Lee Before Today Next Is Tomorrow, 10:00 AM · Session with Kim Session with KimOpen Event”
 
 > what's the first night this week I don't have anything going on
-  “The Rest of This Week · When You’re Free Sat Dec 26 · Free All Day Sun Dec 27 · Free 8:00 AM to 10:00 AM, 11:00 AM to 7:00 PM, 8:00 PM to 9:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+  “First Free Night · Sat, Dec 26 The Only One, The Rest of This Week”
 
 > what have you got me down for on reminders like all of em
   “No Reminders”
@@ -11252,10 +11252,8 @@
   “Saved: Buy 3 Oz of Saffron Done Undo Open Task”
 
 > Buy milk. Eggs. And bread.
-  + task Eggs
-  + task Bread
-  “Both Done Saved: Eggs Saved: Bread Undo Both”
-  “Buy Milk Is on Your List Already · No Date Buy milkOpen Task”
+  + task Buy Milk, Eggs, and Bread
+  “Saved: Buy Milk, Eggs, and Bread Done Undo Open Task”
 
 > Dinner with Kim. Friday at 7. At Giannis.
   + event Dinner with Kim at Giannis
@@ -11481,8 +11479,174 @@
   “HAiGEN will remember that: The alarm code is 9921 Done Undo Open Fact”
 
 > alarm company is coming Tuesday at 2
-  + event Alarm Company Is Coming
-  “Saved: Alarm Company Is Coming Tue, Dec 29, 2:00 PM Done Undo Open Event”
+  + event Alarm Company Coming
+  “Saved: Alarm Company Coming Tue, Dec 29, 2:00 PM Done Undo Open Event”
 
 > reminder tomorrow
   “Remind You of What? Nothing saved yet Answer Not Now”
+
+## Said Short, and Said Another Way
+
+*> Josh Miller owes me $60 for cleats
+  + waiting $60 For Cleats
+  “Tracking: $60 For Cleats Waiting on Josh Miller Done Undo Open Waiting”
+> Josh Miller paid me
+  ~ waiting $60 For Cleats
+  “Off Your Waiting List: $60 For Cleats Done Undo Open Waiting”
+
+*> Josh Miller owes me $60 for cleats
+  + waiting $60 For Cleats
+  “Tracking: $60 For Cleats Waiting on Josh Miller Done Undo Open Waiting”
+> Josh Miller venmoed me the 60
+  ~ waiting $60 For Cleats
+  + money_tx Josh Miller
+  “Both Done Off Your Waiting List: $60 For Cleats Saved: Josh Miller Came In Sat, Dec 26 $60 Undo Both”
+
+*> Josh Miller owes me $60 for cleats
+  + waiting $60 For Cleats
+  “Tracking: $60 For Cleats Waiting on Josh Miller Done Undo Open Waiting”
+> got the 60 from Josh Miller
+  ~ waiting $60 For Cleats
+  + money_tx Josh Miller
+  “Both Done Off Your Waiting List: $60 For Cleats Saved: Josh Miller Came In Sat, Dec 26 $60 Undo Both”
+
+*> Josh Miller owes me $60 for cleats
+  + waiting $60 For Cleats
+  “Tracking: $60 For Cleats Waiting on Josh Miller Done Undo Open Waiting”
+> Josh Miller finally paid up
+  ~ waiting $60 For Cleats
+  “Off Your Waiting List: $60 For Cleats Done Undo Open Waiting”
+
+*> Josh Miller owes me $60 for cleats
+  + waiting $60 For Cleats
+  “Tracking: $60 For Cleats Waiting on Josh Miller Done Undo Open Waiting”
+> Josh Miller squared up with me yesterday
+  ~ waiting $60 For Cleats
+  “Off Your Waiting List: $60 For Cleats Done Undo Open Waiting”
+
+*> Josh Miller owes me $60 for cleats
+  + waiting $60 For Cleats
+  “Tracking: $60 For Cleats Waiting on Josh Miller Done Undo Open Waiting”
+> Josh Miller paid me 20
+  + money_tx Josh Miller
+  “Saved: Josh Miller Came In Sat, Dec 26 $20 Done Undo Open Record”
+
+*> Kim paid me 60 for the lesson
+  + money_tx Kim
+  “Saved: Kim Came In Sat, Dec 26 $60 Done Undo Open Record”
+
+*> remind me friday 7:30am bring extra tees
+  + task Bring Extra Tees
+  “Saved: Bring Extra Tees Fri, Jan 1, 7:30 AM Just Once Done Undo Open Task”
+
+*> remind me sat 9am pick up cones
+  + task Pick Up Cones
+  “Saved: Pick Up Cones Sat, Jan 2, 9:00 AM Just Once Done Undo Open Task”
+
+*> remind me at 7:30 bring the tees
+  + task Bring the Tees
+  “Saved: Bring the Tees Sat, Dec 26, 7:30 PM Just Once Done Undo Open Task”
+
+*> remind me friday 8am practice is cancelled
+  + task Practice Is Cancelled
+  “Saved: Practice Is Cancelled Fri, Jan 1, 8:00 AM Just Once Done Undo Open Task”
+
+*> remind me at 6 that the gym is closed
+  + task The Gym Is Closed
+  “Saved: The Gym Is Closed Sat, Dec 26, 6:00 PM Just Once Done Undo Open Task”
+
+*> remind me at 9 that I owe Kim 40
+  + task I Owe Kim 40
+  “Saved: I Owe Kim 40 Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
+*> don't let me forget ice for the clinic saturday at 8
+  + task Ice for the Clinic
+  “Saved: Ice for the Clinic Sat, Jan 2, 8:00 AM Just Once Done Undo Make It 8:00 PM Open Task”
+
+*> spent 42 on gas
+  + money_tx Gas
+  “Saved: Gas Paid Sat, Dec 26 $42 Done Undo Open Record”
+> last thing I bought
+  “Last Purchase · Gas · $42.00, Dec 26 From Your Finances · Newest Dec 26 GasOpen Record”
+
+*> what was the last thing I bought
+  “No Purchases in Your Finances Yet · Tell me one, like “spent 42 on gas””
+
+*> what's my first free night
+  “First Free Night · Sat, Dec 26 Then Tue, Dec 29 · Wed, Dec 30 · Thu, Dec 31”
+
+*> which nights am I free this week
+  “Free Nights · The Rest of This Week Sat, Dec 26 Dinner with MarcoOpen Event”
+
+*> first night I'm free next week
+  “First Free Night · Tue, Dec 29 Then Wed, Dec 30 · Thu, Dec 31 · Fri, Jan 1”
+
+*> when's my next open morning
+  “First Free Morning · Mon, Dec 28 Then Tue, Dec 29 · Wed, Dec 30 · Thu, Dec 31”
+
+*> how's my week looking
+  “The Rest of This Week · 2 Events Sun · Session with Kim · 10:00 AM Sun · Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+
+*> what does my night look like
+  “Tonight · Nothing Scheduled”
+
+*> how's my morning looking tomorrow
+  “Tomorrow Morning · 1 Event Session with Kim · 10:00 AM Session with KimOpen Event”
+
+*> got the barn saturday 1 to 3 for hitting
+  + event Barn for Hitting
+  “Saved: Barn for Hitting Sat, Jan 2, 1:00 PM to 3:00 PM Done Undo Open Event”
+
+*> the raffle's on the 9th
+  “What Time? The Raffle · Sat, Jan 9 Nothing saved yet Answer All Day Not Now”
+
+*> team fundraiser's on the 28th
+  “What Time? Team Fundraiser · Mon, Dec 28 Nothing saved yet Answer All Day Not Now”
+
+*> the test is on the 9th
+  “What Time? The Test · Sat, Jan 9 Nothing saved yet Answer All Day Not Now”
+
+*> the rent is on the 9th
+  + task The Rent
+  “Saved: The Rent Due Sat, Jan 9 Done Undo Open Task”
+
+*> pt for my shoulder friday at 9
+  + event PT for My Shoulder
+  “Saved: PT for My Shoulder Fri, Jan 1, 9:00 AM Done Undo Make It 9:00 PM Open Event”
+
+*> the gym is closed friday
+  + event Gym Closed
+  “Saved: Gym Closed Fri, Jan 1, All Day Done Undo Open Event”
+
+*> Kim's coming over friday at 6
+  + event Kim Coming Over
+  “Saved: Kim Coming Over Fri, Jan 1, 6:00 PM Done Undo Make It 6:00 AM Open Event”
+
+*> need a notary that comes to me, this week if possible
+  + task Get a Notary That Comes to Me
+  “Saved: Get a Notary That Comes to Me Due Sun, Dec 27 Done Undo Open Task”
+
+*> I need to what was it oh yeah get new batteries for the radar gun
+  + task Get New Batteries for the Radar Gun
+  “Saved: Get New Batteries for the Radar Gun Done Undo Open Task”
+
+*> text Marco tell him I'm running late
+  “Text Marco Diaz? To (555) 201-3344 I'm running late. Open in Messages Not Now”
+
+*> email mike delgado, tell him practice moved to 7
+  “Email Mike Delgado? Practice moved to 7. No Email Saved · You Add It in the Draft Open the Draft Not Now”
+
+*> phone Kim about the $40
+  + task Phone Kim About the $40
+  “Saved: Phone Kim About the $40 Done Undo Open Task”
+
+*> buy eggs, cheese and bread
+  + task Buy Eggs, Cheese and Bread
+  “Saved: Buy Eggs, Cheese and Bread Done Undo Open Task”
+
+*> Marco needs the roster by friday
+  + task Marco Needs the Roster
+  “Saved: Marco Needs the Roster Due Fri, Jan 1 Done Undo Open Task”
+
+> last thing I bought was a glove
+  “Got it · Nothing was saved”
