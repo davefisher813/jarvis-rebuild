@@ -165,7 +165,7 @@ export default function TrackerScreen({ onBack, openNew }: {
             does the same. .mt-notice gives it room under the title's underline (2026-10-05: it sat on it). */}
         <NoticeCard icon={<Wallet className="ic" />} tone="cat-fg-green" offer
           title="Try It With Sample Data"
-          sub={`Made-Up Accounts and ${SAMPLE_TX_COUNT} Transactions`}
+          sub={`${SAMPLE_TX_COUNT} Made-Up Transactions`}
           action={{ label: seeding ? "Adding…" : "Add", onClick: () => void runSeed() }}
           onOpen={() => void runSeed()} onDismiss={() => putAway("money.seed")} />
         </div>
