@@ -1,4 +1,5 @@
 import { usePlaceOpen } from "./whereOpen";
+import type { LifeList } from "./lastPlace";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { bus } from "../events";
@@ -36,14 +37,24 @@ import { useUnread } from "../chat/chatTools";
 // HIS OWN SIDEBAR (fine:3, "Hide unused optional modules"; fine:7, "One editable shortcut"), on this device. A hidden line is out of the list
 // and still found by the search box, so nothing can be lost behind it.
 const PREFS = "jarvis.sidebar.v1";
-/** Before he has folded anything: the AI Hub stands open, so The Room is one tap away. */
-const OPEN_FIRST = ["hub"];
-interface SidePrefs { hidden: string[]; shortcut: string | null; doors: string[] }
+/** Before he has folded anything, the doors that hold his own things stand open, so each list is one tap away (Dave, 28 December 2026:
+ *  "Everything should be EASY for users."; it was the AI Hub alone, and his tasks, goals, notes and contacts each stood behind a fold a new
+ *  person had to guess at). What he folds stays folded: this is only where a phone that has folded nothing begins. */
+const OPEN_FIRST = ["hub", "myday", "yourlife", "memory"];
+/** A LINE THAT IS NEW STANDS IN VIEW ONCE. All Tasks is under My Day; on a phone where he had folded My Day it would have arrived unseen.
+ *  The first open after it lands unfolds its door, once, and the phone remembers it was shown. He can fold it again and it stays folded. */
+const NEW_LINES: Record<string, string> = { tasks: "myday" };
+interface SidePrefs { hidden: string[]; shortcut: string | null; doors: string[]; /** The new lines this phone has already been shown. */ met?: string[] }
 function readPrefs(): SidePrefs {
   try {
     const v = JSON.parse(localStorage.getItem(PREFS) ?? "{}") as Partial<SidePrefs>;
     const keys = (l: unknown) => (Array.isArray(l) ? l.filter((k): k is string => typeof k === "string") : []);
-    return { hidden: keys(v.hidden), shortcut: typeof v.shortcut === "string" ? v.shortcut : null, doors: Array.isArray(v.doors) ? keys(v.doors) : OPEN_FIRST };
+    const met = keys(v.met), fresh = Object.keys(NEW_LINES).filter((k) => !met.includes(k));
+    const doors = Array.isArray(v.doors) ? [...new Set([...keys(v.doors), ...fresh.map((k) => NEW_LINES[k]!)])] : OPEN_FIRST;
+    const prefs = { hidden: keys(v.hidden), shortcut: typeof v.shortcut === "string" ? v.shortcut : null, doors, met: [...met, ...fresh] };
+    // Kept at once, and only on a phone that had folds of its own: one that has folded nothing keeps reading the first-run doors.
+    if (fresh.length && Array.isArray(v.doors)) localStorage.setItem(PREFS, JSON.stringify(prefs));
+    return prefs;
   } catch { return { hidden: [], shortcut: null, doors: OPEN_FIRST }; }
 }
 /** Never hidden: the conversation, what needs him, and the settings that undo a mistake. */
@@ -61,7 +72,8 @@ export interface SideDoors {
   training: (healthId: string) => void;
   coach: () => void;
   reminders: () => void;
-  list: (key: "goals" | "projects") => void;
+  /** A whole list as a page. `at` opens All Tasks at one of its groups (the Waiting On line). */
+  list: (key: LifeList, at?: "waiting") => void;
   ask: (question: string) => void;
   capture: () => void;
   setting: (route: MoreRoute) => void;
@@ -205,9 +217,14 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
       fold("myday", "My Day", lineMark("morning"), [
         { key: "needs", label: "Needs You", mark: kindMark("decision"), fact: waiting ? String(waiting) : undefined, on: at("needs"), open: go(doors.needs) },
         { key: "today", label: "Full Day and Tasks", also: "today", mark: place("tasks", "fam-work"), fact: facts.due, on: at("today"), open: go(() => doors.place("today")) },
+        // EVERY TASK, ONE LIST (Dave, 28 December 2026: "And where is the full task list"). Named for what a person looks for, under the
+        // door that holds his day. The line above it is the day; this is all of them.
+        { key: "tasks", label: "All Tasks", also: "task list to-do todos everything", mark: kindMark("task"), open: go(() => doors.list("tasks")) },
         { key: "schedule", label: "Schedule", also: "calendar", mark: place("schedule", "fam-time"), fact: facts.events, on: at("schedule"), open: go(() => doors.place("schedule")) },
         { key: "reminders", label: "Reminders", mark: lineMark("bell"), open: go(doors.reminders) },
-        { key: "waiting", label: "Waiting On", mark: lineMark("clock"), open: go(() => doors.ask("What am I waiting on?")) },
+        // It asked the conversation and no page held the list (28 December 2026: a list he can find, add to and change). It is All Tasks,
+        // opened at its Waiting group, where the things somebody owes him stand with the tasks that cannot move yet.
+        { key: "waiting", label: "Waiting On", mark: lineMark("clock"), open: go(() => doors.list("tasks", "waiting")) },
       ], waiting ? String(waiting) : undefined),
       ...(health ? [fold("wellness", "Health & Wellness", lineMark("motion"), [
         { key: "training", label: "Training", also: "gym workout", mark: kindMark("gym"), open: go(() => doors.training(health.id)) },

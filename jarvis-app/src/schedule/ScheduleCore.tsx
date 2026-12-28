@@ -1,5 +1,6 @@
 import { lineMark } from "../shared/lineIcons";
-import { weekdayLongDate } from "../shared/dateFormat";
+import { weekdayLongDate, weekdayShortDate } from "../shared/dateFormat";
+import LoadFailed from "../shared/LoadFailed";
 import type { EventItem } from "./types";
 import { eventsForDate, fmtTime, addDays, isAllDay } from "./calendar";
 import { CorePage, CoreSection, CoreLine, CoreDoor } from "../core/CorePage";
@@ -25,7 +26,17 @@ export function scheduleLead(events: EventItem[], nowHHMM: string): string {
   return next ? `Today holds ${count}, and next is ${next.data.title} at ${clock(next.data.start)}.` : `Today held ${count}, and nothing else is scheduled.`;
 }
 
-export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenEvent, onOpenPlanner, onNew, onRemove, onDesignPicks, onBooking }: {
+/** Every one-time event dated after the six days This Week names, soonest first. A repeating event is on its days in the planner. */
+export function laterEvents(events: EventItem[], today: string): EventItem[] {
+  const after = addDays(today, 6);
+  return events.filter((e) => (e.data.recurrence ?? "none") === "none" && /^\d{4}-\d{2}-\d{2}$/.test(e.data.date ?? "") && e.data.date > after)
+    .sort((a, b) => a.data.date.localeCompare(b.data.date) || (a.data.start ?? "").localeCompare(b.data.start ?? ""));
+}
+
+export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenEvent, onOpenPlanner, onNew, onRemove, onDesignPicks, onBooking, loadFailed, onRetryLoad }: {
+  /** The first read failed and nothing is held: the page says so with Retry, where it said the day was open. */
+  loadFailed?: boolean;
+  onRetryLoad?: () => void;
   today: string;
   dateLong: string;
   events: EventItem[];
@@ -43,9 +54,12 @@ export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenE
 }) {
   const day = eventsForDate(events, today).slice().sort((a, b) => (a.data.start ?? "").localeCompare(b.data.start ?? ""));
   const week = Array.from({ length: 6 }, (_, i) => addDays(today, i + 1));
+  const later = laterEvents(events, today);
+  const failed = !!loadFailed && events.length === 0;
   return (
-    <CorePage kicker={dateLong} title="Schedule" lead={scheduleLead(day, nowHHMM)}
+    <CorePage kicker={dateLong} title="Schedule" lead={failed ? "Your schedule could not be read just now." : scheduleLead(day, nowHHMM)}
       tools={<><CoreDoor mark={lineMark("booking")} onClick={() => onOpenPlanner(today, "day")}>Open the Planner</CoreDoor><CoreDoor mark={lineMark("add")} onClick={onNew}>Add Event</CoreDoor><CoreDoor mark={lineMark("calendar")} onClick={() => onOpenPlanner(today, "month")}>See the Month</CoreDoor>{onBooking && <CoreDoor mark={lineMark("everyone")} onClick={onBooking}>Booking</CoreDoor>}{onDesignPicks && <CoreDoor mark={lineMark("palette")} onClick={onDesignPicks}>Design Picks</CoreDoor>}</>}>
+      {failed && <LoadFailed what="Your Schedule" onRetry={() => onRetryLoad?.()} />}
       {day.length > 0 && (
         <CoreSection title="Today">
           {day.map((e) => (
@@ -70,6 +84,17 @@ export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenE
           );
         })}
       </CoreSection>
+      {/* EVERYTHING AFTER THE WEEK IS LISTED TOO (28 December 2026, "Everything should be EASY for users."). An event eight days out was on
+          no line of this page: it could be found only by opening the planner and paging to its month. Each one-time event past the week
+          is a line here with its day, soonest first, and opens the same sheet. With none, the head is not drawn. */}
+      {later.length > 0 && (
+        <CoreSection title="Later">
+          {later.map((e) => (
+            <CoreLine key={e.id} mark={kindMark("event")} title={e.data.title} area={e.data.category ?? null}
+              facts={[weekdayShortDate(e.data.date), e.data.start && !isAllDay(e.data) ? clock(e.data.start) : "All Day", e.data.location]} onOpen={() => onOpenEvent(e.id, e.data.date)} />
+          ))}
+        </CoreSection>
+      )}
     </CorePage>
   );
 }

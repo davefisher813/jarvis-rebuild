@@ -31,6 +31,22 @@ the ones a future session would otherwise get wrong.
   Walk: `tools/speech/chatRebuild.mjs` (32 checks at 430). Proven in Chromium with a stand-in account, Room and model: NOT on his iPhone and NOT against the live model until the record says so.
 - It supersedes, below: "Still a card" for facts, decisions, money and changes to older tasks; `ProposalCards.tsx`; six reads and three proposals (`CHAT-TOOLS.md` has the thirty-two); the plan as one line.
 
+## Everything should be easy (Dave, 28 December 2026). A standing law for every screen. Record: `docs/catalog/EASY-2026-12-28.md`
+
+"I told you. Everything should be EASY for users." HAiGEN is for users, not only for him.
+- **A basic action never waits on other content, and is never only behind a swipe, a hold or an unsigned menu.** Find the full list, add one, finish one,
+  change it or take it back: each is in sight, in plain words, on an empty account too. The goal bug was this: Mark Achieved left the page when nothing
+  was filed under the goal. A swipe is a second way, never the only way. A new finish or delete ships with its Undo or its way back on the page.
+- **All Tasks is the one full list** (`tasks/screens/AllTasksPage.tsx`, `tasks/allTasks.ts`; the menu, My Day): Overdue, Today, Later, No Date, Waiting, Done,
+  nothing filtered, each head's number the rows under it. It is `TasksFlow` with `all`: do not build a second list. A blocked task is under Waiting only.
+  Waiting records are added and edited there (`tasks/WaitingSheet.tsx`). A door that says "all tasks" or "waiting" opens this page, never the chat.
+  Its foot opens Reminders and the Trash, each with a Back that says All Tasks.
+- **The seven doors did not move.** A new page is a line inside one. The doors that hold his things stand open the first time (`Sidebar` `OPEN_FIRST`);
+  a line added later unfolds its door once on a phone with folds (`NEW_LINES`), and what he folds stays folded.
+- Where a fix would change a signed pick, it is listed in the record for him and not made. The Tracker's September offer is his data shipped to every
+  account: named in the record, his call.
+- Walk: `tools/speech/easy.mjs` (33 checks, an empty account and a full one). Chromium with a stand-in database, NOT his iPhone.
+
 ## A door per named agent (Dave through Alfred, 27 December 2026). Record: `docs/catalog/NAMED-DOORS-2026-12-27.md`
 
 "Each named agent has its own door in the app, Dave can pick who he is talking to, and a ping to a named agent wakes that agent."

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // THE ROW-ACTION MODEL ON THE TRACKER AND THE RECEIPTS (Dave 2026-10-05, locked; ROW-ACTIONS-SPEC.md). Section-level
-// actions (Add Account, Add Manually, Add a Category, Add a Subscription) sit on their section's head, a row is clean
+// actions (Add Account, Add Transaction, Add a Category, Add a Subscription) sit on their section's head, a row is clean
 // (its tap is its sheet, its swipe the one verb, its long press the menu), and a card holding only an action is not drawn.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { useEffect, useState } from "react";
@@ -71,17 +71,17 @@ describe("Tracker > Dashboard: Add Account is the Accounts head's capsule", () =
   });
 });
 
-describe("Tracker > Transactions: a clean row and a head that holds Add Manually", () => {
-  it("Add Manually is on the head, never at the foot of the card; the row has no capsule; the merchant is in Title Case", async () => {
+describe("Tracker > Transactions: a clean row and a head that holds Add Transaction", () => {
+  it("Add Transaction is on the head, never at the foot of the card; the row has no capsule; the merchant is in Title Case", async () => {
     const { container } = mount("tra-tx", async (h) => { await h.tracker.saveTx(null, tx()); });
     await tab("Activity");
     const head = headOf(container, "Transactions");
-    await waitFor(() => expect(within(head).getByRole("button", { name: "Add Manually" })).toHaveClass("pill-action"));
+    await waitFor(() => expect(within(head).getByRole("button", { name: "Add Transaction" })).toHaveClass("pill-action"));
     expect(container.querySelector(".row-act")).toBeNull();
     const row = (await screen.findByText("Stop & Shop", { selector: ".task-name" })).closest(".task-row") as HTMLElement;
     expect(row.querySelector(CAPSULE)).toBeNull();
     expect(strays(container)).toEqual([]);
-    fireEvent.click(within(head).getByRole("button", { name: "Add Manually" }));
+    fireEvent.click(within(head).getByRole("button", { name: "Add Transaction" }));
     expect(await screen.findByText("New Transaction")).toBeInTheDocument();
   });
 
@@ -89,7 +89,7 @@ describe("Tracker > Transactions: a clean row and a head that holds Add Manually
     const { container } = mount("tra-tx-empty");
     await tab("Activity");
     const head = headOf(container, "Transactions");
-    expect(within(head).getByRole("button", { name: "Add Manually" })).toBeInTheDocument();
+    expect(within(head).getByRole("button", { name: "Add Transaction" })).toBeInTheDocument();
     expect(head.nextElementSibling?.querySelector(".card") ?? null).toBeNull();
     expect(loneActionBoxes(container)).toEqual([]);
   });

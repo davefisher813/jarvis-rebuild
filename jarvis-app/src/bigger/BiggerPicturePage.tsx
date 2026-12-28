@@ -177,7 +177,6 @@ export default function BiggerPicturePage({
     );
   }
 
-  const openRows = projectRows.filter((r) => bucketOf(r) !== "done");
   // The Done receipts below are cut by the header's search and Area like the
   // live lists (2026-10-04): these two are every finished one, and doneRows /
   // doneGoals, defined once the cuts exist, are the ones the receipt counts
@@ -308,7 +307,11 @@ export default function BiggerPicturePage({
   // On the Projects lens nothing nests: every open project lands under its
   // category with its goal on its own line, and one whose category is not a
   // live area lands in More Work.
-  const orphanRows = openRows.filter((r) => !sectionIds.has(r.project.data.category ?? ""));
+  // EVERY VIEW HAS ITS OWN MORE WORK (Dave, 28 December 2026: "Everything should be EASY for users."). This list was cut from the
+  // open rows alone, so on Done and on All a finished project with no live area was counted by the search line and drawn nowhere.
+  // It is every project with no live area now, and the view's own cut below decides which of them show: Active and On Hold
+  // never held a done one, so they read as they did.
+  const orphanRows = projectRows.filter((r) => !sectionIds.has(r.project.data.category ?? ""));
 
   const isPaused = (r: ProjectRow) => r.project.data.status === "on_hold";
   /** What the header's search leaves. Titles only, which is what a project

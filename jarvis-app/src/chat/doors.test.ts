@@ -37,7 +37,8 @@ describe("every page the menu holds can be asked for", () => {
 describe("told to open it, it opens; asked where it is, he is shown", () => {
   it.each([
     ["open my calendar", "opens Schedule"], ["take me to finances", "opens Finances"], ["go to settings", "opens Settings"], ["pull up my email", "opens Communications"],
-    ["show me the way to my contacts", "opens Contacts"], ["start my workout", "opens Training"], ["open the monthly review", "opens Insights"],
+    ["show me the way to my contacts", "opens Contacts"], ["open my tasks", "opens All Tasks"], ["go to my task list", "opens All Tasks"], ["where is the full task list", "points to All Tasks"],
+    ["open full day", "opens Full Day and Tasks"], ["open waiting on", "opens Waiting On"], ["start my workout", "opens Training"], ["open the monthly review", "opens Insights"],
     ["where do I change the theme", "points to Appearance"], ["how do I turn off notifications", "points to When It Interrupts You"], ["turn off notifications", "points to When It Interrupts You"],
   ])("%s", (line, want) => expect(said(line)).toBe(want));
   it.each(["change my schedule", "open the garage", "open a savings account Friday", "where is Marco", "go to the bank", "take me off the list"])("not a page: %s", (line) => expect(said(line)).toBeNull());

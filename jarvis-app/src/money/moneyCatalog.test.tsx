@@ -510,7 +510,7 @@ describe("the Tracker: transactions, budgets, subscriptions and the dashboard", 
   it("nothing tracked: no placeholder row under an empty head, on transactions or on subscriptions, and no empty card", async () => {
     const { container } = mount("cat-empty", async () => {}, <TrackerScreen onBack={() => {}} />);
     await tab("Activity");
-    await screen.findByText("Add Manually");
+    await screen.findByText("Add Transaction");
     expect(container.textContent).not.toMatch(/Nothing (Tracked Yet|Matches)/);
     await tab("Subscriptions");
     await screen.findByRole("button", { name: "Add a Subscription" });

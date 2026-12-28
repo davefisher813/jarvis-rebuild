@@ -13,6 +13,7 @@ import { askEditor } from "./openAs";
 import { useTasks, useSchedule, usePeople, useStore, useUserId } from "../data/NotesProvider";
 import { WaitingService } from "../substrate/waiting/WaitingService";
 import type { WaitingItem } from "../substrate/waiting/types";
+import WaitingSheet, { waitingPatch, type WaitingFields } from "../tasks/WaitingSheet";
 import { todayISO } from "../tasks/grouping";
 import { blockerOf } from "../tasks/startAction";
 import { describeRepeat, isDone, nextOccurrence, onlyAReminder, repeatRuleOf, runsOn, scheduleKindOf, whenWords } from "../tasks/reminders";
@@ -187,6 +188,8 @@ export function personView(p: Person, d: RecordData, h: PersonHooks): RecordView
 // ---- A COMMITMENT (10/10 item 12): what he is waiting on, and a job an assistant holds ----
 
 export interface WaitingHooks { edit: (id: string) => void; settle?: (w: WaitingItem) => void; reopen?: (w: WaitingItem) => void;
+  /** Opens the editor of one that has no mail behind it. */
+  change?: (w: WaitingItem) => void;
   /** What the recheck of its mail found (10/10 item 13, email/followUp.ts), in the sheet's words. Absent: nothing to say. */
   reply?: { words: string; tone?: "due" } | null }
 
@@ -213,7 +216,9 @@ export function waitingView(w: WaitingItem, d: RecordData, h: WaitingHooks): Rec
   else if (x.said) facts.push({ label: "Where It Came From", value: "What You Said", mark: lineMark("chat") });
   const who = x.contactId ? d.people.find((p) => p.id === x.contactId) : undefined;
   return {
-    kind: "waiting", id: w.id, title: titleCase(x.title), facts, edit: () => h.edit(w.id), editLabel: "Open in Email",
+    // ONE THAT CAME FROM MAIL lives on its thread, so its button goes there. One he said or typed has no thread to open: its button is Edit,
+    // and what it was and who owes it can be changed (28 December 2026; it said "Open in Email" on every one, and opened a page with no mail).
+    kind: "waiting", id: w.id, title: titleCase(x.title), facts, edit: () => (!x.threadId && h.change ? h.change(w) : h.edit(w.id)), ...(x.threadId || !h.change ? { editLabel: "Open in Email" } : { editStays: true }),
     notes: x.said ? `“${x.said}”` : undefined,
     primary: done ? (h.reopen ? { label: "Reopen", icon: "redo", onRun: () => h.reopen!(w) } : undefined) : h.settle ? { label: "Mark Handled", icon: "check", onRun: () => h.settle!(w) } : undefined,
     related: who ? [{ ref: { kind: "person", id: who.id }, title: who.data.name, why: "Who You Are Waiting On" }] : [],
@@ -259,8 +264,10 @@ function weekdayless(b: string): string {
 
 /** THE SHEET ON ITS OWN, for a page that holds none of these services (the conversation). It reads the record, does the two things every
  *  task can have done to it (done, tomorrow) with Undo, and hands Edit back as the kind and the id. */
-export function RecordDoor({ open, onEdit, onClose, readJobs }: {
+export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged }: {
   open: RecordRef; onEdit: (ref: RecordRef) => void; onClose: () => void;
+  /** A change this sheet made has landed (or its Undo has): the sheet closes before the write does, so a list behind it reads again on this. */
+  onChanged?: () => void;
   /** His assistants' jobs and the newest proof on each, for whoever can reach them. Null: they could not be read. */
   readJobs?: () => Promise<{ jobs: JobLike[]; proof: Record<string, JobProof | null> } | null>;
 }): ReactNode {
@@ -270,6 +277,7 @@ export function RecordDoor({ open, onEdit, onClose, readJobs }: {
   const [waiting, setWaiting] = useState<WaitingItem[]>([]);
   const [jobs, setJobs] = useState<{ jobs: JobLike[]; proof: Record<string, JobProof | null> } | null>(null);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
+  const [changing, setChanging] = useState<WaitingItem | null>(null);
   const read = useCallback(async () => {
     const [t, e, p] = await Promise.all([tasks.listTasks(), schedule.listEvents(), people.list()]);
     if (open.kind === "waiting" && store && owner) {
@@ -285,7 +293,7 @@ export function RecordDoor({ open, onEdit, onClose, readJobs }: {
   }, [tasks, schedule, people, store, owner, open.kind, readJobs]);
   useEffect(() => { void attemptWrite(read); }, [read]);
   if (!d) return null;
-  const say = (message: string, back: () => Promise<boolean>) => showToast({ message, actionLabel: "Undo", onAction: async () => { await back(); } });
+  const say = (message: string, back: () => Promise<boolean>) => { onChanged?.(); showToast({ message, actionLabel: "Undo", onAction: async () => { await back(); onChanged?.(); } }); };
   const toggle = async (id: string) => {
     const before = await tasks.task(id);
     if (!before) return;
@@ -307,6 +315,18 @@ export function RecordDoor({ open, onEdit, onClose, readJobs }: {
     const svc = new WaitingService(store!, owner!);
     if (await attemptWrite(async () => { if (!(await svc.reopen(w.id))) throw new Error("not written"); })) say("Reopened", () => attemptWrite(async () => { await svc.resolve(w.id, w.data.resolutionNote, w.data.evidence); }));
   };
+  // CHANGED WHERE IT IS READ. What it was, who owes it and the day to chase it, with an Undo that puts back exactly what stood there.
+  const change = async (w: WaitingItem, f: WaitingFields) => {
+    const svc = new WaitingService(store!, owner!), next = waitingPatch(f);
+    const was = { title: w.data.title, waitingFor: w.data.waitingFor, counterpartyDisplay: w.data.counterpartyDisplay, followUpOn: w.data.followUpOn };
+    // A record whose "for" was its own words keeps them: only a "for" that was the name itself follows the name.
+    const patch = { ...next, waitingFor: w.data.waitingFor && w.data.waitingFor.toLowerCase() !== w.data.title.toLowerCase() ? w.data.waitingFor : next.waitingFor };
+    if (!(await attemptWrite(async () => { if (!(await svc.putBack(w.id, patch))) throw new Error("not written"); }))) return false;
+    setChanging(null); onClose();
+    say("Saved", () => attemptWrite(async () => { await svc.putBack(w.id, was); }));
+    return true;
+  };
+  if (changing) return <WaitingSheet editing={changing} onCancel={() => setChanging(null)} onSave={(f) => change(changing, f)} />;
   const resolve = (ref: RecordRef): RecordView | null => {
     const edit = () => { askEditor(ref.kind, ref.id); onEdit(ref); };
     if (ref.kind === "task") {
@@ -317,7 +337,7 @@ export function RecordDoor({ open, onEdit, onClose, readJobs }: {
     if (ref.kind === "waiting") {
       const w = waiting.find((x) => x.id === ref.id);
       const words = w && w.id === open.id ? replyWords(prompt ?? undefined, (iso) => day(iso, d.today)) : null;
-      return w ? waitingView(w, d, { edit: () => onEdit(ref), ...(words ? { reply: { words, ...(prompt?.kind === "review" || prompt?.kind === "cannot_verify" ? { tone: "due" as const } : {}) } } : {}), ...(store && owner ? { settle: (x) => void settle(x), reopen: (x) => void reopen(x) } : {}) }) : null;
+      return w ? waitingView(w, d, { edit: () => onEdit(ref), ...(words ? { reply: { words, ...(prompt?.kind === "review" || prompt?.kind === "cannot_verify" ? { tone: "due" as const } : {}) } } : {}), ...(store && owner ? { settle: (x) => void settle(x), reopen: (x) => void reopen(x), change: (x) => setChanging(x) } : {}) }) : null;
     }
     if (ref.kind === "job") {
       const j = jobs?.jobs.find((x) => x.id === ref.id);

@@ -89,7 +89,8 @@ for (const pass of ["light", "dark"]) {
     await page.waitForTimeout(600);
     res.afterSwipe = await line.count();
     await page.getByRole("button", { name: /menu/i }).first().click();
-    await page.getByRole("button", { name: /^My Day/ }).first().click();
+    // My Day stands open the first time since 28 December 2026; press it only when its lines are folded away.
+    if (!(await page.getByRole("button", { name: /^Needs You/ }).count())) await page.getByRole("button", { name: /^My Day/ }).first().click();
     await page.getByRole("button", { name: /^Needs You/ }).first().click();
     await page.getByText("2 Days Late").first().waitFor({ timeout: 15000 });
     res.stillOnNeeds = await page.getByText("Pay the Electrician").count() > 0;

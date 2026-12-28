@@ -280,7 +280,7 @@ describe("a Tracker with no accounts is a crafted empty state", () => {
     const box = title.closest(".empty-state") as HTMLElement;
     expect(box).not.toBeNull();
     expect(box.querySelector(".empty-icon svg")).not.toBeNull();
-    expect(box.querySelector(".empty-sub")).toHaveTextContent("The Accounts in Money Are Kept Apart from These");
+    expect(box.querySelector(".empty-sub")).toHaveTextContent("The Accounts in Finances Are Kept Apart from These");
     // The one action is the head's capsule, never a button inside the empty box.
     expect(box.querySelector("button")).toBeNull();
     expect(screen.getByRole("button", { name: "Add Account" })).toHaveClass("pill-action");

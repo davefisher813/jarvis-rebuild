@@ -10,7 +10,9 @@ export interface ProjectData {
   title: string; category?: string; status: ProjectStatus; order?: number; goalId?: string; holdUntil?: string;
   // Stamped by ProjectsService.update on the transition INTO done (audit
   // 2026-08-25), so the monthly report can name the month's closures.
-  closedOn?: string;
+  // null is how a project opened again, or an Undo of Mark Done, CLEARS it (28 December 2026): a cleared field writes null, and a
+  // project that is no longer done must not keep the date saying it was.
+  closedOn?: string | null;
   // UP-CORE-18 (2026-09-05): the day this is due. A school project due
   // Friday and a client deliverable due the 30th are the same shape, and a
   // project could hold neither: it had a status, an order, a goal and a hold

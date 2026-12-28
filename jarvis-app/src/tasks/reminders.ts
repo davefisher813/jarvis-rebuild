@@ -417,6 +417,8 @@ export const PAGE_TABS: { key: PageTab; label: string }[] = [
 export type RowState = "open" | "done" | "paused" | "skipped";
 export interface PageRow extends HomeItem {
   state: RowState;
+  /** A one-time reminder whose day went by unticked: there is no clock left to push, so the row offers no Snooze. */
+  goneBy?: boolean;
   /** The date a skipped row is about. */
   skippedDate?: string;
 }
@@ -427,6 +429,12 @@ function isContextual(r: ReminderInfo): boolean {
 }
 function isRepeating(r: ReminderInfo): boolean {
   return scheduleKindOf(r) === "timed" && repeatRuleOf(r).kind !== "once";
+}
+
+/** How many reminders each view of the page holds, so a view with nothing in it can say where the rest are. */
+export function pageCounts(items: TaskItem[], today: string, now: string): Record<PageTab, number> {
+  const count = (tab: PageTab) => new Set(pageSections(items, tab, today, now).flatMap((s) => s.rows.map((r) => r.id + (r.skippedDate ?? "")))).size;
+  return { today: count("today"), upcoming: count("upcoming"), routines: count("routines"), done: count("done") };
 }
 
 export function pageSections(items: TaskItem[], tab: PageTab, today: string, now: string, query = "", areaName: (id: string) => string = () => ""): PageSection[] {
@@ -451,11 +459,23 @@ export function pageSections(items: TaskItem[], tab: PageTab, today: string, now
     return rows.length ? [{ label: "Search Results", rows }] : [];
   }
   let sections: PageSection[] = [];
+  // NOTHING HE SET IS ON NO VIEW (Dave, 28 December 2026: "Everything should be EASY for users."). A one-time reminder runs on its one day.
+  // The morning after he missed it, it ran on no day, so it stood under no head of this page: the chat and Needs You could name it and the
+  // Reminders page could not show it. It is Missed, with the day it was for, until he ticks it, moves it or deletes it. And one he ticked
+  // on an earlier day was on no view either: Done held today's ticks only. It is under Completed Earlier, where Reopen brings it back.
+  const once = items.filter((it) => it.data.reminder && !it.data.done && !it.data.reminder.paused);
+  const goneBy: PageRow[] = once.flatMap((it) => { const r = it.data.reminder!, on = dayGoneBy(r, today);
+    return on ? [{ id: it.id, text: it.data.text, category: it.data.category ?? "", reminder: r, date: on, time: scheduleKindOf(r) === "timed" ? r.time : null, done: false, state: "open" as const, goneBy: true }] : []; })
+    .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
+  const doneEarlier: PageRow[] = once.flatMap((it) => { const r = it.data.reminder!;
+    return scheduleKindOf(r) === "timed" && repeatRuleOf(r).kind === "once" && !!r.lastDone && r.lastDone < today && !!r.startDate && r.lastDone >= r.startDate
+      ? [{ id: it.id, text: it.data.text, category: it.data.category ?? "", reminder: r, date: r.lastDone, time: r.time, done: true, state: "done" as const }] : []; })
+    .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
   if (tab === "today") {
     sections = [
       // ONE RULE FOR MISSED (25 December 2026): the same 1:00 PM reminder stood under Now here and under "1 Missed" in red on Full Day.
       // Missed is what viewOf says it is, on both pages.
-      { label: "Missed", rows: h.now.filter(missed).map(open) },
+      { label: "Missed", rows: [...goneBy, ...h.now.filter(missed).map(open)] },
       { label: "Now", rows: h.now.filter((x) => !missed(x)).map(open) },
       { label: "Later Today", rows: h.laterToday.map(open) },
     ];
@@ -484,6 +504,7 @@ export function pageSections(items: TaskItem[], tab: PageTab, today: string, now
     skipped.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
     sections = [
       { label: "Completed Today", rows: h.completed.map((x) => ({ ...x, state: "done" as const })) },
+      { label: "Completed Earlier", rows: doneEarlier },
       { label: "Skipped", rows: skipped },
     ];
   }

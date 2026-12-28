@@ -339,3 +339,39 @@ describe("BiggerPicturePage goal lines carry their actions", () => {
     expect(onAchieveGoal).toHaveBeenCalled();
   });
 });
+
+// Dave, 28 December 2026: "Everything should be EASY for users." More Work was cut from the open projects alone, so a finished
+// project whose area is gone, or that never had one, was counted on Done and on All and drawn on neither.
+describe("BiggerPicturePage Projects lens, a done project with no live area", () => {
+  const rows: ProjectRow[] = [
+    { project: { id: "p-open", data: { title: "Plan the Offsite", status: "active", category: "work" } }, progress: null, stalled: false, lastAt: null },
+    { project: { id: "p-done", data: { title: "Garage Cleanout", status: "done" } }, progress: null, stalled: false, lastAt: null },
+    { project: { id: "p-held", data: { title: "Learn Piano", status: "on_hold" } }, progress: null, stalled: false, lastAt: null },
+  ];
+  const draw = () => render(
+    <BiggerPicturePage
+      lens="projects" segments={<div />} goals={[]} reachOfGoal={reach} projectRows={rows}
+      sections={[{ id: "work", name: "Work", color: "blue" }]}
+      onAddGoal={() => {}} onOpenGoal={() => {}} onAddProject={() => {}} onOpenProject={() => {}}
+    />,
+  );
+  const pick = (label: string) => { fireEvent.click(screen.getByLabelText("View")); fireEvent.click(screen.getByRole("menuitemradio", { name: new RegExp("^" + label) })); };
+  const shown = (container: HTMLElement) => [...container.querySelectorAll(".proj-row-ruled .task-name")].map((n) => n.textContent);
+
+  it("shows on the Done view, under More Work", () => {
+    const { container } = draw();
+    pick("Done");
+    expect(shown(container)).toEqual(["Garage Cleanout"]);
+    expect(screen.getByText("More Work").closest(".sh2")!.querySelector(".n")).toHaveTextContent("1");
+    expect(screen.queryByText("No Projects Here")).toBeNull();
+  });
+
+  it("shows on All beside the rest, and Active and On Hold read as they did", () => {
+    const { container } = draw();
+    expect(shown(container)).toEqual(["Plan the Offsite"]);
+    pick("On Hold");
+    expect(shown(container)).toEqual(["Learn Piano"]);
+    pick("All");
+    expect(shown(container).sort()).toEqual(["Garage Cleanout", "Learn Piano", "Plan the Offsite"]);
+  });
+});

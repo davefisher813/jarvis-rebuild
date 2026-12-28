@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { TaskItem } from "./TasksService";
 import type { ReminderInfo } from "../notes/types";
-import { pageSections, stripPick, whenWords, followUpWords, inQuietHours, runsOn } from "./reminders";
+import { pageSections, pageCounts, stripPick, whenWords, followUpWords, inQuietHours, runsOn, type PageTab } from "./reminders";
 
 // THE REMINDERS PAGE (push E): four views, each its sections, and a search
 // over everything open.
@@ -93,5 +93,34 @@ describe("quiet hours and extra days", () => {
     expect(runsOn(r, "2026-09-18")).toBe(false);
     expect(runsOn(r, "2026-09-19")).toBe(true);
     expect(runsOn(r, "2026-09-20")).toBe(false);
+  });
+});
+
+// NOTHING HE SET IS ON NO VIEW (Dave, 28 December 2026: "Everything should be EASY for users."). A one-time reminder whose day went by
+// unticked ran on no day, so it stood under no head of the Reminders page; one ticked on an earlier day was under none either.
+describe("a one-time reminder is always somewhere on the page", () => {
+  const one = (r: ReminderInfo, text: string, id: string): TaskItem => ({ id, data: { text, category: "c1", done: false, reminder: r } } as TaskItem);
+  const DAY = "2026-09-15", BEFORE = "2026-09-12";
+  const items = [
+    one({ time: "09:00", repeat: { kind: "once" }, startDate: BEFORE }, "Call the Vet", "old1"),
+    one({ time: "10:00", repeat: { kind: "once" }, startDate: BEFORE, lastDone: "2026-09-13" }, "Pay the Plumber", "old2"),
+    one({ time: "18:00" }, "Evening Meds", "daily1"),
+    one({ time: "09:00", repeat: { kind: "once" }, startDate: "2026-09-20" }, "Renew the Passport", "next1"),
+  ];
+  const labels = (tab: PageTab) => Object.fromEntries(pageSections(items, tab, DAY, "12:00").map((s) => [s.label, s.rows.map((r) => r.id)]));
+
+  it("missed on an earlier day, it is under Missed with the day it was for, and offers no Snooze", () => {
+    expect(labels("today")).toEqual({ Missed: ["old1"], "Later Today": ["daily1"] });
+    const row = pageSections(items, "today", DAY, "12:00")[0]!.rows[0]!;
+    expect(row).toMatchObject({ date: BEFORE, time: "09:00", state: "open", goneBy: true });
+  });
+  it("ticked on an earlier day, it is under Completed Earlier with the day he ticked it", () => {
+    expect(labels("done")).toEqual({ "Completed Earlier": ["old2"] });
+    expect(pageSections(items, "done", DAY, "12:00")[0]!.rows[0]).toMatchObject({ date: "2026-09-13", state: "done" });
+  });
+  it("every reminder is on at least one view, and each view says how many it holds", () => {
+    const seen = new Set((["today", "upcoming", "routines", "done"] as PageTab[]).flatMap((t) => pageSections(items, t, DAY, "12:00").flatMap((s) => s.rows.map((r) => r.id))));
+    expect([...seen].sort()).toEqual(items.map((i) => i.id).sort());
+    expect(pageCounts(items, DAY, "12:00")).toEqual({ today: 2, upcoming: 1, routines: 1, done: 1 });
   });
 });

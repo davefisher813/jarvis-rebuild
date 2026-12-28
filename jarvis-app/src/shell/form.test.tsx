@@ -44,19 +44,22 @@ describe("the conversation is the app", () => {
     open("u-form-2");
     const side = await menu();
     await side.findByText("Health & Wellness");
-    // The doors and their order are Dave's (25 December 2026, relayed in the Room by Alfred). The AI Hub stands open the first time, The Room
-    // first in it, and there is no door for the conversation: that is the app.
-    const places = [...document.querySelectorAll('[aria-label="Your Doors"] .side-words')].map((n) => n.textContent);
+    // The doors and their order are Dave's (25 December 2026, relayed in the Room by Alfred), The Room first in the AI Hub, and there is no
+    // door for the conversation: that is the app. Which doors stand open the first time was Duet's own call (the AI Hub alone); since
+    // 28 December 2026 ("Everything should be EASY for users.") the doors that hold his own things stand open too, so every list is one tap.
+    const places = [...document.querySelectorAll('[aria-label="Your Doors"] > *')].map((n) => n.querySelector(".side-words")?.textContent);
+    const shown = [...document.querySelectorAll('[aria-label="Your Doors"] .side-words')].map((n) => n.textContent);
+    for (const l of ["The Room", "Needs You", "Full Day and Tasks", "All Tasks", "Schedule", "Reminders", "Waiting On", "Goals", "Projects", "Notes", "Contacts", "Decisions"]) expect(shown, `${l} is in view with nothing unfolded`).toContain(l);
     // The order is his rule of 25 December 2026, 8:47 PM ("Doors with a dropdown go up top as a group ... Doors with no dropdown go to the bottom:
     // Communications and Finances."); it was Communications and Finances third and fourth until 26 December, above two doors that unfold.
-    expect(places).toEqual(["AI Hub", "The Room", "Assistants", "Brain", "My Day", "Health & Wellness", "Your Life", "Communications", "Finances"]);
+    expect(places).toEqual(["AI Hub", "My Day", "Health & Wellness", "Your Life", "Communications", "Finances"]);
     // And the rule itself, read off the menu whatever the doors are named: no door that opens one page stands above a door that unfolds.
     const unfolds = [...document.querySelectorAll('[aria-label="Your Doors"] > *')].map((n) => n.getAttribute("role") === "group");
     expect(unfolds.length).toBeGreaterThan(4);
     expect(unfolds.lastIndexOf(true)).toBeLessThan(unfolds.indexOf(false));
-    for (const l of ["My Day", "Health & Wellness", "Your Life", "Memory", "About You"]) fireEvent.click(side.getByText(l));
+    for (const l of ["Health & Wellness", "About You"]) fireEvent.click(side.getByText(l));
     fireEvent.click(side.getByRole("button", { name: "Unfold What HAiGEN Knows" }));
-    for (const l of ["The Room", "Assistants", "Needs You", "Full Day and Tasks", "Reminders", "Schedule", "Training", "AI Coach Chat", "Brain", "All Areas", "Goals", "Projects", "Waiting On", "Notes", "Contacts", "Decisions", "Your Routine", "Life Philosophy", "How You Write", "Values", "Insights"]) {
+    for (const l of ["The Room", "Assistants", "Needs You", "Full Day and Tasks", "All Tasks", "Reminders", "Schedule", "Training", "AI Coach Chat", "Brain", "All Areas", "Goals", "Projects", "Waiting On", "Notes", "Contacts", "Decisions", "Your Routine", "Life Philosophy", "How You Write", "Values", "Insights"]) {
       expect(side.getAllByText(l), l).toHaveLength(1);
     }
     // One door to the settings, the gear by his name; the search still finds each by name, and Quick Capture with them.
@@ -88,7 +91,6 @@ describe("the conversation is the app", () => {
   it("a place opens over it with no box of its own, and the way back returns", async () => {
     open("u-form-3");
     const side = await menu();
-    fireEvent.click(side.getByText("My Day"));
     fireEvent.click(side.getByText("Schedule"));
     const back = await screen.findByRole("button", { name: "Conversation" }, { timeout: 8000 });
     expect(document.querySelector("#chat-dock-host"), "never over a page that is still loading").not.toBeVisible();
@@ -106,7 +108,6 @@ describe("the conversation is the app", () => {
     fireEvent.click(side.getByRole("button", { name: "Schedule as the Shortcut" }));
     fireEvent.click(side.getByText("Done Arranging"));
     expect(side.queryByText("Communications")).toBeNull();
-    fireEvent.click(side.getByText("My Day"));
     expect(side.getAllByText("Schedule")).toHaveLength(2);
     fireEvent.change(side.getByRole("textbox"), { target: { value: "email" } });
     expect(side.getByText("Communications")).toBeInTheDocument();
@@ -116,19 +117,40 @@ describe("the conversation is the app", () => {
   it("a door shows its pages when it is pressed and stays the way he left it; a door of one page opens it", async () => {
     open("u-form-fold");
     const side = await menu();
-    for (const l of ["Schedule", "Reminders", "Goals", "Notes"]) expect(side.queryByText(l), l).toBeNull();
+    // The first time, the doors that hold his own things stand open (28 December 2026). A door he presses folds, and stays folded.
+    for (const l of ["Schedule", "Reminders", "All Tasks", "Goals", "Notes"]) expect(side.getByText(l), l).toBeInTheDocument();
     fireEvent.click(side.getByRole("button", { name: /^My Day/ }));
-    fireEvent.click(side.getByText("Schedule"));
+    for (const l of ["Schedule", "Reminders", "All Tasks"]) expect(side.queryByText(l), l).toBeNull();
+    fireEvent.click(side.getByText("Goals"));
     fireEvent.click(await screen.findByRole("button", { name: "Conversation" }, { timeout: 8000 }));
     const again = await menu();
-    expect(again.getByRole("button", { name: /^My Day/ })).toHaveAttribute("aria-expanded", "true");
-    expect(again.queryByText("Goals")).toBeNull();
+    expect(again.getByRole("button", { name: /^My Day/ })).toHaveAttribute("aria-expanded", "false");
+    expect(again.queryByText("Schedule")).toBeNull();
+    expect(again.getByText("Goals")).toBeInTheDocument();
     const say = (value: string) => fireEvent.change(again.getByRole("textbox"), { target: { value } });
-    for (const [q, l] of [["brain", "Brain"], ["room", "The Room"], ["new ch", "New Chat"], ["mail", "Communications"], ["money", "Finances"], ["tasks", "Full Day and Tasks"], ["main", "Main Conversation"]] as const) { say(q); expect(again.getByText(l), q).toBeInTheDocument(); }
+    for (const [q, l] of [["brain", "Brain"], ["room", "The Room"], ["new ch", "New Chat"], ["mail", "Communications"], ["money", "Finances"], ["tasks", "Full Day and Tasks"], ["tasks", "All Tasks"], ["to-do", "All Tasks"], ["main", "Main Conversation"]] as const) { say(q); expect(again.getByText(l), q).toBeInTheDocument(); }
     say("");
     fireEvent.click(again.getByText("The Room"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByRole("tab", { name: "The Room" }), "one tap from the menu to the Room").toHaveAttribute("aria-selected", "true");
+  }, 40_000);
+
+  // All Tasks is a new line under My Day (Dave, 28 December 2026: "And where is the full task list"). On a phone where My Day was folded
+  // it would have arrived out of sight, so the door is unfolded once; folded again, it stays folded.
+  it("a phone with folds of its own is shown the new line once, and what he folds after that stays folded", async () => {
+    localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ hidden: [], shortcut: null, doors: ["hub"] }));
+    open("u-form-newline");
+    const side = await menu();
+    expect(side.getByText("All Tasks")).toBeInTheDocument();
+    expect(side.queryByText("Goals"), "his other folds are as he left them").toBeNull();
+    expect(JSON.parse(localStorage.getItem("jarvis.sidebar.v1")!)).toMatchObject({ doors: ["hub", "myday"], met: ["tasks"] });
+    fireEvent.click(side.getByRole("button", { name: /^My Day/ }));
+    expect(side.queryByText("All Tasks")).toBeNull();
+    expect(JSON.parse(localStorage.getItem("jarvis.sidebar.v1")!)).toMatchObject({ doors: ["hub"], met: ["tasks"] });
+    fireEvent.click(side.getByText("The Room"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const again = await menu();
+    expect(again.queryByText("All Tasks")).toBeNull();
   }, 40_000);
 
   it("a line he hides does not take the ones inside it along", async () => {
@@ -137,7 +159,6 @@ describe("the conversation is the app", () => {
     arrange(side);
     fireEvent.click(side.getByRole("button", { name: "What HAiGEN Knows in the Sidebar" }));
     fireEvent.click(side.getByText("Done Arranging"));
-    for (const l of ["Your Life", "Memory"]) fireEvent.click(side.getByText(l));
     expect(side.queryByText("What HAiGEN Knows")).toBeNull();
     expect(side.getByText("Insights")).toBeInTheDocument();
   }, 40_000);
