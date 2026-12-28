@@ -95,7 +95,7 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
   const [waiting, setWaiting] = useState<AgentWaiting | null>(null);
   useEffect(() => { if (hubAgent) { setRhythm(hubAgent.rhythm); setPolicy(hubAgent.policy); } }, [hubAgent]);
   // SEE YOUR DAY (0093; Dave, 24 December 2026: power is the user's setting). Whether this assistant is handed his schedule, what is late and
-  // what has sat idle at every check-in is his switch, per assistant. Null until the database answers: a database without 0093 draws no row.
+  // what has sat idle each time it comes in is his switch, per assistant. Null until the database answers: a database without 0093 draws no row.
   const [day, setDay] = useState<"free" | "never" | null>(null);
   const [dayOpen, setDayOpen] = useState(false);
   const [checks, setChecks] = useState<string[]>([]);

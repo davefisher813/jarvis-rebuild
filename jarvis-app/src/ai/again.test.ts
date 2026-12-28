@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { stepAgain, worthAgain } from "./again";
+import { CUT_MOST, setAgainWaits, stepAgain, stepHeard, worthAgain } from "./again";
 import { AIProviderError } from "./providerFailure";
 
 // A REQUEST THAT DIED ON THE WAY IS ASKED AGAIN (Dave, 26 December 2026). Only what a second try can fix.
@@ -42,5 +42,29 @@ describe("stepAgain", () => {
     stop.abort();
     await expect(run).rejects.toMatchObject({ name: "AbortError" });
     expect(ask).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("an answer he reads as it is written, asked for again", () => {
+  const drops = async (words?: (t: string) => void) => { words?.("The plumber is boo"); throw new TypeError("Load failed"); };
+  it("what was heard of the try that died is taken back, and the next one is asked for whole", async () => {
+    setAgainWaits([0]);
+    const told: string[] = [], how: boolean[] = [];
+    const ask = (words?: (t: string) => void) => { how.push(!!words); return how.length === 1 ? drops(words) : Promise.resolve("The plumber is booked."); };
+    expect(await stepHeard(ask, (t) => told.push(t))).toBe("The plumber is booked.");
+    expect(told).toEqual(["The plumber is boo", ""]);
+    expect(how).toEqual([true, false]);
+  });
+  it("his own Stop keeps what he was reading", async () => {
+    const stop = new AbortController(), told: string[] = [];
+    await expect(stepHeard(async (words) => { words?.("The plumber is booked."); stop.abort(); throw Object.assign(new Error("Stopped"), { name: "AbortError" }); }, (t) => told.push(t), stop.signal)).rejects.toThrow("Stopped");
+    expect(told).toEqual(["The plumber is booked."]);
+  });
+  it("cut off in pieces time after time, it is asked for whole from then on; a busy AI is not that", async () => {
+    setAgainWaits([]);
+    for (let i = 0; i < CUT_MOST + 1; i++) await stepHeard(async () => { throw new AIProviderError("AI_PROVIDER_BUSY"); }, () => {}).catch(() => undefined);
+    const how: boolean[] = [], ask = (words?: (t: string) => void) => { how.push(!!words); return drops(words); };
+    for (let i = 0; i < CUT_MOST + 1; i++) await stepHeard(ask, () => {}).catch(() => undefined);
+    expect(how).toEqual([...Array.from({ length: CUT_MOST }, () => true), false]);
   });
 });

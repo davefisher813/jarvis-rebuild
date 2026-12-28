@@ -36,10 +36,15 @@ const SAID: [string, string][] = [
   ["dentist on the fifth of January", "dentist on the 5th of January"],
   ["rent is due on the first", "rent is due on the 1st"],
   ["camp June twenty first", "camp June 21st"],
+  ["remind me at nine to call the bank", "remind me at 9 to call the bank"],
+  ["move practice to five", "move practice to 5"],
+  ["dinner at six, no wait, seven tomorrow", "dinner at 6, no wait, 7 tomorrow"],
 ];
 
 const LEFT: string[] = [
   "meet at one of the fields",
+  "switch to one of the others",
+  "change the lineup to three guards",
   "go through them one by one",
   "buy a two by four",
   "order ten thirty pound plates",

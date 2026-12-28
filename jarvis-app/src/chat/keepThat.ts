@@ -19,9 +19,13 @@ import { birthdayMonthDay } from "../people/birthdays";
 import { namePatterns } from "../people/mentions";
 import { lastShown, pointed } from "./pointing";
 import { lineBefore } from "./itThat";
+import { ringsWhen } from "./reminderPile";
 import { onlyWhen, readWhen } from "../paste/when";
+import { isWhenOnly } from "../paste/remindWords";
 import { classifyLine, stripDateWords } from "../paste/deterministic";
 import { morningTime } from "../tasks/quickReminder";
+import { dayGoneBy } from "../tasks/reminders";
+import type { TaskItem } from "../tasks/TasksService";
 import { normalizeSpoken } from "../paste/spoken";
 import { weekdayShortDate } from "../shared/dateFormat";
 import { lineCase, titleCase } from "../shared/casing";
@@ -44,7 +48,7 @@ const SAYS: readonly (readonly [As, RegExp])[] = [
   ["task", re(`(?:put|add|stick|throw|get|save|keep|write|log|drop|move)\\s+(${THAT})\\s+(?:down\\s+)?(?:on|to|in|onto|into|as)\\s+(?:${LIST}|a\\s+(?:task|to-?\\s?do))${TOO}${WHEN}${TOO}`)],
   ["task", re(`(?:make|turn)\\s+(${THAT})\\s+(?:into\\s+)?a\\s+(?:task|to-?\\s?do)${TOO}${WHEN}${TOO}`)],
   ["remind", re(`remind\\s+me(?:\\s+(?:about|of|to\\s+do|again\\s+about)\\s+(${THAT})|\\s+again)?${WHEN}${TOO}`)],
-  ["remind", re(`(?:set|make|create|add|give\\s+me)\\s+(?:me\\s+)?a\\s+reminder(?:\\s+(?:for|about|on|of)\\s+(${THAT}))?${WHEN}${TOO}`)],
+  ["remind", re(`(?:set|make|create|add|give\\s+me)\\s+(?:me\\s+)?(?:a|another|one\\s+more|that)\\s+reminder(?:\\s+(?:for|about|on|of)\\s+(${THAT}))?${WHEN}${TOO}`)],
   ["remind", re(`(?:make|turn)\\s+(${THAT})\\s+(?:into\\s+)?a\\s+reminder${WHEN}${TOO}`)],
   ["remind", re(`(?:don['\\u2019]?t|do\\s+not)\\s+let\\s+me\\s+forget(?:\\s+(?:about\\s+)?(${THAT}))?${WHEN}${TOO}`)],
   ["note", re(`(?:save|keep|note|write\\s+down|jot\\s+down|record|copy\\s+down|hold\\s+on\\s+to|(?:make|take)\\s+a\\s+note\\s+of)\\s+(it|that|this|them|those|these|all\\s+of\\s+(?:it|that))(?:\\s+down)?(?:\\s+(?:as|in|to)\\s+(?:a|my|the)\\s+notes?)?(?:\\s+for\\s+(?:later|me))?${TOO}`)],
@@ -78,8 +82,10 @@ const clock = (hhmm: string) => { const t = fmtTime(hhmm); return `${t.time} ${t
 const plain = (s: string) => s.trim().replace(/[.!?]+$/, "").replace(/^(?:(?:ok(?:ay)?|so|and|also|oh|well|man|ugh|hey|yeah)[,\s]+)+/i, "");
 
 export async function keepThat(text: string, desk: Desk, c: LineContext, read: Reader): Promise<Read | null> {
-  const k = readKeepThat(text, desk.today);
-  if (!k) return null;
+  const it = readKeepThat(text, desk.today);
+  if (!it) return null;
+  // "For 6" is a clock here, as "for 6pm" is.
+  const k = { ...it, when: it.when.replace(/^for\s+(?=\d{1,2}(?::\d{2})?$)/i, "at ") };
   const b = lineBefore(c.history), nth = /\b(?:first|second|third|fourth|fifth|sixth|last|top|bottom|both|\d(?:st|nd|rd|th))\b/i.test(k.that);
   const list = nth ? pointed(k.that, c.history, KINDS) ?? [] : b ? lastShown(b.turn, KINDS) : [], several = /^(?:them|those|these|all)\b/i.test(k.that);
   // "It", with one thing on the screen, is that thing. With several it could be any of them, and only a note of the answer is about all of it.
@@ -137,6 +143,12 @@ export async function keepThat(text: string, desk: Desk, c: LineContext, read: R
   // ---- Reminded of it ----
   // "Remind me", and nothing more, is about what he just said or was shown. With neither, he is asked what of.
   if (!k.that && !k.when && !/\bagain\b|\breminder\b/i.test(text) && !job && !tasks.length && !rest.length && !said) return null;
+  const fill = `remind me ${k.when ? `${k.when} ` : ""}to `, of = (): Read => ask("Remind You of What?", fill);
+  // "Another reminder for 6:30" is a new one, and of what was not said.
+  if (!k.that && /\b(?:another|one\s+more)\s+reminder\b/i.test(text)) return of();
+  const rings = tasks.length === 1 && !k.that && k.when && !isAhead(k.when) && /\breminder\b/i.test(text) ? (await desk.tasks()).find((t) => t.id === tasks[0]!.id && !!t.data.reminder?.time && !canRing(t, desk.today)) : undefined;
+  // "Set the reminder for 6:30", under one that rings: that one's hour, and it keeps its day and how often it comes. "Set a reminder for 6:30" there is another.
+  if (rings) return /\bthat\s+reminder\b/i.test(text) ? read(`move the ${rings.data.text} reminder to ${k.when}`, rings.id) : of();
   if (tasks.length || rest.some((r) => r.kind !== "note")) { const r = await remindOf(tasks.length ? tasks : rest.filter((x) => x.kind !== "note"), k.when, text, desk, c, read); if (r) return r; }
   const about = job ?? said ?? (rest[0]?.label ? plain(rest[0].label) : null);
   if (about && !isAhead(k.when)) {
@@ -147,8 +159,7 @@ export async function keepThat(text: string, desk: Desk, c: LineContext, read: R
     if (!k.when && day && !day.past) return read(`remind me that ${about}`);
     if (!k.when) return whenToRing(title, desk, (at) => save(at), `remind me about ${about} `, monthSaid(about, desk.today));
   }
-  const fill = `remind me ${k.when ? `${k.when} ` : ""}to `;
-  return b ? asksAi(ask("Remind You of What?", fill)) : ask("Remind You of What?", fill);
+  return b ? asksAi(of()) : of();
 }
 
 /** The clock and the day he named, or his morning on a day with no clock. Null: neither, or one that comes round again. */
@@ -218,6 +229,34 @@ async function dayTold(name: string, text: string, when: string, desk: Desk): Pr
   const title = titleCase(name);
   return doing({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, date: at.date, reminder: { time: at.time, repeat: { kind: "once" }, startDate: at.date } }, write: { raw: text } }] });
 }
+/** What can be made to ring: an open thing of his that rings at no time now. A one-time reminder whose day went by is one, so asked for again it is that one and not two. */
+export const canRing = (t: TaskItem, today: string): boolean => !t.data.recurrence && !t.data.bill && (!t.data.reminder || t.data.reminder.scheduleKind === "unscheduled" || !!dayGoneBy(t.data.reminder, today));
+/** HIS ALARM IS ONE THING. "Set my alarm for 6:30" is the one he has, moved, and a new one when he has none. "Set an alarm for 6", with an old one that went by and
+ *  was never ticked, is that one again: every night's alarm was one more reminder named Wake Up. A bare hour of an alarm is the morning's. */
+const HIS_ALARM = /^(?:(?:please|can you|could you|hey|ok|okay)[,\s]+)*(set|reset|move|change|push|shift|put|make|turn|switch|delete|cancel|remove)\s+(on\s+|off\s+)?(my|the|an|another)\s+(?:morning\s+|(\d{1,2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?)\s+)?alarm(?:\s+clock)?\b\s*(.*)$/i;
+/** The reminders that are an alarm: still to ring, or off. One whose morning went by is not one he has set. */
+export const alarmsOf = (tasks: readonly TaskItem[], today: string): { still: TaskItem[]; old: TaskItem[] } => {
+  const all = tasks.filter((t) => !t.data.done && !!t.data.reminder?.time && /^(?:wake up|alarm)$/i.test(t.data.text.trim())), old = all.filter((t) => dayGoneBy(t.data.reminder!, today));
+  return { still: all.filter((t) => !old.includes(t)), old };
+};
+export async function hisAlarm(text: string, desk: Desk): Promise<{ words: string; pin?: string } | { read: Read } | null> {
+  const m = HIS_ALARM.exec(text.trim().replace(/[.!?]+$/, ""));
+  if (!m) return null;
+  const verb = m[1]!.toLowerCase(), flip = /^(?:back\s+)?(on|off)\b/i.exec((m[2] ?? m[5]!).trim())?.[1]?.toLowerCase(), rest = flip ? "" : m[5]!.replace(/^(?:for|to|at)\s+/i, "").trim(), his = /^(?:my|the)$/i.test(m[3]!), ends = !!flip || /^(?:delete|cancel|remove)$/.test(verb);
+  if (rest && !isWhenOnly(rest)) return null;
+  const { still: here, old } = alarmsOf(await desk.tasks(), desk.today);
+  // "Cancel my 6am alarm" is the one at 6.
+  const hour = m[4] ? readWhen(`at ${m[4].toLowerCase()}`, desk.today).time : null, still = hour ? here.filter((t) => t.data.reminder!.time === hour.hhmm || t.data.reminder!.time === hour.other?.hhmm) : here;
+  const one = his && still.length ? (still.length === 1 ? still[0] : undefined) : old.at(-1);
+  // Nothing of his is set to be turned off: that is said. It was kept as a thing to do, "Turn Off My Alarm".
+  if (!one && ends && !still.length) return his ? { read: { kind: "answer", text: `No Alarm Set${m[4] ? ` for ${m[4].replace(/\s*([ap])\.?m\.?$/i, (_x, l: string) => ` ${l.toUpperCase()}M`)}` : ""}` } } : null;
+  if (!one && !his && rest) return null;
+  const when = rest.replace(/(^|\s)([4-9]|1[01])(:\d{2})?(?=$|\s+(?!(?:in the|at)\b)(?!a\.?m|p\.?m|minutes?|mins?|hours?|hrs?|days?|weeks?))/i, "$1$2$3am");
+  const say = (t: TaskItem) => { const its = `the ${t.data.text.toLowerCase()} reminder`; return flip ? `turn ${flip} ${its}` : ends ? `delete ${its}` : when ? `move ${its} to ${when}` : `move ${its}`; };
+  // Two of them, and which is the one thing missing.
+  if (!one && his && still.length) return { read: { kind: "choose", title: "Which One?", lines: ["Nothing changed yet"], options: still.slice(0, 4).map((t) => ({ key: t.id, label: t.data.text, sub: ringsWhen(t, desk.today), say: say(t), pin: t.id })) } };
+  return one ? { words: say(one), pin: one.id } : { words: `set an alarm for ${when}`.trim() };
+}
 const NAMED = new RegExp(`^${LEAD}(?:remind\\s+me\\s+(?:about|of)|(?:set|make|create|add|give\\s+me)\\s+(?:me\\s+)?a\\s+reminder\\s+(?:for|about|on|of))\\s+(.+)$`, "i");
 /** "Remind me about the dentist", "remind me about the report tomorrow at 9": one thing of his by its name, and only when exactly one fits. With a clock of its
  *  own beside an event it is a thing to be reminded of then, and is read as one. */
@@ -225,7 +264,7 @@ export async function remindNamed(text: string, desk: Desk, c: LineContext, read
   const body = NAMED.exec(text.trim().replace(/[.!?]+$/, ""))?.[1];
   if (!body || /^(?:it|that|this|them|to|my\s+rules?)\b/i.test(body)) return null;
   const w = body.split(/\s+/), at = w.findIndex((_x, i) => i > 0 && isWhen(w.slice(i).join(" "), desk.today)), name = (at < 0 ? w : w.slice(0, at)).join(" ").replace(/^(?:the|my|our)\s+/i, ""), when = at < 0 ? "" : w.slice(at).join(" ");
-  const open = (await desk.tasks()).filter((t) => !t.data.done && !t.data.bill && !t.data.recurrence && (!t.data.reminder || t.data.reminder.scheduleKind === "unscheduled"));
+  const open = (await desk.tasks()).filter((t) => !t.data.done && canRing(t, desk.today));
   const tasks = whichNamed(name, open, (t) => t.data.text), events = eventsNamed(name, await desk.events(), desk.today).filter((n) => namedBy(name, n.ev.data.title)?.sure), ids = [...new Set(events.map((n) => n.ev.id))];
   const bills = whichNamed(name.replace(/\s+bill$/i, ""), (await desk.bills()).filter((b) => !isPaid(b.data)), (b) => b.data.vendor);
   if (tasks.length + ids.length + bills.length !== 1) {

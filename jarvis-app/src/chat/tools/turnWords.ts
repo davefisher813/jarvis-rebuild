@@ -55,7 +55,7 @@ const NEGATIVE_BEFORE = /\b(?:nothing|nobody|no one|none)\b[^,;:]*$/i;
 const NOTHING_AFTER = /^\s+(?:nothing|no\b|none\b)/i;
 
 // Sentences, with their ends and spaces kept, and line breaks kept as pieces of their own, so what is left reads as it was written.
-const PIECES = /[^.!?\n]+[.!?]*[ \t]*|\n+/g;
+export const PIECES = /[^.!?\n]+[.!?]*[ \t]*|\n+/g;
 
 function claimIn(sentence: string, strict: boolean, cardWaiting: boolean): boolean {
   for (const re of strict ? [...ALWAYS, ...WHEN_CHANGING] : ALWAYS) {
@@ -111,18 +111,23 @@ export function notDoneLine(cards: CardTally): string | null {
   return null;
 }
 
-/**
- * The model's words with any claiming sentence taken out and the truth said instead. `screened` is false (and the text untouched) when
- * nothing claimed anything. The text may come back empty: nothing is left to say.
- */
-export function screenClaims(text: string, cards: CardTally, strict: boolean): { text: string; screened: boolean } {
+/** The model's words with any claiming sentence taken out. `screened` is false, and the text untouched, when nothing claimed anything. */
+export function withoutClaims(text: string, cards: CardTally, strict: boolean): { text: string; screened: boolean } {
   const pieces = text.match(PIECES) ?? [];
   // Everything it asked for is made, so saying so is true. A card it points at is not there any more.
   const all = cards.made > 0 && cards.waiting === 0 && !cards.failed;
   const kept = pieces.filter((p) => /^\n+$/.test(p) || !(all ? NOT_OURS.test(p) || CARD_POINTER.test(p) : claimIn(p, strict, cards.waiting > 0)));
-  if (kept.length === pieces.length) return { text, screened: false };
-  return { text: [kept.join("").trim(), notDoneLine(cards)].filter(Boolean).join("\n"), screened: true };
+  return kept.length === pieces.length ? { text, screened: false } : { text: kept.join("").trim(), screened: true };
 }
+
+/** The same, with the truth said instead. The text may come back empty: nothing is left to say. */
+export function screenClaims(text: string, cards: CardTally, strict: boolean): { text: string; screened: boolean } {
+  const { text: kept, screened } = withoutClaims(text, cards, strict);
+  return screened ? { text: [kept, notDoneLine(cards)].filter(Boolean).join("\n"), screened } : { text, screened };
+}
+
+/** An answer still being written, less the piece that may still grow. Every other piece of it is a piece of the whole answer too (liveWords.ts). */
+export const wholePieces = (text: string): string => (text.match(PIECES) ?? []).slice(0, -1).join("");
 
 /** WHAT IS LEFT TO SAY BESIDE CHOICES HE IS LOOKING AT, OR A JOB HIS AGENTS HAVE. The card is the question and the line is where the job stands, so a
  *  sentence that asks it again, or says it was handed over, is the same thing twice. What else it told him stays. */

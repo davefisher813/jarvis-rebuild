@@ -6,6 +6,8 @@
 // Who is new is the ACCOUNT's own state, never a date and never a list of people: no task in it, and nothing told on this phone. So
 // an account that already holds his things never sees any of this, on any phone.
 
+import { weekdayShortDate } from "../shared/dateFormat";
+
 const KEY = (owner: string) => `haigen.firstWin.v1.${owner}`;
 
 export function firstWinDone(owner: string): boolean {
@@ -21,7 +23,7 @@ export const FIRST_WIN_ASK = "Tell me one thing you don’t want to forget.";
 export const FIRST_WIN_HINT = "One thing you can’t forget…";
 export const FIRST_WIN_HINT_SHORT = "One thing…";
 
-export interface FirstSaved { kind: string; title: string; due?: string | null; date?: string; start?: string }
+export interface FirstSaved { kind: string; title: string; due?: string | null; date?: string; /** Left out for one that is all day. */ start?: string }
 
 const weekday = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("en-US", { weekday: "long" });
 const clock = (hhmm: string) => {
@@ -47,7 +49,8 @@ export function firstWinLine(s: FirstSaved, today: string): string | null {
   }
   if (s.kind === "event" && s.date) {
     const day = askDay(s.date, today);
-    const where = `It’s on your schedule, ${day === "today" ? day : weekday(s.date)}${s.start ? " at " + clock(s.start) : ""}`;
+    // An all-day one has no hour, and "Monday" is said only of the next one.
+    const where = `It’s on your schedule, ${day === "today" ? day : day ? weekday(s.date) : weekdayShortDate(s.date)}${s.start ? " at " + clock(s.start) : ""}`;
     return `${where} · Say “move it to …” to change it` + (day ? ` · Ask “what’s on ${day}?” to find it again` : "");
   }
   return null;

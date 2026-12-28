@@ -18,7 +18,7 @@ import { eachDayOf, readSpan } from "../askSpan";
 import { owesAnswer, readOwes, type OwesAsk, type Side } from "../commitments";
 import { namedBy } from "../matching";
 import { readRule, ruleAnswer } from "../rules";
-import { answered, readQuestion, several, subjectOf } from "./question";
+import { answered, aTopic, readQuestion, several, subjectOf } from "./question";
 import { eventRef } from "./days";
 import { localDay, taskRef } from "./work";
 import { nameWords, peopleSaid } from "./who";
@@ -56,6 +56,7 @@ async function owes(w: World, side: Side, ask: OwesAsk | null): Promise<Read | n
     const about = [who.length ? ` ${side === "owe" ? "to" : "from"} ${who.map((p) => p.data.name).join(" or ")}` : "", words.length ? ` About ${titleCase(words.join(" "))}` : ""].join("");
     // He is telling it, not asking: what he is waiting for is the half that was not said.
     const on = side === "owed" && !/\?\s*$/.test(w.ask.raw) && /^(?:(?:so|and|still|ok|okay)[,\s]+)*(?:i['\u2019]?m|i am|we['\u2019]?re|we are)?\s*(?:still\s+)?waiting (?:on|for)\s+(.+?)[.!]*$/i.exec(w.ask.raw.trim());
+    if (!on && words.length && !aTopic(words.join(" "))) return null;
     if (on) return { kind: "question", title: `Waiting on ${titleCase(on[1]!)} for What?`, fill: `waiting on ${on[1]} for `, lines: ["Nothing saved yet"] };
     return answered([side === "owe" ? `Nothing You Owe${about.replace(/^ to/, "")}` : side === "handled" ? `Nothing Handled${about}` : `You’re Not Waiting on Anything${about}`, side === "owed" ? "From Your Waiting List" : null]);
   }
@@ -85,6 +86,7 @@ async function replies(w: World): Promise<Read | null> {
   // "What did Marco say about the roster": their own words about it are the answer, whether or not he wrote first.
   const wrote = /^what (?:did|has)\b/.test(q) ? rows[0] : undefined;
   if (wrote) return answered([`${wrote.from_name || wrote.from_address} · ${shortDate(day(wrote.internal_date)!)}, “${short(wrote.subject || "No Subject", 60)}”`, wrote.snippet ? quote(wrote.snippet) : null, "From Your Mail"], [{ kind: "thread", id: wrote.thread_id, label: wrote.subject || "No Subject" }]);
+  if (topic && !open.length && !rows.length && !aTopic(topic)) return null;
   const head = `${gap || blind ? "None I Can See" : "Not Yet"} · No Answer${about}`;
   return answered([head, ...open.slice(0, 3).map((x) => `${x.data.counterpartyDisplay} · ${x.data.waitingFor || x.data.title}, Asked ${shortDate(day(x.data.startedAt)!)}`),
     ...rows.slice(0, 2).map((r) => (who.length ? `Their Newest Email · ${shortDate(day(r.internal_date)!)}, “${short(r.subject || "No Subject", 60)}”` : `Mail That Mentions It · ${r.from_name || r.from_address}, ${shortDate(day(r.internal_date)!)}, “${short(r.subject || "No Subject", 60)}”`)).slice(0, who.length ? 1 : 2), gap, blind, gap || blind ? null : "Checked Your Waiting List and Your Mail"], [...open.map(ref), ...rows.slice(0, 2).map((r) => ({ kind: "thread", id: r.thread_id, label: r.subject || "No Subject" }))]);
@@ -111,6 +113,7 @@ async function decisions(w: World): Promise<Read | null> {
   if (a.rule || a.card || /\bSay Which\b/.test(a.text)) return { kind: "answer", text: a.text, ...card };
   // Nothing saved as a decision. What he said or wrote about it is offered as that, and never as his decision.
   const near = await w.closest?.(asked).catch(() => null);
+  if (!near?.lines.length && !aTopic(asked)) return null;
   return answered([`No Decision Saved About ${titleCase(asked)}`, ...(near?.lines.length ? ["Closest I Have", ...near.lines] : ["Checked Your Decisions, Notes and What You’ve Told Me"])], near?.refs ?? []);
 }
 

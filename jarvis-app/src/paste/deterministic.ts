@@ -117,6 +117,7 @@ import { normalizeSpoken, partOfDayTime } from "./spoken";
 import { exactMentions, namePatterns } from "../people/mentions";
 import { readDuration, readAreaTag, cutWords } from "../tasks/quickWords";
 import { addDays, minToHHMM, todayISO } from "../schedule/calendar";
+import { isWhenOnly, remindMe as remindMeLine } from "./remindWords";
 import { EVENT_WORD, clocksOf, endAfter, firstDay, firstOf, matchDue, matchSoon, matchStretch, nextDate, readWhen, reminderRule, sameNight, settle, type TimeHit, matchBegins } from "./when";
 import { eventTitle } from "./eventTitle";
 import { readParts } from "./parts";
@@ -183,6 +184,8 @@ const CALENDAR_FIRST = /^(?:(?:add|put|schedule|book|create|make)\s+(?:this\s+)?
 const ASIDE = /^(?:(?:please\s+)?(?:remember|keep in mind)(?:\s+that)?|don['\u2019]?t\s+(?:let\s+me\s+)?forget(?:\s+that)?|just so you know|so you know|fyi|(?:just\s+a\s+)?heads up|by the way|btw)[,:]?\s+(?:that\s+)?(?=(?:i|we|my|our|there|tomorrow|today|tonight|this|next|on|(?:sun|mon|tues|wednes|thurs|fri|satur)day)\b)/i;
 export function plainWords(line: string): string {
   let t = line.trim();
+  // "Set a reminder for 9pm to call mom" is "remind me at 9pm to call mom", in whatever order it is asked for (remindWords.ts).
+  t = remindMeLine(t, sureTask) ?? t;
   const polite = t.replace(POLITE, "");
   if (polite && polite !== t) t = polite.replace(/\s*(?:please|pls)?\s*\?+$/i, "").trim() || t;
   // "... tomorrow at 10am please", "... thanks": the asking words at the end go the same way.
@@ -449,6 +452,10 @@ const DAY_LONG = /\b(?:(?:the|a|an?\s+extra)\s+days?\s+off|half[\s-]days?|early\
 const LASTS = /\b(?:vacation|trip|camp|holidays?|retreat|(?:spring|winter|summer|fall|christmas)\s+break|tour|cruise|pto|time off)\b/i;
 
 // One line, one verdict.
+/** "Remind me at 9pm to call mom about Friday's practice": the hour is tonight's, and the day is which practice. It was set for 9 PM on Friday. */
+const WHOSE_DAY = /(?<=\b(?:about|regarding|re:?)\s+(?:(?:this|next|last)\s+)?)(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)['\u2019]s(?=\s+[a-z])/g;
+/** "Remind me at 9 that the roster is due Monday": when is 9, and the rest is what he is told then, whole. It was kept as "That the Roster". */
+const TOLD = /^(?:please\s+)?remind\s+me\s+(\S.*?)\s+that\s+(\S+\s+\S.*)$/i;
 export function classifyLine(line: string, today: string, ctx: CaptureContext = {}): ParsedEntity {
   // THE WORDS AS SPOKEN, READ AS WRITTEN (the speech box, 2026-10-31). "7 p.m." and "42 dollars" are how transcription spells
   // "7pm" and "$42"; the reads below see the second spelling. `orig` is what he wrote or said, kept verbatim in `raw` and in a
@@ -457,7 +464,8 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   const t = sameNight(plainWords(normalizeSpoken(orig)), today, ctx.now);
   const lower = t.toLowerCase();
   const remindLead = REMIND_RE.test(t);
-  const when = readWhen(lower, today);
+  const told = remindLead ? TOLD.exec(t) : null, clause = told && isWhenOnly(told[1]!) ? told[2]!.replace(/[.!]+$/, "") : null, asks = clause ? `remind me ${told![1]!.toLowerCase()}` : lower;
+  const first = readWhen(asks, today), when = first.time && first.day ? readWhen(asks.replace(WHOSE_DAY, (d) => "_".repeat(d.length)), today) : first;
   const repeat = when.repeat;
   /** The repeat, when it is one something here can hold. */
   const rule = repeat && !repeat.odd ? repeat : null;
@@ -516,7 +524,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // "Finish the report in 2 hours", "a lesson with Josh for 1 hour": the length is out, and the word that led to it goes with it.
   if (dur) rest = rest.replace(/\s+(?:in|within|for|about|of)$/i, "").trim() || rest;
   // "Remind me every Monday at 6:30 to lift": the "to" belonged to the words that are out now.
-  const bare = remindMe ? rest.replace(/^[\s,;:-]*(?:to\s+|(?:about|of)\s+(?:(?:the|my|our)\s+(?=\S+\s*$|\S+\s+\S))?)?(?=\S)/i, "").replace(/\s+(?:until|till|unless)\s+(?:it(?:['\u2019]s|\s+is)|i(?:['\u2019]ve)?|they(?:['\u2019]re|\s+are))\s+(?:done|finished|did(?:\s+it)?|do(?:\s+it)?|have\s+done\s+it|complete|gone)$/i, "") : rest;
+  const bare = clause ? clause : remindMe ? rest.replace(/^[\s,;:-]*(?:to\s+|(?:about|of)\s+(?:(?:the|my|our)\s+(?=\S+\s*$|\S+\s+\S))?)?(?=\S)/i, "").replace(/\s+(?:until|till|unless)\s+(?:it(?:['\u2019]s|\s+is)|i(?:['\u2019]ve)?|they(?:['\u2019]re|\s+are))\s+(?:done|finished|did(?:\s+it)?|do(?:\s+it)?|have\s+done\s+it|complete|gone)$/i, "") : rest;
   // "Gym bag in the car, remind me when I leave tonight": with a clock on it, "when I leave" has said its piece. With none it stays, because it is all there is.
   // "Remind me my mom's birthday is March 3": the day is out, and the "is" that led to it goes with it.
   const bared = remindMe && dayHit && /\s(?:is|are|was|were)$/i.test(bare) && bare.split(/\s+/).length > 2 ? bare.replace(/\s+(?:is|are|was|were)$/i, "") : bare;

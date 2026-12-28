@@ -1,6 +1,7 @@
 // THE BARE RECORD (R1, his pick "Keep minimal receipts", 18 December 2026): when a chat or a message that changed something is deleted, his words go and
 // so does the way back; what kind of thing was done, when, and whether it was taken back stays. Pure.
 import { actOf, askOf, didThings } from "./ask";
+import { deletedNoun } from "./tools/changes";
 import type { ProposalContent } from "./tools/proposals";
 import type { ChatMessageData } from "./types";
 
@@ -11,7 +12,7 @@ function kindOf(c: ProposalContent | null): string {
   switch (c?.kind) {
     case "create_task": return "Task Added";
     case "update_task": case "correct": return "Task Changed";
-    case "delete_tasks": return "Task Deleted";
+    case "delete_tasks": return `${deletedNoun(c)} Deleted`;
     case "save": return c.plan.length === 1 ? SAVED[c.plan[0]!.kind] ?? "Change Saved" : `${c.plan.length} Things Saved`;
     case "move_event": return "Event Moved";
     case "cancel_events": return "Event Cancelled";

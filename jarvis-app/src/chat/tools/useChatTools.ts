@@ -14,7 +14,7 @@ import { WaitingService } from "../../substrate/waiting/WaitingService";
 import { flagOn } from "../../substrate/flags";
 import type { AIService, AIMessage, AISystem } from "../../ai/AIService";
 import { makeReadTools, type ReadDeps } from "./readTools";
-import { runToolTurn, type TurnResult } from "./turn";
+import { runToolTurn, type TurnDeps, type TurnResult } from "./turn";
 import { TOOL_NAMES } from "./registry";
 import { ToolFailure, type DispatchDeps, type TalkDeps, type ToolContext } from "./dispatcher";
 import { ProposalStore } from "./proposals";
@@ -28,7 +28,7 @@ import type { ProposalContent, ProposalTool } from "./proposals";
 import type { Executed } from "./execute";
 import { eligible } from "./freedom";
 import { playUndo, readLineUndo, undoSpec, type JobUndo } from "./jobUndo";
-import { stepAgain } from "../../ai/again";
+import { stepHeard } from "../../ai/again";
 
 // THE CHAT'S TOOLS, WIRED TO THE APP'S OWN SERVICES (chat box order, 2026-10-24).
 //
@@ -71,6 +71,8 @@ export interface TurnOpts {
    *  where he asked for something to be taken back (`undoes`): the model never undoes a thing on an idea of its own. */
   talk?: Pick<TalkDeps, "handOff" | "choose"> & { undoes: boolean; undo(id: string): Promise<{ ok: boolean; text: string }> };
   recordRead?: (tool: string) => Promise<void>; signal?: AbortSignal; asOf?: number;
+  /** Told the answer's words as they are written (turn.ts). What of them may be drawn is the conversation's to say (liveWords.ts). */
+  writing?: TurnDeps["writing"];
 }
 
 /** The writes a card may make, over the app's own services, and the playing back of one. Handed to the approval path and to an Undo he taps (the
@@ -158,14 +160,14 @@ export function useChatTools(ai: AIService) {
     morning: morningTime,
   }), [tasks, people]);
 
-  const run = useCallback(async (history: AIMessage[], system: AISystem, { recordRead, place, line: his, talk, signal, asOf }: TurnOpts): Promise<TurnResult> => {
+  const run = useCallback(async (history: AIMessage[], system: AISystem, { recordRead, place, line: his, talk, signal, asOf, writing }: TurnOpts): Promise<TurnResult> => {
     ctx.current.now = new Date();
     line.current = his;
     if (his.named?.length) ctx.current.seen = new Set([...ctx.current.seen, ...his.named]);
     return runToolTurn(history, {
       // A REQUEST THAT DIED ON THE WAY IS ASKED AGAIN (26 December 2026: "Couldn't reach HAiGEN" while the server was answering every
       // request). One step is one request, and nothing has been done with its answer yet, so asking the same step again repeats nothing.
-      step: (messages, last) => stepAgain(() => ai.completeTurn(messages, system, { tools: TOOL_NAMES, ...(last ? { last } : {}), kind: "chat", reads: [], ...(asOf === undefined ? {} : { asOf }), ...(signal ? { signal } : {}) }), signal),
+      step: (messages, last, words) => stepHeard((heard) => ai.completeTurn(messages, system, { tools: TOOL_NAMES, ...(last ? { last } : {}), kind: "chat", reads: [], ...(asOf === undefined ? {} : { asOf }), ...(signal ? { signal } : {}), ...(heard ? { onWords: heard } : {}) }), words, signal),
       dispatch: {
         impls, proposers, ...(talk ? { talk: { handOff: talk.handOff, choose: talk.choose, async undo(ids: string[]) {
           if (!talk.undoes) throw new ToolFailure("not_asked", UNDO_TEXT.not_asked);
@@ -178,6 +180,7 @@ export function useChatTools(ai: AIService) {
         place: async (tool, content) => { const p = await place(tool, content); if (p.state === "done") his.desk.fresh(); return p; },
       },
       ...(recordRead ? { recordRead } : {}),
+      ...(writing ? { writing } : {}),
       working: setWorking,
     });
   }, [ai, impls, proposers, store]);

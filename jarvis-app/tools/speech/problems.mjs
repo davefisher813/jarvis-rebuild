@@ -23,7 +23,7 @@ for (const pass of ["mends", "still-down"]) {
   const at = () => new Date().toISOString();
   const put = (entity_type, data) => { const id = crypto.randomUUID(); rows.set(id, { id, owner_id: USER.id, entity_type, data, updated_at: at(), created_at: at() }); return id; };
   put("profile", { name: "Stand In", onboarded: true, googleAccounts: [{ email: MAIL, mail: true, cal: true, scopes: SCOPES }], connections: { gmail: true, googleCalendar: true } });
-  const ids = REMINDERS.map((text) => put("task", { text, done: false, reminder: { time: "09:00", repeat: "once", startDate: "2026-12-10" } }));
+  const ids = REMINDERS.map((text) => put("task", { text, done: false, reminder: { time: "09:00", repeat: { kind: "once" }, startDate: "2026-12-10" } }));
   const calls = { status: 0, google: [], sync: 0, room: [] };
   let read = false;
   // The Room, the intake and the state his page reads: stand-ins that answer as the database does.
@@ -108,3 +108,5 @@ for (const pass of ["mends", "still-down"]) {
 }
 fs.writeFileSync(`${OUT}/o3-problems.json`, JSON.stringify(results, null, 1));
 console.log(JSON.stringify(results, null, 1));
+// A walk that stopped part way has failed, and says so to whatever ran it: this one once timed out on both passes and came back as a success.
+if (Object.values(results).some((r) => r.failed || r.bareRows || r.pageErrors.length)) process.exit(1);

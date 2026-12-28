@@ -9,6 +9,7 @@
 // network errors), or the service said it is busy for a moment (502, 503, 504, and a provider error that names itself retryable).
 // Out of credit, a spending limit, AI turned off, a refusal and his own Stop are final at once: asking again would be knocking on a
 // closed door. A try that was stopped by its signal is never made again.
+import type { OnWords } from "./AIService";
 import { isBudgetError } from "./aiBudget";
 import { isUnavailableError } from "./aiGate";
 import { isProviderError } from "./providerFailure";
@@ -37,7 +38,7 @@ const pause = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, 
 
 let standing: readonly number[] = AGAIN_WAITS_MS;
 /** For tests: the waits between tries (none: every failure is final at once). No argument puts the real ones back. */
-export function setAgainWaits(waits?: readonly number[]): void { standing = waits ?? AGAIN_WAITS_MS; }
+export function setAgainWaits(waits?: readonly number[]): void { standing = waits ?? AGAIN_WAITS_MS; cut = 0; }
 
 /** Make the request; if it died on the way, make it again. The last failure is thrown as it was, so the thread still says the true cause. */
 export async function stepAgain<T>(ask: () => Promise<T>, signal?: AbortSignal, waits: readonly number[] = standing): Promise<T> {
@@ -49,4 +50,30 @@ export async function stepAgain<T>(ask: () => Promise<T>, signal?: AbortSignal, 
       await pause(waits[i]!, signal);
     }
   }
+}
+
+/** Answers sent as they were written that broke on the way, one after another, for as long as the page is open. */
+let cut = 0;
+/** This many in a row, and something between his phone and the server will not carry an answer in pieces: it is asked for whole from then on. */
+export const CUT_MOST = 2;
+
+/**
+ * The same, for an answer he reads as it is written (chat/LiveAnswer.tsx). The first try is asked for in pieces. One that died takes back what was heard
+ * of it (his own Stop keeps it), and the tries after it are asked for whole, the way every answer came before: whatever cut the first one off, a half
+ * answer is never left standing as if it were one, and he is answered.
+ */
+export function stepHeard<T>(ask: (words?: OnWords) => Promise<T>, words?: OnWords, signal?: AbortSignal): Promise<T> {
+  let first = true;
+  return stepAgain(async () => {
+    const heard = first && cut < CUT_MOST ? words : undefined;
+    first = false;
+    try {
+      const done = await ask(heard);
+      if (heard) cut = 0;
+      return done;
+    } catch (e) {
+      if (heard && !signal?.aborted) { heard(""); if (!isProviderError(e) && worthAgain(e)) cut++; }
+      throw e;
+    }
+  }, signal);
 }

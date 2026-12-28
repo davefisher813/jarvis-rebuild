@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import type { TaskItem } from "./TasksService";
+import { InMemoryAdapter, Store } from "@core";
+import { TasksService, type TaskItem } from "./TasksService";
 import type { ReminderInfo } from "../notes/types";
 import {
   runsOn, effectiveTime, nextOccurrence, describeRepeat, followUpOf, withEvent, HISTORY_CAP,
@@ -176,5 +177,28 @@ describe("THE INVARIANT: an unscheduled reminder never renders a time", () => {
   });
   it("a timed reminder still has one", () => {
     expect(timeLabelFor({ time: "08:00" }, TUE)).toBe("08:00");
+  });
+});
+
+// 27 December 2026: "Remind Me Tonight" on a reminder from two weeks ago wrote the hour, kept the old day, and never went off. The same for one with no time.
+describe("a new day and hour is when it goes off, whatever kind it was", () => {
+  const today = "2026-12-26", at = async (info: Record<string, unknown>, from: string, to: string) => {
+    const tasks = new TasksService(new Store(new InMemoryAdapter()), "u1"), id = (await tasks.createReminder("Call Mom", { time: "09:00", ...info } as never))!;
+    expect(await tasks.moveOccurrence(id, from, to, "19:00")).toBe(true);
+    return (await tasks.listTasks()).find((t) => t.id === id)!.data.reminder!;
+  };
+  it("a one-time one whose day went by", async () => {
+    const r = await at({ repeat: { kind: "once" }, startDate: "2026-12-12" }, today, today);
+    expect(r).toMatchObject({ startDate: today, time: "19:00" });
+    expect([runsOn(r, today), runsOn(r, "2026-12-12"), effectiveTime(r, today)]).toEqual([true, false, "19:00"]);
+  });
+  it("one with no time, that never went off", async () => {
+    const r = await at({ time: "", scheduleKind: "unscheduled", repeat: { kind: "once" } }, today, today);
+    expect([runsOn(r, today), effectiveTime(r, today)]).toEqual([true, "19:00"]);
+  });
+  it("a one-time one on its own day only takes the hour, and a daily one keeps every other day as it was", async () => {
+    expect(effectiveTime(await at({ repeat: { kind: "once" }, startDate: today }, today, today), today)).toBe("19:00");
+    const r = await at({ repeat: { kind: "daily" } }, today, today);
+    expect([effectiveTime(r, today), effectiveTime(r, "2026-12-27"), runsOn(r, "2026-12-27")]).toEqual(["19:00", "09:00", true]);
   });
 });

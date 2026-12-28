@@ -23,7 +23,7 @@ export type DeleteAsk =
   | { kind: "one"; query: string };
 
 const VERB = "(?:delete|remove|erase|trash|wipe(?:\\s+out)?|get\\s+rid\\s+of|clear(?:\\s+out)?|empty)";
-const ALL = "(?:all(?:\\s+of)?|every(?:\\s+single)?|everything(?:\\s+(?:in|on|from))?|each(?:\\s+of)?|the\\s+rest\\s+of|the\\s+whole)";
+const ALL = "(?:all(?:\\s+of)?|every(?:\\s+(?:single|last))?(?:\\s+one\\s+of)?|everything(?:\\s+(?:in|on|from))?|each(?:\\s+of)?|the\\s+rest\\s+of|(?:(?:the|my)\\s+)?(?:whole|entire))";
 const SORT: [RegExp, "done" | "open" | "late" | "today"][] = [
   [/\b(?:done|completed?|finished|checked[- ]off)\b/i, "done"], [/\b(?:late|overdue|past[- ]due)\b/i, "late"],
   [/\b(?:open|unfinished|incomplete)\b/i, "open"], [/\b(?:due\s+today|today'?s|for\s+today)\b/i, "today"],
@@ -37,9 +37,9 @@ export function readDelete(raw: string): DeleteAsk | null {
   const verb = m[1]!.toLowerCase(), rest = m[2]!.trim();
   // "Trash every other Tuesday" is the bins.
   if (verb === "trash" && /^(?:every|each|on|out|day|days|night|nights|pick-?up|goes|is|bill|service|\$|today|tomorrow|tonight|weekly|(?:mon|tues|wednes|thurs|fri|satur|sun)days?)\b/i.test(rest)) return null;
-  const sweep = new RegExp(`^(${ALL}\\s+)?(?:my\\s+|the\\s+)?(.*?)\\b(to-?do\\s+list|task\\s+list|tasks?|to-?dos?|list)\\b(.*)$`, "i").exec(rest);
+  const sweep = new RegExp(`^(${ALL}\\s+)?(?:my\\s+|the\\s+)?(.*?)\\b(to-?\\s?do\\s+list|task\\s+list|tasks?|to-?\\s?dos?|list)\\b(.*)$`, "i").exec(rest);
   // "Clear my list": the list everybody has is their tasks.
-  const plural = /\b(?:tasks|to-?dos|(?:to-?do|task)\s+list)\b/i.test(rest) || (/^(?:clear|empty|wipe|erase|delete)/.test(verb) && /^(?:my|the)\s+(?:whole\s+|entire\s+)?list$/i.test(rest));
+  const plural = /\b(?:tasks|to-?\s?dos|(?:to-?\s?do|task)\s+list)\b/i.test(rest) || (/^(?:clear|empty|wipe|erase|delete)/.test(verb) && /^(?:my|the)\s+(?:whole\s+|entire\s+)?list$/i.test(rest));
   if (sweep && (sweep[1] || (plural && !/^(?:the\s+)?task\s/i.test(rest)))) {
     const inner = `${sweep[2]} ${sweep[4]}`;
     let which: "all" | "done" | "open" | "late" | "today" = "all", left = inner;
@@ -55,6 +55,8 @@ export function readDelete(raw: string): DeleteAsk | null {
   }
   // "Remove the old deck boards", "clear the garage" and "empty the dishwasher" are chores. Only these verbs are said to an app about one thing.
   if (!/^(?:delete|erase|trash)$/.test(verb) && !/^(?:the\s+|my\s+)?(?:task|event|note|reminder)\b|\s(?:task|to-?do|event|note|reminder)$/i.test(rest)) return null;
+  // "Delete the reminder" is the one just said or shown.
+  if (/^(?:the|my|this|that)\s+(?:task|event|note|reminder|one)$/i.test(rest)) return { kind: "one", query: "that one" };
   // "the task X" and "the X task" both name X.
   const query = rest.replace(/^(?:the\s+|my\s+|this\s+)?(?:(?:task|event|note|reminder)\s+(?:called\s+|named\s+)?)?/i, "").replace(/\s+(?:task|event|note|reminder)$/i, "").replace(/^["“]|["”]$/g, "").trim();
   return query ? { kind: "one", query } : { kind: "other", what: "that" };
@@ -256,10 +258,17 @@ export function readNextAsk(raw: string, now: Date = new Date()): { day: string;
     ? { day: isoOf(now), first: false } : null;
 }
 
+/** The same, the thing said first or said as what happened: "that last thing, put it back", "what you just changed a second ago take it back", "reverse what just
+ *  happened", "make it go back to how it was". */
+const JUST_DID = "what(?:ever)?\\s+(?:(?:you|we|i|it|that)\\s+)?just\\s+(?:did|changed|moved|added|saved|deleted|happened|fixed)(?:\\s+(?:there|just\\s+now|now|(?:like\\s+)?a\\s+(?:second|sec|minute|min|moment)\\s+ago))?";
+const UNDO_TOO = new RegExp(`^(?:(?:no|wait|oh|ok|okay|hey|please|pls|just|actually|crap|shit|ugh|oops|whoops|can\\s+you|could\\s+you|you\\s+can|go\\s+ahead\\s+and)[,\\s]+)*(?:(?:(?:that|the)\\s+(?:very\\s+)?(?:last|latest|most\\s+recent)\\s+(?:thing|change|one|move|edit|update|action)(?:\\s+(?:you|we|i)\\s+(?:just\\s+)?(?:did|changed|made|moved|saved))?|${JUST_DID})[,\\s]+(?:(?:can|could|would)\\s+you\\s+|please\\s+|just\\s+)*(?:(?:undo|reverse|revert)(?:\\s+(?:it|that))?|(?:put|take|change|switch|bring|move)\\s+(?:it|that)\\s+back)|(?:undo|reverse|revert|take\\s+back|roll\\s+back)\\s+${JUST_DID}|(?:make|have|let|get)\\s+(?:it|that|everything)\\s+(?:go\\s+|be\\s+)?back\\s+(?:to\\s+)?(?:how|the\\s+way|like|what)\\s+(?:it|that|they)\\s+(?:was|were)(?:\\s+before)?)$`, "i");
 /** "Undo that", "undo", "put it back": the last change, taken back. */
-export const readUndo = (raw: string): boolean => /^(?:(?:no|wait|oops|actually|never\s?mind),?\s+)*(?:undo(?: (?:that|it|this|those|these|them|both|everything|all|all of (?:that|it|those|them)|what you (?:just )?did|the last (?:one|change|thing|two|few)))?|put (?:it|that|them|those) back(?: (?:how|the way) (?:it was|they were))?|take (?:that|it) back|change (?:it|that) back|scratch that|reverse (?:that|it)|revert(?: (?:that|it))?|(?:i )?did(?:n['\u2019]?t| not) mean (?:to do )?that)$/i.test(tidy(raw));
+export const readUndo = (raw: string): boolean => UNDO_TOO.test(tidy(raw)) || /^(?:(?:no|nah|nope|wait|hold on|hold up|that(?:['\u2019]?s| is| was| isn['\u2019]?t| wasn['\u2019]?t)? (?:not )?(?:right|wrong|it|what i (?:wanted|meant|said|asked for|asked))|i (?:didn['\u2019]?t|did not) (?:want|mean|say|ask for) (?:that|it|this)|oops|whoops|crap|shit|ugh|oh|actually|sorry|my bad|never\s?mind|nvm|forget (?:it|that)|please|pls|just|(?:can|could|will|would) you|you can|go ahead and|and)[,.]?\s+)*(?:(?:undo|reverse|revert|roll back|walk back|unsave|unmove)(?: (?:that|it|this|those|these|them|both|everything|all|all of (?:that|it|those|them)|what you (?:just )?did|(?:that|the|my|this) (?:very )?(?:last|latest|most recent) (?:one|change|thing|two|few|move|edit|update|action)|(?:that|the|this) (?:change|move|edit|update)))?|(?:put|bring|move|set|get|switch|change|turn) (?:it|that|them|those|everything) back(?: (?:how|to how|the way|to the way|like|to where|to what) (?:it was|they were|it used to be|i had it)(?: before)?)?|take (?:that|it|those|them) back|go back(?: (?:on|to how) (?:it was|that))?|scratch that|(?:i )?did(?:n['\u2019]?t| not) mean (?:to do |to say )?(?:that|it))(?: (?:real quick|back))?$/i.test(tidy(raw));
+/** "Take it off", "get that off my list": the one just said or shown, taken away. The word that points at it, or null. "Take that down" is a note to write and
+ *  "take it off the wall" a chore. It was kept as a task called Take It Off (27 December 2026). */
+export const readOffIt = (raw: string): string | null => /^(?:(?:no|ok|okay|and|just|please|actually|wait|oops|can you|could you|you can)[,\s]+)*(?:take|get|pull)\s+(it|that|this|them|those|these|both|that one|this one)\s+(?:back\s+)?(?:off(?:\s+(?:of\s+)?(?:there|here|(?:my|the)\s+(?:(?:to-?\s?do|task|reminders?)\s+)?(?:lists?|calendar|schedule|tasks?|to-?\s?dos?|reminders?|plate|agenda)))?|out\s+of\s+(?:there|here|(?:my|the)\s+(?:(?:to-?\s?do|task)\s+)?(?:lists?|calendar|schedule|tasks?|reminders?)))$/i.exec(tidy(raw))?.[1]?.toLowerCase() ?? null;
 /** "Cancel that", said right under what was just done, is about that. Anywhere else it is about whatever was being talked about. */
-export const readTakeBack = (raw: string): boolean => /^(?:(?:no|wait|oops|actually),?\s+)*(?:cancel (?:that|it)|never\s?mind (?:that|it)|forget (?:that|it)(?: one)?|remove (?:that|it)|delete (?:that|it)|erase (?:that|it))$/i.test(tidy(raw));
+export const readTakeBack = (raw: string): boolean => !!readOffIt(raw) || /^(?:(?:no|wait|oops|actually),?\s+)*(?:cancel (?:that|it)|never\s?mind (?:that|it)|forget (?:that|it)(?: one)?|remove (?:that|it)|delete (?:that|it)|erase (?:that|it))$/i.test(tidy(raw));
 
 /** Does this line belong in the conversation and never in a filing lane, whichever box it was typed in? */
 export const neverFiled = (raw: string, names: readonly string[] = []): boolean =>
@@ -267,7 +276,7 @@ export const neverFiled = (raw: string, names: readonly string[] = []): boolean 
 
 /** "Never mind", "no", "cancel that": said over a card, it is his no. */
 export const readNeverMind = (raw: string): boolean =>
-  /^(?:(?:actually|oh|wait|ok|no),?\s+)*(?:never\s?mind|nvm|no|nope|cancel(?: that| it)?|stop|don't|dont|forget it|forget that|leave it|not now|(?:please\s+)?(?:don['\u2019]?t|do not)\s+(?:add|save|keep|log|put|file|do|make|create|schedule|track|record|send|change|move)\s+(?:it|that|this|those|these|them|any of (?:it|that|those|this|them))(?:\s+(?:to|on|in)\s+(?:my|the)\s+(?:calendar|list|notes))?(?:\s+(?:yet|now|right now|please|down))*)$/i.test(tidy(raw));
+  /^(?:(?:actually|oh|wait|ok|no|nah|nope|eh|hmm+|ugh|just|well),?\s+)*(?:never\s?mind|nvm|no|nope|cancel(?: that| it)?|stop|don't|dont|forget it|forget that|leave it|not now|scratch that|(?:please\s+)?(?:don['\u2019]?t|do not)\s+(?:add|save|keep|log|put|file|do|make|create|schedule|track|record|send|change|move|delete|remove|cancel|erase|touch)\s+(?:it|that|this|those|these|them|any(?:thing)?(?: of (?:it|that|those|this|them))?)(?:\s+(?:to|on|in)\s+(?:my|the)\s+(?:calendar|list|notes))?(?:\s+(?:yet|now|right now|please|down))*)$/i.test(tidy(raw));
 
 // ---- A VERY LONG LINE ----
 

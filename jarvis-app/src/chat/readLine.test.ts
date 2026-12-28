@@ -151,7 +151,8 @@ it("after midnight, tomorrow says which day it means", () => {
 it("the short words for next and undo do not swallow real lines", () => {
   for (const t of ["what's next", "Whats next?", "when is my next meeting", "First thing tomorrow?", "how much time until my next event"]) expect(readNextAsk(t), t).not.toBeNull();
   for (const t of ["next week buy eggs", "what's next for the roof project", "first thing to fix"]) expect(readNextAsk(t), t).toBeNull();
-  expect(readUndo("undo that")).toBe(true);
+  for (const t of ["undo that", "that last thing put it back", "What you just changed a second ago take it back", "reverse what just happened", "can you make it go back to how it was"]) expect(readUndo(t), t).toBe(true);
+  for (const t of ["what you just did was great", "the last thing I need is another meeting", "put it back on the shelf by Friday"]) expect(readUndo(t), t).toBe(false);
   for (const t of ["undo the bolts on the gate", "put back the ladder"]) expect(readUndo(t), t).toBe(false);
 });
 

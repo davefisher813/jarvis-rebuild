@@ -55,6 +55,41 @@ day could not be read back; the pieces quoted in the order are the source.
 8. What is left goes to the model with the whole thread and the tools (`tools/turn.ts`). Out of reach, the line is held and goes again by
    itself (`later.ts`, `useHeld.ts`). Off, or past what the app can do, it goes to his agents (`hand.ts`, `useTeam.ts`).
 
+### His line in plain words, before step 6 (27 December 2026)
+
+Every reader in this app knows one way of saying a thing. He says it in a hundred. So his line is put into the words the readers know once, in one place (`wholeLine.ts` `means()`), and
+every reader after it gets the benefit. What he said stays in the conversation as he said it, and pasted words are never put through it. In this order:
+
+1. `spelled.ts`: his shorthand and his typos. "tmrw 5pm w marco" is "tomorrow 5pm with Marco". A slip is mended only where it can be one word (`typos.ts`): one wrong letter in the
+   app's own long words ("calender", "dentidt"), two letters swapped or one left out of an everyday one ("emial", "somethng"). It was run against 275,000 English words and 5,000 names, and what is something in
+   itself is left as he typed it. A word with a capital in the middle of a line is a name and is left. An hour said in words is written as an hour here too, by the one reader of spoken times both doors
+   share (`paste/spoken.ts` `clocksSaid`): add a way of saying a time there and nowhere else. "At one of the fields" and "switch to one of the others" are no times, and its test holds them.
+2. `toThePoint.ts`: what he says on the way to it. "Yeah so I'm gonna be meeting up with Marco and that's tomorrow at 5 so go ahead and put that in there" is "meeting with Marco tomorrow at 5".
+3. `otherWay.ts`: the same thing, another way round. "My tasks, delete all of them", "practice at 5 instead of 4", "42 bucks went to gas", "Marco needs a text that says I'm late",
+   "ping me at 9 about the bank", and where it goes said on the end of it ("dinner with Marco Friday at 7, put it on my calendar", "I need milk, throw it on the list").
+4. `records/sameAsk.ts`: a question, matched to the one the answers know. "Who still has to get back to me" is "who am I waiting on".
+
+Three guards stand behind it, because a reading can still be wrong:
+
+- **A scrap of a sentence is no name** (`alsoHeard.ts` `aScrap`). When what a thing would be called has the signs of one on it ("That's Going", "Get That Booked for Me"), nothing in that line is saved by
+  code. The AI reads the whole line, or it is held as he said it.
+- **He is never waved off** (`alsoHeard.ts` `wantsDone`). "Got it · Nothing was saved" is only for a line that asks for nothing. With an order, a question or money he paid anywhere in it, the line is
+  held (AI off) or read by the AI.
+- **An answer never says a scrap back to him** (`records/question.ts` `aTopic`). "Nothing Recorded on End" is not an answer. Where what is left over is no topic, the line goes on.
+
+A new way of saying an old thing goes into one of those four as the shape of a sentence, never as one phrase, with lines it must leave alone in its test.
+
+After those four, `finalMeaning.ts` reads a change of mind. The hour he ends on is the hour, whatever comes after it ("at 6, no wait, 7 tomorrow" was read as 6), and only one end of a stretch is changed when he puts one
+end right ("from 4 to 5, no, 5:30").
+
+How well this does on words nobody here had thought of is measured in `BATTERY-2026-12-27.md`: about half are done at once, about 4 in 10 are held or go to the AI, about 1 in 8 came out wrong. To
+measure it again, have the meanings written fresh by somebody who has not seen the code, and score them BEFORE anything is changed because of them. After that they are tests, not a measure.
+
+### Answers as they are written (27 December 2026)
+
+A reply from the AI is drawn a sentence at a time as it comes (`api/_aiStream.ts`, `ai/streamWire.ts`, `tools/liveWords.ts`, `LiveAnswer.tsx`). Only a whole sentence that will stand is drawn: each goes through
+the claim filter first, so "Done, I added it" is never on the screen for a moment when nothing was added. The reply sent at the end is the one that is saved, once. A try that dies takes its words back and is asked again.
+
 ## What words are taken to mean
 
 Team calls, inside his settled picks. Each is held by kept conversations.
@@ -73,6 +108,25 @@ Team calls, inside his settled picks. Each is held by kept conversations.
 - "Remind me about X tomorrow at 9" where X is on his list rings that task. If X is due later, its due day stays and the reminder is one of
   its own.
 - "Remind me to bring the wine" said with a dinner rings an hour before it. "The night before" is 8 PM the night before.
+- **"A reminder" is a new one and "the reminder" is one he has** (`paste/remindWords.ts`, 27 December 2026), in whatever order he says it: "set a reminder for 9pm to call
+  mom", "add a call mom reminder for 9pm" and "reminder: call mom 9pm" are "remind me at 9pm to call mom"; "set the call mom reminder for 9", "the umpires reminder should go off
+  at 8pm" and "remind me to call mom at 9pm instead" move that one. One that is off, has no time or whose day has gone rings the next time that hour comes. None by that name is
+  said, and the reminder he asked for is one tap. Before, some of these were saved as calendar events and some went to his agents.
+- **"Set the reminder for 10", with no name, is the one just said**, and it keeps its day and how often it comes. "Set a reminder for 10" under one that already rings is
+  another, and he is asked of what (`chat/keepThat.ts`).
+- **His alarm is one thing** (`hisAlarm`, `alarmsOf`): "set my alarm for 6:30" moves the one he has, "when is my alarm" is answered from it, and with two of them he is asked
+  which. A bare hour of an alarm is the morning's, with the evening one a tap on the receipt. It is a reminder with a time: the phone does not ring like a clock.
+- **What rings for a thing is turned off and on in any order of words** (`changeWords.ts` `readBell`, read in `oneThing.ts` `quieting` before anything can be taken for a delete): "turn the
+  reminder off", "no reminder on that", "don't remind me about practice", "remove the reminder from practice". The thing stays; the receipt says "Reminder Off", with Undo. It works on a task and
+  on an event (its alert goes to None). "Delete the reminder" is the reminder itself when it is a reminder, and only its alert when it is an event. "Don't remind me" alone is a way of talking, except right
+  under something just done. Before this, "remove the reminder from practice" offered to delete practice.
+- **"Dinner with Marco Thursday at 7, no reminder"** is one event with none, and the words are not part of its name.
+- **A notice that starts "Reminder:" is not an order** (`notice`): "Reminder: practice moved to 6" asks, Move It or Just Remember It. It used to move his practice.
+- **"Leave it" changes nothing.** It used to take back what he had just saved. "Take it off", "take that off my calendar" and "off my plate" are about the thing, never about the last change made to it.
+- **A line that opens "on Tuesday" or "at 5 instead" is about what was just saved only when there is nothing else in it** (`justWhen`). "At 5 remind me to call Kim", said after another task, moved that task.
+- **"Actually delete the milk task" is an order of its own**, and "actually oat milk" after "add eggs" is one tap: Change It, or Add It Too. A verb with only a pointing word ("print it", "hang it up") is
+  asked about, never saved as a task called Print It.
+- **"Remind me at 9 that the roster is due Monday"**: 9 is when, and the rest is what he is told, whole.
 - "Order more baseballs", "book a plumber": his list or his agents, one tap. "Book THE plumber", "order THE uniforms": his to do, saved.
 - What he says he DID ticks what it surely was. If nothing of his matches, it is heard and nothing is made of it.
 - "Friday at the latest" is due Friday. "Next week" is that Monday.
@@ -121,6 +175,8 @@ Team calls, inside his settled picks. Each is held by kept conversations.
 - "Actually it's Friday" right after changes the thing just made, not a new one.
 
 ## Suggestions (`ideas.ts`, `useIdeas.ts`)
+
+What his assistants raised is put to him here too, ahead of the app's own ideas and by the same rules (`raised.ts`; `AGENT-INTAKE.md`, "Coming in, by any door").
 
 Late tasks, one moved three times, a bill coming due, a follow-up that is due, a clash, a birthday. Each is a record of his with its reason;
 nothing is asked of a model and nothing is guessed. One at a time, never while he talks or types, never over a card, never in his quiet
@@ -173,6 +229,9 @@ program now opens on its review page; it ended in "Couldn't Open That Image" bef
 Nothing new was invented: the card, the rows and the lines are the app's own (`hg-line`, `hg-choose`, `AlertWords`). A done job is a line with a green
 check. A row waiting is a line with its icon. Its own title is not drawn when his line stands right above in the same words. At most one coloured
 fact on a line. His lists are named, with their days, up to eight, not counted. Looked at in Chromium at 430, 390 and 320, light and dark.
+
+**The conversation's day turns at five in the morning** (`ChatFlow.tsx`, `dayStart`), as the days he names already do. What was said before today folds into one line, and at
+midnight that took what he had written two minutes earlier.
 
 ## Needs You, the count and While You Were Away
 
@@ -229,7 +288,7 @@ phone width. None of it is his iPhone or the live model.
   the provider's console, not here. If the provider account keeps nothing for 30 days, Fable 5.2 and Opus 5.6 refuse and Opus 5.5 answers.
 - **The Room with real agents.** The hand-off was proven against a stand-in Room. How soon someone answers is theirs (`PING-STATE.md`).
 - **Migration 0105** (an open monthly or weekday repeat on an assistant's check-in) is written and proven on a local database and not applied live. The
-  steps are in `AGENT-INTAKE-SQL.md`. The chat does not need it.
+  steps are in `AGENT-INTAKE-SQL.md`. The chat seat was given it on 27 December and cannot reach the live database. The chat does not need it.
 - Battery lines 31 to 40 ask about his own life. They pass on made-up records; the true answers are his.
 - A timer or an alarm is a reminder with a time, not a ringing clock. A reminder at a place asks for an hour, because the app cannot tell where he is.
 - An all-day event still reads 12:00 AM on the frozen Today guide. The guide is not touched without his word.

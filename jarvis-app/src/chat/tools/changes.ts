@@ -26,6 +26,7 @@ import { clashWords, trueClashes } from "../../schedule/reality";
 import { fmtTime, isAllDay } from "../../schedule/calendar";
 import { lineCase, titleCase } from "../../shared/casing";
 import { weekdayShortDate } from "../../shared/dateFormat";
+import { describeRepeat, repeatRuleOf, scheduleKindOf } from "../../tasks/reminders";
 import { plain } from "./plain";
 import { EDIT_NOUN, saysOf, type EditOf, type RecordSet } from "./edits";
 import { isOther, OTHER_KINDS, otherFace, otherLeft, otherSlot, otherSubject, type OtherChange } from "./otherChanges";
@@ -33,8 +34,8 @@ import type { StrandCategory, StrandType } from "../../brain/strands/types";
 
 /** What a card shows of an event. */
 export interface EventFacts { title: string; date: string; start: string; end?: string; repeats?: true }
-/** What a card shows of a task. */
-export interface TaskFacts { text: string; due: string | null; done: boolean }
+/** What a card shows of a task. `rings`: it is a reminder, and this is when it goes off: two of one name are told apart by it. */
+export interface TaskFacts { text: string; due: string | null; done: boolean; rings?: string }
 
 export type AppChange =
   | OtherChange
@@ -50,7 +51,7 @@ export type AppChange =
   | { kind: "revoke_decision"; id: string; decision: string; says: string }
   /** The same change to one record he has, or to several (edits.ts). `on`: only that day of an event that repeats, which becomes an event of its
    *  own with the change in it, under `copyId`; the rest stay as they were. */
-  | { kind: "edit"; of: EditOf; items: { id: string; title: string }[]; set: RecordSet; on?: string; copyId?: string }
+  | { kind: "edit"; of: EditOf; items: { id: string; title: string }[]; set: RecordSet; on?: string; copyId?: string; /** They are reminders, every one, and are called that. */ reminders?: true }
   /** Lines put on the end of a note, as the next items when it ends in a list. `make`: there is no such note yet, so it starts here. */
   | { kind: "add_to_note"; id?: string; title: string; lines: string[]; make?: true }
   /** One thing of his by its name. Always a card. */
@@ -82,7 +83,16 @@ export const eventFacts = (e: Pick<EventData, "title" | "date" | "start" | "end"
   ({ title: e.title, date: e.date, start: e.start, ...(e.end ? { end: e.end } : {}), ...(e.recurrence && e.recurrence !== "none" ? { repeats: true as const } : {}) });
 export const sameEvent = (a: EventFacts, b: EventFacts): boolean =>
   a.title === b.title && a.date === b.date && a.start === b.start && (a.end ?? "") === (b.end ?? "") && !!a.repeats === !!b.repeats;
-export const taskFacts = (t: Pick<TaskData, "text" | "due" | "done">): TaskFacts => ({ text: t.text, due: t.due ?? null, done: !!t.done });
+/** When it goes off, in a few words. */
+const ringsWhen = (r: NonNullable<TaskData["reminder"]>): string => {
+  const rule = repeatRuleOf(r), day = rule.kind === "once" ? (r.startDate ? weekdayShortDate(r.startDate) : "") : describeRepeat(rule);
+  return [day, r.time && scheduleKindOf(r) !== "unscheduled" ? at(r.time) : ""].filter(Boolean).join(", ") || "No Time Set";
+};
+export const taskFacts = (t: Pick<TaskData, "text" | "due" | "done" | "reminder">): TaskFacts => ({ text: t.text, due: t.due ?? null, done: !!t.done, ...(t.reminder ? { rings: ringsWhen(t.reminder) } : {}) });
+/** What these are called: his reminders, or his tasks. */
+/** The card that takes these off his list, each kept as it stands so an Undo puts it back whole. */
+export const deletionOf = (rows: readonly { id: string; data: TaskData }[], area?: string): Extract<AppChange, { kind: "delete_tasks" }> => ({ kind: "delete_tasks", tasks: rows.map((t) => ({ id: t.id, was: taskFacts(t.data) })), ...(area ? { area } : {}) });
+export const deletedNoun = (c: Extract<AppChange, { kind: "delete_tasks" }>): "Reminder" | "Task" => (c.tasks.every((t) => t.was.rings !== undefined) ? "Reminder" : "Task");
 export const sameTask = (a: TaskFacts, b: TaskFacts): boolean => a.text === b.text && a.due === b.due && a.done === b.done;
 
 /** What the change is of, so a newer card for the same thing takes the older one's place. */
@@ -121,11 +131,11 @@ export function faceOf(c: AppChange): Face {
   switch (c.kind) {
     case "save": return { ...planRows(c.plan, lookup(c.names)), yes: "Approve" };
     case "delete_tasks": {
-      const one = c.tasks.length === 1 ? c.tasks[0]! : null;
-      if (one) return { title: "Delete This Task?", rows: [only(plain(one.was.text)), only(`${c.area || "My Inbox"} · ${one.was.due ? weekdayShortDate(one.was.due) : "No due date"}`)], yes: "Delete Task", danger: true };
+      const one = c.tasks.length === 1 ? c.tasks[0]! : null, noun = deletedNoun(c);
+      if (one) return { title: `Delete This ${noun}?`, rows: [only(plain(one.was.text)), only(one.was.rings !== undefined ? `${c.area ? `${c.area} · ` : ""}${one.was.rings}` : `${c.area || "My Inbox"} · ${one.was.due ? weekdayShortDate(one.was.due) : "No due date"}`)], yes: `Delete ${noun}`, danger: true };
       const k = c.tasks.length, done = c.tasks.filter((t) => t.was.done).length;
       return {
-        title: `Delete ${n(k, "Task")}?`, yes: `Delete ${n(k, "Task")}`, danger: true,
+        title: `Delete ${n(k, noun)}?`, yes: `Delete ${n(k, noun)}`, danger: true,
         rows: [...(done && done < k ? [only(`${k - done} Open · ${done} Done`)] : []), ...c.tasks.slice(0, 5).map((t) => only(plain(t.was.text))), ...(k > 5 ? [only(`${k - 5} More`)] : []), ...(c.stay ? [only("Bills and Reminders Stay")] : [])],
       };
     }
@@ -154,7 +164,7 @@ export function faceOf(c: AppChange): Face {
     case "amend_set": return { title: `Log ${setWords(c.to, c.name)}?`, rows: [only(c.why)], yes: "Log It" };
     case "correct": return { title: "Apply Correction", rows: [only(`${c.title} · ${c.said}`)], yes: "Approve" };
     case "edit": {
-      const noun = EDIT_NOUN[c.of], many = c.items.length > 1;
+      const noun = c.reminders ? "Reminder" : EDIT_NOUN[c.of], many = c.items.length > 1;
       return { title: many ? `Change ${n(c.items.length, noun)}?` : `Change This ${noun}?`, rows: [...c.items.slice(0, 8).map((i) => only(plain(i.title))), ...(c.items.length > 8 ? [only(`${c.items.length - 8} More`)] : []), only(saysOf(c.set)), ...(c.on ? [only(`Just This One · ${weekdayShortDate(c.on)}`)] : [])], yes: "Approve" };
     }
     case "add_to_note": return { title: lineCase(c.make ? `Start a Note Called ${c.title}?` : `Add to ${c.title}?`), rows: c.lines.map((l) => said(plain(l))), yes: "Approve" };
@@ -175,7 +185,7 @@ export function subjectOfChange(c: AppChange): string {
   if (isOther(c)) return otherSubject(c);
   switch (c.kind) {
     case "save": return c.plan.length === 1 ? c.plan[0]!.title : n(c.plan.length, "Item");
-    case "delete_tasks": return c.tasks.length === 1 ? plain(c.tasks[0]!.was.text) : n(c.tasks.length, "Task");
+    case "delete_tasks": return c.tasks.length === 1 ? plain(c.tasks[0]!.was.text) : n(c.tasks.length, deletedNoun(c));
     case "move_event": return c.was.title;
     case "cancel_events": return c.events.length === 1 ? c.events[0]!.was.title : n(c.events.length, "Event");
     case "track": return c.title;
@@ -184,7 +194,7 @@ export function subjectOfChange(c: AppChange): string {
     case "amend_set": return setWords(c.to, c.name);
     case "correct": return c.title;
     case "draft_message": return lineCase(`${c.medium === "text" ? "Text" : c.medium === "email" ? "Email" : "Message"} to ${c.name}`);
-    case "edit": return c.items.length === 1 ? plain(c.items[0]!.title) : n(c.items.length, EDIT_NOUN[c.of]);
+    case "edit": return c.items.length === 1 ? plain(c.items[0]!.title) : n(c.items.length, c.reminders ? "Reminder" : EDIT_NOUN[c.of]);
     case "add_to_note": case "delete_record": return c.title;
     case "remember": return c.text;
   }

@@ -14,6 +14,7 @@
 import type { SuggestKind } from "../suggest/behaviour";
 import type { Prompt } from "../email/followUp";
 import type { WaitingItem } from "../substrate/waiting/types";
+import type { Person } from "../people/types";
 import type { EventItem } from "../schedule/types";
 import type { TaskItem } from "../tasks/TasksService";
 import type { Desk } from "./desk";
@@ -29,6 +30,7 @@ import { upcomingBirthdays } from "../people/birthdays";
 import { morningTime } from "../tasks/quickReminder";
 import { rankOpen } from "../upnext/upnext";
 import { addDays, daysBetween, fmtTime, isAllDay } from "../schedule/calendar";
+import { dayOfRev } from "../intake/mark";
 import { clashWords, homeZone, repairFor, trueClashes, type TrueClash } from "../schedule/reality";
 import { lineCase, titleCase } from "../shared/casing";
 import { shortDate, weekdayShortDate } from "../shared/dateFormat";
@@ -36,6 +38,12 @@ import type { ProposalContent } from "./tools/proposals";
 
 /** The kinds this voice has. "Stop Suggesting This Kind" stops one of them. */
 export type IdeaKind = Exclude<SuggestKind, "planning" | "weekday">;
+/** TWO VOICES, ONE CARD (27 December 2026). What the app noticed by itself, and what one of his assistants found in his day and flagged to him
+ *  (kind "raised", raised.ts). They take turns, each with a daily limit of its own, and neither says what the other is already saying. */
+export type Voice = "app" | "team";
+export const voiceOf = (i: { kind: IdeaKind }): Voice => (i.kind === "raised" ? "team" : "app");
+/** One of the findings a flagged card stands for, as the server knows it (intake/ownerSide.ts). */
+export interface FlagRef { key: string; rev: string }
 export interface Idea {
   kind: IdeaKind;
   /** The same suggestion has the same key: the record, and what about it brought it up. Moved to another day, it is another one. */
@@ -53,19 +61,24 @@ export interface Idea {
   day?: string;
   /** Lower comes first. */
   rank: number;
+  /** Which of his assistants flagged it, and what it flagged, exactly. */
+  by?: string;
+  raised?: FlagRef[];
+  /** `why` is that assistant's own words, and is shown as a quote of them. */
+  quoted?: true;
 }
 /** Why he waved it off. later: not now. fine: it is all right as it is. stop: no more of this kind. ignored: it stood a day and he never touched it. */
 export type Waved = "later" | "fine" | "stop" | "ignored";
 /** What the suggestion's own line remembers (Ask.idea). */
-export interface IdeaMark { kind: IdeaKind; key: string; day?: string; why?: Waved; /** Quiet until this day. */ until?: string }
+export interface IdeaMark { kind: IdeaKind; key: string; day?: string; why?: Waved; /** Quiet until this day. */ until?: string; /** What a flagged one stands for. */ raised?: FlagRef[] }
 
-const clock = (hhmm: string) => { const t = fmtTime(hhmm); return `${t.time} ${t.ap}`; };
+export const clock = (hhmm: string) => { const t = fmtTime(hhmm); return `${t.time} ${t.ap}`; };
 const minutes = (n: number) => (n < 60 ? `${n} Min` : n % 60 ? `${Math.floor(n / 60)} Hr ${n % 60} Min` : n === 60 ? "1 Hour" : `${n / 60} Hours`);
-const dayWord = (day: string, today: string) => (day === today ? "Today" : day === addDays(today, 1) ? "Tomorrow" : weekdayShortDate(day));
-const act = (key: string, label: string, c: ProposalContent): AskOption => ({ key, label, act: keepAct(c) });
+export const dayWord = (day: string, today: string) => (day === today ? "Today" : day === addDays(today, 1) ? "Tomorrow" : weekdayShortDate(day));
+export const act = (key: string, label: string, c: ProposalContent): AskOption => ({ key, label, act: keepAct(c) });
 
 /** The next good moment to be reminded: his own morning, or this evening while there is evening left. */
-function moment(desk: Pick<Desk, "today" | "now">, on?: string): { date: string; time: string; label: string } {
+export function moment(desk: Pick<Desk, "today" | "now">, on?: string): { date: string; time: string; label: string } {
   const morning = morningTime(), evening = "19:00";
   if (on && on > desk.today) return { date: on, time: morning, label: `Remind Me ${dayWord(on, desk.today)}, ${clock(morning)}` };
   if (desk.now < "18:00") return { date: desk.today, time: evening, label: `Remind Me Tonight, ${clock(evening)}` };
@@ -75,7 +88,7 @@ function moment(desk: Pick<Desk, "today" | "now">, on?: string): { date: string;
 const reminder = (title: string, m: { date: string; time: string }): ProposalContent => ({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, date: m.date, reminder: { time: m.time, repeat: { kind: "once" }, startDate: m.date } }, write: { raw: title } }] });
 
 /** Two things of his at once, today or tomorrow. The one named first is the one that would move. */
-async function clashes(desk: Desk): Promise<Idea[]> {
+export async function clashes(desk: Desk): Promise<Idea[]> {
   const events = await desk.events(), out: Idea[] = [], seen = new Set<string>(), home = homeZone();
   const open = (e: EventItem) => !isAllDay(e.data) && !inPrivateArea(e.data);
   for (const [n, day] of [desk.today, addDays(desk.today, 1)].entries()) {
@@ -120,25 +133,36 @@ async function bills(desk: Desk): Promise<Idea[]> {
   });
 }
 
+/** One thing he is waiting on, as what can be done about it: who it is, what it is, a message to them ready to look over, and that it came. Null where the
+ *  person is in a private area. */
+export function waitingWays(w: WaitingItem, people: readonly Person[]): { name: string; thing: string; about: Idea["about"]; refs: Idea["refs"]; write: AskOption; came: AskOption } | null {
+  const d = w.data, who = people.find((x) => x.id === d.contactId), name = who?.data.name ?? d.counterpartyDisplay, first = name.split(/\s+/)[0] ?? name;
+  if (who && inPrivateArea(who.data)) return null;
+  const thing = (d.waitingFor || d.title).trim();
+  const bare = thing.replace(/^(?:the|a|an|his|her|their)\s+/i, ""), said = /^(?:the|a|an|his|her|their)\s/i.test(thing) ? thing.charAt(0).toLowerCase() + thing.slice(1) : `the ${/^[A-Z][a-z]/.test(bare) ? bare.charAt(0).toLowerCase() + bare.slice(1) : bare}`;
+  const text = !!who?.data.phone || !who?.data.email, medium = text ? "text" as const : "email" as const;
+  return {
+    name, thing, about: { kind: "waiting", id: w.id }, refs: [{ kind: "waiting", id: w.id, label: d.title }, ...(who ? [{ kind: "person", id: who.id, label: who.data.name }] : [])],
+    write: act("ask", `Write a ${text ? "Text" : "Mail"} to ${first}`, { kind: "draft_message", medium, personId: who?.id ?? "", name, email: who?.data.email ?? "", ...(who?.data.phone ? { phone: who.data.phone } : {}), subject: titleCase(bare), body: checkIn(first, said, medium) }),
+    came: act("came", "It Came In", { kind: "edit", of: "waiting", items: [{ id: w.id, title: d.title }], set: { act: "done" } }),
+  };
+}
+
 /** Somebody he set a day to follow up with, and the day is here. Where the answer would come by mail, the mail is checked first (email/followUp.ts). */
 async function follows(desk: Desk, watch?: (list: readonly WaitingItem[]) => Promise<Record<string, Prompt>>): Promise<Idea[]> {
   const open = (await desk.waiting()).filter((w) => w.data.status === "open"), people = await desk.people(), prompts = watch ? await watch(open).catch(() => null) : null;
   return open.flatMap((w): Idea[] => {
-    const d = w.data, on = d.followUpOn ?? d.dueOn, p = prompts?.[w.id], who = people.find((x) => x.id === d.contactId), name = who?.data.name ?? d.counterpartyDisplay, first = name.split(/\s+/)[0] ?? name;
-    if (who && inPrivateArea(who.data)) return [];
-    const thing = (d.waitingFor || d.title).trim(), came = act("came", "It Came In", { kind: "edit", of: "waiting", items: [{ id: w.id, title: d.title }], set: { act: "done" } });
-    const about = { kind: "waiting", id: w.id }, refs = [{ kind: "waiting", id: w.id, label: d.title }, ...(who ? [{ kind: "person", id: who.id, label: who.data.name }] : [])];
+    const d = w.data, on = d.followUpOn ?? d.dueOn, p = prompts?.[w.id], ways = waitingWays(w, people);
+    if (!ways) return [];
+    const { name, thing, about, refs, write, came } = ways;
     if (p?.kind === "review") return [{ kind: "follow", key: `replied:${w.id}:${p.at}`, rank: 3, about, refs, title: lineCase(`${p.from} Replied About ${thing}`), why: `Their Mail Came ${shortDate(p.at.slice(0, 10))}`, options: [{ ...came, label: "Take It Off My List" }] }];
     if (!on || on > desk.today) return [];
     // A record that follows a mail thread is only spoken of when that thread was really looked at.
     if (d.threadId && p?.kind !== "follow_up") return [];
-    const bare = thing.replace(/^(?:the|a|an|his|her|their)\s+/i, ""), said = /^(?:the|a|an|his|her|their)\s/i.test(thing) ? thing.charAt(0).toLowerCase() + thing.slice(1) : `the ${/^[A-Z][a-z]/.test(bare) ? bare.charAt(0).toLowerCase() + bare.slice(1) : bare}`;
-    const text = !!who?.data.phone || !who?.data.email, medium = text ? "text" as const : "email" as const;
-    const body = checkIn(first, said, medium);
     return [{
       kind: "follow", key: `follow:${w.id}:${on}`, rank: 3, day: on, about, refs, title: lineCase(`Still Waiting on ${name} for ${thing}`), lines: [`Since ${shortDate(d.startedAt.slice(0, 10))}`],
       why: on === desk.today ? "You Set Today to Follow Up" : `Follow Up Was Due ${weekdayShortDate(on)}`,
-      options: [act("ask", `Write a ${text ? "Text" : "Mail"} to ${first}`, { kind: "draft_message", medium, personId: who?.id ?? "", name, email: who?.data.email ?? "", ...(who?.data.phone ? { phone: who.data.phone } : {}), subject: titleCase(bare), body }), came],
+      options: [write, came],
     }];
   });
 }
@@ -199,7 +223,7 @@ export async function over(desk: Desk, idea: IdeaMark, about: Idea["about"] | un
 // ---- WHAT HE WAVED OFF ----
 
 /** How long each kind stays quiet after "Not Now", in days. */
-const QUIET: Record<IdeaKind, number> = { clash: 1, bill: 2, follow: 2, late: 3, moved: 14, birthday: 1 };
+const QUIET: Record<IdeaKind, number> = { clash: 1, bill: 2, follow: 2, late: 3, moved: 14, birthday: 1, raised: 3 };
 const FINE_DAYS = 30;
 /** Quiet until when. A dated one is never quiet past its own day: on that day it may be said once more. */
 export function quietUntil(kind: IdeaKind, why: Waved, today: string, day?: string): string {
@@ -213,31 +237,49 @@ const suggested = (all: readonly ChatMessage[]) => all.flatMap((m) => { const a 
 /** Three of one kind in a row that he waved off or never touched: that kind is not helping, and is quiet for two weeks. */
 const TIRED = 3, TIRED_DAYS = 14;
 
+/** WHAT ONE IS ABOUT, SO THE TWO VOICES NEVER SAY THE SAME THING. A late task the app would speak of and the same task flagged by an assistant are one thing; a
+ *  practice flagged for tomorrow and that practice running into another one are two. */
+export const thingOf = ({ key, rev }: FlagRef): string => { const day = dayOfRev(rev); return key.startsWith("reminder:") ? `task:${key.slice(9)}` : (key.startsWith("clash:") || key.startsWith("event:")) && day ? `${key}:${day}` : key; };
+const thingsOf = (i: Pick<IdeaMark, "kind" | "key" | "raised">, about?: Idea["about"]): string[] => (i.raised ? i.raised.map(thingOf) : i.kind === "clash" ? [i.key.split(":").slice(0, 3).join(":")] : about ? [`${about.kind}:${about.id}`] : []);
+type Said = ReturnType<typeof suggested>[number];
+/** It is up, or he waved it off and that still holds, or he settled it today. */
+const inHand = (x: Said, today: string, dayOf: (ms: number) => string): boolean => (x.a.state === "open" || x.a.state === "running" ? true
+  : x.a.state === "declined" ? today < (x.idea.until ?? quietUntil(x.idea.kind, x.idea.why ?? "later", dayOf(x.a.at), x.idea.day)) : dayOf(x.a.at) >= today);
+/** Everything one voice, or either, has in hand now. */
+export const spokenFor = (all: readonly ChatMessage[], today: string, dayOf: (ms: number) => string, voice?: Voice): Set<string> =>
+  new Set(suggested(all).filter((x) => (!voice || voiceOf(x.idea) === voice) && inHand(x, today, dayOf)).flatMap((x) => thingsOf(x.idea, x.a.about)));
+/** Every finding that has ever stood on a card here, as it was then. It is put to him once: what he left stays in Needs You, and a change to the record is news. */
+export const everRaised = (all: readonly ChatMessage[]): Set<string> => new Set(suggested(all).flatMap((x) => (x.idea.raised ?? []).map((r) => `${r.key} ${r.rev}`)));
+
 /** Would this one be news to him? `all`: his conversations' lines; `stopped`: the kinds he turned off. */
 export function mayOffer(idea: Idea, all: readonly ChatMessage[], stopped: readonly SuggestKind[], today: string, dayOf: (ms: number) => string): boolean {
   if (stopped.includes(idea.kind)) return false;
-  const mine = suggested(all), same = mine.filter((x) => x.idea.key === idea.key).at(-1);
+  const mine = suggested(all), same = mine.filter((x) => x.idea.key === idea.key).at(-1), team = voiceOf(idea) === "team";
   if (same) {
-    if (same.a.state === "open" || same.a.state === "running") return false;
+    if (team || same.a.state === "open" || same.a.state === "running") return false;
     if (same.a.state === "declined" && today < (same.idea.until ?? quietUntil(idea.kind, "later", dayOf(same.a.at), idea.day))) return false;
     // He took it up. If the same thing is still there on another day, it can be said again.
     if (same.a.state !== "declined" && dayOf(same.a.at) >= today) return false;
   }
-  const kind = mine.filter((x) => x.idea.kind === idea.kind).slice(-TIRED);
-  return !(kind.length === TIRED && kind.every((x) => x.a.state === "declined") && today < addDays(dayOf(kind.at(-1)!.a.at), TIRED_DAYS));
+  const other = spokenFor(all, today, dayOf, team ? "app" : "team");
+  if (other.size && thingsOf(idea, idea.about).some((t) => other.has(t))) return false;
+  // "Got It" under what an assistant flagged is hearing it, not waving it off.
+  const kind = mine.filter((x) => x.idea.kind === idea.kind).slice(-TIRED), waved = (x: Said) => x.a.state === "declined" && !(team && x.idea.why === "fine");
+  return !(kind.length === TIRED && kind.every(waved) && today < addDays(dayOf(kind.at(-1)!.a.at), TIRED_DAYS));
 }
 
 // ---- WHEN ----
 
 const HOUR = 3_600_000;
 export const IDEAS_A_DAY = 3;
-/** Long enough after the last one, and no more than three in a day. One he took up leaves less of a gap than one he waved off. */
-export function ideaDue(all: readonly ChatMessage[], now: number, dayOf: (ms: number) => string): boolean {
+/** Long enough after the last one, whoever it was from, and no more than three in a day from either voice. One he took up leaves less of a gap than one he waved off. */
+export function ideaDue(all: readonly ChatMessage[], now: number, dayOf: (ms: number) => string, voice: Voice = "app"): boolean {
   const mine = suggested(all), last = mine.at(-1);
   if (mine.some((x) => x.a.state === "open" || x.a.state === "running")) return false;
-  if (mine.filter((x) => dayOf(Date.parse(x.m.data.ts)) === dayOf(now)).length >= IDEAS_A_DAY) return false;
+  if (mine.filter((x) => voiceOf(x.idea) === voice && dayOf(Date.parse(x.m.data.ts)) === dayOf(now)).length >= IDEAS_A_DAY) return false;
   if (!last) return true;
-  return now - last.a.at >= (last.a.state !== "declined" ? HOUR : last.idea.why === "ignored" ? 12 * HOUR : 4 * HOUR);
+  const heard = last.a.state !== "declined" || (voiceOf(last.idea) === "team" && last.idea.why === "fine");
+  return now - last.a.at >= (heard ? (voice === "team" ? HOUR / 4 : HOUR) : last.idea.why === "ignored" ? 12 * HOUR : 4 * HOUR);
 }
 /** It stood this long and he never touched it. */
 export const IGNORED_MS = 24 * HOUR;

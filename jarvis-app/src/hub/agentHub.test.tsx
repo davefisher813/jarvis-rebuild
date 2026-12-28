@@ -230,7 +230,7 @@ describe("an assistant's check-in, tiers and inbox", () => {
     mount(client);
     fireEvent.click(await screen.findByText("Astra"));
     fireEvent.click(await screen.findByRole("button", { name: /Never/ }));
-    fireEvent.click(await screen.findByText("See Your Day at Check-In"));
+    fireEvent.click(await screen.findByText("See Your Day"));
     const sheet = document.querySelector(".sheet-scrim")!;
     expect(sheet.textContent).not.toContain("Ask Me");
     fireEvent.click([...sheet.querySelectorAll(".row")].find((r) => r.textContent?.startsWith("You’re Free"))!);
@@ -251,7 +251,7 @@ describe("an assistant's check-in, tiers and inbox", () => {
     mount(client);
     fireEvent.click(await screen.findByText("Astra"));
     await screen.findByText("Waiting for Astra");
-    expect(screen.queryByText("See Your Day at Check-In")).toBeNull();
+    expect(screen.queryByText("See Your Day")).toBeNull();
     expect(screen.queryByText("What It Checks for You")).toBeNull();
   });
 

@@ -24,9 +24,11 @@ import { authorize, type Operation } from "../authz/engine";
 import type { Flag } from "../flagList";
 import type { AgentCapability, AgentMode } from "../contracts";
 import {
-  ACTION_OF, GOES_ON_WHEN_STOPPED, LIMITS, PARAM_SCHEMAS, PROTOCOL_ERRORS, PROTOCOL_VERSION, REQUEST_SCHEMA, isErrorCode, protocolError,
+  ACTION_OF, GOES_ON_WHEN_STOPPED, INTAKE_SAID, LIMITS, PARAM_SCHEMAS, PROTOCOL_ERRORS, PROTOCOL_VERSION, REQUEST_SCHEMA, isErrorCode, protocolError,
   type AgentMethod, type ErrorCode, type ProtocolError,
 } from "./protocol";
+import { comingIn, connectedAgain, handed, handedAlready, notRead, type Visits } from "./entry";
+import { answerIntake, isUnread, readEntry, readIntake, undoIntake, type Answered, type Asked, type IntakeDesk } from "./intakeDesk";
 
 export interface RpcResult { data: unknown; error: { code?: string; message?: string } | null }
 export type Rpc = (fn: string, args: Record<string, unknown>) => Promise<RpcResult>;
@@ -44,22 +46,19 @@ export interface GatewayDeps {
   sleep?: (ms: number) => Promise<void>;
   /** Turns the rows the database hands over (0093, intake_rows) into the intake an assistant reads. Handed in by the edge wrapper, because
    *  it is built with the app's own calendar and reminder rules and the substrate imports none of the app. Absent: the intake says unavailable. */
-  intake?: (rows: unknown, nowMs: number, after?: unknown) => unknown;
+  intake?: (rows: unknown, nowMs: number, opts?: { after?: unknown; left?: ReadonlySet<string> | null }) => unknown;
+  /** The same rows in short, for an assistant that came in by another door than check-in (entry.ts). */
+  intakeEntry?: (rows: unknown, nowMs: number, left?: ReadonlySet<string> | null) => unknown;
+  /** The same rows as the desk its answers are checked at. `off`: he has not opened his day to this assistant. Null: they could not be read. */
+  intakeDesk?: (rows: unknown, nowMs: number) => IntakeDesk | { off: string } | null;
+  /** What this assistant raised lately and he took off his list himself. Null: that could not be read. */
+  leftAlone?: (owner: string, conn: string) => Promise<string[] | null>;
+  /** When each seat was last handed the intake. Absent: only check-in and `intake` hand it over, as before 27 December 2026. */
+  visits?: Visits;
   /** The build flags this deploy has on. Absent means none: record.push answers UNAVAILABLE. */
   flags?: ReadonlySet<Flag>;
   /** The stop switch for writes (protocol.ts, STARTS_A_CHANGE). True: no assistant starts a change on this deploy. */
   writesStopped?: boolean;
-}
-
-/** The intake for one connection. Never throws and never fails its caller: what cannot be read is said as unavailable, never as empty. */
-async function intakeFor(deps: GatewayDeps, owner: string, conn: string, after?: unknown): Promise<unknown> {
-  const no = (reason: string) => ({ state: "unavailable", reason });
-  if (!deps.intake) return no("This server does not build the intake");
-  try {
-    const r = await deps.rpc("intake_rows", { p_owner: owner, p_connection: conn });
-    if (r.error) return no("His day could not be read just now; this is not the same as nothing being there");
-    return deps.intake(r.data, (deps.now?.() ?? new Date()).getTime(), after);
-  } catch { return no("His day could not be read just now; this is not the same as nothing being there"); }
 }
 
 export interface GatewayRequest {
@@ -69,6 +68,11 @@ export interface GatewayRequest {
   /** The MCP door's own probe (initialize asks `capabilities` once to test the key): its body is never shown to the assistant, so
    *  it must not take the Room's pending messages. Nothing an agent sends can set this. */
   quietRoom?: boolean;
+  /** The door's own looks for the events it passes on (mcp.ts): only the messages in them are shown to anybody, so the intake must not ride on one
+   *  and be lost. */
+  quietEntry?: boolean;
+  /** The MCP door's `initialize`: an assistant has just connected, so whatever it calls next is its coming in (entry.ts). */
+  connecting?: boolean;
 }
 
 export interface GatewayResponse {
@@ -144,6 +148,8 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
   // 4. The params, strictly, and no authority anywhere in a payload.
   const pv = validate(params, PARAM_SCHEMAS[method]);
   if (!pv.ok) {
+    // An answer of up to forty findings says which one is wrong, and how: "answers[2].reason is longer than 200".
+    if (method.startsWith("intake")) return fail("INVALID_PAYLOAD", cid, undefined, `${PROTOCOL_ERRORS.INVALID_PAYLOAD.safe_message} ${pv.path.replace(/^\$\.?/, "") || "params"}: ${pv.reason}.`);
     const said = method === "room.post" ? (params as { body?: unknown } | null)?.body : undefined;
     const long = typeof said === "string" && said.length > LIMITS.roomBody;
     return fail("INVALID_PAYLOAD", cid, undefined, long ? `A Room message holds up to ${LIMITS.roomBody} characters; this one has ${said.length}.` : undefined);
@@ -201,11 +207,56 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
   // Since 0083 the lead is a DELIVERY: handed over, never marked seen; the runtime acknowledges it (room_ack, or the ids passed to its
   // next room_wait) or it is handed over again 30 seconds later. Without 0083, 0080's take runs exactly as before.
   const seat = typeof p.seat === "string" ? p.seat : "";
+  // 4e. COMING IN (entry.ts): whatever a seat calls first, the answer leads with what matters to him right now. It is read beside the call and never
+  // in front of it. A held wait is the one call that has to know first: it answers at once with it instead of holding, with any message it is owed.
+  const again = deps.visits && (req.connecting || method === "wake.open") ? connectedAgain(deps.visits, owner, conn, began).catch(() => undefined) : null;
+  const entry = req.quietRoom || req.quietEntry || NO_ENTRY.has(method) ? null : enter(deps, owner, conn, seat);
   const wake = req.quietRoom || NO_LEAD.has(method) ? null
     : await leadRoom(deps, owner, conn, seat, method);
-  const out = method === "room.wait" ? await roomWait(deps, owner, conn, p, cid, began) : await dispatch(method, p, owner, conn, cid, deps);
-  if (!wake || !out.body || typeof out.body !== "object" || Array.isArray(out.body)) return out;
-  return { ...out, body: { room: wake, ...(out.body as Record<string, unknown>) } };
+  const out = method === "room.wait" ? await roomWait(deps, owner, conn, (await entry) ? { ...p, wait_seconds: 0 } : p, cid, began)
+    : await dispatch(method, p, owner, conn, cid, deps);
+  await again;
+  if (!out.body || typeof out.body !== "object" || Array.isArray(out.body)) return out;
+  // A refusal is not a visit: the call after it leads.
+  const came = out.status < 400 ? await entry : null, intake = came && (await came.claim()) ? { intake: came.intake } : null;
+  if (!wake && !intake) return out;
+  return { ...out, body: { ...(wake ? { room: wake } : {}), ...intake, ...(out.body as Record<string, unknown>) } };
+}
+
+/** What never leads with the intake: what hands it over or answers it itself, an acknowledgement, what is over the moment it is done, and an app's
+ *  own feed, which is no assistant's. */
+const NO_ENTRY: ReadonlySet<AgentMethod> = new Set([
+  "checkin", "intake", "intake.answer", "intake.undo", "intake.section", "room.ack", "wake.open", "connection.revoke", "record.push",
+]);
+
+/** The intake this call is to lead with, if its seat is coming in. `claim` says whether it is this call's to hand over, and writes that down. */
+async function enter(deps: GatewayDeps, owner: string, conn: string, seat: string): Promise<{ intake: unknown; claim: () => Promise<boolean> } | null> {
+  const v = deps.visits;
+  if (!v || !deps.intakeEntry) return null;
+  const now = (deps.now?.() ?? new Date()).getTime();
+  try {
+    const due = await comingIn(v, owner, conn, seat, now);
+    if (!due) return null;
+    const intake = await readEntry(deps, owner, conn);
+    // One that could not be read is said once and is no visit: it is tried again, though not with every call.
+    return { intake, claim: async () => { if (!isUnread(intake)) return handed(v, owner, conn, seat, now, due.was); notRead(v, conn, seat, now); return true; } };
+  } catch { return null; }
+}
+
+/** The whole intake, for the two calls that are the asking for it: that seat has it, and its next call does not lead with it again. */
+async function handOver(deps: GatewayDeps, owner: string, conn: string, p: Record<string, unknown>): Promise<unknown> {
+  const v = deps.visits, was = v?.read(owner, conn).catch(() => undefined);
+  const intake = await readIntake(deps, owner, conn, "whole", p.after);
+  if (v && !isUnread(intake)) await handedAlready(v, owner, conn, typeof p.seat === "string" ? p.seat : "", (deps.now?.() ?? new Date()).getTime(), await was);
+  return intake;
+}
+
+/** The receipts as the answer to the call. One finding by itself answers in the shape it always has, with its receipt beside it. */
+function receipts(a: Answered, cid: string, single: boolean): GatewayResponse {
+  if ("unread" in a) return fail("UNAVAILABLE", cid);
+  if ("off" in a) return fail("POLICY_NEVER", cid, undefined, a.off || undefined);
+  const [r] = a.receipts, done = a.receipts.filter((x) => x.ok).length;
+  return { status: 200, body: single && r ? { protocol_version: PROTOCOL_VERSION, ...r } : { protocol_version: PROTOCOL_VERSION, ok: done === a.receipts.length, done, not_done: a.receipts.length - done, receipts: a.receipts } };
 }
 
 /** The methods that hand the Room over themselves, so the ping never doubles them. */
@@ -479,15 +530,22 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
       if (out.status !== 200) return out;
       // THE INTAKE LEADS (Dave, 24 December 2026): the first thing in what an assistant is handed, every time, before its own work. Read
       // after the check-in itself answered, so a refused connection learns nothing of his day, and it can never fail the check-in.
-      const intake = await intakeFor(deps, owner, conn);
+      const intake = await handOver(deps, owner, conn, p);
       // How receipt works, handed over at the first touch (Dot, 22 December: "My checkin does not advertise an ACK method or seat").
       return { ...out, body: { intake, ...(out.body as Record<string, unknown>), receipt: ROOM_RECEIPT } };
     }
-    case "intake":
-      return { status: 200, body: { protocol_version: PROTOCOL_VERSION, intake: await intakeFor(deps, owner, conn, p.after) } };
+    case "intake": {
+      return { status: 200, body: { protocol_version: PROTOCOL_VERSION, intake: await handOver(deps, owner, conn, p) } };
+    }
     case "intake.answer": {
-      const r = await deps.rpc("intake_answer", { p_owner: owner, p_connection: conn, p_key: p.key, p_rev: p.rev, p_disposition: p.disposition, p_reason: p.reason ?? null, p_until: p.until ?? null });
-      return answer(r, cid);
+      const { answers, ...one } = p as { answers?: Asked[] } & Partial<Asked>, single = one.key !== undefined || one.rev !== undefined || one.disposition !== undefined;
+      if (single ? answers !== undefined || !one.key || !one.rev || !one.disposition : !answers?.length) return fail("INVALID_PAYLOAD", cid, undefined, INTAKE_SAID.one);
+      return receipts(await answerIntake(deps, owner, conn, single ? [one as Asked] : answers!), cid, single);
+    }
+    case "intake.undo": {
+      const keys = p.keys as string[];
+      if (!keys.length) return fail("INVALID_PAYLOAD", cid, undefined, INTAKE_SAID.noKeys);
+      return receipts(await undoIntake(deps, owner, conn, keys), cid, false);
     }
     case "intake.section": {
       const r = await deps.rpc("intake_section_set", { p_owner: owner, p_connection: conn, p_lines: p.lines });

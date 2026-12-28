@@ -17,7 +17,8 @@ import type { ChatProvenance } from "./types";
 import { idsFrom } from "./sameId";
 import { flipOf } from "./build";
 import { ownCard, ruleFor } from "./ownRule";
-import { quietUntil, type Idea, type Waved } from "./ideas";
+import { quietUntil, type FlagRef, type Idea, type Waved } from "./ideas";
+import { unclearRaised } from "../intake/ownerSide";
 import { KIND_NAME } from "../suggest/behaviour";
 import { todayISO } from "../schedule/calendar";
 import { POWER_NEVER, type Power } from "./power";
@@ -56,6 +57,9 @@ export interface AskDeps {
   undone?(content: ProposalContent, ask: Ask, id: string): void | Promise<void>;
   /** A change was made and its receipt could not be written. `back`: the change was taken away again, so the two agree. */
   unsaid?(back: boolean): void;
+  /** What one of his assistants flagged is settled, by his answer to its card: it leaves the list in Needs You too (intake/ownerSide.ts). `undo`: by a change that
+   *  can be taken back, and then so is this. */
+  settled?(rows: readonly FlagRef[], undo?: boolean): void;
   /** His live free grant for his own inbox (18 December 2026; tools/freedom.ts): the change made under it, or null when it does not cover this. */
   grant?(content: ProposalContent): Promise<Executed | null>;
 }
@@ -101,6 +105,7 @@ export async function takeBack(d: Pick<AskDeps, "now" | "list" | "undo" | "revis
   const whole = left.length > 0 && !(c?.kind === "save" && c.plan.length > left.length) && !(c?.kind === "delete_tasks" && c.tasks.length > left.length);
   const { undo: _u, rest: _r, flip: _f, ...kept } = a;
   await d.revise(id, (whole ? said : [a.back ?? "Undone", ...said]).join("\n"), { kind: "records", ...(m.data.provenance?.refs ? { refs: m.data.provenance.refs } : {}), ask: { ...kept, state: whole ? "done" : "undone", at: d.now() } });
+  if (!whole && a.idea?.raised) unclearRaised(a.idea.raised);
   if (!whole && c) await d.undone?.(c, a, id);
 }
 
@@ -214,11 +219,13 @@ export class Asks {
 
   // ---- BEFORE HE ASKS (ideas.ts) ----
 
-  /** One thing of his worth settling, with why now. Null when this one was put up today already, here or on his other device. */
+  /** One thing of his worth settling, with why now. Null when this one was put up today already, here or on his other device; what an assistant flagged is put
+   *  up once, whatever the day. */
   async suggest(i: Idea): Promise<string | null> {
-    const d = this.d(), [id] = await idsFrom(`idea:${i.key}:${todayISO(new Date(d.now()))}`, 1);
+    const d = this.d(), [id] = await idsFrom(i.raised ? `idea:${i.key}` : `idea:${i.key}:${todayISO(new Date(d.now()))}`, 1);
     if ((await d.list()).some((m) => m.id === id)) return null;
-    const ask: Ask = { kind: "suggestion", state: "open", at: d.now(), title: i.title, ...(i.lines?.length ? { lines: i.lines } : {}), why: i.why, options: i.options, about: i.about, quiet: true, idea: { kind: i.kind, key: i.key, ...(i.day ? { day: i.day } : {}) } };
+    const ask: Ask = { kind: "suggestion", state: "open", at: d.now(), title: i.title, ...(i.lines?.length ? { lines: i.lines } : {}), why: i.why, ...(i.quoted ? { quoted: true as const } : {}), ...(i.by ? { by: i.by } : {}), options: i.options, about: i.about, quiet: true,
+      idea: { kind: i.kind, key: i.key, ...(i.day ? { day: i.day } : {}), ...(i.raised ? { raised: i.raised } : {}) } };
     await d.append(askWords(ask), { kind: "records", ask, refs: i.refs }, id!);
     return id!;
   }
@@ -227,29 +234,37 @@ export class Asks {
   async refresh(id: string, shown: Ask, now: Idea | null): Promise<void> {
     if (shown.state !== "open" || !(await this.stands(id, shown))) return;
     if (!now) { await this.settle(id, { ...bare(shown), state: "done", at: this.d().now() }, `${shown.title}\nNo Longer Needed`); return; }
-    const ask: Ask = { ...shown, title: now.title, why: now.why, options: now.options, ...(now.lines ? { lines: now.lines } : {}) };
-    if (JSON.stringify(ask) !== JSON.stringify(shown)) await this.settle(id, ask, askWords(ask));
+    const { lines: _l, quoted: _q, ...rest } = shown;
+    // A flagged one stands for what is left of what was flagged, and says that and no more.
+    const ask: Ask = now.raised ? { ...rest, title: now.title, ...(now.lines?.length ? { lines: now.lines } : {}), why: now.why, ...(now.quoted ? { quoted: true as const } : {}), ...(now.by ? { by: now.by } : {}), options: now.options, about: now.about, idea: { ...shown.idea!, raised: now.raised } }
+      : { ...shown, title: now.title, why: now.why, options: now.options, ...(now.lines ? { lines: now.lines } : {}) };
+    if (!sameAsk(ask, shown)) await this.settle(id, ask, askWords(ask), { kind: "records", refs: now.refs });
   }
 
   /** He took it up. One of his own free ones is done where it stands, with its receipt and its Undo. Anything that reaches his calendar, his money owed,
    *  somebody else, or takes something away opens its own card: this tap said show me, and that one says yes. */
   private async take(id: string, shown: Ask, o: AskOption): Promise<{ say: string } | null> {
     const c = actOf(o.act), at = this.d().now(), answer = { key: o.key, at };
-    if (!c && !o.say) { await this.wave(id, shown, "fine"); return null; }
+    if (!c && !o.say) { await this.wave(id, shown, "fine", o.label); return null; }
     if (!(await this.stands(id, shown))) return null;
     if (c && !ownCard(c) && ruleFor(c, this.d().power(), true).rule === "free") { await this.free(id, { ...shown, act: o.act!, own: true, answer }, c); return null; }
     await this.settle(id, { ...shown, state: "done", at, answer }, `${shown.title}\n${o.label}`);
     if (c) await this.place(c, { own: false, seed: `${id}:${o.key}` });
+    // A practice flagged for tomorrow, and he looks at tomorrow: he has it. A list he asked to see is still his to settle.
+    else if (shown.idea?.raised && shown.about?.kind === "event") this.d().settled?.(shown.idea.raised);
     return c ? null : { say: o.say! };
   }
 
   /** Waved off, and why, kept on its own line: that line is the memory of it (ideas.ts, mayOffer). */
-  async wave(id: string, shown: Ask, why: Waved): Promise<void> {
+  async wave(id: string, shown: Ask, why: Waved, said?: string): Promise<void> {
     const i = shown.idea;
     if (!i || !(await this.stands(id, shown))) return;
     const at = this.d().now(), today = todayISO(new Date(at));
     await this.settle(id, { ...shown, state: "declined", at, idea: { ...i, why, until: quietUntil(i.kind, why, today, i.day) } },
-      `${shown.title}\n${why === "fine" ? "Fine as It Is" : why === "stop" ? `No More Suggestions About ${KIND_NAME[i.kind]}` : "Left for Now"}`);
+      `${shown.title}\n${i.raised ? (why === "fine" ? said ?? "Fine as It Is" : why === "stop" ? "No More of These Here \u00b7 Still in Needs You" : "Left for Now \u00b7 Still in Needs You")
+        : why === "fine" ? "Fine as It Is" : why === "stop" ? `No More Suggestions About ${KIND_NAME[i.kind]}` : "Left for Now"}`);
+    // "Not Now" leaves it where everything flagged is kept. Said to be all right, it is settled.
+    if (why === "fine" && i.raised) this.d().settled?.(i.raised);
   }
 
   // ---- ANSWERED ----
@@ -503,6 +518,7 @@ export class Asks {
       const ran = await this.d().own(c, () => ruleFor(c, this.d().power(), true).rule === "free").catch(lost);
       const end = await this.ended(going, c, ran);
       await this.d().revise(id, end.text, { ...end.provenance, ...(ran.ok ? { free: true as const } : {}) });
+      if (ran.ok && a.idea?.raised) this.d().settled?.(a.idea.raised, !!ran.kept);
       if (ran.ok) await this.d().done?.(c, ran, id, false);
     } finally { this.at.delete(id); }
   }
@@ -532,6 +548,8 @@ export class Asks {
   private async settle(id: string, ask: Ask, text: string, was: ChatProvenance = { kind: "records" }): Promise<void> { await this.d().revise(id, text, { ...was, ask }); }
 }
 
+/** The same card, whatever order its parts were written in. */
+const sameAsk = (a: Ask, b: Ask): boolean => { const flat = (x: Ask) => JSON.stringify(Object.entries(x).sort(([p], [q]) => p.localeCompare(q))); return flat(a) === flat(b); };
 /** A line that is over: the same words said again may put it up again. */
 const OVER = new Set<Ask["state"]>(["failed", "undone", "declined"]);
 const lost = (): Executed => ({ ok: false, message: "Couldn't Save · Check Your Connection" });

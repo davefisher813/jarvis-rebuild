@@ -5,6 +5,7 @@
 //
 // A bare "yes" is his only over a card with one thing to say yes to. Pure.
 import { actOf, type Ask } from "./ask";
+import { wantsDone } from "./alsoHeard";
 import { readChatter } from "./chatter";
 import { readNeverMind } from "./readLine";
 import { pointsAt } from "./pointing";
@@ -27,7 +28,19 @@ const LEAD = "(?:(?:ok|okay|k|yes|yeah|yep|yup|yea|ya|sure|please|alright|all ri
 const YES = new RegExp(`^${LEAD}(?:yes|yeah|yep|yup|yea|ya|yes sir|sure|sure thing|ok|okay|k|absolutely|definitely|for sure|of course|correct|exactly|confirm(?:ed)?|approved?|i approve|go|go ahead|go for it|do (?:it|that|this|so)|let's do (?:it|that)|make it happen|please do|please|i do|that(?:'s| is| works| would be)?(?: (?:right|correct|fine|good|great|perfect|it|the one))?|works for me|sounds (?:good|great|right)|looks (?:good|great|right)|all good|perfect|great|do them(?: all)?|yes to (?:all|both)(?: of (?:them|those))?)${TAIL}$`);
 const NOT_A_YES = /^(?:that|please|it)$/;
 /** "Not now" and its cousins. "Never mind" and "no" are read where they always were. */
-const LATER = /^(?:(?:no|nah|ok|okay|eh|uh|maybe),?\s+)*(?:nah|not (?:now|right now|yet|today|tonight|this time|at the moment)|(?:maybe |some other time|another time|another day)?later(?: on)?|some other time|another (?:time|day)|skip (?:it|that|this)|pass|no thanks|no thank you|i'm (?:good|ok|okay|all set)|leave (?:it|that)(?: (?:alone|for now|as (?:it )?is))?|not (?:interested|necessary)|don't (?:bother|worry about it))$/;
+/** "Wait, no, don't do that, I changed my mind, just leave them all there", "keep my tasks, I don't want to delete them": every piece of it says to leave
+ *  things as they are, or says nothing. One piece that says something else and it is a line of its own. */
+const UNSAID = /^(?:no|nah|nope|wait|hold on|hold up|hang on|stop|(?:w(?:hoa|oah)\s*)+|easy|actually|oh|ok|okay|just|please|you know what|sorry|my bad|for now|on second thought|never ?mind|jk|i(?:'m| am| was)? (?:just |only )?(?:kidding|joking|messing around|venting|talking out loud|thinking out loud|saying|frustrated)|not (?:for real|really|seriously))$/;
+const AS_THEY_ARE = "(?: (?:all|both|alone|there|here|for now|right there|on (?:there|it|my list|the list|my calendar)|in there|(?:right )?where (?:it|they) (?:is|are)|as (?:is|it is|they are)|how (?:it|they) (?:is|are)|the way (?:it|they) (?:is|are)))*", OF_THEM = "(?:it|that|this|them|em|'em|those|these|everything|anything|(?:any|every (?:last |single )?one|all|each) of (?:it|that|them|those)|(?:all )?(?:of )?(?:my|the|that|this|those|these) (?:(?:whole|entire|full) )?(?:tasks?|events?|lists?|reminders?|notes?|calendar|schedule|stuff|things?|ones?))";
+const LEAVES = new RegExp(`^(?:(?:just|please|actually|no|wait|so|then) )*(?:(?:leave|keep) ${OF_THEM}${AS_THEY_ARE}|(?:don't|do not|dont)(?: (?:do|delete|remove|cancel|clear|touch|erase|wipe|get rid of|take off|change)(?: ${OF_THEM})?${AS_THEY_ARE})?|(?:i|we) (?:don't|do not|dont|didn't|did not) (?:really |actually |even )?(?:want|wanna|need|mean)(?: to| you to)?(?: (?:do|delete|remove|cancel|clear|lose|erase|wipe|get rid of)(?: ${OF_THEM})?)?|(?:i )?(?:just )?changed my mind|i (?:still )?(?:need|want) ${OF_THEM}|(?:it|that|this|everything|(?:all )?(?:of )?(?:my|the) (?:whole )?(?:list|lists|tasks|stuff|calendar|schedule|things)|they|those) (?:all )?(?:stays?|(?:can|should|needs? to|has to|have to) stay)(?: (?:put|there|here|on (?:there|it)|right|exactly|where (?:it|they) (?:is|are)|as (?:it is|is|they are)))*|(?:i )?(?:don't|do not|didn't|did not) (?:really |actually )?mean (?:it|that|to)(?: (?:like that|for real))?|i(?:'m| am)? (?:keeping|gonna keep|going to keep|want to keep|wanna keep) ${OF_THEM})$`);
+const BARE_THEM = new RegExp(`^(?:all|${OF_THEM})$`), CARD_ORDER = /\b(?:delete|remove|cancel|clear|erase|wipe|get rid|take|yes|yeah|do|except|but|only|just|first|second|third|last|one|two|rest|others?|move|change|approve|send|add|save|put)\b/;
+const leavesIt = (t: string): boolean => {
+  const bits = t.replace(/\b(?:cause|because|cuz)\b/g, ",").split(/\s*[,.;!]+\s*|\s+(?:and|so|but)\s+|\s+(?=(?:i|we) (?:just )?changed\b|i (?:still )?(?:need|want) (?:every|all|each|them|those|it)\b|i (?:didn't|did not|don't) mean\b|i(?:'m| was| am) (?:just |only )?(?:talking|kidding|joking|thinking|messing|venting)\b|(?:all )?(?:my|the) (?:whole )?(?:list|lists|tasks|stuff|calendar|schedule|things) (?:all )?stays?\b|(?:just |please )*(?:leave|keep)\b)|(?<!\b(?:i|we|really|actually|even|just|please))\s+(?=(?:don't|do not|dont) \S)|(?<=^(?:.* )?(?:no|wait|hold on|nah|nope|actually|stop|whoa|woah|my mind))\s+(?=\S)/).map((b) => b.trim()).filter(Boolean);
+  // One piece may be only how it felt ("oh man, that about gave me a heart attack"): it asks for nothing, and what is left says to leave them.
+  const more = bits.filter((b) => !UNSAID.test(b) && !LEAVES.test(b) && !BARE_THEM.test(b));
+  return bits.length > 0 && bits.length < 11 && bits.some((b) => LEAVES.test(b)) && (!more.length || (more.length === 1 && !/\d/.test(more[0]!) && !wantsDone(more[0]!) && !CARD_ORDER.test(more[0]!)));
+};
+const LATER = /^(?:(?:no|nah|nope|ok|okay|eh|uh|oh|wait|actually|just|maybe),?\s+)*(?:nah|not (?:now|right now|yet|today|tonight|this time|at the moment)|(?:maybe |some other time|another time|another day)?later(?: on)?|some other time|another (?:time|day)|skip (?:it|that|this)|pass|no thanks|no thank you|i'm (?:good|ok|okay|all set)|(?:leave|keep) (?:it|that|this|them|those|these|everything|them all|all of (?:it|them|those))(?: (?:all|both|alone|for now|there|here|as (?:it |they )?(?:is|are)|how (?:it|they) (?:is|are)|where (?:it|they) (?:is|are)))*|(?:i )?(?:changed my mind|take (?:it|that) back|(?:didn't|did not) mean (?:it|that|to (?:do|say) (?:it|that)))|not (?:interested|necessary)|don't (?:bother|worry about it))$/;
 const WAIT = /^(?:(?:ok|okay|um+|uh+|wait|no),?\s+)*(?:hold on|hold up|hang on|wait(?: a (?:sec|second|minute|min|moment))?|(?:one|just a|give me a) (?:sec|second|minute|min|moment)|let me (?:think|check|see)(?: about (?:it|that))?|(?:i'm )?not sure(?: yet)?|i don't know(?: yet)?|idk|i'll think about it|thinking)$/;
 const FINE = /^(?:(?:no|nah|ok|okay|yeah|yes),?\s+)*(?:(?:it|that|they)(?:'s|'re| is| are)? (?:both |all )?(?:fine|ok|okay|good|all right|alright)(?: (?:as (?:it|they) (?:is|are)|like that|the way (?:it|they) (?:is|are)))?|i know(?: about (?:it|that|them))?|i(?:'m| am) aware|both (?:are )?fine|leave (?:it|them) (?:both|how (?:it|they) (?:is|are)))$/;
 const STOP = /\b(?:stop|quit|don't|do not|no more|never)\b.*\b(?:suggest(?:ing|ions?)?|remind(?:ing|ers?)?(?: me)? (?:about|of)|bring(?:ing)? (?:this|that|these|those|it) up|tell(?:ing)? me (?:about )?(?:this|that|these|those|it)|show(?:ing)? me (?:this|that|these|those)|ask(?:ing)? (?:me )?(?:about )?(?:this|that|these|those|it))\b/;
@@ -38,7 +51,7 @@ const VERB: Partial<Record<ProposalContent["kind"], string>> = {
   update_task: "move|change|mark|finish|complete|push|do", save: "save|add|put|schedule|book|log|keep|remember", create_task: "save|add|put|make", create_record: "save|add|make|create|start", add_sub: "save|add", track: "track|save|add|watch",
   draft_message: "send|text|email|open|write|message", revoke_decision: "revoke|drop|undo|take", pay_bill: "pay|mark", edit: "change|move|save|fix|update|make", correct: "change|fix|save|update", log_set: "log|save|add", remember: "remember|save|keep|change", protect: "keep|save|block|add", set_budget: "set|save|change", set_balance: "set|save|change", capture_decision: "save|log|keep", add_to_note: "add|save|put", log_metric: "log|save|add",
 };
-const THING = "(?:it|that|them|this|these|those|him|her|(?:(?:the|that|this|those|these) )?(?:task|event|note|bill|text|email|message|both|all of (?:it|them))s?|both|all(?: of (?:it|them))?)(?: (?:off|out|up|down|away|in|on|back|paid|done))?";
+const THING = "(?:it|that|them|this|these|those|him|her|(?:(?:the|that|this|those|these) )?(?:task|reminder|event|note|bill|text|email|message|both|all of (?:it|them))s?|both|all(?: of (?:it|them))?)(?: (?:off|out|up|down|away|in|on|back|paid|done))?";
 
 /** Words that carry an option's meaning: the rest is how people say one. */
 const SMALL = new Set("i it its it's the that that's thats a an please ok okay yes yeah yep just only one ones already to on for me do go with lets let's at and is are be them they they're put of in my choose pick want i'd i'll like would option number".split(" "));
@@ -59,6 +72,8 @@ function option(a: Ask, t: string): string | null {
   const list = a.options ?? [], has = (key: string) => list.some((o) => o.key === key);
   if (has("team") && has("task")) { const who = WHOSE.find(([key, says]) => has(key) && says.test(t)); if (who) return who[0]; }
   if (has("one") && has("all")) { const bare = t.replace(/^(?:(?:yes|yeah|ok|okay|no|do|change|move|make it),?\s+)+/, "").replace(/\s+please$/, ""); if (THIS_ONE.test(bare)) return "one"; if (EVERY_ONE.test(bare)) return "all"; }
+  // "Clear out my reminders" asks which, and he says "the old ones" or "all of them" (reminderPile.ts).
+  if (has("show") && (has("old") || has("all"))) { const said = t.replace(/^(?:(?:just|only|yes|yeah|ok|okay|no|delete|clear(?: out)?|remove|get rid of|erase),?\s+)+/, "").replace(/\s+(?:please|out)$/, ""); if (has("old") && /^(?:(?:just|only|all) )*(?:the |my |of the )*(?:\d{1,3} )?old(?:er)?(?: ones| reminders| stuff)?$/.test(said)) return "old"; if (has("all") && /^(?:all(?: of (?:it|them))?|them all|every(?:thing| ?one| single one)|the whole (?:thing|lot)|all my reminders)$/.test(said)) return "all"; }
   const same = list.find((o) => plain(o.label) === t);
   if (same) return same.key;
   const at = pointsAt(t.replace(/^(?:the\s+)?(?:option|choice)\s+(?:number\s+)?/, "number ").replace(/^(?:i(?:'ll| will) (?:take|go with|do)|let's do|go with|do)\s+/, ""), list.length);
@@ -72,7 +87,9 @@ function option(a: Ask, t: string): string | null {
 /** What this line says to that card. Null: it is about something else. */
 export function saidToCard(a: Ask, raw: string): SaidToCard | null {
   const t = plain(raw);
-  if (!t || t.length > 90 || /\n/.test(raw.trim())) return null;
+  // A no can be a long one ("whoa, wait, no, don't do that, I was just talking out loud, all my stuff stays right where it is"). A yes is short.
+  if (!t || /\n/.test(raw.trim())) return null;
+  if (t.length > 90) return t.length < 200 && leavesIt(t) ? { no: true } : null;
   const c = actOf(a.act), verb = c ? VERB[c.kind] : undefined, bare = t.replace(new RegExp(TAIL + "$"), "").trim();
   // "Delete This Task?" and he says "delete it": the word is the card's own. "Cancel" by itself, over a card that asks to cancel something, could be either.
   if (a.kind === "approval" && verb && new RegExp(`^${LEAD}(?:${verb}) ${THING}$|^${LEAD}(?:approve|confirm|delete|remove|save|move|send|add|open|forget|change)$`).test(bare)) return { yes: true };
@@ -82,7 +99,9 @@ export function saidToCard(a: Ask, raw: string): SaidToCard | null {
     if (FINE.test(t)) return { why: "fine" };
   }
   if (WAIT.test(t)) return { wait: true };
-  if (readNeverMind(raw) || LATER.test(t) || LATER.test(bare)) return { no: true };
+  // "Keep it", over a card that has Keep It on it, is that button. Over one that asks to delete, it is a no.
+  if (a.options?.length && /^(?:keep|leave)\b/.test(bare)) { const key = option(a, bare); if (key) return { pick: key }; }
+  if (readNeverMind(raw) || LATER.test(t) || LATER.test(bare) || leavesIt(t)) return { no: true };
   if (a.kind === "suggestion") {
     if (YES.test(t) && !NOT_A_YES.test(bare)) return { yes: true };
     return null;
@@ -109,7 +128,7 @@ export function answerAndMore(a: Ask, raw: string): { how: SaidToCard | null; re
     if (!how || "which" in how || "wait" in how) continue;
     if ("yes" in how && REASON.test(tail)) return { how, rest: "" };
     // "No make it 8", "no delete the milk one": said without a breath, and what comes after it is an order of its own.
-    if (!stop && !join && !("no" in how && /^(?:make|move|delete|cancel|change|add|put|say|text|email|tell|remind|show|do|keep|the\s+other|(?:it|that)(?:['\u2019]?s|\s+(?:is|was))|(?:i|we)(?:['\u2019]ve)?\s+(?:did|already|finished|have|just))\b/i.test(tail))) continue;
+    if (!stop && !join && !("no" in how && /^(?:don['\u2019]?t|do\s+not|leave|never\s?mind|forget|scratch|stop|i\s+changed|make|move|delete|cancel|change|add|put|say|text|email|tell|remind|show|do|keep|the\s+other|(?:it|that)(?:['\u2019]?s|\s+(?:is|was))|(?:i|we)(?:['\u2019]ve)?\s+(?:did|already|finished|have|just))\b/i.test(tail))) continue;
     const rest = (join ? tail.slice(join[0].length) : tail).trim();
     if (rest.split(" ").length < 2) continue;
     // "No, it's fine", "yes, that sounds good": talk behind an answer is part of the answer.

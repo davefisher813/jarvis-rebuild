@@ -23,9 +23,24 @@ export interface MessageAsk {
 
 const POLITE = /^(?:(?:hey|ok|okay)[,\s]+)?(?:(?:haigen|jarvis)[,\s]+)?(?:(?:can|could|would|will)\s+(?:you|u)\s+(?:please\s+)?|please\s+|i\s+need\s+(?:you\s+)?to\s+|go\s+ahead\s+and\s+)*/i;
 const OPENS = /^(?:(?:send|shoot|write|draft|drop)\s+(?:an?\s+)?(quick\s+)?(text|email|message|note)\s+(?:to\s+)?|(?:(send|shoot)\s+)|(text|email|message|tell|ping|let|msg)\s+|(reply|respond|write back|get back|answer)\s+(?:back\s+)?(?:to\s+)?|(ask)\s+)(.+)$/i;
-const SAYS = /^(?:that|with|saying|to say|and say|and tell (?:him|her|them)|know that|know|:|-)\s*[,:]?\s*(.+)$/i;
+const SAYS = /^(?:that|with|w\/|saying|to say|and say|(?:and|to) (?:tell|let) (?:him|her|them)(?: know)?(?: that)?|know that|know|:|-)\s*[,:]?\s*(.+)$/i;
+/** What was moved or called off a moment ago, named and not said: "the new time", "about the time change", "with the update". */
+const WHAT_CHANGED = /^(?:(?:about|re|regarding|with|w\/|on|of|that there(?:['\u2019]?s|\s+is|\s+was))\s+)?(?:(?:the|a|this|our)\s+)?((?:new|updated|changed)\s+(?:time|day|date|place|schedule)|(?:(?:time|day|date|schedule|practice|game)\s+)?change|update|move|switch|cancell?ation)(?:\s+(?:in|of|to|for)\s+(?:the\s+)?(?:time|day|date|schedule|practice|game))?[.!]*$/i;
 /** What follows the name reads as words said to somebody, not as a subject. */
-const CLAUSE = /^(?:i|i'?m|im|i'?ll|i'?ve|ill|ive|we|we'?re|we'?ll|it'?s|its|he|she|they|you|can you|could you|are you|do you|did you|is|are|sorry|happy|thanks|thank you|on my way|omw|running|be there|see you|call me|yes|yeah|no|ok|okay|good|great|practice|the .+? (?:is|are|was|will|has|starts|moved|got)|.+? (?:is|are|was|were|will|has|have|starts|moved|got|can't|cant|won't)\b)/i;
+const CLAUSE = /^(?:i|i'?m|im|i'?ll|i'?ve|ill|ive|we|we'?re|we'?ll|it'?s|its|he|she|they|you|can you|could you|are you|do you|did you|is|are|sorry|my\s+(?:bad|fault|apologies)|happy|thanks|thank you|on my way|omw|running|be there|see you|call me|yes|yeah|no|ok|okay|good|great|practice|the .+? (?:is|are|was|will|has|starts|moved|got)|.+? (?:is|are|was|were|will|has|have|starts|moved|got|can't|cant|won't)\b)/i;
+/** "Send Marco a text that I'm late", "shoot coach an email about the time change", "give Kim a text": who it is for stands before what it is. */
+const TO_FIRST = /^(send|shoot|write|draft|drop|give|fire off|fire)\s+(?!(?:an?|the|this|that|it|me|us|out|over|off)\b)(\S+(?:\s+(?!(?:an?|the)\b)\S+){0,3}?)\s+an?\s+(quick\s+|short\s+|little\s+)?(text|e-?mail|message|note|msg)\b[\s,:]*(.*)$/i;
+/** "Let coach know the new time by email", "tell Marco by text I'm late": how it goes is said apart from the words. */
+const BY_WAY = /\s+(?:by|via|over|through|in|with)\s+(?:an?\s+)?(text|e-?mail)(?:\s+message)?(?=\s*[.!]*$|\s*[,:])/i;
+/** The words of `raw` in the one order the rest of this reads: how, who, and what it says. */
+function ordered(raw: string): string {
+  let t = raw;
+  const way = /^(?:let|tell|ask|remind|message|ping|notify|inform)\b/i.test(t) ? BY_WAY.exec(t) : null;
+  if (way) { const m = /^(?:let\s+(.+?)\s+know|(?:tell|message|ping|notify|inform)\s+(\S+(?:\s+[A-Z]\S*)?))\b\s*(.*)$/i.exec(t.replace(BY_WAY, "")); if (m) return `${/^e/i.test(way[1]!) ? "email" : "text"} ${(m[1] ?? m[2])!} ${m[3]!}`.trim(); }
+  const f = TO_FIRST.exec(t);
+  if (f) t = `${/^(?:write|draft)$/i.test(f[1]!) ? f[1] : "send"} a ${f[3] ?? ""}${f[4]!.replace(/^msg$/i, "message")} to ${f[2]} ${f[5]}`.replace(/\s{2,}/g, " ").trim();
+  return t;
+}
 /** People he has under no name: the parents, my wife, everyone. The words are written, and he picks who they go to in Messages. */
 const GROUP = /^((?:(?:all\s+(?:of\s+)?)?(?:the|my|our)\s+|all\s+(?:of\s+)?)?(?:(?:other|new|whole|entire|team|soccer|football|basketball|baseball|school)\s+)?(?:parents?|team|players?|famil(?:y|ies)|coach(?:es)?|staff|guys|girls|boys|kids|group(?:\s+chat)?|crew|class|squad|board|committee|volunteers?|neighbou?rs?|tenants?|landlord|wife|husband|partner|girlfriend|boyfriend|fianc[e\u00e9]e?|mom|mum|dad|mother|father|brothers?|sisters?|sons?|daughters?|grandma|grandpa|boss|assistant|accountant|lawyer|doctor|dentist|teachers?|roommates?|babysitter|nanny|cleaner|plumber|electrician|contractor|mechanic|barber|agent|manager|clients?|customers?)|everyone|everybody)\b\s*(.*)$/i;
 /** "Remind Kim to bring the ball bag": said to Kim. With a day right after the name it is a thing for him to do that day. */
@@ -133,7 +148,7 @@ export function readMessage(raw_: string, people: readonly Person[], o: { change
   const raw = invited(raw_);
   const t_ = raw.trim().replace(/\s+/g, " ").replace(POLITE, ""), nudge = REMIND_THEM.exec(t_), called = nudge ? nudge[1]!.replace(/^(?:the|my|our)\s+/i, "") : "";
   if (nudge && (called.split(/\s+/).length > 3 || !(GROUP.exec(nudge[1]!)?.[2] === "" || opensWith(nudge[1]!, people)?.rest === ""))) return null;
-  const t = nudge ? `tell ${nudge[1]} just a reminder ${nudge[2]!.toLowerCase()} ${nudge[3]}` : t_;
+  const t = nudge ? `tell ${nudge[1]} just a reminder ${nudge[2]!.toLowerCase()} ${nudge[3]}` : ordered(t_);
   if (t.length > 1200 || /\?\s*$/.test(t) && !/^(?:text|email|message|tell|send)\b/i.test(t)) return null;
   const m = OPENS.exec(t);
   if (!m) return null;
@@ -166,8 +181,10 @@ export function readMessage(raw_: string, people: readonly Person[], o: { change
   if (!rest) return write ? base : null;
   const said = SAYS.exec(rest);
   if (reply && !said && !CLAUSE.test(rest)) return null;
+  // "Email coach and tell him the new time", "w/ the new time", "about the time change": what it is about, and the words are still to be written.
+  const what = WHAT_CHANGED.exec(said?.[1] ?? rest);
+  if (what) return o.changed || write ? { ...base, about: what[1]! } : null;
   if (said) return { ...base, body: sent(said[1]!) };
-  if (/^(?:about\s+)?(?:the\s+)?(?:new\s+(?:time|day|date|place)|change|update|move|cancell?ation)$/i.test(rest)) return o.changed || write ? { ...base, about: rest.replace(/^about\s+/i, "") } : null;
   if (/^(?:about|re|regarding)\s+/i.test(rest)) return write ? { ...base, about: rest.replace(/^(?:about|re|regarding)\s+/i, "") } : null;
   if (kind !== "let" && (CLAUSE.test(rest) || (kind === "tell" && !/^to\b/i.test(rest)))) return { ...base, body: sent(rest) };
   return write ? { ...base, about: rest } : null;

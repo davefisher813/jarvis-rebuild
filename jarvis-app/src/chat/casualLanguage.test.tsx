@@ -61,7 +61,8 @@ function labelDay(token: string): string {
   if (t === "today") return day(0);
   if (t === "tomorrow") return day(1);
   // "saturday" said on a Saturday is the coming one; "this saturday" said on a Saturday is today (it failed every Saturday, 26 December 2026).
-  const next = t.startsWith("next "), now = t.startsWith("this "), name = next || now ? t.slice(5) : t, i = DOW.indexOf(name);
+  // And in the small hours the day he names is the one that has begun (when.ts, sameNight): "monday at 4", at six minutes past midnight on a Monday, is this one.
+  const next = t.startsWith("next "), now = t.startsWith("this ") || NOW.getHours() < 5, name = next || t.startsWith("this ") ? t.slice(5) : t, i = DOW.indexOf(name);
   if (i >= 0) return day(next ? (((8 - dow) % 7) || 7) + ((i + 6) % 7) : ((i - dow + 7) % 7) || (now ? 0 : 7));
   const [m, d] = t.split("/").map(Number);
   const on = new Date(NOW.getFullYear(), m! - 1, d!, 12);

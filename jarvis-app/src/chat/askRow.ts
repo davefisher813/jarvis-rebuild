@@ -9,11 +9,12 @@ import type { DeletedOf } from "./tools/changes";
 import type { EditOf } from "./tools/edits";
 
 const OF: Record<EditOf | DeletedOf, RowKind> = { task: "task", event: "event", note: "note", project: "project", goal: "goal", person: "person", waiting: "person", bill: "money", expense: "money", strand: "insight", memory: "insight" };
-const IDEA_OF: Record<IdeaKind, RowKind> = { clash: "event", bill: "money", follow: "person", late: "task", moved: "task", birthday: "person" };
+const IDEA_OF: Record<Exclude<IdeaKind, "raised">, RowKind> = { clash: "event", bill: "money", follow: "person", late: "task", moved: "task", birthday: "person" };
 
 /** The kind of thing it is about, for its icon. */
 export function kindOfAsk(a: Ask): RowKind {
-  if (a.idea) return IDEA_OF[a.idea.kind];
+  // What an assistant flagged is about one kind of thing of his, and wears that thing's icon.
+  if (a.idea) return a.idea.kind !== "raised" ? IDEA_OF[a.idea.kind] : a.about?.kind === "waiting" ? "person" : a.about?.kind === "reminder" || a.about?.kind === "event" ? a.about.kind : "task";
   const c = actOf(a.act);
   // A choice is about what its ways lead to, where they lead to one kind of thing: "What Time?" about a dentist is about an event.
   if (!c && a.options?.length) { const led = new Set(a.options.flatMap((o) => { const x = actOf(o.act); return x ? [kindOf(x)] : []; })); if (led.size === 1) return [...led][0]!; }

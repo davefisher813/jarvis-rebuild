@@ -19,6 +19,8 @@ export interface Need {
   /** The thing underneath: "task:<id>", "waiting:<id>", "question:<id>", "flag:<id>", "clash:<a>+<b>". Two needs about one thing are one line. */
   about: string;
   cls: NeedClass; kind: RowKind; title: string;
+  /** What it is called where a sentence says to start with it, when its title is a sentence itself: "Start with What Dot Flagged". `why` is then what it holds. */
+  called?: string;
   /** Why now, in a few words. */
   why?: string; tone?: "warn" | "red";
   /** When it bites, in milliseconds. Past means it already has. */

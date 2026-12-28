@@ -8,7 +8,7 @@
 //
 // What it answers with is words only. Nothing here writes.
 
-import { BYE, HEARD_IT, NIGHT, pastSounds, smallTalk, THANKS, THERE, NOBODY } from "./smallTalk";
+import { BYE, HEARD_IT, LEAVE_IT, NIGHT, pastSounds, smallTalk, THANKS, THERE, NOBODY } from "./smallTalk";
 
 export type ChatterKind = "thanks" | "greeting" | "ack" | "mood" | "request";
 
@@ -42,7 +42,11 @@ const HOLD_OFF = /^(?:(?:no|wait|hold on|hold up|hang on|actually|oh|ok|okay|hey
 /** "Never mind, I'll do it myself", "I got it": he has it, and there is nothing to write down. It was kept as a thing to know about him. */
 const HIS_OWN = /^(?:(?:no|never ?mind|nah|actually|ok|okay|wait|you know what|it's (?:ok|okay|fine|good|all good)|all good|forget it|don't worry(?: about it)?)[,.\s]+)*(?:(?:i'?ll|i will|i can|let me|i'm (?:going to|gonna)|imma|i'm on)(?: just)?(?: (?:do|handle|take care of|figure|sort|deal with|manage|get to))? (?:it|that|this)(?: (?:out|myself|instead|on my own|later|then|now))*|i(?:'ve)?(?: already)? got (?:it|this|that)(?: (?:covered|handled))?)$/;
 
-const HERE: Chatter = { kind: "greeting", reply: "I'm here · Tell me anything, or ask" }, HEARD_YOU: Chatter = { kind: "ack", reply: "Got it · Nothing was saved" };
+/** "Keep my tasks", "leave my list alone", "don't get rid of my whole list", with nothing up to answer: it all stays, and nothing new is made. It was kept as a
+ *  task called Keep My Tasks (27 December 2026). */
+const ALL_MINE = "(?:it|that|them|those|these|everything|(?:all )?(?:of )?(?:my|the|those|these) (?:(?:whole|entire|full) )?(?:tasks?|events?|lists?|reminders?|notes?|calendar|schedule|stuff))";
+const LET_BE = new RegExp(`^(?:(?:no|nah|wait|hold on|actually|oh|ok|okay|hey|please|just|so|and)[, ]+)*(?:(?:keep|leave) ${ALL_MINE}(?: (?:alone|be|there|(?:right )?where (?:it is|they are)|as (?:it is|is|they are)|how (?:it is|they are)|the way (?:it is|they are)|for now|please))*|(?:don'?t|do not) (?:get rid of|delete|remove|erase|clear|cancel|wipe|touch|lose|mess with) (?:any of )?${ALL_MINE}(?: (?:yet|now|please|for now))*)$`);
+const HERE: Chatter = { kind: "greeting", reply: "I'm here · Tell me anything, or ask" }, HEARD_YOU: Chatter = { kind: "ack", reply: "Got it · Nothing was saved" }, AS_IT_IS: Chatter = { kind: "ack", reply: "Left as It Is · Nothing Was Changed" };
 export function readChatter(raw: string): Chatter | null {
   const t = norm(raw), said = t.replace(/[?\s]+$/, "");
   if (!t || t.length > 120 || NOBODY.test(t)) return null;
@@ -56,6 +60,7 @@ export function readChatter(raw: string): Chatter | null {
     if (NIGHT.test(s)) return { kind: "greeting", reply: "Good night" };
     if (BYE.test(s)) return { kind: "greeting", reply: "Talk soon" };
     if (GREETING.test(s)) return { kind: "greeting", reply: "Hi · Ask, tell or paste, and I'll help" };
+    if (LEAVE_IT.test(s) || LET_BE.test(s)) return AS_IT_IS;
     if (ACK.test(s) || WAIT.test(s) || HOLD_OFF.test(s) || HEARD_IT.test(s) || HIS_OWN.test(s)) return HEARD_YOU;
     if (MOOD.test(s) || TALK.test(s) || DAY_TALK.test(s) || ACHES.test(s)) return { kind: "mood" };
   }

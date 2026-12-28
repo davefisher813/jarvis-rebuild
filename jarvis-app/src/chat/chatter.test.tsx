@@ -53,6 +53,11 @@ describe("what counts as talk", () => {
   });
 });
 
+describe("told to leave it all as it is", () => {
+  it.each(["keep my tasks", "leave my list alone", "don't get rid of my tasks", "no, keep my whole list please", "don't delete my tasks", "don't touch my calendar"])("%s: nothing is made of it", (line) => { expect(readChatter(line)?.reply).toMatch(/^Left as It Is/); });
+  it.each(["keep the receipts for my taxes", "leave my keys with Marco", "clear my tasks", "don't forget my tasks for Friday", "keep my calendar open Friday"])("%s: that is something else", (line) => { expect(readChatter(line)?.reply ?? "").not.toMatch(/^Left as It Is/); });
+});
+
 /** Only the AI can say what this is. "Summer roster stuff", which stood here, is a short thing said by itself, and those save like "milk" does. */
 // A line only a reader of sentences can take. "Sort the garage thing out somehow" stood here: that is a thing to do, and it is saved as one now.
 const UNREAD = "put a pin in the uniform thing";

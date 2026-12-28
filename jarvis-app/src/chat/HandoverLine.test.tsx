@@ -37,6 +37,10 @@ describe("one line when he opens the conversation", () => {
     expect(line()).toBeNull();
     expect(owedToday("u-hand", LEAD, todayISO())).toBe(false);
   });
+  it("what an assistant flagged is called that, and then what it holds, so the sentence is one", () => {
+    draw(); act(() => setHandover({ about: "raised", sign: "What Dot Flagged", kind: "assistant", title: "What Dot Flagged", why: "Call Mom, Pay the Ref and 1 More", holds: true, lane: "handover" }));
+    expect(line()).toHaveTextContent("Three things need you. Start with What Dot Flagged: Call Mom, Pay the Ref and 1 More.");
+  });
   it("one thing is said as one thing, with no 'start with'", () => {
     h.waiting = 1; draw(); act(() => setHandover(LEAD));
     expect(line()).toHaveTextContent("One thing needs you. Pay the Electrician, 2 Days Late.");

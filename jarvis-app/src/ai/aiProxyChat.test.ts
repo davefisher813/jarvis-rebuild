@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeBudget } from "./fakeBudgetRpc";
 import { CHAT_MODELS, CHAT_ROOM, FALLBACK_BETA } from "./chatModel";
 import { actualCostMicrousd } from "./aiBudget";
+import { frames } from "./streamWire";
 
 const EVERYDAY = "claude-sonnet-4-6";
 const HOME = "https://supa.test/storage/v1/object/sign/user-files/user-1/";
@@ -236,6 +237,98 @@ describe("a long think keeps the line open", () => {
     const p = post({ kind: "capture", messages: Q });
     await vi.advanceTimersByTimeAsync(17_000);
     expect(await (await p).text()).toBe(JSON.stringify({ text: "hi" }));
+  });
+});
+
+describe("his answer as it is written", () => {
+  const TALK = { ...CHAT, stream: true };
+  const f = (type: string, data: Record<string, unknown> = {}) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+  const opens = (index: number, content_block: Record<string, unknown>) => f("content_block_start", { index, content_block }), shuts = (index: number) => f("content_block_stop", { index });
+  const part = (index: number, delta: Record<string, unknown>) => f("content_block_delta", { index, delta });
+  const begins = (model: string) => f("message_start", { message: { model, usage: { input_tokens: 100, output_tokens: 1 } } });
+  const ends = (stop_reason: string, usage: Record<string, unknown> = { output_tokens: 20 }) => f("message_delta", { delta: { stop_reason }, usage }) + f("message_stop");
+  const speaks = (...pieces: string[]) => new Response(pieces.join(""), { status: 200, headers: { "content-type": "text/event-stream" } });
+  const said = (model: string, text: string) => speaks(begins(model), opens(0, { type: "text", text: "" }), part(0, { type: "text_delta", text }), shuts(0), ends("end_turn"));
+  const heard = async (res: Response) => { const out: [string, Record<string, unknown>][] = []; for await (const x of frames(res.body!)) out.push([x.event, JSON.parse(x.data) as Record<string, unknown>]); return out; };
+
+  it("the strongest model is asked to stream, one that will not is passed over before a word, and the last frame is the reply it always was", async () => {
+    does = (model) => model === CHAT_MODELS[0] ? no(400, "invalid_request_error", "This model requires 30-day data retention to be enabled for your organization") : said(model, "Practice at 5.");
+    const res = await post(TALK);
+    expect(res.headers.get("content-type")).toContain("text/event-stream");
+    expect(await heard(res)).toEqual([["text", { t: "Practice at 5." }], ["done", { text: "Practice at 5.", toolCalls: [], stop: "end_turn", model: CHAT_MODELS[1] }]]);
+    expect(sent.map((s) => [s.body.model, s.body.stream])).toEqual([[CHAT_MODELS[0], true], [CHAT_MODELS[1], true]]);
+    expect(sent[1]!.body).toMatchObject({ max_tokens: CHAT_ROOM, output_config: { effort: "medium" } });
+  });
+
+  it("what it left itself is put back together to the letter, so the next step can take it back", async () => {
+    does = (model) => speaks(begins(model),
+      opens(0, { type: "thinking", thinking: "", signature: "" }), part(0, { type: "thinking_delta", thinking: "He means " }), part(0, { type: "thinking_delta", thinking: "tonight." }), part(0, { type: "signature_delta", signature: "c2Vh" }), part(0, { type: "signature_delta", signature: "bGVk" }), shuts(0),
+      opens(1, { type: "tool_use", id: "toolu_01AAAAAA", name: "search_items", input: {} }), part(1, { type: "input_json_delta", partial_json: '{"query":' }), part(1, { type: "input_json_delta", partial_json: '"practice"}' }), shuts(1), ends("tool_use"));
+    const got = await heard(await post(TALK));
+    expect(got.map(([e]) => e)).toEqual(["tool", "done"]);
+    const call = { id: "toolu_01AAAAAA", name: "search_items", input: { query: "practice" } };
+    expect(got[1]![1]).toMatchObject({ toolCalls: [call], raw: [{ type: "thinking", thinking: "He means tonight.", signature: "c2VhbGVk" }, { type: "tool_use", ...call }] });
+    const next = await post({ ...TALK, messages: [...Q, { role: "assistant", content: got[1]![1].raw }, { role: "user", content: [{ type: "tool_result", tool_use_id: call.id, content: "{}" }] }] });
+    expect(next.status).toBe(200);
+    expect((sent.at(-1)!.body.messages as { content: unknown }[])[1]!.content).toEqual(got[1]![1].raw);
+  });
+
+  it("one declines part-way and another goes on: the words run on, and the one that finished is who answered", async () => {
+    does = (model) => speaks(begins(model), opens(0, { type: "text", text: "" }), part(0, { type: "text_delta", text: "Practice is " }), shuts(0),
+      opens(1, { type: "fallback", from: { model }, to: { model: "claude-opus-4-8" } }), shuts(1), opens(2, { type: "text", text: "" }), part(2, { type: "text_delta", text: "at 5." }), shuts(2), ends("end_turn"));
+    const got = await heard(await post(TALK));
+    expect(got.map(([e, d]) => [e, d.t ?? d.model])).toEqual([["text", "Practice is "], ["text", "at 5."], ["done", "claude-opus-4-8"]]);
+    expect(got.at(-1)![1].text).toBe("Practice is at 5.");
+  });
+
+  it("every one of them declining says nothing it had begun to say", async () => {
+    does = (model) => speaks(begins(model), opens(0, { type: "text", text: "" }), part(0, { type: "text_delta", text: "Well, " }), shuts(0), ends("refusal"));
+    expect((await heard(await post(TALK))).at(-1)).toEqual(["done", { text: "", toolCalls: [], stop: "refusal", model: CHAT_MODELS[0] }]);
+  });
+
+  it("one that breaks part-way is left alone for a while, so asking again asks the next", async () => {
+    does = (model) => speaks(begins(model), opens(0, { type: "text", text: "" }), part(0, { type: "text_delta", text: "Practice" }), f("error", { error: { type: "overloaded_error", message: "Overloaded" } }));
+    expect((await heard(await post(TALK))).at(-1)).toMatchObject(["error", { code: "AI_PROVIDER_BUSY", retryable: true }]);
+    sent = [];
+    does = (model) => said(model, "Practice at 5.");
+    await heard(await post(TALK));
+    expect(asked()).toEqual([CHAT_MODELS[1]]);
+  });
+
+  const later = (ms: number, then: () => Response) => new Promise<Response>((done) => setTimeout(() => done(then()), ms));
+  it("a long think: the reply is opened as one that is being written, and the words follow when there are any", async () => {
+    vi.useFakeTimers();
+    does = (model) => later(40_000, () => said(model, "Practice at 5."));
+    const p = post(TALK);
+    await vi.advanceTimersByTimeAsync(15_000);
+    const res = await p;
+    expect(res.headers.get("content-type")).toContain("text/event-stream");
+    const all = res.text();
+    await vi.advanceTimersByTimeAsync(40_000);
+    const body = await all;
+    // Something is said on the line every five seconds, and none of it is an answer.
+    expect(body.slice(0, body.indexOf("event:")).match(/^:/gm)!.length).toBeGreaterThanOrEqual(5);
+    expect((await heard(new Response(body))).map(([e]) => e)).toEqual(["text", "done"]);
+  });
+  it("what goes wrong after that is the refusal it would have been, with its status", async () => {
+    vi.useFakeTimers();
+    does = () => later(20_000, () => no(401, "authentication_error", "invalid x-api-key"));
+    const p = post(TALK);
+    await vi.advanceTimersByTimeAsync(15_000);
+    const got = p.then(heard);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await got).toMatchObject([["error", { code: "AI_PROVIDER_AUTH", status: 502 }]]);
+  });
+  it("a model that answers whole all the same is read whole, before that and after it", async () => {
+    does = (model) => reply([{ type: "text", text: "Practice at 5." }], { model });
+    expect(await (await post(TALK)).json()).toMatchObject({ text: "Practice at 5." });
+    vi.useFakeTimers();
+    does = (model) => later(20_000, () => reply([{ type: "text", text: "Practice at 5." }], { model }));
+    const p = post(TALK);
+    await vi.advanceTimersByTimeAsync(15_000);
+    const got = p.then(heard);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await got).toMatchObject([["done", { text: "Practice at 5.", model: CHAT_MODELS[0] }]]);
   });
 });
 

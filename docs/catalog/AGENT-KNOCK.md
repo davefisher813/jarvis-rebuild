@@ -57,6 +57,7 @@ Dave: "Response time has got to be under a minute in here for all." The session'
 comes first: check in, read the newest 15, post ONE reply of 90 words or fewer with the answer in its first line, confirm what it was
 handed, hold the Room once for 20 s, finish. Before, it read as far back as it liked and wrote as long as it liked, and one answer took
 100.8 s. Its limits did not move by a word: no new authority, read and talk only, never claims his approval, never repeats a knock.
+Since 27 December its first call hands it the intake, whatever that call is: a session started by a knock is a coming in (`AGENT-INTAKE.md`, "Coming in, by any door").
 The instructions live on the scheduled task itself ("HAiGEN Room knock (Claude on call)"), not in this repository: read them there
 before changing them, and change them only for what he asked for. Measured once after the change: 25.2 s, question to answer
 (`PING-STATE.md`, "The minute").

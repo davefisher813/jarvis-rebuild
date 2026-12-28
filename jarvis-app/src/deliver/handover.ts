@@ -22,6 +22,8 @@ export interface Handing {
   title: string;
   /** Why now, in a few words, as Needs You says it. */
   why?: string;
+  /** `why` is what it holds, by name: "What Dot Flagged: Call Mom, Pay the Ref and 1 More". */
+  holds?: true;
   lane: "handover" | "interrupt";
 }
 

@@ -3,7 +3,10 @@ import { useCategories, useChat, useOptionalGym, useOptionalLedger, useOptionalM
 import { useEverything } from "../search/everything";
 import { useLearnedList } from "./useLearnedList";
 import { useOptionalGoogle } from "../connections/google/GoogleSession";
-import { continuityOverview, type RpcClient } from "../hub/hubClient";
+import type { RpcClient } from "../hub/hubClient";
+import { askedOf } from "./flagged";
+import type { Member } from "./team";
+import { needsNow } from "../deliver/queue";
 import { inboxPage, readMessage } from "../email/emailClient";
 import { cleanBody } from "../messages/bodyText";
 import { askSaid } from "../messages/saidWhat";
@@ -23,17 +26,18 @@ import type { Elsewhere } from "./records/world";
 
 /** WHAT DOES NOT COME OFF HIS LISTS (records/world.ts): his mail, his typed balances, sleep and workouts, his agents' work, the other
  *  conversations. Each is read only when a question needs it, says null when it could not be, and is read once for one line. */
-export function useElsewhere(client: RpcClient | null, ai: Pick<AIService, "available" | "complete">): (o: Pick<Elsewhere, "history" | "prior" | "about" | "pin">) => Elsewhere {
+export function useElsewhere(client: RpcClient | null, ai: Pick<AIService, "available" | "complete">, /** Who his assistants are (useTeam.ts). */ agents?: () => Promise<readonly Member[]>): (o: Pick<Elsewhere, "history" | "prior" | "about" | "pin">) => Elsewhere {
   const everything = useEverything(), learned = useLearnedList(), allChat = useChat(), tasks = useTasks(), cats = useCategories();
   const money = useOptionalMoney(), ledger = useOptionalLedger(), profile = useOptionalProfile(), routine = useOptionalRoutine(), gym = useOptionalGym(), metrics = useOptionalMetrics(), google = useOptionalGoogle();
-  const now = useRef({ ai, google });
-  now.current = { ai, google };
+  const now = useRef({ ai, google, agents });
+  now.current = { ai, google, agents };
   return useCallback((o) => {
     const once = <T,>(read: () => Promise<T>): (() => Promise<T>) => { let held: Promise<T> | null = null; return () => (held ??= read()); };
     const mail = (words: string) => searchMail(client, words), hidden = once(async () => healthIsPrivate(await cats.list().catch(() => [])));
     const inbox = once(async () => { if (!client) return null; const r = await inboxPage(client, { limit: 60 }).catch(() => null); return r?.ok ? r.value.rows : null; });
-    const apis = () => (now.current.google?.apis("mail") ?? []).map((a) => a.api);
+    const apis = () => (now.current.google?.apis("mail") ?? []).map((a) => a.api), theirs = client ? askedOf(client) : null;
     return {
+      needs: () => needsNow(), agents: once(async () => (await now.current.agents?.().catch(() => [])) ?? []), ...(theirs ? { flags: theirs.flags, looked: theirs.looked, room: theirs.said, asked: theirs.asked } : {}),
       ...o, mail, inbox, learned, ticked: () => readSamples(), allSaid: once(() => allChat.list().catch(() => [])),
       everything: once(() => everything(true)),
       lastMail: async (email) => {
@@ -55,7 +59,7 @@ export function useElsewhere(client: RpcClient | null, ai: Pick<AIService, "avai
         return row ? { from: row.from_name || row.from_address, subject: row.subject, text: row.snippet, at: row.internal_date } : null;
       },
       weather: once(async () => (readCoords() ? getWeather().catch(() => null) : readSnapshot() ?? "no place")),
-      jobs: async () => { if (!client) return []; const r = await continuityOverview(client).catch(() => null); return r?.ok ? r.value.items : null; },
+      jobs: async () => (theirs ? (await theirs.overview())?.items ?? null : []),
       ...(money ? { accounts: () => money.list().catch(() => null) } : {}),
       ...(metrics ? { sleep: async () => {
         if (await hidden()) return null;

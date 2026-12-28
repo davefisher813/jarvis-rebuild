@@ -21,7 +21,8 @@ import { noteBlockText } from "../../search/search";
 import { readSpan } from "../askSpan";
 import { lastShown } from "../pointing";
 import { meaning, whichNamed } from "../matching";
-import { ALL_OF, answered, NAMED, namesHisOwn, readQuestion, several, subjectOf } from "./question";
+import { ALL_OF, answered, aTopic, NAMED, namesHisOwn, readQuestion, several, subjectOf } from "./question";
+import { TOLD, WRONG } from "./sameAsk";
 import { localDay } from "./work";
 import { nameWords, peopleSaid } from "./who";
 import type { World } from "./world";
@@ -116,6 +117,7 @@ async function lookUp(w: World): Promise<Read | null> {
     // Not under those words. His mail is looked in before it is called not found, when that was not what he asked.
     const more = !mail && !notes && w.mail ? (await search(w, words.join(" "), { mail: true, kinds: ["thread"] })) : null, gaps = [...r.gaps, ...(more?.gaps ?? [])];
     if (more?.hits.length) return { kind: "unsure", otherwise: answered(["Only in Your Mail", ...more.hits.slice(0, 3).map(sayHit)], more.hits.slice(0, 3).map(refOf)) };
+    if (phrase && !aTopic(phrase)) return { kind: "unsure" };
     return { kind: "unsure", otherwise: answered([`I Can’t Find ${name} in Your ${notes ? "Notes" : mail ? "Mail" : "Records"}`, gaps.length ? gaps.join(" · ") : notes || mail ? null : "Looked in Your Notes, Tasks, Calendar, Contacts, Decisions, Mail and What You’ve Told Me"]) };
   }
   // The best one when it stands clear of the rest; several when they are level.
@@ -172,10 +174,10 @@ async function lookBack(w: World): Promise<Read | null> {
   if (rows.length) return answered([about.length ? null : s ? `${s.label} · You Said` : "The Last Things You Said", ...(about.length ? rows.slice(0, 4) : rows.slice(0, 8).reverse()).map(line), rows.length > (about.length ? 4 : 8) ? `${rows.length - (about.length ? 4 : 8)} More` : null]);
   const near = about.length ? await closest(w, about.join(" ")) : null;
   if (near) return answered(["Not in Our Conversations", ...near.lines], near.refs);
+  if (about.length && !aTopic(about.join(" "))) return { kind: "unsure" };
   return { kind: "unsure", otherwise: answered([about.length ? `I Can’t Find You Saying Anything About ${titleCase(about.join(" "))}` : s ? `${s.label} · Nothing Said Here` : "Nothing Said Before This"]) };
 }
 
-const TOLD = /^(?:(?:but|bro|dude|man|ugh|come on|no|yo|jarvis|haigen|seriously|again)[,.!\s]+)*(?:i (?:have |'?ve )?(?:already |just |literally |fucking |f[*\w]*ing )*(?:told|said|gave|answered|asked|sent)(?: you| that| it| this)*(?: (?:that|this|it|already|before|once|twice|like \w+ times|a (?:hundred|million) times|earlier|yesterday|the other day))*|(?:we )?already (?:told you|said (?:this|that|it)|went over (?:this|that|it)|gave you (?:this|that|it))|we (?:'ve |have )?(?:already )?(?:talked about|went over|gone over|discussed) (?:this|that|it)(?: already| before)?|(?:stop asking|don'?t (?:make me repeat|ask me again)|how many times (?:do i have to|must i) (?:tell|say).*))[.!?]*$/i;
 /** "I told you this already": what he was asked or did not get, looked for in everything he has said and saved. The newest that stands wins. */
 async function toldAlready(w: World): Promise<Read> {
   const past = w.history.slice(0, -1), theirs = [...past].reverse().find((m) => m.data.role === "jarvis"), his = [...past].reverse().find((m) => m.data.role === "user" && !TOLD.test(said(m)));
@@ -202,7 +204,6 @@ async function whatWasDone(w: World): Promise<Read> {
 
 // ---- WHEN HE SAYS IT IS WRONG ----
 
-const WRONG = /^(?:(?:no|nope|ugh|bro|dude|man|hey|wait|haigen|jarvis)[,.!\s]+)*(?:(?:you|u) (?:got|have|did) (?:that|it|this|the \w+) (?:all |completely |totally )?wrong|(?:you'?re|ur|you are) (?:wrong|mistaken|way off)|(?:that|this|it)(?:'?s| is| was) (?:not right|not correct|not it|wrong|incorrect|a mistake|not what i (?:said|asked|meant|wanted))|that isn'?t (?:right|correct|it|what i (?:said|asked|meant|wanted))|(?:you )?(?:messed|screwed|fucked) (?:that|it|this) up|you messed up|wrong(?: (?:one|answer|day|time|person))?|not what i (?:said|asked(?: for)?|meant|wanted))[.!?]*$/i;
 function gotWrong(w: World): Read {
   const past = w.history.slice(0, -1), theirs = [...past].reverse().find((m) => m.data.role === "jarvis" && !m.data.receipt), his = [...past].reverse().find((m) => m.data.role === "user" && !WRONG.test(said(m)));
   const a = theirs?.data.provenance?.ask, did = a?.state === "done", what = theirs ? cut(said(theirs).split("\n")[0]!, 90) : "";

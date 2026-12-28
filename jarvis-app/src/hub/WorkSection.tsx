@@ -15,8 +15,8 @@ import { pressable } from "../shared/pressable";
 import { titleCase } from "../shared/casing";
 import { whenFacts } from "./format";
 import { REQUEST_WORDS } from "./RequestSheet";
-import { FAILED_WORDS, trackFact, trackProgress, waitsOnHim, proofCase } from "./stages";
-import { tracksFor, type ContinuityOverview, type Ruling, type TrackState, type WorkItem, type WorkQuestion, type WorkRequest } from "./hubClient";
+import { FAILED_WORDS, jobSides, trackFact, trackProgress, waitsOnHim, proofCase } from "./stages";
+import { type ContinuityOverview, type Ruling, type TrackState, type WorkItem, type WorkQuestion, type WorkRequest } from "./hubClient";
 
 export const WORK_WORDS = {
   yours: "Waiting on You",
@@ -43,7 +43,7 @@ export function requestSubject(r: WorkRequest): string {
   return p.text ?? p.decision ?? p.basis?.text ?? r.work_title ?? WORK_WORDS.op[r.operation];
 }
 
-export const isYours = (w: WorkItem) => w.next_owner.trim().toLowerCase() === "dave";
+export { isYours } from "./stages";
 
 /** The one grey line a work row says: the actual question if it waits on one, otherwise who owns the next step. */
 function workFacts(w: WorkItem, yours: boolean, tracks: TrackState[]) {
@@ -72,15 +72,7 @@ export default function WorkSection({ work, part = "all", onOpenQuestion, onOpen
 }) {
   if (!work) return null;
   const questions = work.questions ?? [];
-  // An item that waits on one of his questions is drawn once, as the question.
-  const asked = new Set(questions.flatMap((q) => [q.work_item_id, ...q.blocked_work]).filter((x): x is string => !!x));
-  // Its stage records, or, for a job that said it is a build and has none yet, that track at nothing of six (0102). A job its assistant
-  // put in front of him waits on him whatever that assistant's switch says: the line says so and its sheet gives him Approve.
-  const tracksOf = (w: WorkItem): TrackState[] => tracksFor(work, w.id).map((t) => (t.starts === "free" && isYours(w) ? { ...t, starts: "ask" as const } : t));
-  // A track waiting on his approval is his, whoever owns the next step otherwise.
-  const his = (w: WorkItem) => isYours(w) || tracksOf(w).some(waitsOnHim);
-  const yours = work.items.filter((w) => his(w) && !(w.status === "waiting" && asked.has(w.id)));
-  const inHand = work.items.filter((w) => !his(w));
+  const { yours, inHand, tracksOf } = jobSides(work);
   const verified = work.verified ?? [];
   const rulings = work.rulings.slice(0, 5);
   const block = (label: string, rows: React.ReactNode[], key: string) => rows.length === 0 ? null : (

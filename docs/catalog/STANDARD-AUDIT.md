@@ -132,7 +132,7 @@ at all times; on a phone Return is a new line; a failure notice stays until it i
 | The two agents' conversations were three taps deep | Built 23 December: HAiGEN and Your Agents on the main screen |
 | Switches that did nothing; raw dates in Related Records; the third starter line cut off; two lists of accounts with one name | Built 23 December |
 | The link box in a note was the browser's own | Built 23 December |
-| Answers arriving word by word | Open: an answer is checked for a false "done" before it is shown, so it cannot be shown as it is written |
+| Answers arriving word by word | Closed, 27 December 2026: shown a whole sentence at a time, each checked for a false "done" before it is shown |
 | The browser's own Back leaves the app | Built with the redesign, 23 December (`shared/useBrowserBack.ts`) |
 | Pull to refresh outside Email; row swipes on Schedule and Contacts | Built with the redesign, 23 December |
 | Two back buttons under Brain and Settings; the mark on a Needs You row looks ticked | Built with the redesign: one back, and the task mark is a list |
@@ -250,7 +250,7 @@ top, at 1280 and 430); his phone's safe area was not measured. 15 capitals: clos
 
 ### Still open after this sweep, with the reason
 
-- Answers arriving word by word (the first audit): an answer is checked for a false "done" before it is shown. Unchanged.
+- Answers arriving word by word (the first audit): closed on 27 December 2026. Each sentence is checked for a false "done" before it is shown.
 - Item 6, reopen where he left off: his redesign says the app opens on the conversation.
 - Item 7 of the 15, the sign-in code: Duet's branch, not on main, waiting on the email template (an admin step).
 - Items 5, 10, 13, 41, 45 and Dot's evidence standard: need his phone, signed in, or two devices.

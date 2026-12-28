@@ -61,7 +61,7 @@ export default function AskLine({ m, a, open, now, on, line }: {
   const c = actOf(a.act);
   if (a.state === "running" || (a.state === "open" && open && !isStale(a, now))) {
     const face = c ? cardFace(c, new Date(now)) : null, few = a.options && a.options.length <= 2 && !a.options.some((o) => o.sub) ? a.options : null;
-    const words = { name: askName(a), mid: m.id, lines: [a.title, ...(a.lines ?? [])], ...(face ? { rows: face.rows } : {}), ...(a.clash ? { clash: a.clash } : {}), ...(a.why ? { why: a.why } : {}), danger: !!a.danger, working: a.state === "running", onNo: () => on.no(m, a) };
+    const words = { name: askName(a), mid: m.id, ...(a.by ? { by: a.by } : {}), lines: [a.title, ...(a.lines ?? [])], ...(face ? { rows: face.rows } : {}), ...(a.clash ? { clash: a.clash } : {}), ...(a.why ? { why: a.why } : {}), ...(a.quoted ? { quoted: true } : {}), danger: !!a.danger, working: a.state === "running", onNo: () => on.no(m, a) };
     if (a.kind === "choice" || (a.kind === "question" && a.options?.length)) {
       // One way offered, and a gap his own words fill ("What Time?" and All Day): saying it is the way, and the one offered is the other.
       if (a.kind === "choice" && a.fill && few?.length === 1) return <AskCard {...words} no="Not Now" yes="Answer" onYes={() => on.words(m, a)} also={few[0]!.label} onAlso={() => on.pick(m, a, few[0]!.key)} />;
@@ -98,8 +98,8 @@ export default function AskLine({ m, a, open, now, on, line }: {
     ...(canUndo(a, now) ? [{ label: "Undo", onTap: () => on.undo(m) }] : []),
     // For as long as it is likely to be noticed: after that the time is changed like any other.
     ...(a.state === "done" && a.flip && now - a.at < FLIP_FOR_MS ? [{ label: a.flip.label, onTap: () => on.flip(m, a) }] : []),
-    ...(a.state === "declined" && a.idea?.why === "later" && now - a.at < WHY_FOR_MS ? [{ label: "It’s Fine as It Is", onTap: () => on.because(m, a, "fine") }, { label: "Stop Suggesting This Kind", onTap: () => on.because(m, a, "stop") }] : []),
-    ...(a.state === "declined" && a.idea?.why === "stop" && now - a.at < WHY_FOR_MS ? [{ label: "Suggest These Again", onTap: () => on.because(m, a, "later") }] : []),
+    ...(a.state === "declined" && a.idea?.why === "later" && now - a.at < WHY_FOR_MS ? [{ label: "It’s Fine as It Is", onTap: () => on.because(m, a, "fine") }, { label: a.idea.raised ? "Stop Showing These Here" : "Stop Suggesting This Kind", onTap: () => on.because(m, a, "stop") }] : []),
+    ...(a.state === "declined" && a.idea?.why === "stop" && now - a.at < WHY_FOR_MS ? [{ label: a.idea.raised ? "Show These Again" : "Suggest These Again", onTap: () => on.because(m, a, "later") }] : []),
   ];
   return <>{line(m, acts)}</>;
 }

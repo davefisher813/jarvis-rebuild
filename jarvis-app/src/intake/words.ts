@@ -3,16 +3,54 @@
 // full, every time (Dave, 24 December 2026: "it's designed to make you see things immediately"). The short-copy law lists this file beside
 // the agent protocol's own vocabulary for that reason. A string the app draws does not belong here.
 
-/** The fixed routine, said at every check-in. */
+/** The fixed routine, said at every check-in and with the whole intake. */
 export const INTAKE_HOW: string[] = [
-  "This is read for you at every check-in, before anything else. Go through it now.",
-  "Answer every finding in your lane with intake.answer: raised (you told Dave), handled, not_mine, later (with a time), no_action (with a reason), or looking while you work on it.",
+  "This is read for you whenever you come in, before anything else. Go through it now: what matters is in first, in order, and what only sits is in piles.",
+  "Answer every finding in your lane with intake.answer, several at once in answers: raised (he gets it in the app), handled, not_mine, later (with a time), no_action (with a reason), or looking while you work on it. A pile is answered the same way, as one thing, by its key and rev.",
+  "What you raise reaches Dave as one card in his own conversation, with your reason on it and ways to settle it, and as one line in Needs You. raised says where each one stands. intake.undo takes an answer of yours back.",
   "A finding another assistant holds is theirs. One assistant raises a thing, once.",
-  "Urgent and his to act on: post it to Dave in the Room. That pings his phone. Everything else goes in one message, not several.",
+  "Urgent and his to act on: post it to Dave in the Room as well. That pings his phone. Everything else goes in one message, not several.",
   "UNAVAILABLE means it could not be read. It never means there is nothing there.",
   "A block shows every urgent finding and twelve at most otherwise. When it says more, there is more: call intake with after set to its next, until more is 0.",
   "You change none of his things from here. A change is a request he approves.",
 ];
+
+/** The routine in short, with the first call of an assistant that came in by any other door. */
+export const ENTRY_HOW: string[] = [
+  "You just came in, so this was read for you: what matters to Dave right now, in order. counts is everything that is open. Call intake for all of it.",
+  "Answer what is in your lane with intake.answer, several at once in answers: raised, handled, not_mine, later (with a time), no_action (with a reason) or looking. A pile is answered the same way, as one thing, by its key and rev. intake.undo takes an answer of yours back.",
+  "What you raise reaches Dave as one card in his own conversation and one line in Needs You. Urgent and his to act on: post it to him in the Room as well, which pings his phone.",
+  "A count that is words and not a number could not be read. It never means there is nothing there.",
+  "You change none of his things from here. A change is a request he approves.",
+];
+
+/** Several of his things that sit for the same reason, as the one thing they are (build.ts, pilesOf). By kind and cause. */
+export const PILE_SAYS: Record<string, (n: number) => string> = {
+  "task.late": (n) => `${n} Late Tasks`,
+  "reminder.missed": (n) => `${n} Reminders Missed Today`,
+  "reminder.spent": (n) => `${n} Old Reminders, Their Day Gone, Never Done`,
+  "waiting.old": (n) => `${n} Things He Has Waited On for Two Weeks or More`,
+  "task.no_date": (n) => `${n} Tasks With No Date, Untouched for Two Weeks or More`,
+  "reminder.no_time": (n) => `${n} Reminders With No Time, Untouched for Two Weeks or More`,
+  "reminder.paused": (n) => `${n} Reminders Paused for Two Weeks or More`,
+  other: (n) => `${n} Alike`,
+};
+
+/** Where something an assistant raised stands now (build.ts, raisedOf). */
+const PLURAL: Record<string, string> = { task: "tasks", reminder: "reminders", event: "events", waiting: "things he waits on", question: "questions", request: "requests", flag: "flags", clash: "clashes" };
+export const RAISED_SAYS = {
+  open: "With him. He has not settled it yet.",
+  left: "He took it off his list and left the record as it was.",
+  same: "Not changed since. Whether he has seen it could not be read just now.",
+  done: "Done.",
+  changed: "The record changed since you raised it.",
+  over: "Its day is over.",
+  wentBy: "Its day went by and it is still open.",
+  gone: "Not open any more: done, over, moved or removed.",
+  unread: "Not among the records that could be read just now.",
+  unnamed: (kind: string) => `Something you raised (${kind})`,
+  several: (n: number, kind: string) => `${n} ${PLURAL[kind] ?? "things"} you raised`,
+} as const;
 
 /** Why a block, or the whole intake, is not there. Unavailable is never shown as empty. */
 export const INTAKE_SAYS = {
