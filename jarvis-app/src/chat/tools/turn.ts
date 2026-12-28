@@ -13,15 +13,20 @@
 // What the turn RETURNS is what happened, not what the model said happened: the outcomes are the dispatcher's own, and the thread draws
 // receipts and provenance from them (law 3, "action claims render only from dispatcher states, never from the model's words").
 
-import type { AIMessage, AIBlock, AITurn } from "../../ai/AIService";
+import type { AIMessage, AIBlock, AITurn, OnWords } from "../../ai/AIService";
 import { TOOL_REGISTRY } from "./registry";
 import { MAX_STEPS, dispatch, newBudget, type DispatchDeps, type Outcome, type RecordRef } from "./dispatcher";
 import { WRAP_UP, EMPTY_AGAIN } from "./toolPrompt";
 
 export interface TurnDeps {
   /** One model step: the messages so far in, the model's words and its calls out. ChatFlow binds the system prompt, the tool names and the gate. `last`: it
-   *  may not ask for more. */
-  step(messages: AIMessage[], last?: boolean): Promise<AITurn>;
+   *  may not ask for more. `words`, handed over only when `writing` is listening, is told the step's words so far as they are written, and `calling` once
+   *  the model has begun asking for a tool. A try that died tells it "" before it is made again: what was heard is taken back. */
+  step(messages: AIMessage[], last?: boolean, words?: OnWords): Promise<AITurn>;
+  /** AS IT IS WRITTEN (line 19 of his list of 26 December 2026). Told the ANSWER's words so far, each time more of them land, with what the turn has done
+   *  up to then (so the listener can judge them as the whole answer will be judged). The words of a step that goes on to ask for a tool are not the
+   *  answer: it is told again without them. It draws nothing itself; ChatFlow decides what is fit to show (liveWords.ts). */
+  writing?(soFar: string, outcomes: readonly Outcome[]): void;
   dispatch: Omit<DispatchDeps, "budget">;
   /** Told, in words, what is being looked at while a call runs ("Checking your schedule"); null when the turn is over. */
   working?(line: string | null): void;
@@ -85,16 +90,23 @@ export async function runToolTurn(history: AIMessage[], deps: TurnDeps): Promise
   let emptyLeft = 1;
   // A long answer that went on to look something up: its words so far, which the last step's words follow.
   let before = "";
+  // The answer so far, as the listener is told it: what earlier steps wrote and kept, then this step's words. Only the start is trimmed, so each telling
+  // begins with the one before it.
+  const tell = deps.writing ? (part: string) => deps.writing!([before, part.trimStart()].filter((s) => s.trim()).join("\n\n"), outcomes) : undefined;
+  // A step heard from its first word. Once it begins asking for a tool its words are not the answer, and are taken back.
+  const first: OnWords | undefined = tell && ((soFar, calling) => tell(calling ? "" : soFar));
   // One step, its answer whole. Each part is its own request, reserved and settled like any other.
   const ask = async (last: boolean): Promise<{ turn: AITurn; text: string; joined: boolean; cut: boolean }> => {
-    let turn = await deps.step([...messages], last);
+    let turn = await deps.step([...messages], last, first);
     let text = turn.text, joined = false;
     while (turn.stop === "max_tokens" && turn.toolCalls.length === 0 && text.trim()) {
       if (left-- <= 0) return { turn, text, joined, cut: true };
-      const head = wholeWords(text);
+      const head = wholeWords(text), had = text;
       let next: AITurn;
       try {
-        next = await deps.step([...messages, { role: "assistant", content: head.trimEnd() }, { role: "user", content: CONTINUE }], last);
+        // The next part is heard joined to the parts before it, the way it will be kept; with nothing of its own yet, those parts stand.
+        next = await deps.step([...messages, { role: "assistant", content: head.trimEnd() }, { role: "user", content: CONTINUE }], last,
+          tell && ((soFar) => tell(soFar.trim() ? joinParts(head, soFar, had.slice(head.length).trim()) : had)));
       } catch (e) {
         // What was written is paid for and is his; only his own Stop, or the time limit, ends the turn.
         if (stopped(e)) throw e;
@@ -120,11 +132,13 @@ export async function runToolTurn(history: AIMessage[], deps: TurnDeps): Promise
         const nudged: AIMessage[] = last && last.role === "user"
           ? [...messages.slice(0, -1), { role: "user", content: typeof last.content === "string" ? `${last.content}\n\n${EMPTY_AGAIN}` : [...last.content, { type: "text", text: EMPTY_AGAIN }] }]
           : [...messages];
-        const again = await deps.step(nudged, step === max).catch((e) => { if (stopped(e)) throw e; return null; });
+        const again = await deps.step(nudged, step === max, first).catch((e) => { if (stopped(e)) throw e; return null; });
         if (again && (again.text.trim() || again.toolCalls.length)) { turn = again; said = again.text; joined = false; cut = false; messages.splice(0, messages.length, ...nudged); }
       }
       const text = said.trim();
       const whole = [before, text].filter(Boolean).join("\n\n");
+      // It asked for something, or declined after it had begun: only words the answer keeps (a long one that went on to look something up) stay drawn.
+      if (turn.toolCalls.length || !text) deps.writing?.(joined && turn.toolCalls.length ? whole : before, outcomes);
       if (turn.toolCalls.length === 0) return { text: whole, outcomes, steps: step, ended: whole ? "answered" : "empty", ...(cut ? { cut } : {}) };
       // The last step may not ask for more: nothing it asks for would be run, and the conversation it would need cannot be sent.
       if (step === max) return joined || before ? { text: whole, outcomes, steps: step, ended: "answered", cut: true } : { text, outcomes, steps: step, ended: "cap" };

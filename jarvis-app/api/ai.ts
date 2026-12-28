@@ -36,6 +36,7 @@ import {
 import { TRANSCRIBE_HEADER, TRANSCRIBE_LIVE } from "../src/speech/wire";
 import { liveRequest, transcribeRequest } from "./_transcribe";
 import { capEnforced, markDispatched, releaseBudget, requestHash, reserveBudget, settleBudget } from "./_aiBudget";
+import { inPieces, streamAnswer, streamLater } from "./_aiStream";
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 const MODEL = process.env.AI_MODEL || "claude-sonnet-4-6";
@@ -43,8 +44,8 @@ const MODEL = process.env.AI_MODEL || "claude-sonnet-4-6";
 // model; classification and extraction stay on the default. Unset, both tiers
 // are the same model, so this costs nothing until AI_MODEL_WRITE is set.
 const WRITE_MODEL = process.env.AI_MODEL_WRITE || MODEL;
-// Not raised for a long answer: this function answers only when the whole reply is in, and the edge gives it about 25 s to begin. The app
-// asks for the rest in further calls (chat/tools/turn.ts).
+// Not raised for a long answer: a call that did not ask for its words as they come is answered only when the whole reply is in, and the edge gives it about
+// 25 s to begin. The app asks for the rest in further calls (chat/tools/turn.ts).
 const MAX_TOKENS = 1024;
 // THE CHAT (tier "chat", 26 December 2026) is asked of the strongest model there is and given room to think (src/ai/chatModel.ts), which can take longer
 // than those 25 s: see inTime, at the foot of this file.
@@ -53,7 +54,10 @@ const BEAT_MS = 5_000;
 /** The platform ends a streamed answer at 300 s. This ends first, so what he gets is a sentence. */
 const LONGEST_MS = 270_000;
 
-export default async function handler(req: Request): Promise<Response> {
+/** What the platform hands a function beside the request: a way to keep work alive past a reply nobody is reading any more. */
+interface Platform { waitUntil?(work: Promise<unknown>): void }
+
+export default async function handler(req: Request, platform?: Platform): Promise<Response> {
   const started = Date.now();
   if (req.method !== "POST") {
     return json({ error: "Method not allowed" }, 405);
@@ -127,6 +131,10 @@ export default async function handler(req: Request): Promise<Response> {
   const allowedTools: ReadonlySet<string> = new Set((toolList ?? []).map((t) => t.name));
   const chat = body.tier === "chat";
   if (chat && body.schema !== undefined) return json({ error: "Bad request" }, 400);
+  // AS IT IS WRITTEN (line 19 of his list of 26 December 2026): a caller may ask for the answer's words as they come (_aiStream.ts). A forced structured call
+  // is one JSON value and is never sent in pieces. A caller that does not ask gets exactly the reply it always got, and every gate, count and hold
+  // below is made the same way whichever was asked for.
+  const streaming = body.stream === true && body.schema === undefined;
   if (raw.length > (chat ? maxChat : maxVision)) return json({ error: "Request too large" }, 413);
   const messages = Array.isArray(body.messages) ? body.messages : [];
   if (messages.length === 0) return json({ error: "No messages" }, 400);
@@ -274,18 +282,33 @@ export default async function handler(req: Request): Promise<Response> {
     });
   } catch { /* never block the reply on analytics */ }
 
-  const work = answer({ req, body, raw, messages, toolList, allowedTools, chat, capOn, key, kind, user: me.id, supaUrl, serviceKey });
-  return chat ? inTime(work, started) : work;
+  const work = answer({ req, body, raw, messages, toolList, allowedTools, chat, streaming, capOn, key, kind, user: me.id, supaUrl, serviceKey, ...(platform?.waitUntil ? { stay: (w: Promise<unknown>) => platform.waitUntil!(w) } : {}) });
+  return chat ? inTime(work, started, streaming) : work;
 }
 
-interface Asked { messages?: unknown; system?: unknown; tier?: unknown; kind?: unknown; background?: unknown; schema?: unknown; tools?: unknown; pin?: unknown; reads?: unknown; closed?: unknown; requestId?: unknown; last?: unknown }
+interface Asked { messages?: unknown; system?: unknown; tier?: unknown; kind?: unknown; background?: unknown; schema?: unknown; tools?: unknown; pin?: unknown; reads?: unknown; closed?: unknown; requestId?: unknown; last?: unknown; stream?: unknown }
 interface Ask {
   req: Request; body: Asked; raw: string; messages: unknown[]; toolList: ReturnType<typeof wireTools>; allowedTools: ReadonlySet<string>;
-  chat: boolean; capOn: boolean; key: string; kind: string; user: string; supaUrl: string; serviceKey: string | undefined;
+  chat: boolean; streaming: boolean; capOn: boolean; key: string; kind: string; user: string; supaUrl: string; serviceKey: string | undefined;
+  stay?: (work: Promise<unknown>) => void;
+}
+
+/** A reply from the provider, as much of it as this function reads. */
+interface Reply {
+  model?: unknown;
+  stop_reason?: unknown;
+  content?: { type: string; text?: string; id?: string; name?: string; input?: unknown }[];
+  usage?: {
+    input_tokens?: unknown;
+    output_tokens?: unknown;
+    cache_read_input_tokens?: unknown;
+    cache_creation_input_tokens?: unknown;
+    iterations?: unknown;
+  };
 }
 
 /** Everything that is counted, asked, paid for and written down, once the request itself has been let in. */
-async function answer({ req, body, raw, messages, toolList, allowedTools, chat, capOn, key, kind, user, supaUrl, serviceKey }: Ask): Promise<Response> {
+async function answer({ req, body, raw, messages, toolList, allowedTools, chat, streaming, capOn, key, kind, user, supaUrl, serviceKey, stay }: Ask): Promise<Response> {
   // ---- THE DOLLAR CAP (migration 0043) ----
   //
   // Reserve a defensible MAXIMUM cost atomically before the one provider
@@ -373,7 +396,7 @@ async function answer({ req, body, raw, messages, toolList, allowedTools, chat, 
           "anthropic-version": "2023-06-01",
           ...ask.headers,
         },
-        body: JSON.stringify(ask.body),
+        body: JSON.stringify(streaming ? { ...ask.body, stream: true } : ask.body),
         ...(chat ? { signal: AbortSignal.timeout(LONGEST_MS) } : {}),
       });
     } catch {
@@ -403,77 +426,86 @@ async function answer({ req, body, raw, messages, toolList, allowedTools, chat, 
   // between the chat and a stronger model.
   for (const p of passed) { restModel(p.model, p.failure, Date.now()); console.error(`[ai] chat: ${p.model} would not answer (${p.failure.code}, ${told(p.failure)}); ${model} did`); }
   if (plainly) askPlain(model);
-  let data: {
-    model?: unknown;
-    stop_reason?: unknown;
-    content?: { type: string; text?: string; id?: string; name?: string; input?: unknown }[];
-    usage?: {
-      input_tokens?: unknown;
-      output_tokens?: unknown;
-      cache_read_input_tokens?: unknown;
-      cache_creation_input_tokens?: unknown;
-      iterations?: unknown;
-    };
+  // WHAT IS DONE WITH A REPLY THAT IS WHOLE, however it arrived (read in one piece, or as it was written): settle, account, and shape the envelope the app
+  // parses. One function, so a reply that streamed is settled by the very lines one that did not is.
+  const finish = async (data: Reply): Promise<Record<string, unknown>> => {
+    // Which one answered: a request one model declined may have been answered by another inside the same call.
+    const answered = chat && typeof data.model === "string" && data.model ? data.model : model;
+    // Settle from what the provider says it used. Usage that is missing or
+    // malformed settles at the reserved maximum: an unknown cost is assumed to
+    // be the worst one. One settlement, never a retried generation.
+    let settled = true;
+    if (capOn) {
+      const actual = (chat ? chatCostMicrousd(model, answered, data.usage, permille) : actualCostMicrousd(model, data.usage, permille)) ?? maxCost;
+      settled = await settleBudget(benv, user, requestId, actual);
+    }
+
+    // Token accounting (item 12): record what this call actually cost, into
+    // ai_tokens (migration 0026), service-role only, best effort. A failed or
+    // impossible accounting write never blocks a served reply; until 0026 runs
+    // this insert 404s quietly and the app behaves exactly as before.
+    try {
+      const row = tokenRow(user, kind, answered, data.usage);
+      if (row && serviceKey) {
+        const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "content-type": "application/json", Prefer: "return=minimal" };
+        const post = (r: unknown) => fetch(`${supaUrl}/rest/v1/ai_tokens`, { method: "POST", headers, body: JSON.stringify(r) });
+        const wrote = await post(row);
+        // UP-PLAT-02 (2026-09-06): the row gained the two cache counters, and
+        // PostgREST rejects an insert naming a column the table does not have
+        // yet. One retry without them, so the whole ledger does not go dark
+        // between this deploy and Dave running migration 0033.
+        if (!wrote.ok) await post(withoutCacheCounts(row));
+      }
+    } catch { /* accounting must never break the reply */ }
+
+    // extractText returns the forced tool call's input stringified when a
+    // schema rode along, and the joined text blocks otherwise: the { text }
+    // envelope every existing client parses stays exactly the same shape.
+    // A valid answer is never thrown away over bookkeeping: if the ledger did
+    // not confirm the settlement the hold stays reserved (it is conservative),
+    // and the reply says so.
+    // Declined, by every model that was let try: whatever it had begun to say is not an answer.
+    if (chat && data.stop_reason === "refusal") data.content = [];
+    if (toolList) {
+      // A tool turn answers in words AND in the calls the model asked for, each checked (src/chat/tools/wire.ts). `stop` says why it stopped.
+      const reply = shapeReply(data.content, allowedTools);
+      return {
+        text: reply.text,
+        toolCalls: reply.toolCalls,
+        stop: typeof data.stop_reason === "string" ? data.stop_reason : null,
+        ...(reply.raw ? { raw: reply.raw } : {}),
+        ...(chat ? { model: answered } : {}),
+        ...(settled ? {} : { accounting: "pending" }),
+      };
+    }
+    return { text: extractText(data.content), ...(settled ? {} : { accounting: "pending" }) };
   };
+
+  if (streaming && upstream.body && inPieces(upstream)) {
+    // The provider has begun. Its words go on to the app as they land; the hold is settled when it says the message is over, on the usage of that last
+    // frame. A stream that breaks before then (the provider's own error frame, or the connection) is the same uncertainty as a 5xx: it may have been
+    // billed, so the hold STAYS, and the app is told in the typed body it already reads. When he is asked again the next model answers.
+    return streamAnswer(upstream.body, {
+      whole: (read) => finish({ model: read.model, stop_reason: read.stop, content: read.content, usage: read.usage as Reply["usage"] }),
+      failed: (read) => {
+        const failure = classifyUpstream(read.ended === "error" ? 529 : 502, read.said);
+        if (outageCode(failure.code)) console.error(`[ai] the provider refused part-way: ${failure.code}`);
+        if (chat && asksTheNext(failure)) { restModel(model, failure, Date.now()); console.error(`[ai] chat: ${model} stopped part-way (${read.ended}, ${failure.code}, ${told(failure)})`); }
+        return refusalBody(failure, read.said);
+      },
+    }, BEAT_MS, stay);
+  }
+
+  let data: Reply;
   try {
-    data = (await upstream.json()) as typeof data;
+    data = (await upstream.json()) as Reply;
   } catch {
     // Billed but unreadable: settle at the reserved maximum, the worst case,
     // rather than at zero.
     if (capOn) await settleBudget(benv, user, requestId, maxCost);
     return providerRefusal(classifyUpstream(502, ""));
   }
-
-  // Which one answered: a request one model declined may have been answered by another inside the same call.
-  const answered = chat && typeof data.model === "string" && data.model ? data.model : model;
-  // Settle from what the provider says it used. Usage that is missing or
-  // malformed settles at the reserved maximum: an unknown cost is assumed to
-  // be the worst one. One settlement, never a retried generation.
-  let settled = true;
-  if (capOn) {
-    const actual = (chat ? chatCostMicrousd(model, answered, data.usage, permille) : actualCostMicrousd(model, data.usage, permille)) ?? maxCost;
-    settled = await settleBudget(benv, user, requestId, actual);
-  }
-
-  // Token accounting (item 12): record what this call actually cost, into
-  // ai_tokens (migration 0026), service-role only, best effort. A failed or
-  // impossible accounting write never blocks a served reply; until 0026 runs
-  // this insert 404s quietly and the app behaves exactly as before.
-  try {
-    const row = tokenRow(user, kind, answered, data.usage);
-    if (row && serviceKey) {
-      const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "content-type": "application/json", Prefer: "return=minimal" };
-      const post = (r: unknown) => fetch(`${supaUrl}/rest/v1/ai_tokens`, { method: "POST", headers, body: JSON.stringify(r) });
-      const wrote = await post(row);
-      // UP-PLAT-02 (2026-09-06): the row gained the two cache counters, and
-      // PostgREST rejects an insert naming a column the table does not have
-      // yet. One retry without them, so the whole ledger does not go dark
-      // between this deploy and Dave running migration 0033.
-      if (!wrote.ok) await post(withoutCacheCounts(row));
-    }
-  } catch { /* accounting must never break the reply */ }
-
-  // extractText returns the forced tool call's input stringified when a
-  // schema rode along, and the joined text blocks otherwise: the { text }
-  // envelope every existing client parses stays exactly the same shape.
-  // A valid answer is never thrown away over bookkeeping: if the ledger did
-  // not confirm the settlement the hold stays reserved (it is conservative),
-  // and the reply says so.
-  // Declined, by every model that was let try: whatever it had begun to say is not an answer.
-  if (chat && data.stop_reason === "refusal") data.content = [];
-  if (toolList) {
-    // A tool turn answers in words AND in the calls the model asked for, each checked (src/chat/tools/wire.ts). `stop` says why it stopped.
-    const reply = shapeReply(data.content, allowedTools);
-    return json({
-      text: reply.text,
-      toolCalls: reply.toolCalls,
-      stop: typeof data.stop_reason === "string" ? data.stop_reason : null,
-      ...(reply.raw ? { raw: reply.raw } : {}),
-      ...(chat ? { model: answered } : {}),
-      ...(settled ? {} : { accounting: "pending" }),
-    });
-  }
-  return json({ text: extractText(data.content), ...(settled ? {} : { accounting: "pending" }) });
+  return json(await finish(data));
 }
 
 /** The provider's own sentence for the log, short. It is about the request's shape or the account, never what is in it. */
@@ -482,12 +514,14 @@ const told = (f: ProviderFailure): string => (f.said ?? "no reason given").slice
 // THE ANSWER HAS BEGUN (26 December 2026). The edge wants a first byte inside about 25 s of the request, and a model that thinks may need longer. So once
 // HOLD_MS have gone by the reply is opened and a space goes out every few seconds, which whatever reads the JSON passes over, and the answer follows
 // when it is there. What goes wrong after that point can no longer travel as a status, so it travels in the body with the status it would have had
-// (AIService reads both). A quick answer, and a quick refusal, is exactly what it always was.
-async function inTime(work: Promise<Response>, started: number): Promise<Response> {
+// (AIService reads both). A quick answer, and a quick refusal, is exactly what it always was. One that was asked for as it is written is opened as that.
+async function inTime(work: Promise<Response>, started: number, streaming: boolean): Promise<Response> {
   let clock: ReturnType<typeof setTimeout> | undefined;
   const soon = await Promise.race([work, new Promise<null>((done) => { clock = setTimeout(() => done(null), Math.max(1_000, HOLD_MS - (Date.now() - started))); })]);
   clearTimeout(clock);
   if (soon) return soon;
+  const busy = { error: providerWords("AI_PROVIDER_BUSY"), code: "AI_PROVIDER_BUSY", retryable: true, status: 502 };
+  if (streaming) return streamLater(work, BEAT_MS, busy);
   const bytes = new TextEncoder();
   let beat: ReturnType<typeof setInterval> | undefined;
   const stream = new ReadableStream<Uint8Array>({
@@ -496,7 +530,7 @@ async function inTime(work: Promise<Response>, started: number): Promise<Respons
       say(" ");
       beat = setInterval(() => say(" "), BEAT_MS);
       void work.then(async (res) => { const text = await res.text(); return res.ok ? text : JSON.stringify({ ...(JSON.parse(text) as object), status: res.status }); })
-        .catch(() => JSON.stringify({ error: providerWords("AI_PROVIDER_BUSY"), code: "AI_PROVIDER_BUSY", retryable: true, status: 502 }))
+        .catch(() => JSON.stringify(busy))
         .then((text) => { clearInterval(beat); say(text); try { out.close(); } catch { /* he has gone */ } });
     },
     cancel() { clearInterval(beat); },
@@ -517,13 +551,16 @@ const BUDGET_STATUS: Record<BudgetErrorCode, number> = {
 
 // A provider failure, answered as { error, code, retryable, detail }: plain words for a person, a stable code for the app, and the
 // provider's own body in `detail` for anything that wants it (failureLine reads it). The status is the code's own (providerFailure).
-function providerRefusal(f: ProviderFailure, detail?: string): Response {
-  return json({
+const providerRefusal = (f: ProviderFailure, detail?: string): Response => json(refusalBody(f, detail), f.status);
+
+/** The same body, for a failure that arrives after a reply has begun: there is no status left to send it under. */
+function refusalBody(f: ProviderFailure, detail?: string): Record<string, unknown> {
+  return {
     error: providerWords(f.code, f.said),
     code: f.code,
     retryable: retryableCode(f.code),
     ...(detail ? { detail } : {}),
-  }, f.status);
+  };
 }
 
 function budgetRefusal(code: BudgetErrorCode, limitMicrousd?: number, remainingMicrousd?: number): Response {

@@ -263,8 +263,8 @@ describe("at the connector door", () => {
   });
   it("says each thing as it is: piles, what could not be read, what became of what was raised, a clear day, a closed one", () => {
     const say = (i: unknown) => intakeLead({ intake: i });
-    expect(say({ first: [], piles: [{ say: "9 Old Reminders", names: ["A", "B"], count: 9 }], counts: { now: "His time zone is not known yet.", idle: 9 }, raised: [{ said: "Taxes", now: "With him." }] }))
-      .toBe("What matters to Dave right now, read for you:\n9 Old Reminders: A, B and 7 more\nNot read: His time zone is not known yet.\nYou raised Taxes: With him.");
+    expect(say({ first: [], piles: [{ say: "9 Old Reminders", names: ["A", "B"], count: 9 }], counts: { now: "His time zone is not known yet.", idle: 9 }, raised: [{ said: "Taxes", now: "With him." }, { said: "7 reminders you raised", now: "With him.", count: 7 }] }))
+      .toBe("What matters to Dave right now, read for you:\n9 Old Reminders: A, B and 7 more\nNot read: His time zone is not known yet.\nYou raised Taxes: With him.\n7 reminders you raised: With him.");
     expect(say({ first: [], piles: [], blocks: { now: { state: "ok" }, idle: { state: "ok" } } })).toBe("Nothing of Dave's is open right now that you have not answered.");
     expect(say({ first: [], piles: [], blocks: { now: { state: "unavailable", reason: "No zone." } } })).toBe("What matters to Dave right now could not all be read:\nNot read: No zone.");
     expect(say({ state: "off", reason: "He turns it on." })).toBe("What matters to Dave right now is not open to you: He turns it on.");

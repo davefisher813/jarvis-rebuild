@@ -127,6 +127,17 @@ describe("the short one, for whoever comes in by another door", () => {
     expect(e).not.toHaveProperty("blocks");
     expect(e).not.toHaveProperty("cut");
   });
+  it("a title too long to hand over ends at a word and says so, and one the server cut already does too", () => {
+    const long = "Set the wake sender: RESEND_API_KEY and JARVIS_WAKE_EMAIL_TO are configured in the project, then send one test wake to every seat and read back what each of them answered";
+    const titles = (title: string) => buildEntry(rows([], { waiting: [{ ...question, title }] }), NOW).first.map((f) => f.title);
+    for (const t of [long, long.slice(0, 160)]) {
+      const [said] = titles(t);
+      expect(said!.length).toBeLessThanOrEqual(160);
+      expect(said).toMatch(/\w…$/);
+      expect(long.split(" ")).toContain(said!.slice(0, -1).split(" ").at(-1));
+    }
+    expect(titles("Which Hotel?")).toEqual(["Which Hotel?"]);
+  });
   it("says why where a count should be when a block could not be read, and says when the reading was cut", () => {
     const e = buildEntry(rows([item("task", { text: "Renew Passport", due: plus(-9) }), oldReminder("A")], { timezone: null, more: true }), NOW);
     expect(e.counts).toEqual({ now: INTAKE_SAYS.zoneUnknown, late_and_due: INTAKE_SAYS.zoneUnknown, idle: 1, waiting_on_him: 0 });

@@ -173,7 +173,7 @@ export function roomLead(body: unknown): string | null {
 
 /** What matters to him right now, as words, ahead of the JSON it is also in: an assistant that has just come in reads this before what it asked for.
  *  Keys and revs are left to the JSON, which is what an answer is made from. */
-interface IntakeSaid { state?: unknown; reason?: unknown; first?: { title?: unknown; when?: unknown; why?: unknown }[]; piles?: { say?: unknown; names?: unknown[]; count?: unknown }[]; counts?: Record<string, unknown>; blocks?: Record<string, { state?: unknown; reason?: unknown }>; raised?: { said?: unknown; now?: unknown }[] }
+interface IntakeSaid { state?: unknown; reason?: unknown; first?: { title?: unknown; when?: unknown; why?: unknown }[]; piles?: { say?: unknown; names?: unknown[]; count?: unknown }[]; counts?: Record<string, unknown>; blocks?: Record<string, { state?: unknown; reason?: unknown }>; raised?: { said?: unknown; now?: unknown; count?: unknown }[] }
 export function intakeLead(body: unknown): string | null {
   const i = (body as { intake?: IntakeSaid } | null)?.intake;
   if (!i || typeof i !== "object") return null;
@@ -186,7 +186,8 @@ export function intakeLead(body: unknown): string | null {
   });
   // A block that could not be read is said here too, so a short list is never taken for a clear day.
   const unread = [...new Set([...Object.values(i.counts ?? {}).filter((c): c is string => typeof c === "string"), ...Object.values(i.blocks ?? {}).filter((b) => b?.state === "unavailable").map((b) => String(b.reason ?? ""))])];
-  const said = (i.raised ?? []).map((r) => `You raised ${String(r.said ?? "")}: ${String(r.now ?? "")}`);
+  // Several alike are one line, and that line says whose they are already ("7 reminders you raised").
+  const said = (i.raised ?? []).map((r) => `${r.count ? "" : "You raised "}${String(r.said ?? "")}: ${String(r.now ?? "")}`);
   return [lines.length || piles.length ? "What matters to Dave right now, read for you:" : unread.length ? "What matters to Dave right now could not all be read:" : "Nothing of Dave's is open right now that you have not answered.",
     ...lines, ...piles, ...unread.map((u) => `Not read: ${u}`), ...said].join("\n");
 }

@@ -126,7 +126,12 @@ const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5
 const clock = (hm: string) => { const t = fmtTime(hm); return `${t.time} ${t.ap}`; };
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / DAY);
-const one = (s: unknown, max = 160) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+/** One line of it. What is too long ends at a word and says so: a title cut off inside one reads as a mistake. The server's own cut is 160 too, so one as long as
+ *  that has been through it already. */
+const one = (s: unknown, max = 160) => {
+  const t = String(s ?? "").replace(/\s+/g, " ").trim();
+  return t.length < max ? t : t.slice(0, max - 1).replace(/[\s,;:.]+\S*$/, "") + "…";
+};
 const days = (n: number) => `${n} Day${n === 1 ? "" : "s"}`;
 
 /** A finding with why it is one, which nobody is handed: `first` and the piles are made from it. */
@@ -332,7 +337,8 @@ function raisedOf(rows: IntakeRows, nowMs: number, left: ReadonlySet<string> | n
 }
 
 export interface IntakeOpts { after?: unknown; left?: ReadonlySet<string> | null }
-const section = (rows: IntakeRows) => rows.section.map((l) => one(l)).filter(Boolean).slice(0, 6);
+// An assistant's own line may be 160 long and whole.
+const section = (rows: IntakeRows) => rows.section.map((l) => one(l, 161)).filter(Boolean).slice(0, 6);
 function openDay(rows: IntakeRows, nowMs: number) {
   const day = readDay(rows, nowMs), answers = new Map(rows.answers.map((a) => [a.key, a]));
   const stands = Object.fromEntries(BLOCKS.map((b) => [b, stillOpen(day.found[b], answers)])) as Record<BlockName, { open: Found[]; settled: number }>;

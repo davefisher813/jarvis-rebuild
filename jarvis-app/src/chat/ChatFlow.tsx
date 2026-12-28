@@ -18,7 +18,7 @@ import { handOpen, handWords, wantsAnswer, type Hand, type HandWhy } from "./han
 import { useHeld } from "./useHeld";
 import { beginTurn, endTurn, unfinished } from "./turnMark";
 import { idsFrom } from "./sameId";
-import { deadEnd, holdsSomething } from "./tools/deadEnds";
+import { asksForWords, deadEnd, holdsSomething } from "./tools/deadEnds";
 import { doneGroups, recordRows, undoRecord } from "./record";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -93,6 +93,7 @@ import OptionsSheet from "../shared/OptionsSheet";
 import ToolPanel from "./ToolPanel";
 import { ASKED_NOT_DONE, beforeHisLine, chatToolPrompt, FILED_ALREADY, LOOK_AT_THIS, HANDED, NOT_AN_END, NOT_DONE_YET, REFUSAL_TEXT, UNDO_TEXT } from "./tools/toolPrompt";
 import { citedRefs } from "./tools/turn";
+import type { Outcome } from "./tools/dispatcher";
 import { chatToolsOn, useChatTools, type TurnOpts } from "./tools/useChatTools";
 import AskCard from "./AskCard";
 import { clashWords, homeZone, repairFor, trueClashes } from "../schedule/reality";
@@ -102,7 +103,9 @@ import { takePasted } from "./pastedWords";
 import ChatBox, { type ChatBoxHandle, type Sent } from "../box/ChatBox";
 import { chatBegun, fileOf, dropFile, type BoxFile } from "../box/keep";
 import { useCapturing } from "../box/capturing";
-import { stepAgain } from "../ai/again";
+import { stepAgain, stepHeard } from "../ai/again";
+import { LiveAnswer, useLiveAnswer } from "./LiveAnswer";
+import { cameOf, plainSoFar, readingOf, wordsSoFar } from "./tools/liveWords";
 import { bringOver, cameBack, hearSaying, saidIt, savedIt, saying, sayNext, setSaying, type Saying } from "../box/saying";
 import { mark, modelTook } from "../box/trace";
 import { CoreDoor } from "../core/CorePage";
@@ -118,7 +121,6 @@ const going = (msgs: readonly ChatMessage[], m: ChatMessage): boolean => {
 const shownOf = (msgs: ChatMessage[], today: boolean) => { if (!today) return msgs; const d = new Date(); d.setHours(0, 0, 0, 0); return msgs.filter((m) => Date.parse(m.data.ts) >= d.getTime()); };
 
 import { asksForChange, besideTheCard, notDoneLine, screenClaims, tallyOf } from "./tools/turnWords";
-import { WRITE_TOOL_NAMES } from "./tools/registry";
 import { nowHHMM } from "../today/todayData";
 import { looksLikeQuestion, type Prior } from "./answers";
 import { slotWords } from "./eventChange";
@@ -366,6 +368,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const pastedWords = useRef<string | null>(null);
   /** The line that was being held and is going again: the first thing said now is its answer, and is said where it stands. */
   const inPlace = useRef<{ id: string; used: boolean } | null>(null);
+  /** THE ANSWER AS IT IS WRITTEN (line 19 of his list of 26 December 2026; LiveAnswer.tsx): the judged sentences of the one on its way. Not a message. `wrote` is
+   *  the saved answer that took its place, so the page does not jump to the top of one he has just watched arrive. */
+  const arriving = useLiveAnswer(), wrote = useRef<string | null>(null);
   /** The line this phone remembers until something has come of it (turnMark.ts). */
   const marked = useRef<string | null>(null);
   /** Where a change stands once it is written: on the server and read back, on this phone only, or not shown by the read-back. */
@@ -390,8 +395,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const asking = useRef(false);
   // Still looking after a moment: the thread says so, so a slow answer never looks like a dead screen.
   const [slow, setSlow] = useState(false);
+  /** The answer is on the page and is only being saved: nothing under it says it is still being worked on. */
+  const [landed, setLanded] = useState(false);
   useEffect(() => {
-    if (!busy) { setSlow(false); return; }
+    if (!busy) { setSlow(false); setLanded(false); return; }
     const t = setTimeout(() => setSlow(true), 500);
     return () => clearTimeout(t);
   }, [busy]);
@@ -649,8 +656,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (last && !atFoot.current) { if (isNew && last.data.role === "jarvis") setFresh(true); return; }
     const page = endRef.current?.closest<HTMLElement>(".app-scroll");
     const answer = page && last?.data.role === "jarvis" ? page.querySelector<HTMLElement>(`[data-mid="${last.id}"]`) : null;
-    // An answer longer than the page starts at its first line, not its last.
-    if (page && answer && answer.offsetHeight > page.clientHeight * 0.7) { atFoot.current = false; answer.scrollIntoView({ block: "start" }); return; }
+    // An answer longer than the page starts at its first line, not its last. One he watched being written is where he is reading it already.
+    if (page && answer && last?.id !== wrote.current && answer.offsetHeight > page.clientHeight * 0.7) { atFoot.current = false; answer.scrollIntoView({ block: "start" }); return; }
     endRef.current?.scrollIntoView({ block: "end" });
     // The chips under an answer (Try Again, Save as Task) are drawn once the turn is over, so the foot is brought up for them too.
   }, [msgs.length, openId, !!thinking, tools.working, !busy && !!(retryText || handText)]);
@@ -1256,6 +1263,15 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     /** Something is wanted, so somebody has to do or answer it. "I can't believe it either" under small talk is only talk. */
     const needs = !!l.doc || (!!l.files?.length && !l.filed) || wantsAnswer(words) || asksForChange(asked) || (!readChatter(asked) && holdsSomething(asked, l.desk.today));
     let ranOut = false, made = false, laySheet = async () => {};
+    /** One that goes into a line that is there already is not written out at the foot first. */
+    const aloud = !inPlace.current || inPlace.current.used;
+    /** The turn's own answer, said once: it takes the place of the words he watched arrive, in the same breath. */
+    const answer = (text: string, provenance: ChatProvenance) => {
+      const id = crypto.randomUUID();
+      if (arriving.take()) wrote.current = id;
+      setLanded(true);
+      return say("jarvis", text, provenance, id);
+    };
     setThinking(stop);
     asking.current = true;
     const limit = setTimeout(() => { ranOut = true; stop.abort(); }, toolsOn ? ASK_TOOLS_MS : ASK_MS);
@@ -1289,12 +1305,14 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       if (!toolsOn) {
         // A request that died on the way is asked again before he is told anything (ai/again.ts). The proxy takes a small conversation without tools.
         const turns = laid(threadFor(shared, { id: l.from, text: replyForModel(reply, fit.text) }, PLAIN_ROOM), "", [...earlier.blocks, ...mine_.blocks]), seen = mine_.blocks.length + earlier.blocks.length > 0;
-        const raw = (await stepAgain(() => ai.complete(turns, chatSystemPrompt(contextToText(ctx), instructions), { kind: "chat", background: false, reads: [], asOf, signal: stop.signal, ...(seen ? { tier: "chat" as const } : {}) }), stop.signal)).trim();
+        const read = { question: looksLikeQuestion(asked), needs };
+        const raw = (await stepHeard((heard) => ai.complete(turns, chatSystemPrompt(contextToText(ctx), instructions), { kind: "chat", background: false, reads: [], asOf, signal: stop.signal, ...(seen ? { tier: "chat" as const } : {}), ...(heard ? { onWords: heard } : {}) }),
+          aloud ? (soFar) => arriving.hear(plainSoFar(soFar, read)) : undefined, stop.signal)).trim();
         if (!raw) return { ended: "none", why: "empty" };
-        if (deadEnd(raw, { made: false, question: looksLikeQuestion(asked), needs }) === "cannot") return { ended: "none", why: "cannot" };
+        if (deadEnd(raw, { made: false, ...read }) === "cannot") return { ended: "none", why: "cannot" };
         setPrior({ question: asked });
         logAnswered("ai");
-        await say("jarvis", raw, { kind: "ai" });
+        await answer(raw, { kind: "ai" });
         return { ended: "done" };
       }
       // THE MODEL MAY LOOK THINGS UP (2026-10-24, chat box order), through the dispatcher and nothing else.
@@ -1361,7 +1379,12 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           return { ok: askOf(now_)?.state === "undone", text: now_?.data.text ?? "" };
         },
       };
-      const ask = (turns: AIMessage[]) => tools.run(turns, system, { recordRead: reading, place, talk, signal: stop.signal, asOf, line: { id: l.from, desk: l.desk, elsewhere: l.off, send: toSend, named: namedIn(shared), show: async (files) => { const s = await show(files, fileStore, room); room -= s.size; return s.blocks; } } });
+      const change = asksForChange(l.text) || asksForChange(asked), inWords = asksForWords(asked);
+      // AS IT IS WRITTEN. Each telling of the answer so far is judged by what the whole of it is judged by below (liveWords.ts), and what is said at the end is
+      // worked out there exactly as it always was. `past`: what the first asking had done, when this is the second.
+      let past: Outcome[] | null = null;
+      const writing: TurnOpts["writing"] = aloud ? (soFar, outs) => arriving.hear(wordsSoFar(soFar, [...(past ?? []), ...outs], { change, own, needs, words: inWords, again: !!past })) : undefined;
+      const ask = (turns: AIMessage[]) => tools.run(turns, system, { recordRead: reading, place, talk, signal: stop.signal, asOf, ...(writing ? { writing } : {}), line: { id: l.from, desk: l.desk, elsewhere: l.off, send: toSend, named: namedIn(shared), show: async (files) => { const s = await show(files, fileStore, room); room -= s.size; return s.blocks; } } });
       // Too much to send at once: once more by itself and shorter, before he is told anything.
       const smaller = async (e: unknown, sent: number): Promise<Awaited<ReturnType<typeof ask>>> => {
         const room = FIT_STEPS.find((n) => n < sent);
@@ -1375,19 +1398,22 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       /** WHAT THE TURN ACTUALLY DID: what it asked for, and where each of those stands now (he may have tapped a card while the model was writing). */
       const stands = async () => { const list = await chat.list().catch(() => [] as ChatMessage[]); return tallyOf(turn.outcomes, (id) => askOf(list.find((m) => m.id === id))?.state); };
       let cards = await stands();
-      const strict = turn.outcomes.some((o) => (WRITE_TOOL_NAMES as readonly string[]).includes(o.call.name)) || asksForChange(l.text) || asksForChange(asked);
+      const { strict } = readingOf(turn.outcomes, change);
       // NEVER "I CAN'T", NEVER AN OFFER OF THE THING HE JUST ASKED FOR (tools/deadEnds.ts). It is told once what it missed; after that it is somebody
       // else's job, and never his to say again.
-      /** Something came of the turn: a change made or up for his tap, a question put to him, a job his agents have. */
-      const talked = () => turn.outcomes.some((o) => o.talk), came = () => cards.made > 0 || cards.opened > 0 || talked();
+      const came = () => cameOf(turn.outcomes, cards);
       // A turn that only read what was done before is a report of it, and a true one.
-      const report = () => !strict && turn.outcomes.some((o) => o.state === "ran" && ["get_activity", "read_conversation", "search_conversation", "check_records"].includes(o.call.name));
-      const end = deadEnd(turn.text, { made: came(), question: !own, needs }) ?? (!own && !came() && !report() && screenClaims(turn.text, cards, strict).screened ? "claimed" : null);
+      const report = () => !strict && readingOf(turn.outcomes, change).report;
+      const end = deadEnd(turn.text, { made: came(), question: !own, needs, words: inWords }) ?? (!own && !came() && !report() && screenClaims(turn.text, cards, strict).screened ? "claimed" : null);
       if (end) {
-        const before = turn, once = await ask([...thread, { role: "assistant", content: turn.text }, { role: "user", content: end !== "claimed" ? NOT_AN_END[end] : own ? NOT_DONE_YET : ASKED_NOT_DONE }]);
+        const before = turn;
+        // What was up of it is not going to stand.
+        arriving.hear("");
+        past = before.outcomes;
+        const once = await ask([...thread, { role: "assistant", content: turn.text }, { role: "user", content: end !== "claimed" ? NOT_AN_END[end] : own ? NOT_DONE_YET : ASKED_NOT_DONE }]);
         turn = { ...once, outcomes: [...before.outcomes, ...once.outcomes] };
         cards = await stands();
-        if (!came() && (HANDED.test(turn.text) || deadEnd(turn.text, { made: false, question: !own }))) return { ended: "none", why: "cannot" };
+        if (!came() && (HANDED.test(turn.text) || deadEnd(turn.text, { made: false, question: !own, words: inWords }))) return { ended: "none", why: "cannot" };
         if (HANDED.test(turn.text)) turn = { ...turn, text: "" };
       }
       if (turn.ended === "cap" && !came()) return { ended: "none", why: "cap" };
@@ -1402,23 +1428,30 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       if (said.screened || (!turn.text && cards.opened > 0)) {
         // Something is left to say, or the cards' own lines already said it all. What the model kept is still its answer; the line after it is the app's.
         const line = notDoneLine(cards), kept = said.screened ? said.text : line ?? "", cited = !kept || kept === line ? [] : citedRefs(kept, turn.outcomes);
-        if (kept) await say("jarvis", kept, { kind: kept === line ? "records" : "ai", ...(cited.length ? { refs: cited } : {}) });
+        if (kept) await answer(kept, { kind: kept === line ? "records" : "ai", ...(cited.length ? { refs: cited } : {}) });
       } else if (!turn.text) {
-        if (!cards.made && !talked()) return { ended: "none", why: "empty" };
+        if (!cards.made && !turn.outcomes.some((o) => o.talk)) return { ended: "none", why: "empty" };
       } else {
         const cited = citedRefs(turn.text, turn.outcomes);
-        await say("jarvis", turn.text, { kind: "ai", ...(cited.length ? { refs: cited } : {}) });
+        await answer(turn.text, { kind: "ai", ...(cited.length ? { refs: cited } : {}) });
       }
       if (fit.cut) await records("I read the start and the end of that · The middle was too long");
       if (turn.cut) await records("That answer stopped short · Say go on for the rest");
       return { ended: "done" };
     } catch (e) {
-      if (stop.signal.aborted && !ranOut) return { ended: "stopped" };
+      // HIS STOP KEEPS WHAT WAS WRITTEN: the sentences on the page stay as the answer, and the line under them says it was stopped. Every other end takes them
+      // away: a half answer is never left looking like a whole one.
+      if (stop.signal.aborted && !ranOut) {
+        const written = arriving.take();
+        if (written) await say("jarvis", written, { kind: "ai" }, (wrote.current = crypto.randomUUID()));
+        return { ended: "stopped" };
+      }
       // What it had read by then is not lost with it.
       await laySheet().catch(() => {});
       return { ended: "failed", e, ranOut, ...(made ? { made: true as const } : {}) };
     } finally {
       clearTimeout(limit);
+      arriving.take();
       modelTook(l.from, Date.now() - askedAt);
       asking.current = false;
       setThinking(null);
@@ -2064,6 +2097,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           </div>
         )}
         {lines}
+        {/* The answer as it is written, where the saved one will stand and in its own look, so the swap moves nothing (LiveAnswer.tsx). */}
+        <LiveAnswer text={arriving.text} foot={atFoot} />
         {/* THE HANDOVER (Alfred's order of 26 December 2026; HandoverLine.tsx): one line, when something needs him, as the newest thing he sees on an open. */}
         {main && goTo && <HandoverLine hold={capturing || busy || !!openId || !!pending || attaching || !!answering || !!picked} said={lastSaid(msgs)} open={() => goTo("needs", "")} onUp={setHanding} />}
         {/* UP-PLAT-08: refile chips, Smart Paste's anatomy applied to bytes.
@@ -2089,8 +2124,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           return <AskCard name="Saved for Later" lines={laterLines(w.later, r)} yes={r.stale ? "Say It Again" : "Do It Now"} no="Drop It"
             onYes={() => void answerLater(w.id, w.later.text, r.run, r.stale ? "box" : "do", !!w.later.aside)} onNo={() => void answerLater(w.id, w.later.text, null, "drop")} />;
         })()}
-        {/* While the model looks things up, one honest line of what is being looked at. Not stored: it is gone when the answer lands. */}
-        {(tools.working || thinking || (slow && !openId)) && (
+        {/* While the model looks things up, one honest line of what is being looked at. Not stored: it is gone when the answer lands, or has begun to. */}
+        {!arriving.text && !landed && (tools.working || thinking || (slow && !openId)) && (
           <div className="chat-bubble chat-jarvis chat-thinking" role="status" aria-live="polite"><div className="chat-text"><span className="chat-live" aria-hidden="true"><i /><i /><i /></span>{tools.working ?? (thinking ? "Thinking" : "Looking")}…</div></div>
         )}
         {/* 2026-10-24: Try Again only after a failure that asking again can fix: a button that cannot work would be the old "Try again"
