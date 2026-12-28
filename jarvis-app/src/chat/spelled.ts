@@ -7,6 +7,7 @@
 // words) is never put through it. A word that is also something else ("ill", "were", "sat", "sun") is only read where the words around it say which.
 // "w/" stays: a shorthand that is not a day, a time or a word a reader needs is his own spelling, and it stays in what he saves (paste/spoken.ts). Pure.
 
+import { clocksSaid } from "../paste/spoken";
 import { meantWord } from "./typos";
 
 /** Each word by itself, and nothing inside an address, a link, a tag or a hyphened name. */
@@ -24,7 +25,7 @@ const WORDS: readonly (readonly [RegExp, string])[] = ([
   // Words.
   ["pls|plz|plss+|plse", "please"], ["wat|wut|wht", "what"], ["wen|whn", "when"], ["abt", "about"], ["bc|cuz|cus|coz|becuz", "because"], ["b4", "before"], ["thru", "through"], ["ppl", "people"], ["bday|b-day", "birthday"], ["prolly|prob", "probably"],
   ["txt", "text"], ["txted|txtd", "texted"], ["txting", "texting"], ["txts", "texts"], ["msg|msgd?e", "message"], ["msgs", "messages"], ["sched|skedule|scedule", "schedule"], ["scheds", "schedules"], ["resched", "reschedule"], ["mins", "minutes"],
-  ["teh|hte", "the"], ["adn", "and"], ["yuo", "you"], ["tsk", "task"], ["tsks", "tasks"], ["chng|chnge", "change"], ["soom", "soon"], ["payed", "paid"], ["any1", "anyone"], ["some1", "someone"], ["every1", "everyone"], ["mnth", "month"], ["rember|rembr|remeber|remebr", "remember"], ["remembr", "remember"], ["prev", "previous"], ["wheneva", "whenever"],
+  ["teh|hte", "the"], ["adn", "and"], ["yuo", "you"], ["tsk", "task"], ["tsks", "tasks"], ["chng|chnge", "change"], ["soom", "soon"], ["payed", "paid"], ["any1", "anyone"], ["some1", "someone"], ["every1", "everyone"], ["mnth", "month"], ["(?<=\\b(?:this|last|next|per|each|every)\\s)mo", "month"], ["(?<=\\b(?:this|last|next|per|each|every)\\s)yr", "year"], ["(?<=\\bhow many\\s)min", "minutes"], ["rember|rembr|remeber|remebr", "remember"], ["remembr", "remember"], ["prev", "previous"], ["wheneva", "whenever"],
   ["goin", "going"], ["doin", "doing"], ["comin", "coming"], ["havin", "having"], ["makin", "making"], ["takin", "taking"], ["sayin", "saying"], ["tryin", "trying"], ["seein", "seeing"], ["leavin", "leaving"], ["playin", "playing"], ["movin", "moving"], ["meetin", "meeting"], ["needin", "needing"],
   ["wanna", "want to"], ["lemme", "let me"], ["gimme", "give me"], ["tryna", "trying to"], ["imma|ima", "i'm going to"], ["idk", "i don't know"], ["cud", "could"], ["shud", "should"], ["wud", "would"], ["evry", "every"], ["evrything", "everything"], ["fone", "phone"], ["alot", "a lot"], ["w/o", "without"], ["['\u2019]?(?<!\\b(?:the|an?|one|two|each|every)\\s)em(?!\\s+(?:dash|space|square))", "them"], ["(?<=\\b(?:my|the|our|an|his|her|their|that|this|any|next|other|cancel|move|push|change)\\s(?:\\w+\\s)?)appt", "appointment"], ["(?<=\\b(?:my|the|our|all|any|these|those)\\s(?:\\w+\\s)?)appts", "appointments"],
   ["(?<=\\b(?:my|our|these|those|all|any|some|few|many|\\d)\\s)taks", "tasks"], ["(?<=\\b(?:in|by|since|until|till|this|next|last|for)\\s)jan", "January"], ["(?<=\\b(?:in|by|since|until|till|this|next|last)\\s)feb", "February"], ["(?<=\\b(?:in|by|since|until|till|this|next|last)\\s)aug", "August"], ["(?<=\\b(?:in|by|since|until|till|this|next|last)\\s)sept?", "September"], ["(?<=\\b(?:in|by|since|until|till|this|next|last)\\s)oct", "October"], ["(?<=\\b(?:in|by|since|until|till|this|next|last)\\s)nov", "November"], ["(?<=\\b(?:in|by|since|until|till|this|next|last)\\s)dec", "December"], ["acct", "account"], ["accts", "accounts"], ["w(?=\\s+(?:the|my|our|a|an|his|her|their|this|that|it|him|them)\\b)", "with"],
@@ -78,6 +79,8 @@ export function spelled(line: string): string {
   if (line.length > 4000) return line;
   let t = line.replace(SOUNDS, "").replace(PAUSED, " ");
   if (!t.trim()) return line;
+  // "Jot this down.. summer camp": a pause, typed.
+  t = t.replace(/(?<=[\w'\u2019])\s*(?:\.{2,}|\u2026)\s*(?=[A-Za-z$\d])/g, ", ");
   for (const [re, to] of WORDS) t = t.replace(re, (was: string) => cased(was, to));
   // A capital in the middle of a line is a name, and stays as he wrote it.
   t = t.replace(/(?<![\w@./'\u2019#$&-])[A-Za-z][a-z]{3,}(?![\w@/'\u2019&-]|\.\w)/g, (w, at: number) => { const to = /^[A-Z]/.test(w) && at > 0 ? null : meantWord(w); return to ? (/day$|ary$|ber$/.test(to) && !/^(?:reminder|remember|yesterday)$/.test(to) ? to.charAt(0).toUpperCase() + to.slice(1) : cased(w, to)) : w; });
@@ -99,6 +102,7 @@ export function spelled(line: string): string {
     .replace(/(?<![\w$.:/-])((?:1[0-2]|[1-9])(?::[0-5]\d)?)p(?![\w'\u2019/-])/g, "$1pm").replace(new RegExp(`(\\b(?:at|by|from|to|till|until|around|${DAY})\\s+)((?:1[0-2]|[1-9])(?::[0-5]\\d)?)a(?![\\w'\\u2019/-])`, "gi"), "$1$2am")
     .replace(/(?<![\w-])1st\s+thing\b/gi, "first thing").replace(/(?<![\w-])(?:#\s?1|no\.?\s?1|number\s+(?:one|1)|1st)\s+(?=priority\b)/gi, "top ")
     .replace(AMOUNT, (all, words: string) => { const n = numberSaid(words); return n ? `$${n}` : all; });
-  t = t.replace(/[^\S\n]{2,}/g, " ").replace(/\s+([,.;!?])/g, "$1").trim();
+  // An hour said as a word is an hour ("remind me at nine", "practice at like four, no, five thirty"), in the one place that knows which of them are (paste/spoken.ts).
+  t = clocksSaid(t.replace(/\b(at|around|by|from|to|till|until)\s+like\s+(?=(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|half|\d)\b)/gi, "$1 ")).replace(/[^\S\n]{2,}/g, " ").replace(/\s+([,.;!?])/g, "$1").trim();
   return t || line;
 }

@@ -20,6 +20,10 @@ const SAID: readonly (readonly [string, string])[] = [
   ["how much did I spend on food this month like all together", "how much did I spend on food this month"],
   // How the day is, and then what is on it. Who told him. Why he asks.
   ["Gonna be at the field forever tomorrow we got elite squad 10:30 till 12:30", "tomorrow we have elite squad 10:30 till 12:30"], ["talked to Coach yesterday and he said practice moves indoors in January", "Coach said practice moves indoors in January"], ["is Thursday afternoon taken cause one of the parents is asking for a lesson", "is Thursday afternoon taken"],
+  // Talk on the end of an order, why he wants it, and what stops him on the way in.
+  ["practice at 5 and dinner at 7 so yeah put both of those on there for me it's gonna be a long one", "practice at 5 and dinner at 7"], ["hit me up at nine so I don't forget", "hit me up at 9"], ["whoa hang on move practice to 5", "move practice to 5"], ["shoot I gotta call the bank", "I gotta call the bank"],
+  ["delete all my tasks every last one", "delete all my tasks"], ["they switched it on me practice is at 5", "practice is at 5"], ["what do I have Friday it's Friday", "what do I have Friday"], ["tomorrow at 4 no wait 5 we said 5 PM", "tomorrow at 4 no wait 5 PM"],
+  ["I'm a dad asking about Thursday afternoon do I have room for a lesson", "am i free Thursday afternoon"], ["there's people that still owe me stuff I just can't remember who", "who owes me"],
   // A part of the day, by the meal it comes after.
   ["am I open Thursday after lunch", "am I open Thursday in the afternoon"], ["Do I have uh do I have anything Thursday like after lunch like in the afternoon", "Do I have anything Thursday in the afternoon"], ["what do I have Friday after practice", "what do I have Friday"],
   // It is wrong, however he gets there.
@@ -32,6 +36,7 @@ const AS_IT_WAS: readonly string[] = [
   "Call Kim because I can't find the form", "I can't find my keys", "Man the snack bar Saturday", "Like the post from Kim", "Right field drills Tuesday", "Cool down for 10 minutes", "Well check on Thursday", "Look at the roster", "Now and then I run", "what did I forget", "delete what I don't need",
   "lunch with Marco, I mean Kim, tomorrow at noon", "move practice to Monday, I mean Tuesday at 6", "I mean the second one", "like I said", "I guess we'll see", "I guess I'll go to bed", "buy milk and put it in the fridge",
   "I told you this already", "that's not right", "No, Josh Rudd", "wait, not that one",
+  "Hold on to the receipts", "shoot 100 free throws", "Buy milk so I don't run out", "call Kim it needs to be today", "text Kim we're gonna be late", "every last one of them came", "is Friday the Friday game", "they switched the time", "do they owe me stuff",
   "remind me after lunch to call Kim", "meet Kim after practice Friday", "that's not what I wanted, move it to 6", "what's after lunch", "talked to Coach yesterday", "gonna be late tomorrow", "Practice at 5, that's not right",
 ];
 

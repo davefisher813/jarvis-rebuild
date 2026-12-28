@@ -12,8 +12,8 @@ import { remindMe, ringThe } from "../paste/remindWords";
 
 const HM = "(?:(?:oh|um+|uh+|er|ah|hmm+)[,\\s]+)*";
 /** Said between two pauses, these take back what stands before them. */
-const MARK = new RegExp(`(?:\\s*[,;.\\u2013-\\u2015\\u2026-]+\\s*|\\s+)${HM}(scratch that|strike that|never ?mind(?: that)?|forget (?:that|it)|no[,\\s]+wait|wait[,\\s]+no|no[,\\s]+actually|actually[,\\s]+no|no[,\\s]+sorry|sorry[,\\s]+no|or rather|i mean|i meant|correction|make (?:that|it)|actually|sorry|wait|no)\\b(?:[,\\s]+(?:i meant?|make (?:it|that)|let'?s (?:do|say|make it)|change (?:it|that) to|it'?s|that'?s))*[,:.\\s]+(?=\\S)`, "gi");
-const DROPS = /^(?:scratch|strike|never|forget)/i, SURE = /^(?:no[,\s]+wait|wait[,\s]+no|no[,\s]+actually|actually[,\s]+no|no[,\s]+sorry|sorry[,\s]+no|or rather|i mean|i meant|correction|scratch|strike|never|forget)/i;
+const MARK = new RegExp(`(?:\\s*[,;.\\u2013-\\u2015\\u2026-]+\\s*|\\s+)${HM}(scratch that|strike that|never ?mind(?: that)?|forget (?:that|it)|no[,\\s]+wait|wait[,\\s]+no|no[,\\s]+actually|actually[,\\s]+no|no[,\\s]+sorry|sorry[,\\s]+no|no[,\\s]+my[,\\s]+bad|or rather|i mean|i meant|correction|make (?:that|it)|actually|sorry|my bad|wait|no)\\b(?:[,\\s]+(?:i meant?|make (?:it|that)|let'?s (?:do|say|make it)|change (?:it|that) to|it'?s|that'?s))*[,:.\\s]+(?=\\S)`, "gi");
+const DROPS = /^(?:scratch|strike|never|forget)/i, SURE = /^(?:no[,\s]+wait|wait[,\s]+no|no[,\s]+actually|actually[,\s]+no|no[,\s]+sorry|sorry[,\s]+no|no[,\s]+my[,\s]+bad|or rather|i mean|i meant|correction|scratch|strike|never|forget)/i;
 const VERB = /^(?:add|call|text|email|message|tell|ping|buy|get|pick up|order|book|schedule|move|push|cancel|delete|remind|set|make|create|send|pay|log|note|mark|finish|do|clean|fix|ask|write|draft|start|put|meet|go|drop|plan|check|return|wash|print|submit|sign|renew|remember)\b/i;
 const SPENT = /\b(?:spent|spend|paid|pay|cost|bought|owes?|lent|for \$)\b/i, SUM = /\$?\s?\d[\d,]*(?:\.\d{1,2})?(?:\s*(?:dollars|bucks))?/;
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -24,22 +24,31 @@ const swapLast = (t: string, words: string, to: string): string | null => {
   return m ? t.slice(0, m.index) + to + t.slice(m.index! + m[0].length) : null;
 };
 
+/** "7", "7 tomorrow", "5:30 on Friday": an hour, though no "at" stands before it. It was read for its day alone, and "at 6, no wait, 7 tomorrow" stayed at 6. */
+const LONE_CLOCK = /^\d{1,2}(?::\d{2})?(?=$|\s+(?:(?:on|this|next)\s+)?(?:today|tonight|tomorrow|(?:sun|mon|tue|wed|thu|fri|sat)[a-z]*)\b)/i;
 /** The day and the clock he ends on, in the place of the ones before. `head`: how much of `after` says when. */
 function when(before: string, after: string, today: string): string | null {
   const toks = after.split(/\s+/);
   for (let n = Math.min(8, toks.length); n > 0; n--) {
     // "Tuesday at 11 in the gym": the "in the" belongs to the gym.
     if (n > 1 && /^(?:at|on|from|for|and|again|too|also|the|in)$/i.test(toks[n - 1]!)) continue;
-    const head = toks.slice(0, n).join(" "), said = head.replace(/[,.;!]+$/, ""), spoken = low(said), at = /^\d{1,2}(?::\d{2})?$/.test(spoken) ? `at ${spoken}` : spoken;
+    const head = toks.slice(0, n).join(" "), said = head.replace(/[,.;!]+$/, ""), spoken = low(said), at = LONE_CLOCK.test(spoken) ? `at ${spoken}` : spoken;
     if (!onlyWhen(at, today)) continue;
     const now = readWhen(at, today), was = readWhen(low(before), today), rest = toks.slice(n).join(" ");
     if (!now.day && !now.time) return null;
+    // "Move practice to 4, sorry, 5": an hour after "to" is the one it goes to, and nothing else reads it as a clock.
+    const goesTo = now.time && !was.time ? /\bto\s+(\d{1,2}(?::\d{2})?(?:\s*[ap]m)?)$/i.exec(low(before)) : null;
+    if (goesTo && !was.day) was.time = { ...now.time!, text: goesTo[1]! };
+    // "I need 6, no wait, 7 tomorrow" is how many.
+    if (now.day && now.time && !was.time && at !== spoken) return null;
     let out: string | null = before;
     // The words of the old one go, wherever they stand, and the new ones stand in their place. His clock is kept as he said it, both ends of it.
     const day = now.day?.text ?? "", clock = (day ? said.replace(new RegExp(esc(day), "i"), " ") : said).replace(/^\s*(?:at|on|from|and)\s+/i, "").replace(/\s+(?:at|on|from|and)\s*$/i, "").replace(/\s+/g, " ").trim();
     for (const [has, had, words] of [[!!now.day, was.day?.text, day], [!!now.time, was.time?.text, clock]] as const) {
       if (!has || !words) continue;
-      const lead = /^(?:at|around|from|by)\s+/i.exec(had ?? "")?.[0] ?? "", put = words === clock && lead ? lead + words : words;
+      const lead = /^(?:at|around|from|by)\s+/i.exec(had ?? "")?.[0] ?? "", ends = words === clock && /\d\s*(?:-|to|till|until)\s*\d/i.test(had ?? "") && !/\d\s*(?:-|to|till|until)\s*\d/i.test(words);
+      // "From 4 to 5, no, 5:30": it is the end of it he puts right.
+      const put = ends ? had!.replace(/\d{1,2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?$/i, words) : words === clock && lead ? lead + words : words;
       out = (had && swapLast(out!, had, put)) || (had ? null : `${out} ${/^\d/.test(put) ? `at ${put}` : put}`);
       if (!out) return null;
     }
@@ -248,6 +257,7 @@ export function plainly(line: string): string {
   return asBill(line) ?? dayHolds(line) ?? line;
 }
 
+const HOUR_BEFORE = /\b(?:at|to|from|by|around|until|till)\s+\d{1,2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?$/i, HOUR_AFTER = /^(?:at\s+)?\d{1,2}(?::\d{2})?(?:\s*[ap]\.?m\b\.?)?(?=$|[,.;!?]|\s+(?:on|with|in\s+the|today|tonight|tomorrow|this|next|(?:sun|mon|tue|wed|thu|fri|sat)[a-z]*)\b)/i;
 export function finalMeaning(line: string, today: string, names: readonly string[] = []): string {
   let t = line;
   if (t.length > 600) return t;
@@ -266,7 +276,8 @@ export function finalMeaning(line: string, today: string, names: readonly string
         break;
       }
       // "No" and "sorry" are only words until a pause makes them a change of mind.
-      if (/^(?:no|sorry|wait|make (?:it|that))$/i.test(mark) && !pause) continue;
+      // Between two hours they need none: "move practice to 4 sorry 5".
+      if (/^(?:no|sorry|wait|make (?:it|that))$/i.test(mark) && !pause && !(HOUR_BEFORE.test(before) && HOUR_AFTER.test(after))) continue;
       next = SPENT.test(before) && SUM.test(before) && new RegExp(`^${SUM.source}(?![\\d:]|\\s*(?:am|pm)\\b)`, "i").test(after) && !/^\d{1,2}(?::\d{2})?\s*(?:am|pm|o'?clock)/i.test(after)
         ? (() => { const amount = new RegExp(`^${SUM.source}`).exec(after)![0], was = [...before.matchAll(new RegExp(SUM.source, "g"))].at(-1)!; return before.slice(0, was.index) + (was[0].startsWith(" ") ? " " : "") + amount.trim() + before.slice(was.index! + was[0].length) + after.slice(amount.length).replace(/^\s*,\s*/, " "); })()
         : when(before, after, today) ?? person(before, after, names);

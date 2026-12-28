@@ -42,9 +42,23 @@ const TURNED: readonly (readonly [string, string])[] = [
   // Where it goes, on the end of what it is: no part of its name.
   ["dinner with Marco Friday at 7, put it on my calendar", "dinner with Marco Friday at 7"], ["dinner with Marco Friday at 7 add it to my calendar", "dinner with Marco Friday at 7"], ["marco tmrw 5pm add to calendar", "marco tomorrow 5pm"], ["I need milk, put it on the list", "add milk to my list"], ["get milk on my list", "add milk to my list"], ["throw milk on the list", "add milk to my list"], ["we're out of eggs, stick them on the grocery list", "add eggs to my grocery list"],
   // One time in place of another.
-  ["practice at 5 instead of 4", "move practice to 5"], ["practice 5 o'clock instead of what it says now fix it", "move practice to 5 o'clock"],
+  ["practice at 5 instead of 4", "move practice to 5"], ["practice 5 o'clock instead of what it says now fix it", "move practice to 5:00"],
   // To be paid, and what he paid.
   ["By Friday the electric bill it's gotta be paid", "the electric bill has to be paid by Friday"], ["gas just now 42 bucks", "spent 42 bucks on gas"], ["42 bucks is what I ended up paying", "i paid 42 bucks"],
+  // One thing and when to be told of it; two things, and the second is about the first.
+  ["call the bank, remind me at 9", "remind me at 9 to call the bank"], ["call the bank, hit me up at 9", "remind me at 9 to call the bank"], ["I gotta call the bank so um hit me up at nine", "remind me at 9 to call the bank"], ["shoot me a text at 5 to call Kim", "remind me at 5 to call Kim"],
+  ["Dinner with Kim at 7, remind me at 6", "Dinner with Kim at 7, remind me at 6 about Dinner with Kim"], ["pick up the kids at three thirty, remind me at three", "pick up the kids at 3:30, remind me at 3 to pick up the kids"],
+  ["practice went way over today so remind me I gotta text Coach", "practice went way over today, remind me I gotta text Coach"],
+  // Its new time, and "now" is what says it was another.
+  ["practice is gonna be at five now", "move practice to 5"], ["practice starts at 6 now", "move practice to 6"],
+  // Every word he has for clearing a day.
+  ["scrap everything Friday", "cancel everything Friday"], ["I'm not gonna do anything Friday so nix it all", "cancel everything Friday"], ["call it all off Friday", "cancel everything Friday"], ["ditch whatever I've got going on Friday", "cancel everything Friday"],
+  // Money he says he is out, and what it was for.
+  ["just filled the truck up and that was $42 for gas", "spent $42 on gas"], ["I just dropped $42 at the shop", "I just spent $42 at the shop"],
+  // Low on it, none in the house, and starting over.
+  ["we're getting real low on baseballs so I gotta get some more ordered", "I need to order more baseballs"], ["we're running low on baseballs so we gotta get some more of those ordered", "I need to order more baseballs"], ["we gotta order more baseballs", "I need to order more baseballs"], ["we need to call the bank", "I need to call the bank"], ["so we have to email the parents Friday", "so I need to email the parents Friday"], ["we don't have any milk at the house", "we're out of milk"], ["my whole to do list is a mess just wipe it all out I'm starting over", "delete all my tasks"],
+  ["Just got off the phone with Marco and we're gonna meet up tomorrow at 5", "meet up with Marco tomorrow at 5"], ["I already took care of those top two", "mark the first two done"],
+  ["I'm sitting here thinking what if we did a pitching camp in August, hold onto that", "idea: a pitching camp in August"],
   // To keep, and to tick.
   ["idea pitching camp in aug dont lose it", "idea: pitching camp in August"], ["that's an idea, pitching camp in August", "idea: pitching camp in August"], ["call the bank dont forget it", "call the bank"], ["check off 1st 2 on my list", "mark the first 2 done"], ["top two on the list they're finished so cross em off", "mark the first two done"],
   // Somebody to call, something to find.
@@ -52,11 +66,13 @@ const TURNED: readonly (readonly [string, string])[] = [
   ["ring the dentist and move my appointment", "call the dentist and move my appointment"], ["give marco a call tomorrow", "call marco tomorrow"], ["look around for a phone plan that costs less", "find me a phone plan that costs less"],
 ];
 const AS_IT_WAS: readonly string[] = [
-  "Buy milk", "Call Marco tomorrow at 5", "Remind me 2 days before the game", "remind me at 9 to call the bank", "Tell Kim to remind me about the roster", "move court 5", "push practice 15", "change page 5", "book club at 7", "order of events for Friday", "the last one was the best", "Practice is at 5 now",
+  "Buy milk", "Call Marco tomorrow at 5", "Remind me 2 days before the game", "remind me at 9 to call the bank", "Tell Kim to remind me about the roster", "move court 5", "move practice to 4, sorry, 6", "push practice to 4 no wait 6", "push practice 15", "change page 5", "book club at 7", "order of events for Friday", "the last one was the best", "Practice is at 5 now",
   "Tomorrow I have an elite squad workout from 10:30 to 12:30 and then a lesson with Ryan Lem from 12:30 to 1:30", "Friday I have a doctor appointment at 9", "is it too late to cancel", "put your finger on it", "Kim said practice ran late", "what did I decide about the logo", "idea board for the gym", "Late practice tonight at 8", "a big day for Kim", "give Kim a gift card",
   "At 5pm I have Marco tomorrow", "$20 per kid", "Marco needs a ride", "Kim wants a new bat", "Coach needs to know if I'm coming", "email it to Coach", "text that picture to Marco", "Practice is at 5, bring the bag", "the tasks for Friday are done", "My truck, the blue one", "the last one in locks up", "I need a new glove", "Friday's game is the last one",
   "call it a day", "do it Friday instead", "phone Kim about the $40", "i need to order more baseballs", "can you tell me what is on Friday?", "should i move practice to 5 or 6?", "save the date for the wedding is May 2",
-  "tell Marco to ping me at 9", "look for my keys", "get the kids on the bus", "put the chairs on the lawn", "things I want to add to my list", "idea session with Kim Friday at 3", "should I put it on my calendar", "what did I put on my calendar", "get the tarp off the field", "we meet at 5 instead of practice", "Ping pong with Kim Friday at 7",
+  "tell Marco to ping me at 9", "ask Kim to hit me up at 9", "Kim hit me up yesterday", "hit me up", "shoot me a text", "practice is gonna be at the park now", "the game is gonna be fun now", "dinner's gonna be late now", "scrap the old roster", "drop Kim off Friday", "kill time Friday", "they quoted me and that was $42 for gas", "I dropped 42 pounds", "I dropped my phone",
+  "we're low on time so I gotta get going", "we need to talk", "we need to win Friday", "we have to be there at 5 tomorrow", "we need to get better", "we need to order pizza or tacos?", "we should call the bank", "we don't have any kids at the house", "we don't have any practice Friday", "my to do list is a mess", "I took care of the kids", "I wonder what if he says no", "the roster has to be done", "talked to Marco and we're good",
+  "look for my keys", "get the kids on the bus", "put the chairs on the lawn", "things I want to add to my list", "idea session with Kim Friday at 3", "should I put it on my calendar", "what did I put on my calendar", "get the tarp off the field", "we meet at 5 instead of practice", "Ping pong with Kim Friday at 7",
 ];
 
 describe("said another way round", () => {

@@ -18,11 +18,15 @@ const SPELLED: readonly (readonly [string, string])[] = [
   ["last tuesday what was on my calender", "last tuesday what was on my calendar"], ["about janurary did anybody answer me", "about January did anybody answer me"], ["need my apointment moved", "need my appointment moved"], ["whats the most importnat thing", "what's the most important thing"], ["dentist appt wensday", "dentist appt Wednesday"], ["my dentist appt is thurs", "my dentist appointment is Thursday"],
   // Little ones left short.
   ["check em off", "check them off"], ["checking acct balance", "checking account balance"], ["lunch w Marco", "lunch with Marco"], ["remind me text coach, n whats on friday", "remind me text coach, and what's on friday"],
+  // An hour said in words, and how long.
+  ["remind me at nine to call the bank", "remind me at 9 to call the bank"], ["move practice to five", "move practice to 5"], ["dinner at like seven tomorrow", "dinner at 7 tomorrow"], ["practice at four, no, five", "practice at 4, no, 5"], ["what do i owe this mo", "what do i owe this month"], ["how many min in 3 hours", "how many minutes in 3 hours"],
+  ["add milk... and bread", "add milk, and bread"],
   // A clock and a sum.
   ["practice at 5p", "practice at 5pm"], ["game at 9a", "game at 9am"], ["call kim fri pm", "call kim Friday afternoon"], ["spent forty two bucks on gas", "spent $42 on gas"], ["paid a hundred and fifty dollars for cleats", "paid $150 for cleats"], ["1st thing tmrw", "first thing tomorrow"],
 ];
 const AS_IT_WAS: readonly string[] = [
   "Call Marco tomorrow", "the kids sat down", "my son is ill", "we were moving the couch", "its color is red", "the sun is out", "wed the couple in June", "email u@x.example", "see https://x.example/tmrw", "@fri is his handle", "the U of M game", "bring 2 lets of paper", "w/ Kim at 5", "R and D meeting Friday",
+  "look at one of them", "switch to one of the others", "change the lineup to three guards", "Mo is coming", "at one point I was going to quit", "dinner at Five Guys",
   "Calder is coming", "my Calendar app", "w is the letter", "the em dash", "remainder of the roster", "an important man", "an RN is coming at 9", "I like, need three", "you know the one", "vitamin a at 9", "9a is the gate", "id 4471", "Sat, Dec 26", "ID like that is fake",
 ];
 

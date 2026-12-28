@@ -42,10 +42,10 @@ const LEADS = "at|from|to|until|till|by|around|@";
 const NOT_COUNTED = `(?!\\s*(?:-|(?:${WORD}|am|pm|minutes?|mins?|seconds?|secs?|pounds?|lbs?|percent|%|dollars?|bucks|people|players|kids|reps?|miles?|yards?|feet|points?|games?|years?|days?|weeks?|hours?|words?|calories)\\b))`;
 const DAY_WORD = "today|tonight|tomorrow|this|next|every|sun|mon|tue|wed|thu|fri|sat|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec";
 /** What may stand behind a bare hour said as a word, and nothing else: "at seven tonight", never "at one of the fields". */
-const AFTER_HOUR = `(?=\\s*(?:$|[,.;!?]|-\\s*(?:\\d|${WORD})|(?:to|till|until)\\s+(?:\\d|${WORD}|noon|midnight)|(?:on|for|with|and|then|in\\s+the|at|sharp|or|because|so|but|if|unless|before|after)\\b|(?:${DAY_WORD})))`;
+const AFTER_HOUR = `(?=\\s*(?:$|[,.;!?]|-\\s*(?:\\d|${WORD})|(?:to|till|until)\\s+(?:\\d|${WORD}|noon|midnight)|(?:on|for|with|and|then|in\\s+the|at|sharp|or|because|so|but|if|unless|before|after|no|wait|actually|sorry)\\b|(?:${DAY_WORD})))`;
 
 /** "Half past ten", "ten thirty", "seven o'clock", "from ten to eleven", "at 1030", "noon to 2": written the way a keyboard writes them. */
-function clocksSaid(line: string): string {
+export function clocksSaid(line: string): string {
   let t = line;
   t = t.replace(new RegExp(`\\b(?:a\\s+)?(half|quarter)\\s+(past|after|to|till|of)\\s+(${HOUR})(\\s*(?:am|pm))?\\b`, "gi"), (all, part: string, way: string, h: string, ap = "") => {
     const half = part.toLowerCase() === "half", on = /past|after/i.test(way), n = hourOf(h);
@@ -63,6 +63,12 @@ function clocksSaid(line: string): string {
   t = t.replace(new RegExp(`\\b(${HOUR})\\s*o['\\u2019]?\\s?clock\\b`, "gi"), (all, h: string) => (isHour(hourOf(h)) ? `${hourOf(h)}:00` : all));
   // "At seven", "from ten". "One by one", "a two by four" and "look at one" are not clocks.
   t = t.replace(new RegExp(`(?<!\\b(?:${HOUR}|look|looks|looking|looked|aim|aimed)\\s)(\\b(?:at|from|until|till|by|around|@)\\s+)(${WORD})\\b${AFTER_HOUR}`, "gi"), (_m, lead: string, h: string) => `${lead}${hourOf(h)}`);
+  // "Remind me at nine to call the bank" was a task called "Nine to Call the Bank", with no time on it (27 December 2026). "At one to one" is a meeting.
+  t = t.replace(new RegExp(`(?<!\\b(?:${HOUR}|look|looks|looking|looked|aim|aimed)\\s)(\\b(?:at|by|around|@)\\s+)(${WORD})\\b(?=\\s+(?:to\\s+(?!(?:\\d|(?:${WORD}|noon|midnight|the|an?|my|our|his|her|their|its)\\b))[a-z]|(?:now|instead|about|please|not)\\b))`, "gi"), (_m, lead: string, h: string) => `${lead}${hourOf(h)}`);
+  // "Move practice to five". "Switch to one of the others" is no time.
+  t = t.replace(new RegExp(`(\\b(?:move|push|bump|shift|change|switch|reschedule|resched)\\b[^,.;?\\d]{1,50}?\\s+to\\s+)(${WORD})\\b${AFTER_HOUR}`, "gi"), (_m, lead: string, h: string) => `${lead}${hourOf(h)}`);
+  // "At 6, no wait, seven": the hour he changed it to is as much an hour as the one he said first.
+  t = t.replace(new RegExp(`(\\b\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)?[,.\\s]+(?:(?:oh|no|nah|wait|actually|sorry|make\\s+(?:it|that)|i\\s+mean|i\\s+meant|scratch\\s+that|my\\s+bad|or\\s+rather)\\b[,.\\s]*)+(?:at\\s+)?)(${WORD})\\b${AFTER_HOUR}`, "gi"), (_m, lead: string, h: string) => `${lead}${hourOf(h)}`);
   // The two ends of a stretch: "ten to 11am", "ten to eleven", "5 to seven". "One to one" is a meeting, not an hour.
   t = t.replace(new RegExp(`\\b(${WORD})(\\s*(?:-|to|till|until)\\s*)(?=\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)\\b|(?:\\d{1,2}(?!\\d)|(?:${WORD})\\b)${NOT_COUNTED})`, "gi"), (all, h: string, to: string, at: number, whole: string) => {
     const next = new RegExp(`^(\\d{1,2}(?!\\d)|(?:${WORD})\\b)`, "i").exec(whole.slice(at + all.length))?.[1];

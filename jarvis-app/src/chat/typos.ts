@@ -17,7 +17,7 @@ const EVERYDAY = list(`friday monday sunday tonight message messages response ch
   answer answered contact conversation minutes together actually probably definitely supposed because before instead already between available confirm address location password basketball football softball soccer strength catcher pitcher coaches
   players parents program season behind different hundred thousand clear about could would where which there their these those every first third again right night might month months today never order think thing things early later after start check
   bring bills task tasks list lists text call note time week next last need make done move email emails coach doing going what when from that this them they with have here then than just know milk game money food bank much take back give show tell
-  find help both mark must left each also said been were will your some more over only very meant wrong lunch dinner trash stuff leave until while`).filter((w) => !OWN.includes(w));
+  find help both mark must left each also said been were will your some more over only very meant wrong lunch dinner trash stuff leave until while upcoming`).filter((w) => !OWN.includes(w));
 /** One step from one of those, and something in themselves. */
 const REAL = new Set(list(`three form taking fight fights parent importance importantly importing important minute minuets scheduled schedules scheduler practices practiced practise practised decisions suppose noting saving savins dollar alter chang appointments anointment
   weekends weekday weekdays forge forgo remembers remembered renders diner subscriptions calendars calendared bene caches dentists dentistry rewind remand remint rebind refind refiners refunders remainder remainders reminded rejoinders reindeers rescinders grocers grocer
@@ -38,7 +38,7 @@ let near: Map<string, string | null> | null = null;
 function nearly(): Map<string, string | null> {
   if (near) return near;
   const out = new Map<string, string | null>(), add = (typed: string, word: string) => { if (typed !== word) out.set(typed, out.has(typed) && out.get(typed) !== word ? null : word); };
-  for (const w of EVERYDAY) {
+  for (const w of [...EVERYDAY, "remind"]) {
     for (let i = 0; i < w.length - 1; i++) add(w.slice(0, i) + w[i + 1]! + w[i]! + w.slice(i + 2), w);
     if (w.length > 5) for (let i = 1; i < w.length; i++) add(w.slice(0, i) + w.slice(i + 1), w);
   }

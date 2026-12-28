@@ -10281,3 +10281,119 @@
 > the bank needs a call
   + task The Bank Needs a Call
   “Saved: The Bank Needs a Call Done Undo Open Task”
+
+*> remind me at nine to call the bank
+  + task Call the Bank
+  “Saved: Call the Bank Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
+*> call the bank, remind me at 9
+  + task Call the Bank
+  “Saved: Call the Bank Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
+*> I gotta call the bank so um hit me up at nine so I don't forget
+  + task Call the Bank
+  “Saved: Call the Bank Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
+*> Dinner with Kim at 7, remind me at 6
+  + event Dinner with Kim
+  + task Dinner with Kim
+  “Both Done Saved: Dinner with Kim Sat, Dec 26, 7:00 PM Saved: Dinner with Kim Sat, Dec 26, 6:00 PM Just Once Undo Both”
+
+*> pick up the kids at three thirty, remind me at three
+  + event Pick Up the Kids
+  + task Pick Up the Kids
+  “Both Done Saved: Pick Up the Kids Sun, Dec 27, 3:30 PM Saved: Pick Up the Kids Sun, Dec 27, 3:00 PM Just Once Undo Both”
+
+*> practice is gonna be at five now
+  “Team Practice Is Already Mon, Dec 28, 5:00 PM Done Open Event”
+
+*> move practice to four, sorry, six
+  ~ event Team Practice
+  “Moved Team Practice, Now Mon, Dec 28, 6:00 PM Was Mon, Dec 28, 5:00 PM Done Undo Open Event”
+
+*> dinner at six no wait seven tomorrow
+  “Dinner with Marco Is on Your Calendar Already · Sun, Dec 27, 7:00 PM Dinner with MarcoOpen Event”
+
+*> I'm linking up with Marco tomorrow at like four no my bad five o'clock in the evening
+  + event Linking Up with Marco
+  “Saved: Linking Up with Marco Sun, Dec 27, 5:00 PM Done Undo Open Event”
+
+*> Just got off the phone with Marco and we're gonna meet up tomorrow at uh 4 no wait 5 we said 5 PM so get that on my calendar for me I'll figure out where later
+  + event Meet Up with Marco
+  “Saved: Meet Up with Marco Sun, Dec 27, 5:00 PM Done Undo Open Event”
+
+*> practice went way over today so um remind me I gotta text Coach and then what am I looking at for Thursday
+  + task Text Coach
+  “Saved: Text Coach No Time Set Done Undo Open Task”
+  “Thursday, Dec 31 · Nothing Scheduled”
+
+*> Okay so tomorrow I got elite squad workout that's uh 10:30 to 12:30 and then right after that I got a lesson with Ryan Lem 12:30 to 1:30 so yeah put both of those on there for me it's gonna be a long one
+  + event Elite Squad Workout
+  + event Lesson with Ryan Lem
+  “Both Done Saved: Elite Squad Workout Sun, Dec 27, 10:30 AM to 12:30 PM Overlaps Session with Kim at 10:00 AM Saved: Lesson with Ryan Lem Sun, Dec 27, 12:30 PM to 1:30 PM Undo Both”
+
+*> scrap everything Friday
+  “Nothing scheduled that day · Nothing was cancelled”
+
+*> nix practice Tuesday
+  “No Practice Tuesday, Dec 29 · Next Is Mon, Dec 28, 5:00 PM Nothing Was Changed Team PracticeOpen Event”
+
+*> Filled up the truck just now and it was like 40 no 42 it was $42 for gas so go ahead and log that for me man gas is getting ridiculous again
+  + money_tx Gas
+  “Saved: Gas Paid Sat, Dec 26 $42 Done Undo Open Record”
+
+*> we're getting real low on baseballs so I gotta get some more ordered
+  + task Order More Baseballs
+  “Saved: Order More Baseballs Done Undo Open Task”
+
+*> we don't have any milk at the house
+  + task Get Milk
+  “Saved: Get Milk Done Undo Open Task”
+
+*> my whole to do list is a mess just wipe it all out I'm starting over
+  “Delete 4 Tasks? Finish the monthly report Call the plumber Email Josh about Friday Buy milk Delete 4 Tasks Not Now”
+
+*> text Kim my bad I'm late
+  “Text Kim Lee? My bad I'm late. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+*> every single day is the same
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
+
+*> call me at one of those numbers
+  “Going to your team · call me at one of those numbers No agent is connected yet · Kept here, and it goes the moment one is Add to My Tasks Take It Back Open The Room”
+
+*> am I clear Thursday afternoon
+  “Yes · Nothing on Your Calendar Thursday Afternoon, Dec 31”
+
+*> anything else I gotta do before I call it a day
+  “The Rest of Today · Nothing Scheduled”
+
+*> what's my #1 right now
+  “Finish the monthly report · No Deadline Then Call the plumber, Email Josh about Friday Finish the monthly reportOpen Task 2 More SourcesCall the plumber Email Josh about Friday All Tasks”
+
+*> what do I owe this mo
+  “The Next 30 Days · No Bills Due From Your Bills”
+
+*> how many min in 3 hours
+  “3 Hours Is 180 Minutes”
+
+*> man I'm tired
+  “Got it · Nothing was saved”
+
+*> I'm sitting here thinking what if we did a pitching camp in August hold onto that
+  + note A Pitching Camp in August
+  ~ note A Pitching Camp in August
+  “Saved: A Pitching Camp in August idea: a pitching camp in August Done Undo Open Note”
+
+*> tell Marco to ping me at 9
+  “Text Marco Diaz? To (555) 201-3344 Can you ping me at 9? Open in Messages Not Now”
+
+*> practice is gonna be at the park now
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
+
+*> we gotta order more baseballs
+  + task Order More Baseballs
+  “Saved: Order More Baseballs Done Undo Open Task”
+
+*> we need to talk about the roster
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
