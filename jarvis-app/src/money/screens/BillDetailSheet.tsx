@@ -21,7 +21,7 @@ import type { TrackerTx } from "../tracker";
 // the evidence line saying who said so.
 //
 // Actions are the sheet's rows, not a menu: Mark Paid (or, when a correction
-// reopened a paid bill, Confirm It Is Still Paid), Remove Paid State, Delete
+// reopened a paid bill, Confirm It Is Still Paid), Mark Unpaid, Delete
 // Bill. Delete comes back through the parent's Undo (restoreBill).
 export default function BillDetailSheet({ bill, today, onClose, onEdit, onMarkPaid, onRemovePaid, onDelete, onOpenEntity }: {
   bill: Bill;
@@ -114,7 +114,10 @@ export default function BillDetailSheet({ bill, today, onClose, onEdit, onMarkPa
       )}
       {!!d.paidAt && (
         <Group className="xs-actions">
-          <Row onClick={onRemovePaid} label="Remove Paid State" />
+          {/* MARK UNPAID, IN THE WORDS OF THE BUTTON ABOVE IT (28 December 2026, Dave: "Everything should be EASY for users."). It said
+              "Remove Paid State", which is how the code names it; the way back from Mark Paid is looked for as Mark Unpaid, and the
+              toast it raises has always said Marked Unpaid. */}
+          <Row onClick={onRemovePaid} label="Mark Unpaid" />
         </Group>
       )}
 

@@ -5,7 +5,7 @@ import { useTasks, useProfile, useNotes, useDecisions, usePeople, useSchedule, u
 import type { TaskItem } from "../TasksService";
 import type { ReminderInfo, LinkedItem } from "../../notes/types";
 import type { ProfileData } from "../../profile/types";
-import { pageSections, nextOccurrence, runsOn, isDone, scheduleKindOf, type PageTab } from "../reminders";
+import { pageSections, pageCounts, nextOccurrence, runsOn, isDone, scheduleKindOf, type PageTab } from "../reminders";
 import { catName } from "../../shared/categories";
 import { todayISO } from "../grouping";
 import { nowHHMM } from "../../today/todayData";
@@ -264,6 +264,7 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
         onOpenLinked={onOpenEntity ? openLinked : undefined}
         onResume={(id) => void pause(id, false)}
         onRestore={(id, date) => void restore(id, date)}
+        elsewhere={pageCounts(items, today, now)}
         onDelete={setConfirmDelete}
         loadFailed={loadFailed}
         onRetryLoad={() => { setLoadFailed(false); void reload(); }}

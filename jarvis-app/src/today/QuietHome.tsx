@@ -57,6 +57,8 @@ export interface HomeDoors {
   full: () => void;
   visit: (key: string) => void;
   focus: () => void;
+  /** Every task he has, on its own page (All Tasks); `at` opens it at one group. Absent on a surface with no shell behind it. */
+  tasks?: (at?: "waiting") => void;
 }
 
 // NEEDS YOU, A PLACE IN THE SIDEBAR (Dave's order of 23 December 2026, 12:41 AM: the app opens on the chat with "nothing stacked on top of it.

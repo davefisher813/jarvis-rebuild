@@ -17,8 +17,10 @@ export const DOORS: readonly Door[] = [
   { key: "needs", label: "Needs You", words: "needs you|(?:the )?briefing|what needs me", open: (d) => d.needs() },
   { key: "schedule", label: "Schedule", words: "schedule|calendar|agenda|planner", open: place("schedule") },
   { key: "reminders", label: "Reminders", words: "reminders?", open: (d) => d.reminders() },
-  { key: "today", label: "Full Day and Tasks", words: "full day|tasks?|to-?dos?|(?:task|to-?do) list|today(?: page)?|my day", open: place("today") },
-  { key: "waiting", label: "Waiting On", words: "waiting(?: on)?(?: list)?", open: (d) => d.ask("What am I waiting on?") },
+  { key: "today", label: "Full Day and Tasks", words: "full day|today(?: page)?|my day", open: place("today") },
+  // "Tasks" said on its own is the list of all of them (Dave, 28 December 2026: "And where is the full task list"); it opened the day.
+  { key: "tasks", label: "All Tasks", words: "(?:all |every |full |whole )?(?:my )?(?:tasks?|to-?dos?)(?: list)?|(?:full |whole |all )?(?:task|to-?do) list|everything i (?:have|need) to do", open: (d) => d.list("tasks") },
+  { key: "waiting", label: "Waiting On", words: "waiting(?: on)?(?: list)?", open: (d) => d.list("tasks", "waiting") },
   { key: "goals", label: "Goals", words: "goals?", open: (d) => d.list("goals") },
   { key: "projects", label: "Projects", words: "projects?", open: (d) => d.list("projects") },
   { key: "life", label: "All Areas", words: "(?:all )?areas|life(?: areas)?|your life", open: place("life") },

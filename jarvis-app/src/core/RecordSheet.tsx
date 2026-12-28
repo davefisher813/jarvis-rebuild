@@ -34,6 +34,8 @@ export interface RecordView extends RecordRef {
   edit: () => void;
   /** What that button says when the record has no editor of its own, only a page it lives on. */
   editLabel?: string;
+  /** Its editor is drawn by whoever drew this sheet, so the sheet is not closed for it: closing would take the editor with it. */
+  editStays?: boolean;
   actions?: RecordAction[];
   checks?: { title: string; items: { text: string; done: boolean; onToggle?: (() => void) | undefined; /** The task behind the line, opened in this sheet. */ ref?: RecordRef }[] } | undefined;
   /** His own words on it, drawn as written. */
@@ -80,7 +82,7 @@ export default function RecordSheet({ open, resolve, onClose }: {
       </div>
       {view.notes && <p className="rec-notes">{view.notes}</p>}
       <div className={"sheet-actions rec-acts" + (view.primary ? " sheet-actions-pair" : "")}>
-        <button type="button" className="btn btn-secondary btn-block" onClick={() => { onClose(); view.edit(); }}>{view.editLabel ?? "Edit"}</button>
+        <button type="button" className="btn btn-secondary btn-block" onClick={() => { if (!view.editStays) onClose(); view.edit(); }}>{view.editLabel ?? "Edit"}</button>
         {view.primary && <button type="button" className="btn btn-primary btn-block" onClick={() => run(view.primary!)}>{view.primary.label}</button>}
       </div>
       {view.checks && view.checks.items.length > 0 && (

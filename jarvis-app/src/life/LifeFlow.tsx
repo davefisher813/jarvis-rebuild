@@ -1,4 +1,5 @@
 import { useNamesPlace } from "../shell/whereOpen";
+import type { LifeList } from "../shell/lastPlace";
 import { useEffect, useState } from "react";
 import TasksFlow from "../tasks/TasksFlow";
 import BiggerPictureFlow from "../bigger/BiggerPictureFlow";
@@ -10,7 +11,7 @@ import CategoriesFlow from "../categories/CategoriesFlow";
 export type LifeSegment = "areas" | "tasks" | "reminders" | "projects" | "goals";
 
 export default function LifeFlow({
-  list, segment, segmentNav, taskOpenId, taskNonce, onTaskOpened, projectOpenId, projectNonce, onProjectOpened, goalOpenId, goalNonce, onGoalOpened, onOpenNote, onWhatNow, onOpenDecision, onGoEmail, onOpenEntity, onOpenCategory, startOpenId, startNonce, onStartConsumed,
+  list, listAt, segment, segmentNav, taskOpenId, taskNonce, onTaskOpened, projectOpenId, projectNonce, onProjectOpened, goalOpenId, goalNonce, onGoalOpened, onOpenNote, onWhatNow, onOpenDecision, onGoEmail, onOpenEntity, onOpenCategory, startOpenId, startNonce, onStartConsumed,
 }: {
   /** Start Now from Today: open this task's Start screen on arrival. */
   startOpenId?: string; startNonce?: number; onStartConsumed?: () => void;
@@ -21,7 +22,9 @@ export default function LifeFlow({
   onOpenCategory?: (id: string) => void;
   segment?: LifeSegment;
   /** The whole list, opened from the sidebar (Dave, 22 December 2026: "every page and list and setting ... opens from there"). */
-  list?: "projects" | "goals" | null;
+  list?: LifeList | null;
+  /** All Tasks, opened at one of its groups: the menu's Waiting On line, which is then the line lit. */
+  listAt?: "waiting" | null;
   /** Bumped by the shell on every deep link, so a link to the lens already
    *  remembered still moves a page that has since changed lens. */
   segmentNav?: number;
@@ -58,12 +61,17 @@ export default function LifeFlow({
   // AREAS LIVE ON LIFE (remodel stage 7, Alfred's audit item 19: "What survives moves to its real home"): the Settings row that
   // reordered and edited them is gone, and its page opens from the Areas head here.
   const [managing, setManaging] = useState(false);
-  useNamesPlace(list ?? bigger?.lens ?? null, 1);
+  useNamesPlace(list === "tasks" && listAt === "waiting" ? "waiting" : list ?? bigger?.lens ?? null, 1);
   useEffect(() => {
     if (segment === "projects" && projectOpenId) setBigger({ lens: "projects", nav: segmentNav ?? 0 });
     else if (segment === "goals" && goalOpenId) setBigger({ lens: "goals", nav: segmentNav ?? 0 });
     if (taskOpenId || startOpenId) setTaskHost(true);
   }, [segment, segmentNav, projectOpenId, goalOpenId, taskOpenId, startOpenId]);
+  // ALL TASKS (Dave, 28 December 2026: "And where is the full task list"): the flow that holds every task write, drawing its one whole list.
+  if (list === "tasks") return (
+    <TasksFlow all key={"all-tasks" + (segmentNav ?? 0)} goTo={listAt ?? null} openId={taskOpenId} openNonce={taskNonce} onOpenConsumed={onTaskOpened} startId={startOpenId} startNonce={startNonce}
+      onStartConsumed={onStartConsumed} onOpenNote={onOpenNote} onGoEmail={onGoEmail} onOpenEntity={onOpenEntity} onWhatNow={onWhatNow} />
+  );
   if (list) return (
     <BiggerPictureFlow key={"list-" + list + (segmentNav ?? 0)} lens={list} title={list === "goals" ? "Goals" : "Projects"} onOpenNote={onOpenNote} onOpenDecision={onOpenDecision} onGoEmail={onGoEmail}
       // A project or a goal named while its list is up opens over the list (a return to its page, shell/lastPlace.ts): its back is the list.

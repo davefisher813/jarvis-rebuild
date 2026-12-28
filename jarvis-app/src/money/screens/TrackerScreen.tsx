@@ -72,14 +72,22 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "subs", label: "Subscriptions" },
 ];
 
-export default function TrackerScreen({ onBack }: { onBack: () => void }) {
+export default function TrackerScreen({ onBack, openNew }: {
+  onBack: () => void;
+  /** Opened by Add an Expense on Finances (28 December 2026, Dave: "Everything should be EASY for users."): the screen starts on
+      Activity with the new-transaction sheet already up. */
+  openNew?: boolean;
+}) {
   useAway();
   const svc = useTracker();
   const [data, setData] = useState<TrackerData>(EMPTY_TRACKER);
   const [loaded, setLoaded] = useState(false);
   // The first read failed with nothing yet on screen: say so with Retry instead of drawing an empty ledger as if it were the person's.
   const [failed, setFailed] = useState(false);
-  const [tab, setTab] = useState<Tab>("dashboard");
+  const [tab, setTab] = useState<Tab>(openNew ? "transactions" : "dashboard");
+  // The sheet it was asked to open is owed once, and only after the first read: the sheet takes its account and its Same as Last
+  // Time from what was read, and it keeps what it opened with. Held here, not in the tab, so coming back to Activity opens nothing.
+  const [newOwed, setNewOwed] = useState(!!openNew);
   const [month, setMonth] = useState(() => thisMonth());
   const [seeding, setSeeding] = useState(false);
 
@@ -166,7 +174,8 @@ export default function TrackerScreen({ onBack }: { onBack: () => void }) {
         <Dashboard month={month} onMonth={setMonth} txs={monthTxs} receipts={recs.receipts} data={data} onSaved={refresh} />
       )}
       {!(failed && !loaded) && tab === "transactions" && (
-        <Transactions data={data} month={month} receipts={recs.receipts} bills={recs.bills} onSaved={refresh} />
+        <Transactions data={data} month={month} receipts={recs.receipts} bills={recs.bills} onSaved={refresh}
+          openNew={newOwed && loaded} onOpenedNew={() => setNewOwed(false)} />
       )}
       {!(failed && !loaded) && tab === "budgets" && (
         <Budgets month={month} onMonth={setMonth} data={data} receipts={recs.receipts} onSaved={refresh} />
@@ -239,7 +248,7 @@ function MonthNav({ month, onMonth }: { month: string; onMonth: (m: string) => v
   );
 }
 
-// A SECTION'S ACTION IS ITS HEAD'S CAPSULE (Dave 2026-10-05, locked): Add an account, Add Manually, Add a Category,
+// A SECTION'S ACTION IS ITS HEAD'S CAPSULE (Dave 2026-10-05, locked): Add an account, Add Transaction, Add a Category,
 // Add a subscription sit here, as New Event and Schedule sit on Today's Tonight head, never in a card or at the foot of a
 // list. A section with nothing in it draws its head and the capsule only (rule 12).
 function SectionHead({ label, count, action }: { label: string; count?: number; action?: { label: string; onClick: () => void; busy?: boolean; aria?: string } }) {
@@ -329,7 +338,8 @@ function Dashboard({ month, onMonth, txs, receipts, data, onSaved }: {
         <div className="empty-state empty-compact">
           <div className="empty-icon cat-fg-green"><Wallet className="ic" /></div>
           <div className="empty-title">No Tracker Accounts Yet</div>
-          <div className="empty-sub">The Accounts in Money Are Kept Apart from These</div>
+          {/* The page is named Finances (28 December 2026): "Money" was its old name, and nothing on the screen is called that. */}
+          <div className="empty-sub">The Accounts in Finances Are Kept Apart from These</div>
         </div>
       )}
       {acct && (
@@ -420,8 +430,10 @@ function Dashboard({ month, onMonth, txs, receipts, data, onSaved }: {
 
 type Editing = { kind: "new" } | { kind: "edit"; tx: TrackerTx } | null;
 
-function Transactions({ data, month, receipts, bills, onSaved }: {
+function Transactions({ data, month, receipts, bills, onSaved, openNew, onOpenedNew }: {
   data: TrackerData; month: string; receipts: Receipt[]; bills: Bill[]; onSaved: () => Promise<void>;
+  /** True once, when the screen was opened to add a transaction and its first read is in. */
+  openNew?: boolean; onOpenedNew?: () => void;
 }) {
   const svc = useTracker();
   const ledger = useOptionalLedger();
@@ -429,6 +441,12 @@ function Transactions({ data, month, receipts, bills, onSaved }: {
   const [cat, setCat] = useState("all");
   const [acct, setAcct] = useState("all");
   const [editing, setEditing] = useState<Editing>(null);
+  useEffect(() => {
+    if (!openNew) return;
+    setEditing({ kind: "new" });
+    // Asked once: the parent stops owing it the moment it is opened.
+    onOpenedNew?.();
+  }, [openNew, onOpenedNew]);
 
   const cats = useMemo(() => knownCategories(data.txs), [data.txs]);
   // What the sheet's category picker offers: what the ledger has seen (rows,
@@ -541,7 +559,11 @@ function Transactions({ data, month, receipts, bills, onSaved }: {
         </div>
       </div>
 
-      <SectionHead label="Transactions" count={shown.length} action={{ label: "Add Manually", onClick: () => setEditing({ kind: "new" }) }} />
+      {/* IT SAYS WHAT IT ADDS (28 December 2026, Dave: "Everything should be EASY for users."). "Add Manually" named how, not what, and
+          nobody looking to write down what they spent looks for that word. The sheet takes both directions (Money Out, Money In),
+          so the capsule names the thing the head counts and the sheet makes. "Add an Expense or Income" was measured and not kept:
+          at 390 and 375 wide it cut this head's own name to "Transact". The plain door for an expense is the line on Finances. */}
+      <SectionHead label="Transactions" count={shown.length} action={{ label: "Add Transaction", onClick: () => setEditing({ kind: "new" }) }} />
       {(shown.length > 0 || data.txs.length > 0) && <div className="pad-x"><div className="card list-card-ruled">
         {shown.map((t) => (
           // A payment's tap is its sheet (every action); the swipe and the menu are Delete, with the way back.
@@ -575,7 +597,7 @@ function Transactions({ data, month, receipts, bills, onSaved }: {
           </MoneyRow>
         ))}
         {/* "Nothing Tracked Yet" is gone (2026-10-05, visual catalog gate, R1):
-            the head's 0 says it and Add Manually, on that head, is the next
+            the head's 0 says it and Add Transaction, on that head, is the next
             thing. Only a filter that hides every row says so, because the 0
             does not say why. There is no bank connection in this version:
             every transaction is one the person adds, or one they approve from
@@ -590,7 +612,7 @@ function Transactions({ data, month, receipts, bills, onSaved }: {
         return (
           <TxSheet
             initial={tx ? tx.data : {
-              // TODAY WHEN THE MONTH ON SCREEN IS THIS ONE (live audit, 2026-10-19: Add Manually opened on 10/15). Another month has no "today", so
+              // TODAY WHEN THE MONTH ON SCREEN IS THIS ONE (live audit, 2026-10-19: a new transaction opened on 10/15). Another month has no "today", so
               // it keeps the middle of that month, a day inside it.
               date: month === thisMonth() ? todayISO() : month + "-15", month, merchant: "", name: "", amountCents: 0,
               category: "Other", account: data.accounts[0]?.data.name ?? "",

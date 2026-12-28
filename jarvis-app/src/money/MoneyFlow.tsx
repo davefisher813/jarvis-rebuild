@@ -48,6 +48,7 @@ import MoneyRow, { type RowVerb } from "./MoneyRow";
 import { useDeleteAsk } from "../shared/useDeleteAsk";
 import RowActionSheet, { type RowAction } from "../shared/RowActionSheet";
 import RowCtxAction from "../shared/RowCtxAction";
+import { lineMark } from "../shared/lineIcons";
 
 const CHEV = <div className="chev" />;
 const PLUS = <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>;
@@ -310,12 +311,22 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
     if (!text.trim() || !isFinite(amt) || amt <= 0) { showToast({ message: "Needs an Amount Over Zero" }); return false; }
     if (!goalsSvc) return false;
     const d = todayISO();
+    // The list as it stood, for the way back (28 December 2026, Dave: "Everything should be EASY for users."). An amount typed wrong
+    // used to be a trip to the goal's own page, two places away, to find the entry and remove it.
+    const before = g.data.saved ?? [];
     // HMN-F-09: the receipt below is a claim that the money landed, so it
     // fires only after the write resolved.
-    if (!(await attemptWrite(() => goalsSvc.update(g.id, { saved: [...(g.data.saved ?? []), { d, amount: amt }] })))) return false;
+    if (!(await attemptWrite(() => goalsSvc.update(g.id, { saved: [...before, { d, amount: amt }] })))) return false;
     setSaveInto(null);
     await loadGoals();
-    showToast({ message: formatMoney(amt) + " toward " + g.data.title });
+    showToast({
+      message: formatMoney(amt) + " toward " + g.data.title,
+      actionLabel: "Undo",
+      onAction: () => void (async () => {
+        await attemptWrite(() => goalsSvc.update(g.id, { saved: before }));
+        await loadGoals();
+      })(),
+    });
     return true;
   };
   // THE SET-ASIDE SHEET (Dave 2026-10-05: a set-aside row opens itself in the sheet it was made in, filled, and Save
@@ -517,6 +528,8 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
 
   // Take the paid state off. The toast's Undo puts back exactly what was there:
   // the payment link for a matched payment, the person's word otherwise.
+  // It is drawn as Mark Unpaid (28 December 2026, Dave: "Everything should be EASY for users."): "Remove Paid State" was the
+  // code's name for it, and the toast below has always said Marked Unpaid.
   const removePaidState = async (b: Bill) => {
     if (!ledger) return;
     const was = b.data;
@@ -566,9 +579,20 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
       showToast({ message: "Already Paid · Next Rolls In" });
       return;
     }
+    // The bill as it stood, read before the flip, for the way back (28 December 2026, Dave: "Everything should be EASY for
+    // users."). A bill that repeats rolls to its next date when it is paid, and the line above then refuses a second tap, so one
+    // marked paid by mistake had no way back at all. Undo puts back the fields a tick changes and nothing else
+    // (TasksService.restoreCompletion), never a second flip.
+    const before = await tasksSvc.task(b.id);
     // The paid check is a flip by design; a flip the store refused is a failure (issue 102).
     if (!(await attemptWrite(async () => { if (!(await tasksSvc.toggleDone(b.id))) throw new Error("not written"); }))) return;
     await reload();
+    if (!before) return;
+    showToast({
+      message: before.done ? "Marked Unpaid" : "Marked Paid",
+      actionLabel: "Undo",
+      onAction: async () => { await attemptWrite(() => tasksSvc.restoreCompletion(b.id, before)); await reload(); },
+    });
   };
 
   // A legacy bill's delete (its row, its menu and its sheet), with a snapshot taken BEFORE the write, so Undo restores the bill's
@@ -594,7 +618,8 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
   // ONE SHAPE FOR THE WHOLE COLUMN (2026-10-05, round 2: "$2,200, $89 and $148" beside a $49.99 would not line up): when any
   // dollar bill carries cents, every bill in the card is drawn with two decimals.
   const billCents = listHasCents(entries.map((e) => (e.kind === "legacy" ? (e.task.data.bill?.amount ?? 0) : e.bill.data.currency === DEFAULT_CURRENCY ? e.bill.data.amountCents / 100 : 0)));
-  const anchor = payday && payHalfOn && entries.length > 0
+  // paydayLine says nothing when no bill leaves before payday, with or without bills on the list, so it is asked either way.
+  const anchor = payday && payHalfOn
     ? paydayLine(payday, bills, today, ledgerBillsOut(ledgerBills, paydayNext(payday, today), today))
     : null;
 
@@ -760,7 +785,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
         menu={[
           ...(canPay ? [{ label: "Mark Paid", onPick: pay }] : []),
           ...(canPay ? payLinkAction(d.payUrl, open) : []),
-          ...(d.paidAt ? [{ label: "Remove Paid State", onPick: () => void removePaidState(bill) }] : []),
+          ...(d.paidAt ? [{ label: "Mark Unpaid", onPick: () => void removePaidState(bill) }] : []),
           { label: "Edit", onPick: () => setBillSheet({ kind: "editLedger", id: bill.id }) },
           { label: "Delete", destructive: true, onPick: () => askLedgerBill(bill) },
         ]}
@@ -849,7 +874,8 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
   // in this scroll: it is four tabs over a month of transactions, which is a
   // place you go rather than something you glance at on the way past. This
   // page keeps every section it already had.
-  const [tracker, setTracker] = useState(false);
+  // "expense" opens it on Activity with the new-transaction sheet already up: the Add an Expense line below.
+  const [tracker, setTracker] = useState<false | "page" | "expense">(false);
   // Self-reported and it says so, then the day it was entered, as a date (§AM F5). One wrapping line of facts, the dot drawn by the CSS.
   const balanceFacts = (
     <div className="pad-x"><div className="conn-meta">
@@ -862,7 +888,14 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
 
   // Back from the tracker re-reads: the row under it says this month's net
   // and the tracker is where that number changes.
-  if (tracker) return <TrackerScreen onBack={() => { setTracker(false); void reload(); }} />;
+  if (tracker) return <TrackerScreen openNew={tracker === "expense"} onBack={() => { setTracker(false); void reload(); }} />;
+
+  // THE PAGE WITH NOTHING ON IT (28 December 2026, Dave: "Everything should be EASY for users."). It used to be asked of accounts,
+  // bills and tagged tasks alone, so a person saving toward a goal, or with a payday set, or with a bill already paid this month,
+  // and none of those three, was told No Accounts Yet and shown none of it. Nothing here waits on something else being there first.
+  // A first read that failed keeps this branch: it is the one that says so.
+  const nothingYet = loadFailed || (accounts.length === 0 && entries.length === 0 && tagged.length === 0
+    && savingsGoals.length === 0 && !(payday && payHalfOn) && paidMonth.count === 0);
 
   // WHERE IT WENT. The hero answers what is left; this is the door to the
   // other half. It is rendered in both branches below on purpose: a page
@@ -874,7 +907,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
   // foot of the page with no head of its own: a head over one line is not a section (the hierarchy sweep).
   const trackerRow = (
     <div className="pad-x money-door">
-      <CoreLine mark={kindMark("money")} title="Tracker" onOpen={() => setTracker(true)}
+      <CoreLine mark={kindMark("money")} title="Tracker" onOpen={() => setTracker("page")}
         tone={monthNet != null && monthNet > 0 ? "good" : undefined}
         facts={[
           monthNet != null && monthNet > 0 && lineCase(`${fmtCents(monthNet)} more in`),
@@ -882,6 +915,15 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
           monthNet === 0 && "Even This Month",
           "Spending, Budgets and Subscriptions",
         ]} />
+      {/* ADD AN EXPENSE IS A LINE ON THIS PAGE (28 December 2026, Dave: "Everything should be EASY for users."). Writing down what
+          was spent was the Tracker, then its Activity tab, then a capsule that said Add Manually: three taps and no word of it here.
+          The line opens that same sheet in one. It stands with the Tracker in both branches, as the Tracker does, so a page with
+          nothing on it has it too. */}
+      <CoreLine mark={lineMark("add")} title="Add an Expense" onOpen={() => setTracker("expense")} />
+      {/* A page with nothing on it has no Bills head to carry Set Up Payday, so the door is a line here until there is one. */}
+      {nothingYet && !loadFailed && payHalfOn && !payday && (
+        <CoreLine mark={lineMark("calendar")} title="Set Up Payday" onOpen={() => setPaydayOpen(true)} />
+      )}
     </div>
   );
 
@@ -902,10 +944,10 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
       {brief.length > 0 && (
         <section className="core-sect">
           <div className="core-secthead"><h2 className="core-h2"><span>This Month</span></h2></div>
-          <div className="core-lines">{brief.map((r) => <CoreLine key={r.id} mark={kindMark("money")} title={r.title} facts={r.facts} onOpen={() => setTracker(true)} />)}</div>
+          <div className="core-lines">{brief.map((r) => <CoreLine key={r.id} mark={kindMark("money")} title={r.title} facts={r.facts} onOpen={() => setTracker("page")} />)}</div>
         </section>
       )}
-      {accounts.length === 0 && entries.length === 0 && tagged.length === 0 ? (
+      {nothingYet ? (
         <>
         {loadFailed ? <LoadFailed what="Your Money" onRetry={() => { setLoadFailed(false); void reload(); }} /> : (
         <CoreSection title="Accounts" action={<span className="core-tools core-head-doors">
@@ -994,8 +1036,13 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
           {/* SET UP PAYDAY IS A SECTION ACTION, SO IT IS THE HEAD'S SECOND CAPSULE (2026-10-05, round 2, D1 and D2: it was a bare
               row with a chevron at the foot of the Bills card, its title 54px left of every bill's). It shows only while
               there is no payday; once one is set, the payday row at the top of the card is the door to it. */}
+          {/* IT DOES NOT WAIT FOR A BILL (28 December 2026, Dave: "Everything should be EASY for users."). The capsule was drawn only
+              with a bill on the list, and the payday row is drawn only when a bill leaves before payday, so a payday with no such
+              bill could be set from nowhere and, once set, opened from nowhere. Where that row is not drawn, Edit Payday takes the
+              same seat: still two capsules at most. */}
           <div className="sh2 sh2-quiet"><span className="t">Bills</span>{entries.length > 0 && <span className="n">{entries.length}</span>}
-            {payHalfOn && !payday && entries.length > 0 && <button className="see-all pill-action" onClick={() => setPaydayOpen(true)}>Set Up Payday</button>}
+            {payHalfOn && !payday && <button className="see-all pill-action" onClick={() => setPaydayOpen(true)}>Set Up Payday</button>}
+            {payHalfOn && payday && !anchor && <button className="see-all pill-action" onClick={() => setPaydayOpen(true)}>Edit Payday</button>}
             <button className="see-all pill-action" onClick={() => setBillSheet({ kind: "new" })}>Add Bill</button></div>
           {hasBillRows && <div className="pad-x"><div className="card list-card-ruled">{billRows}</div></div>}
           {suggestion && (

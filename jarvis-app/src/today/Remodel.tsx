@@ -58,10 +58,12 @@ export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[
 type Line=Need&{open:()=>void;follow?:string;parts?:readonly string[]};
 const DAY_MS=86_400_000;
 
-export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,more,waiting,today,openWaiting,addressesOf,above,onLead,clash,countOnly,also,onUnread,asks}:{limit:number;
+export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,more,allTasks,waiting,today,openWaiting,addressesOf,above,onLead,clash,countOnly,also,onUnread,asks}:{limit:number;
   /** WHAT HE LEFT WAITING IN A CONVERSATION (Dave's order, 26 December 2026: "anything needing him parks in Needs You"): each card still open in any of
    *  his chats is one line here, the card itself and never a copy of it. Null: not read yet, so nothing is said about the count. */
   asks?:readonly AskNeed[]|null;tasks:TaskItem[];open:(id:string)=>void;owner:string;hub:()=>void;more:()=>void;
+  /** The page that holds every task (All Tasks, 28 December 2026), at its Waiting group when asked. Absent, the rest of a list is on Full Day, as it was. */
+  allTasks?:(at?:"waiting")=>void;
   /** EVERY ROW NAMES THE ACTUAL THING (Dave, 26 December 2026). What a flagged line is about is named from all he has: `everyTask` is every
    *  task and reminder (a reminder is never one of today's `tasks`, which is why seven rows once said "A Reminder"), `events` his calendar.
    *  Absent means not read, and then nothing is hidden on the strength of it. */
@@ -323,10 +325,10 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
     {shown.map(n=>{ const l=byKey.get(n.key)!; return <button className="hg-line" key={n.key} {...(l.follow ? {"data-follow":l.follow} : {})} {...(l.list==="look" ? {"data-about":l.about} : {})} onClick={l.open}><KindGlyph kind={n.kind} /><span className="hg-line-words">{n.title}
       {l.parts ? <span className="detail">{l.parts.map((w,i)=><span className="core-fact" key={i}>{w}</span>)}</span> : n.why && <span className="detail">{n.tone ? <span className={"fact "+n.tone}>{n.why}</span> : n.why}</span>}</span></button>; })}
     {!!left.ask && <HomeDoor kind="decision" onClick={()=>byKey.get(queue.filter(n=>n.list==="ask" && !shown.includes(n))[0]!.key)?.open()} left={left.ask}>All Waiting in the Chat</HomeDoor>}
-    {!!left.follow && <HomeDoor kind="mail" onClick={more} left={left.follow}>All You’re Waiting On</HomeDoor>}
+    {!!left.follow && <HomeDoor kind="mail" onClick={allTasks ? ()=>allTasks("waiting") : more} left={left.follow}>All You’re Waiting On</HomeDoor>}
     {!!left.look && <HomeDoor kind="assistant" onClick={hub} left={left.look}>{STATE_WORDS.all}</HomeDoor>}
     {!!left.question && <HomeDoor kind="decision" onClick={hub} left={left.question}>All Questions</HomeDoor>}
-    {!!left.task && <HomeDoor kind="task" onClick={more} left={left.task}>All Tasks</HomeDoor>}
+    {!!left.task && <HomeDoor kind="task" onClick={allTasks ? ()=>allTasks() : more} left={left.task}>All Tasks</HomeDoor>}
     {looking && <OptionsSheet title={looking.lines[0]} onClose={()=>look(null)} rows={[
       ...(looking.act==="settle" ? [{key:"yes",icon:"check" as const,label:STATE_WORDS.happened,onClick:()=>void settle(looking.id,"happened")},{key:"no",icon:"cancel" as const,label:STATE_WORDS.didNot,onClick:()=>void settle(looking.id,"didNot")}]
         : looking.act==="ack" ? [{key:"seen",icon:"check" as const,label:STATE_WORDS.gotIt,onClick:()=>void settle(looking.id,"seen")}] : []),

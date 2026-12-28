@@ -57,7 +57,9 @@ export interface GoalData {
   achievedOn?: string | null;
   measure?: import("../bigger/measure").Measure;
   by?: string;
-  dropped?: { on: string; decisionId?: string };
+  // null is how a dropped goal picked back up CLEARS it (28 December 2026), as achievedOn above: a cleared field writes null. Every
+  // reader asks whether it is set, so null reads as a goal that was never put down.
+  dropped?: { on: string; decisionId?: string } | null;
 }
 export interface Area { id: string; data: AreaData; }
 export interface Goal { id: string; data: GoalData; }

@@ -237,11 +237,14 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
   // word and the day. "Didn't" offers Change It, which is the supersede
   // path, because a call that did not work usually wants a new call.
   const markOutcome = async (rec: DecisionRecord, word: OutcomeWord) => {
+    const was = rec.data.outcome;
     const ok = await attemptWrite(() => svc.markOutcome(rec.id, word));
     if (!ok) return;
     await reload();
     if (word === "didnt") showToast({ message: "Marked Didn't", actionLabel: "Change It", onAction: () => setSheet({ kind: "supersede", oldId: rec.id }) });
-    else showToast({ message: "Marked " + OUTCOME_LABEL[word] });
+    // A word tapped by mistake goes back to what the record said before, or to nothing (28 December 2026, "Everything should be EASY for
+    // users."): the three words can be changed for one another on the page, and none of them could be taken off.
+    else showToast({ message: "Marked " + OUTCOME_LABEL[word], actionLabel: "Undo", onAction: async () => { await attemptWrite(() => svc.update(rec.id, { outcome: was })); await reload(); } });
   };
 
   // C-54: one memory, two relationships. The strand carries the decision as
@@ -313,7 +316,9 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
             onBack={goList}
             actions={<>
               <BarAction label="Edit" onClick={() => setEditing(true)}>{PEN}</BarAction>
-              {!newer && <BarAction label="More" onClick={() => setMenu("more")}><MoreHorizontal className="ic" /></BarAction>}
+              {/* A REPLACED DECISION CAN STILL BE DELETED (28 December 2026). The bar's More was not drawn on one, and it is on no list
+                  to swipe, so a decision changed once could never be removed. Its menu holds the one thing that still applies. */}
+              <BarAction label="More" onClick={() => setMenu("more")}><MoreHorizontal className="ic" /></BarAction>
             </>}
             // THE DECISION IS THE TITLE (the round 2 review: the biggest type on the page said the generic word "Decision" while the
             // real call sat in a smaller card under a DECIDED label, and wrapped with a one-word widow). The bar keeps the small
@@ -593,14 +598,14 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
 
           <div className="screen-foot" />
         </div>
-        {menu === "more" && !newer && (
+        {menu === "more" && (
           <RowActionSheet
             title="Decision"
             actions={[
-              ...(d.revokedAt
+              ...(newer ? [] : d.revokedAt
                 ? [{ label: "Put It Back in Force", onPick: () => void setForce(record, true) }]
                 : [{ label: "Change It", onPick: () => setSheet({ kind: "supersede", oldId: record.id }) }, { label: "Revoke It", onPick: () => void setForce(record, false) }]),
-              ...(strands && !d.ruleStrandId ? [{ label: "Make It a Rule", onPick: () => void makeRule(record) }] : []),
+              ...(!newer && strands && !d.ruleStrandId ? [{ label: "Make It a Rule", onPick: () => void makeRule(record) }] : []),
               // A decision is the reasoning nobody can rebuild, so the delete stands behind its own confirm (button audit 2026-09-19).
               { label: "Delete Decision", destructive: true, onPick: () => setMenu("confirm") },
             ]}

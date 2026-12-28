@@ -1,0 +1,171 @@
+// @vitest-environment jsdom
+// ALL TASKS (Dave, 28 December 2026, on his phone: "And where is the full task list"; the same day: "Everything should be EASY for users.").
+// One page that holds every task he has: Overdue, Today, Later, No Date, Waiting, Done, in that order, with nothing hidden behind a view
+// that stands on when it opens, counts that are the rows under them, and the way to add one in view on an account that holds nothing.
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import "@testing-library/jest-dom";
+import { NotesProvider } from "../data/NotesProvider";
+import { Store, InMemoryAdapter } from "@core";
+import { TasksService, type TaskItem } from "./TasksService";
+import TasksFlow from "./TasksFlow";
+import { todayISO } from "./grouping";
+import { addDays } from "../schedule/calendar";
+import { allTasks, allTasksLead, openCount, DONE_FIRST } from "./allTasks";
+import { WaitingService } from "../substrate/waiting/WaitingService";
+import { subscribeToast, resetToasts, type ToastState } from "../shared/toast";
+
+let seen: ToastState[] = [];
+let stop: () => void = () => {};
+beforeEach(() => { localStorage.clear(); resetToasts(); seen = []; stop = subscribeToast((t) => { if (t) seen.push(t); }); });
+afterEach(() => stop());
+
+const today = todayISO();
+const world = () => { const userId = "all-tasks-" + Math.random().toString(36).slice(2), store = new Store(new InMemoryAdapter()); return { userId, store, svc: new TasksService(store, userId), waiting: new WaitingService(store, userId) }; };
+const mount = (w: ReturnType<typeof world>, goTo?: "waiting") => render(<NotesProvider userId={w.userId} store={w.store}><TasksFlow all {...(goTo ? { goTo } : {})} /></NotesProvider>);
+
+/** The groups as the page draws them: each head's name, the count beside it, and the rows under it down to the next head. */
+function drawn(): { name: string; count: number; rows: string[] }[] {
+  const out: { name: string; count: number; rows: string[] }[] = [];
+  for (const el of document.querySelectorAll<HTMLElement>(".sh2, .task-row .task-title, .core-line .core-line-title")) {
+    if (el.classList.contains("sh2")) out.push({ name: el.querySelector(".t")!.textContent!, count: Number(el.querySelector(".n")!.textContent), rows: [] });
+    else out[out.length - 1]?.rows.push(el.textContent!.replace(/(?:\d+ (?:Days?|Weeks?) Late|Over a Month)$/, ""));
+  }
+  return out;
+}
+
+async function full(w: ReturnType<typeof world>) {
+  await w.svc.createTask("Renew the Lease", { due: addDays(today, -3) });
+  await w.svc.createTask("Call the Bank", { due: today });
+  await w.svc.createTask("Book the Flights", { due: addDays(today, 1) });
+  await w.svc.createTask("Plan the Reunion", { due: addDays(today, 40) });
+  await w.svc.createTask("Clean the Garage");
+  const held = (await w.svc.createTask("Send the Contract", { due: addDays(today, -1) }))!;
+  await w.svc.setBlocked(held, { what: "the signed copy from legal", since: today });
+  const done = (await w.svc.createTask("Pay the Deposit", { due: today }))!;
+  await w.svc.toggleDone(done);
+  await w.waiting.create({ title: "The Signed Roster", waitingFor: "the signed roster", counterpartyDisplay: "Coach Miller", status: "open", startedAt: new Date().toISOString() });
+  await w.waiting.create({ title: "An Old One", waitingFor: "it", counterpartyDisplay: "Kim", status: "resolved", startedAt: new Date().toISOString() });
+}
+
+describe("All Tasks: every task in one list", () => {
+  it("draws the six groups in his order, each task once, and every count is the rows under it", async () => {
+    const w = world();
+    await full(w);
+    mount(w);
+    await screen.findByText("Renew the Lease");
+    await screen.findByText("The Signed Roster");
+    const g = drawn();
+    expect(g.map((x) => x.name)).toEqual(["Overdue", "Today", "Later", "No Date", "Waiting", "Done"]);
+    expect(Object.fromEntries(g.map((x) => [x.name, x.rows]))).toEqual({
+      Overdue: ["Renew the Lease"], Today: ["Call the Bank"], Later: ["Book the Flights", "Plan the Reunion"], "No Date": ["Clean the Garage"],
+      // A task that cannot move yet, and the thing somebody owes him. The one already handled is not waiting.
+      Waiting: ["Send the Contract", "The Signed Roster"], Done: ["Pay the Deposit"],
+    });
+    for (const x of g) expect(x.count, x.name).toBe(x.rows.length);
+    // Every task in the store is on the page, once.
+    const every = (await w.svc.listTasks()).map((t) => t.data.text).sort();
+    expect(g.flatMap((x) => x.rows).filter((r) => r !== "The Signed Roster").sort()).toEqual(every);
+    // No view is picked for him: there is no filter to be standing on.
+    expect(document.querySelector(".seg, [role=tablist], .filter-chip")).toBeNull();
+    expect(screen.getByText("You have 6 open tasks, 1 of them late.")).toBeInTheDocument();
+  });
+
+  it("an account with nothing in it says so and offers the first one, and the first one lands on the page", async () => {
+    const w = world();
+    mount(w);
+    await screen.findByText("No Tasks Yet");
+    expect(screen.getByText("Nothing is here yet, so add the first one.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add a Task" }));
+    fireEvent.change(await screen.findByPlaceholderText(/What needs/i), { target: { value: "buy the paint" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(drawn().find((x) => x.name === "No Date")?.rows).toEqual(["Buy the Paint"]));
+    expect(screen.queryByText("No Tasks Yet")).not.toBeInTheDocument();
+    // Waiting has no row yet and still shows its own Add, because the page's Add makes a task.
+    expect(drawn().find((x) => x.name === "Waiting")).toMatchObject({ count: 0, rows: [] });
+  });
+
+  it("ticking a task moves it to Done on the same page, with Undo, and unticking brings it back", async () => {
+    const w = world();
+    const id = (await w.svc.createTask("Call the Bank", { due: today }))!;
+    mount(w);
+    await screen.findByText("Call the Bank");
+    const check = () => within(screen.getByText("Call the Bank").closest(".task-row") as HTMLElement).getByRole("checkbox");
+    fireEvent.click(check());
+    await waitFor(() => expect(drawn().find((x) => x.name === "Done")?.rows).toEqual(["Call the Bank"]));
+    expect((await w.svc.task(id))?.done).toBe(true);
+    expect(drawn().some((x) => x.name === "Today")).toBe(false);
+    expect(seen.some((t) => t.actionLabel === "Undo")).toBe(true);
+    fireEvent.click(check());
+    await waitFor(() => expect(drawn().find((x) => x.name === "Today")?.rows).toEqual(["Call the Bank"]));
+    expect((await w.svc.task(id))?.done).toBe(false);
+  });
+
+  it("something he is waiting on is added from the page, opens to Mark Handled, and can be changed", async () => {
+    const w = world();
+    await w.svc.createTask("Call the Bank", { due: today });
+    mount(w);
+    await screen.findByText("Call the Bank");
+    fireEvent.click(screen.getByRole("button", { name: "Add Something You’re Waiting On" }));
+    fireEvent.change(await screen.findByLabelText("What You Are Waiting On"), { target: { value: "the signed waiver" } });
+    fireEvent.change(screen.getByLabelText("Who You Are Waiting On"), { target: { value: "Marco Diaz" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(drawn().find((x) => x.name === "Waiting")?.rows).toEqual(["The Signed Waiver"]));
+    const made = (await w.waiting.list())[0]!;
+    expect(made.data).toMatchObject({ title: "The Signed Waiver", counterpartyDisplay: "Marco Diaz", status: "open" });
+    expect(seen.find((t) => t.message === "Added to Waiting")?.actionLabel).toBe("Undo");
+
+    // It opens its own sheet. One he typed has no mail behind it, so its button is Edit, never Open in Email.
+    fireEvent.click(screen.getByRole("button", { name: /The Signed Waiver/ }));
+    await screen.findByRole("button", { name: "Mark Handled" });
+    expect(screen.queryByRole("button", { name: "Open in Email" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(await screen.findByLabelText("Who You Are Waiting On"), { target: { value: "Marco D" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(async () => expect((await w.waiting.get(made.id))?.data.counterpartyDisplay).toBe("Marco D"));
+    const saved = seen.find((t) => t.message === "Saved");
+    expect(saved?.actionLabel).toBe("Undo");
+    await saved!.onAction!();
+    expect((await w.waiting.get(made.id))?.data.counterpartyDisplay).toBe("Marco Diaz");
+
+    // Handled is his word, and it leaves the list.
+    await waitFor(() => expect(screen.getByRole("button", { name: /The Signed Waiver/ })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /The Signed Waiver/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Mark Handled" }));
+    await waitFor(async () => expect((await w.waiting.get(made.id))?.data.status).toBe("resolved"));
+    await waitFor(() => expect(drawn().find((x) => x.name === "Waiting")).toMatchObject({ count: 0 }));
+  });
+
+  it("a long Done list shows its real count, the newest part of it, and one line for the rest", async () => {
+    const w = world();
+    for (let i = 0; i < DONE_FIRST + 3; i++) { const id = (await w.svc.createTask("Finished Thing " + (i + 1), { due: today }))!; await w.svc.toggleDone(id); }
+    mount(w);
+    await screen.findByText("Finished Thing 1");
+    const done = () => drawn().find((x) => x.name === "Done")!;
+    expect(done().count).toBe(DONE_FIRST + 3);
+    expect(done().rows).toHaveLength(DONE_FIRST);
+    fireEvent.click(screen.getByRole("button", { name: `Show All ${DONE_FIRST + 3} Done Tasks` }));
+    await waitFor(() => expect(done().rows).toHaveLength(DONE_FIRST + 3));
+  });
+});
+
+describe("the groups are cut from the one partition every task list goes through", () => {
+  const t = (text: string, data: Partial<TaskItem["data"]> = {}): TaskItem => ({ id: text, data: { text, category: "", done: false, ...data } as TaskItem["data"] });
+  it("a reminder is not a task, and a task the mail made stands in a group of its own until he says such tasks join his lists", () => {
+    const items = [t("A", { due: today }), t("R", { due: today, reminder: { schedule: "once" } as never }), t("M", { due: today, source: { kind: "email", id: "m1" } as never, fromThread: "th1" })];
+    const apart = allTasks(items, today, false), joined = allTasks(items, today, true);
+    expect(apart.today.map((i) => i.id)).toEqual(["A"]);
+    expect([...apart.email, ...joined.today].map((i) => i.id).filter((id) => id === "R")).toEqual([]);
+    // Wherever the mail's task stands, it is on the page exactly once.
+    for (const g of [apart, joined]) expect([...g.overdue, ...g.today, ...g.later, ...g.nodate, ...g.email, ...g.waiting, ...g.done].filter((i) => i.id === "M").length).toBeLessThanOrEqual(1);
+    expect(openCount(joined)).toBeGreaterThanOrEqual(openCount(apart));
+  });
+  it("the page's sentence is counted from the groups", () => {
+    const none = allTasks([], today, true);
+    expect(allTasksLead(none, 0)).toBe("Nothing is here yet, so add the first one.");
+    expect(allTasksLead(none, 2)).toBe("No task is open, and you are waiting on 2 things.");
+    expect(allTasksLead(allTasks([t("A", { due: addDays(today, -1) })], today, true), 0)).toBe("You have 1 open task, and it is late.");
+    expect(allTasksLead(allTasks([t("A", { due: today }), t("B")], today, true), 0)).toBe("You have 2 open tasks, 1 of them due today.");
+    expect(allTasksLead(allTasks([t("A", { done: true })], today, true), 0)).toBe("Nothing is open, and 1 task is done.");
+  });
+});

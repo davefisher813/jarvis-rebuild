@@ -989,8 +989,11 @@ export default function TodayFlow({
       setMomentum(next ? { task: next, afterCategory: before.category ?? "" } : null);
     }
     const advanced = before && !before.done ? movedByTask(before, id) : null;
+    // EVERY TICK HAS ITS UNDO (28 December 2026, "Everything should be EASY for users."). A tick that came back from a slide, or that moved
+    // a project along, said something kinder than the stock line and dropped the Undo with it.
+    const undoTick = async () => { if (!before) return; await attemptWrite(() => tasks.restoreCompletion(id, before)); await reload(); };
     if (comeback) {
-      showToast({ message: comeback });
+      showToast({ message: comeback, actionLabel: "Undo", onAction: undoTick });
     } else if (advanced?.moved.cleared) {
       // The moment, offered at the moment. Delayed rewards are the ones ADHD
       // discounts hardest, so finishing the project is one tap from here
@@ -1013,14 +1016,14 @@ export default function TodayFlow({
         },
       });
     } else if (advanced) {
-      showToast({ message: advanced.moved.projectTitle + " · " + advanced.moved.line });
+      showToast({ message: advanced.moved.projectTitle + " · " + advanced.moved.line, actionLabel: "Undo", onAction: undoTick });
     } else if (before && !before.done) {
       // SHARED-F-03 (2026-09-05): Undo used to be a second toggleDone, which
       // flips whatever the row is NOW. Tick a task, un-tick it by hand, then
       // tap the Undo still on screen and it went back to done: Undo re-did.
       // It restores the state read before the tick instead, so it lands on
       // the same answer however many times it is tapped.
-      showToast({ message: celebrationLine("task", id), actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasks.restoreCompletion(id, before)); await reload(); } });
+      showToast({ message: celebrationLine("task", id), actionLabel: "Undo", onAction: undoTick });
     }
   };
 
@@ -4586,7 +4589,7 @@ export default function TodayFlow({
     {home ? <QuietHome key={userId} note={onOpenEntity ? (id) => onOpenEntity("note", id) : undefined} first={first ? { title: first.data.text, open: () => readTask(first.id) } : null} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
       parked={parked.length === 0 ? null : <>{parked.map((p) => <button key={p.notice} className="hg-line" onClick={() => void p.action.run()}><KindGlyph kind={p.key === "connection" ? "mail" : "task"} /><span className="hg-line-words">{p.parts[0]}<span className="detail">{p.parts[1]}</span></span><span className="hg-line-act">{p.action.label}</span></button>)}</>}
       mail={conn.answer?.accounts ?? null}
-      needs={(limit,x)=><Needs asks={waitingInChat} owner={userId} limit={limit} also={parked.length} clash={handClash} {...(x ? {above:x.above,onLead:x.onLead,onUnread:x.onUnread,...(x.countOnly ? {countOnly:true} : {})} : {})} {...namesForNeeds} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full}
+      needs={(limit,x)=><Needs asks={waitingInChat} owner={userId} limit={limit} also={parked.length} clash={handClash} {...(x ? {above:x.above,onLead:x.onLead,onUnread:x.onUnread,...(x.countOnly ? {countOnly:true} : {})} : {})} {...namesForNeeds} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full} {...(home.tasks ? {allTasks:home.tasks} : {})}
         waiting={waitingSvc} today={today} openWaiting={(id)=>setReading({kind:"waiting",id})} addressesOf={(id)=>emailsOf(peopleList.find(p=>p.id===id)?.data ?? {}).map(m=>m.value)}/>}
       briefSays={pushSays(pushed)}
       briefing={<>
@@ -4857,6 +4860,7 @@ export default function TodayFlow({
         categories={categories}
         categoryMinutes={estimates}
         completed={taskItems.find((x) => x.id === sheet.id)?.data.done === true}
+        onReopen={() => { const id = sheet.id; setSheet(null); void onToggleTask(id); }}
         onSave={onSaveTask}
         onDelete={onDeleteTask}
         onSchedule={onScheduleFromToday}

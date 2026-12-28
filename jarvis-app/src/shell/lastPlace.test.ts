@@ -51,7 +51,7 @@ describe("the place the phone keeps", () => {
 
   it("a page this build does not have, or a kept value that is not one, is no place: the conversation", () => {
     const put = (v: unknown) => localStorage.setItem("jarvis.place.last.v1:u-a", typeof v === "string" ? v : JSON.stringify(v));
-    for (const place of [{ at: "place", key: "tabbar" }, { at: "brain", key: "gone" }, { at: "setting", route: "nosuchpage" }, { at: "setting", route: "tour" }, { at: "list", key: "tasks" }, { at: "chat" }, { at: "elsewhere" }, null, "schedule"]) {
+    for (const place of [{ at: "place", key: "tabbar" }, { at: "brain", key: "gone" }, { at: "setting", route: "nosuchpage" }, { at: "setting", route: "tour" }, { at: "list", key: "habits" }, { at: "chat" }, { at: "elsewhere" }, null, "schedule"]) {
       put({ place, scroll: 0, when: t0 });
       expect(returnPlace("u-a", t0), JSON.stringify(place)).toBeNull();
     }
