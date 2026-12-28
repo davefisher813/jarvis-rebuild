@@ -40,19 +40,26 @@ export async function settleRaised(client: RpcClient, rows: readonly RaisedRef[]
   const all = await Promise.all(rows.map((r) => intakeDismiss(client, r.key, r.rev).catch(() => null)));
   return all.every((r) => !!r?.ok);
 }
+const holds = new Map<string, () => boolean>();
 /** CLEARED, WITH A WAY BACK. Nothing on the server brings one back, so it is told when the Undo is over, or when he leaves the app. A server that did not hear puts
  *  them back in front of him. Returns the Undo: true when they are back. */
 export function clearRaised(client: RpcClient, rows: readonly RaisedRef[], failed: () => void, wait: number): () => boolean {
   let held = true;
   setGone(rows, "held");
+  const over = () => { held = false; stop(); for (const r of rows) if (holds.get(refMark(r)) === back) holds.delete(refMark(r)); };
   const tell = () => {
     if (!held) return;
-    held = false; stop();
+    over();
     void settleRaised(client, rows).then((ok) => { if (!ok) { setGone(rows, null); failed(); } });
   }, leaving = () => { if (document.visibilityState === "hidden") tell(); }, timer = setTimeout(tell, wait), stop = () => { clearTimeout(timer); document.removeEventListener("visibilitychange", leaving); };
+  const back = () => { if (!held) return false; over(); setGone(rows, null); return true; };
   document.addEventListener("visibilitychange", leaving);
-  return () => { if (!held) return false; held = false; stop(); setGone(rows, null); return true; };
+  for (const r of rows) holds.set(refMark(r), back);
+  return back;
 }
+/** The Undo of the change that settled them, wherever he takes it: they are back where they were. Once the server has been told there is nothing here to bring back,
+ *  and it needs none: his Undo is a change to the record, and a changed record is news to whoever looks at his day next. */
+export function unclearRaised(rows: readonly RaisedRef[]): void { for (const r of rows) holds.get(refMark(r))?.(); }
 /** May this assistant see his day at check-in? His tap, per assistant. */
 export const intakeGrantSet = (client: RpcClient, connection: string, day: "free" | "never"): Promise<CommandResult<{ ok: true; day: string }>> =>
   callCommand(client, "intake_grant_set", { p_connection: connection, p_day: day });
@@ -81,14 +88,14 @@ export const recordOfKey = (key: string): string | null => { const m = /^(task|r
 // that is not a record of his, and it says which assistant's words to read.
 const KIND_NAME: Record<string, string> = { task: "Task", reminder: "Reminder", event: "Event", waiting: "Waiting", clash: "Clash", question: "Question", request: "Request", flag: "Trouble" };
 const KIND_WORDS: Record<string, string> = { task: "A Task", reminder: "A Reminder", event: "Something on Your Schedule", waiting: "Something You Are Waiting On", clash: "Two Things at the Same Time", question: "A Question for You", request: "Something Waiting on Your OK", flag: "Something That Needs a Look" };
-export function raisedLine(f: RaisedFinding, titleOf: (key: string) => string | undefined, several = false): { title: string; detail: string } {
+export function raisedLine(f: RaisedFinding, titleOf: (key: string) => string | undefined, several = false): { title: string; words?: string; detail: string } {
   const own = (titleOf(f.key) ?? "").replace(/\s+/g, " ").trim();
   const said = (f.reason ?? "").replace(/\s+/g, " ").trim();
   const kind = KIND_NAME[kindOfKey(f.key)];
-  const title = own ? (said ? `${own} · ${said}` : own) : said || KIND_WORDS[kindOfKey(f.key)] || "Something in HAiGEN";
+  const title = own || said || KIND_WORDS[kindOfKey(f.key)] || "Something in HAiGEN";
   // Who flagged it is said only when more than one assistant did: with one, the same name on every row told him nothing, and at 430 it
   // took the room the reminder's own name needs.
-  return { title, detail: kind && (own || said) ? (several ? `${kind} · ${f.by}` : kind) : f.by };
+  return { title, ...(own && said ? { words: said.replace(/["\u201c\u201d]/g, "'") } : {}), detail: kind && (own || said) ? (several ? `${kind} · ${f.by}` : kind) : f.by };
 }
 /** A finding about one record of his that is no longer there has nothing to open and nothing to do: it is not drawn and not counted. Asked
  *  only of a list that was really read (`known`): a list that could not be read hides nothing. */
@@ -103,5 +110,7 @@ export function raisedNames(rows: readonly RaisedFinding[], titleOf: (key: strin
   const first = names.slice(0, 2), rest = rows.length - first.length;
   return first.join(", ") + (rest > 0 ? ` and ${rest} More` : "");
 }
+/** The same thing inside a sentence: "Start with What Dot Flagged". */
+export const raisedCalled = (rows: readonly RaisedFinding[]): string => { const by = [...new Set(rows.map((r) => r.by.trim()).filter(Boolean))]; return `What ${by.length === 1 ? by[0] : "Your Assistants"} Flagged`; };
 /** The one line Needs You draws for everything raised. */
 export const raisedHead = (n: number): string => (n === 1 ? "Your Assistants Flagged 1 Thing" : `Your Assistants Flagged ${n} Things`);

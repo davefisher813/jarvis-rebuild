@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 import type { TaskData } from "../../notes/types";
+import { nextOccurrence } from "../../tasks/reminders";
 import { ToolFailure } from "./dispatcher";
 import { makeProposers, type ProposeDeps } from "./propose";
+import type { ProposalContent } from "./proposals";
 import { day, today as realToday, world } from "./world.test.kit";
 
 // THE TIER 1 TOOLS AS PROPOSALS (chat box order, 2026-10-24): a request for a write is judged against the record as it is NOW and becomes
@@ -116,6 +118,17 @@ describe("update_task", () => {
     expect(await p.update_task({ ref: "task:b1", mark_done: true })).toMatchObject({ kind: "edit", of: "task", items: [{ id: "b1" }], set: { act: "done" } });
     expect(await p.update_task({ ref: `task:${vitamins.id}`, due: day(3) })).toMatchObject({ kind: "edit", of: "task", items: [{ id: vitamins.id }], set: { act: "remind", date: day(3), time: "09:00" } });
     expect(await p.update_task({ ref: `task:${vitamins.id}`, time: "10:00" })).toMatchObject({ kind: "edit", of: "task", set: { act: "remind", time: "10:00" } });
+  });
+
+  // An hour with no day, for one that has none to keep: saved as it stood, it was called done and never went off.
+  it.each([["one with no time set", { time: "", scheduleKind: "unscheduled", repeat: { kind: "once" } }], ["one whose day has gone", { time: "08:00", repeat: { kind: "once" }, startDate: day(-9) }]])("%s goes off the next time that hour comes", async (_, reminder) => {
+    for (const [hour, on] of [["09:00", day(1)], ["15:00", realToday]] as const) {
+      const w = world(), id = (await w.tasks.createReminder("Book the bus", reminder as never))!;
+      const p = makeProposers({ task: async (x) => (await w.tasks.task(x)) ?? null, person: async () => null, today: () => realToday, desk: () => w.desk(new Date(`${realToday}T10:00:00`)) }), c = await p.update_task({ ref: `task:${id}`, time: hour });
+      expect(c).toMatchObject({ kind: "edit", of: "task", set: { act: "remind", time: hour, date: on } });
+      expect((await w.run(c as ProposalContent)).ok).toBe(true);
+      expect(nextOccurrence((await w.tasks.task(id))!.reminder!, realToday, "10:00")).toEqual({ date: on, time: hour });
+    }
   });
 
   it("refuses requests that contradict themselves or are not real", async () => {

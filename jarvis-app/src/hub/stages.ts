@@ -3,7 +3,7 @@
 // benefit, invisible as machinery. So a row says one thing, where the work stands ("Live", "Verified") or what failed, in the key's
 // warn colour; the stages and their proof are one tap away, on the work's own sheet.
 
-import type { StageName, TrackState } from "./hubClient";
+import { tracksFor, type ContinuityOverview, type StageName, type TrackState, type WorkItem } from "./hubClient";
 import { titleCase } from "../shared/casing";
 
 export const STAGE_WORDS: Record<StageName, string> = {
@@ -61,6 +61,20 @@ export function hisStage(t: TrackState): "approved" | "verified" | "read_back" |
 /** The track waits on him: only his approval does (a check is something anyone else may also give), and not where the first step is
  *  the assistant's own. */
 export const waitsOnHim = (t: TrackState): boolean => nextStage(t) === "approved" && !startsItself(t);
+
+export const isYours = (w: WorkItem) => w.next_owner.trim().toLowerCase() === "dave";
+export interface JobSides { yours: WorkItem[]; inHand: WorkItem[]; tracksOf(w: WorkItem): TrackState[] }
+/** The open jobs, by whose the next step is: his, or an assistant's. One rule for the Assistants page and for the conversation, so neither says nothing
+ *  waits on him while the other shows it. One that waits on a question of his is that question, and is not said twice. */
+export function jobSides(work: Pick<ContinuityOverview, "items" | "questions" | "stages" | "tracks">): JobSides {
+  const asked = new Set((work.questions ?? []).flatMap((q) => [q.work_item_id, ...q.blocked_work]).filter((x): x is string => !!x));
+  // Its stage records, or, for a job that said it is a build and has none yet, that track at nothing of six (0102). A job its assistant
+  // put in front of him waits on him whatever that assistant's switch says: the line says so and its sheet gives him Approve.
+  const tracksOf = (w: WorkItem): TrackState[] => tracksFor(work, w.id).map((t) => (t.starts === "free" && isYours(w) ? { ...t, starts: "ask" as const } : t));
+  // A track waiting on his approval is his, whoever owns the next step otherwise.
+  const his = (w: WorkItem) => isYours(w) || tracksOf(w).some(waitsOnHim);
+  return { yours: work.items.filter((w) => his(w) && !(w.status === "waiting" && asked.has(w.id))), inHand: work.items.filter((w) => !his(w)), tracksOf };
+}
 
 /** What is recorded when he approves with a tap and no words of his own. It says what happened and puts no words in his mouth. */
 export const APPROVED_BY_TAP = "Your tap on this job";

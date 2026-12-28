@@ -11,6 +11,7 @@ import { Store } from "@core";
 import { IDEA_WAITS } from "./useIdeas";
 import type { Ask } from "./ask";
 import { standIn, type StandIn } from "../intake/standin.test.kit";
+import { isGone } from "../intake/ownerSide";
 import { viewOf } from "../tasks/reminders";
 import door from "../../api/agent";
 
@@ -28,6 +29,9 @@ const card = () => document.querySelector<HTMLElement>(".ask-card");
 const buttons = () => [...(card()?.querySelectorAll("button") ?? [])].map((b) => b.textContent);
 const asks = async () => (await held(store, "chat_message")).flatMap((m) => { const a = (m.data as { provenance?: { ask?: Ask } }).provenance?.ask; return a ? [a] : []; });
 const raised = () => [...db.findings.values()].filter((f) => f.disposition === "raised" && !f.dismissed).map((f) => f.key).sort();
+/** What of it is still in front of him: the server's list, without what he has settled and could still take back. */
+const his = () => [...db.findings.values()].filter((f) => f.disposition === "raised" && !f.dismissed && !isGone(f)).map((f) => f.key).sort();
+const away = async () => { for (const v of ["hidden", "visible"]) await act(async () => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => v }); document.dispatchEvent(new Event("visibilitychange")); }); };
 /** What the server holds is what his phone holds, record for record, with its own time on it. */
 const mirror = async () => {
   for (const [type, kind] of [["task", "task"], ["event", "event"], ["waiting_record", "waiting"]] as const)
@@ -75,10 +79,32 @@ describe("from an assistant coming in to the thing being settled", () => {
     await wait(80);
     expect(thread()).toMatch(/Done: 4 Reminders Call Mom Pay the Ref Book the Bus Order Balls/);
     expect((await rings()).map((t) => t.data.reminder!.lastDone)).toEqual(Array(4).fill("2026-12-26"));
-    // Settled: it is off the list in Needs You too.
+    // Settled: it is off the list in Needs You too. Nothing on the server brings one back, so it is told when there is no Undo left to take.
+    expect(his()).toEqual([]);
+    expect(raised()).toHaveLength(4);
+    await thumb(); await tap("Undo");
+    expect((await rings()).map((t) => t.data.reminder!.lastDone ?? null)).toEqual(Array(4).fill(null));
+    expect(his()).toHaveLength(4);
+    // Taken back and gone away from: they are his to settle, and nobody was told anything.
+    await away();
+    expect(raised()).toHaveLength(4);
+  });
+
+  it("settled and gone away from: the server knows, and a late Undo is news to whoever looks at his day next", async () => {
+    await back("off", PILE);
+    const pile = (await call("board")).intake!.piles[0]!;
+    await call("intake.answer", { key: pile.key, rev: pile.rev, disposition: "raised" });
+    await reopen(); fresh();
+    await wait(500);
+    await tap("Mark Them Done");
+    await wait(80);
+    await away();
     expect(raised()).toEqual([]);
     await thumb(); await tap("Undo");
     expect((await rings()).map((t) => t.data.reminder!.lastDone ?? null)).toEqual(Array(4).fill(null));
+    for (const t of await rings()) db.put("task", t.data as unknown as Record<string, unknown>, 0, t.id);
+    const again = (await call("intake", {}, 1)) as unknown as { intake: { blocks: { late_due: { piles?: { say: string }[] } } } };
+    expect(JSON.stringify(again)).toContain("4 Old Reminders, Their Day Gone, Never Done");
   });
 
   it("deleting them has its own yes, and calls them reminders", async () => {
@@ -185,7 +211,8 @@ describe("every other way it can go", () => {
     expect(writes()).toEqual(["~ task Call Mom"]);
     expect((await rings()).find((t) => t.data.text === "Call Mom")!.data.reminder).toMatchObject({ time: "19:00", startDate: "2026-12-26" });
     expect(thread()).toMatch(/Call Mom.*7:00 PM.*Undo/);
-    await wait(500);
+    expect(his()).toEqual([]);
+    await away();
     expect(raised()).toEqual([]);
 
     await back("on", PILE);

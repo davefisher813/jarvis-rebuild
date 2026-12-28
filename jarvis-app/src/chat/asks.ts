@@ -18,6 +18,7 @@ import { idsFrom } from "./sameId";
 import { flipOf } from "./build";
 import { ownCard, ruleFor } from "./ownRule";
 import { quietUntil, type FlagRef, type Idea, type Waved } from "./ideas";
+import { unclearRaised } from "../intake/ownerSide";
 import { KIND_NAME } from "../suggest/behaviour";
 import { todayISO } from "../schedule/calendar";
 import { POWER_NEVER, type Power } from "./power";
@@ -56,8 +57,9 @@ export interface AskDeps {
   undone?(content: ProposalContent, ask: Ask, id: string): void | Promise<void>;
   /** A change was made and its receipt could not be written. `back`: the change was taken away again, so the two agree. */
   unsaid?(back: boolean): void;
-  /** What one of his assistants flagged is settled, by his answer to its card: it leaves the list in Needs You too (intake/ownerSide.ts). */
-  settled?(rows: readonly FlagRef[]): void;
+  /** What one of his assistants flagged is settled, by his answer to its card: it leaves the list in Needs You too (intake/ownerSide.ts). `undo`: by a change that
+   *  can be taken back, and then so is this. */
+  settled?(rows: readonly FlagRef[], undo?: boolean): void;
   /** His live free grant for his own inbox (18 December 2026; tools/freedom.ts): the change made under it, or null when it does not cover this. */
   grant?(content: ProposalContent): Promise<Executed | null>;
 }
@@ -103,6 +105,7 @@ export async function takeBack(d: Pick<AskDeps, "now" | "list" | "undo" | "revis
   const whole = left.length > 0 && !(c?.kind === "save" && c.plan.length > left.length) && !(c?.kind === "delete_tasks" && c.tasks.length > left.length);
   const { undo: _u, rest: _r, flip: _f, ...kept } = a;
   await d.revise(id, (whole ? said : [a.back ?? "Undone", ...said]).join("\n"), { kind: "records", ...(m.data.provenance?.refs ? { refs: m.data.provenance.refs } : {}), ask: { ...kept, state: whole ? "done" : "undone", at: d.now() } });
+  if (!whole && a.idea?.raised) unclearRaised(a.idea.raised);
   if (!whole && c) await d.undone?.(c, a, id);
 }
 
@@ -515,7 +518,7 @@ export class Asks {
       const ran = await this.d().own(c, () => ruleFor(c, this.d().power(), true).rule === "free").catch(lost);
       const end = await this.ended(going, c, ran);
       await this.d().revise(id, end.text, { ...end.provenance, ...(ran.ok ? { free: true as const } : {}) });
-      if (ran.ok && a.idea?.raised) this.d().settled?.(a.idea.raised);
+      if (ran.ok && a.idea?.raised) this.d().settled?.(a.idea.raised, !!ran.kept);
       if (ran.ok) await this.d().done?.(c, ran, id, false);
     } finally { this.at.delete(id); }
   }

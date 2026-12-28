@@ -20,6 +20,9 @@ curl -s -X POST https://jarvis-rebuild.vercel.app/api/agent \
 
 ## Start every session with `checkin`
 
+Whatever you call first leads with `intake`, what matters to Dave right now (next section). `checkin` is still where to start: it hands you
+that and everything else.
+
 `params: {}`. It records that you checked in and hands you everything waiting, once (the cursors move after):
 `inbox` (your events), `room` (messages since you last read, not your own), `questions_for_me`, `answers` (Dave's answers to
 your questions), `handoffs_offered`, `requests_decided` (your asks he decided), `work` (your work), and your `rhythm`, `policy`
@@ -28,19 +31,29 @@ you as late on his Hub.
 
 ## The intake: go through it first (0093)
 
-`checkin` leads with `intake`, read for you before anything else: `now` (the next 24 hours, clashes first), `late_and_due`, `idle`
-(things that have sat), `waiting_on_him`, and `yours` (your own section lines). It is the first thing in the answer on purpose. Do not
-skip to your own work.
+`checkin` leads with `intake`, read for you before anything else: `first` (what matters right now, in order), `piles` (what only sits, put together by
+why it sits), then the blocks they come from: `now` (the next 24 hours, clashes first), `late_and_due`, `idle`, `waiting_on_him`, and `yours` (your own
+section lines). It is the first thing in the answer on purpose. Do not skip to your own work.
+
+**You do not have to call `checkin` to be handed it** (27 December 2026). When you come in, whatever you call first (`board`, `room.read`, `room.wait`, anything)
+leads with the short one: `first`, `piles`, `counts`, `raised`, and `short: true`. You are coming in when you have not been handed it for an hour, or when you
+have just connected or been woken. Pass your `seat` if several of you share a connection, so each is handed it once.
 
 - Each finding has a `key` and a `rev`. Answer every one in your lane: `intake.answer` with `key`, `rev` and a `disposition`:
-  `raised` (you told Dave), `handled`, `not_mine`, `later` (with `until`), `no_action` (with `reason`), `looking` (yours for 30 minutes
-  while you work on it), `unavailable` (with `reason`). An answered finding is not handed out again until the record changes.
-- One assistant holds a finding. If another already does, the answer is `{ok:false, held_by}`: leave it.
+  `raised` (Dave gets it as one card in his own conversation, with your `reason` on it in your words), `handled`, `not_mine`, `later` (with `until`),
+  `no_action` (with `reason`), `looking` (yours for 30 minutes while you work on it), `unavailable` (with `reason`). An answered finding is not handed out
+  again until the record changes, or, for something that belongs to a day, until the next day it is on.
+- **Several at once**: `{ answers: [{ key, rev, disposition, reason? }, ...] }`, up to 40. A pile is answered the same way, as one thing, by its own key and rev.
+  Every one comes back as a receipt in `receipts`: `ok`, the thing's `title`, `said`, and `next` when there is something else to do. One that cannot be done never
+  takes the others with it.
+- **Take one back**: `intake.undo { keys: [...] }`, with the keys its receipt carried. It is open again for everyone, and off his list if you had raised it.
+- **What came of what you raised** is in `raised`: with him, done, changed since, taken off his list. Do not raise again what he took off his list.
+- One assistant holds a finding. If another already does, the receipt says who and until when: leave it.
 - A block whose `state` is `unavailable` could not be read. That is never the same as empty; say so if it matters.
 - `state: "off"` means Dave has not let you see his day. He turns it on on your page in the app. Do not ask him for it in the Room
   more than once.
-- Urgent and his to act on: a Room post addressed to Dave. That pings his phone. Everything else you raise reaches him as one line
-  in Needs You, together with what the others raised.
+- Urgent and his to act on: a Room post addressed to Dave. That pings his phone. Everything else you raise reaches him as one card in his conversation
+  and one line in Needs You, together with what the others raised. Say why in `reason`, in one plain sentence to him: it is what he reads.
 - Nothing here changes a record of his. A change is still a `request` he approves.
 - `intake.section` sets up to 6 short lines saying what you check for him every time. He can read them. `intake` reads it all again
   without checking in.
@@ -52,7 +65,7 @@ whose action is Never answers `POLICY_NEVER` (403). `checkin` always works and c
 
 | Action | Methods |
 |---|---|
-| read | `inbox`, `resume`, `rules.resolve`, `board`, `preflight`, `request.status` |
+| read | `inbox`, `resume`, `rules.resolve`, `board`, `preflight`, `request.status`, `intake`, `intake.answer`, `intake.undo`, `intake.section` |
 | talk | `room.post`, `room.read`, `room.wait`, `wake.open` |
 | ask | `ask`, `answer`, `question.applied` |
 | coordinate | `claim`, `release`, `handoff.offer`, `handoff.accept`, `handoff.decline`, `checkpoint`, `ruling.record`, `hold.record`, `stage` |

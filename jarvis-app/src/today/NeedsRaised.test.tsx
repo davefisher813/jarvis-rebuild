@@ -3,7 +3,7 @@
 // sitting idle, like I realized today I have a bunch of reminders I need to clear out". What his assistants raise at check-in reaches him as
 // ONE line in Needs You, never one each; a tap lists them, a row opens the record, and clearing the list completes nothing.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, cleanup, render, renderHook, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { TaskItem } from "../tasks/TasksService";
 
 const h = vi.hoisted(() => {
@@ -29,6 +29,7 @@ vi.mock("../intake/ownerSide", async (orig) => ({ ...(await orig<object>()),
 import { Needs } from "./Remodel";
 import { SAID_UNDO_MS } from "../shared/toast";
 import { raisedHead, raisedLine, recordOfKey, kindOfKey, settleRaised } from "../intake/ownerSide";
+import { useHandover } from "../deliver/handover";
 import ToastHost from "../shared/ToastHost";
 import { resetToasts } from "../shared/toast";
 import type { EventItem } from "../schedule/types";
@@ -53,6 +54,20 @@ describe("what his assistants flagged is one line", () => {
     expect(screen.getByText("Call Mom and 2 More")).toBeTruthy();
     expect(document.querySelectorAll(".hg-line")).toHaveLength(1);
   });
+  it("and a sentence that says to start with it has words for it: the page's own, and the conversation's", async () => {
+    const lead = vi.fn();
+    h.raised = [{ key: `reminder:${T1}`, rev: "r1", by: "Dot", reason: null, at: "x" }];
+    const said = () => renderHook(() => useHandover()).result.current;
+    const page = render(<Needs limit={5} tasks={[task]} open={vi.fn()} owner="user-1" hub={vi.fn()} more={() => {}} onLead={lead} />);
+    await screen.findByText("Your Assistants Flagged 1 Thing");
+    await waitFor(() => expect(said()).toMatchObject({ title: "What Dot Flagged", holds: true, why: "Call Mom" }));
+    for (const [l] of lead.mock.calls) if (l) expect(l.title).toBe("What Dot Flagged");
+    page.unmount();
+    h.raised = [{ key: `reminder:${T1}`, rev: "r1", by: "Dot", reason: null, at: "x" }, { key: "event:gone", rev: "r2", by: "Claude", reason: null, at: "x" }];
+    draw();
+    await screen.findByText("Your Assistants Flagged 2 Things");
+    await waitFor(() => expect(said()).toMatchObject({ title: "What Your Assistants Flagged" }));
+  });
   it("nothing raised, or a database without the intake: no line at all", async () => {
     draw();
     await new Promise((r) => setTimeout(r, 20));
@@ -68,10 +83,11 @@ describe("what his assistants flagged is one line", () => {
     h.raised = [{ key: `reminder:${T1}`, rev: "r1", by: "Dot", reason: "Its day passed ten days ago", at: "x" }, { key: `event:${E1}`, rev: "r2", by: "Duet", reason: "Overlaps your interview", at: "x" }];
     const { open } = draw();
     fireEvent.click(await screen.findByText("Your Assistants Flagged 2 Things"));
-    expect(screen.getByText("Call Mom · Its day passed ten days ago")).toBeTruthy();
+    // The name is the line, and what was said about it stands under it whole: one line for both cut the words off (27 December 2026).
+    expect(screen.getByText("Its day passed ten days ago", { exact: false }).textContent).toBe("\u201cIts day passed ten days ago\u201d");
     expect(screen.getByText("Reminder · Dot")).toBeTruthy();
     expect(screen.getByText("Overlaps your interview")).toBeTruthy();
-    fireEvent.click(screen.getByText("Call Mom · Its day passed ten days ago"));
+    fireEvent.click(screen.getByText("Call Mom"));
     expect(open).toHaveBeenCalledWith(T1);
   });
   it("Clear These takes them out of view and asks the server to keep them out; it completes and deletes nothing", async () => {
@@ -131,7 +147,8 @@ describe("one list, wherever it was settled", () => {
     const openEvent = vi.fn();
     page({ events: [ev(E1, "Dentist", "10:30", "11:30"), ev(E2, "Interview", "10:00", "11:00")], openEvent });
     fireEvent.click(await screen.findByText("Your Assistants Flagged 1 Thing"));
-    fireEvent.click(screen.getByText(/^(?:Interview and Dentist|Dentist and Interview) · You cannot be at both$/));
+    expect(screen.getByText("\u201cYou cannot be at both\u201d")).toBeTruthy();
+    fireEvent.click(screen.getByText(/^(?:Interview and Dentist|Dentist and Interview)$/, { selector: ".conn-name" }));
     expect(openEvent).toHaveBeenCalledWith(E1);
   });
   it("one of the two was moved since: they no longer run into each other, so it is not listed", async () => {
@@ -239,7 +256,7 @@ describe("the words", () => {
   });
   it("the record's own name first, then what the assistant said, then a plain word for the kind; never a blank", () => {
     const f = (key: string, reason: string | null) => ({ key, rev: "r", by: "Dot", reason, at: "x" });
-    expect(raisedLine(f(`task:${T1}`, "Late nine days"), () => "Renew Passport")).toEqual({ title: "Renew Passport · Late nine days", detail: "Task" });
+    expect(raisedLine(f(`task:${T1}`, "Late nine days"), () => "Renew Passport")).toEqual({ title: "Renew Passport", words: "Late nine days", detail: "Task" });
     expect(raisedLine(f(`reminder:${T1}`, null), () => "Call Mom", true)).toEqual({ title: "Call Mom", detail: "Reminder · Dot" });
     expect(raisedLine(f(`event:${E1}`, "  Overlaps\n your interview "), () => undefined)).toEqual({ title: "Overlaps your interview", detail: "Event" });
     expect(raisedLine(f(`clash:${T1}+${E1}`, null), () => undefined).title).toBe("Two Things at the Same Time");

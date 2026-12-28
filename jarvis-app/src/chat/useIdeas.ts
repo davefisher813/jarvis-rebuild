@@ -32,6 +32,8 @@ export function useIdeas(o: {
   /** Nobody is talking or typing, and nothing of his is being answered. */
   idle: boolean;
   msgs: readonly ChatMessage[];
+  /** The same lines as they are on the record this moment. */
+  list: () => Promise<readonly ChatMessage[]>;
   asks: Asks;
   desk: () => Desk;
   watch: (list: readonly WaitingItem[]) => Promise<Record<string, Prompt>>;
@@ -47,7 +49,7 @@ export function useIdeas(o: {
     if (!on || !idle) return;
     let live = true, t: ReturnType<typeof setTimeout> | undefined;
     const look = async (): Promise<void> => {
-      const { msgs, asks, desk, watch, stopped, flagged } = now.current, at = Date.now(), quiet = alertRules().quiet;
+      const { msgs, list, asks, desk, watch, stopped, flagged } = now.current, at = Date.now(), quiet = alertRules().quiet;
       if (document.visibilityState === "hidden" || (quiet && inQuietHours(nowHHMM(new Date(at)), quiet.from, quiet.to))) return;
       const up = msgs.find((m) => { const a = askOf(m); return a?.kind === "suggestion" && a.state === "open"; }), shown = askOf(up);
       if (up && shown?.idea) {
@@ -62,12 +64,16 @@ export function useIdeas(o: {
         if (live && (it || (await over(d, shown.idea, shown.about)))) await asks.refresh(up.id, shown, it);
         return;
       }
-      if (msgs.some((m) => { const a = askOf(m); return a?.state === "open" || a?.state === "running"; })) return;
-      const d = desk(), rows = flagged ? await flagged.read() : null, theirs = rows?.length ? await readRaised(rows, msgs, { desk: d, watch, work: flagged!.work }, dayOf) : null;
+      const busy = (all: readonly ChatMessage[]) => all.some((m) => { const a = askOf(m); return a?.state === "open" || a?.state === "running"; });
+      if (busy(msgs)) return;
+      // What he answered is read after what they flagged, never before: a thing he has just taken back is on that list again, and its card must say so too.
+      const d = desk(), rows = flagged ? await flagged.read() : null, said = rows?.length ? await list() : msgs;
+      if (busy(said)) return;
+      const theirs = rows?.length ? await readRaised(rows, said, { desk: d, watch, work: flagged!.work }, dayOf) : null;
       if (live && theirs?.over.length) flagged!.settle(theirs.over);
       // The one that bites first, whoever saw it. Where they are level, somebody looked at his day for him, and theirs goes first.
-      const all = [...(ideaDue(msgs, at, dayOf, "team") ? theirs?.ideas ?? [] : []), ...(ideaDue(msgs, at, dayOf) ? await findIdeas(d, watch) : [])].sort((a, b) => a.rank - b.rank);
-      const pick = all.find((i) => mayOffer(i, msgs, stopped(), dayOf(at), dayOf));
+      const all = [...(ideaDue(said, at, dayOf, "team") ? theirs?.ideas ?? [] : []), ...(ideaDue(said, at, dayOf) ? await findIdeas(d, watch) : [])].sort((a, b) => a.rank - b.rank);
+      const pick = all.find((i) => mayOffer(i, said, stopped(), dayOf(at), dayOf));
       if (live && pick && now.current.idle) await asks.suggest(pick);
     };
     const go = (wait: number) => { t = setTimeout(() => { void look().catch(() => {}).finally(() => { if (live) go(IDEA_WAITS.again); }); }, wait); };

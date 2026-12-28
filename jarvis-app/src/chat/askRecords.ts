@@ -15,7 +15,7 @@ import { aboutMail } from "./records/mail";
 import { aboutMoney } from "./records/money";
 import { aboutPeople, notTold } from "./records/people";
 import { aboutWork, toDoTo, whenItIs } from "./records/work";
-import { aboutPiles } from "./records/reminders";
+import { aboutAlarm, aboutPiles } from "./records/reminders";
 import { aboutFlagged, aboutTheirs } from "./records/flagged";
 import { known } from "./records/known";
 import { aboutRest, aboutTheLast, closest, lookedUp, outside, searched } from "./records/found";
@@ -62,6 +62,7 @@ export async function fromRecords(asked: string, desk: Desk, elsewhere: Elsewher
   // What his assistants flagged, who looked and what needs him, before a day in the line makes it a question about his calendar.
   const theirs = await aboutFlagged(w); if (theirs) return theirs;
   // "What reminders did I never do" is about why they sit, never one with those words in its name.
+  const alarm = await aboutAlarm(w); if (alarm) return alarm;
   const pile = await aboutPiles(w); if (pile) return pile;
   const week = await theWeek(w); if (week) return week;
   const sky = await theWeather(w); if (sky) return sky;

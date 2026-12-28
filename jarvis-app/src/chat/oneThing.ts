@@ -70,7 +70,7 @@ import { readChatter } from "./chatter";
 import { cancelOf, filedAs, keepAs, moveOf, repeatMove, ringTask, trackOf } from "./build";
 import { alertFor } from "./alertFor";
 import { gapped, onlyPoints, restored, thatDay, vague } from "./itThat";
-import { keepThat, remindNamed } from "./keepThat";
+import { canRing, hisAlarm, keepThat, remindNamed } from "./keepThat";
 import { saysOf } from "./tools/edits";
 import { readCommitment } from "./commitments";
 import { lastRuleIn, readRevoke, readRule, revokePreview, ruleAnswer } from "./rules";
@@ -233,11 +233,12 @@ function otherHalf(ev: EventItem, word: string) {
   const by = pm ? 720 : -720;
   return shiftFitsDay(ev.data.start, ev.data.end, by) ? { date: ev.data.date, start: addMinutes(ev.data.start, by), ...(ev.data.end ? { end: addMinutes(ev.data.end, by) } : {}) } : { date: ev.data.date, start: addMinutes(ev.data.start, by) };
 }
-/** The day it is on now, never one that has gone: a reminder's own day, else the one it is due. */
-function ownDay(t: TaskItem, desk: Pick<Desk, "today" | "now">): string {
+/** The day it is on now, never one that has gone: a reminder's own day, else the one it is due. None: it has no day, or that day has gone. */
+function keptDay(t: TaskItem, desk: Pick<Desk, "today" | "now">): string | undefined {
   const r = t.data.reminder, own = !r ? t.data.due : repeatRuleOf(r).kind === "once" ? r.startDate ?? t.data.due : nextRing(r, desk.today, desk.now)?.date;
-  return own && own >= desk.today ? own : desk.today;
+  return own && own >= desk.today ? own : undefined;
 }
+const ownDay = (t: TaskItem, desk: Pick<Desk, "today" | "now">): string => keptDay(t, desk) ?? desk.today;
 /** A reminder's new time: a one-off or an unscheduled one takes the day too, a daily one only its clock. */
 function remindAt(t: TaskItem, to: { time: string; date: string | null }, desk: Pick<Desk, "today" | "now">): ProposalContent {
   const r = t.data.reminder, once = !r || r.scheduleKind === "unscheduled" || repeatRuleOf(r).kind === "once";
@@ -253,6 +254,8 @@ function moveTask(t: TaskItem, words: string, desk: Desk): Read | null {
   if (w.clock || (by && /minutes/.test(words))) {
     // An hour that has gone today rings nobody: the other half of the day if he did not say which, else he is told.
     const gone = single && (w.day ?? ownDay(t, desk)) === desk.today && to.start <= desk.now, later = gone && w.clock && to.start < "12:00" && !/\d\s*a\.?m\b/i.test(words) ? addMinutes(to.start, 720) : null;
+    // One with no day of its own left goes off the next time that hour comes.
+    if (gone && !(later && later > desk.now) && !w.day && !keptDay(t, desk)) return doing(remindAt(t, { time: to.start, date: addDays(desk.today, 1) }, desk));
     if (gone && !(later && later > desk.now)) return tell(`${clockOf(to.start)} Has Passed\n${NOTHING}`, [{ kind: "task", id: t.id, label: t.data.text }]);
     return doing(remindAt(t, { time: later ?? to.start, date: w.day ?? null }, desk));
   }
@@ -417,7 +420,9 @@ async function moving(e: EventChange, text: string, desk: Desk, c: LineContext):
     }
   } else {
     hits = eventsNamed(e.query, events, today);
-    rows = whichNamed(e.query, open(await desk.tasks()), (t) => t.data.text);
+    const mine = open(await desk.tasks());
+    // "Calling mom", as his list has it, is Call Mom.
+    rows = [e.query, ...doingOf(e.query)].reduce<Named<TaskItem>[]>((had, q) => (had.length ? had : whichNamed(q, mine, (t) => t.data.text)), []);
     // His word for it says which kind ("the dentist task"), and a clock is an event's before it is a task's.
     if (/\b(?:task|to-?do|reminder)\b/i.test(e.query)) { if (rows.length) hits = []; }
     else if (hits.length && rows.length && !rows.some((r) => r.exact)) rows = [];
@@ -486,6 +491,8 @@ async function notThere(e: EventChange, text: string, desk: Desk, c: LineContext
   // Looked for where his word for it says it is: "the dentist task" is on his list, not on his calendar.
   const TASK = /\s*\b(?:task|to-?do|reminder)s?\b/i, listed = TASK.test(e.query), name = titleCase(e.query.replace(/^(?:my|the)\s+/i, "").replace(TASK, "").trim() || e.query);
   const none = lineCase(`I can't find ${name} ${listed ? "in your tasks" : "on your calendar"}`);
+  // "Set the dentist reminder for 9", and there is none by that name: one tap makes it, at the hour he said.
+  const rings = listed && /\breminders?\b/i.test(e.query);
   // "Delayed to 8", said at a quarter to six in the evening, is not eight this morning.
   const pm = to.clock && to.clock < "12:00" ? addMinutes(to.clock, 720) : null, gone = !to.day && !!to.clock && to.clock <= desk.now, date = to.day ?? (gone && !(pm && pm > desk.now) ? addDays(desk.today, 1) : desk.today);
   if (gone && pm && pm > desk.now) to.clock = pm;
@@ -493,6 +500,8 @@ async function notThere(e: EventChange, text: string, desk: Desk, c: LineContext
   if (e.kind === "cancel" || (!to.day && !to.clock)) return { kind: "unsure", otherwise: tell(`${none} · Nothing changed`) };
   // "The parents meeting got pushed to Thursday": it goes on his calendar, and the hour is all that is missing.
   if (!to.clock && !listed && (e.stated || EVENT_WORD.test(e.query.toLowerCase()))) return { kind: "choose", title: "What Time?", lines: [`${name} · ${weekdayShortDate(date)}`, "It Is Not on Your Calendar Yet"], fill: `${name} ${weekdayShortDate(date)} at `, options: [{ key: "all", label: "All Day", act: keepAct({ kind: "save", plan: [{ kind: "event", title: name, result: { kind: "event", title: name, date, start: "00:00" }, write: { raw: text } }] }) }] };
+  const anew = rings && to.clock ? await c.planned({ kind: "task", title: name, reminder: { time: to.clock, repeat: { kind: "once" }, startDate: date }, confident: true, raw: text, inferred: [] }) : null;
+  if (anew) return { kind: "unsure", otherwise: { kind: "choose", title: none, lines: [NOTHING], options: [{ key: "add", label: `Remind Me ${slotWords({ date, start: to.clock! })}`, act: keepAct({ kind: "save", plan: [anew.plan], ...(anew.names ? { names: anew.names } : {}) }) }], quiet: true } };
   // A day and no clock is one tap from being on his list for that day.
   if (!to.clock || listed) return { kind: "unsure", otherwise: { kind: "choose", title: none, lines: [NOTHING], options: [{ key: "add", label: `Add It as a Task for ${weekdayShortDate(date)}`, act: keepAct({ kind: "create_task", text: name, due: date }) }], quiet: true } };
   const plan: PlannedSave = { kind: "event", title: name, result: { kind: "event", title: name, date, start: to.clock }, write: { raw: text } };
@@ -681,6 +690,9 @@ async function onRecord(e: RecordEdit, text: string, desk: Desk, c: LineContext,
       if (past) return tell(lineCase(`${past.data.text} Is Done Already`), [{ kind: "task", id: past.id, label: past.data.text }]);
     }
     if (e.act === "rename" || e.act === "note" || e.act === "place" || e.act === "length") return { kind: "unsure", otherwise: { kind: "choose", title: "What Did You Mean?", options: keepAs(text), lines: [`I can't find ${titleCase(e.query.replace(/^(?:an?|the|my)\s+/i, ""))}`, NOTHING], quiet: true } };
+    // "Bring back the plants reminder": it is still there, turned off, or its day has gone.
+    const still = e.act === "reopen" ? whichNamed(e.query, open(tasks).filter((t) => !!t.data.reminder), (t) => t.data.text) : [];
+    if (still.length === 1) return still[0]!.row.data.reminder!.paused ? doing(edit({ of: "task", t: still[0]!.row }, { act: "pause", paused: false })!) : toWhen(`move ${still[0]!.row.data.text}`, desk);
     const near = [...pool].sort(bySoonest).slice(0, CHOOSE), lines = [lineCase(`I can't find ${titleCase(e.query.replace(/^(?:an?|the|my)\s+/i, ""))} in your ${e.of === "reminder" ? "reminders" : wantTask ? "tasks" : "events"}`), NOTHING];
     return { kind: "unsure", otherwise: near.length && wantTask ? await whichTask(near, desk, (t) => edit({ of: "task", t }, make({ of: "task", t })), "Which One?", lines) : tell(lines.join(" · ")) };
   }
@@ -997,9 +1009,10 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
     // Said again because he was not sure it was heard: it is there once.
     // "Remind me to call the plumber at 9", and calling the plumber is on his list: that one rings, and there are not two of it.
     if (x.kind === "task" && x.reminder?.time && repeatRuleOf(x.reminder).kind === "once" && !x.bill) {
-      const about = /\bremind\s+me\s+(?:about|of)\b/i.test(x.words ?? text) || /\breminder\s+(?:about|for)\b/i.test(text), free = open(await desk.tasks()).filter((t) => !t.data.recurrence && !t.data.bill && (!t.data.reminder || t.data.reminder.scheduleKind === "unscheduled"));
+      const about = /\bremind\s+me\s+(?:(?!(?:to|that|about|of)\b)\S+\s+){0,8}?(?:about|of)\b/i.test(x.words ?? text) || /\breminder\s+(?:about|for)\b/i.test(text), free = open(await desk.tasks()).filter((t) => canRing(t, today));
       const same = free.filter((t) => plainName(t.data.text) === plainName(x.title)), near = same.length ? same : about ? whichNamed(x.title, free, (t) => t.data.text).map((n) => n.row) : [];
-      if (near.length === 1) return doing(ringTask({ id: near[0]!.id, text: near[0]!.data.text, due: near[0]!.data.due }, { time: x.reminder.time, date: x.reminder.startDate ?? today }, text));
+      const at = { time: x.reminder.time, date: x.reminder.startDate ?? today };
+      if (near.length === 1) return doing(near[0]!.data.reminder?.time ? remindAt(near[0]!, at, desk) : ringTask({ id: near[0]!.id, text: near[0]!.data.text, due: near[0]!.data.due }, at, text));
     }
     // "Call the plumber tomorrow", with calling the plumber on his list and no day on it: it gets the day.
     if (x.kind === "task" && x.date && !x.reminder && !x.recurrence && !x.bill && !x.alsoOn?.length && !c.part) {
@@ -1168,6 +1181,10 @@ async function reading(text: string, desk: Desk, c: LineContext, asked: string):
   // "Remind me about the dentist": the one thing of his by that name gets the reminder.
   const ring = c.part || c.pin || c.asSaid ? null : await remindNamed(text, desk, c, (words, pin) => reading(words, desk, { ...c, asSaid: true, ...(pin ? { pin } : {}) }, words));
   if (ring) return ring;
+  // "Set my alarm for 6:30": his alarm is one thing.
+  const alarm = c.pin || c.asSaid ? null : await hisAlarm(text, desk);
+  if (alarm && "read" in alarm) return alarm.read;
+  if (alarm) return reading(alarm.words, desk, { ...c, asSaid: true, ...(alarm.pin ? { pin: alarm.pin } : {}) }, alarm.words);
   // "Forget that", under something he told it to know, is about that.
   if (!c.part && readForget(text) === "" && lastShown(lastTurn(c.history), ["fact"]).length) { const gone = await remembering(text, desk, c); if (gone) return gone; }
   // "Put a pin in the uniform thing" leaves it for now. It is never a thing with that name on his calendar.

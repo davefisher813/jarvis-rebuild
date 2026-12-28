@@ -17,6 +17,7 @@ import type { ParsedEntity } from "../paste/deterministic";
 import { classifyLine, sureTask } from "../paste/deterministic";
 import { normalizeSpoken, partOfDayTime } from "../paste/spoken";
 import { EVENT_WORD, matchDay, readWhen } from "../paste/when";
+import { isWhenOnly } from "../paste/remindWords";
 import { readFact } from "./memory";
 import { personReceipt, type PersonField } from "../paste/personLine";
 import { birthdayMonthDay } from "../people/birthdays";
@@ -74,24 +75,27 @@ const DAY_WORDS = /\s*\b(?:(?:on|last|this)\s+)?(?:today|yesterday|tonight|last 
 
 // ---- A TIMER, AN ALARM ----
 
-const TIMER = new RegExp(`^(?:set|start|give me|put on|run)\\s+(?:an?\\s+|another\\s+)?(?:(?:timer|countdown)\\s+(?:for|of)\\s+${SPAN}|${SPAN}\\s+(?:timer|countdown))(?:\\s+(?:to|for|called|named)\\s+(.+))?$`, "i");
-const ALARM = /^(?:(?:set|add|create|make|put)\s+(?:me\s+)?(?:an?\s+|my\s+|another\s+)?alarm\s+(?:for|at|to)?\s*(.+)|(?:please\s+)?wake\s+me\s+(?:up\s+)?(.+))$/i;
+const TIMER = new RegExp(`^(?:set|start|give me|put on|run)\\s+(?:an?\\s+|another\\s+)?(?:(?:timer|countdown|alarm)\\s+(?:for|of|in)\\s+${SPAN}|${SPAN}\\s+(?:timer|countdown))(?:\\s+(?:to|for|called|named)\\s+(.+))?$`, "i");
+const ALARM = /^(?:(?:set|add|create|make|put)\s+(?:me\s+)?(?:an?\s+|my\s+|the\s+|another\s+)?alarm\s+(?:for|at|to)?\s*(.+)|(?:please\s+)?wake\s+me\s+(?:up\s+)?(.+))$/i;
 /** Both are reminders: the phone tells him then, the way every reminder of his does. */
 function rings(t: string, text: string, desk: Desk): Read | null {
-  const remind = (title: string, time: string, date: string): Read => doing({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, date, reminder: { time, repeat: { kind: "once" }, startDate: date } }, write: { raw: text } }] });
+  const remind = (title: string, time: string, date: string, alt?: { start: string; date: string }): Read => doing({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, date, reminder: { time, repeat: { kind: "once" }, startDate: date } }, write: { raw: text }, ...(alt ? { alt } : {}) }] });
   const m = TIMER.exec(t), mins = m ? minutesIn(m[1] ?? m[2]!) : null;
   if (m && mins) {
     const [h, min] = desk.now.split(":").map(Number), at = h! * 60 + min! + mins, long = mins % 60 === 0 ? `${mins / 60} Hour` : `${mins} Minute`;
     return remind(m[3] ? titleCase(strip(m[3])) : `${long} Timer`, minToHHMM(at % 1440), addDays(desk.today, Math.floor(at / 1440)));
   }
-  const a = ALARM.exec(t);
-  if (!a) return null;
+  // "An alarm called game day for 7am" is one for 7 with that name.
+  const said = t.replace(/\b(alarm)\s+(?:called|named|labell?ed)\s+(\S.*?)\s+(?:for|at)\s+(?=\S*\d|noon|midnight)(\S.*)$/i, "$1 for $3 for $2"), a = ALARM.exec(said);
+  // "Set the alarm code to 9921" is a code, and nothing that rings.
+  if (!a || /\balarm\s+(?!(?:for|at|to|every|each|on|in|tomorrow|tonight|noon|midnight|(?:sun|mon|tues|wednes|thurs|fri|satur)day)\b|\d)/i.test(said)) return null;
   const words = lower((a[1] ?? a[2])!), w = readWhen(/^\d{1,2}(?::\d{2})?(?!\d)/.test(words) ? `at ${words}` : words, desk.today), every = w.repeat;
   if (!w.time) return ask("What Time?", "set an alarm for ");
-  const morning = !!a[2] || Number(w.time.hhmm.slice(0, 2)) < 12, time = morning && w.time.other && Number(w.time.other.hhmm.slice(0, 2)) < 12 ? w.time.other.hhmm : w.time.hhmm;
+  // An alarm is what wakes him, so a bare 6:30 is the morning's, and the evening one is a tap on the receipt.
+  const both = w.time.other ? [w.time.hhmm, w.time.other.hhmm].sort() : null, time = both && (a[2] || both[0]! >= "04:00") ? both[0]! : w.time.hhmm, morning = !!a[2] || Number(time.slice(0, 2)) < 12, late = both?.find((h) => h !== time);
   const what = /\s(?:to|for)\s+(?!\d)([a-z].+)$/i.exec((a[1] ?? "").replace(w.time.text, " ")), title = what ? titleCase(strip(what[1]!)) : morning ? "Wake Up" : "Alarm";
-  const day = w.day && !w.day.past ? w.day.iso : time <= desk.now ? addDays(desk.today, 1) : desk.today;
-  if (!every) return remind(title, time, day);
+  const dayFor = (h: string) => (w.day && !w.day.past ? w.day.iso : h <= desk.now ? addDays(desk.today, 1) : desk.today), day = dayFor(time);
+  if (!every) return remind(title, time, day, late && !a[2] ? { start: late, date: dayFor(late) } : undefined);
   const repeat = every.recurrence === "weekdays" ? { kind: "weekdays" as const, days: [1, 2, 3, 4, 5] } : every.days?.length ? { kind: "weekdays" as const, days: every.days } : { kind: "daily" as const };
   return doing({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, reminder: { time, repeat, startDate: day } }, write: { raw: text } }] });
 }
@@ -149,7 +153,12 @@ const STATES = /^(?:the\s+|my\s+|our\s+)?[$\w'\u2019-]+(?:\s+[\w'\u2019-]+){0,4}
 /** "Remind me the rent is due on the 1st": what it says is the reminder, on the day it names, at the hour his mornings start. */
 async function remindThat(t: string, text: string, desk: Desk, c: LineContext, morning: string): Promise<Read | null> {
   // A line the app put back in full words says when to ring, and is nothing he told it.
-  const about = c.asSaid ? undefined : /^remind\s+me\s+(?:about|of)\s+(.+)$/i.exec(t)?.[1]?.trim(), says = about ?? SO_THAT.exec(t)?.[1]?.trim();
+  const about = c.asSaid ? undefined : /^remind\s+me\s+(?:about|of)\s+(.+)$/i.exec(t)?.[1]?.trim(), told = /^remind\s+me\s+(\S.*?)\s+that\s+(\S+\s+\S.*)$/i.exec(t), says = about ?? SO_THAT.exec(t)?.[1]?.trim();
+  // "Remind me Friday that Kim is out": the day is when he is told, and what comes after is what he is told, whole.
+  if (told && isWhenOnly(told[1]!)) {
+    const when = readWhen(lower(told[1]!), desk.today), title = titleCase(strip(told[2]!)), on = when.day && !when.day.past ? when.day.iso : null;
+    return !when.time && !when.repeat && on ? doing({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, date: on, reminder: { time: morning, repeat: { kind: "once" }, startDate: on } }, write: { raw: text } }] }) : null;
+  }
   if (!says) return null;
   const w = readWhen(lower(says), desk.today), day = w.day && !w.day.past ? w.day : null, states = !about && STATES.test(says);
   // "Remind me that the trash goes out at 7 tonight": told when to be told.
@@ -781,6 +790,6 @@ export async function alsoDoes(text: string, asked: string, desk: Desk, c: LineC
   if (!t || /^(?:if|unless|when|maybe)\b/i.test(t)) return null;
   const bill = desk.has.ledger ? billIt(t, c) : null, his = bill ? (await billChange(bill.t, text, desk, c, bill.id)) ?? (await billPaid(bill.t, desk, bill.id)) : null;
   if (his) return his;
-  return newCard(t, desk, c) ?? (await beforeIt(t, text, desk, c, c.ctx.morning ?? "08:00")) ?? (await remindThat(t, text, desk, c, c.ctx.morning ?? "08:00")) ?? putOn(t, text, desk, c.ctx.morning ?? "08:00") ?? whenThere(t, text, desk, c.ctx.morning ?? "08:00") ?? rings(t, text, desk) ?? hisHours(t, desk) ?? keptFree(t, text, desk) ?? (await newList(t, desk)) ?? (await starts(t, desk)) ?? (await came(text, desk, c)) ?? (await onCard(t, text, desk, c))
+  return newCard(t, desk, c) ?? (await beforeIt(t, text, desk, c, c.ctx.morning ?? "08:00")) ?? (await remindThat(t, text, desk, c, c.ctx.morning ?? "08:00")) ?? rings(t, text, desk) ?? putOn(t, text, desk, c.ctx.morning ?? "08:00") ?? whenThere(t, text, desk, c.ctx.morning ?? "08:00") ?? hisHours(t, desk) ?? keptFree(t, text, desk) ?? (await newList(t, desk)) ?? (await starts(t, desk)) ?? (await came(text, desk, c)) ?? (await onCard(t, text, desk, c))
     ?? (await billChange(t, text, desk, c)) ?? (await billPaid(t, desk)) ?? (await savedUp(t, desk)) ?? (await budgetBy(t, desk)) ?? (await budget(t, desk)) ?? (await balance(t, desk)) ?? subscription(t, desk) ?? body(t, desk) ?? ranked(t, desk, c) ?? (await steps(t, desk, c)) ?? (await joins(t, desk));
 }

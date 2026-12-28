@@ -19,6 +19,8 @@ the ones a future session would otherwise get wrong.
 - **The conversation remembers.** His exact words, in every chat, weeks back (`saidBefore.ts`); facts saved as he says them, one record per thing that can only be one way (`memory.ts`); "look back and add
   what I asked for" in code (`lookBack.ts`). It puts his own real records to him unasked, one at a time (`ideas.ts`); that is the chat's, and the page's one at the foot of Needs You is still one.
 - **The strongest model first, the everyday one last** (`ai/chatModel.ts`; `AI_MODEL_CHAT` takes the list's place). A `schema` call stays on `AI_MODEL`: the newest models refuse a forced tool.
+- **The main conversation's day turns at five in the morning, not midnight** (`ChatFlow.tsx` `dayStart`, as `paste/when.ts` `sameNight` already read his weekdays): he is up past midnight, and what he had just
+  said folded away in front of him. "A reminder" is a new one and "the reminder" is one he has (`paste/remindWords.ts`).
 - **A fresher list drops the store's three-second copy before a page is told** (`data/store.ts` `tellFresh`). Do not call `notifyFreshLists` from a sync path by itself: the page then draws the old list and never looks again.
 - **To change how a line is read:** add it to `chat/everyday.transcript.txt`, run with `EVERYDAY_OUT=<path>`, and READ every line that changed before it is kept. Then the battery, the corpus and the journeys.
   Walk: `tools/speech/chatRebuild.mjs` (32 checks at 430). Proven in Chromium with a stand-in account, Room and model: NOT on his iPhone and NOT against the live model until the record says so.
@@ -341,10 +343,17 @@ It sits at the top with the chat box. The record, leg by leg, proven and not, is
 
 ## The automatic intake (Dave, 2026-12-24, through Alfred: "I don't see anybody going and looking at the schedule and then bringing it to my attention, ever.")
 
-`checkin` LEADS with `intake` (0093, `src/intake/`): now, late and due, idle, waiting on him, and the assistant's own section lines. Record: `docs/catalog/AGENT-INTAKE.md`.
+`checkin` LEADS with `intake` (0093, `src/intake/`): what matters first, now, late and due, idle, waiting on him, and the assistant's own section lines. Record: `docs/catalog/AGENT-INTAKE.md`.
+- **Coming in brings it, not the call** (Dave through Alfred, 26 December 2026: "When an agent enters HAiGEN it automatically checks the schedule, reminders, and idle or due items, and surfaces what
+  matters"). Whatever a seat calls first, by either door, leads with the short one: once an hour for each seat, and at once after it connects or is woken (`substrate/gateway/entry.ts`, `intakeDesk.ts`; the
+  visits are one small row per connection, `api/_visits.ts`). It never fails or slows the call it rides on. A new gateway method leads with it unless it is named in `NO_ENTRY`.
+- **What is raised is one card in his conversation** (`chat/raised.ts`, by the rules of `chat/ideas.ts`) and the one line in Needs You, and settling it in either settles it in both (`intake/standing.ts`).
+  He asks about it, clears it and turns an assistant's sight of his day on or off in his own words, read in code, AI on or off (`chat/records/flagged.ts`, `chat/reminderPile.ts`). A clear is told to
+  the server when its Undo is over, because nothing there brings one back. Do not add a second surface for it.
+- **An answer about a thing that belongs to a day carries the day** (`rev@date`), so a weekly event answered once comes up again. `continuity_overview` marks his questions delivered: read it only where they are really put in front of him.
 - The blocks are computed by the app's own modules (`intake/build.ts`), never by recurrence re-invented in SQL. Unavailable is never shown as empty.
 - One assistant raises a thing, once (`intake.answer`, by key and rev). No answer changes a record of his. Everything raised reaches him as ONE line in Needs You.
-- Seeing his day is his switch per assistant ("See Your Day at Check-In"). The migration gives it to nobody; `ops/intake_day_on.sql` turns it on for ONE owner's assistants, by his order. Never backfill a power level across accounts.
+- Seeing his day is his switch per assistant ("See Your Day"). The migration gives it to nobody; `ops/intake_day_on.sql` turns it on for ONE owner's assistants, by his order. Never backfill a power level across accounts.
 - Sentences an assistant reads and no screen draws live in `intake/words.ts`, which the short-copy law names. A string the app draws never goes there.
 - 0093 is applied live (Alfred, 2026-12-24), his day turned on for his own five assistants. A check-in that cannot read the intake says so, in those words.
 - Settings was rebuilt as his closed list of five on 26 December 2026 (see the top of this file). `docs/catalog/SETTINGS-DESIGN.md` is the older design and no longer governs.

@@ -7,7 +7,8 @@
 import { readChatter } from "./chatter";
 import { normalizeSpoken } from "../paste/spoken";
 import { onlyWhen, readWhen } from "../paste/when";
-import { OWED_FOR } from "../paste/deterministic";
+import { OWED_FOR, sureTask } from "../paste/deterministic";
+import { remindMe, ringThe } from "../paste/remindWords";
 
 const HM = "(?:(?:oh|um+|uh+|er|ah|hmm+)[,\\s]+)*";
 /** Said between two pauses, these take back what stands before them. */
@@ -223,6 +224,9 @@ export function plainly(line: string): string {
   if (FORGOT.test(line.replace(/[\u2018\u2019]/g, "'")) && !/\?\s*$/.test(line)) return plainly(line.replace(/[\u2018\u2019]/g, "'").replace(FORGOT, "").replace(/\s+(?:yesterday|last (?:night|week)|earlier|this morning)(?=[.!]*$)/i, ""));
   // "Ok great" and "so tired" are said to it, whole.
   if (GOES_ON.test(line) && !readChatter(line)) { const rest = line.replace(GOES_ON, ""); if (rest && rest !== line) return plainly(rest); }
+  // One he has, by its name, and a new one, each in the one way the rest of the app reads it.
+  const ring = ringThe(line) ?? remindMe(line, sureTask);
+  if (ring && ring !== line) return plainly(ring);
   line = byThen(line);
   for (const [re, to] of PLAINER) if (re.test(line)) return line.replace(re, to).replace(/^push(?:e)\b|^bumpe\b/i, (v) => v.slice(0, -1)).replace(/^(resched|cancel|postpon)~/i, (v) => ({ r: "reschedule", c: "cancel", p: "postpone" } as Record<string, string>)[v[0]!.toLowerCase()]!);
   // An amount said with no dollar sign is dollars, and what it was for is what it is called.

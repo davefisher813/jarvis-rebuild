@@ -84,9 +84,9 @@ export function foundAnswer(f: FoundAll, query: string, cover: Coverage = { alwa
 
 /** An answer that lists its things: the thread draws it as groups with three links and the way to the full list, so nothing is cut. What he can say next may stand
  *  under its head ("Say “mark them done”"). */
-export const LISTED = /^(?:(?:.{1,40} · )?\d+ (?:\w+ ){0,2}reminders?(?: .{1,60})?|\d+ (?:found|late|late or due today|due today|open|waiting|notes?|goals?|projects?)(?: · .+)?|(?:.{1,60} · )?.{1,60} flagged \d+ things?|.{1,60} needs? you for \d+ things?|\d+ things? (?:is|are) waiting for your ok|\w+ things? needs? you|nothing is late or due today)(?:\nSay .+)?$/i;
+export const LISTED = /^(?:(?:.{1,40} · )?\d+ (?:\w+ ){0,2}reminders?(?: .{1,60})?|\d+ (?:found|late|late or due today|due today|open|waiting|notes?|goals?|projects?)(?: · .+)?|(?:.{1,60} · )?.{1,60} flagged \d+ things?|.{1,60} needs? you for \d+ things?|.{1,60} ha(?:s|ve) \d+ jobs? in hand|\d+ things? (?:is|are) waiting for your ok|\w+ things? needs? you|nothing is late or due today)(?:\nSay .+)?$/i;
 /** One whose order is the point: the most pressing first, whatever kind each is. */
-export const IN_ORDER = / flagged \d+ things?\b|^\w+ things? needs? you\b| needs? you for \d+ things?\b|\bwaiting for your ok\b/i;
+export const IN_ORDER = / flagged \d+ things?\b|^\w+ things? needs? you\b| needs? you for \d+ things?\b| ha(?:s|ve) \d+ jobs? in hand\b|\bwaiting for your ok\b/i;
 
 // THE TASK LISTS FOLD IN TOO (remodel stage 2b; Alfred's audit item 10: "anything else is a question for the talk bar"). The Tasks
 // page's three filters a door on Today opened (due today, late, everything open) are asked here, and answered from the records with

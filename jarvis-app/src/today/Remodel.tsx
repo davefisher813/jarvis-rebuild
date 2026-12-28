@@ -12,7 +12,7 @@ import { setAsked, setListed } from "../shell/shelfCount";
 import { useOptionalSession } from "../auth/AuthProvider";
 import { currentStatus, enableWebPush, type WebPushStatus } from "../shared/webPush";
 import { SAID_UNDO_MS, showToast } from "../shared/toast";
-import { clearRaised, hearGone, intakeDigest, isGone, kindOfKey, raisedHead, raisedLine, raisedNames, recordOfKey, settleRaised, stillThere, type RaisedFinding } from "../intake/ownerSide";
+import { clearRaised, hearGone, intakeDigest, isGone, kindOfKey, raisedCalled, raisedHead, raisedLine, raisedNames, recordOfKey, settleRaised, stillThere, type RaisedFinding } from "../intake/ownerSide";
 import { standingOf } from "../intake/standing";
 import type { EventItem } from "../schedule/types";
 import type { WaitingItem } from "../substrate/waiting/types";
@@ -242,7 +242,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   // conversation goes by (intake/standing.ts). A list that was not read hides nothing.
   const lists={tasks:everyTask,events,waiting:waits,today:day,now:nowHHMM(new Date(now)),at:now};
   const raised=raisedAll.filter(f=>!isGone(f) && !said.has(f.key) && stillThere(f,titleOf,known) && standingOf(f,lists)!=="over");
-  if(raised.length) lines.push({key:"raised",about:"raised",cls:"blocker",kind:"assistant",title:raisedHead(raised.length),why:raisedNames(raised,titleOf),always:true,list:"raised",open:()=>{fail("");setRaisedOpen(true);}});
+  if(raised.length) lines.push({key:"raised",about:"raised",cls:"blocker",kind:"assistant",title:raisedHead(raised.length),called:raisedCalled(raised),why:raisedNames(raised,titleOf),always:true,list:"raised",open:()=>{fail("");setRaisedOpen(true);}});
   for(const a of asks ?? []) lines.push({key:"ask:"+a.id,about:a.about,cls:"decision",kind:a.kind,title:a.title,...(a.why ? {parts:a.why} : {}),half:true,list:"ask",open:a.open});
   const {queue}=rankNeeds(lines,now);
   const byKey=new Map(lines.map(l=>[l.key,l]));
@@ -256,7 +256,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   const clearThese=()=>{
     const back=clearRaised(client,raised,()=>fail("Couldn’t save that · Check Assistants"),SAID_UNDO_MS);
     setRaisedOpen(false);
-    showToast({message:"Cleared "+raised.length+" Thing"+(raised.length===1 ? "" : "s"),actionLabel:"Undo",onAction:()=>{ if(!back()) showToast({message:"Already Cleared · A Change to One Brings It Back"}); }});
+    showToast({message:`Cleared ${raised.length} Thing${raised.length===1 ? "" : "s"}`,actionLabel:"Undo",onAction:()=>{ if(!back()) showToast({message:"That Undo Has Passed · A Change to One Brings It Back"}); }});
   };
   const openRaised=(f:RaisedFinding)=>{
     const id=recordOfKey(f.key), kind=kindOfKey(f.key);
@@ -280,14 +280,14 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   const lead=queue[0] && pressing(queue[0],now) ? byKey.get(queue[0].key)! : null;
   const leadOpen=useRef<()=>void>(()=>{});
   leadOpen.current=lead?.open ?? (()=>{});
-  useEffect(()=>{onLead?.(lead ? {title:lead.title,open:()=>leadOpen.current()} : null);},[lead?.key,lead?.title]);
+  useEffect(()=>{onLead?.(lead ? {title:lead.called ?? lead.title,open:()=>leadOpen.current()} : null);},[lead?.key,lead?.called ?? lead?.title]);
   // THE HANDOVER AND THE FOUR LANES (deliver/lanes.ts). The one thing that leads, in the page's own order: a clash, then the line that
   // presses, then his next task. It is left where the conversation can say it in one line, with its lane; everything else stays a line
   // here. A thing seen on this page has been handed over: the conversation does not say it again today.
   const top:Need|null=clash ? {key:"clash",about:clash.about,cls:"conflict",kind:"event",title:clash.title,due:clash.at,clock:true,list:"clash"} : lead ?? queue.find(n=>n.list==="task") ?? queue.find(n=>!n.half) ?? null;
   const lane=top ? laneOf(top,{now,nextOpen:nextLikelyOpen(owner,now),lead:true}) : "needs";
   // Its condition is the thing and its clock, never "2 Days Late": a day turning over is not news.
-  const handing:Handing|null=top && ready && (lane==="handover"||lane==="interrupt") ? {about:top.about,sign:top.clock && top.due!==undefined ? String(top.due) : top.title,kind:top.kind,title:top.title,...(top.why ? {why:top.why} : {}),lane} : null;
+  const handing:Handing|null=top && ready && (lane==="handover"||lane==="interrupt") ? {about:top.about,sign:top.clock && top.due!==undefined ? String(top.due) : top.title,kind:top.kind,title:top.called ?? top.title,...(top.called ? {holds:true as const} : {}),...(top.why && !top.called?.includes(top.why) ? {why:top.why} : {}),lane} : null;
   const handKey=handing ? [handing.about,handing.sign,handing.title,handing.why,handing.lane].join("|") : "";
   useEffect(()=>{ setHandover(handing); if(handing && !countOnly) handed(owner,handing,day); },[handKey,countOnly,owner,day]);
   useEffect(()=>()=>setHandover(null),[]);
@@ -333,7 +333,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
       {key:"hub",icon:"ai",label:STATE_WORDS.open,onClick:()=>{look(null);hub();}},
     ]} />}
     {raisedOpen && raised.length>0 && <OptionsSheet title={raisedHead(raised.length)} onClose={()=>setRaisedOpen(false)} rows={[
-      ...raised.map(f=>{ const l=raisedLine(f,titleOf,new Set(raised.map(r=>r.by)).size>1); const k=kindOfKey(f.key); return {key:f.key,icon:kindMark(k==="task"?"task":k==="reminder"?"reminder":k==="event"||k==="clash"?"event":k==="waiting"?"person":k==="question"||k==="request"?"decision":"assistant"),label:l.title,value:l.detail,onClick:()=>openRaised(f)}; }),
+      ...raised.map(f=>{ const l=raisedLine(f,titleOf,new Set(raised.map(r=>r.by)).size>1); const k=kindOfKey(f.key); return {key:f.key,icon:kindMark(k==="task"?"task":k==="reminder"?"reminder":k==="event"||k==="clash"?"event":k==="waiting"?"person":k==="question"||k==="request"?"decision":"assistant"),label:l.title,...(l.words ? {words:l.words} : {}),value:l.detail,onClick:()=>openRaised(f)}; }),
       {key:"clear",icon:"check" as const,label:"Clear These",onClick:clearThese},
     ]} />}
     {/* The two doors that are true today, then what does and does not happen. No door promises a reset date: nothing resets (ai/allowance.ts). */}

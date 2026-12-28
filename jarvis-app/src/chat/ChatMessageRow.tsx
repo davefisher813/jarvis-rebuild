@@ -240,8 +240,9 @@ export function FoundGroups({ hits, open, most = 3, inOrder }: { hits: Found[]; 
         {items.length === 1 ? kindWord(k) : plural(kindWord(k))} · {items.length}
       </button>)}</div>}
     {rows.slice(0, all ? undefined : most).map((r) => <button type="button" className="row" key={r.kind + r.id + (r.kind === "door" ? r.label : "")} onClick={() => open(r.kind, r.id)}><KindGlyph kind={kindOf(r.as ?? r.kind)} />
-      {/* The day, then the exact line that matched with the field it came from. A hit found by its own name says nothing more. */}
-      {r.sub || r.when ? <span className="hg-line-words"><span>{r.label}</span><span className="facts rep-facts">{r.when && <span className={/ Late$/.test(r.when) ? "fact red" : "fact date"}>{r.when}</span>}{r.sub && <span className="fact">{r.sub}</span>}</span></span> : r.label}</button>)}
+      {/* The day, then the exact line that matched with the field it came from. A hit found by its own name says nothing more. The line that shows every fact whole
+          (conn-meta): beside the day where it fits, under it where it does not. "3 Days Late" once ran into the words beside it. */}
+      {r.sub || r.when ? <span className="hg-line-words"><span>{r.label}</span><span className="conn-meta">{r.when && <span className={/ Late$/.test(r.when) ? "fact red" : "fact date"}>{r.when}</span>}{r.sub && <span className="fact">{r.sub}</span>}</span></span> : r.label}</button>)}
     {rows.length > most && <button type="button" className="see-all" onClick={() => setAll(!all)}>{all ? "Show Less" : `Show All ${rows.length}`}</button>}
   </div>;
 }

@@ -62,6 +62,31 @@ describe("what he says next is about those ones", () => {
   );
 });
 
+// ONE OF THEM, IN ANY WORDS (27 December 2026). "Set a reminder for 9pm to call mom" went to his team, and "set the call mom reminder for 9" made a second one.
+const MOM9 = /^Call Mom · Reminds You Sat, Dec 26, 9:00 PM Done Undo Open Task$/, MOM = { writes: ["~ task Call Mom"] }, VAN = { writes: ["~ task Book the Van"] };
+describe("one of them asked for, moved or turned back on: the one he has, never a second with its name", () => lines(
+  [MOM9, MOM, "set a reminder for 9pm to call mom", "create a reminder at 9pm to call mom", "add a call mom reminder for 9pm", "reminder: call mom 9pm", "set the call mom reminder for 9", "remind me about calling mom at 9pm instead"],
+  [/^Call Mom · Reminds You Sun, Dec 27, 9:00 AM Done Undo Open Task$/, MOM, "change the call mom reminder to 9am", "set the call mom reminder for tomorrow"],
+  [/^Book the Van · Reminds You Sun, Dec 27, 9:00 AM Done Undo Open Task$/, VAN, "set a reminder for tomorrow at 9 about the van"],
+  [/^Water the Plants · Reminds You at 9:00 AM Done Undo Open Task$/, { writes: ["~ task Water the Plants"] }, "turn the plants reminder back on at 9am"],
+  [/^Stretch · Reminder Off Done Undo Open Task$/, { writes: ["~ task Stretch"] }, "stop the stretch reminder"],
+  [/^Both Done Call Mom · Reminds You Sat, Dec 26, 9:00 PM Pay the Ref · Reminds You Sat, Dec 26, 8:00 PM Undo Both$/, { writes: ["~ task Call Mom", "~ task Pay the Ref"] }, "set the call mom reminder for 9 and the pay the ref one for 8"],
+  [/^Move Call Mom to When\? Nothing Changed Yet Answer Not Now$/, card, "bring back the call mom reminder"],
+));
+describe("a new one, and an alarm, which is one thing of his", () => {
+  lines(
+    [/^Saved: Check the Oven Sat, Dec 26, 6:05 PM Just Once Done Undo Open Task/, { writes: ["+ task Check the Oven"] }, "set a reminder in 20 minutes to check the oven"],
+    [/^Saved: Send the Roster 9:00 AM Mon Done Undo Make It 9:00 PM Open Task/, { writes: ["+ task Send the Roster"] }, "set a weekly reminder on mondays at 9 to send the roster"],
+    [/^No Alarm Set$/, {}, "when is my alarm", "turn off my alarm"],
+  );
+  talks(
+    ["only when, and then what", ["set a reminder for 6:30", /^Remind You of What\? Nothing saved yet Answer Not Now$/, card], ["send the roster", /^Saved: Send the Roster Sat, Dec 26, 6:30 PM Just Once Done Undo Open Task/, { writes: ["+ task Send the Roster"] }]],
+    ["the one just said gets its hour", ["remind me to send the roster", /^Saved: Send the Roster No Time Set/, { writes: ["+ task Send the Roster"] }], ["set the reminder for 9pm", /^Send the Roster · Reminds You Sat, Dec 26, 9:00 PM Done Undo Open Task$/, { writes: ["~ task Send the Roster"] }]],
+    ["the one that comes every week keeps its day", ["remind me every monday at 9 to send the roster", /^Saved: Send the Roster 9:00 AM Mon/, { writes: ["+ task Send the Roster"] }], ["set the reminder for 10", /^Send the Roster · Reminds You at 10:00 AM Done Undo Open Task$/, { writes: ["~ task Send the Roster"] }], ["set a reminder for 6:30", /^Remind You of What\? Nothing saved yet Answer Not Now$/, card]],
+    ["his alarm, set, asked about, moved and off", ["set my alarm for 6am", /^Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once/, { writes: ["+ task Wake Up"] }], ["what time is my alarm set for", /^Wake Up · Sun, Dec 27, 6:00 AM/], ["change my alarm to 6:30", /^Wake Up · Reminds You Sun, Dec 27, 6:30 AM/, { writes: ["~ task Wake Up"] }], ["turn off my alarm", /^Wake Up · Reminder Off/, { writes: ["~ task Wake Up"] }]],
+  );
+});
+
 describe("a tap on the card is the whole of it, and so is saying it: the card turns into its own receipt where it stands", () => {
   for (const way of WAYS) it(`"mark them done", said to the card, the AI ${way}`, async () => {
     await talk(way, [["I have a bunch of reminders I need to clear out", MESS, card], ["mark them done", /^$/, { writes: THREE }]], { raise: false });

@@ -44,7 +44,8 @@ import { actOf, askOf, canUndo, CARD_MS, didThings, filledIn, isOpen, jobsOf, ke
 import AskLine, { PlanLine, type LineAct } from "./AskLine";
 import { useAsks } from "./useAsks";
 import { useIdeas } from "./useIdeas";
-import { flaggedBy, withThem } from "./flagged";
+import { askedOf, flaggedBy, withThem } from "./flagged";
+import { handLines } from "./records/flagged";
 import { answerAndMore, saidToCard } from "./saidToCard";
 import { pullMemory, readMemory, resumed as suggestAgain, stopped as stopSuggesting, writeMemory } from "../suggest/behaviour";
 import { recheckStale, watchWaiting } from "../email/followUpRead";
@@ -597,7 +598,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       const reads = [...ran.refs.map(readRef), ...gone];
       return reads.length ? proofOf(reads) : Promise.resolve(undefined);
     },
-    done: afterDone, undone: afterUndone, settled: (rows) => flagged?.settle(rows),
+    done: afterDone, undone: afterUndone, settled: (rows, undo) => (undo ? flagged?.hold(rows) : flagged?.settle(rows)),
     // The conversation cannot hold what happened to its own receipt, so the screen says it, and it stays until he closes it.
     unsaid: (back) => showToast({ error: true, message: back ? "Receipt failed · Change reversed" : "Receipt failed · Check it before you try again" }),
   }, msgs, {
@@ -856,8 +857,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       const fresh = await team.read();
       const at = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? "at " + clock12(iso) : weekdayLongDate(iso.slice(0, 10)));
       const member = fresh.members.find((m) => m.name === line.member?.name) ?? line.member;
+      // What it has in hand is on the board, and its last words are in the Room: asked what it is doing, he is told both.
+      const hand = line.kind === "said" && supabase && /\b(?:doing|working on|up to)\b/i.test(text) ? handLines(await askedOf(supabase as unknown as RpcClient).asked().catch(() => null), line.member) : [];
       logAnswered("records");
-      await say("jarvis", (line.kind === "said" ? saidWords(line.member, fresh.room, fresh.members, at) : whoWords(fresh.members, fresh.room, at, member)) + (fresh.reached ? "" : "\nI can’t reach the Room right now · This may be out of date"), { kind: "records", refs: ROOM });
+      await say("jarvis", hand.map((x) => `${x}\n`).join("") + (line.kind === "said" ? saidWords(line.member, fresh.room, fresh.members, at) : whoWords(fresh.members, fresh.room, at, member)) + (fresh.reached ? "" : "\nI can’t reach the Room right now · This may be out of date"), { kind: "records", refs: ROOM });
       return true;
     }
     const to = line.kind === "one" ? line.member : null;
@@ -1632,7 +1635,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // BEFORE HE ASKS (item 11 of his order, 26 December 2026; ideas.ts, useIdeas.ts): one thing worth settling, at a quiet moment, in the main conversation and
   // nowhere else. A follow-up is only spoken of over mail that was just checked, the way Needs You does it (email/followUpRead.ts).
   useIdeas({
-    on: !!main && !!owner && msgs.length > 0 && !newHere, idle: !busy && !capturing && !handing && (!openId || askOf(msgs.find((m) => m.id === openId))?.kind === "suggestion") && !picked && !next && !pending && !attaching && !answering && !textTo && !record && !panel, msgs, asks,
+    on: !!main && !!owner && msgs.length > 0 && !newHere, idle: !busy && !capturing && !handing && (!openId || askOf(msgs.find((m) => m.id === openId))?.kind === "suggestion") && !picked && !next && !pending && !attaching && !answering && !textTo && !record && !panel, msgs, list: () => chat.list(), asks,
     desk: () => deskAt(new Date()), stopped: () => readMemory(owner ?? "local").stopped, flagged,
     watch: async (list) => {
       const db = supabase as unknown as RpcClient | null, people = await peopleSvc.list().catch(() => []), today = todayISO();
@@ -1947,8 +1950,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     return null;
   };
 
-  // The main conversation reads forward from today: what was said before folds into one line.
-  const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+  // The main conversation reads forward from today: what was said before folds into one line. The day turns at five, as it does for the days he names (when.ts,
+  // sameNight): he is up past midnight, and what he said at 11:58 folded away in front of him two minutes later.
+  const dayStart = new Date(Date.now() - 5 * 3_600_000); dayStart.setHours(0, 0, 0, 0);
   const morning = dayStart.getTime();
   const isEarlier = useCallback((m: ChatMessage) => main && Date.parse(m.data.ts) < morning && !going(msgs, m), [main, morning, msgs]);
   const openPast = useCallback(() => setPast(true), []);

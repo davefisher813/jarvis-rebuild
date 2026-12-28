@@ -26,6 +26,8 @@ export function standIn(o: { seats?: Seat[]; timezone?: string | null } = {}) {
   const seats: Seat[] = o.seats ?? [{ id: "60000000-0000-4000-8000-0000000000d0", name: "Dot", token: "jarvis_agent_" + "d".repeat(43) }, { id: "60000000-0000-4000-8000-0000000000c1", name: "Claude", token: "jarvis_agent_" + "c".repeat(43) }];
   const recs = new Map<string, Rec>(), findings = new Map<string, Finding>(), settings = new Map<string, { value: unknown; updated_at: string }>();
   const waiting: { id: string; kind: "question" | "request" | "flag"; title: string; at: number }[] = [];
+  /** Open jobs on their board, as the overview answers them. */
+  const jobs: { id: string; title: string; next_owner: string; status: string; held?: boolean; waiting_on?: string; uncertain?: string; blocked_by?: { id: string; title: string; status: string }[] }[] = [];
   const calls: { path: string; args: Args }[] = [];
   /** Names of functions that do not answer (a 500), or never do. */
   const down = new Set<string>(), hung = new Set<string>();
@@ -84,7 +86,7 @@ export function standIn(o: { seats?: Seat[]; timezone?: string | null } = {}) {
     intake_section_set: () => ({ ok: true, lines: 1 }),
     // HIS SIDE.
     agent_hub_overview: () => ({ agents: seats.map((s) => ({ connection_id: s.id, display_name: s.name, status: "connected", rhythm: { every: "none" }, timezone: timezone ?? "UTC", policy: { read: s.read ?? "free", talk: "free", ask: "free", coordinate: "free", request: "ask" }, last_checkin_at: checkins.get(s.id) ?? null, next_due_at: null, late: false, waiting: {} })), room: [] }),
-    continuity_overview: () => ({ items: [], holds: [], rulings: [],
+    continuity_overview: () => ({ items: jobs.map((j) => ({ goal: "", waiting_on: null, due_at: null, safe_next: null, held: false, blocked_by: [], uncertain: null, updated_at: iso(Date.now()), ...j })), holds: [], rulings: [],
       questions: waiting.filter((w) => w.kind === "question").map((w) => ({ id: w.id, work_item_id: null, asked_by: seats[0]!.name, decision_maker: "dave", question: w.title, alternatives: [], recommendation: null, delay_cost: null, deadline: null, fallback: null, blocked_work: [], status: "delivered", answer_key: null, overdue: false })),
       requests: waiting.filter((w) => w.kind === "request").map((w) => ({ id: w.id, request_id: w.id, operation: "task.create", payload: { text: w.title }, payload_hash: "", work_item_id: null, work_title: null, agent: seats[0]!.name, reason: null, status: "pending", stale_reason: null, created_at: iso(w.at), expires_at: iso(w.at + 7 * 86_400_000), decided_at: null, settled_at: null, result: null, failure: null })) }),
     room_state: () => ({ at: iso(Date.now()), seats: seats.map((s) => ({ connection_id: s.id, name: s.name, seat: "", state: "away", occupied: false, available_at: null })), flags: [], watchdog: { last_tick_at: null, overdue: false } }),
@@ -135,9 +137,11 @@ export function standIn(o: { seats?: Seat[]; timezone?: string | null } = {}) {
     return table(init?.method ?? "GET", url, init);
   };
   return {
-    OWNER, seats, recs, findings, settings, waiting, calls, down, hung, room, posts, run, fetch: fetchLike as typeof fetch,
+    OWNER, seats, recs, findings, settings, waiting, jobs, calls, down, hung, room, posts, run, fetch: fetchLike as typeof fetch,
     /** Dave's phone, as the app's own client asks. */
-    client: { rpc: run, from: (name: string) => ({ select: () => ({ like: async (_c: string, v: string) => { calls.push({ path: `select ${name}`, args: { like: v } }); return down.has(name) ? { data: null, error: { message: "down" } } : { data: name === "scalar_setting" ? [...settings].filter(([k]) => k.startsWith(v.replace(/%$/, ""))).map(([key, x]) => ({ key, value: x.value })) : [], error: null }; } }) }) },
+    client: { rpc: run, from: (name: string) => ({ select: () => ({ like: async (_c: string, v: string) => { calls.push({ path: `select ${name}`, args: { like: v } }); return down.has(name) ? { data: null, error: { message: "down" } } : { data: name === "scalar_setting" ? [...settings].filter(([k]) => k.startsWith(v.replace(/%$/, ""))).map(([key, x]) => ({ key, value: x.value })) : [], error: null }; },
+      // The tables his questions and their requests are in, read as they are and marked by nothing.
+      in: async (_c: string, of: readonly string[]) => { calls.push({ path: `select ${name}`, args: { in: of } }); const kind = name.replace(/^work_/, ""); return down.has(name) ? { data: null, error: { message: "down" } } : { data: waiting.filter((w) => w.kind === kind).map((w) => ({ id: w.id })), error: null }; } }) }) },
     zone: (z: string | null) => { timezone = z; },
     put(type: Rec["type"], data: Record<string, unknown>, daysAgo = 1, id = `10000000-0000-4000-8000-${String(++n).padStart(12, "0")}`): Rec { const r = { id, type, data, at: Date.now() - daysAgo * 86_400_000 }; recs.set(id, r); return r; },
     /** A change of his: the record moves, and so does its revision. */

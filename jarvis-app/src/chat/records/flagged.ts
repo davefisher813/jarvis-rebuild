@@ -33,8 +33,10 @@ import type { World } from "./world";
 export interface FlagsNow { raised: readonly RaisedFinding[]; grants: readonly DayGrant[]; work: OpenWork | null }
 /** One of them, and when it last had his day in front of it. `at` null: not since it could. */
 export interface Looked { name: string; connection: string; at: string | null }
-/** What of theirs waits on him. */
-export interface TheirAsks { questions: readonly WorkQuestion[]; requests: readonly WorkRequest[]; trouble: readonly { title: string; why?: string }[] }
+/** An open job of theirs, in words. `ok`: it is his approval it waits for. */
+export interface TheirJob { title: string; who: string; state: string; why?: string; ok?: true }
+/** What of theirs waits on him, the jobs whose next step is his among it, and the jobs that are in their hands. */
+export interface TheirAsks { questions: readonly WorkQuestion[]; requests: readonly WorkRequest[]; trouble: readonly { title: string; why?: string }[]; yours: readonly TheirJob[]; inHand: readonly TheirJob[] }
 export type { NeedsNow };
 
 const NEEDS_DOOR: Refs[number] = { kind: "door", id: "needs", label: "Open Needs You" }, HUB: Refs[number] = { kind: "door", id: "aihub", label: "Open Assistants" }, ROOM: Refs[number] = { kind: "room", id: "room", label: "Open The Room" };
@@ -47,7 +49,7 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const ALL_OF = /\b(?:(?:any|all|each|one|some|both|either|none|every one|another)(?: one)?(?: of)? )?(?:my |the |your |our |these |those )?(?:other )?(?:ai (?:agents?|assistants?|team|helpers?|bots?)|agent (?:team|family)|agents?|assistants?|ais|bots?)\b(?:'s?)?/g;
 interface Said { /** The question with the names out of it: @one, @all, @team, @any, @who. */ t: string; /** The one he named, or the first of them. */ who?: Member; /** Everyone he named. */ named: readonly Member[] }
 /** Cheap: is it about any of this at all, before anything is read. */
-const TOUCHES = /\b(?:agents?|assistants?|ais|bots?|ai (?:team|helpers?)|team|flag(?:ged|ging|s)?|approv\w+|sign off|need(?:s|ing)?|requir(?:es|ing)|waiting (?:on|for) me|i should|any ?thing|catch me up|fill me in|news|updates?|any(?:one|body)|some(?:one|body)|who|look(?:s|ed|ing)?|check(?:s|ed|ing)?|see|sees|knows?|access|watching|notic\w+)\b|^(?:what|whatever|did|do|does|has|have|is|are|was|were|any ?thing|show|list)\b.*\b(?:f[io]und|finds?|spot\w*|caught|catch\w*|surfac\w+|rais\w+|br[io]\w+ up|point\w* out|pick\w* up|turn\w* up|c[oa]me? up|warn\w*)\b/;
+const TOUCHES = /\b(?:agents?|assistants?|ais|bots?|ai (?:team|helpers?)|team|flag(?:ged|ging|s)?|approv\w+|sign off|need(?:s|ing)?|requir(?:es|ing)|waiting (?:on|for) me|i should|any ?thing|catch me up|fill me in|news|updates?|any(?:one|body)|some(?:one|body)|who|look(?:s|ed|ing)?|check(?:s|ed|ing)?|see|sees|knows?|access|watching|notic\w+|jobs?|doing|work(?:ing)? on|up to|busy with|open)\b|^(?:what|whatever|did|do|does|has|have|is|are|was|were|any ?thing|show|list)\b.*\b(?:f[io]und|finds?|spot\w*|caught|catch\w*|surfac\w+|rais\w+|br[io]\w+ up|point\w* out|pick\w* up|turn\w* up|c[oa]me? up|warn\w*)\b/;
 function saidOf(q: string, members: readonly Member[]): Said {
   const of: Member[] = [];
   let t = q;
@@ -76,6 +78,8 @@ const LOOKED = new RegExp(`^(?:(?:when|how often|how recently) )?(?:(?:which|wha
 const CAME_IN = new RegExp(`^(?:(?:when|how often|how recently) )?(?:(?:is|are|was|were|did|do|does|has|have|had) )?@(?:one|all|team) ${HOW}(?:check(?:s|ed|ing)? in|look(?:s|ed|ing)?|c[oa]me in|been (?:in|by))${WHEN}$`);
 /** "What did my agents do today", "did Dot do anything", "anything new from my agents". What one of them is on right now is its own last word in the Room (team.ts). */
 const DID = new RegExp(`^(?:what (?:did|do|does|has|have|had|are) @(?:one|all|team) (?:(?:all|actually|been|even|really) )*(?:do|done|doing|get done|gotten done|up to|working on|work on|accomplish(?:ed)?|finish(?:ed)?)|(?:did|has|have) @(?:one|all|team|any) (?:(?:actually|even|really) )*(?:do|done|get|got|gotten|finish|finished|work on|worked on|accomplish|accomplished|write|written|post|posted|leave|left|send|sent)(?: me)? (?:any ?thing|something|any work|any messages?)(?: done)?|(?:(?:is|are) there |do i have |have you got |do you have )?(?:any ?thing|any news|any word|any updates?|any messages?|something|news|updates?|what is|what is new|what all is) (?:new |else |more )?(?:from|with|by) @(?:one|all|team)|(?:catch|fill) me (?:up|in) on (?:what )?@(?:one|all|team)(?: (?:did|do|done|have done|has done|have been doing|are doing|is doing|have been up to|has been up to))?)${WHEN}$`);
+/** What they have in hand now: "what are my agents working on", "what are Dot and Claude doing", "what jobs do my agents have open". */
+const WORKING = /^(?:what (?:are|is|do|does) @(?:one|all|team) (?:(?:all|both|each|actually|still|currently|really|even) )*(?:working on|work on|doing|up to|busy with|(?:have|got|has) (?:going(?: on)?|in hand|on (?:their|its) plates?|open|to do))|(?:what|which|how many)(?: open| current)? (?:jobs?|work)(?: (?:do|does|are|is|has|have))? @(?:one|all|team) (?:(?:have|has|got|still|currently) )*(?:have|has|got|open|going|in hand|doing|working on|on)(?: (?:open|going|in hand|left|on (?:their|its) plates?))?)(?: (?:right now|now|today|at the moment|currently|these days|for me))*$/;
 /** "Is there anything I should know about", "what do I need to know today". */
 const KNOW = /^(?:(?:is|are) there |do you have |have you got )?(?:any ?thing|something|what)(?: else| all| important| urgent)?(?: that)? (?:do |should )?i (?:should |need to |have to |ought to |must )?(?:know|be aware of|worry about|be worried about|stay on top of|keep an eye on)(?: about|(?: (?:today|tonight|right now|now|this morning|this afternoon|this evening))*)$/;
 const CAN = "(?:(?:can|could|may|is|are|do|does) )", SEE = "(?:see|sees|look at|look through|go through|read|reads|view|views|access|know|knows|open|check|watch)";
@@ -179,22 +183,27 @@ async function flagged(w: World, now: FlagsNow, s: Said, about: readonly string[
 }
 
 const started = (words: string) => { const t = words.replace(/\s+/g, " ").trim(); return t.length > 160 ? `${t.slice(0, 157).trimEnd()}\u2026` : t; };
+const some = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
+const jobRow = (j: TheirJob, by: boolean): Refs[number] => { const sub = [by ? j.who : "", j.why ?? ""].filter(Boolean).join(": "); return { ...HUB, label: started(j.title), when: j.state, ...(sub ? { sub: started(sub) } : {}) }; };
 /** What of theirs waits on his word: their questions, what waits for his OK, what went wrong, and what they flagged. Each line opens where it is answered. */
 async function wanted(w: World, now: FlagsNow | null, s: Said, only: boolean): Promise<Read> {
   const { desk } = w, open = await w.asked?.(), names = new Set(s.named.flatMap((m) => [m.name, now ? keptAs(m, now) : m.name]).map(low)), of = (by: string) => !names.size || names.has(low(by));
   if (open === undefined && !now) return answered([NONE], [HUB]);
   if (!open) return answered(["Couldn\u2019t read what your assistants are waiting on \u00b7 Nothing is worked out from it"], [HUB]);
   // Asked what wants his OK, a question is not one: it is said beside them, and what to say to see it.
-  const theirs = open.questions.filter((x) => of(x.asked_by)), questions = only ? [] : theirs, too = only && theirs.length ? `Say \u201cwhat do my agents need from me\u201d to see ${theirs.length} question${theirs.length === 1 ? "" : "s"} too` : null, requests = open.requests.filter((r) => r.status === "pending" && of(r.agent)), trouble = s.who || only ? [] : open.trouble;
+  // A job says whose the next step is and not who opened it, so one of them asked about by name is told of apart.
+  const theirs = open.questions.filter((x) => of(x.asked_by)), questions = only ? [] : theirs, jobs = s.who ? [] : open.yours.filter((j) => !only || j.ok), more = [only && theirs.length ? some(theirs.length, "question") : "", open.yours.length - jobs.length ? some(open.yours.length - jobs.length, "job") : ""].filter(Boolean);
+  const too = more.length ? `Say \u201cwhat do my agents need from me\u201d to see ${and(more)} too` : null, requests = open.requests.filter((r) => r.status === "pending" && of(r.agent)), trouble = s.who || only ? [] : open.trouble;
   const flags = only || !now ? [] : await stillFlagged(w, now), mine = (flags ?? []).filter((x) => of(x.f.by) && !["question", "request", "flag"].includes(kindOfKey(x.f.key)));
-  const n = questions.length + requests.length + trouble.length + mine.length, who = s.who ? called(s) : "Your Assistants", one = !!s.who && !many(s);
+  const n = questions.length + requests.length + jobs.length + trouble.length + mine.length, who = s.who ? called(s) : "Your Assistants", one = !!s.who && !many(s);
   if (!n) return answered([only ? "Nothing Is Waiting for Your OK" : `${who} ${one ? "Needs" : "Need"} Nothing From You Right Now`, flags === null ? UNREAD : null, too], [HUB]);
   const rows: Refs = [
     ...questions.map((x) => ({ ...HUB, label: started(x.question), when: x.deadline ? `${x.overdue ? "Answer Was Due" : "Answer by"} ${shortDate(todayISO(new Date(x.deadline)))}` : "Question", ...(one ? {} : { sub: x.asked_by }) })),
     ...requests.map((r) => ({ ...HUB, label: started(waitingCard(r).lines.filter(Boolean).join(" ")), when: "Wants Your OK", ...(one ? {} : { sub: r.agent }) })),
+    ...jobs.map((j) => jobRow(j, false)),
     ...trouble.map((x) => ({ ...HUB, label: x.title, ...(x.why ? { sub: x.why } : {}) })),
     ...mine.map((x) => rowOf(x, !one))];
-  return { kind: "answer", text: `${only ? `${n} Thing${n === 1 ? " Is" : "s Are"} Waiting for Your OK` : `${who} ${one ? "Needs" : "Need"} You for ${n} Thing${n === 1 ? "" : "s"}`}${flags === null ? `\n${UNREAD}` : ""}${too ? `\n${too}` : ""}`, refs: [questions.length || requests.length || trouble.length ? HUB : NEEDS_DOOR, ...rows], ...(mine.length ? { flags: mine.map(refOf) } : {}) };
+  return { kind: "answer", text: `${only ? `${n} Thing${n === 1 ? " Is" : "s Are"} Waiting for Your OK` : `${who} ${one ? "Needs" : "Need"} You for ${n} Thing${n === 1 ? "" : "s"}`}${flags === null ? `\n${UNREAD}` : ""}${too ? `\n${too}` : ""}`, refs: [n > mine.length ? HUB : NEEDS_DOOR, ...rows], ...(mine.length ? { flags: mine.map(refOf) } : {}) };
 }
 
 /** What they did: when each came in, what it flagged, and what it wrote in the Room, by the server's own record of all three. */
@@ -213,6 +222,19 @@ async function whatTheyDid(w: World, now: FlagsNow, s: Said): Promise<Read> {
   // One of them, or only one that wrote: its last words, quoted as its own.
   const spoke = lines.filter((x) => x.last), one = spoke.length === 1 ? spoke[0]! : null;
   return answered([...lines.map((x) => x.line), one ? `${lines.length > 1 ? `${one.name}: ` : ""}\u201c${started(one.last!.body.replace(/["\u201c\u201d]/g, "'"))}\u201d` : null, lines.some((x) => x.n) ? "Say \u201cwhat did they flag\u201d to see those" : null], [spoke.length ? ROOM : lines.some((x) => x.n) ? NEEDS_DOOR : HUB]);
+}
+
+/** What they have in hand, by the same list as the Assistants page, and beside it what of theirs is waiting on him. */
+async function working(w: World, now: FlagsNow, s: Said): Promise<Read> {
+  const open = await w.asked?.(), names = new Set(s.named.flatMap((m) => [m.name, keptAs(m, now)]).map(low)), mine = (open?.inHand ?? []).filter((j) => !names.size || names.has(low(j.who))), n = mine.length, one = !!s.who && !many(s);
+  if (!n) { const did = await whatTheyDid(w, now, s); return now.grants.length && did.kind === "answer" ? { ...did, text: `${open ? "No Job Is in Hand Right Now" : "Couldn\u2019t read their open jobs \u00b7 I won\u2019t guess"}\n${did.text}` } : did; }
+  const his = open!.questions.length + open!.requests.length + open!.yours.length;
+  return { kind: "answer", text: `${s.who ? called(s) : "Your Assistants"} ${one ? "Has" : "Have"} ${n} Job${n === 1 ? "" : "s"} in Hand${his && !s.who ? `\nSay \u201cwhat do my agents need from me\u201d to see what waits on you` : ""}`, refs: [HUB, ...mine.map((j) => jobRow(j, !one))] };
+}
+/** For one of them asked about by name, over its own last words (ChatFlow): what it has in hand, and whether something of its waits on him. */
+export function handLines(open: TheirAsks | null, who: Pick<Member, "name">): string[] {
+  const is = (x: string) => low(x) === low(who.name), jobs = (open?.inHand ?? []).filter((j) => is(j.who)), n = open ? open.questions.filter((q) => is(q.asked_by)).length + open.requests.filter((r) => r.status === "pending" && is(r.agent)).length : 0;
+  return [...jobs.slice(0, 3).map((j) => [`Working on ${j.title}`, j.state, j.why].filter(Boolean).join(" \u00b7 ")), ...(jobs.length > 3 ? [`And ${some(jobs.length - 3, "more job")} in hand`] : []), ...(n ? [`Say \u201cwhat does ${who.name} need from me\u201d to see ${some(n, "thing")} waiting on you`] : [])];
 }
 
 /** Which of them has had his day in front of it, and when. */
@@ -253,7 +275,7 @@ async function needsHim(w: World): Promise<Read> {
   const { desk } = w, now = w.needs?.() ?? null, head = (n: number) => needsSays(n).replace(/\.$/, "");
   if (now) {
     if (!now.count) return answered([now.unread ? "Nothing Needs You That I Can See \u00b7 Your assistants could not be read" : "Nothing Needs You Right Now"], [NEEDS_DOOR]);
-    return { kind: "answer", text: head(now.count), refs: [NEEDS_DOOR, ...now.lines.map((l): Refs[number] => { const m = RECORD.exec(l.about ?? ""), [when, ...more] = l.why ?? []; return { ...(m ? { kind: m[1]!, id: m[2]! } : { kind: "door", id: "needs" }), label: titleCase(l.title), ...(when ? { when } : {}), ...(more.length ? { sub: more.join(" \u00b7 ") } : {}) }; })] };
+    return { kind: "answer", text: head(now.count), refs: [NEEDS_DOOR, ...now.lines.map((l): Refs[number] => { const m = RECORD.exec(l.about ?? ""), when = l.why?.find((x) => / Late$/.test(x)), more = (l.why ?? []).filter((x) => x !== when); return { ...(m ? { kind: m[1]!, id: m[2]! } : { kind: "door", id: "needs" }), label: titleCase(l.title), ...(when ? { when } : {}), ...(more.length ? { sub: more.join(" \u00b7 ") } : {}) }; })] };
   }
   const tasks = await desk.tasks();
   if (desk.missed.has("tasks")) return answered(["Couldn\u2019t read your tasks \u00b7 Nothing is worked out from them"], [NEEDS_DOOR]);
@@ -279,6 +301,7 @@ export async function aboutFlagged(w: World): Promise<Read | null> {
   if (!asks && !listed) return null;
   if ((CAN_SEE.test(t) && /\b(?:can|could|may|able|allowed|access|permission|sees?|knows?)\b/.test(t) && !/^(?:did|has|have|had|was|were|when|how often)\b/.test(t)) || WHAT_SEE.test(t)) { const now = await flags(); return now ? whoSees(now, s) : answered(["Couldn\u2019t read who can see your day \u00b7 I won\u2019t guess"], [HUB]); }
   if (LOOKED.test(t) || CAME_IN.test(t)) { const now = await flags(); return now ? whoLooked(w, now, s) : answered(["Couldn\u2019t read when your assistants last came in \u00b7 I won\u2019t guess"], [HUB]); }
+  if (WORKING.test(t)) { const now = await flags(); return now ? working(w, now, s) : answered(["Couldn\u2019t read what your assistants are doing \u00b7 I won\u2019t guess"], [HUB]); }
   if (DID.test(t)) { const now = await flags(); return now ? whatTheyDid(w, now, s) : answered(["Couldn\u2019t read what your assistants did \u00b7 I won\u2019t guess"], [HUB]); }
   const saw = SAW.exec(t);
   if (saw && WHERE.test(saw[1]!)) {

@@ -1,6 +1,6 @@
 // WHERE AN ASSISTANT'S VISITS ARE KEPT (src/substrate/gateway/entry.ts says what one is). One small row per connection in the owner's own settings
-// table, by the service key like every other server read here: `agent.entry.v1:<connection>`, holding when each seat was last handed the intake. No
-// screen reads it, no page reacts to it, and it goes with the account. No migration: the table has been there since the first one.
+// table, by the service key like every other server read here: `agent.entry.v1:<connection>`, holding when each seat was last handed the intake. His
+// conversation reads it when he asks who looked at his day (src/chat/flagged.ts); no page reacts to it, and it goes with the account. No migration: the table has been there since the first one.
 //
 // Written only over exactly what was read (its updated_at, which the database moves on every write), so two calls side by side are one visit.
 import type { Visits } from "../src/substrate/gateway/entry";

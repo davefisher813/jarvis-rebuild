@@ -5,6 +5,10 @@ export async function standInRoom(context, { agents = [{ id: "c-alfred", name: "
   const now = () => new Date().toISOString();
   const room = {
     agents, messages: [], questions: [], answered: [], acked: new Map(),
+    // What his assistants raised from his day (0093), and what his phone told the server about it: which were cleared, and who may see his day.
+    raised: [], told: [],
+    flag(kind, id, by, reason = null, minutesAgo = 30) { room.raised.push({ key: `${kind}:${id}`, rev: String(Date.now() * 1000), by, reason, at: new Date(room.clock() - minutesAgo * 60_000).toISOString(), dismissed: false }); },
+    clock: () => Date.now(),
     get his() { return room.messages.filter((m) => m.from_kind === "user"); },
     ack(id, name = "Alfred") { room.acked.set(id, name); },
     reply(body, to = room.his.at(-1)?.id ?? null, name = "Alfred") {
@@ -24,6 +28,14 @@ export async function standInRoom(context, { agents = [{ id: "c-alfred", name: "
         const m = { id: crypto.randomUUID(), from: "Dave", from_kind: "user", from_connection: null, to: a.p_to ? "agent" : "everyone", to_connection: a.p_to ?? null, to_name: null, work_item_id: null, body: String(a.p_body), at: now(), key: String(a.p_key) };
         room.messages.push(m); return m;
       }
+      case "intake_digest": return { raised: room.raised.filter((f) => !f.dismissed).map(({ dismissed: _d, ...f }) => f), more: false, sections: [], grants: agents.map((x) => ({ connection: x.id, name: x.name, day: x.day ?? "free" })) };
+      case "intake_digest_dismiss": {
+        const f = room.raised.find((x) => x.key === a.p_key && (a.p_rev == null || x.rev === a.p_rev) && !x.dismissed);
+        room.told.push(`clear ${a.p_key}`);
+        if (!f) return { ok: false, error: "NOT_FOUND" };
+        f.dismissed = true; return { ok: true };
+      }
+      case "intake_grant_set": { const x = agents.find((g) => g.id === a.p_connection); room.told.push(`day ${x?.name} ${a.p_day}`); if (!x) return { ok: false, error: "NOT_FOUND" }; x.day = a.p_day; return { ok: true }; }
       case "continuity_overview": return { items: [], holds: [], rulings: [], questions: room.questions };
       case "question_answer": {
         const q = room.questions.find((x) => x.id === a.p_question);

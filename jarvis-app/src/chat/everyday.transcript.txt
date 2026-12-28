@@ -4278,6 +4278,404 @@
   + task Finish the Monthly Report
   “Saved: Finish the Monthly Report Wed, Dec 30, 8:00 AM Just Once Done Undo Open Task”
 
+*> set a reminder for 9pm to call mom
+  + task Call Mom
+  “Saved: Call Mom Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
+*> set me a reminder for tomorrow at 9 to call mom
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Task”
+
+*> create a reminder at 9pm to call mom
+  + task Call Mom
+  “Saved: Call Mom Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
+*> add a call mom reminder for 9pm
+  + task Call Mom
+  “Saved: Call Mom Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
+> reminder at 9pm to call mom
+  + task Call Mom
+  “Saved: Call Mom Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
+> reminder: call mom 9pm
+  + task Call Mom
+  “Saved: Call Mom Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
+> can you put a reminder in my phone for 9 to call mom
+  + task Call Mom
+  “Saved: Call Mom Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
+> i need a reminder at 9 to lock up
+  + task Lock Up
+  “Saved: Lock Up Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
+*> set a reminder for 6:30 to call mom
+  + task Call Mom
+  “Saved: Call Mom Sat, Dec 26, 6:30 PM Just Once Done Undo Open Task”
+
+> set a reminder for tomorrow at 10:15 to call mom
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 10:15 AM Just Once Done Undo Make It 10:15 PM Open Task”
+
+> set a reminder for 7:45 tonight: pay the ref
+  + task Pay the Ref
+  “Saved: Pay the Ref Sat, Dec 26, 7:45 PM Just Once Done Undo Open Task”
+
+> set a reminder for tomorrow morning to call mom
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 8:00 AM Just Once Done Undo Open Task”
+
+> set a reminder in 20 minutes to check the oven
+  + task Check the Oven
+  “Saved: Check the Oven Sat, Dec 26, 6:05 PM Just Once Done Undo Open Task”
+
+> schedule a reminder for friday at 3 to order shirts
+  + task Order Shirts
+  “Saved: Order Shirts Fri, Jan 1, 3:00 PM Just Once Done Undo Open Task”
+
+> set a reminder for the 5th to pay rent
+  + task Pay Rent
+  “Saved: Pay Rent Tue, Jan 5, 8:00 AM Just Once Done Undo Open Task”
+
+*> set a daily reminder at 8am to stretch
+  + task Stretch
+  “Saved: Stretch 8:00 AM Every Day Done Undo Open Task”
+
+*> set a weekly reminder on mondays at 9 to send the roster
+  + task Send the Roster
+  “Saved: Send the Roster 9:00 AM Mon Done Undo Make It 9:00 PM Open Task”
+
+> create a reminder to pay rent every month on the 1st at 9
+  + task Pay Rent
+  “Saved: Pay Rent Fri, Jan 1, 9:00 AM Every Month Done Undo Make It 9:00 PM Open Task”
+
+> add a reminder for monday to send the roster
+  + task Send the Roster
+  “Saved: Send the Roster Mon, Dec 28, 8:00 AM Just Once Done Undo Open Task”
+
+> set a dentist reminder for tomorrow at 9
+  + task Dentist
+  “Saved: Dentist Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Task”
+
+*> set a reminder for 9pm to call mom about friday's practice
+  + task Call Mom About Friday's Practice
+  “Saved: Call Mom About Friday's Practice Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
+> set a reminder for 9pm about friday's practice
+  + task Friday's Practice
+  “Saved: Friday's Practice Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
+> set a reminder for 9pm to call mom and dad
+  + task Call Mom and Dad
+  “Saved: Call Mom and Dad Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
+*> set a reminder for 9pm to call mom and a reminder for 10 to take out the trash
+  + task Call Mom
+  + task Take Out the Trash
+  “Both Done Saved: Call Mom Sat, Dec 26, 9:00 PM Just Once Saved: Take Out the Trash Sat, Dec 26, 10:00 PM Just Once Undo Both”
+
+> set a reminder for 9pm to call mom, buy milk and pay rent
+  + task Call Mom
+  ~ task Buy milk
+  + task Pay Rent
+  “All 3 Done Saved: Call Mom Sat, Dec 26, 9:00 PM Just Once Buy Milk · Reminds You Sat, Dec 26, 9:00 PM Saved: Pay Rent Sat, Dec 26, 9:00 PM Just Once Undo All 3”
+
+*> set a reminder for 9pm
+  “Remind You of What? Nothing saved yet Answer Not Now”
+> call mom
+  + task Call Mom
+  “Saved: Call Mom Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
+> set a reminder for friday
+  “Remind You of What? Nothing saved yet Answer Not Now”
+> send the roster
+  + task Send the Roster
+  “Saved: Send the Roster Fri, Jan 1, 8:00 AM Just Once Done Undo Open Task”
+
+*> dinner with Kim tomorrow at 7
+  + event Dinner with Kim
+  “Saved: Dinner with Kim Sun, Dec 27, 7:00 PM Overlaps Dinner with Marco at 7:00 PM Done Undo Open Event”
+> set the reminder for an hour before
+  ~ event Dinner with Kim
+  “Dinner with Kim · Alert 1 Hour Before Done Undo Open Event”
+
+> give me a reminder at 9 that the roster is due
+  + task The Roster Is Due
+  “Saved: The Roster Is Due Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
+> remind me tomorrow at 9 that the roster is due monday
+  + task The Roster Is Due Monday
+  “Saved: The Roster Is Due Monday Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Task”
+
+> remind me friday that Kim is out
+  + task Kim Is Out
+  “Saved: Kim Is Out Fri, Jan 1, 8:00 AM Just Once Done Undo Open Task”
+
+> remind me in an hour that the oven is on
+  + task The Oven Is On
+  “Saved: The Oven Is On Sat, Dec 26, 6:45 PM Just Once Done Undo Open Task”
+
+> give me a reminder of what I said about Kim
+  “Not in Our Conversations Kim Lee · Your Contacts Session with Kim · Your Calendar, Dec 27 Kim LeeOpen Contact 1 More SourceSession with Kim”
+
+> make a reminder email to the parents
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
+
+*> book the van
+  + task Book the Van
+  “Saved: Book the Van Done Undo Open Task”
+> set a reminder for tomorrow at 9 about the van
+  ~ task Book the Van
+  “Book the Van · Reminds You Sun, Dec 27, 9:00 AM Done Undo Open Task”
+
+*> remind me tomorrow at 9 to call mom
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Task”
+> set the call mom reminder for 10
+  ~ task Call Mom
+  “Call Mom · Reminds You Sun, Dec 27, 10:00 AM Done Undo Open Task”
+
+> remind me tomorrow at 9 to call mom
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Task”
+> move my call mom reminder to 10:30
+  ~ task Call Mom
+  “Call Mom · Reminds You Sun, Dec 27, 10:30 AM Done Undo Open Task”
+
+> remind me tomorrow at 9 to call mom
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Task”
+> the call mom reminder should go off at 10
+  ~ task Call Mom
+  “Call Mom · Reminds You Sun, Dec 27, 10:00 AM Done Undo Open Task”
+
+*> remind me tomorrow at 9 to call mom
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Task”
+> remind me to call mom at 10 instead
+  ~ task Call Mom
+  “Call Mom · Reminds You Sun, Dec 27, 10:00 AM Done Undo Open Task”
+
+> remind me tomorrow at 9 to call mom
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Task”
+> set the reminder to call mom for monday at 9
+  ~ task Call Mom
+  “Call Mom · Reminds You Mon, Dec 28, 9:00 AM Done Undo Open Task”
+
+> remind me tomorrow at 9 to call mom
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Task”
+> change the time on the call mom reminder to 7pm
+  ~ task Call Mom
+  “Call Mom · Reminds You Sun, Dec 27, 7:00 PM Done Undo Open Task”
+
+> remind me tomorrow at 9 to call mom
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Task”
+> reset the call mom reminder
+  “Move Call Mom to When? Nothing Changed Yet Answer Not Now”
+
+*> remind me every day at 9 to stretch
+  + task Stretch
+  “Saved: Stretch 9:00 AM Every Day Done Undo Make It 9:00 PM Open Task”
+> turn the stretch reminder off
+  ~ task Stretch
+  “Stretch · Reminder Off Done Undo Open Task”
+> turn the stretch reminder back on at 10am
+  ~ task Stretch
+  “Stretch · Reminds You at 10:00 AM Done Undo Open Task”
+
+> remind me every day at 9 to stretch
+  + task Stretch
+  “Saved: Stretch 9:00 AM Every Day Done Undo Make It 9:00 PM Open Task”
+> turn off the stretch reminder
+  ~ task Stretch
+  “Stretch · Reminder Off Done Undo Open Task”
+> bring back the stretch reminder
+  ~ task Stretch
+  “Stretch · Reminder On Done Undo Open Task”
+
+*> remind me to stretch
+  + task Stretch
+  “Saved: Stretch No Time Set Done Undo Open Task”
+> set the reminder for 9pm
+  ~ task Stretch
+  “Stretch · Reminds You Sat, Dec 26, 9:00 PM Done Undo Open Task”
+
+*> remind me tomorrow at 9 to call mom
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Task”
+> remind me tomorrow at 10 to pay the ref
+  + task Pay the Ref
+  “Saved: Pay the Ref Sun, Dec 27, 10:00 AM Just Once Done Undo Make It 10:00 PM Open Task”
+> set the call mom reminder for 8 and the pay the ref one for 9
+  ~ task Call Mom
+  ~ task Pay the Ref
+  “Both Done Call Mom · Reminds You Sun, Dec 27, 8:00 AM Pay the Ref · Reminds You Sun, Dec 27, 9:00 AM Undo Both”
+
+> set the dentist reminder for 9pm
+  “I Can't Find Dentist in Your Tasks Nothing Was Changed Remind Me Sat, Dec 26, 9:00 PM Something Else Not Now”
+> {Remind Me}
+  + task Dentist
+  “Saved: Dentist Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
+*> set an alarm for 6am
+  + task Wake Up
+  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Task”
+
+*> set an alarm for 6:30
+  + task Wake Up
+  “Saved: Wake Up Sun, Dec 27, 6:30 AM Just Once Done Undo Make It 6:30 PM Open Task”
+> {Make It}
+  ~ task Wake Up
+  “Wake Up · Reminds You Sat, Dec 26, 6:30 PM Done Undo Open Task”
+
+> set an alarm for 6:30 tonight
+  + task Alarm
+  “Saved: Alarm Sat, Dec 26, 6:30 PM Just Once Done Undo Open Task”
+
+> set an alarm for 20 minutes
+  + task 20 Minute Timer
+  “Saved: 20 Minute Timer Sat, Dec 26, 6:05 PM Just Once Done Undo Open Task”
+
+> set an alarm called game day for 7am
+  + task Game Day
+  “Saved: Game Day Sun, Dec 27, 7:00 AM Just Once Done Undo Open Task”
+
+> set an alarm for 7am every weekday
+  + task Wake Up
+  “Saved: Wake Up Sun, Dec 27, 7:00 AM Weekdays Done Undo Open Task”
+
+> set an alarm
+  “What Time? Nothing saved yet Answer Not Now”
+> 6:30
+  + task Wake Up
+  “Saved: Wake Up Sun, Dec 27, 6:30 AM Just Once Done Undo Make It 6:30 PM Open Task”
+
+*> set my alarm for 6am
+  + task Wake Up
+  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Task”
+> change my alarm to 6:30
+  ~ task Wake Up
+  “Wake Up · Reminds You Sun, Dec 27, 6:30 AM Done Undo Open Task”
+
+*> set my alarm for 6am
+  + task Wake Up
+  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Task”
+> turn off my alarm
+  ~ task Wake Up
+  “Wake Up · Reminder Off Done Undo Open Task”
+> is my alarm on
+  “Wake Up · Off Wake UpOpen Task”
+> turn my alarm back on
+  ~ task Wake Up
+  “Wake Up · Reminder On Done Undo Open Task”
+
+*> set my alarm for 6am
+  + task Wake Up
+  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Task”
+> what time is my alarm set for
+  “Wake Up · Sun, Dec 27, 6:00 AM Wake UpOpen Task”
+
+> set my alarm for 6am
+  + task Wake Up
+  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Task”
+> cancel my 6am alarm
+  “Delete This Reminder? Wake Up Sun, Dec 27, 6:00 AM Delete Reminder Not Now”
+
+> set my alarm for 6am
+  + task Wake Up
+  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Task”
+> cancel the 6:30 alarm
+  “No Alarm Set for 6:30”
+
+*> set an alarm for 6am
+  + task Wake Up
+  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Task”
+> set an alarm for 7:30
+  + task Wake Up
+  “Saved: Wake Up Sun, Dec 27, 7:30 AM Just Once Done Undo Make It 7:30 PM Open Task”
+> what alarms do I have
+  “Wake Up · Sun, Dec 27, 6:00 AM Wake Up · Sun, Dec 27, 7:30 AM Wake UpOpen Task 1 More SourceWake Up All Tasks”
+> turn off my alarm
+  “Which One? Nothing changed yet Wake Up Sun, Dec 27, 6:00 AM Wake Up Sun, Dec 27, 7:30 AM Something Else Not Now”
+> {Wake Up}
+  ~ task Wake Up
+  “Wake Up · Reminder Off Done Undo Open Task”
+
+*> turn off my alarm
+  “No Alarm Set”
+
+> when is my alarm
+  “No Alarm Set”
+
+> set the alarm code to 9921
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
+
+> what's the alarm code
+  “I Can’t Find Alarm Code in Your Records Looked in Your Notes, Tasks, Calendar, Contacts, Decisions, Mail and What You’ve Told Me”
+
+*> remind me every monday at 9 to send the roster
+  + task Send the Roster
+  “Saved: Send the Roster 9:00 AM Mon Done Undo Make It 9:00 PM Open Task”
+> set the reminder for 10
+  ~ task Send the Roster
+  “Send the Roster · Reminds You at 10:00 AM Done Undo Open Task”
+
+> remind me every monday at 9 to send the roster
+  + task Send the Roster
+  “Saved: Send the Roster 9:00 AM Mon Done Undo Make It 9:00 PM Open Task”
+> set a reminder for 6:30
+  “Remind You of What? Nothing saved yet Answer Not Now”
+> pay the ref
+  + task Pay the Ref
+  “Saved: Pay the Ref Sat, Dec 26, 6:30 PM Just Once Done Undo Open Task”
+
+> remind me every day at 9 to stretch
+  + task Stretch
+  “Saved: Stretch 9:00 AM Every Day Done Undo Make It 9:00 PM Open Task”
+> change the reminder to 8pm
+  ~ task Stretch
+  “Stretch · Reminds You at 8:00 PM Done Undo Open Task”
+
+*> remind me tomorrow at 9 to call mom
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Task”
+> set the reminder for 6:30
+  ~ task Call Mom
+  “Call Mom · Reminds You Sun, Dec 27, 6:30 AM Done Undo Open Task”
+
+> remind me tomorrow at 9 to call mom
+  + task Call Mom
+  “Saved: Call Mom Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Task”
+> set another reminder for 6:30
+  “Remind You of What? Nothing saved yet Answer Not Now”
+> pay the ref
+  + task Pay the Ref
+  “Saved: Pay the Ref Sat, Dec 26, 6:30 PM Just Once Done Undo Open Task”
+
+> add milk
+  + task Milk
+  “Saved: Milk Done Undo Open Task”
+> set a reminder for 9pm
+  ~ task Milk
+  “Milk · Reminds You Sat, Dec 26, 9:00 PM Done Undo Open Task”
+
+> dinner with Kim tomorrow at 7
+  + event Dinner with Kim
+  “Saved: Dinner with Kim Sun, Dec 27, 7:00 PM Overlaps Dinner with Marco at 7:00 PM Done Undo Open Event”
+> set the reminder for 6
+  + task Dinner with Kim
+  “Saved: Dinner with Kim Sun, Dec 27, 6:00 PM Just Once Done Undo Open Task”
+
+> set the reminder for 9pm
+  “Remind You of What? Nothing saved yet Answer Not Now”
+> call mom
+  + task Call Mom
+  “Saved: Call Mom Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
 ## Notes and Lists
 
 *> idea: summer pitching camp in august
@@ -6957,7 +7355,7 @@
   “How Much Was the Electric Bill? Nothing saved yet Answer Not Now”
 
 > change my vitamins reminder to 9
-  “I Can't Find Vitamins in Your Tasks Nothing Was Changed Add It as a Task for Sat, Dec 26 Something Else Not Now”
+  “I Can't Find Vitamins in Your Tasks Nothing Was Changed Remind Me Sat, Dec 26, 9:00 PM Something Else Not Now”
 
 > find time for a 1 hour lesson with Ryan this week
   “When for Lesson with Ryan? 1 Hour · Open on Your Calendar Nothing saved yet Sat, Dec 26, 6:00 PM Sun, Dec 27, 9:00 AM Mon, Dec 28, 9:00 AM Something Else Not Now”

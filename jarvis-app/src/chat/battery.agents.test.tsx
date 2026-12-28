@@ -44,6 +44,28 @@ describe("what they want from him", () => {
   });
 });
 
+describe("what they have in hand, and what of it waits on him, by the same list as the Assistants page", () => {
+  const board = (db: Awaited<ReturnType<typeof room>>["db"]) => db.jobs.push(
+    { id: "83000000-0000-4000-8000-000000000001", title: "fix the booking page", next_owner: "Dot", status: "in_progress" },
+    { id: "83000000-0000-4000-8000-000000000002", title: "draft the sponsor letter", next_owner: "Claude", status: "blocked", uncertain: "nobody has said how much to ask for" },
+    { id: "83000000-0000-4000-8000-000000000003", title: "new practice schedule page", next_owner: "Dave", status: "ready", waiting_on: "pick one of the two layouts" });
+  const HAND = "Fix the Booking Page Under Way Dot Draft the Sponsor Letter Blocked Claude: Nobody Has Said How Much to Ask For", YOURS = "New Practice Schedule Page Waits on You Pick One of the Two Layouts";
+  for (const way of WAYS) it(`each job by its name, where it stands and whose it is, the AI ${way}`, async () => {
+    const { db } = await room(way);
+    board(db);
+    for (const line of ["what are my agents working on", "what are my agents doing", "what jobs do my agents have open"]) expect(await told(line), line).toBe(`Your Assistants Have 2 Jobs in Hand Say “what do my agents need from me” to see what waits on you Open Assistants ${HAND}`);
+    expect(await told("what are Dot and Claude working on")).toBe(`Dot and Claude Have 2 Jobs in Hand Open Assistants ${HAND}`);
+    expect(await told("what's Dot working on")).toMatch(/^Working on Fix the Booking Page · Under Way I don’t see anything from Dot in the Room yet/);
+    // The one whose next step is his is never left out of what they need, and nothing is said to be clear over it.
+    expect(await told("what do my agents need from me")).toMatch(new RegExp(`^Your Assistants Need You for 6 Things Open Assistants ${YOURS} Call Mom`));
+    expect(await told("what needs my approval")).toBe("Nothing Is Waiting for Your OK Say “what do my agents need from me” to see 1 job too Open Assistants");
+    expect(await told("what does Claude need from me")).toMatch(/^Claude Needs You for 1 Thing Say “what do my agents need from me” to see 1 job too Open Needs You Film Session/);
+    db.down.add("continuity_overview");
+    expect(await told("what are my agents working on")).toMatch(/^Couldn’t read their open jobs · I won’t guess Dot · Came In Today at 5:45 PM/);
+    expect([asked(), writes()]).toEqual([0, []]);
+  });
+});
+
 describe("who has looked, and who may", () => {
   asks(LOOKED, "is anyone looking at my schedule", "did anybody check my schedule today", "did my agents look at my day", "who looked at my reminders today", "which agents looked at my schedule today", "did the team look at my schedule");
   asks(/^Dot · Today at 5:45 PM · Flagged 4 Things Each One Gets/, "when did Dot last check my calendar");
@@ -51,7 +73,8 @@ describe("who has looked, and who may", () => {
   asks(new RegExp(`^Yes · Dot Can See Your Day ${SEE}`), "can Dot see my schedule", "does Dot know about my reminders");
   asks(new RegExp(`^Dot and Claude Can See Your Day ${SEE}`), "who can see my calendar", "which of my agents can see my reminders", "do my agents have access to my calendar", "what can my agents see");
   asks(new RegExp(`^Yes · Dot and Claude Can See Your Day ${SEE}`), "can Dot and Claude see my schedule");
-  asks(DID, "what did my agents do today", "anything new from my agents", "what's new with my agents", "catch me up on what my agents did", "what are my agents working on");
+  asks(DID, "what did my agents do today", "anything new from my agents", "what's new with my agents", "catch me up on what my agents did");
+  asks(new RegExp(`^No Job Is in Hand Right Now ${DID.source.slice(1)}`), "what are my agents working on", "what are my agents doing right now", "what jobs do my agents have open");
   asks(/^Dot · Came In Today at 5:45 PM · Flagged 4 Things Say/, "did Dot do anything today", "any news from Dot");
   for (const way of WAYS) it(`one that cannot see his day is said to be out, and nobody who has not been in is said to have looked, the AI ${way}`, async () => {
     await talk(way, [

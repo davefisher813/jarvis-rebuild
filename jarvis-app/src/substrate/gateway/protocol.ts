@@ -220,7 +220,7 @@ export const INTAKE_SAID = {
   needsUntilNext: "Put it in until: a time ahead of now and within 30 days.",
   refused: "The server would not take it.",
   one: "Send one finding (key, rev, disposition), or several in answers.",
-  someNot: (n: number) => `${n} of these could not be done. Each says why.`,
+  someNot: (n: number) => `Not done: ${n} of these. Each says why.`,
   noAnswer: "No answer stands on it, so there is nothing to take back.",
   noAnswerNext: "It is open: answer it if it is in your lane.",
   noKeys: "Name what to take back in keys, as the receipt gave them.",

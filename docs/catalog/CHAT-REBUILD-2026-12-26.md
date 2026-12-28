@@ -73,6 +73,15 @@ Team calls, inside his settled picks. Each is held by kept conversations.
 - "Remind me about X tomorrow at 9" where X is on his list rings that task. If X is due later, its due day stays and the reminder is one of
   its own.
 - "Remind me to bring the wine" said with a dinner rings an hour before it. "The night before" is 8 PM the night before.
+- **"A reminder" is a new one and "the reminder" is one he has** (`paste/remindWords.ts`, 27 December 2026), in whatever order he says it: "set a reminder for 9pm to call
+  mom", "add a call mom reminder for 9pm" and "reminder: call mom 9pm" are "remind me at 9pm to call mom"; "set the call mom reminder for 9", "the umpires reminder should go off
+  at 8pm" and "remind me to call mom at 9pm instead" move that one. One that is off, has no time or whose day has gone rings the next time that hour comes. None by that name is
+  said, and the reminder he asked for is one tap. Before, some of these were saved as calendar events and some went to his agents.
+- **"Set the reminder for 10", with no name, is the one just said**, and it keeps its day and how often it comes. "Set a reminder for 10" under one that already rings is
+  another, and he is asked of what (`chat/keepThat.ts`).
+- **His alarm is one thing** (`hisAlarm`, `alarmsOf`): "set my alarm for 6:30" moves the one he has, "when is my alarm" is answered from it, and with two of them he is asked
+  which. A bare hour of an alarm is the morning's, with the evening one a tap on the receipt. It is a reminder with a time: the phone does not ring like a clock.
+- **"Remind me at 9 that the roster is due Monday"**: 9 is when, and the rest is what he is told, whole.
 - "Order more baseballs", "book a plumber": his list or his agents, one tap. "Book THE plumber", "order THE uniforms": his to do, saved.
 - What he says he DID ticks what it surely was. If nothing of his matches, it is heard and nothing is made of it.
 - "Friday at the latest" is due Friday. "Next week" is that Monday.
@@ -121,6 +130,8 @@ Team calls, inside his settled picks. Each is held by kept conversations.
 - "Actually it's Friday" right after changes the thing just made, not a new one.
 
 ## Suggestions (`ideas.ts`, `useIdeas.ts`)
+
+What his assistants raised is put to him here too, ahead of the app's own ideas and by the same rules (`raised.ts`; `AGENT-INTAKE.md`, "Coming in, by any door").
 
 Late tasks, one moved three times, a bill coming due, a follow-up that is due, a clash, a birthday. Each is a record of his with its reason;
 nothing is asked of a model and nothing is guessed. One at a time, never while he talks or types, never over a card, never in his quiet
@@ -173,6 +184,9 @@ program now opens on its review page; it ended in "Couldn't Open That Image" bef
 Nothing new was invented: the card, the rows and the lines are the app's own (`hg-line`, `hg-choose`, `AlertWords`). A done job is a line with a green
 check. A row waiting is a line with its icon. Its own title is not drawn when his line stands right above in the same words. At most one coloured
 fact on a line. His lists are named, with their days, up to eight, not counted. Looked at in Chromium at 430, 390 and 320, light and dark.
+
+**The conversation's day turns at five in the morning** (`ChatFlow.tsx`, `dayStart`), as the days he names already do. What was said before today folds into one line, and at
+midnight that took what he had written two minutes earlier.
 
 ## Needs You, the count and While You Were Away
 
