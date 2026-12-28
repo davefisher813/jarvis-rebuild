@@ -79,6 +79,10 @@ export async function whoOf(d: Desk): Promise<Map<string, string[]>> {
   const with_ = (id: string, who: readonly (string | undefined)[]): [string, string[]] => [id, who.filter((x): x is string => !!x)];
   return new Map([...waiting.map((w) => with_(w.id, [w.data.counterpartyDisplay])), ...[...events, ...tasks].flatMap((x) => { const n = named.get(String((x.data as { personId?: string }).personId ?? "")); return n ? [with_(x.id, n)] : []; })]);
 }
+/** The hour each event of his starts, by its id. All day has none. */
+export async function startsOf(d: Desk): Promise<Map<string, string>> {
+  return new Map((await d.events()).filter((x) => x.data.start && !(x.data.start === "00:00" && !x.data.end)).map((x) => [x.id, x.data.start]));
+}
 /** What his own things are called, to tell a word of his from somebody else's (tools/hisWords.ts). Names only: never a word of what is written in one, because a
  *  note, a mail or a calendar he follows can hold anybody's. A decision's words are its name. */
 export async function namesOf(d: Desk): Promise<string[]> {

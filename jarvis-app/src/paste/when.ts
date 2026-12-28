@@ -201,7 +201,9 @@ export function daysIn(lower: string, today: string, hasTime = false): DayHit[] 
       const to = h.kind === "weekday" ? weekdayAfter(prev.iso, h.wd!) : h.iso;
       if (to > prev.iso) { prev.through = to; grow(h.end); } else out.push({ ...h, text: lower.slice(h.at, h.end) });
     } else if (prev && !prev.through && !h.past && !prev.past && (LISTED.test(gap) || (/^\s+$/.test(gap) && prev.kind === "weekday" && h.kind === "weekday"))) {
-      (prev.more ??= []).push(h.kind === "weekday" && !h.how && prev.how === "next" ? weekdayAfter(prev.iso, h.wd!) : h.iso);
+      // "Monday, Tuesday and Wednesday", said on a Tuesday, are three days in a row: the Wednesday is the one after that Monday, and never tomorrow.
+      const was = prev.more?.at(-1) ?? prev.iso, week = (d: number) => (d + 6) % 7, later = h.kind === "weekday" && !h.how && prev.kind === "weekday" && h.iso < was && week(h.wd!) > week(dow(was));
+      (prev.more ??= []).push(later ? weekdayAfter(was, h.wd!) : h.kind === "weekday" && !h.how && prev.how === "next" ? weekdayAfter(prev.iso, h.wd!) : h.iso);
       grow(h.end);
     } else out.push({ ...h, text: lower.slice(h.at, h.end) });
     // "January 3rd to 5th", "Dec 28-30", "the 3rd and 4th": the month said once.
@@ -248,7 +250,8 @@ export interface RepeatHit {
 }
 type DayPartWord = "morning" | "afternoon" | "evening" | "night";
 
-const JOIN = "\\s*(?:,\\s*(?:and\\s+)?|and\\s+|&\\s*|\\/\\s*|\\s)\\s*";
+// Each way between two days is written once: with two ways to read ", " a long list of days took twice as long for every day in it.
+const JOIN = "(?:\\s*,\\s*(?:and\\s+)?|\\s*and\\s+|\\s*&\\s*|\\s*\\/\\s*|\\s+)";
 const PLURAL = `(?:${FULL})s|(?:mon|tue|tues|wed|thu|thurs|fri|sat|sun)s`;
 const TAIL = "(?:\\s+(?:morning|afternoon|evening|night)s?\\b)?";
 const EVERY_LIST = new RegExp(`\\b(?:(?:on|every|each)\\s+)?(?:every|each)\\s+((?:${SHORT})(?:s)?(?:${JOIN}(?:every\\s+)?(?:${SHORT})s?)*)\\b${TAIL}`);

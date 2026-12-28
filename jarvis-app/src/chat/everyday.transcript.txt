@@ -574,8 +574,7 @@
   “Saved: Delivering the Couch Thu, Dec 31, 2:00 PM Done Undo Open Event”
 
 > he's coming Thursday at 2
-  + event He's Coming
-  “Saved: He's Coming Thu, Dec 31, 2:00 PM Done Undo Open Event”
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
 
 > we leave for camp Monday at 7am
   + event Leave for Camp
@@ -8011,7 +8010,7 @@
   “Got it · Nothing was saved”
 
 > the plumber came
-  “Got it · Nothing was saved”
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
 
 > the contractor sent the quote
   “Got it · Nothing was saved”
@@ -9447,7 +9446,7 @@
   “Got it · Nothing was saved”
 
 > I told the parents practice is cancelled
-  “Got it · Nothing was saved”
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
 
 > I said no
   “Got it · Nothing was saved”
@@ -9740,7 +9739,7 @@
   “Got it · Nothing was saved”
 
 > practice got moved
-  “Got it · Nothing was saved”
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
 
 > practice ran long
   “Got it · Nothing was saved”
@@ -11674,3 +11673,76 @@
 *> Nine o'clock the bank needs a call so give me a nudge
   + task Call the Bank
   “Saved: Call the Bank Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+
+> I'm back to lifting Monday Wednesday Friday six to seven in the morning at the Y every week so get that on there
+  + event Lifting at the Y
+  “Saved: Lifting at the Y Mon, Dec 28, 6:00 AM to 7:00 AM Every Mon, Wed, Fri Done Undo Open Event”
+
+> the plumber is my number one thing this week, I gotta call the tent people first
+  + brain_memory The plumber is my number one thing this week
+  + task Call the Tent People First
+  “Both Done HAiGEN will remember that: The plumber is my number one thing this week Saved: Call the Tent People First Undo Both”
+
+> I gotta call the tent people this week like that is the number one thing
+  + task Call the Tent People
+  “Added: Call the Tent People Due Sun, Dec 27 High Priority Done Undo Open Task”
+
+> call the plumber, top priority
+  ~ task Call the plumber
+  “Call the Plumber · High Priority Done Undo Open Task”
+
+> practice got bumped a week same time same place
+  ~ event Team Practice
+  “Moved Team Practice, Now Mon, Jan 4, 5:00 PM Was Mon, Dec 28, 5:00 PM Done Undo Open Event”
+
+> move practice to Tuesday and call it speed day
+  ~ event Team Practice
+  “Both Done Moved Team Practice, Now Tue, Dec 29, 5:00 PM Was Mon, Dec 28, 5:00 PM Renamed: Speed Day Was Team Practice Undo Both”
+
+> 4pm reminder, grab the tees from the shed
+  + task Grab the Tees from the Shed
+  “Saved: Grab the Tees from the Shed Sun, Dec 27, 4:00 PM Just Once Done Undo Open Task”
+
+> what's the next Saturday I've got with absolutely nothing on it
+  “First Free Saturday · Sat, Jan 2”
+
+> I feel like shit clear my afternoon
+  “Nothing on your calendar Sat, Dec 26 in the afternoon · Nothing was cancelled”
+
+> I signed up for that swing video app so it's twelve ninety nine a month starting today
+  “Add Subscription? Swing Video App $12.99 Every Month Approve Not Now”
+
+> put lunch with Kim on there Friday at noon
+  + event Lunch with Kim
+  “Saved: Lunch with Kim Fri, Jan 1, 12:00 PM Done Undo Open Event”
+
+> call Eastside Auto for me and see if they can squeeze the van in this week
+  “Going to your team · call Eastside Auto for me and see if they can squeeze the van in… No agent is connected yet · Kept here, and it goes the moment one is Add to My Tasks Take It Back Open The Room”
+
+> hitters group mon wed fri 4 to 530 next week only
+  + event Hitters Group
+  “Saved: Hitters Group Mon, Dec 28, 4:00 PM to 5:30 PM Wed, Dec 30, 4:00 PM to 5:30 PM Fri, Jan 1, 4:00 PM to 5:30 PM Overlaps Team Practice at 5:00 PM Done Undo Open Event”
+
+> practice friday 430 to 6
+  + event Practice
+  “Saved: Practice Fri, Jan 1, 4:30 PM to 6:00 PM Done Undo Open Event”
+
+> practice got bumped a week, it's January 4th now
+  ~ event Team Practice
+  “Moved Team Practice, Now Mon, Jan 4, 5:00 PM Was Mon, Dec 28, 5:00 PM Done Undo Open Event”
+
+> I decided that lessons are 80 now, and text Marco that
+  + decision_record 
+  “1 of 2 Done Saved decision · Lessons are 80 Text Marco Diaz? To (555) 201-3344 I decided that lessons are 80. Open in Messages Not Now”
+
+> I gotta fly to Boston can you book that for me
+  “Going to your team · I gotta fly to Boston can you book that for me No agent is connected yet · Kept here, and it goes the moment one is Add to My Tasks Take It Back Open The Room”
+
+> off Monday, Tuesday, Wednesday
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
+
+> new wipers are on
+  “Got it · Nothing was saved”
+
+> camp was amazing, the kids loved it
+  “Got it · Nothing was saved”

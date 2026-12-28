@@ -7,6 +7,7 @@
 import { addDays } from "../schedule/calendar";
 import { shortDate } from "../shared/dateFormat";
 import { daysIn, matchTime } from "../paste/when";
+import { sinceHoliday } from "./holidays";
 
 export interface DayPart { /** HH:MM, the first minute asked about. */ from: string; /** The first minute that is not. */ to: string; label: string }
 export interface AskSpan {
@@ -94,6 +95,18 @@ function days(q: string, today: string, past: boolean): AskSpan | null {
   }
   const ahead = new RegExp(`\\b(?:next|coming)\\s+(${N})\\s+(days?|weeks?|months?)\\b`).exec(q);
   if (ahead) { const n = count(ahead[1]!), k = ahead[2]![0] === "d" ? n : ahead[2]![0] === "w" ? n * 7 : n * 30; return { from: today, to: addDays(today, k), label: `The Next ${n} ${cap(ahead[2]!.replace(/s$/, ""))}${n === 1 ? "" : "s"}` }; }
+  // "The weekend of the 23rd", "the week of January 18": the one that day is in. It was answered for this week, and for this weekend.
+  const holds = /\bweek(end)?s?\s+of\s+(?:the\s+)?(?=\S)/.exec(q), in_ = holds ? daysIn(`on the ${q.slice(holds.index + holds[0].length)}`, today, true)[0] ?? daysIn(q.slice(holds.index + holds[0].length), today, true)[0] : undefined;
+  if (holds && in_) {
+    const dow = at(in_.iso).getDay(), sat = addDays(in_.iso, dow === 0 ? -1 : 6 - dow), first = monday(in_.iso);
+    return holds[1] ? { from: sat, to: addDays(sat, 1), label: `The Weekend of ${shortDate(sat)}` } : { from: first, to: addDays(first, 6), label: `The Week of ${shortDate(first)}` };
+  }
+  // "The weekend after next", "the week after next": the one past the next one.
+  const past2 = /\bweek(end)?\s+after\s+next\b/.exec(q);
+  if (past2) return past2[1] ? { from: addDays(mon, 19), to: addDays(mon, 20), label: `The Weekend of ${shortDate(addDays(mon, 19))}` } : { from: addDays(mon, 14), to: addDays(mon, 20), label: `The Week of ${shortDate(addDays(mon, 14))}` };
+  // "Since New Year's", "since Christmas": the last one there was.
+  const feast = past ? sinceHoliday(q, today) : null;
+  if (feast) return { from: feast, to: today, label: `Since ${shortDate(feast)}` };
   // "Tuesday of last week", "last week on Tuesday": that one day. It was answered for the whole week.
   const ofWeek = new RegExp(`\\b(${DAYS.join("|")})\\s+(?:of|in|from)\\s+(last|this|next)\\s+week\\b|\\b(last)\\s+week(?:'s)?\\s+(?:on\\s+)?(${DAYS.join("|")})\\b`).exec(q);
   if (ofWeek) { const which = ofWeek[2] ?? ofWeek[3]!, n = (DAYS.indexOf(ofWeek[1] ?? ofWeek[4]!) + 6) % 7; return one(addDays(mon, n + (which === "last" ? -7 : which === "next" ? 7 : 0))); }

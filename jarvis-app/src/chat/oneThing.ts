@@ -1270,7 +1270,7 @@ export function blind(text: string, asked: string, desk: Desk): Extract<Read, { 
 export const HEARD = "Got it · Nothing was saved";
 const HAVE_IT = /^(?:(?:the|my|our)\s+)?(?:(?!(?:add|make|write|take|start|new|get|buy|print|send|bring|do|finish|review|check|update|type|a|an)\b)[\w'\u2019-]+\s+){1,4}(?:notes?|list|ideas|file|files|receipts?)[.!]*$|^(?:(?:the|my|our)\s+)?(?:notes?|receipts?|files?|list)\s+for\s+\S/i;
 /** A thing people look up, by its name and nothing else. */
-const TO_KNOW = /^(?:(?:the|my|our)\s+)?(?:(?!(?:add|make|write|take|start|new|get|buy|print|send|bring|do|finish|review|check|update|type|a|an|change|set|find|reset|ask|call|text|email|give|tell|save|remember|need|fix|figure|pick|look|cancel|delete|put|verify|confirm|share|post|order|memorize|learn|and|or|to|for|with|is|was)\b)[\w'\u2019-]+\s+){1,5}(?:(?:pass)?codes?|passwords?|pins?|combos?|combinations?|wi-?fi|(?:phone\s+|account\s+|policy\s+|confirmation\s+|jersey\s+)?numbers?|address|email|login|username|sizes?|hours|prices?|rates?|(?:license\s+)?plates?|vin|birthday|bday|allerg(?:y|ies)|extension|dimensions|measurements)[.!?]*$/i;
+const TO_KNOW = /^(?:(?:the|my|our)\s+)?(?:(?!(?:add|make|write|take|start|new|get|buy|print|send|bring|do|finish|review|check|update|type|a|an|change|set|find|reset|ask|call|text|email|give|tell|save|remember|need|fix|figure|pick|look|cancel|delete|put|verify|confirm|share|post|order|memorize|learn|and|or|to|for|with|is|was)\b)[\w'\u2019-]+\s+){1,5}(?:(?:pass)?codes?|passwords?|pins?|combos?|combinations?|wi-?fi|(?:phone\s+|account\s+|policy\s+|confirmation\s+|jersey\s+)?numbers?|cell(?:\s+phone)?|phone|mobile|address|email|login|username|sizes?|hours|prices?|rates?|(?:license\s+)?plates?|vin|birthday|bday|allerg(?:y|ies)|extension|dimensions|measurements)[.!?]*$/i;
 const A_PIN_IN = /^(?:(?:ok|okay|so|and|let['\u2019]?s|we should|can we|please)[,\s]+)*(?:put|stick|leave)\s+a\s+pin\s+in\b/i;
 /** "Add milk to my list": the one list everybody has. */
 const MINE = /^(?:(?:my|the)\s+)?(?:(?:to[ -]?do|task|main|daily)s?\s+)?list$|^(?:my|the)$/i;
@@ -1300,7 +1300,7 @@ function either(text: string, e: ParsedEntity): Read {
   return { kind: "choose", title: lineCase(titleCase(words)), lines: [`Nothing Is ${not} Yet`], options: [{ key: "team", label: "Hand It to the Team", job: words }, mine] };
 }
 /** "Call the dentist and move my appointment": one errand, and the second half of it is made by the call. The app does not ring anybody. */
-export const BY_PHONE = /^(?:please\s+|can you\s+|could you\s+)*(?:call|phone|ring)\s+(?:the\s+|my\s+)?\S.{0,60}?\s+(?:and|to)\s+(?:move|change|cancel|resched\w+|book|make|set up|schedule|confirm|push)\s+(?:my|our|the|an?)\s+(?:\w+\s+){0,3}(?:appointment|appt|reservation|booking|order|visit|table|delivery|pickup|time)\b/i;
+export const BY_PHONE = /^(?:please\s+|can you\s+|could you\s+)*(?:call|phone|ring)\s+(?:the\s+|my\s+)?\S.{0,60}?\s+(?:and|to)\s+(?:move|change|cancel|resched\w+|book|make|set up|schedule|confirm|push)\s+(?:my|our|the|an?)\s+(?:\w+\s+){0,3}(?:appointment|appt|reservation|booking|order|visit|table|delivery|pickup|time)\b|^(?:please\s+|can you\s+|could you\s+)*(?:call|phone|ring)\s+(?!(?:it|me|them|him|her)\b)\S.{0,60}?\s+for\s+me\s+(?:and|to)\s+(?:see|ask|find\s+out|check|tell|let|get|have|try|make|set|book|order|cancel|move|change)\b/i;
 /** "Pay 42": who is not said, and it is never the same as "I paid 42". */
 const PAY_WHO = /^(?:please\s+)?(pay|send|give|owe)\s+(\$?\s?\d[\d,]*(?:\.\d{1,2})?)(?:\s*(?:dollars|bucks))?[.!]*$/i;
 

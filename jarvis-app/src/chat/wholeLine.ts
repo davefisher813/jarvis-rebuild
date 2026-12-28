@@ -37,7 +37,7 @@ import { paused } from "./pauses";
 import { rather, otherWay } from "./otherWay";
 import { plainWords, spokenWords } from "./plainWords";
 import { noReason, toThePoint } from "./toThePoint";
-import { short } from "./accounted";
+import { short, stands, type Owned } from "./accounted";
 import { namesOf } from "./desk";
 import { BEFORE, bringAlong, minutesAhead, remindBefore } from "./remindBefore";
 import { readPlan, scoped, tellWords, type PlanStep } from "./plan";
@@ -116,7 +116,7 @@ async function onIt(half: Half, desk: Desk, c: LineContext): Promise<Part[] | nu
   // "The plumber is sorted, tick it off for me": said twice, and done once.
   if (e.act === "done" && ((last.kind === "update_task" && last.change.done) || (last.kind === "edit" && last.set.act === "done"))) return [...parts.slice(0, at), { ...parts[at]!, text: `${parts[at]!.text}, ${half.words}` }];
   if (id) {
-    const read = await oneThing(e.act === "place" ? `set the place of it to ${e.to}` : e.act === "note" ? `add a note to it: ${e.add}` : e.act === "alert" ? (e.mins < 0 ? "no reminder on it" : `remind me ${e.mins} minutes before it`) : half.words, desk, { ...c, part: true, pin: id });
+    const read = await oneThing(e.act === "place" ? `set the place of it to ${e.to}` : e.act === "note" ? `add a note to it: ${e.add}` : e.act === "alert" ? (e.mins < 0 ? "no reminder on it" : `remind me ${e.mins} minutes before it`) : e.act === "rename" ? `rename it to ${e.to}` : half.words, desk, { ...c, part: true, pin: id });
     return read.kind === "do" ? [...parts, { text: half.words, read }] : null;
   }
   const area = e.act === "area" ? (await desk.areas()).find((a) => a.data.name.toLowerCase() === e.to.toLowerCase().replace(/^(?:my|the)\s+/, "").replace(/\s+(?:area|category|folder)$/, "").trim()) : undefined;
@@ -213,7 +213,7 @@ const ONLY_WHEN_OF_IT = /^(?:(?:and|so|at|like|also|oh)[,\s]+)*(?:(?:what\s+time
 /** "And the raffle, we made $210": what the next piece is about, said first. */
 const NAMED_FIRST = /^(?:the|my|our|that)\s+[a-z][\w'\u2019-]*(?:\s+[a-z][\w'\u2019-]*)?$/i;
 /** Where he stopped for breath, and what joins one thing to the next. "7 p.m. tomorrow" and "Dr. Lee" are not stops. */
-const STOPS = /(?<=[.!?])(?<!\b[ap]\.m\.)(?<!\b(?:dr|mr|mrs|ms|st|vs|no)\.)\s+|\s*[;\n]+\s*|,\s+|\s+(?:and\s+also|and\s+then|oh\s+and|plus|also)\s+/i;
+const STOPS = /(?<=[.!?])(?<!\b[ap]\.m\.)(?<!\b(?:dr|mr|mrs|ms|st|vs|no)\.)\s+|\s*[;\n]+\s*|,(?!(?<=\b(?:sun|mon|tues?|wed(?:nes)?|thur?s?|fri|sat(?:ur)?)(?:day)?s?,)\s*(?:and\s+)?(?:sun|mon|tues?|wed(?:nes)?|thur?s?|fri|sat(?:ur)?)(?:day)?s?\b)\s+|\s+(?:and\s+also|and\s+then|oh\s+and|plus|also)\s+/i;
 const JOINER = /^(?:(?:and|also|then|plus|oh|so|but|ok|okay)[,\s]+)+/i;
 /** "Fix the note", "check the calendar": which one is what he has just been talking about. */
 const ON_THE_ONE = /^(?:(?:and|then|also|please|so|just)\s+)*(?:fix|update|change|correct|edit|mark|check|delete|remove|cancel|move|clear|redo)\s+(?:the|that|my)\s+(?:notes?|list|task|event|calendar|reminder|one|record|contact|entry|schedule)[.!]*$/i;
@@ -259,8 +259,21 @@ async function inPieces(line: string, desk: Desk, c: LineContext, own: readonly 
   return out.flatMap((o): Part[] => all ? o.parts : o.sure ? o.parts.map((p) => ({ text: p.text, read: { kind: "unsure" as const, otherwise: p.read, stands: true as const } })) : [{ text: o.text, read: { kind: "unsure" as const } }]);
 }
 
-/** AND ASKED ONCE, AT THE END, WHETHER ALL OF IT WAS READ (accounted.ts, 28 December 2026). One he has already picked an answer to is his. */
+/** What his things are called, his calendar's apart from the rest of them. */
+async function owned(desk: Desk): Promise<Owned> {
+  const [all, events, tasks, people] = await Promise.all([namesOf(desk), desk.events(), desk.tasks(), desk.people()]);
+  const dated = events.flatMap((e) => [e.data.title, e.data.location ?? ""]).filter(Boolean), not = new Set([...dated, ...tasks.filter((t) => t.data.done).map((t) => t.data.text), ...people.flatMap((p) => [p.data.name, ...(p.data.aliases ?? [])])]);
+  return { all, things: all.filter((n) => !not.has(n)), dated };
+}
+/** AND ASKED ONCE, AT THE END, WHETHER ALL OF IT WAS READ (accounted.ts, 28 December 2026), and whether what is left to do with nobody to ask is any better. */
 export async function wholeLine(said: string, desk: Desk, c: LineContext, asked: string = said): Promise<Part[]> {
+  const parts = await accountedFor(said, desk, c, asked);
+  if (c.pin || !parts.some((p) => p.read.kind === "unsure" && p.read.otherwise)) return parts;
+  const own = await owned(desk);
+  return parts.map((p): Part => (stands(p, said, own, parts.length === 1) ? p : { ...p, read: { kind: "unsure" } }));
+}
+/** One he has already picked an answer to is his. */
+async function accountedFor(said: string, desk: Desk, c: LineContext, asked: string): Promise<Part[]> {
   const parts = onceEach(await readWhole(said, desk, c, asked));
   if (c.pin) return parts;
   const people = await desk.people(), names = people.map((p) => p.data.name), line = spokenWords(said, names), kept = finalMeaning(rather(paused(noReason(line))), desk.today, names), first = short(line, parts, null, kept);
@@ -269,7 +282,7 @@ export async function wholeLine(said: string, desk: Desk, c: LineContext, asked:
   const none = parts.every((p) => p.read.kind === "unsure" && (!p.read.otherwise || (p.read.otherwise.kind === "answer" && !!p.read.otherwise.talk)));
   if (s.half || s.some.size || none) {
     const pieces = await inPieces(kept, desk, c, await namesOf(desk), names);
-    if (pieces && (s.half || none || pieces.every((p) => p.read.kind !== "unsure"))) return onceEach(pieces);
+    if (pieces && !s.one && (s.half || none || pieces.every((p) => p.read.kind !== "unsure"))) return onceEach(pieces);
     if (s.half) return [{ text: parts.length === 1 ? parts[0]!.text : line, read: { kind: "unsure" } }];
   }
   if (!s.some.size && !s.lost.length) return parts;

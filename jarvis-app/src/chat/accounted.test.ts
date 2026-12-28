@@ -1,7 +1,7 @@
 // WHAT STANDS BETWEEN A READING AND BEING SURE OF IT (accounted.ts). The names are ones the app really gave to things, taken from 136 lines written by somebody
 // who had never seen it: each one was saved as if it were the name of something. Beside them are names of the same shape that are names, and stay.
 import { describe, expect, it } from "vitest";
-import { leftOver, loaded, odd, short } from "./accounted";
+import { leftOver, loaded, odd, short, stands } from "./accounted";
 import type { Read } from "./oneThing";
 import type { Part } from "./wholeLine";
 
@@ -72,5 +72,51 @@ describe("a line, and what came of it", () => {
     // What he says to write down is his, orders and all.
     const his = "note: we're quitting the league. Buy stamps.";
     expect(short(his, [part(his, note("We're Quitting the League"))]).half).toBe(false);
+  });
+});
+
+// WITH NOBODY TO ASK (28 December 2026). The app's own reading is what he gets, so it is looked at the same way.
+describe("what stands when there is no AI to ask", () => {
+  const own = { all: ["New Ice Packs", "Send Valerie the Invoice", "$300 spring deposit", "Groceries", "Team Practice", "Practice Call"], things: ["New Ice Packs", "Send Valerie the Invoice", "$300 spring deposit", "Groceries"], dated: ["Team Practice", "Board Meeting"] };
+  const or = (text: string, otherwise: Read): Part => part(text, { kind: "unsure", otherwise }), talk: Read = { kind: "answer", text: "Got it \u00b7 Nothing was saved", talk: true };
+  const ok = (text: string, otherwise: Read, line = text, alone = true): boolean => stands(or(text, otherwise), line, own, alone);
+  it.each(["the ice packs are in", "I did the ice packs last night", "Boyle paid the spring deposit", "the groceries were yesterday not today", "practice got moved", "I told the parents practice is cancelled", "the board meeting got bumped a week"])("news that settles or changes a thing of his is not waved off: %s", (t) => { expect(ok(t, talk)).toBe(false); });
+  it.each(["practice was great", "I'm excited for practice", "I'm working on the invoice", "I can't stop thinking about the ice packs", "the groceries were insane this week", "I just got off the phone with the board", "I talked to Josh and he can't make it", "so tired today"])("talk about it is only talk: %s", (t) => { expect(ok(t, talk)).toBe(true); });
+  it("an answer never says two words of his that never stood together are nowhere in his records", () => {
+    const no = (text: string): Read => ({ kind: "answer", text });
+    expect(ok("is practice still on or did I already call that off", no("Nothing Called Practice Call Is on Your Calendar Thursday"))).toBe(false);
+    expect(ok("what is the most I ever spent", no("I Can\u2019t Find Most in Your Records"))).toBe(false);
+    // Which one it was is his word for it, his whole name for a first one, or a word he pointed with: each is fair to say.
+    expect(ok("what's Kim's email about", no("No Email From Kim Lee"))).toBe(true);
+    expect(ok("who coaches the u12s", no("I Can\u2019t Find That in Your Records"))).toBe(true);
+    expect(ok("do the kids have practice Tuesday", no("No \u00b7 Nothing Called Kids Practice Is on Your Calendar Tuesday, Dec 29"))).toBe(true);
+    expect(ok("what did I pay the plumber", no("Nothing Recorded for the Plumber"))).toBe(true);
+  });
+  it("a question about \"it\", cut from a longer line, is not answered by itself", () => {
+    const a: Read = { kind: "answer", text: "Lunch with Kim \u00b7 Tomorrow, 12:00 PM" };
+    expect(ok("when is it", a, "I put the camp flyer up at the Y, when is it", false)).toBe(false);
+    expect(ok("when is it", a)).toBe(true);
+    expect(ok("when is lunch", a, "I put the camp flyer up at the Y, when is lunch", false)).toBe(true);
+  });
+  it("a day, an hour or a \"not\" that is not in it makes a different thing of it", () => {
+    const event = (title: string, date: string, start: string): Read => ({ kind: "do", jobs: [{ content: { kind: "save", names: [], plan: [{ kind: "event", title, result: { kind: "event", title, date, start } }] } as never, own: true }] });
+    // Monday 4 January 2027.
+    expect(ok("camp Monday, Tuesday at 9", event("Camp", "2027-01-04", "09:00"))).toBe(false);
+    expect(ok("camp Monday at 9", event("Camp", "2027-01-04", "09:00"))).toBe(true);
+    expect(ok("camp Monday at 9 and at 11", event("Camp", "2027-01-04", "11:00"))).toBe(false);
+    expect(ok("camp is at the barn, not the gym", task("Camp at the Barn Gym"))).toBe(false);
+  });
+  it("one he has is never made again, and somebody's mom is not his", () => {
+    expect(ok("the 4pm reminder needs to be 5pm", task("4pm Reminder"))).toBe(false);
+    expect(ok("the task force flyers", task("Task Force Flyers"))).toBe(true);
+    const fact = (text: string): Read => ({ kind: "do", jobs: [{ content: { kind: "remember", text }, own: true }] }) as unknown as Read;
+    expect(ok("mom's name is Gloria", fact("Mom's name is Gloria"), "new kid Mateo Saturday 9 to 10, mom's name is Gloria", false)).toBe(false);
+    expect(ok("mom's name is Gloria", fact("Mom's name is Gloria"))).toBe(true);
+  });
+  it("a thing to know with an order inside it is not only a thing to know", () => {
+    const fact = (text: string): Read => ({ kind: "do", jobs: [{ content: { kind: "remember", text }, own: true }] }) as unknown as Read;
+    expect(short("Theo is out this week, I gotta call his dad", [part("Theo is out this week, I gotta call his dad", fact("Theo is out this week, I gotta call his dad"))]).half).toBe(true);
+    expect(short("Theo is out this week, his dad told me", [part("Theo is out this week, his dad told me", fact("Theo is out this week, his dad told me"))]).half).toBe(false);
+    expect(short("remember, I need to call before I go to the bank", [part("remember, I need to call before I go to the bank", fact("I need to call before I go to the bank"))]).half).toBe(false);
   });
 });

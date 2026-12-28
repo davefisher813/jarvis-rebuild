@@ -25,7 +25,7 @@ const VERBS_IN = /\S\s+(?:is|are|was|were|isn't|aren't|wasn't|weren't|runs|goes|
 /** What the end of a name never is: "Reggie There", "Clinic Runs Til 1 Now Not", "Meds Reminder Weekdays Only". */
 const NOT_AN_END = /\s(?:now\s+not|not\s+now|not|only|there|here|again|though|either|instead|too|also|same|anymore|though|else|yet|still|already|anyway|now)$/;
 /** Nothing but how much, how many or how he wants it said: "Twice", "Just the Number", "Short Version". */
-const NO_THING = /^(?:(?:just|only|the|a|an|and|but|with|no|short|quick|simple|full|exact|one|word|line|sentence|liner)\s+)*(?:number|numbers|answer|version|gist|summary|basics|details|total|count|twice|once|thrice|again|short|quick|fast|asap|both|all|none|neither|same|words?|sentences?|lines?|yes|no|nope|yep|maybe|okay|alright|sure|times?|idea|clue|joke|kidding|curious|wondering|checking|asking|saying|sayin)$/;
+const NO_THING = /^(?:(?:just|only|the|a|an|and|but|with|no|short|quick|simple|full|exact|one|word|line|sentence|liner)\s+)*(?:number|numbers|answer|version|gist|summary|basics|details|total|count|twice|once|thrice|again|short|quick|fast|asap|both|all|none|neither|same|words?|sentences?|lines?|yes|no|nope|yep|maybe|okay|alright|sure|times?|reminders?|events?|tasks?|idea|clue|joke|kidding|curious|wondering|checking|asking|saying|sayin)$/;
 /** An alarm of his, or the list itself, named inside something new: "Reminder Lock the Shed", "Meds Reminder Weekdays Only". */
 const ITS_OWN_WORDS = /\b(?:reminders?|alarms?(?!\s+(?:company|guys?|man|people|system|code|panel|tech\w*|installer|service|monitoring)\b)|calendar|to-?dos?|inbox)\b/, FOR_SOMEBODY = /^(?:send|text|email|make|write|print|post|give|share|draft|set|check|buy|order|get|hang|update|sync|clean|clear|sort)\b/;
 /** A number standing by itself is an hour, an amount or a count of something, and "12U", "5K", "Room 4", "Week 3" and "Buy 3 boxes" are not that. */
@@ -33,7 +33,20 @@ const LOOSE_NUMBER = /(?:^|\s)(?:\$\s?)?(?:\d+(?:[.:]\d+)?|\d+\s?(?:-|to|til|til
 /** What he pays, lends or puts away is an order with its amount in it: "Pay the Ref $40", "Loan Marco 40", "Put 200 in Savings". */
 const SUM_TO = /^(?:pay|repay|tip|loan|lend|venmo|zelle|cash\s?app|paypal|wire|deposit|transfer|withdraw|refund|invoice|bill|charge|quote|raise|split|sell|offer|donate|send|give|bring|take\s+out|put\s+\$?\d[\d,.]*\s+(?:in|into|toward|towards|on)|save|budget|collect|get|need|owe|bench|squat|deadlift|run|do|lift|press)\b/;
 /** What he does with a thing he has, and never what a new one is called: "Cancel Dinner", "Give Eli an Extra Half Hour", "Flip Arjun and Jaylen". */
-const DONE_TO_IT = /^(?:cancel|call\s+off|move|push|bump|slide|shift|kick|scoot|nudge|flip|swap|switch|extend|shorten|stretch|lengthen|turn\s+(?:off|on)|shut\s+off|take\s+off|knock|skip|scrap|kill|change|rename|undo|clear|remove|delete|erase|stop|pause|mute|snooze|silence|end|mark|check\s+off|cross|bring\s+forward)\s|^give\s.*\b(?:extra|more|another|half|hours?|minutes|longer)\b/;
+const DONE_TO_IT = /^(?:cancel|call\s+off|move|push|bump|slide|shift|kick|scoot|nudge|flip|swap|switch|extend|shorten|stretch|lengthen|turn\s+(?:off|on)|shut\s+off|take\s+off|knock|skip|scrap|kill|change|rename|undo|clear|remove|delete|erase|stop|pause|mute|snooze|silence|end|mark|check\s+off|cross|bring\s+forward|get\s+rid\s+of|take\s+back|ditch|nix|axe|lose|scratch|drop(?!\s+(?:off|by|in)\b)(?!.*\s(?:at|to|off|with|by)\s))\s|^give\s.*\b(?:extra|more|another|half|hours?|minutes|longer)\b/;
+/** Two sentences are no name, and "Dr. Lee" is not two. */
+const A_STOP = /(?<!\b(?:dr|mr|mrs|ms|st|jr|sr|ft|mt|vs|no|vol|ave|blvd|co|inc|ltd|[a-z]))[.!;](?=\s+\S)/;
+/** What he says to the app about the thing, or a thing pointed at and not named: "... and Call It Practice Plan", "Throw on There Somewhere ...", "That Shoulder One at Night". */
+const SAID_TO_IT = /(?:^|\s(?:and|n|&)\s+)(?:call|name|title|label)\s+(?:it|that|this)(?=\s|$)|^(?:throw|stick|put|pop|toss|slap|add|jot|write)\s+(?:(?:it|this|that)\s+)?(?:on|in|down)\s+(?:there|here)(?=\s|$)|^(?:that|this|those|these)\s+(?:\S+\s+){0,3}(?:ones?|things?)(?=\s|$)|\sso\s+(?:like|about|around|at|maybe)(?=\s|$)|\sfor\s+me\s+(?:and|to)\s/;
+/** Somebody did something, which is news and never a thing to do: "Boyle Paid the Deposit", "Marcus Dropped Off the Balls". */
+const THEY_DID = /^(?:(?:the|my|our)\s+)?[a-z][\w'-]*(?:\s+[\w'-]+)?\s+(?:paid|sent|brought|bought|fixed|finished|ordered|returned|dropped|handed|mailed|shipped|delivered|replied|answered|texted|emailed|quit|broke|agreed|promised|offered|sold|gave|wrote|told|said|forgot|cancell?ed|called)\s+(?:the|an?|my|our|his|her|their|me|us|him|them|off|up|back|out|that|for|on|to|\$?\d\S*)(?=\s|$)/;
+/** A sentence of somebody's inside what he is to do, with nothing leading into it: "Get Snacks and Dana Needs a Heads Up", "Pay Paula Rental Tent Goes Back Friday". "The shoes Theo wants" is what to buy. */
+const RUNS_ON = /\S\s+(?:(?:is|are|was|were|isn't|aren't|wasn't)\s+\S|(?:needs|wants|has|gets|takes)\s+(?:an?|the|my|our|his|her|their|some|more|to\s+know|\d\S*)(?=\s|$)|(?:goes|comes|went|came)\s+(?:back|to|in|on|out|home|up|down|off|from|by)(?=\s|$))/;
+const LED = /\b(?:if|that|what|when|where|how|who|whose|which|whether|why|because|cause|than|whatever|whichever|whoever|everything|everyone|anyone|anything|something|someone|before|after|until|till|while|once|since|as|so|unless)\b/;
+const runsOn = (t: string): boolean => { const m = RUNS_ON.exec(t); return !!m && !LED.test(t.slice(0, m.index + 1)); };
+const THE_THING = /\b(?:the|that|this|my)\s+(?:\S+\s+){0,4}thing(?=\s*(?:$|,))/, HIS_REASON = /,\s*(?:they|he|she|it|we)(?:'\w+)?\s+\S/;
+/** The hours of it, left in what it is called: "Get a Cage Somewhere Else from 1 to 3". */
+const ITS_HOURS = /\sfrom\s+\d{1,2}(?::\d\d)?\s*(?:to|til|till|until|-)\s*\d{1,2}(?::\d\d)?(?=\s|$)/;
 /** Something he points at, inside a name: "Take It Off", "Reggie There at 4". In what he is to do, "it" may be the thing just named. */
 const POINTS = /(?:^|\s)(?:it|that|them|those|these|there|this|him|her|he|she|they)(?=\s|$)/;
 
@@ -53,19 +66,26 @@ const THEY_NEED = /^(?:(?:the|my|our)\s+)?(?!(?:it|that|this|he|she|they|who|wha
 /** What is wrong with the name of an event, a task or a reminder. `ring`: what a reminder says, which may be a sentence ("the rent is due"). */
 export function doubtName(name: string, kind: "event" | "task" | "ring", o: NameOf): Doubt | null {
   const t = flat(name), act = o.verb && kind !== "event", words = wordsIn(t).filter((w) => !SMALL.has(w));
-  if (!t || NO_THING.test(t)) return "half";
+  if (!t || NO_THING.test(t) || A_STOP.test(t) || SAID_TO_IT.test(t)) return "half";
+  if (kind !== "ring" && !act && THEY_DID.test(t)) return "half";
+  if (kind === "task" && act && ((!SPOKEN_TO.test(t) && runsOn(t)) || ITS_HOURS.test(t))) return "half";
+  // "Take Back the Mountain View Thing, They Apologized": what is done to one he has, which he calls "the thing", or with the reason still on it.
+  if (kind === "task" && DONE_TO_IT.test(t) && (THE_THING.test(t) || HIS_REASON.test(t))) return "half";
   if (HE_IN_IT.test(t) && !(act && (SPOKEN_TO.test(t) || LEADS_IN.test(t))) && !(kind === "ring" && !act)) return LEADS_IN.test(t) ? "some" : "half";
   if (!act && kind !== "ring" && SAID_OF.test(t)) return "half";
   if (NOT_AN_END.test(t)) return act || kind === "ring" || /^be there$/.test(t) ? "some" : "half";
   // Several things in one name, each cut off by a comma, where one of them is said rather than named.
   const cut = t.split(/\s*[,;]\s*/).filter(Boolean);
   if (kind === "task" && ONE_ERRAND.test(t) && cut.every((c) => c.split(/\s+/).length < 8 && !LOOSE_NUMBER.test(c) && !SAID_OF.test(c) && !VERBS_IN.test(c) && !POINTS.test(c))) return null;
-  if (cut.length > 1) { if (cut.length > 2 && cut.some((c) => LOOSE_NUMBER.test(c) || SAID_OF.test(c) || VERBS_IN.test(c) || /^(?:and\s+)?to\s/.test(c) || POINTS.test(c))) return "half"; if (kind === "event" && (wordsIn(cut[0]!).length < 2 || cut.some((c) => LOOSE_NUMBER.test(c) && !COUNTED.test(c)))) return "half"; return "some"; }
+  if (cut.length > 1) { if (cut.length > 2 && cut.some((c) => LOOSE_NUMBER.test(c) || SAID_OF.test(c) || VERBS_IN.test(c) || /^(?:and\s+)?to\s/.test(c) || POINTS.test(c))) return "half"; if (kind === "event" && (wordsIn(cut[0]!).length < 2 || cut.some((c) => (LOOSE_NUMBER.test(c) && !COUNTED.test(c)) || VERBS_IN.test(c)))) return "half"; return "some"; }
   if (ITS_OWN_WORDS.test(t) && !(act && FOR_SOMEBODY.test(t)) && !/^(?:my\s+)?alarm$/.test(t)) return "some";
+  // "My knee guy wants me doing these exercises": who said so, and what it is.
+  if (kind === "ring" && /\s(?:wants|needs|told|has|had|got)\s+me\s/.test(t)) return "some";
   if (kind === "ring") return HE_IN_IT.test(t) || !act ? null : DONE_TO_IT.test(t) && (!o.own || touches(o.own, words)) && /^(?:cancel|move|push|bump|turn|stop|flip|swap|switch|change)/.test(t) ? "some" : null;
   if (LOOSE_NUMBER.test(t) && !COUNTED.test(t) && !(kind !== "event" && SUM_TO.test(t))) return "some";
   if (!act && VERBS_IN.test(t) && !(kind === "task" && THEY_NEED.test(t))) return "some";
-  if (kind === "event" && POINTS.test(t)) return "some";
+  if (kind === "event" && (POINTS.test(t) || /^back\s+to\s/.test(t))) return "some";
+  if (kind === "task" && wordsIn(t).length > 12) return "some";
   if (kind === "task" && DONE_TO_IT.test(t) && (!o.own || touches(o.own, words.slice(1)))) return "some";
   // "The Clinic", said on the way to something else, is the one he has.
   if (kind === "task" && !o.verb && /^(?:the|my|our)\s/.test(t) && words.length < 4 && (!o.own || has(o.own, words))) return "some";

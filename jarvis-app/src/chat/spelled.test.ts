@@ -21,6 +21,9 @@ const SPELLED: readonly (readonly [string, string])[] = [
   // An hour said in words, and how long.
   ["remind me at nine to call the bank", "remind me at 9 to call the bank"], ["move practice to five", "move practice to 5"], ["dinner at like seven tomorrow", "dinner at 7 tomorrow"], ["practice at four, no, five", "practice at 4, no, 5"], ["what do i owe this mo", "what do I owe this month"], ["how many min in 3 hours", "how many minutes in 3 hours"],
   ["add milk... and bread", "add milk, and bread"],
+  // What it costs a month, said without the word dollars, and days run together that come round every week.
+  ["it's twelve ninety nine a month", "it's $12.99 a month"], ["it costs me fifteen a month", "it costs me $15 a month"], ["walt's cell #", "walt's cell number"], ["remind me like eight to stretch", "remind me at 8 to stretch"],
+  ["lifting Monday Wednesday Friday at six every week", "lifting every Monday, Wednesday and Friday at 6"], ["the weekend of the twenty third", "the weekend of the 23rd"],
   // A clock and a sum.
   ["practice at 5p", "practice at 5pm"], ["game at 9a", "game at 9am"], ["call kim fri pm", "call kim Friday afternoon"], ["spent forty two bucks on gas", "spent $42 on gas"], ["paid a hundred and fifty dollars for cleats", "paid $150 for cleats"], ["1st thing tmrw", "first thing tomorrow"],
 ];

@@ -16,6 +16,7 @@ import { eventsNamed, slotWords, type NamedEvent } from "../eventChange";
 import type { Desk } from "../desk";
 import { dayAskAnswer } from "../readLine";
 import { dayLabel, eachDayOf, readPart, readSpan, type AskSpan, type DayPart } from "../askSpan";
+import { holiday } from "../holidays";
 import { whichNamed } from "../matching";
 import { aTopic, answered, several, subjectOf } from "./question";
 import { peopleSaid } from "./who";
@@ -78,8 +79,24 @@ const rankOpen = (tasks: readonly TaskItem[], day: string) => tasks.filter((t) =
 /** Which night, evening, morning or afternoon is open. */
 const EACH = "(?:first|next|soonest|earliest|free|open|clear|empty|other)", WHICH_PART = new RegExp(`\\b(?:(?:which|what|any)\\s+(?:${EACH}\\s+)*(nights?|evenings?|mornings?|afternoons?)|(?:first|next|soonest|earliest)\\s+(?:${EACH}\\s+)*(days?|nights?|evenings?|mornings?|afternoons?)|${EACH}\\s+(nights?|evenings?|mornings?|afternoons?))\\b`);
 const PART_OF: Record<string, readonly [number, number, string]> = { day: [0, 1440, "Day"], night: [17 * 60, 1440, "Night"], evening: [17 * 60, 1440, "Evening"], morning: [5 * 60, 12 * 60, "Morning"], afternoon: [12 * 60, 17 * 60, "Afternoon"] };
+/** "What's the next Saturday with nothing on it": the first of them that is clear, however far off, and what each one before it holds. */
+const FREE_DAY = new RegExp(`\\b(?:first|next|soonest|earliest)\\s+(?:${EACH}\\s+)*(sun|mon|tues|wednes|thurs|fri|satur)days?\\b`), WEEKDAY = ["sun", "mon", "tues", "wednes", "thurs", "fri", "satur"], HALF_YEAR = 26;
+async function freeDay(desk: World["desk"], q: string): Promise<Read | null> {
+  const m = FREE_DAY.exec(q);
+  if (!m || !/\b(?:free|open|clear|empty)\b/.test(q)) return null;
+  // Asked on a Saturday, "the next Saturday" is the one after. So is the first one, once the day is half gone.
+  const today = desk.today, soonest = /\bnext\b/.test(m[0]) || mins(desk.now) >= 12 * 60 ? addDays(today, 1) : today;
+  const dow = WEEKDAY.indexOf(m[1]!), first = addDays(soonest, (dow - new Date(`${soonest}T12:00:00`).getDay() + 7) % 7), taken: string[] = [], refs: Refs = [];
+  for (let n = 0; n < HALF_YEAR; n++) {
+    const day = addDays(first, n * 7), on = inOrder(await desk.eventsOn(day));
+    if (!on.length) return answered([`First Free ${titleCase(`${m[1]}day`)} · ${weekdayShortDate(day)}`, ...taken.slice(-4)], refs.slice(-4));
+    taken.push(`${weekdayShortDate(day)} · ${on.map((e) => e.data.title).join(", ")}`); refs.push(...on.slice(0, 1).map(eventRef));
+  }
+  return answered([`Every ${titleCase(`${m[1]}day`)} Has Something on It`, ...taken.slice(0, 4)], refs.slice(0, 4));
+}
 async function free(w: World, s: AskSpan, q: string): Promise<Read> {
-  const { desk } = w, today = desk.today;
+  const { desk } = w, today = desk.today, aDay = await freeDay(desk, q);
+  if (aDay) return aDay;
   const yes = /^(?:am i|are we|is there|do i|do we|can i|can we|would i|will i|is|have i)\b/.test(q), busy = /\b(?:busy|booked|slammed|packed|tied up)\b/.test(q), any = /\b(?:do i|do we) have\b(?!.*\b(?:time|room|opening|gap)s?\b)/.test(q);
   // "Do I have time for a run": three quarters of an hour is time for something he gave no length.
   const timeFor = /\b(?:time|room) (?:for|to) /.test(q), fit = /\b(?:for|to) (?:a |an )?(\d+(?:\.5)?|half an|an?|one|two|three) ?(hours?|hrs?|minutes?|mins?)\b/.exec(q);
@@ -263,21 +280,6 @@ async function oneEvent(w: World, words: string[], s: AskSpan | null, past: bool
 
 // ---- HOW FAR OFF A DAY IS ----
 
-const nth = (y: number, month: number, wd: number, n: number) => { const first = new Date(y, month, 1, 12); return new Date(y, month, 1 + ((wd - first.getDay() + 7) % 7) + (n - 1) * 7, 12); };
-const HOLIDAY: [RegExp, (y: number) => Date, string][] = [
-  [/\bchristmas eve\b/, (y) => new Date(y, 11, 24, 12), "Christmas Eve"], [/\b(?:christmas|xmas)\b/, (y) => new Date(y, 11, 25, 12), "Christmas"], [/\bnew year'?s? eve\b/, (y) => new Date(y, 11, 31, 12), "New Year’s Eve"],
-  [/\b(?:the )?new year'?s?(?: day)?\b/, (y) => new Date(y, 0, 1, 12), "New Year’s Day"], [/\bvalentine'?s?(?: day)?\b/, (y) => new Date(y, 1, 14, 12), "Valentine’s Day"], [/\b(?:st\.? |saint )patrick'?s?(?: day)?\b/, (y) => new Date(y, 2, 17, 12), "Saint Patrick’s Day"],
-  [/\bmother'?s day\b/, (y) => nth(y, 4, 0, 2), "Mother’s Day"], [/\bfather'?s day\b/, (y) => nth(y, 5, 0, 3), "Father’s Day"], [/\bjuneteenth\b/, (y) => new Date(y, 5, 19, 12), "Juneteenth"],
-  [/\b(?:the )?(?:4th|fourth) of july\b|\bjuly (?:4th|4|fourth)\b|\bindependence day\b/, (y) => new Date(y, 6, 4, 12), "July 4th"], [/\bmemorial day\b/, (y) => { const d = nth(y, 4, 1, 5); return d.getMonth() === 4 ? d : nth(y, 4, 1, 4); }, "Memorial Day"],
-  [/\blabor day\b/, (y) => nth(y, 8, 1, 1), "Labor Day"], [/\bhalloween\b/, (y) => new Date(y, 9, 31, 12), "Halloween"], [/\bveterans day\b/, (y) => new Date(y, 10, 11, 12), "Veterans Day"], [/\bthanksgiving\b/, (y) => nth(y, 10, 4, 4), "Thanksgiving"],
-  [/\bsuper bowl\b(?: sunday)?/, (y) => nth(y, 1, 0, 2), "Super Bowl Sunday"],
-];
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-/** A holiday by its name, the next time it comes round. */
-export function holiday(q: string, today: string): { day: string; name: string } | null {
-  for (const [re, on, name] of HOLIDAY) if (re.test(q)) { const y = Number(today.slice(0, 4)), here = iso(on(y)); return { day: here >= today ? here : iso(on(y + 1)), name }; }
-  return null;
-}
 async function howFar(w: World): Promise<Read | null> {
   const { q } = w.ask, today = w.desk.today, day = /\b(?:what|which) day (?:of the week )?(?:is|does|will)\b|\bwhat day'?s?\b|\bwhen is\b|\bwhat (?:date|is the date)\b|\bfall on\b/.test(q);
   if (!UNTIL.test(q) && !day) return null;

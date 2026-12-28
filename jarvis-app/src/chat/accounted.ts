@@ -120,8 +120,14 @@ function named(r: Read, own: readonly string[] | null): Doubt | null {
   // What he would be picking between is what would be saved.
   if (r.kind === "choose") return r.options.some((o) => { const c = o.act ? actOf(o.act) : null; return c && inContent(c, own); }) ? "some" : null;
   if (r.kind === "draft") return meant(r.about);
+  // "How Much Is That Swing Video App So It's Twelve Ninety Nine a Month Starting Today?": a sentence where the name should be.
+  if (r.kind === "question") return wordsIn(r.title).length > 10 || /\sso\s+(?:it's|i|we|he|she|they|that's)(?=\s)/.test(flat(r.title)) ? "half" : null;
   return null;
 }
+/** A day, an hour and something else, kept whole as one thing to know: "new kid Mateo Saturday 9-10, shirt size med, mom's name is Gloria". What he tells it to
+ *  remember is his, whatever is in it. */
+const HAS_A_DAY = /\b(?:mon|tues?|wed(?:nes)?|thur?s?|fri|sat(?:ur)?|sun)(?:day)?s?\b|\b(?:today|tonight|tomorrow)\b/, HAS_AN_HOUR = /\b\d{1,2}(?::\d\d)?\s*(?:am|pm)\b|\b\d{1,2}(?::\d\d)?\s*(?:-|to)\s*\d{1,2}(?::\d\d)?\b|\bat\s+\d/, HE_HAS_TO = /,\s*(?:(?:and|but|so|then)\s+)?(?:i|we)(?:'ve)?\s+(?:still\s+)?(?:gotta|have\s+to|got\s+to|need\s+to|should|must|better)\s+\S/, KNOW_IT = /\b(?:remember|fyi|know|note|keep|always|every|usually)\b/;
+const moreThanAFact = (p: Part): boolean => { const t = flat(p.text); return p.read.kind === "do" && p.read.jobs.length === 1 && p.read.jobs[0]!.content.kind === "remember" && ((/,\s*\S/.test(t) && HAS_A_DAY.test(t) && HAS_AN_HOUR.test(t)) || HE_HAS_TO.test(t)) && !KNOW_IT.test(t); };
 
 // ---- IS ANYTHING LEFT OVER ----
 
@@ -144,7 +150,7 @@ export function leftOver(p: Part, own: readonly string[] = []): string[] {
 
 const HE_IS_TO = /^(?:(?:(?:i|we)\s+)?(?:(?:need|have|got|want|ought)\s+to|gotta|gonna)\s+|(?:please|just|can\s+you|could\s+you|don't\s+forget\s+to|remember\s+to)\s+)+/;
 /** Said of what has just been said, and so nothing more to do: "log that for me", "get those on there", "give me a heads up". */
-const ABOUT_IT = /^(?:go\s+ahead|\S+\s+(?:him|her|them)\s+(?:to|on|about)\s+(?:it|that|this)|\S+(?:\s+(?:up|down|in|on|off|out|rid\s+of))?\s+(?:it|that|this|them|those|these|both|me|all\s+of\s+(?:it|that|them|those)|the\s+(?:last|first|other|most\s+recent)))(?=\s|$)/;
+const ABOUT_IT = /^(?:go\s+ahead|\S+\s+(?:him|her|them)\s+(?:to|on|about)\s+(?:it|that|this)|\S+(?:\s+(?:up|down|in|on|off|out|on\s+to|onto|rid\s+of))?\s+(?:it|that|this|them|those|these|both|me|all\s+of\s+(?:it|that|them|those)|the\s+(?:last|first|other|most\s+recent)))(?=\s|$)/;
 /** Money he spent: what it was and where. What he had it for is more than its line holds. */
 const spent = (r: Extract<Read, { kind: "do" }>) => r.jobs.every((j) => j.content.kind === "save" && j.content.plan.every((p) => !!p.result?.expense));
 /** He has settled something: "we're dropping the 9U team for good", "from now on it's 45". */
@@ -205,7 +211,7 @@ const HIS_LIST = /\b(?:stuff|things?|errands|list|chores)\b[^.!?]*\b(?:do|need|n
 /** What is wrong with what a line was read as. `half`: something in it is not the name of anything, so it was cut in the wrong place and none of it is done.
  *  `some`: the parts of it that leave something he said out. `never`: the ones of those that are no new thing at all but an order about one he has ("flip Kim and
  *  Marco"), so they are not made even with nobody to ask. `lost`: what he said that no part of it holds, each piece as he said it. */
-export interface Short { half: boolean; some: ReadonlySet<number>; never: ReadonlySet<number>; lost: string[]; why: string[] }
+export interface Short { half: boolean; /** It is one thing he asks for, so it is never cut up either. */ one?: true; some: ReadonlySet<number>; never: ReadonlySet<number>; lost: string[]; why: string[] }
 
 /** Several sentences kept as one note, when one of them was for the app to do or to answer: "we're dropping the 9U for good. also buy stamps. when do I talk to
  *  Tess" was put away whole, and nothing in it was done. What he says to write down is his, orders and all. */
@@ -216,6 +222,10 @@ const putAway = (p: Part): boolean => p.read.kind === "do" && p.read.jobs.length
 const QUOTED = /\b(?:quotes?|quoted|quoting|estimates?|estimated|bids?|asking\s+(?:price|for)|price\s+tag|(?:would|will|could|gonna|going\s+to)\s+(?:be|cost|run)|wants?\s+\$?\d)\b/, PAID_IT = /\b(?:paid|pay|spent|bought|dropped|put|gave|charged|swiped|handed|cost\s+me)\b/;
 const priced = (p: Part, line: string): boolean => p.read.kind === "do" && p.read.jobs.some((j) => j.content.kind === "save" && j.content.plan.some((x) => !!x.result?.expense)) && QUOTED.test(flat(line)) && !PAID_IT.test(flat(line));
 
+/** "Flights to Tampa Feb 18-21 for 2, what's cheapest": he wants it looked up, and nothing in it is on his calendar yet. */
+const ASKS_FOR_IT = /^(?:(?:and|so|also)\s+)*(?:what(?:'s|\s+is|\s+are)\s+(?:the\s+)?(?:cheapest|best|fastest|closest|nearest|earliest|going\s+rate|cheapest\s+\S+|best\s+\S+)|how\s+much(?:\s+(?:is|are|would|does|do|will)\s+(?:it|that|they|those)(?:\s+(?:be|cost|run))?)?|any\s+(?:deals|openings|availability))(?:\s+(?:right\s+now|now))?\s*\??$/;
+const wantsFound = (parts: readonly Part[]): boolean => parts.some((p, i) => i > 0 && ASKS_FOR_IT.test(flat(p.text).trim()) && parts[i - 1]!.read.kind === "do" && (parts[i - 1]!.read as Extract<Read, { kind: "do" }>).jobs.every((j) => j.content.kind === "save" && j.content.plan.every((x) => x.kind === "event" || x.kind === "task")));
+
 const ONLY_A_TIME = /^(?:at\s+)?(?:\d{1,2}(?::[0-5]\d)?\s*(?:am|pm)?|noon|midnight)[.!]*$/;
 /** What stands between a reading and being sure of it. `line` is his line as he said it, spelled out, and `parts` what came of it; `own` is what his own
  *  things and people are called, and `kept` the line with what he took back gone ("add milk, scratch that, add eggs"): nothing of that was let go of here. */
@@ -224,9 +234,10 @@ export function short(line: string, parts: readonly Part[], own: readonly string
   if (!parts.some(is)) return { half: false, some, never, lost: [], why };
   // "I told Wyatt I'd give him half an hour Saturday right after the clinic, 12:15": an hour by itself belongs to what stands beside it.
   if (parts.length > 1 && parts.some((p) => is(p) && ONLY_A_TIME.test(flat(p.text).trim()))) return { half: true, some, never, lost: [], why: ["a time by itself"] };
+  if (wantsFound(parts)) return { half: true, one: true, some, never, lost: [], why: ["he wants it looked up"] };
   for (const [i, p] of parts.entries()) {
     if (!is(p) || p.chain) continue;
-    const d = putAway(p) || priced(p, line) ? "half" : named(p.read, own), left = !d && p.read.kind === "do" && !p.read.whole ? leftOver(p, own ?? []) : [];
+    const d = putAway(p) || priced(p, line) || moreThanAFact(p) ? "half" : named(p.read, own), left = !d && p.read.kind === "do" && !p.read.whole ? leftOver(p, own ?? []) : [];
     if (d === "half") return { half: true, some, never, lost: [], why: [`the name of it: ${p.text}`] };
     if (d && own && p.read.kind === "do" && p.read.jobs.some((j) => j.content.kind === "save" && j.content.plan.some((x) => x.kind === "task" && doneToHis(x.title, own)))) never.add(i);
     const not = d ? null : p.read.kind === "answer" ? (notFound(p) ? "not found" : null) : unmet(p, line);
@@ -242,4 +253,56 @@ export function short(line: string, parts: readonly Part[], own: readonly string
   for (const p of parts) if (p.read.kind === "talk" && parts.length > 1 && (asksOf(p.text) || HIS_LIST.test(flat(p.text)))) lost.push(p.text);
   for (const s of lost) why.push(`let go of: ${s}`);
   return { half: false, some, never, lost, why };
+}
+
+// ---- WHAT STANDS WHEN NOBODY CAN BE ASKED ----
+
+/** What an answer that found nothing says it looked for. */
+const LOOKED_FOR = [/^i can['\u2019]t find (.+?) (?:in your|on your|anywhere)\b/i, /\bnothing called (.+?) (?:is|was|are|were|on|in|this|next|today|tomorrow)\b/i, /\bnothing recorded (?:on|for|at|about) (.+)$/i, /^no (?:notes?|decisions?|records?|receipts?|facts?|purchases?|e?mails?) (?:about|on|for|from|with) (.+)$/i];
+/** How much of something, which one in a row, or how it is: nothing is called that. */
+const NO_TOPIC = /^(?:(?:absolutely|really|exactly|actually|totally|completely|entirely|literally|basically|honestly|probably|definitely|certainly|currently|already|finally|usually|mostly|nearly|likely|lately|recently|only|just|best|worst|cheapest|latest|earliest|soonest|closest|nearest|fastest|biggest|smallest|highest|lowest|most|least|(?:twenty|thirty)[ -]?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|(?:thir|four|fif|six|seven|eigh|nine)teenth|twentieth|thirtieth|next|last|else|more|less|any(?:thing|one|body|more|where)?|some(?:thing|one|body|where)?|every(?:thing|one|body|where)?|nothing|twenty|thirty|\d+(?:st|nd|rd|th)?|going|run|rate|what|which|still|yet|even)\s*)+$/;
+const LINKS = new Set("a an the my our your his her their of for on in at to with from about and".split(" ")), POINTS_AT = /^(?:that|it|this|them|those|these)$/i, HAS = /^(?:have|has|had|having|got|do|does|did)$/;
+/** "Practice Call" is nowhere in "is practice still on Thursday or did I already call that off": two words of his that never stood together, and no name of
+ *  anything. Neither is "Absolutely". To say that is nowhere in his records tells him something untrue about them. */
+function wrongTopic(answer: string, text: string): boolean {
+  const topic = LOOKED_FOR.map((re) => re.exec(answer.split("\n")[0]!)?.[1]).find(Boolean);
+  // "I can't find that": nothing is claimed to be called anything.
+  if (!topic || POINTS_AT.test(topic)) return false;
+  const t = wordsIn(topic).filter((w) => !LINKS.has(w)), all = wordsIn(text).filter((w) => !LINKS.has(w) && !HAS.test(w)).map(stem), said = t.map(stem).filter((x) => all.some((y) => alike(y, x))), want = said.length ? said : t.map(stem);
+  return !t.length || NO_TOPIC.test(t.join(" ")) || !all.some((_w, i) => want.every((x, n) => alike(all[i + n] ?? "", x)));
+}
+/** What changes a thing he has, said of it: "the board meeting got bumped a week", "clear my afternoon". A lesson that went well changes nothing. */
+const CHANGES_IT = /\b(?:bumped|moved|pushed|switched|changed|cancel+ed|postponed|rescheduled|called\s+off|clear|off(?!\s+(?:(?:the|a)\s+(?:phone|call|field|bus|plane|train|couch|top)|work|to)\b)|instead|later|earlier|same\s+time|not|leave|shorter|longer|back\s+on)\b/;
+/** What settles a thing he has to do or is waiting for: "new wipers are on", "Boyle paid the deposit", "the plumber came". That camp was great settles nothing,
+ *  and neither does being busy with it. */
+const SETTLES_IT = /\bdid\s+(?:the|my|that|those|these|both|all|it|them|our)\b|\b(?:knocked\s+(?:it|them|that|those)?\s*out|took\s+care\s+of|got\s+.{1,40}\s+done|paid|sent|came(?!\s+(?:out|up|across))|arrived|delivered|shipped|dropped\s+(?:it|them|that)?\s*off|signed|mailed|e-?mailed|texted|fixed|repaired|replaced|installed|cleaned|washed|got\s+(?:back|it|them|the|my|a|new)|gave|handed|returned|answered|replied|responded|called|wrote|approved|confirmed|finished|completed|submitted|turned\s+in|bought|ordered|booked|picked\s+up|renewed|filed|printed|hung|done|handled|sorted|settled|taken\s+care\s+of|over\s+with)\b|\b(?:is|are|'s|'re|was|were)\s+(?:\w+\s+)?(?:on|in|up|ready|here|back|there|set|good\s+to\s+go|in\s+place)\s*[.!]*$/;
+/** What puts right a thing the app has: "the groceries were yesterday not today", "that's supposed to be 14". */
+const PUTS_RIGHT = /\b(?:was|were|is|are|'s|'re)\b.{1,40}\bnot\s+\S|\bnot\s+\S+(?:\s+\S+)?,?\s+(?:it|they|that)(?:'s|'re|\s+(?:was|were|is|are))\b|\bsupposed\s+to\s+(?:be|say)\b|\bwrong\b/;
+const NOT_YET = /\b(?:didn'?t|hasn'?t|haven'?t|won'?t|can'?t|couldn'?t|never|not|no\s+(?:answer|reply|luck))\b/;
+/** Is it news of something of his? `things`: his open tasks, what he waits on, his bills, his notes, what he spent. `dated`: what is on his calendar. */
+const ofHis = (text: string, own: Owned): boolean => { const t = flat(text), w = loaded(t).map(base), in_ = (names: readonly string[]) => names.some((n) => loaded(n).some((x) => x.length > 2 && w.some((y) => alike(base(x), y)))); return (((SETTLES_IT.test(t) && !NOT_YET.test(t)) || PUTS_RIGHT.test(t)) && in_(own.things)) || (CHANGES_IT.test(t) && in_(own.dated)); };
+/** Somebody's mother, with nobody's name on her. */
+const WHOSE_MOM = /^(?:and\s+)?(?:the\s+)?(?:mom|mum|dad|mother|father|parent|brother|sister|wife|husband|son|daughter|grandma|grandpa)(?:'?s)?\b/;
+/** One of his, by what kind of thing it is: "the 4pm reminder", "my dentist appointment task". */
+const ONE_HE_HAS = /^(?:(?:oh|and|so|also|ok|hey)[,\s]+)*(?:the|my|that|this)\s+(?:(?:\d{1,2}(?::\d\d)?\s*(?:am|pm)?|noon|[\w'-]+)\s+){0,3}(?:reminder|alarm|task|event|note)(?=\s*(?:$|[,:;.]|(?:is|was|needs?|should|has|have|had|for|to|at|on|about|that|i|you|can|could|goes|went|gets?|got|moves?|rings?|says?|didn'?t|never|and)\b))/;
+export interface Owned { all: readonly string[]; things: readonly string[]; dated: readonly string[] }
+
+/** What the app would do by itself, with no AI to ask, is looked at the same way as what it is sure of (28 December 2026: with the AI off, "Get Rid of That
+ *  Batting Tunnel Thing Hank's Guys Are Handling It" went on his list, and "new wipers are on" was waved off with the wipers on it). False: it is held, and
+ *  goes by itself when there is one to ask. */
+export function stands(p: Part, line: string, own: Owned, alone: boolean): boolean {
+  const r = p.read.kind === "unsure" ? p.read.otherwise : undefined;
+  if (!r) return true;
+  const q: Part = { text: p.text, read: r }, d = named(r, own.all);
+  // "New kid Mateo Saturday 9 to 10, mom's name is Gloria": it is Mateo's mom, and by itself it would be his own.
+  if (r.kind === "do" && !alone && WHOSE_MOM.test(flat(p.text)) && r.jobs.some((j) => j.content.kind === "remember" || (j.content.kind === "save" && j.content.plan.some((x) => x.kind === "fact")))) return false;
+  // "The 4pm reminder needs to be 5pm" is about one he has, and never a new thing.
+  if (r.kind === "do" && ONE_HE_HAS.test(flat(p.text)) && r.jobs.every((j) => j.content.kind === "create_task" || (j.content.kind === "save" && j.content.plan.every((x) => x.kind === "event" || x.kind === "task")))) return false;
+  // A day or an hour he said that is not in it, or a "not": what is left of it would be a different thing.
+  if (r.kind === "do" && /^(?:the (?:hour|day):|a not$)/.test(unmet(q, line) ?? "")) return false;
+  if (r.kind === "do") return d !== "half" && !putAway(q) && !priced(q, line) && !moreThanAFact(q) && !r.jobs.some((j) => j.content.kind === "save" && j.content.plan.some((x) => x.kind === "task" && doneToHis(x.title, own.all)));
+  // A card about a thing that is not called that is worse than none.
+  if (r.kind === "choose" || r.kind === "question") return !d;
+  if (r.kind === "answer") return r.talk ? !ofHis(p.text, own) : !wrongTopic(r.text, flat(p.text)) && !((!alone || loaded(flat(line)).length > loaded(flat(p.text)).length + 1) && !loaded(flat(p.text)).length && /\b(?:it|that|they|them|those|these)\b/.test(flat(p.text)));
+  return true;
 }

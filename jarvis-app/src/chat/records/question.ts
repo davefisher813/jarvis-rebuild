@@ -8,6 +8,7 @@
 // Pure.
 import { doThis } from "../../paste/doThis";
 import { normalizeSpoken } from "../../paste/spoken";
+import { SINCE_A_HOLIDAY } from "../holidays";
 import type { AnswerCard } from "../types";
 import type { Refs } from "../oneThing";
 
@@ -81,7 +82,7 @@ const DAYS = /\b(?:the )?(?:day (?:after|before) (?:tomorrow|yesterday)|today|to
 /** The words left when the shape of the question, its days and its clocks, and the topic's own words are taken out: the thing it names. */
 export function subjectOf(q: string, topic?: RegExp): string[] {
   const t = topic ? q.replace(new RegExp(topic.source, "g"), " ") : q;
-  return t.replace(DAYS, " ").replace(/'s\b/g, "").split(/[^a-z0-9$&'-]+/).filter((w) => w.length > 1 && !GLUE.has(w));
+  return t.replace(SINCE_A_HOLIDAY, " ").replace(DAYS, " ").replace(/'s\b/g, "").split(/[^a-z0-9$&'-]+/).filter((w) => w.length > 1 && !GLUE.has(w));
 }
 
 /** A TOPIC AN ANSWER MAY SAY BACK TO HIM (27 December 2026). "Nothing Recorded on End" and "No Answer About Asking" each named a piece of his sentence as

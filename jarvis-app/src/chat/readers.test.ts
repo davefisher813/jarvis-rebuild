@@ -20,7 +20,14 @@ describe("everything up to a day, and that day alone", () => {
     ["what is due on wednesday", "2026-12-30", "2026-12-30", "Wednesday, Dec 30"], ["how long until friday", "2027-01-01", "2027-01-01", "Friday, Jan 1"],
     // "Through" is up to a day, and "run me through" is that day.
     ["run me through tomorrow", "2026-12-27", "2026-12-27", "Tomorrow"], ["walk me through friday", "2027-01-01", "2027-01-01", "Friday, Jan 1"],
+    // A weekend or a week named by a day in it, and the one past the next one.
+    ["do i have anything the weekend of the 23rd", "2027-01-23", "2027-01-24", "The Weekend of Jan 23"], ["what is on the week of january 11th", "2027-01-11", "2027-01-17", "The Week of Jan 11"],
+    ["who do i have the weekend after next", "2027-01-09", "2027-01-10", "The Weekend of Jan 9"], ["what is on the week after next", "2027-01-04", "2027-01-10", "The Week of Jan 4"], ["what is on next weekend", "2027-01-02", "2027-01-03", "Next Weekend"], ["what is on this weekend", "2026-12-26", "2026-12-27", "This Weekend"],
   ])("%s", (q, from, to, label) => { expect(readSpan(q, TODAY)).toMatchObject({ from, to, label }); });
+  it.each([
+    ["how much on gas since new year's", "2026-01-01", "Since Jan 1"], ["what did i spend since christmas", "2026-12-25", "Since Dec 25"], ["how much since thanksgiving", "2026-11-26", "Since Nov 26"], ["what have i done since labor day", "2026-09-07", "Since Sep 7"],
+    ["how much since the 4th of july", "2026-07-04", "Since Jul 4"], ["since new year's eve", "2025-12-31", "Since Dec 31"],
+  ])("%s is from the last one there was, to today", (q, from, label) => { expect(readSpan(q, TODAY, { past: true })).toMatchObject({ from, to: TODAY, label }); });
 });
 
 describe("a decision he takes back, and one he asks about", () => {
@@ -49,13 +56,18 @@ describe("talk, said in one breath", () => {
 });
 
 describe("a line that asks for something is never told that nothing was saved", () => {
-  it.each(["Marco's paid", "Marco paid me", "ran 3.25 this morning", "so that's handled", "we need to figure out the vans", "add it to the list"])("asks: %s", (l) => { expect(wantsDone(l)).toBe(true); });
-  it.each(["I got nothing done today", "I need a break", "what a day", "Karen called, she can't make it", "I ran into Marco today", "we lost"])("asks for nothing: %s", (l) => { expect(wantsDone(l)).toBe(false); });
+  it.each(["clear my afternoon", "I feel like shit clear my afternoon", "I forgot the tip on that diner charge so it's really forty eight sixty", "so it's really 48.60", "you've got Theo as a four on that uniform list", "you have me down for Friday", "Marco's paid", "Marco paid me", "ran 3.25 this morning", "so that's handled", "we need to figure out the vans", "add it to the list"])("asks: %s", (l) => { expect(wantsDone(l)).toBe(true); });
+  it.each(["it's really cold out", "you've got this", "my head is clear", "I got nothing done today", "I need a break", "what a day", "Karen called, she can't make it", "I ran into Marco today", "we lost"])("asks for nothing: %s", (l) => { expect(wantsDone(l)).toBe(false); });
 });
 
 describe("two of his things in one of his names", () => {
   const rows = ["Email Josh about Friday", "Buy milk", "Call the plumber", "Do Shoulder Exercises"], of = (q: string) => whichNamed(q, rows, (r) => r).map((x) => x.row);
   it("one word of it is enough where it is the only one", () => { expect(of("the plumber")).toEqual(["Call the plumber"]); expect(of("milk")).toEqual(["Buy milk"]); });
+  it("the one every word of his fits comes before the one that is a word short", () => {
+    const two = ["Write Spring Practice Plan", "Send Practice Plan to Chris"], name = (q: string) => whichNamed(q, two, (r) => r).map((x) => x.row);
+    expect(name("the spring practice plan")).toEqual(["Write Spring Practice Plan"]);
+    expect(name("the practice plan")).toEqual(two);
+  });
   it("a letter out of place is looked at only when nothing fits as he wrote it", () => { expect(of("shoulder excercises")).toEqual(["Do Shoulder Exercises"]); expect(of("the dentist")).toEqual([]); });
 });
 

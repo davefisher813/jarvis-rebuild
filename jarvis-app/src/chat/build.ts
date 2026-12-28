@@ -67,7 +67,9 @@ export function trackOf(text: string, c: Suggested, people: readonly Person[], t
   const cash = /^\$?\s?(\d[\d,]*(?:\.\d{1,2})?)(?:\s*(?:dollars|bucks))?((?:\s+(?:for|from|by)\s.*)?)$/i.exec(c.what), read = classifyLine(cash ? (cash[2] ?? "").trim() || "it" : c.what, today);
   const why = cash ? /^for\s+(.+)$/i.exec((cash[2] ?? "").trim())?.[1] : undefined, what = cash ? `$${cash[1]}${why && !onlyWhen(why.toLowerCase(), today) ? ` for ${(classifyLine(why, today).title || why).trim()}` : ""}` : (read.title || c.what).trim();
   const fits = people.filter((p) => namePatterns(p.data.name).some((re) => re.test(c.who))), person = fits.length === 1 ? fits[0]! : null;
-  return { kind: "track", side: c.side, what, title: titleCase(what), who: person?.data.name ?? c.who, ...(person ? { personId: person.id } : {}), ...(read.date ? { due: read.date } : {}), said: text, at };
+  // "I told Hank I'd go walk the fields with him": it is with Hank, and it is walking them.
+  const who_ = person?.data.name.split(/\s+/)[0] ?? (/^[A-Z]/.test(c.who) ? c.who : ""), whole = (who_ ? what.replace(/\b(with|to|for|from|at|by)\s+(?:him|her|them)$/i, `$1 ${who_}`) : what).replace(/^go\s+(?=(?:walk|see|watch|look|check|grab|pick|buy|run|do|meet|visit|help|get)\b)/i, "");
+  return { kind: "track", side: c.side, what: whole, title: titleCase(whole), who: person?.data.name ?? c.who, ...(person ? { personId: person.id } : {}), ...(read.date ? { due: read.date } : {}), said: text, at };
 }
 
 /** AM OR PM, WHEN HE SAID NEITHER. The likelier one is saved at once, never a question in his way, and this is the other one: one tap beside

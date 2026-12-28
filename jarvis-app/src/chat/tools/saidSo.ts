@@ -80,6 +80,12 @@ export function couldBeTime(hhmm: string, text: string, parts = false): boolean 
   return (parts && PARTS.some(([re, from, to]) => re.test(t) && h >= from && h < to)) || WORKED_OUT.test(t);
 }
 
+/** Is this very hour in his words, and not only one it could be worked out to? For a thing of his he points at by nothing but when it starts. */
+export function saysHour(hhmm: string, text: string): boolean {
+  const said = numbersSaid(flat(text)), h = Number(hhmm.slice(0, 2)), m = Number(hhmm.slice(3, 5)), h12 = h % 12 || 12;
+  return m ? said.has(h12 * 100 + m) || said.has(h * 100 + m) || (said.has(h12) && said.has(m) && new RegExp(`\\b${h12}:${String(m).padStart(2, "0")}\\b`).test(text)) : said.has(h12);
+}
+
 // ---- a day ----
 
 const DAYS = "sunday monday tuesday wednesday thursday friday saturday".split(" "), SHORT = ["sun", "mon", "tues?", "wed(?:s|nes)?", "thur?s?", "fri", "sat"];

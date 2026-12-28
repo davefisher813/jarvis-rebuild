@@ -48,6 +48,11 @@ describe("one thing said in two halves", () => {
     // On something that is there already it is a second change to that one, found by its id.
     expect(oneOf(save)).toBeNull(); expect(oneOf({ kind: "edit", of: "task", items: [{ id: "t1", title: "Call the Dentist" }], set: { act: "done" } } as never)).toBe("t1");
   });
+  it("what it is called now is about the first, and calling it a day is not", () => {
+    expect(secondHalf("make the practice plan due the 29th and rename it to drill list", [])).toMatchObject({ head: "make the practice plan due the 29th", edit: { act: "rename", to: "drill list" } });
+    expect(secondHalf("move practice to 6 and call it speed day", [])).toMatchObject({ head: "move practice to 6", edit: { act: "rename", to: "speed day" } });
+    for (const t of ["finish the lineup and call it a day", "call Kim and call it off"]) expect(secondHalf(t, []), t).toBeNull();
+  });
   it("a line of its own is not a half of anything", () => {
     for (const t of ["call the dentist", "dinner with Marco at 7", "call Kim and email Marco", "what's due today?"]) expect(secondHalf(t, []), t).toBeNull();
   });

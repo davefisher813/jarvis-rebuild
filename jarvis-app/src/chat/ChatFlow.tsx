@@ -11,7 +11,7 @@ import { alike, stem, wordsIn } from "./stems";
 import { tailOff } from "./toThePoint";
 import { wantsDone } from "./alsoHeard";
 import { HEARD, type LineContext, type Refs } from "./oneThing";
-import { makeDesk, namesOf, whoOf, type Desk } from "./desk";
+import { makeDesk, namesOf, startsOf, whoOf, type Desk } from "./desk";
 import { fromRecords, theirSide } from "./askRecords";
 import { PLACE_JOB } from "./records/weather";
 import { writeCoords } from "../weather/weather";
@@ -1092,12 +1092,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     // SEVERAL THINGS HE SAID ARE SEVERAL JOBS: each its own line, its own permission and its own receipt, and one that fails leaves the rest standing.
     if (one) await safe(() => put(one.content, { own: one.own, ...(one.tool ? { tool: one.tool } : {}), ...(one.over ? { over: one.over } : {}) }));
     else if (jobs.length) await safe(() => planOf(l.text, jobs, refs));
+    // Whatever reads his records next for this line reads them as they are after it: a thing just added was "not there any more" to the change behind it.
+    if (jobs.length) l.desk.fresh();
     // "Thanks" beside something done is answered by the thing done, and two of them by one reply.
     const more = parts.some((p) => p.read.kind !== "talk" && !(p.read.kind === "answer" && p.read.talk)), reply = more ? undefined : parts.find((p) => p.read.kind === "answer");
     // "The drill plan's finished and what else is due by Wednesday": the answer is what is so after the thing is done, never the list from before it.
     const since = async (p: Part): Promise<Part["read"]> => {
       if (!jobs.length || p.read.kind !== "answer" || p.read.talk || p.read.open) return p.read;
-      l.desk.fresh();
       const now = await l.c.answer(p.text).catch(() => null);
       return now?.kind === "answer" && !now.talk ? now : p.read;
     };
@@ -1364,7 +1365,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       // makes it a plan, each job with its own permission (asks.ts, together).
       const mineBefore = now.filter((m) => m.data.role === "user" && !m.data.pasted && m.id !== request?.id).slice(-40).reverse().map((m) => m.data.text);
       const lookedAt = now.slice(-8).flatMap((m) => m.data.provenance?.refs ?? []), near = lookedAt.map((r) => r.label), shown = new Set(lookedAt.map((r) => r.id));
-      let first: string | null = null, plan: string | null = null, called: Promise<string[]> | null = null, withWhom: ReturnType<typeof whoOf> | null = null;
+      let first: string | null = null, plan: string | null = null, called: Promise<string[]> | null = null, withWhom: ReturnType<typeof whoOf> | null = null, at_: ReturnType<typeof startsOf> | null = null;
       // The ids of what it makes come from his line and from what is being made, never from the order it was asked for in: the same line answered again
       // finds what it made, however the model lists it the second time.
       const times = new Map<string, number>();
@@ -1387,7 +1388,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         if (all.length) await lay({ kind: "save", plan: all, ...(Object.keys(sheet.names).length ? { names: sheet.names } : {}) }, { own: false, tool: sheet.tool, pasted: true }, sheet.seed);
       };
       const place = async (tool: ProposalTool, asked_: ProposalContent): Promise<Placed> => {
-        const his = pasted ? null : asHis(asked_, { line: l.text, plain: asked, before: mineBefore, near, shown, known: await (called ??= namesOf(l.desk)), whose: await (withWhom ??= whoOf(l.desk)), today: l.desk.today }), content = his ?? asked_, own = !!his, left = his ? leftOff(asked_, his) : [];
+        const his = pasted ? null : asHis(asked_, { line: l.text, plain: asked, before: mineBefore, near, shown, known: await (called ??= namesOf(l.desk)), whose: await (withWhom ??= whoOf(l.desk)), starts: await (at_ ??= startsOf(l.desk)), today: l.desk.today }), content = his ?? asked_, own = !!his, left = his ? leftOff(asked_, his) : [];
         // The same thing asked for twice in a few minutes is on his list once.
         const there = madeJustNow(await chat.list(), content, Date.now());
         if (there) return { state: "done", id: there.id, text: there.data.text, refs: there.data.provenance?.refs ?? [] };
@@ -1513,8 +1514,6 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (o.doc) pastedWords.current = text;
     const pasted = !!pastedWords.current && text.includes(pastedWords.current);
     if (!pasted) pastedWords.current = null;
-    // What every reader below is given: his line spelled out, with the talk around it gone (plainWords.ts). `text` is what he typed, and is what is kept, held and sent on.
-    const heard = pasted ? text : bareWords(text, todayISO());
     const from = o.line ?? say_?.id ?? [...msgs].reverse().find((m) => m.data.role === "user" && m.data.text === text)?.id ?? crypto.randomUUID();
     const with_ = say_ || o.doc ? [] : (msgs.find((m) => m.id === from)?.data.files ?? []).filter(canShow);
     lineNow.current = { id: [from, o.pin, o.doc, o.held?.l.left?.join("\n")].filter(Boolean).join(":"), n: 0, text, ...(say_?.files.length || with_.length ? { sent: from } : {}) };
@@ -1562,6 +1561,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       try {
         const history = await reload();
         if (turn.current !== mine) return "went";
+        // What every reader below is given: his line spelled out, with the talk around it gone (plainWords.ts). `text` is what he typed, and is what is kept, held and
+        // sent on. Read only here: his words are on the screen by now, and nothing he sends waits to be drawn until it has been read.
+        const heard = pasted ? text : bareWords(text, todayISO());
         // Its answer takes the place of the line that was holding it, unless he has said something since: then it lands at the foot, where he is.
         const over = o.held && history.slice(history.findIndex((m) => m.id === from) + 1).some((m) => m.data.role === "user");
         if (o.held && !over) inPlace.current = { id: o.held.id, used: false };

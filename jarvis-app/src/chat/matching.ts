@@ -24,7 +24,7 @@ const slip = (a: string, b: string) => a.length > 5 && b.length > 5 && oneOff(st
 const same_ = (a: string, b: string) => a === b || stem(a) === stem(b) || (a.length > 3 && b.length > 3 && (a.startsWith(b) || b.startsWith(a)));
 
 /** How `query` names `name`, or null when it does not. */
-export function namedBy(query: string, name: string, near = false): { sure: boolean; exact: boolean } | null {
+export function namedBy(query: string, name: string, near = false): { sure: boolean; exact: boolean; less?: true } | null {
   const same = near ? (a: string, b: string) => same_(a, b) || slip(a, b) : same_;
   const q = meaning(query), n = every(name), nm = meaning(name);
   if (!q.length || !nm.length) return null;
@@ -39,15 +39,15 @@ export function namedBy(query: string, name: string, near = false): { sure: bool
   if (all(q)) return { sure: ends(q), exact: false };
   // Said with a word of his own in front ("take my vitamins" for Vitamins, "send Josh the email about Friday" for Email Josh About Friday).
   const rest = q.slice(1);
-  if (rest.length && rest.length === nm.length && rest.every((w, i) => same(w, nm[i]!))) return { sure: true, exact: false };
-  if (rest.length >= 2 && all(rest)) return { sure: ends(rest), exact: false };
+  if (rest.length && rest.length === nm.length && rest.every((w, i) => same(w, nm[i]!))) return { sure: true, exact: false, less: true };
+  if (rest.length >= 2 && all(rest)) return { sure: ends(rest), exact: false, less: true };
   return null;
 }
 
-/** The rows his words name: the ones that are exactly it when there are any, else every one that fits. */
+/** The rows his words name: the ones that are exactly it when there are any, then the ones every word of his fits, else every one that fits. "The spring
+ *  practice plan" is Write Spring Practice Plan, and was asked about because Send Practice Plan to Chris has all of it but the spring. */
 export function whichNamed<T>(query: string, rows: readonly T[], name: (r: T) => string): Named<T>[] {
-  const hits = rows.flatMap((row) => { const m = namedBy(query, name(row)); return m ? [{ row, ...m }] : []; });
-  if (!hits.length) return rows.flatMap((row) => { const m = namedBy(query, name(row), true); return m ? [{ row, ...m, exact: false }] : []; });
-  const exact = hits.filter((h) => h.exact);
-  return exact.length ? exact : hits;
+  const found = (near: boolean) => rows.flatMap((row) => { const m = namedBy(query, name(row), near); return m ? [{ row, sure: m.sure, exact: m.exact && !near, less: !!m.less }] : []; });
+  const hits = found(false), all = hits.length ? hits : found(true), exact = all.filter((h) => h.exact), whole = all.filter((h) => !h.less);
+  return (exact.length ? exact : whole.length ? whole : all).map(({ row, sure, exact: e }) => ({ row, sure, exact: e }));
 }

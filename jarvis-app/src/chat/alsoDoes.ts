@@ -346,7 +346,7 @@ const WHO = "((?:my\\s+|the\\s+)?[A-Za-z][\\w'’.-]*(?:\\s+[A-Z][\\w'’.-]*)?)
 const NOW = "(?:finally\\s+|just\\s+|already\\s+|also\\s+)*";
 /** WHAT SOMEBODY OWED HIM HAS COME (28 December 2026). "Greg paid me", "Greg squared up with me", "got the 340 from Greg": with one thing of Greg's about money still
  *  open, it is that one, and it comes off his list. "Greg finally paid up" was a new task by that name, and "Greg paid me 340" left the $340 waiting. */
-const SUM = "((?:(?:the|my|our|that|his|her|their)\\s+)?(?:\\$?\\s?\\d[\\d,]*(?:\\.\\d{1,2})?(?:\\s*(?:bucks|dollars))?|money|cash|check|payment))", HOW_PAID = "(?:\\s+(?:in\\s+cash|by\\s+check|with\\s+a\\s+check|(?:on|over|through|by|via)\\s+(?:venmo|zelle|paypal|cash\\s?app)))?";
+const SUM = "((?:(?:the|my|our|that|his|her|their)\\s+)?(?:\\$?\\s?\\d[\\d,]*(?:\\.\\d{1,2})?(?:\\s*(?:bucks|dollars))?|money|cash|check|(?:\\w+\\s+)?(?:payments?|deposit|fees?|dues|balance|invoice|rent|tab)))", HOW_PAID = "(?:\\s+(?:in\\s+cash|by\\s+check|with\\s+a\\s+check|(?:on|over|through|by|via)\\s+(?:venmo|zelle|paypal|cash\\s?app)))?";
 const PAID_UP: [RegExp, (m: RegExpExecArray) => { who: string; sum?: string; for?: string }][] = [
   [new RegExp(`^${WHO}\\s+${NOW}(?:paid(?:\\s+(?:me|us))?(?:\\s+(?:back|up|off|in\\s+full))?|(?:squared|settled)\\s+up(?:\\s+with\\s+(?:me|us))?|(?:gave|handed|sent|brought)\\s+(?:me|us)(?=\\s+${SUM}))(?:\\s+${SUM})?(?:\\s+(?:what\\s+|that\\s+)?(?:he|she|they)\\s+owed?(?:\\s+(?:me|us))?)?(?:\\s+for\\s+(.+?))?${HOW_PAID}$`, "i"), (m) => ({ who: m[1]!, sum: m[3] ?? m[2], for: m[4] })],
   [new RegExp(`^(?:(?:i|we)\\s+)?${NOW}(?:got|received|collected)\\s+${SUM}\\s+(?:back\\s+)?(?:from|off)\\s+${WHO}(?:\\s+for\\s+(.+?))?${HOW_PAID}$`, "i"), (m) => ({ who: m[2]!, sum: m[1]!, for: m[3] })],
@@ -372,7 +372,7 @@ export async function came(text: string, desk: Desk, c: LineContext): Promise<Re
   for (const [re, get] of CAME) { const m = re.exec(t); if (m) { said = get(m); break; } }
   if (order && !two) said = { who: order[1]!, what: order[1]! };
   if (!said && !order && !paid) return null;
-  const open = (await desk.waiting()).filter((w) => w.data.status === "open"), names = (who: string, w: (typeof open)[number]) => { const n = w.data.counterpartyDisplay; return same(bare(who), n) || namePatterns(n).some((re) => re.test(who)) || n.toLowerCase().split(/\s+/)[0] === bare(who).toLowerCase(); };
+  const open = (await desk.waiting()).filter((w) => w.data.status === "open"), names = (who: string, w: (typeof open)[number]) => { const n = w.data.counterpartyDisplay; return same(bare(who), n) || namePatterns(n).some((re) => re.test(who)) || n.toLowerCase().split(/\s+/)[0] === bare(who).toLowerCase() || (n.includes(" ") && n.toLowerCase().split(/\s+/).at(-1) === bare(who).toLowerCase()); };
   const about = (what: string, w: (typeof open)[number]) => !!namedBy(what, w.data.waitingFor) || !!namedBy(what, w.data.title) || w.data.waitingFor.toLowerCase().split(/\s+/).some((x) => x.length > 3 && what.toLowerCase().split(/\s+/).includes(x));
   const close = (w: (typeof open)[number]): ProposalContent => ({ kind: "edit", of: "waiting", items: [{ id: w.id, title: w.data.title }], set: { act: "done" } });
   if (paid) {
@@ -519,7 +519,7 @@ const RATE = `${AMOUNT}(?:\\s*(?:a|per|each|every|\\/)\\s*(month|mo|year|yr|week
 const SUB: RegExp[] = [
   new RegExp(`^(?:add|track|save|start)\\s+(?:an?\\s+|my\\s+|the\\s+)?(?:new\\s+)?(.+?)\\s+(?:subscription|membership)(?:\\s*(?::|,|at|for|is)?\\s*${RATE})?$`, "i"),
   new RegExp(`^(?:add|track|save|start)\\s+(?:an?\\s+|my\\s+)?(?:new\\s+)?subscription\\s*(?::|to|for)?\\s*(.+?)(?:\\s*(?::|,|at|for|is)?\\s*${RATE})?$`, "i"),
-  new RegExp(`^(?:i\\s+|we\\s+)?(?:just\\s+)?(?:signed up for|subscribed to)\\s+(.+?)(?:\\s*(?::|,|at|for|it'?s|which is)?\\s*${RATE})?$`, "i"),
+  new RegExp(`^(?:i\\s+|we\\s+)?(?:just\\s+)?(?:signed up for|subscribed to)\\s+(.+?)(?:[\\s,:;.]*(?:(?:so|and)\\s+)?(?:at|for|(?:it|that)['\u2019]?s|(?:it|that|which)\\s+is|(?:it\\s+|that\\s+|which\\s+)?(?:costs?|runs?)(?:\\s+me)?)?\\s*${RATE}(?:[\\s,]+(?:starting|beginning|as\\s+of|from)\\s+(?:today|now|right\\s+now|this\\s+month))?)?$`, "i"),
   new RegExp(`^(?:my\\s+|the\\s+|an?\\s+)?(.+?\\s+(?:subscription|membership))\\s*(?::|,|at|for)?\\s*${RATE}$`, "i"),
   new RegExp(`^(?:my\\s+)?(?!(?:the|our)\\s)(.+?)(?:\\s+subscription|\\s+membership)?\\s+(?:is|costs?(?:\\s+me)?|runs?(?:\\s+me)?)\\s+${AMOUNT}(?:\\s*(?:a|per|each|every|\\/)\\s*(month|mo|year|yr|week)|\\s+(monthly|yearly|annually|weekly))$`, "i"),
 ];
@@ -642,9 +642,12 @@ async function joins(t: string, desk: Desk): Promise<Read | null> {
 // ---- A TASK SAID WITH HOW MUCH IT MATTERS ----
 
 const RANKED = /^(?:add|create|make|new|put in)\s+(?:me\s+)?(?:an?\s+)?(?:new\s+)?(?:(high|top|low)[- ]priority|(urgent|important))\s+(?:task|to-?do|item|thing)\s*(?:to|for|called|named|:|,|-)?\s*(.+)$/i;
-function ranked(t: string, desk: Desk, c: LineContext): Read | null {
+async function ranked(t: string, desk: Desk, c: LineContext): Promise<Read | null> {
   const m = RANKED.exec(t);
   if (!m) return null;
+  // "Send Valerie the invoice, that's my top priority", and it is on his list: how much it matters is what he said of it.
+  const has = whichNamed(m[3]!, (await desk.tasks()).filter((x) => !x.data.done), (x) => x.data.text).filter((h) => h.exact);
+  if (has.length === 1) return doing({ kind: "edit", of: "task", items: [{ id: has[0]!.row.id, title: has[0]!.row.data.text }], set: { act: "priority", priority: m[1]?.toLowerCase() === "low" ? "low" : "high" } });
   const e = classifyLine(m[3]!, desk.today, c.ctx);
   return e.start || e.recurrence ? null : { kind: "do", jobs: [{ content: { kind: "create_task", text: e.kind === "task" ? e.title : titleCase(strip(m[3]!)), ...(e.date ? { due: e.date } : {}), priority: m[1]?.toLowerCase() === "low" ? "low" : "high" }, own: true, tool: "create_task" }] };
 }
@@ -816,5 +819,5 @@ export async function alsoDoes(text: string, asked: string, desk: Desk, c: LineC
   const bill = desk.has.ledger ? billIt(t, c) : null, his = bill ? (await billChange(bill.t, text, desk, c, bill.id)) ?? (await billPaid(bill.t, desk, bill.id)) : null;
   if (his) return his;
   return newCard(t, desk, c) ?? (await beforeIt(t, text, desk, c, c.ctx.morning ?? "08:00")) ?? (await remindThat(t, text, desk, c, c.ctx.morning ?? "08:00")) ?? rings(t, text, desk) ?? putOn(t, text, desk, c.ctx.morning ?? "08:00") ?? whenThere(t, text, desk, c.ctx.morning ?? "08:00") ?? hisHours(t, desk) ?? keptFree(t, text, desk) ?? (await newList(t, desk)) ?? (await starts(t, desk)) ?? (await came(text, desk, c)) ?? (await onCard(t, text, desk, c))
-    ?? (await billChange(t, text, desk, c)) ?? (await billPaid(t, desk)) ?? (await savedUp(t, desk)) ?? (await budgetBy(t, desk)) ?? (await budget(t, desk)) ?? (await balance(t, desk)) ?? subscription(t, desk) ?? body(t, desk) ?? ranked(t, desk, c) ?? (await steps(t, desk, c)) ?? (await joins(t, desk));
+    ?? (await billChange(t, text, desk, c)) ?? (await billPaid(t, desk)) ?? (await savedUp(t, desk)) ?? (await budgetBy(t, desk)) ?? (await budget(t, desk)) ?? (await balance(t, desk)) ?? subscription(t, desk) ?? body(t, desk) ?? (await ranked(t, desk, c)) ?? (await steps(t, desk, c)) ?? (await joins(t, desk));
 }

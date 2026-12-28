@@ -19,7 +19,7 @@ import { normalizeSpoken } from "../../paste/spoken";
 import type { PlannedSave } from "../../paste/smartPaste";
 import { reader } from "./hisWords";
 import type { ProposalContent } from "./proposals";
-import { couldBeDay, couldBeTime, couldCost, numbersSaid } from "./saidSo";
+import { couldBeDay, couldBeTime, couldCost, numbersSaid, saysHour } from "./saidSo";
 import { orders, passedOn, sentences, toldIn } from "./telling";
 
 export interface Said {
@@ -37,6 +37,8 @@ export interface Said {
   known?: readonly string[];
   /** Who a record of his is with, by its id. "Greg squared up with me" names the $340 Greg owes him as well as its own title would. */
   whose?: ReadonlyMap<string, readonly string[]>;
+  /** The hour each event of his starts. "We're only going an hour this Thursday, 6:30 to 7:30" is the 6:30 that day, and he never said its name. */
+  starts?: ReadonlyMap<string, string>;
   today: string;
 }
 
@@ -62,9 +64,9 @@ const WHEN = /\b(?:today|tonight|tomorrow|noon|midnight|morning|afternoon|evenin
 const TRICKY = /\b(?:after|before|next|following|end|weeks?|months?|other|coming|upcoming|eve|until|from now)\b/i;
 /** A last day said some way other than as a day: "through February", "for six weeks". */
 const LASTLY = /\b(?:through|thru|until|till|ends?|stops?|last|for)\b/i;
-const PRIORITY = /\b(?:high|low|important|urgent|priority|asap|top|first|matters?|crucial|critical|big one|(?:can'?t|cannot|can not) (?:miss|forget)|no rush|whenever|can wait|before anything|right away|must|star)\b/i;
+const PRIORITY = /\b(?:high|low|important|urgent|priority|asap|top|first|matters?|crucial|critical|big one|(?:can'?t|cannot|can not) (?:miss|forget)|no rush|whenever|can wait|before anything|right away|must|star|number one|no\.? ?1|most important|main thing|biggest|above (?:all|everything)|more than anything|priorit\w+)\b|#\s?1\b/i;
 /** Said of one that is finished: an order to mark it, or that it happened. */
-const DONE = /\b(?:done|finished|finally|completed?|handled|already|took care|taken care|cross(?:ed)?|mark|tick|check|off (?:my|the|that) list|paid|sent|bought|got|made|wrote|gave|went|did|left|took|brought|came|set|put|cut|stuck|threw|ran|met|spoke|saw|told|sold|built|spent|hung|dug|drove|swept|found|picked|is in|out of the way|square|settled|\w{3,}ed)\b/i;
+const DONE = /\b(?:done|finished|finally|completed?|handled|already|took care|taken care|cross(?:ed)?|mark|tick|check|off (?:my|the|that) list|paid|sent|bought|got|made|wrote|gave|went|did|left|took|brought|came|set|put|cut|stuck|threw|ran|met|spoke|saw|told|sold|built|spent|hung|dug|drove|swept|found|picked|(?:is|are|it's|they're|got) (?:in|on|up|hung|back (?:on|up|in))|out of the way|square|settled|\w{3,}ed)\b/i;
 const NOT_YET = /\b(?:still (?:have|need|got|gotta|haven'?t)|haven'?t|hasn'?t|not (?:yet|done)|need to|have to|gotta|going to|gonna|don'?t forget)\b/i, SAYS_DONE = /\b(?:done|finished|cross|mark|check|tick|handled|already)\b/i;
 /** All of them, by no name: "everything I've got that afternoon", "both". */
 const ALL = /\b(?:everything|all|both|whatever|every one|anything|the (?:whole|rest)|each)\b/i;
@@ -137,7 +139,8 @@ export function asHis(c: ProposalContent, s: Said): ProposalContent | null {
       const { set } = c;
       // His words put on the end of a line in a note, with nothing taken out of it: what is written is his, and the receipt says where.
       const adds = set.act === "reword" && set.to.toLowerCase().startsWith(set.line.toLowerCase().replace(/[.!\s]+$/, ""));
-      if ((!adds && !c.items.every((i) => about(i.title, i.id))) || (c.of === "event" && passedOn(s.line))) return null;
+      const itsHour = (id: string) => c.of === "event" && !!c.on && plain().has(c.on) && !!s.starts?.get(id) && saysHour(s.starts.get(id)!, said);
+      if ((!adds && !c.items.every((i) => about(i.title, i.id) || itsHour(i.id))) || (c.of === "event" && passedOn(s.line))) return null;
       switch (set.act) {
         case "done": return c.items.every((i) => finished(i.title, i.id)) ? c : null;
         case "reopen": case "pause": case "hold": case "pin": return FOR[set.act]!.test(said) ? c : null;
@@ -165,7 +168,8 @@ export function asHis(c: ProposalContent, s: Said): ProposalContent | null {
     // The words are his. Which of his notes they go in is where they are found again, and the receipt says it. A list or a note he asked to have written is
     // his asking, whoever finds the words.
     case "add_to_note": return c.lines.every((l) => his(l)) || (!!c.make && WRITE_ME.test(s.line)) ? c : null;
-    case "remember": return his(c.text) ? c : null;
+    // "Stop asking me stuff I already told you" and "Don't ask me what I already told you" are one wish. A "never" he did not say is not his.
+    case "remember": return his(c.text.replace(NEVER, " ")) && (!NEVER.test(c.text) || NEVER_SAID.test(said)) ? c : null;
     case "create_record": {
       if (!his(c.title) || (c.target !== undefined && !couldCost(Math.round(c.target * 100), said)) || !(c.tasks ?? []).every((x) => his(x))) return null;
       const { due: d, ...rest } = c, on = due(d);
@@ -243,7 +247,7 @@ const named_ = (names: Record<string, string>, plan: readonly PlannedSave[]) => 
 const PLAIN_KIND = /^(?:gas|fuel|groceries|food|breakfast|lunch|dinner|coffee|drinks|snacks|parking|tolls?|tickets?|supplies|equipment|gear|clothes|medicine|haircut|gifts?|tips?|cash|taxi|ride|laundry|repairs?|supplements|other)$/i;
 /** Where one thing he says ends and the next begins. */
 const CLAUSE = /\s*(?:[,;]|\b(?:and|but|so|because|then|plus)\b)\s*/i;
-const REPEATS = /\b(?:every|each|always|from now on|from here on|regularly|standing|daily|(?:bi-?)?weekly|(?:bi-?)?monthly|yearly|annual(?:ly)?|quarterly|nightly|weekdays|weekends|(?:mon|tues|wednes|thurs|fri|satur|sun)days|(?:once|twice|\w+ times|\w+ days) (?:a|an|per) (?:day|week|month|year)|(?:first|1st|second|2nd|third|3rd|fourth|4th|last) (?:mon|tues|wednes|thurs|fri|satur|sun)day of)\b/i;
+const REPEATS = /\b(?:every|each|always|from now on|from here on|regularly|standing|daily|(?:bi-?)?weekly|(?:bi-?)?monthly|yearly|annual(?:ly)?|quarterly|nightly|weekdays|weekends|(?:mon|tues|wednes|thurs|fri|satur|sun)days|(?:mon|tues|wednes|thurs|fri|satur|sun)day (?:mornings|afternoons|evenings|nights)|(?:once|twice|\w+ times|\w+ days) (?:a|an|per) (?:day|week|month|year)|(?:first|1st|second|2nd|third|3rd|fourth|4th|last) (?:mon|tues|wednes|thurs|fri|satur|sun)day of)\b/i;
 const THROUGH = /\b(?:through|thru|until|till|to|for (?:\d+|two|three|four|five|six|a) (?:days?|nights?|weeks?)|(?:\d+|two|three|four|five|six|seven|couple(?: of)?|few|both|all|whole|entire|long)[- ](?:days?|nights?|weekend|week)|(?:the|this|that|next|all) (?:weekend|week)|(?:\d{1,2}(?:st|nd|rd|th)?|\w+(?:th|st|nd|rd|first|second|third|eth)) and (?:the )?(?:\d{1,2}(?:st|nd|rd|th)?|\w+(?:th|first|second|third|eth)))\b|\d\s*[-\u2013]\s*\d/i;
 /** A length of time in his words: "2 hours before", "for an hour and a half", "in 20 minutes". */
 const LENGTH = /\b(?:\d+|an?|half|one|two|three|four|five|six|ten|fifteen|twenty|thirty|forty|sixty|couple)\b[\w\s-]{0,14}\b(?:min(?:ute)?s?|h(?:ou)?rs?|days?|weeks?)\b|\b(?:starts?|starting)\b/i;
@@ -252,6 +256,7 @@ const AHEAD = /\b(?:the|a)\s+(?:day|night|week|hour|morning|evening)\s+(?:before
 const AT_ALL = /\bat\s+\d|\d\s*(?:am|pm)\b|\d:\d\d/i;
 /** He asked for it to be written, so the words in it are the answer to him and not an idea nobody asked for. */
 const WRITE_ME = /\b(?:make|write|create|put together|draft|start|build|give|draw up|come up with|save|turn|jot)\b[\s\S]{0,60}\b(?:list|note|notes|plan|agenda|outline|summary|checklist|schedule|program|packing|menu|script|recap)\b/i;
+const NEVER = /\b(?:do\s+not|don['\u2019]?t|never|stop|quit|avoid)\b/i, NEVER_SAID = /\b(?:do\s+not|don['\u2019]?t|never|stop|quit|avoid|no\s+more|enough|not|can['\u2019]?t|won['\u2019]?t|without|hate|sick\s+of|tired\s+of|leave\s+(?:it|that|them|me))\b/i;
 const clockAt = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 /** Did he ask for something to be taken back? Nothing is undone on the model's own idea. */
 export const asksBack = (line: string): boolean => /\b(?:un-?do|take\s+(?:it|that|those|them|this|all\s+of\s+(?:it|that|them))\s+(?:back|off|out)|put\s+(?:it|that|them|those|everything|all\s+of\s+it)\s+back|revert|roll\s*back|reverse|never\s?mind|did\s?n['\u2019]?t\s+(?:mean|want|ask)|should\s?n['\u2019]?t\s+have|get\s+rid\s+of)\b/i.test(line);

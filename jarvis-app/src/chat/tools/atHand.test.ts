@@ -27,6 +27,12 @@ describe("each thing with its ref, its day and its hour", () => {
     const w = world(); for (let i = 0; i < 40; i++) await task(w, `Chore ${i}`, { due: day(1) }); const far = await task(w, "Repaint the pitching mound");
     expect((await hand(w, "how do I repaint the mound")).refs).toContain(`task:${far.id}`);
   });
+  // "What exactly did Andre say" is asked of the record he answered on, and the AI had only the name of it.
+  it("what somebody answered him is there in their own words, as a quote", async () => {
+    const w = world(), id = (await w.waiting.create({ title: "May tournament deposit", waitingFor: "the deposit", counterpartyDisplay: "Andre Boyle", status: "resolved", resolvedAt: new Date().toISOString(), resolutionNote: "Sent it this morning, sorry for the wait", startedAt: new Date().toISOString() } as never))!;
+    const line = (await hand(w, "what did Andre say about the deposit")).text.split("\n").find((l) => l.includes(`waiting:${id}`));
+    expect(line).toContain('their words: "Sent it this morning, sorry for the wait"');
+  });
   it("a record of any other kind is there when it is near to what he said", async () => {
     const w = world(), n = await w.notes.createNote("Camp ideas", "c1"); await task(w, "Buy milk");
     expect((await hand(w, "what were my camp ideas")).refs.some((r) => r === `note:${n}` || r.startsWith("note:"))).toBe(true);

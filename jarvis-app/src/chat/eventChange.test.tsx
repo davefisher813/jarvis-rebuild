@@ -10,7 +10,7 @@ import { NotesProvider, useSchedule } from "../data/NotesProvider";
 import { InMemoryAdapter, Store } from "@core";
 import ChatFlow from "./ChatFlow";
 import type { AIService } from "../ai/AIService";
-import { readCancelDay, readMoveAgain, readEventChange, landing, slotWords } from "./eventChange";
+import { readCancelDay, readCancelPart, readMoveAgain, readEventChange, landing, slotWords } from "./eventChange";
 import { readOpenSchedule } from "./oneDoor";
 import { addDays, todayISO } from "../schedule/calendar";
 import type { ScheduleService } from "../schedule/ScheduleService";
@@ -136,5 +136,8 @@ describe("the lines around a move", () => {
     expect(readCancelDay("cancel everything tomorrow", "2026-01-05")).toBe("2026-01-06");
     expect(readCancelDay("clear my schedule tomorrow", "2026-01-05")).toBe("2026-01-06");
     for (const t of ["cancel Netflix", "cancel lunch tomorrow", "clear the garage tomorrow", "clear my desk tomorrow"]) expect(readCancelDay(t, "2026-01-05"), t).toBeNull();
+    // "Clear my schedule this afternoon" took the whole day, the doctor that morning with it.
+    for (const t of ["clear my schedule this afternoon", "clear my plans tonight", "clear my afternoon"]) { expect(readCancelDay(t, "2026-01-05"), t).toBeNull(); expect(readCancelPart(t, "2026-01-05"), t).toMatchObject({ day: "2026-01-05", from: /tonight/.test(t) ? "17:00" : "12:00" }); }
+    for (const t of ["clear the garage this afternoon", "cancel lunch this afternoon"]) expect(readCancelPart(t, "2026-01-05"), t).toBeNull();
   });
 });

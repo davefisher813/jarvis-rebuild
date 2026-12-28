@@ -29,6 +29,29 @@ describe("whose words a change is made of", () => {
     // The app's own reader has no day for this. He named one all the same, so the model's reading of it stands, and the receipt says which.
     expect(asHis(task("Finish the roster", addDays(today, 12)), said("I need to finish the roster before the end of next week"))).toMatchObject({ due: addDays(today, 12) });
   });
+  // 28 December 2026: each of these came back to him on a card for what he had just said. Beside each is what has the same words in it and is not his.
+  it("his too: how often, how much it matters, that it is on, and what he wants no more of, in the words people use for them", () => {
+    const edit = (of: string, title: string, set: object, more: object = {}) => ({ kind: "edit", of, items: [{ id: "e", title }], set, ...more }) as unknown as ProposalContent;
+    const weekly = edit("event", "Turf Practice", { act: "repeat", again: { recurrence: "weekly", days: [1] }, day: tomorrow });
+    expect(ownWords(weekly, said("we got the turf it's Monday nights seven to eight thirty for the turf practice"))).toBe(true);
+    expect(ownWords(weekly, said("turf practice Monday night at 7"))).toBe(false);
+    const high = { kind: "update_task", taskId: "t", title: "Call the Tent People", basis: { text: "Call the Tent People", done: false, priority: null }, change: { priority: "high" } } as unknown as ProposalContent;
+    expect(ownWords(high, said("I gotta call the tent people like that is the number one thing"))).toBe(true);
+    expect(ownWords(high, said("I gotta call the tent people"))).toBe(false);
+    const done = edit("task", "Replace Van Wipers", { act: "done" });
+    expect(ownWords(done, said("new wipers are on"))).toBe(true);
+    expect(ownWords(done, said("still need new wipers on the van"))).toBe(false);
+    expect(ownWords({ kind: "remember", text: "Don't ask me things I already told you" }, said("stop asking me stuff i already told u"))).toBe(true);
+    expect(ownWords({ kind: "remember", text: "Never text Kim before 9" }, said("text Kim before 9"))).toBe(false);
+  });
+  it("an event he points at by its day and its hour is that one, and another that day is not", () => {
+    const thursday = addDays(today, ((4 - new Date(`${today}T12:00:00`).getDay() + 7) % 7) || 7), line = "we're only going an hour this Thursday cause of the snow so 6:30 to 7:30 but just that one";
+    const shorter = (on: string) => ({ kind: "edit", of: "event", items: [{ id: "e", title: "14U Practice" }], set: { act: "length", end: "19:30" }, on }) as unknown as ProposalContent;
+    expect(ownWords(shorter(thursday), { ...said(line), starts: new Map([["e", "18:30"]]) })).toBe(true);
+    expect(ownWords(shorter(thursday), { ...said(line), starts: new Map([["e", "12:30"]]) })).toBe(false);
+    expect(ownWords(shorter(addDays(thursday, 7)), { ...said(line), starts: new Map([["e", "18:30"]]) })).toBe(false);
+    expect(ownWords(shorter(thursday), said(line))).toBe(false);
+  });
   it("a question asks for nothing, so nothing is made of one; asked for politely, it is still asked for", () => {
     expect(ownWords(task("Call the plumber back"), said("should I call the plumber back?"))).toBe(false);
     expect(ownWords(task("Call the plumber back"), said("can you add call the plumber back?"))).toBe(true);

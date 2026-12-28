@@ -124,9 +124,18 @@ export interface Errand { /** The task it can become: "Book a Flight to Boston".
 const TO_ME = /^(?:hey\s+)?(?:(?:haigen|jarvis)[,\s]+)?(?:(?:please|can you|could you|would you|will you|i need you to|i want you to)\s+(?:please\s+)?)?(book|order|buy|reserve|get|find|call|hire|rent|pay|send|text|email)\s+(?:me|us)\s+(.+)$/i;
 const POLITE = /^(?:hey\s+)?(?:(?:haigen|jarvis)[,\s]+)?(?:please|can you|could you|would you|will you|i need you to|i want you to)\s+(?:please\s+)?(book|order|buy|reserve|call|hire|rent|pay)\s+(.+)$/i;
 
+// "Call Eastside Auto for me and see if they can squeeze the van in": the call is what he asks for, and the app does not ring anybody.
+const RING_FOR_ME = /^(?:(?:please|can you|could you|would you|will you|i need you to)\s+)*(call|phone|ring)\s+(?!(?:it|me|them|him|her)\b)(\S.{0,60}?)\s+for\s+me\s+((?:and|to)\s+(?:see|ask|find\s+out|check|tell|let|get|have|try|make|set|book|order|cancel|move|change)\b.+)$/i;
+
+// "I gotta fly to Boston, can you book that for me": what is to be booked is what he just said. With an hour in it, "book it" is his calendar.
+const BOOK_THAT = /^\S.{6,120}?[\s,.;]+(?:so\s+)?(?:can|could|will|would)\s+you\s+(?:please\s+|just\s+)?(?:book|reserve|order|arrange)\s+(?:that|it|one|them|this|those)(?:\s+for\s+(?:me|us))?(?:\s+please)?[?.!]*$/i, AN_HOUR = /\b\d{1,2}(?::\d\d)?\s*(?:am|pm)\b|\bat\s+\d|\b\d{1,2}:\d\d\b/i;
+
 export function readErrand(raw: string): Errand | null {
   const t = tidy(raw);
   if (t.length > 200 || /\n|[;]/.test(t)) return null;
+  const ring = RING_FOR_ME.exec(t);
+  if (ring) return { task: titleCase(`${ring[1]!.toLowerCase()} ${ring[2]} ${ring[3]}`), needs: "What should be said, and by when?" };
+  if (BOOK_THAT.test(t) && !AN_HOUR.test(t)) return { task: titleCase(t.replace(/[\s,.;]+(?:so\s+)?(?:can|could|will|would)\s+you\s+.*$/i, "")), needs: "Which one, how many, and by when?" };
   const m = TO_ME.exec(t) ?? POLITE.exec(t);
   if (!m) return null;
   const verb = m[1]!.toLowerCase(), what = m[2]!.trim();

@@ -103,7 +103,10 @@ dispatcher: what a lookup returns is text, and text can approve nothing.
 - **An answer that ends nowhere is not shown** (`deadEnds.ts`): "I can't", "I don't have a way to", an offer to do what he plainly asked for, or a
   thing claimed and not done. The model is asked once more with what it missed; after that the job goes to his agents.
 - A turn that ran out of steps or came back empty is asked again, then handed on or held. He is not told to try again. Nothing is asked again after a change
-  that was done: the receipt has said it.
+  that was done, a card, a question in taps or a hand-off: what is on the screen has said it.
+- **Where the app had done part of the line already** and the rest turns out to ask for nothing, the model ends with `NOTHING LEFT` (`toolPrompt.ts`). It is never drawn (`liveWords.ts`), and the turn ends on
+  the receipts. Where he did ask for more and nothing came back, that is said.
+- A question in words is only for where there is nothing to choose from. Anything with likely answers is `offer_choices`.
 
 ## Laws and tests
 

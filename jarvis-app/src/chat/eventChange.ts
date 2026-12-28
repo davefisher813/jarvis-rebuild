@@ -155,7 +155,9 @@ export function readCancelDay(raw: string, today: string): string | null {
   // "Take Friday off my calendar", "clear my Friday": nothing is named but the day.
   const bare = m ? null : /^(?:please\s+|can\s+you\s+|could\s+you\s+)*(?:take|get|clear|wipe)\s+(?:out\s+|off\s+)?(?:my\s+|all\s+of\s+)*(.+?)(\s+off\s+(?:of\s+)?(?:my\s+|the\s+)?(?:calendar|schedule)|\s+out)?$/i.exec(raw.trim().replace(/[.!?]+$/, ""));
   if (!m && !(bare && (bare[2]?.trim().toLowerCase().startsWith("off") || /^(?:please\s+|can\s+you\s+|could\s+you\s+)*(?:clear|wipe)\b/i.test(raw)) && onlyWhen(normalizeSpoken(bare[1]!).toLowerCase(), today))) return null;
-  const w = readWhen(normalizeSpoken((m ?? bare)![1]!).toLowerCase(), today);
+  const said = normalizeSpoken((m ?? bare)![1]!).toLowerCase(), w = readWhen(said, today);
+  // "Clear my schedule this afternoon" is the afternoon (readCancelPart). It took the whole day, the doctor that morning with it.
+  if (readPart(said)) return null;
   return w.day && !w.day.past && !w.time ? w.day.iso : null;
 }
 
@@ -166,7 +168,7 @@ export function readCancelPart(raw: string, today: string): { day: string; from:
   if (/^(?:my\s+)?(?:whole\s+|entire\s+)?(?:schedule|calendar)$/i.test(m[1]!)) return "which";
   const said = normalizeSpoken(m[1]!).toLowerCase().replace(/^(?:everything|all(?:\s+of)?(?:\s+my)?(?:\s+(?:events|meetings|plans|appointments))?|the rest)\s+(?:of\s+|for\s+|on\s+|in\s+)?/, ""), part = readPart(said), freed = /\b(?:free|open)\s+up\b/i.test(raw);
   if (!part && !freed) return null;
-  const left = said.replace(/\b(?:my|the|this|that|all|of|on|in|for|whole|entire|rest)\b/g, " ").replace(/\b(?:morning|afternoon|evening|night|tonight)\b/g, " ").replace(/\s+/g, " ").trim();
+  const left = said.replace(/\b(?:my|the|this|that|all|of|on|in|for|whole|entire|rest|schedule|calendar|plans|day)\b/g, " ").replace(/\b(?:morning|afternoon|evening|night|tonight)\b/g, " ").replace(/\s+/g, " ").trim();
   const w = readWhen(left, today), day = left ? (onlyWhen(left, today) && w.day && !w.day.past && !w.time ? w.day.iso : null) : part ? today : null;
   return day ? { day, from: part?.from ?? "00:00", to: part?.to ?? "24:00", label: part?.label ?? "Day" } : null;
 }

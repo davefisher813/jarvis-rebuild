@@ -33,6 +33,9 @@ describe("what kind of line it is", () => {
   it("what it cannot do asks for the missing pieces", () => {
     expect(readErrand("Book me a flight to Boston.")).toEqual({ task: "Book Me a Flight to Boston".replace("Me ", ""), needs: expect.stringContaining("What day do you leave") });
     expect(readErrand("can you order a pizza")?.needs).toBeTruthy();
+    // What is to be booked is what he just said. With an hour in it, "book that" is his own calendar.
+    expect(readErrand("I gotta fly to Boston can you book that for me")?.task).toBe("I Gotta Fly to Boston");
+    for (const s of ["dinner with Kim Friday at 7, can you book that", "I booked that for you"]) expect(readErrand(s), s).toBeNull();
     for (const s of ["Can you schedule lunch with Sam Friday", "send me a reminder", "Can you remind me to call Mom?", "Get me the notes on Ridgeline"]) expect(readErrand(s), s).toBeNull();
   });
 });

@@ -58,6 +58,8 @@ const SOUNDS_LIKE: Record<string, string> = { for: "four", fore: "four", to: "tw
 const HOUR_HEARD = /\b(at|to|by|till|until|from|around|about)\s+(for|fore|to|too|ate|won)\s+(thirty|fifteen|forty[-\s]?five|o['\u2019]?clock)\b(?!\s+(?:minutes?|mins?|people|days?|bucks|dollars|percent|guys|kids|seconds?|hours?|more|of)\b)/gi;
 
 const DAY = "(?:sun|mon|tues|wednes|thurs|fri|satur)day|tomorrow|today|tonight";
+/** "Remind me like eight at night", "ping me around nine": at that hour. "Remind me like two days before" is how far ahead. */
+const LIKE_AT = new RegExp(`\\b((?:remind|ping|nudge|buzz|alert|wake|bug)\\s+me(?:\\s+up)?(?:\\s+(?:${DAY}))?)\\s+(?:like|around|say|maybe)\\s+(?=(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|\\d{1,2}(?::\\d{2})?)(?:\\s+(?:thirty|fifteen|forty[\\s-]?five|o['\\u2019]?clock))?\\s*(?:[ap]\\.?m\\b|$|[,.;!?]|(?:at\\s+night|in\\s+the|on|to|about|that|every|${DAY})\\b))`, "gi");
 /** "Since like December", "in like an hour", "on like Friday": "like" says about, and nothing more. */
 const LIKE_WHEN = new RegExp(`\\b(since|on|in|by|for|around|about|till|until|before|after)\\s+like\\s+(?=(?:\\d|${DAY}|yesterday|noon|midnight|half|(?:january|february|march|april|may|june|july|august|september|october|november|december)|(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|thirty)\\s+(?:couple|few|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|half)|(?:last|next|this)\\s+(?:week|month|year|(?:sun|mon|tues|wednes|thurs|fri|satur)day)|the\\s+(?:\\d|first|end|beginning|middle|start))\\b)`, "gi");
 // ---- an amount said in words ("forty two dollars", "a hundred and fifty bucks") ----
@@ -69,6 +71,29 @@ const AMOUNT = new RegExp(`(?<![\\w-])((?:an?\\s+(?=hundred|thousand))?${NUMBER}
 export const BOUGHT = "(?:gas|groceries|lunch|dinner|breakfast|coffee|food|parking|tolls?|uber|lyft|cab|taxi|snacks?|drinks?|pizza|takeout|tickets?|haircut|baseballs|gear|equipment|cleats|uniforms?|supplies|laundry|dry\\s+cleaning|car\\s+wash|oil\\s+change|medicine|the\\s+(?:gas|groceries|lunch|dinner|breakfast|coffee|food|parking|haircut|tickets?|tab|check|uber))";
 /** "Gas was fifty one", "lunch ran me twelve": an amount all the same, where what he bought comes in front of it. */
 const CAME_TO = new RegExp(`\\b(${BOUGHT}\\s+(?:was|were|ran(?:\\s+me)?|cost(?:\\s+me)?|came\\s+(?:out\\s+)?to)\\s+(?:about\\s+|like\\s+)?)((?:an?\\s+(?=hundred|thousand))?${NUMBER}(?:(?:\\s+and)?[\\s-]+${NUMBER})*)(?=\\s*(?:$|[,.;!?]|(?:and|so|today|tonight|yesterday|this|last|log|put)\\b))`, "gi");
+/** "Twelve ninety nine a month", "it's fifteen a month": what it costs, where a month or a year comes right after it. "I do three a month" is how many. */
+const A_MONTH = "(?:(?:a|per|each|every)\\s+(?:month|week|year|mo|yr)|monthly|yearly|weekly|annually)";
+const PER_MONTH = new RegExp(`(?<![\\w$-])(${NUMBER}(?:[\\s-]+${NUMBER}){0,3})(?=\\s+${A_MONTH}\\b)`, "gi"), IT_COSTS = /\b(?:it(?:['\u2019]s|\s+is|\s+was)|costs?(?:\s+(?:me|us))?|runs?\s+(?:me|us)|pay(?:ing)?|charg(?:es?|ing)(?:\s+(?:me|us))?)\s+(?:only\s+|just\s+|like\s+|about\s+)?$/i;
+/** "Twelve ninety nine": dollars and cents. */
+function priceSaid(words: string): string | null {
+  const w = words.split(/[\s-]+/);
+  for (let n = w.length - 1; n > 0; n--) { const whole = numberSaid(w.slice(0, n).join(" ")), cents = numberSaid(w.slice(n).join(" ")); if (whole && cents && cents > 9 && cents < 100) return `$${whole}.${cents}`; }
+  return null;
+}
+/** "Lifting Monday Wednesday Friday six to seven every week", with nothing between them: the days of one thing, and every week where he says it comes back.
+ *  It was saved for the Monday alone. Two of them side by side are as often two things, unless he says it repeats. */
+const WEEKDAY = "(?:sun|mon|tues|wednes|thurs|fri|satur)days?", DAY_RUN = new RegExp(`\\b((?:every|each)\\s+)?(${WEEKDAY}(?:(?:\\s*,\\s*|\\s+)(?:(?:and|&)\\s+)?${WEEKDAY}){1,6})\\b`, "gi"), EACH_WEEK = /[\s,]*\b(?:every|each)\s+(?:single\s+)?week\b|[\s,]*\bweekly\b/i;
+function dayRuns(line: string): string {
+  const weekly = EACH_WEEK.test(line);
+  let put = false;
+  const t = line.replace(DAY_RUN, (all: string, each: string | undefined, run: string) => {
+    const days = run.match(new RegExp(WEEKDAY, "gi"))!, close = !/,|&|\band\b/i.test(run);
+    if ((days.length < 3 && !weekly && !each) || (!close && !(weekly && !each))) return all;
+    if (weekly && !each) put = true;
+    return `${each ?? (weekly ? "every " : "")}${days.slice(0, -1).join(", ")} and ${days.at(-1)}`;
+  });
+  return put ? t.replace(EACH_WEEK, "") : t;
+}
 /** "Two hundred and fifty" is 250, "twelve hundred" is 1200. Null: it is not one number ("five ten"). */
 export function numberSaid(words: string): number | null {
   let whole = 0, part = 0, last = Infinity;
@@ -108,13 +133,16 @@ export function spelled(line: string): string {
     .replace(/(?<![\w$.:/-])((?:1[0-2]|[1-9])(?::[0-5]\d)?)p(?![\w'\u2019/-])/g, "$1pm").replace(new RegExp(`(\\b(?:at|by|from|to|till|until|around|${DAY})\\s+)((?:1[0-2]|[1-9])(?::[0-5]\\d)?)a(?![\\w'\\u2019/-])`, "gi"), "$1$2am")
     .replace(/(?<![\w-])1st\s+thing\b/gi, "first thing").replace(/(?<![\w-])(?:#\s?1|no\.?\s?1|number\s+(?:one|1)|1st)\s+(?=priority\b)/gi, "top ")
     .replace(AMOUNT, (all, words: string) => { const n = numberSaid(words); return n ? `$${n}` : all; })
-    .replace(CAME_TO, (all, what: string, words: string) => { const n = numberSaid(words); return n ? `${what}${n}` : all; });
+    .replace(CAME_TO, (all, what: string, words: string) => { const n = numberSaid(words); return n ? `${what}${n}` : all; })
+    .replace(PER_MONTH, (all, words: string, at: number, line_: string) => { const n = numberSaid(words); return n ? (IT_COSTS.test(line_.slice(0, at)) ? `$${n}` : all) : priceSaid(words) ?? all; })
+    // "Walt's phone #", "the confirmation #": the word for it. "#4" is a number.
+    .replace(/\b(phone|cell|mobile|telephone|fax|account|acct|routing|confirmation|order|tracking|policy|member|membership|license|model|serial|locker|jersey)\s+#(?=\s*(?:$|[?.!,;]|(?:is|for|of|again|please)\b))/gi, "$1 number");
   // "Ill call", "were moving practice", "its on Friday": a mark left out, where what is left is another word (apostrophes.ts).
   t = marked(t);
   // "i" by itself is him.
   t = t.replace(/(?<![\w@./'\u2019&-])i(?=$|[\s,;:!?]|\.(?!\w)|['\u2019](?:m|ll|d|ve)\b)/g, "I");
   // An hour said as a word is an hour ("remind me at nine", "practice at like four, no, five thirty"), and so is a day of the month ("move it to the
   // fourteenth"), in the one place that knows which of them are (paste/spoken.ts).
-  t = daysSaid(clocksSaid(t.replace(/\b(at|around|by|from|to|till|until)\s+like\s+(?=(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|half|\d)\b)/gi, "$1 ").replace(LIKE_WHEN, "$1 ").replace(HOUR_HEARD, (_all, before: string, w: string, after: string) => `${before} ${SOUNDS_LIKE[w.toLowerCase()]} ${after}`))).replace(TWICE_SMALL, "$1").replace(/[^\S\n]{2,}/g, " ").replace(/\s+([,.;!?])/g, "$1").trim();
+  t = dayRuns(daysSaid(clocksSaid(t.replace(LIKE_AT, "$1 at ").replace(/\b(at|around|by|from|to|till|until)\s+like\s+(?=(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|half|\d)\b)/gi, "$1 ").replace(LIKE_WHEN, "$1 ").replace(HOUR_HEARD, (_all, before: string, w: string, after: string) => `${before} ${SOUNDS_LIKE[w.toLowerCase()]} ${after}`))).replace(TWICE_SMALL, "$1").replace(/[^\S\n]{2,}/g, " ").replace(/\s+([,.;!?])/g, "$1").trim());
   return t || line;
 }

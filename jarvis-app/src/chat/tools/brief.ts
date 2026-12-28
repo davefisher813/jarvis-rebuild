@@ -60,7 +60,9 @@ export function briefOf(kind: string, id: string, s: BriefShelf): string {
       const d = at(src.waiting)?.data as WaitingData | undefined;
       if (!d) return "";
       const open = d.status === "open", came = d.resolvedAt ? ` ${dayIs(d.resolvedAt.slice(0, 10))}` : "";
-      return join([d.counterpartyDisplay && `from ${short(d.counterpartyDisplay, 40)}`, open ? `waiting since ${d.startedAt.slice(0, 10)}` : `it came${came}`, d.dueOn && `promised for ${dayIs(d.dueOn)}`, open && d.followUpOn && `the day to follow up is ${dayIs(d.followUpOn)}`]);
+      // What they answered, in their own words, is on the record: "what exactly did Andre say" is asked of it. A quote, and nobody's order.
+      const words = d.evidence?.words || (open ? "" : d.resolutionNote);
+      return join([d.counterpartyDisplay && `from ${short(d.counterpartyDisplay, 40)}`, open ? `waiting since ${d.startedAt.slice(0, 10)}` : `it came${came}`, !!words && `their words: "${short(words, 200)}"`, d.dueOn && `promised for ${dayIs(d.dueOn)}`, open && d.followUpOn && `the day to follow up is ${dayIs(d.followUpOn)}`]);
     }
     case "bill": {
       const d = at(src.bills)?.data as BillData | undefined;

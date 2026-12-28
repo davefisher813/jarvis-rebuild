@@ -148,6 +148,8 @@ export const aiIs = (on: boolean) => { ai.available = on; };
 export const asked = () => ai.complete.mock.calls.length + ai.completeTurn.mock.calls.length;
 /** What the model answers from here on, one turn at a time: what it asks the app to do, then its words. */
 export const script = (...turns: AITurn[]) => { ai.completeTurn.mockReset(); for (const t of turns) ai.completeTurn.mockResolvedValueOnce(t); ai.completeTurn.mockResolvedValue({ text: "", toolCalls: [], stop: "end_turn" }); };
+/** What it answers next, worked out from what it was sent: a ref is only ever one it was given. */
+export const thenModel = (say_: (messages: string) => AITurn) => { ai.completeTurn.mockImplementationOnce(async (m: unknown) => say_(JSON.stringify(m))); };
 /** The model asks for these, all at once. */
 let call = 0;
 export const calls = (...c: [string, Record<string, unknown>][]): AITurn => ({ text: "", toolCalls: c.map(([name, input]) => ({ id: `toolu_01${String(++call).padStart(6, "0")}`, name: name as never, input })), stop: "tool_use" });

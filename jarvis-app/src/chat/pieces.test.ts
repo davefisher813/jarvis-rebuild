@@ -42,6 +42,14 @@ describe("several things in one breath", () => {
     expect(made(await read("move dinner to 8, Friday", d))).toEqual(["move_event"]);
     expect(made(await read("Dentist. Friday at 2.", d))).toEqual(["event Dentist"]);
   });
+  it("a list of days is one breath, and is never cut in the middle", async () => {
+    const parts = await read("hitters group mon wed fri 4 to 530 next week only", await his());
+    expect(kinds(parts)).toEqual(["do"]); expect(made(parts)).toEqual(["event Hitters Group", "event Hitters Group", "event Hitters Group"]);
+  });
+  it("what he decided is kept, and told as well", async () => {
+    const parts = await read("I decided that lessons are 80 now, and text Kim that", await his());
+    expect(made(parts)).toEqual(expect.arrayContaining(["draft_message"])); expect(kinds(parts)).toEqual(["do", "do"]);
+  });
   it("two codes in one breath are two things to know", async () => { const parts = await read("The gate code is 4471. The door code is 1212.", await his()); expect(kinds(parts)).toEqual(["do", "do"]); expect(JSON.stringify(parts.map((p) => (p.read as { jobs: unknown }).jobs))).toMatch(/gate code is 4471".*door code is 1212"/); });
   it("the same thing twice over is made once", async () => { expect(made(await read("add eggs. add eggs", await his()))).toEqual(["task Eggs"]); });
   it("a message is his to say, however many stops are in it", async () => { expect(made(await read("text Kim practice is at the barn not the rec center", await his()))).toEqual(["draft_message"]); });

@@ -11,6 +11,9 @@ describe("a name with an order, a reason or somebody in it", () => {
   it.each([
     ["Clinic Runs Til 1 Now Not", "event", false], ["The L Screen's Ordered", "task", false], ["Reggie There", "event", false], ["Twice", "task", false], ["Just the Number", "task", false],
     ["Meds Reminder Weekdays Only", "task", false], ["Reminder Lock the Shed", "event", false], ["Hector's Allergic to Shellfish", "task", false], ["Cancel Dinner Tessa's Sick", "event", false],
+    ["We Finally Got the Turf It's Monday Nights", "event", false], ["Back to Lifting", "event", false], ["Boyle Paid the Deposit", "task", false], ["Get a Cage Somewhere Else from 1 to 3", "task", true], ["Get Snacks and Dana Needs a Heads Up", "task", true], ["Make Practice Plan and Call It Drill List", "task", true],
+    ["Throw on There Somewhere Find Out Who Fixes the Scoreboard", "task", true], ["That Shoulder One at Night", "task", false], ["Take Back the Mountain View Thing, They Apologized", "task", true], ["Get Rid of That Batting Tunnel Thing", "task", true], ["Reminders", "task", false], ["New Note. Bunt Defense", "task", false],
+    ["Umpire Assignor Call, Make That", "event", false], ["My Knee Guy Wants Me Doing These Exercises", "ring", false],
     ["Alarm at 6 for Practice", "task", false], ["Take It Off", "event", false], ["Practice Plan Is Done, Take It Off, and to Print It", "task", false], ["Doubleheader vs Hawks and 130, Vets Field", "event", false],
   ] as const)("no: %s", (name, kind, verb) => { expect(doubtName(name, kind, { own: OWN, verb })).not.toBeNull(); });
   it.each([
@@ -19,6 +22,7 @@ describe("a name with an order, a reason or somebody in it", () => {
   it.each([
     ["Pick Up Theo's Cleats", "task", true], ["Dinner with Marco and Kim", "event", false], ["Theo's Game", "event", false], ["Pay the Ref $40", "task", true], ["Buy 3 Boxes of Balls", "task", true],
     ["12U Tryouts", "event", false], ["Ask Marco if He's Coming", "task", true], ["Tell Kim I'm Running Late", "task", true], ["The Rent Is Due", "ring", false], ["Ice for the Clinic", "ring", false], ["Move the Couch", "task", true],
+    ["Find Out What They Want for It", "task", true], ["Buy the Shoes Theo Wants", "task", true], ["Order the Thing for the Sink", "task", true], ["Dr. Lee", "event", false], ["Return the Deposit", "task", true], ["Lunch at the Y", "event", false],
     ["Cancel Netflix", "task", true], ["Room 4", "event", false], ["Milk", "task", false], ["Kim", "event", false],
     ["Buy Milk, Eggs and Bread", "task", true], ["Buy Eggs, Cheese and Bread", "task", true], ["Marco Needs the Roster", "task", false], ["The Bank Needs a Call", "task", false], ["Alarm Company Coming", "event", false], ["Game 2 vs Hawks", "event", false], ["Phone Kim About the $40", "task", true],
   ] as const)("yes: %s", (name, kind, verb) => { expect(doubtName(name, kind, { own: OWN, verb })).toBeNull(); });
