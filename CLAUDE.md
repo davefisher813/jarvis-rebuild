@@ -43,8 +43,10 @@ the ones a future session would otherwise get wrong.
   Its foot opens Reminders and the Trash, each with a Back that says All Tasks.
 - **The seven doors did not move.** A new page is a line inside one. The doors that hold his things stand open the first time (`Sidebar` `OPEN_FIRST`);
   a line added later unfolds its door once on a phone with folds (`NEW_LINES`), and what he folds stays folded.
-- Where a fix would change a signed pick, it is listed in the record for him and not made. The Tracker's September offer is his data shipped to every
-  account: named in the record, his call.
+- Where a fix would change a signed pick, it is listed in the record for him and not made.
+- **Nothing real is compiled into the app** (28 December 2026). `money/trackerSeed.ts` held his own September statement, offered to every account and
+  served to any visitor. It is made-up sample data now, every row named Sample and marked `sample`, with Remove on the page. A fixture, an example in
+  a prompt or a placeholder is invented, never copied from his records. The old data is still in git history: rewriting that is his call.
 - Walk: `tools/speech/easy.mjs` (33 checks, an empty account and a full one). Chromium with a stand-in database, NOT his iPhone.
 
 ## A door per named agent (Dave through Alfred, 27 December 2026). Record: `docs/catalog/NAMED-DOORS-2026-12-27.md`
@@ -1016,11 +1018,12 @@ the most sense", "Whatever is standard") and Alfred ruled. Do not reopen.
 - **A program exercise keeps its rep range explicitly** (`Exercise.repRange`)
   while every planned rep sits inside it; deriving the range from the reps
   made it creep down after each accepted step.
-- **Money's overdraft fees are six distinct bank transactions** (Alfred's
-  Plaid evidence, 2026-10-17), each labelled with its purchase and carrying
-  a `ref` that enters the transaction fingerprint. Never dedupe or delete a
-  fee by vendor, amount and date; the Aug 26 fee for the Ally payment has
-  no posted day because the bank gave none.
+- **Fees of one amount on one day are distinct bank transactions** (Alfred's
+  bank evidence, 2026-10-17), each labelled with its purchase (`about`) and
+  carrying a `ref` that enters the transaction fingerprint. Never dedupe or
+  delete a fee by vendor, amount and date. The rows themselves live in his
+  account only: the code that once wrote them was taken out with the seed on
+  28 December 2026, because it carried his real fees inside the app.
 - **A workout note never reaches the AI** (traced 2026-12-22): not the session's, a lift's or a program's. The AI gets the day's name, dates,
   minutes and counts. `laws/workoutNotes.test.tsx` runs marked notes through every path and holds the roster of files that read workouts. The
   two ways his words do go are ones he chooses: a program he uploads or pastes, and what he types or says to Chat.

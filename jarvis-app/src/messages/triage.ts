@@ -86,8 +86,8 @@ const CACHE_CAP = 300;
 // previews feels a little lengthy. It should be right to the point").
 //
 // This was 140, which is a tweet, and the model filled it: his screenshot
-// read "Resolve Psychiatric Services reminds Dave of video..." under a card
-// whose title already said Resolve Psychiatric Services. Six words is the
+// read "Northside Clinic reminds Dave of video..." under a card
+// whose title already said Northside Clinic. Six words is the
 // ask; 64 characters is the wall behind it, so a model that ignores the
 // instruction still cannot produce a second line.
 const GIST_MAX = 64;
@@ -100,7 +100,7 @@ export const TRIAGE_PROMPT = `You triage an inbox for a busy person with ADHD. F
 
 Also write "gist": a FRAGMENT, at most 6 words. Not a sentence. The card already shows who it is from, so never name the sender, and never write "Dave", "the user", "you", or "they". Start with the thing itself. Keep numbers, amounts, dates and times; drop everything else.
 Good: "Video appt Thu 2 PM" / "Invoice $2,400, signature needed" / "Package arriving Wednesday" / "Renews Sept 1, $74.99"
-Bad: "Resolve Psychiatric Services reminds Dave of video appointment" / "They are asking you to confirm your appointment"
+Bad: "Northside Clinic reminds Sam of video appointment" / "They are asking you to confirm your appointment"
 
 Also write "by": the answer-by the SENDER actually stated, copied in their words and under 20 characters ("today", "Friday", "Aug 14", "end of month"). If the sender did not name a time, use "". NEVER invent a deadline and never guess one from tone.
 

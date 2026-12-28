@@ -736,7 +736,7 @@ export function mailNotices(
     .map((l) => l.filter((n) => !skip.has(n.key)));
   const out: MailNotice[] = [];
   // TWO CARDS THAT READ THE SAME ARE ONE CARD SAID TWICE (Dave 2026-08-25,
-  // whose screenshot showed "Resolve Psychiatric Services Client Portal /
+  // whose screenshot showed "Northside Clinic Client Portal /
   // Draft It" stacked directly on top of an identical copy of itself).
   //
   // Not a duplicate thread: a portal that sends the same notice twice makes

@@ -5,7 +5,7 @@ import {
   type TrackerAccount, type TrackerAccountData, type TrackerBudget, type TrackerBudgetData,
   type TrackerAccountType, type TrackerData, type TrackerSub, type TrackerSubData, type TrackerTx, type TrackerTxData,
 } from "./tracker";
-import { SEED_ACCOUNTS, SEED_FEES, SEED_SUBS, SEED_TXS, isUnlabelledImportFee } from "./trackerSeed";
+import { SAMPLE_ACCOUNTS, SAMPLE_SUBS, sampleTxs } from "./trackerSeed";
 import { fingerprintOf } from "./ledger/fingerprint";
 import { appended, diffFields, entry, isoNow, type Clock } from "./ledger/history";
 
@@ -140,71 +140,56 @@ export class TrackerService {
   removeAccount(id: string): Promise<void> { return this.drop(ENTITY_MONEY_ACCOUNT, id); }
 
   /**
-   * Write September once.
+   * Write the sample once.
+   *
+   * MADE-UP DATA ONLY (28 December 2026). This once wrote one person's real statement into whatever account tapped
+   * the offer. What it writes now is invented, says Sample in every name, and carries `sample: true` on every row.
    *
    * The guard is the transactions, not the accounts: an account may have been
-   * added by hand first, and importing on top of that must still be safe.
+   * added by hand first, and adding the sample on top of that must still be safe.
    * Returns false without writing anything when a transaction already exists,
    * so the caller can say what actually happened rather than what it tried.
    */
-  async seedIfEmpty(): Promise<boolean> {
+  async seedIfEmpty(today: Date = new Date()): Promise<boolean> {
     const already = await this.store.listForUser(this.ownerId, ENTITY_MONEY_TX);
     if (already.length > 0) return false;
     const have = new Set((await this.listOf<TrackerAccountData>(ENTITY_MONEY_ACCOUNT)).map((a) => a.data.name));
-    for (const a of SEED_ACCOUNTS) if (!have.has(a.name)) await this.write(ENTITY_MONEY_ACCOUNT, null, a);
-    // Subscriptions take the same guard as accounts (2026-10-17): an import that failed after the subscriptions and before
-    // the first transaction left the Import card up, and the second tap wrote Amazon Prime and SiriusXM again.
+    for (const a of SAMPLE_ACCOUNTS) if (!have.has(a.name)) await this.write(ENTITY_MONEY_ACCOUNT, null, a);
+    // Subscriptions take the same guard as accounts (2026-10-17): a run that failed after the subscriptions and before
+    // the first transaction left the offer up, and the second tap wrote them again.
     const haveSubs = new Set((await this.listOf<TrackerSubData>(ENTITY_MONEY_SUB)).map((x) => x.data.merchantName));
-    for (const s of SEED_SUBS) if (!haveSubs.has(s.merchantName)) await this.write(ENTITY_MONEY_SUB, null, s);
-    for (const t of SEED_TXS) await this.write(ENTITY_MONEY_TX, null, this.importRow(t));
+    for (const s of SAMPLE_SUBS) if (!haveSubs.has(s.merchantName)) await this.write(ENTITY_MONEY_SUB, null, s);
+    for (const t of sampleTxs(today)) await this.write(ENTITY_MONEY_TX, null, this.importRow(t));
     return true;
   }
 
-  /** An imported row says so, and carries its fingerprint, the way a typed
-   *  row does through saveTx (2026-10-17; the first import wrote neither, so
-   *  a seed row on the phone has no `source` at all). */
-  private importRow(t: TrackerTxData): TrackerTxData {
-    const source = t.source ?? "import";
-    return { ...t, source, fingerprint: fingerprintOf({ kind: "tx", vendor: t.merchant, amountCents: t.amountCents, date: t.date, source, ref: t.ref }) };
+  /** How many sample rows he holds, of every kind. */
+  async sampleCount(): Promise<number> {
+    const [a, s, t] = await Promise.all([
+      this.listOf<TrackerAccountData>(ENTITY_MONEY_ACCOUNT), this.listOf<TrackerSubData>(ENTITY_MONEY_SUB), this.listOf<TrackerTxData>(ENTITY_MONEY_TX),
+    ]);
+    return a.filter((x) => x.data.sample).length + s.filter((x) => x.data.sample).length + t.filter((x) => x.data.sample).length;
   }
 
   /**
-   * THE BANK'S OWN COUNT OF SEPTEMBER'S OVERDRAFT FEES (Dave, via Alfred,
-   * 2026-10-17). The first import wrote three identical "Overdraft Fee, Sep 1,
-   * $35.00" rows on BUSINESS CHECKING ...3305. Wells Fargo's record, read
-   * through Plaid, has five distinct fees inside the import's window, each for
-   * its own purchase (four dated Sep 1, one Sep 2), and the import card is gone
-   * for good once a transaction exists, so a seed change alone would never
-   * reach his phone. This replaces those seed rows with the bank's own count
-   * and labels, under Dave's order: "do NOT dedupe or delete real fees;
-   * reconcile the app's fee count and dates against the bank's; label each fee
-   * row with the underlying transaction it belongs to."
-   *
-   * Idempotent: it acts only on a phone that imported (an unlabelled import
-   * fee is still there, or a labelled one already is), writes whichever of the
-   * bank's labelled fees is missing (by ref), then removes the unlabelled
-   * rows, so a run cut off halfway finishes on the next load and a finished
-   * store is left alone. It never touches a row that is not an unlabelled
-   * import fee: a fee typed by hand carries "manual" and stays, and a store
-   * that never imported gets nothing. Runs on the Tracker's load
-   * (TrackerScreen). Returns true when it changed something.
-   *
-   * SIX, NOT FIVE (the follow-up order, 2026-10-17): the first pass acted
-   * only while an unlabelled row remained, so a phone already holding the five
-   * labelled fees could never receive the Aug 26 fee (the Ally payment) the
-   * bank evidence also names. A labelled fee missing by ref is now written on
-   * any phone that imported, which is what makes the sixth reach his.
+   * Take the sample back out: every row marked `sample`, and nothing else. A row he typed is never marked, so an
+   * account or a payment of his own that he added beside the sample stays. Returns how many rows went.
    */
-  async reconcileImportFees(): Promise<boolean> {
-    const txs = await this.listOf<TrackerTxData>(ENTITY_MONEY_TX);
-    const unlabelled = txs.filter((t) => isUnlabelledImportFee(t.data));
-    const refs = new Set(SEED_FEES.map((f) => f.ref!));
-    const have = new Set(txs.map((t) => t.data.ref).filter((r): r is string => !!r && refs.has(r)));
-    const imported = unlabelled.length > 0 || have.size > 0;
-    if (!imported) return false;
-    const missing = SEED_FEES.filter((fee) => !have.has(fee.ref!));
-    for (const fee of missing) await this.write(ENTITY_MONEY_TX, null, this.importRow(fee));
-    for (const t of unlabelled) await this.drop(ENTITY_MONEY_TX, t.id);
-    return missing.length > 0 || unlabelled.length > 0;
+  async removeSample(): Promise<number> {
+    const [a, s, t] = await Promise.all([
+      this.listOf<TrackerAccountData>(ENTITY_MONEY_ACCOUNT), this.listOf<TrackerSubData>(ENTITY_MONEY_SUB), this.listOf<TrackerTxData>(ENTITY_MONEY_TX),
+    ]);
+    let n = 0;
+    for (const x of t) if (x.data.sample) { await this.drop(ENTITY_MONEY_TX, x.id); n++; }
+    for (const x of s) if (x.data.sample) { await this.drop(ENTITY_MONEY_SUB, x.id); n++; }
+    for (const x of a) if (x.data.sample) { await this.drop(ENTITY_MONEY_ACCOUNT, x.id); n++; }
+    return n;
+  }
+
+  /** An imported row says so, and carries its fingerprint, the way a typed
+   *  row does through saveTx. */
+  private importRow(t: TrackerTxData): TrackerTxData {
+    const source = t.source ?? "import";
+    return { ...t, source, fingerprint: fingerprintOf({ kind: "tx", vendor: t.merchant, amountCents: t.amountCents, date: t.date, source, ref: t.ref }) };
   }
 }
