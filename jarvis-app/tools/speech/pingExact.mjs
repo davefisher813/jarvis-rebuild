@@ -120,6 +120,8 @@ for (const pass of ["light", "dark"]) {
     await shot("5-behind-trouble");
     // THE WORKER ITSELF: an alert is shown, and its tap is played inside the app's own service worker.
     try {
+      // The app reopens where he was for half an hour (shell/lastPlace.ts), which by now is a page with no box: this part starts from the conversation.
+      await context.addInitScript(() => { try { for (const k of Object.keys(localStorage)) if (k.startsWith("jarvis.place.last.")) localStorage.removeItem(k); } catch { /* no storage on a blank page */ } });
       await open("/");
       const url = `/?open=room&what=message&id=${PINGED}`;
       await page.evaluate(async (u) => { const reg = await navigator.serviceWorker.ready; await reg.showNotification("Dot", { body: "A stand-in alert", tag: "walk", data: { url: u } }); }, url);
