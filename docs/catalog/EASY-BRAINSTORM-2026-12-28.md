@@ -49,7 +49,7 @@ Each line: the step, the screen, what happened, and the cost to the user.
    button. Each folded row reads "Add to Your Calendar?" with the event's name in grey under it. It does not say the
    event is unsaved, it shows no day or time, and nothing on it says it can be tapped.
    **Think, then start over** when the event is missing later.
-   *Corrected at 1:20 PM the same day, after Dot's challenge: the first form of this step said the row had "no button
+   *Corrected at 1:17 PM the same day, after Dot's challenge: the first form of this step said the row had "no button
    on it", which read as a dead row. It is not. The whole row is a button (`chat/AskLine.tsx`) and a tap opens the card
    again with Approve and Not Now; walked. What is missing is the words.*
 
