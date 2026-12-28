@@ -239,7 +239,8 @@ export function readParts(line: string, today: string, ctx: CaptureContext, clas
   if (!parts) return null;
   const heads = parts[0]!.seam.endsWith(": ") ? parts[0]!.seam.slice(0, -2) : "";
   const lowers = parts.map((p) => lowerOf(p.text));
-  const own = lowers.map((l) => daysIn(l, today, true).find((d) => !d.past) ?? null);
+  // The day in a question is the question's own: "remind me to text coach, and what do I have Thursday" asks about Thursday, and the reminder is not for it.
+  const own = lowers.map((l, i) => (i && asksIt(parts[i]!.text) ? null : daysIn(l, today, true).find((d) => !d.past) ?? null));
   const repeats = lowers.map((l) => !!matchRepeat(l));
   const timed = lowers.map((l) => !!readWhen(l, today).time);
   // THE DAY SAID ONCE. First in the sentence it holds for everything after it; last in the sentence it holds for everything before.

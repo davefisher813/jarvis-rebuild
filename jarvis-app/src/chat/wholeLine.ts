@@ -34,6 +34,9 @@ import { pointed } from "./pointing";
 import { wholly } from "./alsoDoes";
 import { manyNamed } from "./manyNamed";
 import { finalMeaning, namesBig, plainly } from "./finalMeaning";
+import { otherWay } from "./otherWay";
+import { spelled } from "./spelled";
+import { toThePoint } from "./toThePoint";
 import { BEFORE, bringAlong, minutesAhead, remindBefore } from "./remindBefore";
 import { readPlan, scoped, tellWords, type PlanStep } from "./plan";
 
@@ -129,7 +132,7 @@ function left(text: string): { head: string; rest: string } | null {
 /** What he said, each thing by itself, in the order he said it. */
 export async function wholeLine(said_: string, desk: Desk, c: LineContext, asked_: string = said_): Promise<Part[]> {
   // What he means by the end of it. The words in the conversation are his, as he said them.
-  const today = desk.today, names = (await desk.people()).map((p) => p.data.name), means = (s: string) => bornOn(plainly(finalMeaning(namesBig(s, names), today, names)), today), text = means(said_), asked = asked_ === said_ ? text : means(asked_);
+  const today = desk.today, names = (await desk.people()).map((p) => p.data.name), means = (s: string) => bornOn(plainly(finalMeaning(otherWay(toThePoint(namesBig(spelled(s), names), today)), today, names)), today), text = means(said_), asked = asked_ === said_ ? text : means(asked_);
   const steps = readPlan(text, today);
   if (steps && steps.length > 1) { const chain = await chained(text, steps, desk, c); if (chain) return chain; }
   const noted = await notice(text, desk, c);
@@ -184,6 +187,8 @@ export async function wholeLine(said_: string, desk: Desk, c: LineContext, asked
     if (them) { parts.push(...them); continue; }
     parts.push({ text: words, read: await oneThing(words, desk, { ...c, part: true, entity: read[i] as ParsedEntity }) });
   }
+  // One piece of it came out with a piece of a sentence for a name, so it was cut in the wrong place, and the pieces that look right are cut there too.
+  if (parts.some((p) => p.read.kind === "unsure" && p.read.scrap)) return [{ text, read: { kind: "unsure" } }];
   if (parts.some((p) => p.read.kind !== "unsure" && p.read.kind !== "talk")) return parts;
   // Nothing in it could be read on its own: it was never several things, and it is read whole. News with something to do behind it is not only news.
   const r = await oneThing(text, desk, c, asked), heard = r.kind === "unsure" && r.otherwise?.kind === "answer" && !!r.otherwise.talk;

@@ -1,6 +1,6 @@
 # Report: his agents look at his day the moment they come in
 
-For Alfred and Dave, from the chat seat, 28 December 2026. The order, from Alfred, 26 December, made formal on the 27th: "automatic agent intake on entry. When an agent
+For Alfred and Dave, from the chat seat, 27 December 2026. The order, from Alfred, 26 December, made formal on the 27th: "automatic agent intake on entry. When an agent
 enters HAiGEN it automatically checks the schedule, reminders, and idle or due items, and surfaces what matters", built "for the agents themselves, in the same
 conversation, under the same rules as the rest of your build (receipts, Undo, no dead ends)", and in the whole battery.
 

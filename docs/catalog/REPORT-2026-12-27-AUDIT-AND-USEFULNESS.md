@@ -48,7 +48,7 @@ dark, Reduce Motion and rotated were not walked before today.
 | The team-work brainstorm (tracker in chat and on Projects, routing by capability, claim on ask) | Each needs a server record that does not exist. The Hub's tracker is live |
 | The emailed sign-in code (Duet's 15, item 7) | Duet's build on Dave's yes of 25 December: branch `claude/sign-in-code-2026-12-25`, not on main, waiting on one line in the Supabase sign-in email (Alfred's admin step). Not mine to land. **The one P1 left** |
 | Reopen where he left off (Duet's 50, item 6) | **Conflicts with a settled pick:** his redesign opens the app on the conversation. Not built around |
-| Answers word by word (first audit) | An answer is checked for a false "done" before it is shown |
+| Answers word by word (first audit) | An answer is checked for a false "done" before it is shown (closed the next day, sentence by sentence) |
 | Agent intake on entry; the two-events-in-one-line fix | The chat seat's, by the order |
 | Sheets and pages inside a place, walked | The old audit that walked them finds its way by the tab bar, which is gone. Owed |
 

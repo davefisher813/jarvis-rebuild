@@ -27,7 +27,16 @@ const LEAD = "(?:(?:ok|okay|k|yes|yeah|yep|yup|yea|ya|sure|please|alright|all ri
 const YES = new RegExp(`^${LEAD}(?:yes|yeah|yep|yup|yea|ya|yes sir|sure|sure thing|ok|okay|k|absolutely|definitely|for sure|of course|correct|exactly|confirm(?:ed)?|approved?|i approve|go|go ahead|go for it|do (?:it|that|this|so)|let's do (?:it|that)|make it happen|please do|please|i do|that(?:'s| is| works| would be)?(?: (?:right|correct|fine|good|great|perfect|it|the one))?|works for me|sounds (?:good|great|right)|looks (?:good|great|right)|all good|perfect|great|do them(?: all)?|yes to (?:all|both)(?: of (?:them|those))?)${TAIL}$`);
 const NOT_A_YES = /^(?:that|please|it)$/;
 /** "Not now" and its cousins. "Never mind" and "no" are read where they always were. */
-const LATER = /^(?:(?:no|nah|ok|okay|eh|uh|maybe),?\s+)*(?:nah|not (?:now|right now|yet|today|tonight|this time|at the moment)|(?:maybe |some other time|another time|another day)?later(?: on)?|some other time|another (?:time|day)|skip (?:it|that|this)|pass|no thanks|no thank you|i'm (?:good|ok|okay|all set)|leave (?:it|that)(?: (?:alone|for now|as (?:it )?is))?|not (?:interested|necessary)|don't (?:bother|worry about it))$/;
+/** "Wait, no, don't do that, I changed my mind, just leave them all there", "keep my tasks, I don't want to delete them": every piece of it says to leave
+ *  things as they are, or says nothing. One piece that says something else and it is a line of its own. */
+const UNSAID = /^(?:no|nah|nope|wait|hold on|hold up|hang on|stop|actually|oh|ok|okay|just|please|you know what|sorry|my bad|for now|on second thought|never ?mind)$/;
+const AS_THEY_ARE = "(?: (?:all|both|alone|there|here|for now|right there|on (?:there|it|my list|the list|my calendar)|in there|(?:right )?where (?:it|they) (?:is|are)|as (?:is|it is|they are)|how (?:it|they) (?:is|are)|the way (?:it|they) (?:is|are)))*", OF_THEM = "(?:it|that|this|them|em|'em|those|these|everything|anything|any of (?:it|that|them|those)|all of (?:it|that|them|those)|(?:all )?(?:of )?(?:my|the) (?:tasks?|events?|lists?|reminders?|notes?|calendar|schedule|stuff|things?))";
+const LEAVES = new RegExp(`^(?:(?:just|please|actually|no|wait|so|then) )*(?:(?:leave|keep) ${OF_THEM}${AS_THEY_ARE}|(?:don't|do not|dont)(?: (?:do|delete|remove|cancel|clear|touch|erase|wipe|get rid of|take off|change)(?: ${OF_THEM})?${AS_THEY_ARE})?|(?:i|we) (?:don't|do not|dont|didn't|did not) (?:really |actually |even )?(?:want|wanna|need|mean)(?: to| you to)?(?: (?:do|delete|remove|cancel|clear|lose|erase|wipe|get rid of)(?: ${OF_THEM})?)?|(?:i )?(?:just )?changed my mind|i (?:still )?need ${OF_THEM}|i(?:'m| am)? (?:keeping|gonna keep|going to keep|want to keep|wanna keep) ${OF_THEM})$`);
+const leavesIt = (t: string): boolean => {
+  const bits = t.replace(/\b(?:cause|because|cuz)\b/g, ",").split(/\s*[,.;!]+\s*|\s+(?:and|so|but)\s+|\s+(?=(?:i|we) (?:just )?changed\b|(?:just )?(?:leave|keep)\b)|(?<!\b(?:i|we|really|actually|even|just|please))\s+(?=(?:don't|do not|dont) \S)|(?<=^(?:.* )?(?:no|wait|hold on|nah|nope|actually|stop|my mind))\s+(?=\S)/).map((b) => b.trim()).filter(Boolean);
+  return bits.length > 0 && bits.length < 9 && bits.every((b) => UNSAID.test(b) || LEAVES.test(b)) && bits.some((b) => LEAVES.test(b));
+};
+const LATER = /^(?:(?:no|nah|nope|ok|okay|eh|uh|oh|wait|actually|just|maybe),?\s+)*(?:nah|not (?:now|right now|yet|today|tonight|this time|at the moment)|(?:maybe |some other time|another time|another day)?later(?: on)?|some other time|another (?:time|day)|skip (?:it|that|this)|pass|no thanks|no thank you|i'm (?:good|ok|okay|all set)|(?:leave|keep) (?:it|that|this|them|those|these|everything|them all|all of (?:it|them|those))(?: (?:all|both|alone|for now|there|here|as (?:it |they )?(?:is|are)|how (?:it|they) (?:is|are)|where (?:it|they) (?:is|are)))*|(?:i )?(?:changed my mind|take (?:it|that) back|(?:didn't|did not) mean (?:it|that|to (?:do|say) (?:it|that)))|not (?:interested|necessary)|don't (?:bother|worry about it))$/;
 const WAIT = /^(?:(?:ok|okay|um+|uh+|wait|no),?\s+)*(?:hold on|hold up|hang on|wait(?: a (?:sec|second|minute|min|moment))?|(?:one|just a|give me a) (?:sec|second|minute|min|moment)|let me (?:think|check|see)(?: about (?:it|that))?|(?:i'm )?not sure(?: yet)?|i don't know(?: yet)?|idk|i'll think about it|thinking)$/;
 const FINE = /^(?:(?:no|nah|ok|okay|yeah|yes),?\s+)*(?:(?:it|that|they)(?:'s|'re| is| are)? (?:both |all )?(?:fine|ok|okay|good|all right|alright)(?: (?:as (?:it|they) (?:is|are)|like that|the way (?:it|they) (?:is|are)))?|i know(?: about (?:it|that|them))?|i(?:'m| am) aware|both (?:are )?fine|leave (?:it|them) (?:both|how (?:it|they) (?:is|are)))$/;
 const STOP = /\b(?:stop|quit|don't|do not|no more|never)\b.*\b(?:suggest(?:ing|ions?)?|remind(?:ing|ers?)?(?: me)? (?:about|of)|bring(?:ing)? (?:this|that|these|those|it) up|tell(?:ing)? me (?:about )?(?:this|that|these|those|it)|show(?:ing)? me (?:this|that|these|those)|ask(?:ing)? (?:me )?(?:about )?(?:this|that|these|those|it))\b/;
@@ -84,7 +93,9 @@ export function saidToCard(a: Ask, raw: string): SaidToCard | null {
     if (FINE.test(t)) return { why: "fine" };
   }
   if (WAIT.test(t)) return { wait: true };
-  if (readNeverMind(raw) || LATER.test(t) || LATER.test(bare)) return { no: true };
+  // "Keep it", over a card that has Keep It on it, is that button. Over one that asks to delete, it is a no.
+  if (a.options?.length && /^(?:keep|leave)\b/.test(bare)) { const key = option(a, bare); if (key) return { pick: key }; }
+  if (readNeverMind(raw) || LATER.test(t) || LATER.test(bare) || leavesIt(t)) return { no: true };
   if (a.kind === "suggestion") {
     if (YES.test(t) && !NOT_A_YES.test(bare)) return { yes: true };
     return null;
@@ -111,7 +122,7 @@ export function answerAndMore(a: Ask, raw: string): { how: SaidToCard | null; re
     if (!how || "which" in how || "wait" in how) continue;
     if ("yes" in how && REASON.test(tail)) return { how, rest: "" };
     // "No make it 8", "no delete the milk one": said without a breath, and what comes after it is an order of its own.
-    if (!stop && !join && !("no" in how && /^(?:make|move|delete|cancel|change|add|put|say|text|email|tell|remind|show|do|keep|the\s+other|(?:it|that)(?:['\u2019]?s|\s+(?:is|was))|(?:i|we)(?:['\u2019]ve)?\s+(?:did|already|finished|have|just))\b/i.test(tail))) continue;
+    if (!stop && !join && !("no" in how && /^(?:don['\u2019]?t|do\s+not|leave|never\s?mind|forget|scratch|stop|i\s+changed|make|move|delete|cancel|change|add|put|say|text|email|tell|remind|show|do|keep|the\s+other|(?:it|that)(?:['\u2019]?s|\s+(?:is|was))|(?:i|we)(?:['\u2019]ve)?\s+(?:did|already|finished|have|just))\b/i.test(tail))) continue;
     const rest = (join ? tail.slice(join[0].length) : tail).trim();
     if (rest.split(" ").length < 2) continue;
     // "No, it's fine", "yes, that sounds good": talk behind an answer is part of the answer.

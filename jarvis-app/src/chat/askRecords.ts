@@ -9,6 +9,7 @@ import type { Read } from "./oneThing";
 import type { Desk } from "./desk";
 import { readClock, readNextAsk } from "./readLine";
 import { answered, readQuestion } from "./records/question";
+import { sameAsk } from "./records/sameAsk";
 import type { Elsewhere, World } from "./records/world";
 import { aboutDays } from "./records/days";
 import { aboutMail } from "./records/mail";
@@ -46,8 +47,10 @@ const CAN = ["Tell me and it is done · Events, tasks, reminders, notes, what yo
 /** What he says to do about what his assistants flagged, or about who sees his day. Null: his line is about neither. */
 export const theirSide = (text: string, desk: Desk, elsewhere: Elsewhere): Promise<Read | null> => aboutTheirs({ ...elsewhere, desk, ask: readQuestion(text) }, elsewhere.history);
 
-export async function fromRecords(asked: string, desk: Desk, elsewhere: Elsewhere): Promise<Read | null> {
-  const w: World = { ...elsewhere, desk, ask: readQuestion(sameNight(asked, desk.today, desk.now)) };
+export async function fromRecords(asked_: string, desk: Desk, elsewhere: Elsewhere): Promise<Read | null> {
+  // "Who still hasn't gotten back to me" is "who am I waiting on": the other ways of asking come here first (records/sameAsk.ts).
+  const put = readQuestion(sameNight(asked_, desk.today, desk.now)), same = sameAsk(put.q), asked = same ?? asked_;
+  const w: World = { ...elsewhere, desk, ask: same ? { ...readQuestion(sameNight(same, desk.today, desk.now)), asks: true } : put };
   w.closest = (words, kinds) => closest(w, words, kinds);
   const { q } = w.ask;
   if (!q) return null;

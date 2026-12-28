@@ -203,6 +203,8 @@ async function oneEvent(w: World, words: string[], s: AskSpan | null, past: bool
   const { q } = w.ask, { desk } = w, hits = await named(w, words, s, past);
   const e = hits[0], name = titleCase(words.join(" "));
   if (!e) {
+    // "What time is practice tomorrow", and there is none tomorrow: that is the answer, and the day it is on is the next thing he would ask.
+    if (s && !past && /^(?:when|what time|where)\b/.test(q)) { const next = (await named(w, words, null, false))[0]; return next ? answered([`No ${next.ev.data.title} ${s.label}`, `Next Is ${dayLabel(next.on, desk.today)}, ${at(next.ev)}`], [eventRef(next.ev)]) : null; }
     if (!s || !YESNO.test(q)) return null;
     const rows = inOrder(await desk.eventsOn(s.from));
     const who = peopleSaid(q, await desk.people());

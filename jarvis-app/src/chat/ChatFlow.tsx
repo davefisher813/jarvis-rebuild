@@ -4,6 +4,9 @@ import { KindGlyph, kindOf } from "../shared/anatomy";
 import { LEAVE_IT } from "./smallTalk";
 import { fitForAI, FIT_PLAIN, FIT_STEPS, FIT_TOOLS, readNeverMind, readOffIt, readTakeBack, readUndo } from "./readLine";
 import { wholeLine, jobsIn, type Part } from "./wholeLine";
+import { spelled } from "./spelled";
+import { otherWay } from "./otherWay";
+import { toThePoint } from "./toThePoint";
 import { HEARD, type LineContext, type Refs } from "./oneThing";
 import { makeDesk, type Desk } from "./desk";
 import { fromRecords, theirSide } from "./askRecords";
@@ -93,7 +96,6 @@ import OptionsSheet from "../shared/OptionsSheet";
 import ToolPanel from "./ToolPanel";
 import { ASKED_NOT_DONE, beforeHisLine, chatToolPrompt, FILED_ALREADY, LOOK_AT_THIS, HANDED, NOT_AN_END, NOT_DONE_YET, REFUSAL_TEXT, UNDO_TEXT } from "./tools/toolPrompt";
 import { citedRefs } from "./tools/turn";
-import type { Outcome } from "./tools/dispatcher";
 import { chatToolsOn, useChatTools, type TurnOpts } from "./tools/useChatTools";
 import AskCard from "./AskCard";
 import { clashWords, homeZone, repairFor, trueClashes } from "../schedule/reality";
@@ -831,17 +833,17 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const team = useTeam(supabase as unknown as RpcClient | null, chat, reload, owner, { ...(main ? { all: allChat } : {}), shareable: (said) => toSend(said), link: async (path, seconds) => (await fileStore?.link(path, seconds)) ?? null });
   const elsewhere = useElsewhere(supabase as unknown as RpcClient | null, ai, async () => (await team.known()).members);
   const toTheTeam = async (text: string, history: ChatMessage[], from: string, about?: { kind: string } | null, of?: Quoted | null): Promise<boolean> => {
-    const now = await team.known();
+    const now = await team.known(), plain = spelled(text);
     // An account with no sign-in has no register to ask: nothing here is for agents. One whose register answered with nobody, or did
     // not answer, still has its lines about "my agents" read, so the answer is an honest none or an honest unknown and never a guess.
     if (!supabase) return false;
     // Said to one of them, or to the line of a job they have, it goes to who that is: he does not have to say their name again. What he only wants kept
     // of it ("add this to my tasks") is the app's to do.
     const said = of?.to.data.provenance, with_ = said?.kind === "team" ? said.who : said?.hand && handOpen(said.hand) ? said.hand.who ?? said.hand.to?.name ?? "" : null;
-    const theirs = with_ === null || with_ === undefined || !now.members.length || readKeepThat(text, todayISO()) ? null : now.members.find((m) => m.name === with_);
-    const line = readTeam(text, now.members) ?? (theirs ? { kind: "one" as const, member: theirs } : theirs === undefined ? { kind: "all" as const } : now.members.length && readProblem(text) ? { kind: "all" as const } : null);
+    const theirs = with_ === null || with_ === undefined || !now.members.length || readKeepThat(plain, todayISO()) ? null : now.members.find((m) => m.name === with_);
+    const line = readTeam(plain, now.members) ?? (theirs ? { kind: "one" as const, member: theirs } : theirs === undefined ? { kind: "all" as const } : now.members.length && readProblem(plain) ? { kind: "all" as const } : null);
     // Something wrong with the app, and nobody in the Room to hear it yet: it is kept for them, and goes the moment one is there.
-    if (!line && readProblem(text)) { await handOver(text, "past"); return true; }
+    if (!line && readProblem(plain)) { await handOver(text, "past"); return true; }
     if (!line) return false;
     if (line.kind === "can") {
       // WHO CAN DO THIS (10/10 item 06): answered from his tiers as the server holds them now, read fresh, never from an earlier read.
@@ -1026,7 +1028,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const under = askOf(job), justDone = !!under && canUndo(under, Date.now()) && (Date.now() - under.at < JUST_NOW_MS || (!!of && !/\b(?:delete|remove|erase|cancel)\b/i.test(text)));
     // Under a change, "delete it" is about the thing and not the change, and so is "cancel it" of an event: both are asked about on a card.
     const did = under ? actOf(under.act) : null, changed = did?.kind === "move_event" || did?.kind === "edit" ? !!readOffIt(text) || (did.kind === "move_event" || did.of === "event" ? /^\W*(?:\w+,?\s+)?(?:cancel|delete|remove|erase)\s+(?:it|that)\b/i : /^\W*(?:\w+,?\s+)?(?:delete|remove|erase)\s+(?:it|that)\b/i).test(text) : false;
-    if (!readUndo(text) && !(justDone && !changed && (readTakeBack(text) || readNeverMind(text)))) return false;
+    // "That last change, undo it" is "undo that last change" (toThePoint.ts, otherWay.ts).
+    if (!readUndo(text) && !readUndo(otherWay(toThePoint(spelled(text), todayISO()))) && !(justDone && !changed && (readTakeBack(text) || readNeverMind(text)))) return false;
     // The newest thing done, here or on another page. One from hours ago is not undone on three words.
     const line = [...near].reverse().find((m) => canUndo(askOf(m), Date.now()) && (!!of || Date.now() - askOf(m)!.at < UNDO_WORDS_MS)), took = of ? null : takeLastUndo(line ? askOf(line)!.at : 0);
     if (took) { await records(`Undoing: ${took}`); return true; }
@@ -1048,8 +1051,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const of = readFrom(o.history, o.from, o.at.getTime()), history = of?.history ?? o.history, before = of ? of.prior : earlier ? null : prior;
     const desk = deskAt(o.at);
     const [people, areas] = await Promise.all([desk.people(), desk.areas()]);
-    const asked = o.pasted ? text : o.about ? readAbout(text, o.about) : meant(text, { prior: before, history, people, now: o.at.getTime() });
-    const pin = o.pin ?? (o.about && asked !== text ? o.about.id : undefined), given = { history, prior: before, about: o.about, ...(pin ? { pin } : {}) };
+    // His shorthand is spelled out before anything reads it (spelled.ts). The line itself stays as he typed it.
+    const plain = o.pasted ? text : spelled(text), asked = o.pasted ? text : o.about ? readAbout(plain, o.about) : meant(plain, { prior: before, history, people, now: o.at.getTime() });
+    const pin = o.pin ?? (o.about && asked !== plain ? o.about.id : undefined), given = { history, prior: before, about: o.about, ...(pin ? { pin } : {}) };
     const deps: PasteDeps = { ai, gather, tasks: tasksSvc, schedule, notes, categories: areas, today: desk.today, peopleSvc, ...money, ...(strands ? { strands } : {}), ...(decisionsSvc ? { decisions: decisionsSvc } : {}), ...(flagOn("memory_v1") ? { people: capturePeople(people) } : {}) };
     const off = elsewhere(given);
     return { ...o, text, asked, desk, off, c: { ...given, last: lastDone(history, o.at.getTime()), from: o.from, ctx: { ...await contextFor(deps), now: desk.now, knows: people.flatMap((p) => [p.data.name, ...(p.data.aliases ?? [])]) },
@@ -1195,9 +1199,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
    *  conversation; the ones nothing came of are read again as he meant them when he said them, and done the way they would have been then. */
   const goBack = async (text: string, line: Omit<Line, "text" | "asked" | "desk" | "off" | "c">, of: Quoted | null): Promise<"held" | "went" | null> => {
     // "Did you get this?", said to a line, is "did you get that?".
-    const read = readLookBack(of ? text.replace(/\b(?:this|that)(?: (?:one|line|message))?\b/i, "that") : text, todayISO(line.at), line.at), own = of?.turn[0]?.data.role === "user" ? of.turn[0] : null;
+    const plain = spelled(text), read = readLookBack(of ? plain.replace(/\b(?:this|that)(?: (?:one|line|message))?\b/i, "that") : plain, todayISO(line.at), line.at), own = of?.turn[0]?.data.role === "user" ? of.turn[0] : null;
     // Said to one line, it is that line, however long ago it was: "you didn't add this", "did you get that?", and to a line of his own, "do this".
-    const asked: LookBack | null = own && (read ? read.label === "The Last Day" : of!.to === own && THIS_ONE.test(text)) ? { want: read?.want ?? "add", label: "That Message", only: own.id, ...(read?.soft ? { soft: true as const } : {}) } : read;
+    const asked: LookBack | null = own && (read ? read.label === "The Last Day" : of!.to === own && THIS_ONE.test(plain)) ? { want: read?.want ?? "add", label: "That Message", only: own.id, ...(read?.soft ? { soft: true as const } : {}) } : read;
     if (!asked) return null;
     const today = todayISO(line.at), all = [...await chat.list()].sort((a, b) => a.data.ts.localeCompare(b.data.ts));
     const over = (l: LookBack) => backOver(all, l, line.from, today, line.at), none = (b: Back) => !b.made.length && !b.waiting.length && !b.no.length && !b.failed.length && !b.owed.length;
@@ -1382,7 +1386,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       const change = asksForChange(l.text) || asksForChange(asked), inWords = asksForWords(asked);
       // AS IT IS WRITTEN. Each telling of the answer so far is judged by what the whole of it is judged by below (liveWords.ts), and what is said at the end is
       // worked out there exactly as it always was. `past`: what the first asking had done, when this is the second.
-      let past: Outcome[] | null = null;
+      let past: Parameters<NonNullable<TurnOpts["writing"]>>[1] | null = null;
       const writing: TurnOpts["writing"] = aloud ? (soFar, outs) => arriving.hear(wordsSoFar(soFar, [...(past ?? []), ...outs], { change, own, needs, words: inWords, again: !!past })) : undefined;
       const ask = (turns: AIMessage[]) => tools.run(turns, system, { recordRead: reading, place, talk, signal: stop.signal, asOf, ...(writing ? { writing } : {}), line: { id: l.from, desk: l.desk, elsewhere: l.off, send: toSend, named: namedIn(shared), show: async (files) => { const s = await show(files, fileStore, room); room -= s.size; return s.blocks; } } });
       // Too much to send at once: once more by itself and shorter, before he is told anything.
@@ -1468,6 +1472,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (o.doc) pastedWords.current = text;
     const pasted = !!pastedWords.current && text.includes(pastedWords.current);
     if (!pasted) pastedWords.current = null;
+    // What every reader below is given: his line with his shorthand spelled out (spelled.ts). `text` is what he typed, and is what is kept, held and sent on.
+    const heard = pasted ? text : spelled(text);
     const from = o.line ?? say_?.id ?? [...msgs].reverse().find((m) => m.data.role === "user" && m.data.text === text)?.id ?? crypto.randomUUID();
     const with_ = say_ || o.doc ? [] : (msgs.find((m) => m.id === from)?.data.files ?? []).filter(canShow);
     lineNow.current = { id: [from, o.pin, o.doc, o.held?.l.left?.join("\n")].filter(Boolean).join(":"), n: 0, text, ...(say_?.files.length || with_.length ? { sent: from } : {}) };
@@ -1520,14 +1526,14 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         // SAID TO A QUESTION. He opened it and answered in his own words, or what he said is only what it asked for (onlyAnswer.ts).
         const of = readFrom(history, from, line.at.getTime()), card = askOf(of?.to);
         // A question of the app's that he answers from its own message, in words that are not one of its ways on, is answered with them.
-        const askedId = (say_ ? answers.current.get(say_.id) : undefined) ?? (of && card && isOpen(card) && (card.kind === "question" || card.kind === "choice") && !saidToCard(card, text) ? of.to.id : undefined);
+        const askedId = (say_ ? answers.current.get(say_.id) : undefined) ?? (of && card && isOpen(card) && (card.kind === "question" || card.kind === "choice") && !saidToCard(card, heard) ? of.to.id : undefined);
         if (say_) answers.current.delete(say_.id);
         let bare: string | null = null;
         const before = history.slice(0, history.findIndex((m) => m.id === from)), last = before.map((m) => m.data.role).lastIndexOf("user");
         const to_ = history.find((m) => m.id === askedId) ?? (pasted || !say_ || of ? undefined : [...before].reverse().find((m) => {
           const a = askOf(m);
           if (!a || !isOpen(a) || a.by || !a.fill || Date.now() - a.at >= CARD_MS || bare) return false;
-          bare = onlyAnswer(a, text, todayISO(), before.indexOf(m) > last);
+          bare = onlyAnswer(a, heard, todayISO(), before.indexOf(m) > last);
           return !!bare;
         })), said_to = askOf(to_);
         if (to_ && isOpen(said_to) && !pasted) {
@@ -1543,18 +1549,18 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           ended = await theRest(await readied(text, { ...line, history, files: with_, ...(o.held?.l.filed ? { filed: true as const } : {}) }), (o.held?.l.left ?? [text]).map((t) => ({ text: t, read: { kind: "unsure" as const } })), []);
           return ended === "held" ? ended : there();
         }
-        if (!pasted && !line.about && await sayASet(text)) return there();
-        const settled = !pasted && whole ? await settle(text, history, of) : false;
+        if (!pasted && !line.about && await sayASet(heard)) return there();
+        const settled = !pasted && whole ? await settle(heard, history, of) : false;
         if (settled === true) return there();
         if (settled) return (await send(settled, undefined, { line: from })) === "held" ? "held" : "went";
         // "Ask this again", said to a question of his, is that question.
-        if (!pasted && of?.to.data.role === "user" && THIS_ONE.test(text) && looksLikeQuestion(of.to.data.text)) return (await send(of.to.data.text, undefined, { line: from })) === "held" ? "held" : "went";
+        if (!pasted && of?.to.data.role === "user" && THIS_ONE.test(heard) && looksLikeQuestion(of.to.data.text)) return (await send(of.to.data.text, undefined, { line: from })) === "held" ? "held" : "went";
         // Before his team hears of it: "you didn't save my tasks" is mended by saving them.
         const back = !pasted && whole && !line.about ? await goBack(text, { ...line, history }, of) : null;
         if (back) { ended = back; return back === "held" ? back : there(); }
         if (!pasted && whole && await toTheTeam(text, history, from, line.about, of)) return there();
         if (turn.current !== mine) return "went";
-        if (!pasted && await coachSays(text, line.about?.kind === "workout" ? line.about.id : null)) return there();
+        if (!pasted && await coachSays(heard, line.about?.kind === "workout" ? line.about.id : null)) return there();
         if (!o.pin && !o.held && !o.doc) void sideBySide(text);
         // A document with nothing said about it is kept whole, and what to do with it is his to say.
         const long = whole ? longPaste(text, pasted ? pastedWords.current : null, from) : null;

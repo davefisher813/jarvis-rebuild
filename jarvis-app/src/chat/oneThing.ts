@@ -20,6 +20,7 @@ import type { Prior } from "./answers";
 import { detectDecision, looksLikeQuestion } from "./answers";
 import { nameWords, peopleSaid } from "./records/who";
 import { namesHisOwn } from "./records/question";
+import { TOLD, WRONG } from "./records/sameAsk";
 import type { AboutRecord } from "./aboutRecord";
 import { onList, type LastDone } from "./lastDone";
 import type { ProposalContent } from "./tools/proposals";
@@ -66,7 +67,7 @@ import { clearing } from "./reminderPile";
 import { decisionWords, inboxTitle } from "./handled";
 import { onlyDay } from "./carriedOn";
 import { NOT_THEN } from "./finalMeaning";
-import { cancelSpan, cantCome, dayOff, halfRead, isTold, justTold, offSpan, onItsDate, PASSED, ranOut, somebodyOff, whereabouts } from "./alsoHeard";
+import { aScrap, cancelSpan, cantCome, dayOff, halfRead, isTold, justTold, offSpan, onItsDate, PASSED, ranOut, somebodyOff, whereabouts } from "./alsoHeard";
 import { readChatter } from "./chatter";
 import { cancelOf, filedAs, keepAs, moveOf, repeatMove, ringTask, trackOf } from "./build";
 import { alertFor } from "./alertFor";
@@ -99,7 +100,8 @@ export type Read =
   | { kind: "talk" }
   /** About something he has, and the list it would be on could not be read. The line waits until it can be. */
   | { kind: "unread"; lists: string[] }
-  | { kind: "unsure"; otherwise?: Read };
+  /** `scrap`: what it would have been called is a piece of a sentence, so nothing around it was read right either (alsoHeard.ts `aScrap`). */
+  | { kind: "unsure"; otherwise?: Read; scrap?: true };
 
 export interface LineContext {
   /** The conversation, his line last. */
@@ -1056,6 +1058,7 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
       ...(got ? [{ key: "new", label: "Add a New Task", sub: titleCase(e.title), act: keepAct({ kind: "save", plan: [got.plan], ...(got.names ? { names: got.names } : {}) }) }] : [])] } };
   }
   const keep = async (x: ParsedEntity): Promise<Read | null> => {
+    if (x.kind === "event" || x.kind === "task" ? aScrap(x.expense ? x.expense.merchant : x.title, x.expense ? "money" : x.kind) : x.expense && aScrap(x.expense.merchant, "money")) return { kind: "unsure", scrap: true };
     // Said again because he was not sure it was heard: it is there once.
     // "Remind me to call the plumber at 9", and calling the plumber is on his list: that one rings, and there are not two of it.
     if (x.kind === "task" && x.reminder?.time && repeatRuleOf(x.reminder).kind === "once" && !x.bill) {
@@ -1119,9 +1122,10 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
   const toCome = e.kind === "event" && !!e.start && !e.allDay && !!e.date && (e.date > desk.today || (e.date === desk.today && e.start > desk.now)) && !NEWS.test(text) && !/\b(?:said|told|moved|cancell?ed|delayed|postponed|had|did|didn['\u2019]?t)\b/i.test(text);
   // "The lease ends March 1" is a day to know about.
   const ends = e.kind === "task" && !!e.date && e.date > desk.today && /\b(?:ends|starts|begins|opens|closes|expires|runs\s+out)$/i.test(e.title);
-  if ((e.kind === "event" || e.kind === "task") && isTold(e.title) && !c.part && !toCome && !ends) return null;
+  // "Practice ran late, remind me to text coach": how it went is why he is saying it, and never a second thing to do.
+  if ((e.kind === "event" || e.kind === "task") && isTold(e.title) && (c.part ? NEWS.test(text) && !e.date && !e.start && !e.reminder : !toCome && !ends)) return null;
   // "Nothing on Sunday" is not a thing to do.
-  if (/^(?:nothing|something|anything|everything|stuff|things?|it|that|this)$/i.test(e.title)) return null;
+  if (/^(?:nothing|something|anything|everything|stuff|things?|it|that|this|(?:(?:no|ok|okay|so|wait|well|actually|instead|maybe|then|now|again|also|too|please|just|sorry|later|same|let['\u2019]?s)\s*)+)$/i.test(e.title)) return null;
   if ((e.kind === "event" || e.kind === "task") && !e.bill && halfRead(e.title)) return null;
   if (e.expense && /\b\d[\d,.]*\s+(?:on|for|at|to)\s/i.test(e.expense.merchant)) return null;
   if (e.noHour && !DEADLINE.test(text)) return whatTime(text, e, desk);
@@ -1246,7 +1250,8 @@ async function reading(text: string, desk: Desk, c: LineContext, asked: string):
   // "Put a pin in the uniform thing" leaves it for now. It is never a thing with that name on his calendar.
   if (A_PIN_IN.test(text)) return { kind: "unsure" };
   // Talk that is only talk is answered before anything is looked for in it: "never mind" with no card up was kept as a rule that begins with "never".
-  const said = readChatter(text), hi = c.part ? null : said;
+  // "That's not right" and "I told you that already" are about what was just said here, and get looked into (records/found.ts), never a "got it".
+  const said = !c.part && (WRONG.test(text.trim()) || TOLD.test(text.trim())) ? null : readChatter(text), hi = c.part ? null : said;
   // "Oh shit, I forgot to call mom": the first half of it is nothing to do.
   if (c.part && said && said.kind !== "request") return { kind: "talk" };
   // How he feels, or what he thinks of the day, is nothing to look for and nothing to keep. With the AI on he is answered; without it he is heard.

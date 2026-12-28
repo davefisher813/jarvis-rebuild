@@ -84,6 +84,12 @@ export function subjectOf(q: string, topic?: RegExp): string[] {
   return t.replace(DAYS, " ").replace(/'s\b/g, "").split(/[^a-z0-9$&'-]+/).filter((w) => w.length > 1 && !GLUE.has(w));
 }
 
+/** A TOPIC AN ANSWER MAY SAY BACK TO HIM (27 December 2026). "Nothing Recorded on End" and "No Answer About Asking" each named a piece of his sentence as
+ *  though he had asked about it. Where what is left over is no thing's name, the answer that says it was not found is not given: whoever can read the
+ *  whole line has it. What was found under those words is found either way. */
+const NO_TOPIC = /\b(?:ask(?:s|ed|ing)?|end(?:s|ed|ing)?|put(?:s|ting)?|together|lately|try|tr(?:ies|ied|ying)|figur(?:e|ed|ing)|wanna|gonna|gotta|kinda|sorta|knew|think(?:s|ing)?|thought|guess(?:ing)?|mean(?:s|t)?|sa(?:y|ys|id|ying)|tell(?:s|ing)?|told|feel(?:s|ing)?|felt|goes|gone|sitting|standing|honestly|literally|basically|whatever|altogether|wise|okay|alright|yeah|hey|very|keep(?:s|ing)?|kept|wonder(?:ing)?|hear(?:d|ing)?|bunch|maybe|probably|remember(?:ing)?|forg[eo]t(?:ting|ten)?|happen(?:s|ed|ing)?|matter(?:s)?|actual|seem(?:s|ed)?|suppose|gives?|gave|makes?|lets?|because|cause|cuz|while|until|though|whether|else's)\b/;
+export const aTopic = (words: string): boolean => { const t = words.trim().toLowerCase(); return !!t && t.split(/\s+/).length < 7 && !NO_TOPIC.test(t); };
+
 /** An answer: its lines, what it drew (a few), and everything it showed in order, so "the third one" means the third one. */
 export interface Answered { text: string; refs?: Refs; shown?: Refs; card?: AnswerCard }
 const DRAWN = 4;

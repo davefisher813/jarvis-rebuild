@@ -157,7 +157,8 @@ async function remindThat(t: string, text: string, desk: Desk, c: LineContext, m
   // "Remind me Friday that Kim is out": the day is when he is told, and what comes after is what he is told, whole.
   if (told && isWhenOnly(told[1]!)) {
     const when = readWhen(lower(told[1]!), desk.today), title = titleCase(strip(told[2]!)), on = when.day && !when.day.past ? when.day.iso : null;
-    return !when.time && !when.repeat && on ? doing({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, date: on, reminder: { time: morning, repeat: { kind: "once" }, startDate: on } }, write: { raw: text } }] }) : null;
+    // "Tonight" and "this evening" have an hour of their own. It was set for eight that morning, which had already gone.
+    return !when.time && !when.repeat && on ? doing({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, date: on, reminder: { time: partOfDayTime(lower(told[1]!), morning)?.hhmm ?? morning, repeat: { kind: "once" }, startDate: on } }, write: { raw: text } }] }) : null;
   }
   if (!says) return null;
   const w = readWhen(lower(says), desk.today), day = w.day && !w.day.past ? w.day : null, states = !about && STATES.test(says);

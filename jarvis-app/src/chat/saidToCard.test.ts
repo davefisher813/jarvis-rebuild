@@ -15,7 +15,7 @@ const idea: Ask = { ...base, kind: "suggestion", title: "Rent Is Due Tomorrow", 
 
 describe("a plain answer to the card that is up", () => {
   it.each(["yes", "yeah", "yep", "sure", "ok", "do it", "go ahead", "Yes.", "yes please", "delete it", "ok delete it", "yes delete that task", "approve", "that's right"])("yes: %s", (s) => { expect(saidToCard(del, s)).toEqual({ yes: true }); });
-  it.each(["no", "nope", "nah", "not now", "not right now", "later", "never mind", "leave it", "no thanks", "nah leave it", "I'm good"])("no: %s", (s) => { expect(saidToCard(del, s)).toEqual({ no: true }); });
+  it.each(["no", "nope", "nah", "not now", "not right now", "later", "never mind", "leave it", "no thanks", "nah leave it", "I'm good", "keep them", "leave them", "leave them alone", "don't do that", "no don't delete them", "I changed my mind", "nah never mind"])("no: %s", (s) => { expect(saidToCard(del, s)).toEqual({ no: true }); });
   it.each(["hold on", "wait", "one sec", "let me think", "not sure", "give me a minute"])("not yet: %s", (s) => { expect(saidToCard(del, s)).toEqual({ wait: true }); });
   it("\"cancel\", over a card that asks to cancel something, could be either", () => { expect(saidToCard(cancel, "cancel")).toEqual({ which: true }); expect(saidToCard(cancel, "cancel it")).toEqual({ yes: true }); });
 });
@@ -37,6 +37,11 @@ describe("what is not an answer is said for itself", () => {
 });
 
 describe("an answer with more behind it", () => {
+  it.each(["wait no hold on don't do that I changed my mind just leave em all there", "Keep my tasks, I don't wanna delete them", "don't delete my tasks", "actually keep all of them", "I still need those"])("a no said the long way: %s", (s) => { expect(saidToCard(del, s)).toEqual({ no: true }); });
+  it.each(["don't, and add milk", "keep it at 5", "leave the first one, delete the rest", "leave my keys at the gym", "don't forget the milk"])("holds something else: %s", (s) => { expect(saidToCard(del, s)).toBeNull(); });
+  // Said twice in one breath, and with no comma: it was read as a line of its own, and "scratch that keep them" kept a note called Delete All Tasks.
+  it.each(["forget it don't do that", "scratch that keep them", "no wait leave them", "never mind keep them", "nah don't do that"])("two noes are one no: %s", (s) => { expect(saidToCard(del, s) ?? answerAndMore(del, s)).toEqual(expect.anything()); const r = saidToCard(del, s) ?? answerAndMore(del, s)!; expect("how" in r ? r : { how: r, rest: "" }).toEqual({ how: { no: true }, rest: "" }); });
+  it("keep it is the button that says so, where there is one", () => { const which: Ask = { ...base, kind: "choice", title: "Two of These", options: [{ key: "keep", label: "Keep It" }, { key: "drop", label: "Delete It" }] }; expect(saidToCard(which, "keep it")).toEqual({ pick: "keep" }); expect(saidToCard({ ...base, kind: "approval", title: "Save This?", act: act({ kind: "save", plan: [] }) }, "keep it")).toEqual({ yes: true }); });
   it.each([
     ["yes and add buy eggs", { yes: true }, "add buy eggs"], ["yes, and also text Kim I'm late", { yes: true }, "text Kim I'm late"], ["yes, then remind me to call her at 5", { yes: true }, "remind me to call her at 5"],
     ["no, delete the plumber one", { no: true }, "delete the plumber one"], ["no make it 8", { no: true }, "make it 8"], ["no it's already done", { no: true }, "it's already done"], ["not now, but remind me tomorrow", { no: true }, "remind me tomorrow"],
