@@ -74,6 +74,12 @@ every reader after it gets the benefit. Every part of a longer line goes through
 
 A new way of saying an old thing goes into one of those, as the shape of a sentence and never as one phrase, with lines it must leave alone in its test.
 
+Two rules for whoever adds one:
+
+- **His words are on the screen and saved before any of them is read** (`ChatFlow.send`, held by `chat.test.ts`). Every pattern is made ready the first time it is used, so the first line after the app opens takes the longest: about
+  0.8 seconds on the build machine (0.6 before 28 December), and about a tenth of one for the lines after it. Not measured on his iPhone.
+- **A pattern has one way to read each thing.** `,\s*` with `\s*` beside it is two ways to read one space. Each comma in a list of days doubled the work, and forty of them never came back (`whenItSays.test.ts`).
+
 ### Was all of it read, asked at the very end (28 December 2026)
 
 A reading can be sure of itself and still be of half a line. So what came of a line is held against what he said before any of it is done (`accounted.ts`, `properName.ts`, called last in `wholeLine.ts`):

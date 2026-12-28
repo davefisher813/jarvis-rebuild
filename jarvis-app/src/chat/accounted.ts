@@ -301,6 +301,8 @@ export function stands(p: Part, line: string, own: Owned, alone: boolean): boole
   // A day or an hour he said that is not in it, or a "not": what is left of it would be a different thing.
   if (r.kind === "do" && /^(?:the (?:hour|day):|a not$)/.test(unmet(q, line) ?? "")) return false;
   if (r.kind === "do") return d !== "half" && !putAway(q) && !priced(q, line) && !moreThanAFact(q) && !r.jobs.some((j) => j.content.kind === "save" && j.content.plan.some((x) => x.kind === "task" && doneToHis(x.title, own.all)));
+  // "No, Josh Rudd", and nobody is called that: it asks what his words were for, just as he said them, and says nothing of what anything is called.
+  if (r.kind === "choose" && r.quiet && r.title === "What Did You Mean?" && !/^i can['\u2019]t find\b/i.test(r.lines?.[0] ?? "")) return true;
   // A card about a thing that is not called that is worse than none.
   if (r.kind === "choose" || r.kind === "question") return !d;
   if (r.kind === "answer") return r.talk ? !ofHis(p.text, own) : !wrongTopic(r.text, flat(p.text)) && !((!alone || loaded(flat(line)).length > loaded(flat(p.text)).length + 1) && !loaded(flat(p.text)).length && /\b(?:it|that|they|them|those|these)\b/.test(flat(p.text)));

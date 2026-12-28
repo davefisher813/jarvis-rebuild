@@ -106,6 +106,11 @@ describe("what stands when there is no AI to ask", () => {
     expect(ok("camp Monday at 9 and at 11", event("Camp", "2027-01-04", "11:00"))).toBe(false);
     expect(ok("camp is at the barn, not the gym", task("Camp at the Barn Gym"))).toBe(false);
   });
+  it("asked what his own words were for, he is asked; told that something nobody called that is nowhere, he is not", () => {
+    const keep = (line: string, says: string): Read => ({ kind: "choose", title: "What Did You Mean?", quiet: true, lines: [says, "Nothing was saved"], options: ["task", "note"].map((k) => ({ key: k, label: `Save as ${k}`, act: JSON.stringify({ kind: "create_task", text: line }) })) });
+    expect(ok("no, Josh Rudd", keep("no, Josh Rudd", "I couldn't tell what to fix"))).toBe(true);
+    expect(ok("asdf qwer zxcv", keep("asdf qwer zxcv", "That doesn't look like a task or a note"))).toBe(true);
+  });
   it("one he has is never made again, and somebody's mom is not his", () => {
     expect(ok("the 4pm reminder needs to be 5pm", task("4pm Reminder"))).toBe(false);
     expect(ok("the task force flyers", task("Task Force Flyers"))).toBe(true);
