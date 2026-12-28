@@ -110,7 +110,7 @@ const SAME: readonly Same[] = [
   [re("what (?:did|do|does) (?:they|he|she|it) (?:say|write|tell me|want)(?: (?:in|on))? ((?:that|the|this|his|her|their) (?:\\S+ ){0,3}?(?:email|message|note|letter))"), (m) => `read me ${m[1]!.replace(/^this /, "that ")}`],
   [re("what (?:is |does |did )?((?:that|the|this|his|her|their) (?:\\S+ ){0,3}?(?:email|message|note|letter))(?:'s| is| was)?(?: (?:all|talking|going on|trying|asking|telling me|saying|say))+(?: (?:about|for|to say|to tell me))?"), (m) => `read me ${m[1]!.replace(/^this /, "that ")}`],
   // ---- a game ----
-  [re("what (?:is )?the (?:final |current )?score(?:'s| is)?(?: (?:at|now|right now|looking like|like|of (?:the|that|this) game|in (?:the|that|this) game))*"), "what is the score of the game"],
+  [re("what (?:is )?the (?:final |current )?score(?:'s| is)?(?: (?:at|now|right now|looking like|like))*"), "what is the score of the game"],
   [re("(?:the )?(?:final )?(?:game )?score(?: (?:of|from) (?:the|last night's|tonight's) game)?(?: (?:right now|now|please))?"), "what is the score of the game"],
   [re("(?:the )?(\\S+(?: \\S+)?) game score(?: (?:right now|now|please))?"), (m) => `what is the score of the ${m[1]} game`],
   // ---- ready for a day ----

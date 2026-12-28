@@ -15,7 +15,7 @@ const SPELLED: readonly (readonly [string, string])[] = [
   // The one that is meant is the one that fits what comes after it.
   ["ill call him tomorrow", "I'll call him tomorrow"], ["and ill text you", "and I'll text you"], ["id like to move it", "I'd like to move it"], ["coach said were moving practice", "coach said we're moving practice"], ["its on friday", "it's on friday"], ["lets do 5", "let's do 5"], ["last weeks spending", "last week's spending"],
   // The app's own long words, one slip out. A name with a capital is a name, and a real word is that word.
-  ["last tuesday what was on my calender", "last tuesday what was on my calendar"], ["about janurary did anybody answer me", "about January did anybody answer me"], ["need my apointment moved", "need my appointment moved"], ["whats the most importnat thing", "what's the most important thing"], ["dentist appt wensday", "dentist appointment Wednesday"],
+  ["last tuesday what was on my calender", "last tuesday what was on my calendar"], ["about janurary did anybody answer me", "about January did anybody answer me"], ["need my apointment moved", "need my appointment moved"], ["whats the most importnat thing", "what's the most important thing"], ["dentist appt wensday", "dentist appt Wednesday"], ["my dentist appt is thurs", "my dentist appointment is Thursday"],
   // Little ones left short.
   ["check em off", "check them off"], ["checking acct balance", "checking account balance"], ["lunch w Marco", "lunch with Marco"], ["remind me text coach, n whats on friday", "remind me text coach, and what's on friday"],
   // A clock and a sum.

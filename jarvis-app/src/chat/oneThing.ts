@@ -67,7 +67,7 @@ import { clearing } from "./reminderPile";
 import { decisionWords, inboxTitle } from "./handled";
 import { onlyDay } from "./carriedOn";
 import { NOT_THEN } from "./finalMeaning";
-import { aScrap, cancelSpan, cantCome, dayOff, halfRead, isTold, justTold, offSpan, onItsDate, PASSED, ranOut, somebodyOff, whereabouts } from "./alsoHeard";
+import { aScrap, cancelSpan, cantCome, dayOff, halfRead, isTold, justTold, offSpan, onItsDate, PASSED, noteNamed, ranOut, somebodyOff, wantsDone, whereabouts } from "./alsoHeard";
 import { readChatter } from "./chatter";
 import { cancelOf, filedAs, keepAs, moveOf, repeatMove, ringTask, trackOf } from "./build";
 import { alertFor } from "./alertFor";
@@ -940,6 +940,9 @@ async function factPutRight(text: string, desk: Desk, c: LineContext): Promise<R
 }
 /** Something that will still be true tomorrow, said in passing or on purpose: kept in his words. Said before, he is told so; said differently before,
  *  the new word takes the old one's place. */
+/** "I hate being that guy but shoot Marco a message" was kept as something to know about him. A line with an order in it is not that, unless he said to remember it. */
+const FEELS = /^\s*(?:i|we)\s+(?:\w+\s+)?(?:hate|love|like|prefer|enjoy|can['\u2019]?t\s+stand)\b/i;
+const saidToKeep = (text: string): boolean => /^\s*(?:[a-z]+[,\s]+)?(?:please\s+)?(?:remember|remind\s+me\s+that|don['\u2019]?t\s+forget|keep\s+in\s+mind|note|for\s+(?:future\s+)?reference|just\s+so\s+you\s+know|fyi|save|log|write|jot|make\s+(?:a\s+)?note)\b/i.test(text);
 async function remembering(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
   if (!desk.has.facts) return null;
   const today = desk.today, gone = c.part ? null : readForget(text);
@@ -952,6 +955,7 @@ async function remembering(text: string, desk: Desk, c: LineContext): Promise<Re
   // A detail about somebody goes on their card, where the rest of the app reads it (paste/personLine.ts).
   const card = told ? null : personLine(oneShot(text)), f = told || (card && card.field !== "note") ? null : readFact(text, today);
   if (!told && !f) return null;
+  if (!saidToKeep(text) && (!told || FEELS.test(text)) && wantsDone(oneShot(text))) return null;
   // "My flight is delayed to 8" is a change to the flight, not something to know about it.
   if (!told && (TOLD_MOVED.test(text) || /\b(?:cancell?ed|called off|rained out)\b/i.test(text)) && ((e) => !!e && (e.kind !== "move" || readsWhen(e.when, today)))(readEventChange(text))) return null;
   // "Dinner is at Lupa", with a dinner on his calendar: that is where it is.
@@ -1008,6 +1012,8 @@ async function deciding(text: string, desk: Desk, c: LineContext): Promise<Read 
   const prev = c.part ? undefined : [...c.history].reverse().find((m) => m.data.role === "jarvis" && m.data.provenance?.kind !== "error" && !m.data.provenance?.ask && !m.data.provenance?.plan);
   const cap = detectDecision({ role: "user", text }, prev ? { role: "assistant", text: prev.data.text } : null);
   if (!cap) return null;
+  // "Practice 5 o'clock instead of what it says now, fix it" was kept as a decision. A line that asks for something is not one, unless he says he decided.
+  if (wantsDone(shot) && !/\b(?:decid(?:e|ed|ing)|decisions?|going\s+with|go\s+with|settled|rul(?:e|ed|ing)|final|from\s+now\s+on|we['\u2019]?re\s+(?:not\s+)?(?:doing|using|going))\b/i.test(shot)) return null;
   return doing({ kind: "capture_decision", decision: cap.decision, ...(cap.why ? { why: cap.why } : {}), ...(cap.ruledOut?.length ? { ruledOut: cap.ruledOut.join(", ") } : {}), from: c.from }, "capture_decision");
 }
 
@@ -1058,6 +1064,8 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
       ...(got ? [{ key: "new", label: "Add a New Task", sub: titleCase(e.title), act: keepAct({ kind: "save", plan: [got.plan], ...(got.names ? { names: got.names } : {}) }) }] : [])] } };
   }
   const keep = async (x: ParsedEntity): Promise<Read | null> => {
+    const called = x.kind === "note" ? noteNamed(x.body ?? x.title) : null;
+    if (called) x = { ...x, title: titleCase(called) };
     if (x.kind === "event" || x.kind === "task" ? aScrap(x.expense ? x.expense.merchant : x.title, x.expense ? "money" : x.kind) : x.expense && aScrap(x.expense.merchant, "money")) return { kind: "unsure", scrap: true };
     // Said again because he was not sure it was heard: it is there once.
     // "Remind me to call the plumber at 9", and calling the plumber is on his list: that one rings, and there are not two of it.
@@ -1103,6 +1111,7 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
     // "8am and 8pm", "the 1st and 15th": one thing he said, and a record for each time it comes round.
     const got: NonNullable<Awaited<ReturnType<LineContext["planned"]>>>[] = [];
     for (const one of eachDay(x)) { const g = await c.planned(one); if (!g) return null; got.push(g); }
+    if (got.some((g) => g.plan.kind === "fact") && !saidToKeep(text) && wantsDone(oneShot(text))) return { kind: "unsure" };
     const names = Object.assign({}, ...got.map((g) => g.names ?? {})) as Record<string, string>;
     return doing({ kind: "save", plan: got.map((g) => g.plan), ...(Object.keys(names).length ? { names } : {}) }); };
   // "Remind me to call the bank", with no day and no clock: a reminder all the same, on his list until he gives it a time.
@@ -1154,6 +1163,8 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
 }
 async function whatTime(text: string, e: ParsedEntity, desk: Desk): Promise<Read> {
   const events = await desk.events(), name = eventTitle(e.title) || e.title, date = e.date!;
+  // "Every Last Thing on It Call It Off · Friday, What Time?" put a piece of his own sentence back to him as a question.
+  if (aScrap(name, "event")) return { kind: "unsure", scrap: true };
   const same = events.filter((x) => !isAllDay(x.data) && whichNamed(name, [x], (y) => y.data.title).length > 0).sort((a, b) => b.data.date.localeCompare(a.data.date));
   // "Practice every Tuesday": the hour is asked for once, and it is every Tuesday whichever he picks.
   const again = e.recurrence ? { ...(e.recurrence === "weekdays" ? { recurrence: "weekly" as const, days: [1, 2, 3, 4, 5] } : { recurrence: e.recurrence, ...(e.days ? { days: e.days } : {}) }), ...(e.interval ? { interval: e.interval } : {}), ...(e.nth ? { nth: e.nth } : {}), ...(e.until ? { until: e.until } : {}) } : {};
@@ -1230,6 +1241,8 @@ const ON_SECOND = /^(?:(?:actually|wait|hold\s+on|hang\s+on|on\s+second\s+though
 
 export async function oneThing(text: string, desk: Desk, c: LineContext, asked: string = text): Promise<Read> {
   const r = await reading(text, desk, c, asked);
+  // "We're out of milk so throw milk on the list" is never answered "Got it · Nothing was saved": something in it was asked for.
+  if (r.kind === "unsure" && r.otherwise?.kind === "answer" && r.otherwise.talk && r.otherwise.text === HEARD && (wantsDone(text) || wantsDone(asked))) return { kind: "unsure" };
   return landed(r) ? r : blind(text, asked, desk) ?? r;
 }
 async function reading(text: string, desk: Desk, c: LineContext, asked: string): Promise<Read> {

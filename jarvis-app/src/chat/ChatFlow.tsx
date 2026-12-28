@@ -7,6 +7,7 @@ import { wholeLine, jobsIn, type Part } from "./wholeLine";
 import { spelled } from "./spelled";
 import { otherWay } from "./otherWay";
 import { toThePoint } from "./toThePoint";
+import { wantsDone } from "./alsoHeard";
 import { HEARD, type LineContext, type Refs } from "./oneThing";
 import { makeDesk, type Desk } from "./desk";
 import { fromRecords, theirSide } from "./askRecords";
@@ -1105,7 +1106,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     });
     if (wrong) throw (wrong as { e: unknown }).e;
     // News and nothing else ("practice went late"): it asks for nothing and files nothing, and he is still answered.
-    if (!more && !reply) return parts.map((p) => ({ ...p, read: { kind: "unsure", otherwise: { kind: "answer", text: HEARD, talk: true } } }));
+    if (!more && !reply) return parts.map((p) => ({ ...p, read: wantsDone(l.text) ? { kind: "unsure" } : { kind: "unsure", otherwise: { kind: "answer", text: HEARD, talk: true } } }));
     return parts.filter((p) => p.read.kind === "unsure" || p.read.kind === "unread");
   };
 
@@ -1158,6 +1159,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const instead = async (): Promise<boolean> => {
       const others = left.flatMap((p) => (p.read.kind === "unsure" && p.read.otherwise ? [{ text: p.text, read: p.read.otherwise }] : []));
       if (!others.length || others.length < left.length) return false;
+      // "January practice is inside, so write that down" is never answered "Got it · Nothing was saved": he asked for something, and it is held.
+      if (wantsDone(words) && others.some((o) => o.read.kind === "answer" && o.read.text === HEARD)) return false;
       await carry(l, others);
       return true;
     };

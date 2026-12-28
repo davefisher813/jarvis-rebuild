@@ -5,7 +5,7 @@
 // It takes off what is said to the app and not about the thing ("go ahead and", "you know what", "so put that in there"), joins what he adds in a second
 // clause to the thing it is about ("and that's tomorrow at 5"), and lets go of how he is in front of a question. It adds no word he did not say except the
 // little ones that join, and what he said stays in the conversation as he said it. Pure.
-import { justTold } from "./alsoHeard";
+import { justTold, wantsDone } from "./alsoHeard";
 import { TOLD, WRONG } from "./records/sameAsk";
 
 const re = (...p: string[]) => new RegExp(p.join(""), "i");
@@ -17,22 +17,27 @@ const MONTH = "(?:january|february|march|april|may|june|july|august|september|oc
 const WHEN = `(?:(?:from|at|on|for|in|starting(?:\\s+at)?|around|about|like)\\s+)?(?:${CLOCK}|noon|midnight|${DAY}|${MONTH})`;
 
 /** Said before he gets to it. A bare "no", "wait" and "actually" are a change of mind and stay; "yeah" and "ok" alone are an answer. */
-const LEAD = re(`^(?:(?:hey|yo|hi|hello|so|oh|um+|uh+|hmm+|anyway|anyways|honestly|basically|alright|all\\s+right|okay|ok|dude|bro|haigen|jarvis)[,\\s]+(?=\\S)|(?:yeah|yep|yup|well)(?:,\\s*|\\s+(?=(?:so|i(?:['\\u2019](?:m|ve|ll|d))?(?:\\s+\\S+){3}|we|we['\\u2019]re|my|the|this|that|it['\\u2019]s|can|could|go\\s+ahead|you\\s+can|what|how|who|when|where|am|do|did)\\b))|(?:right|man|look|listen|like|cool|great|perfect|now)(?:,\\s*|\\s+(?=(?:so|i|i['\\u2019](?:m|ve|ll|d)|we|we['\\u2019]re|it['\\u2019]s|can\\s+you|could\\s+you|go\\s+ahead|you\\s+can|am\\s+i|do\\s+i|did\\s+i)\\b))|(?:oh\\s+yeah|real\\s+quick|quick\\s+question|quick\\s+one|you\\s+know\\s+what|i\\s+mean|one\\s+(?:more\\s+)?(?:thing|sec|second)|let['\\u2019]?s\\s+see|let\\s+me\\s+see)[,:\\s]+(?=\\S))`);
+const LEAD = re(`^(?:(?:hey|yo|hi|hello|so|oh|um+|uh+|hmm+|anyway|anyways|honestly|basically|alright|all\\s+right|okay|ok|dude|bro|haigen|jarvis)[,\\s]+(?=\\S)|(?:yeah|yep|yup|well)(?:,\\s*|\\s+(?=(?:so|i(?:['\\u2019](?:m|ve|ll|d))?(?:\\s+\\S+){3}|we|we['\\u2019]re|my|the|this|that|it['\\u2019]s|can|could|go\\s+ahead|you\\s+can|what|how|who|when|where|am|do|did)\\b))|like,\\s*|(?:right|man|look|listen|cool|great|perfect|now)(?:,\\s*|\\s+(?=(?:so|i|i['\\u2019](?:m|ve|ll|d)|we|we['\\u2019]re|it['\\u2019]s|can\\s+you|could\\s+you|go\\s+ahead|you\\s+can|am\\s+i|do\\s+i|did\\s+i)\\b))|(?:oh\\s+yeah|real\\s+quick|quick\\s+question|quick\\s+one|you\\s+know\\s+what|one\\s+(?:more\\s+)?(?:thing|sec|second)|let['\\u2019]?s\\s+see|let\\s+me\\s+see)[,:\\s]+(?=\\S))`);
 /** Said in the middle, and meaning nothing by itself. */
 const MIDDLE: readonly (readonly [RegExp, string])[] = [
-  [/\s*,?\s*\b(?:you\s+know\s+what|if\s+you\s+(?:could|can|don['\u2019]?t\s+mind|would)|when\s+you\s+(?:can|get\s+a\s+(?:chance|minute|sec(?:ond)?))|real\s+quick|or\s+whatever|or\s+something(?:\s+like\s+that)?|i\s+guess|i\s+mean|for\s+real|at\s+the\s+end\s+of\s+the\s+day)\b,?(?!\s*(?:is|are|was)\b)/gi, " "],
+  // "I mean" is where he puts himself right ("Marco, I mean Kim") and never filler. "I guess" at the front is how he says he does not know.
+  [/(?<=\S)\s*,?\s*\b(?:you\s+know\s+what|if\s+you\s+(?:could|can|don['\u2019]?t\s+mind|would)|when\s+you\s+(?:can|get\s+a\s+(?:chance|minute|sec(?:ond)?))|real\s+quick|or\s+whatever|or\s+something(?:\s+like\s+that)?|i\s+guess|for\s+real|at\s+the\s+end\s+of\s+the\s+day)\b,?(?!\s*(?:is|are|was)\b)/gi, " "],
   [/\b(?:go\s+(?:ahead|in\s+there|in|on)\s+and|(?:go\s+ahead|go\s+in\s+there),?)\s+(?=[a-z])/gi, ""],
   // "Like" between two halves of a sentence. "Looks like", "something like", "I'd like" say something.
   [/(?<!\b(?:looks?|looking|looked|feels?|feeling|felt|sounds?|sounded|seems?|seemed|something|anything|nothing|stuff|things?|places?|people|would|is|was|be|been|act(?:s|ing)?|taste[sd]?|smell(?:s|ed)?|not|don['\u2019]t|didn['\u2019]t|do|does|did|really|also|i|we|you|they|he|she|kids|to|more|just|much|some|one|ones|it['\u2019]?s|that['\u2019]?s|['\u2019]d))\s*,?\s+like,?\s+(?=(?:in|on|at|around|about|total|all|maybe|what|how|who|which|everything|\d|by|the\s+whole|right\s+now)\b)/gi, " "],
   [/\s*,?\s+(?:like\s+)?(?:all\s+(?:together|told|of\s+it)|altogether|in\s+total|total|overall|or\s+what)(?=\s*[.!?]*$)/gi, ""],
 ];
 /** "So go ahead and put that in there", "so let's do that", "that's an idea": about what he has just said, and none of it. */
-const THERE = re(`(?<=\\S)[\\s,.;]+(?:(?:so|and|then|just|please|also)\\s+)*(?:(?:(?:can|could|would|will)\\s+you|you\\s+can|i\\s+need\\s+you\\s+to|if\\s+you\\s+can)\\s+)?(?:(?:just|please)\\s+)*(?:put|add|throw|stick|get|pop|drop|toss)\\s+(?:that|it|this|them)\\s+(?:in|on|down)(?:\\s+(?:there|here))?(?:\\s+(?:for\\s+me|please|too))*[.!?]*$`);
+const THERE = re(`(?<=\\S)[\\s,.;]+(?:(?:so|and|then|just|please|also)\\s+)*(?:(?:(?:can|could|would|will)\\s+you|you\\s+can|i\\s+need\\s+you\\s+to|if\\s+you\\s+can)\\s+)?(?:(?:just|please)\\s+)*(?:put|add|throw|stick|get|pop|drop|toss)\\s+(?:that|it|this|them|those|these|both(?:\\s+of\\s+(?:them|those|these))?|all\\s+of\\s+(?:that|it|them|those)|(?:those|these|the)\\s+two|that\\s+one)\\s+(?:in|on|down)(?:\\s+(?:there|here))?(?:\\s+(?:for\\s+me|please|too|now|before\\s+i\\s+forget(?:\\s+(?:it|them|again))?))*[.!?]*$`);
 const LETS = re(`(?<=\\S)[\\s,.;]+(?:(?:so|and|then|yeah)\\s+)*(?:let['\\u2019]?s|we['\\u2019]?ll|i['\\u2019]?ll|please|just)\\s+(?:do|go\\s+with|make\\s+it|use|say)\\s+(?:that|it|this)(?:\\s+(?:instead|then|one))?[.!]*$`);
 /** "I'm gonna forget it", "I don't need that anymore", "I haven't had a chance to open it": why he says it, before or after. */
 const WHY_AFTER = re(`(?<=\\S)(?<!\\b(?:did|do|does|can|could|will|would|should|might|must|if|when|why|how|what|who|where|that|things?|anything|everything|something|stuff|one|ones|if|before|after|until|unless|whatever|because|cause|and|or|but))[\\s,.;]+(?:(?:and|so|but|(?:be)?cause|since|as)\\s+)?(?:(?:i\\s+(?:know|think|bet|feel\\s+like)\\s+)?i(?:['\\u2019]m|\\s+am|['\\u2019]ll|\\s+will)?\\s+(?:(?:gonna|going\\s+to|probably|always|definitely|totally|just|already)\\s+)*(?:forget(?:\\s+(?:it|that|about\\s+it|otherwise|if\\s+(?:i|you)\\s+don['\\u2019]?t))?|(?:did|do)\\s+(?:it|that|those|them)|knocked\\s+(?:those|them|it|that|both)(?:\\s+(?:both|two))?\\s+out|finished\\s+(?:those|them|it|that|both)|took\\s+care\\s+of\\s+(?:those|them|it|that|both))|i\\s+(?:don['\\u2019]?t|do\\s+not|won['\\u2019]?t)\\s+need\\s+(?:it|that|them|this|those|that\\s+one)(?:\\s+(?:anymore|any\\s+more|now))?)(?=\\s*[.!?]*$|\\s+so\\s+(?:when|just|please|can|could|remind|don['\\u2019]?t)\\b|\\s*,\\s*(?:can|could|please|just|so|remind)\\b)`);
 /** "Tell me what it says, I haven't had a chance to open it": why he asks. After an order it says something ("call Kim, I can't find the form") and stays. */
 const WHY_ASKED = re(`(?<=\\S)[\\s,.;]+(?:(?:and|so|but|(?:be)?cause|since|as)\\s+)?i\\s+(?:haven['\\u2019]?t|didn['\\u2019]?t|can['\\u2019]?t|couldn['\\u2019]?t)\\s+(?:had|have|get|got|open|read|look|see|find)\\b[^,.;?]{0,40}(?=\\s*[.!?]*$)`);
+/** "Am I open Thursday, cause one of the parents is asking for a lesson": why he asks. It goes only from a question, and only when nothing is asked for in it. */
+const WHY_CAUSE = /(?<=\S)[\s,.;]+(?:be)?(?:cause|cuz|coz)\s+(?!of\b)(\S.*)$/i;
+/** "Do I have uh do I have anything", "I gotta I gotta call": begun twice. */
+const TWICE = /\b([A-Za-z][A-Za-z'\u2019]*(?:\s+[A-Za-z][A-Za-z'\u2019]*){1,3})[,\s]+(?:(?:uh+|um+|like)[,\s]+)?\1\b/gi;
 /** "And that's tomorrow at 5", "and that one's 12:30 to 1:30", "it's gonna be Friday": when, said of the thing in a clause of its own. */
 const THATS = re(`\\s*,?\\s*(?:and\\s+)?(?:that\\s+one|this\\s+one|that|it|this|which)(?:['\\u2019]s|\\s+is|\\s+will\\s+be|['\\u2019]ll\\s+be|\\s+starts|\\s+goes|\\s+runs)\\s+(?:(?:going(?:\\s+to\\s+be)?|gonna(?:\\s+be)?|happening|scheduled|set|be|also)\\s+)*(?=${WHEN})`);
 const SAID_TO = /\b(?:tell|told|text|texted|email|say|says|said|ask|asked|let|know|think|thinks|thought|heard|hope|sure|guess|bet|remind|confirm|swear|show|see|saw|check|if|whether|because|cause|when|what|where|why)(?:\s+[\w'\u2019-]+){0,3}$/i;
@@ -42,6 +47,16 @@ const DO_ON = re(`\\s*,?\\s*(?:and|so|but)\\s+(?:(?:i|we)(?:['\\u2019](?:m|re|ll
 const AFTER_THAT = re(`\\s*,?\\s*\\b(?:and\\s+|then\\s+)*(?:right\\s+|directly\\s+|straight\\s+)?after\\s+(?:that|this|it)\\s*,?\\s*(?:(?:i(?:['\\u2019]m|\\s+am|['\\u2019]ve\\s+got|\\s+have|\\s+got|\\s+do)?|we(?:['\\u2019]re|\\s+are|\\s+have)?|there['\\u2019]?s|it['\\u2019]?s)\\s+)?(?:(?:doing|having|running|got|going\\s+to|gonna|do|have)\\s+)*(?=(?:an?|the|my|another)\\s+\\S)`);
 /** "I got the elite squad workout", "I'm gonna be meeting up with Marco": what he has on, and not that he has it. Only where a day or a clock says it is one. */
 const IM_ON = re(`^((?:(?:on\\s+)?${DAY}|(?:at\\s+)?${CLOCK}(?:\\s*[ap]\\.?m\\b)?)[,\\s]+)?(?:i(?:['\\u2019]m|\\s+am)|we(?:['\\u2019]re|\\s+are))\\s+(?:(?:gonna|going\\s+to)\\s+(?:be\\s+)?)?(meeting(?:\\s+up)?(?:\\s+with)?|seeing|having|doing|grabbing)\\s+(?!(?:it|that|this|them|better|good|well|okay|ok|fine|bad|ready|tired|sick|a\\s+lot|nothing|anything)\\b)(\\S.*)$`);
+
+/** "Gonna be at the field forever tomorrow we got elite squad 10:30 till 12:30": how the day is, and then what is on it. */
+const HOW_IT_IS = re(`^(?:(?:i|we|it)(?:['\\u2019](?:m|re|s|ll))?\\s+)?(?:gonna|going\\s+to|will|about\\s+to)\\s+be\\s+((?:(?!\\d).){3,60}?)\\s+(${DAY})[,\\s]+(?:(?:cause|because|so|and|but)\\s+)?(?:we|i)(?:['\\u2019]ve)?\\s+(?:got|have)\\s+(?=\\S.*\\d)`);
+/** "Am I open Thursday after lunch", "anything between lunch and dinner": a part of the day. It looked for something called Lunch. */
+const MEALS: readonly (readonly [RegExp, string])[] = [[/\b(?:between|from)\s+lunch\s+(?:and|to|till|until)\s+(?:dinner|supper)\b/gi, "in the afternoon"], [/\b(?:right\s+)?after\s+lunch\b/gi, "in the afternoon"], [/\b(?:right\s+)?before\s+lunch\b/gi, "in the morning"], [/\b(?:right\s+)?after\s+(?:dinner|supper)\b/gi, "in the evening"], [/\s+(?:right\s+)?after\s+(?:practice|work|school|the\s+gym|church|class)\b/gi, ""]];
+/** "Talked to Coach yesterday and he said practice moves indoors": Coach said it. */
+const THEY_TOLD = /^(?:(?:i|we)\s+)?(?:just\s+)?(?:talked|spoke)\s+(?:to|with)\s+((?:(?:the|my|our)\s+)?[\w'\u2019-]+(?:\s+(?!(?:yesterday|earlier|today|after|last|this|just|and)\b)[\w'\u2019-]+)?)(?:\s+(?:yesterday|earlier|today|after|last\s+night|this\s+morning|just\s+now))*,?\s+and\s+(?:he|she|they|\1)\s+(?:said|says|told\s+(?:me|us)|was\s+saying|mentioned)\s+(?:(?:that|like)\s+)*(?=\S+\s+\S)/i;
+/** "The way you just changed it that's not what I wanted", "it's probably my fault but that's way off": what it comes to is that it is wrong, and that is how it is
+ *  read. Only where the front of it is about what was just done or said, with no day, clock or number in it. */
+const ITS_WRONG = /^(?!.*\d)(?=.*\b(?:you|it|that|this|i\s+said)\b)(\S.{3,110}?)[\s,.;]+(?:(?:but|and|so|cause|because)\s+)?((?:that|this|it)(?:['\u2019]s|\s+is|\s+was)\s+(?:(?:all|way|totally|completely|just|still)\s+)*(?:not\s+(?:right|correct|it|what\s+i\s+(?:wanted|said|meant|asked(?:\s+for)?))|wrong|off))[.!]*$/i;
 
 const ASK = "(?:what(?:['\\u2019]s|\\s+(?:is|was|were|are|do|does|did|am|have|time|day|all|should|would|else|bills?))|when(?:['\\u2019]s|\\s+(?:is|was|do|does|did|am))|where(?:['\\u2019]s|\\s+(?:is|do|did))|who(?:['\\u2019]s|\\s+(?:is|all|do|did|am|has|have|still|else))|how(?:['\\u2019]s|\\s+(?:is|much|many|long|soon|do|did|am|early|late))|which\\s+\\S+|am\\s+i|do\\s+i|did\\s+(?:i|we|they|he|she|any\\w*)|is\\s+(?:there|it|that)|are\\s+(?:there|we|they)|have\\s+i|should\\s+i)";
 const TELL = "(?:(?:(?:can|could|would|will)\\s+you\\s+)?(?:(?:please|just)\\s+)*(?:tell\\s+me|remind\\s+me|let\\s+me\\s+know)\\s+)";
@@ -69,7 +84,11 @@ export function toThePoint(line: string, today: string): string {
   // "I told you this already" and "that's not right" are about what was just said, and are read as they stand.
   if (!own || own.length > 600 || /\n/.test(own) || TOLD.test(own) || WRONG.test(own)) return line;
   let t = own;
+  const wrong = ITS_WRONG.exec(own)?.[2]?.replace(/^(\S+)\s+(?:is|was)\b/i, "$1's").replace(/\b(?:all|way|totally|completely|just|still)\s+/gi, "").replace(/\boff$/i, "wrong");
+  if (wrong && WRONG.test(wrong) && !wantsDone(own)) return wrong;
   const words = (s: string) => s.trim().split(/\s+/).length;
+  // "Same old same old" is all there is of it, and stays.
+  t = t.replace(TWICE, (all: string, once: string) => (all.trim().length > t.trim().length - 3 ? all : once));
   for (let i = 0; i < 5 && words(t) > 2 && LEAD.test(t); i++) { const next = t.replace(LEAD, ""); if (words(next) < 2) break; t = next; }
   const twice = SAID_AGAIN.exec(t);
   if (twice) t = LEANS.test(twice[2]!) || (A_DAY.test(twice[1]!) && !A_DAY.test(twice[2]!)) ? twice[1]! : twice[2]!;
@@ -78,14 +97,16 @@ export function toThePoint(line: string, today: string): string {
   t = t.replace(/\s{2,}/g, " ").replace(/\s+([,.;!?])/g, "$1").trim();
   const off = (is: RegExp) => { const next = t.replace(is, "").trim(); if (words(next) > 1) t = next; };
   off(THERE); off(LETS); off(WHY_AFTER); off(WHY_FIRST);
-  if (new RegExp(`^(?:${TELL}|(?:can|could|would|will)\\s+you\\s+(?:tell|show|read|find)|${ASK}\\b)`, "i").test(t)) off(WHY_ASKED);
+  if (new RegExp(`^(?:${TELL}|(?:can|could|would|will)\\s+you\\s+(?:tell|show|read|find)|${ASK}\\b)`, "i").test(t) || YES_NO.test(t)) { off(WHY_ASKED); const why = WHY_CAUSE.exec(t)?.[1]; if (why && !wantsDone(why)) off(WHY_CAUSE); }
   const ask = THEN_ASKS.exec(t);
   // "I have practice at 5 tomorrow, what time is dinner" tells him something first, and both halves are read. "I'm about to go to bed so what's first" does not.
   // "Did they?" on the end of what he said asks about what he said, and "my next thing, how long before it starts" has the thing in front (otherWay.ts).
   const after = ask ? t.slice(ask[0].length) : "", thing = LEANS.test(after) && /^(?:my|the|that|this|our)\b/i.test(ask?.[1] ?? "") && words(ask![1]!) < 7;
   if (ask && words(after) > 2 && !thing && !ON_IT.test(ask[1]!) && /^(?:i|we|it|my|this|man|there)\b/i.test(ask[1]!) && !/\b(?:need|have|has|got|gotta|should|must)\s+to\b|\bgotta\b|\bremind\b/i.test(ask[1]!) && (justTold(ask[1]!, today) || LOST.test(ask[1]!))) t = t.slice(ask[0].length).trim();
   if (YES_NO.test(t) || new RegExp(`^${ASK}\\b`, "i").test(t)) t = t.replace(OR_ELSE, (other, at: number) => { const day = A_DAY.exec(other)?.[0]; return day && !A_DAY.test(t.slice(0, at)) ? ` ${day}` : ""; }).replace(WAS_IT, "what did i have").trim();
-  t = t.replace(AFTER_THAT, " and then ").replace(DO_ON, " ");
+  if ((YES_NO.test(t) || new RegExp(`^${ASK}\\b`, "i").test(t)) && A_DAY.test(t)) { for (const [is, to] of MEALS) t = t.replace(is, to); t = t.replace(/\b(?:like\s+)?(in\s+the\s+(?:morning|afternoon|evening))(?:[,\s]+(?:like\s+)?\1)*/gi, "$1"); }
+  t = t.replace(THEY_TOLD, "$1 said ");
+  t = t.replace(HOW_IT_IS, (_all, _how: string, day: string) => `${day} we have `).replace(AFTER_THAT, " and then ").replace(DO_ON, " ");
   // "Tell Kim that's tomorrow at 5" is what to tell Kim.
   for (let i = 0; i < 4; i++) { const m = THATS.exec(t); if (!m || m.index === 0 || (!/\band\b|,/i.test(m[0]) && SAID_TO.test(t.slice(0, m.index)))) break; t = `${t.slice(0, m.index)} ${t.slice(m.index + m[0].length)}`; }
   const on = IM_ON.exec(t);

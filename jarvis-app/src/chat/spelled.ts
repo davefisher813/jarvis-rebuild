@@ -7,6 +7,8 @@
 // words) is never put through it. A word that is also something else ("ill", "were", "sat", "sun") is only read where the words around it say which.
 // "w/" stays: a shorthand that is not a day, a time or a word a reader needs is his own spelling, and it stays in what he saves (paste/spoken.ts). Pure.
 
+import { meantWord } from "./typos";
+
 /** Each word by itself, and nothing inside an address, a link, a tag or a hyphened name. */
 const alone = (words: string, flags = "gi") => new RegExp(`(?<![\\w@./'\\u2019#$&-])(?:${words})(?![\\w@/'\\u2019&-]|\\.\\w)`, flags);
 
@@ -22,28 +24,11 @@ const WORDS: readonly (readonly [RegExp, string])[] = ([
   // Words.
   ["pls|plz|plss+|plse", "please"], ["wat|wut|wht", "what"], ["wen|whn", "when"], ["abt", "about"], ["bc|cuz|cus|coz|becuz", "because"], ["b4", "before"], ["thru", "through"], ["ppl", "people"], ["bday|b-day", "birthday"], ["prolly|prob", "probably"],
   ["txt", "text"], ["txted|txtd", "texted"], ["txting", "texting"], ["txts", "texts"], ["msg|msgd?e", "message"], ["msgs", "messages"], ["sched|skedule|scedule", "schedule"], ["scheds", "schedules"], ["resched", "reschedule"], ["mins", "minutes"],
-  ["wanna", "want to"], ["lemme", "let me"], ["gimme", "give me"], ["tryna", "trying to"], ["imma|ima", "i'm going to"], ["idk", "i don't know"], ["cud", "could"], ["shud", "should"], ["wud", "would"], ["evry", "every"], ["evrything", "everything"], ["fone", "phone"], ["alot", "a lot"], ["w/o", "without"], ["['\u2019]?(?<!\\b(?:the|an?|one|two|each|every)\\s)em(?!\\s+(?:dash|space|square))", "them"], ["appts?", "appointment"], ["acct", "account"], ["accts", "accounts"], ["w(?=\\s+(?:the|my|our|a|an|his|her|their|this|that|it|him|them)\\b)", "with"],
+  ["teh|hte", "the"], ["adn", "and"], ["yuo", "you"], ["tsk", "task"], ["tsks", "tasks"], ["chng|chnge", "change"], ["soom", "soon"], ["payed", "paid"], ["any1", "anyone"], ["some1", "someone"], ["every1", "everyone"], ["mnth", "month"], ["rember|rembr|remeber|remebr", "remember"], ["remembr", "remember"], ["prev", "previous"], ["wheneva", "whenever"],
+  ["goin", "going"], ["doin", "doing"], ["comin", "coming"], ["havin", "having"], ["makin", "making"], ["takin", "taking"], ["sayin", "saying"], ["tryin", "trying"], ["seein", "seeing"], ["leavin", "leaving"], ["playin", "playing"], ["movin", "moving"], ["meetin", "meeting"], ["needin", "needing"],
+  ["wanna", "want to"], ["lemme", "let me"], ["gimme", "give me"], ["tryna", "trying to"], ["imma|ima", "i'm going to"], ["idk", "i don't know"], ["cud", "could"], ["shud", "should"], ["wud", "would"], ["evry", "every"], ["evrything", "everything"], ["fone", "phone"], ["alot", "a lot"], ["w/o", "without"], ["['\u2019]?(?<!\\b(?:the|an?|one|two|each|every)\\s)em(?!\\s+(?:dash|space|square))", "them"], ["(?<=\\b(?:my|the|our|an|his|her|their|that|this|any|next|other|cancel|move|push|change)\\s(?:\\w+\\s)?)appt", "appointment"], ["(?<=\\b(?:my|the|our|all|any|these|those)\\s(?:\\w+\\s)?)appts", "appointments"],
+  ["(?<=\\b(?:my|our|these|those|all|any|some|few|many|\\d)\\s)taks", "tasks"], ["(?<=\\b(?:in|by|since|until|till|this|next|last|for)\\s)jan", "January"], ["(?<=\\b(?:in|by|since|until|till|this|next|last)\\s)feb", "February"], ["(?<=\\b(?:in|by|since|until|till|this|next|last)\\s)aug", "August"], ["(?<=\\b(?:in|by|since|until|till|this|next|last)\\s)sept?", "September"], ["(?<=\\b(?:in|by|since|until|till|this|next|last)\\s)oct", "October"], ["(?<=\\b(?:in|by|since|until|till|this|next|last)\\s)nov", "November"], ["(?<=\\b(?:in|by|since|until|till|this|next|last)\\s)dec", "December"], ["acct", "account"], ["accts", "accounts"], ["w(?=\\s+(?:the|my|our|a|an|his|her|their|this|that|it|him|them)\\b)", "with"],
 ] as const).map(([from, to]) => [alone(from), to] as const);
-
-/** The app's own words, long enough that one slip of a thumb leaves no doubt which it is: "calender", "janurary", "wensday". */
-const KNOWN = "tomorrow yesterday calendar appointment schedule important reminder practice priority groceries january february september october november december tuesday wednesday thursday saturday weekend decision remember electric dentist subscription".split(" ");
-/** Real words one letter off one of those. */
-const REAL = new Set("remainder remainders reminded practise practised electrics electrical dentists important imported schedules scheduled scheduler calendars calendared calender's practices practiced decisions decision remembers remembered remembering december's appointments appointed priority priorities tuesdays wednesdays thursdays saturdays weekends weekday weekdays octobers reminders subscriptions deciding derision".split(" "));
-/** Is `a` one slip away from `b`: a letter left out, put in, changed or swapped with the next? A long one may have two. */
-function slips(a: string, b: string): number {
-  const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_x, j) => (i ? (j ? 0 : i) : j)));
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
-    d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
-    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i]![j] = Math.min(d[i]![j]!, d[i - 2]![j - 2]! + 1);
-  }
-  return d[a.length]![b.length]!;
-}
-const meantWord = (w: string): string | null => {
-  const t = w.toLowerCase();
-  if (t.length < 6 || REAL.has(t) || KNOWN.includes(t) || KNOWN.some((k) => t.startsWith(k))) return null;
-  const near = KNOWN.filter((k) => k[0] === t[0] && Math.abs(k.length - t.length) < 3 && slips(t, k) <= (k.length > 8 ? 2 : 1));
-  return near.length === 1 ? near[0]! : null;
-};
 
 /** As he had it: a capital where he put one, and a shout where he was shouting. */
 const cased = (was: string, now: string): string => {
@@ -95,11 +80,11 @@ export function spelled(line: string): string {
   if (!t.trim()) return line;
   for (const [re, to] of WORDS) t = t.replace(re, (was: string) => cased(was, to));
   // A capital in the middle of a line is a name, and stays as he wrote it.
-  t = t.replace(/(?<![\w@./'\u2019#$&-])[A-Za-z][a-z]{5,}(?![\w@/'\u2019&-]|\.\w)/g, (w, at: number) => { const to = /^[A-Z]/.test(w) && at > 0 ? null : meantWord(w); return to ? (/day$|ary$|ber$/.test(to) && !/^(?:reminder|remember|yesterday)$/.test(to) ? to.charAt(0).toUpperCase() + to.slice(1) : cased(w, to)) : w; });
+  t = t.replace(/(?<![\w@./'\u2019#$&-])[A-Za-z][a-z]{3,}(?![\w@/'\u2019&-]|\.\w)/g, (w, at: number) => { const to = /^[A-Z]/.test(w) && at > 0 ? null : meantWord(w); return to ? (/day$|ary$|ber$/.test(to) && !/^(?:reminder|remember|yesterday)$/.test(to) ? to.charAt(0).toUpperCase() + to.slice(1) : cased(w, to)) : w; });
   t = t
     // "U", "ur" and "r", and "n" between two words. A capital of these is a name or an initial.
     .replace(/(?<![\w@./'\u2019&-])u(?![\w@/'\u2019&.-]|\s+of\b)/g, "you").replace(/(?<![\w@./'\u2019&-])ur(?![\w@/'\u2019&-])/g, "your")
-    .replace(/(?<![\w@./'\u2019&-])r(?=\s+(?:you|we|they|the|my|there|these|those|any)\b)/g, "are").replace(/([\w,])\s+n\s+(?=[a-z]{2})/g, "$1 and ").replace(/(?<![\w@./'\u2019&-])w(?=\s+[A-Z][a-z])/g, "with")
+    .replace(/(?<![\w@./'\u2019&-])r(?=\s+(?:you|we|they|the|my|there|these|those|any)\b)/g, "are").replace(/([\w,])\s+n\s+(?=[a-z]{2})/g, "$1 and ").replace(/\b1st(?=\s+(?:\d|two|three|four|few|one|ones|thing|task)\b)/gi, "first").replace(/\b2nd(?=\s+(?:one|thing|task)\b)/gi, "second").replace(/\b3rd(?=\s+(?:one|thing|task)\b)/gi, "third").replace(/(?<=\babout\s)(jan|feb|aug|sept?|oct|nov|dec)(?![\w'\u2019-])/g, (m) => ({ jan: "January", feb: "February", aug: "August", sep: "September", sept: "September", oct: "October", nov: "November", dec: "December" })[m]!).replace(/(?<=[A-Za-z]{2}\s)w(?=\s+[A-Za-z][a-z])(?!\s+(?:is|was|are|has|and|or)\b)/g, "with")
     .replace(/(?<![\w'\u2019-])(?<!\b(?:an?|the|my|our|her|his|an|as)\s)rn(?=\s*$|\s*[?.!,]|\s+(?:and|or|but|so)\b)/g, "right now")
     // "Id like", "ill call", "were moving practice", "its on friday": the word that is meant is the one that fits what comes after it.
     .replace(/(?<![\w'\u2019-])id(?=\s+(like|love|rather|want|need|prefer|say)\b)/gi, (w, next: string) => (w === "ID" && next !== next.toUpperCase() ? w : cased(w, "i'd")))

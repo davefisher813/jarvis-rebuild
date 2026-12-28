@@ -113,6 +113,7 @@ async function decisions(w: World): Promise<Read | null> {
   if (a.rule || a.card || /\bSay Which\b/.test(a.text)) return { kind: "answer", text: a.text, ...card };
   // Nothing saved as a decision. What he said or wrote about it is offered as that, and never as his decision.
   const near = await w.closest?.(asked).catch(() => null);
+  if (!near?.lines.length && !aTopic(asked)) return null;
   return answered([`No Decision Saved About ${titleCase(asked)}`, ...(near?.lines.length ? ["Closest I Have", ...near.lines] : ["Checked Your Decisions, Notes and What You’ve Told Me"])], near?.refs ?? []);
 }
 

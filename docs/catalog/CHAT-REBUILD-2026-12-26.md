@@ -55,6 +55,34 @@ day could not be read back; the pieces quoted in the order are the source.
 8. What is left goes to the model with the whole thread and the tools (`tools/turn.ts`). Out of reach, the line is held and goes again by
    itself (`later.ts`, `useHeld.ts`). Off, or past what the app can do, it goes to his agents (`hand.ts`, `useTeam.ts`).
 
+### His line in plain words, before step 6 (27 December 2026)
+
+Every reader in this app knows one way of saying a thing. He says it in a hundred. So his line is put into the words the readers know once, in one place (`wholeLine.ts` `means()`), and
+every reader after it gets the benefit. What he said stays in the conversation as he said it, and pasted words are never put through it. In this order:
+
+1. `spelled.ts`: his shorthand and his typos. "tmrw 5pm w marco" is "tomorrow 5pm with Marco". A slip is mended only where it can be one word (`typos.ts`): one wrong letter in the
+   app's own long words ("calender", "dentidt"), two letters swapped or one left out of an everyday one ("emial", "somethng"). It was run against 275,000 English words and 5,000 names, and what is something in
+   itself is left as he typed it. A word with a capital in the middle of a line is a name and is left.
+2. `toThePoint.ts`: what he says on the way to it. "Yeah so I'm gonna be meeting up with Marco and that's tomorrow at 5 so go ahead and put that in there" is "meeting with Marco tomorrow at 5".
+3. `otherWay.ts`: the same thing, another way round. "My tasks, delete all of them", "practice at 5 instead of 4", "42 bucks went to gas", "Marco needs a text that says I'm late",
+   "ping me at 9 about the bank", and where it goes said on the end of it ("dinner with Marco Friday at 7, put it on my calendar", "I need milk, throw it on the list").
+4. `records/sameAsk.ts`: a question, matched to the one the answers know. "Who still has to get back to me" is "who am I waiting on".
+
+Three guards stand behind it, because a reading can still be wrong:
+
+- **A scrap of a sentence is no name** (`alsoHeard.ts` `aScrap`). When what a thing would be called has the signs of one on it ("That's Going", "Get That Booked for Me"), nothing in that line is saved by
+  code. The AI reads the whole line, or it is held as he said it.
+- **He is never waved off** (`alsoHeard.ts` `wantsDone`). "Got it · Nothing was saved" is only for a line that asks for nothing. With an order, a question or money he paid anywhere in it, the line is
+  held (AI off) or read by the AI.
+- **An answer never says a scrap back to him** (`records/question.ts` `aTopic`). "Nothing Recorded on End" is not an answer. Where what is left over is no topic, the line goes on.
+
+A new way of saying an old thing goes into one of those four as the shape of a sentence, never as one phrase, with lines it must leave alone in its test.
+
+### Answers as they are written (27 December 2026)
+
+A reply from the AI is drawn a sentence at a time as it comes (`api/_aiStream.ts`, `ai/streamWire.ts`, `tools/liveWords.ts`, `LiveAnswer.tsx`). Only a whole sentence that will stand is drawn: each goes through
+the claim filter first, so "Done, I added it" is never on the screen for a moment when nothing was added. The reply sent at the end is the one that is saved, once. A try that dies takes its words back and is asked again.
+
 ## What words are taken to mean
 
 Team calls, inside his settled picks. Each is held by kept conversations.

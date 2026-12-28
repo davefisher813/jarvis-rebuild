@@ -24,7 +24,7 @@ const TURNED: readonly (readonly [string, string])[] = [
   ["last one delete", "delete the last one"], ["that last one can go, take it off", "delete the last one"],
   // The thing first, and what to do with it after.
   ["My tasks, delete all of them", "delete all of my tasks"], ["Everything I've got Friday, cancel it", "cancel everything Friday"], ["The game that's on right now, what's the score", "what's the score of the game that's on right now?"], ["My next thing, how long do I have before it starts", "how long do I have before my next thing starts?"],
-  ["That email, what's in it", "what's in that email?"], ["In my checking account how much do I have", "how much do I have in my checking account"], ["First two are finished, check em off", "mark First two done"], ["flight to boston, book it", "book me a flight to boston"], ["That last change, undo it", "undo that last change"],
+  ["That email, what's in it", "what's in that email?"], ["In my checking account how much do I have", "how much do I have in my checking account"], ["First two are finished, check em off", "mark the first two done"], ["flight to boston, book it", "book me a flight to boston"], ["That last change, undo it", "undo that last change"],
   ["electric bill fri, gotta pay it", "pay electric bill Friday"], ["need more baseballs ordered", "order more baseballs"],
   // A new time, and the thing it is for.
   ["practice at 5 instead", "move practice to 5"], ["5 o'clock for practice now, move it", "move practice to 5:00"],
@@ -37,7 +37,18 @@ const TURNED: readonly (readonly [string, string])[] = [
   ["practice inside for January per coach", "coach said practice inside for January"], ["For January practice is going indoors, Coach told me", "Coach said practice is going indoors for January"],
   // What he has to do, and when to be reminded of it.
   ["I gotta call the bank, can you give me a reminder at 9?", "remind me at 9 to call the bank"],
+  // To be reminded, whatever he calls it.
+  ["ping me at 9 about the bank", "remind me at 9 about the bank"], ["nudge me at 9 to call the bank", "remind me at 9 to call the bank"], ["give me a heads up at 9 to call the bank", "remind me at 9 to call the bank"], ["can you ping me tonight about the gym bag", "remind me tonight about the gym bag"],
+  // Where it goes, on the end of what it is: no part of its name.
+  ["dinner with Marco Friday at 7, put it on my calendar", "dinner with Marco Friday at 7"], ["dinner with Marco Friday at 7 add it to my calendar", "dinner with Marco Friday at 7"], ["marco tmrw 5pm add to calendar", "marco tomorrow 5pm"], ["I need milk, put it on the list", "add milk to my list"], ["get milk on my list", "add milk to my list"], ["throw milk on the list", "add milk to my list"], ["we're out of eggs, stick them on the grocery list", "add eggs to my grocery list"],
+  // One time in place of another.
+  ["practice at 5 instead of 4", "move practice to 5"], ["practice 5 o'clock instead of what it says now fix it", "move practice to 5 o'clock"],
+  // To be paid, and what he paid.
+  ["By Friday the electric bill it's gotta be paid", "the electric bill has to be paid by Friday"], ["gas just now 42 bucks", "spent 42 bucks on gas"], ["42 bucks is what I ended up paying", "i paid 42 bucks"],
+  // To keep, and to tick.
+  ["idea pitching camp in aug dont lose it", "idea: pitching camp in August"], ["that's an idea, pitching camp in August", "idea: pitching camp in August"], ["call the bank dont forget it", "call the bank"], ["check off 1st 2 on my list", "mark the first 2 done"], ["top two on the list they're finished so cross em off", "mark the first two done"],
   // Somebody to call, something to find.
+  ["look for cheaper cell plan", "find me a cheaper cell plan"],
   ["ring the dentist and move my appointment", "call the dentist and move my appointment"], ["give marco a call tomorrow", "call marco tomorrow"], ["look around for a phone plan that costs less", "find me a phone plan that costs less"],
 ];
 const AS_IT_WAS: readonly string[] = [
@@ -45,6 +56,7 @@ const AS_IT_WAS: readonly string[] = [
   "Tomorrow I have an elite squad workout from 10:30 to 12:30 and then a lesson with Ryan Lem from 12:30 to 1:30", "Friday I have a doctor appointment at 9", "is it too late to cancel", "put your finger on it", "Kim said practice ran late", "what did I decide about the logo", "idea board for the gym", "Late practice tonight at 8", "a big day for Kim", "give Kim a gift card",
   "At 5pm I have Marco tomorrow", "$20 per kid", "Marco needs a ride", "Kim wants a new bat", "Coach needs to know if I'm coming", "email it to Coach", "text that picture to Marco", "Practice is at 5, bring the bag", "the tasks for Friday are done", "My truck, the blue one", "the last one in locks up", "I need a new glove", "Friday's game is the last one",
   "call it a day", "do it Friday instead", "phone Kim about the $40", "i need to order more baseballs", "can you tell me what is on Friday?", "should i move practice to 5 or 6?", "save the date for the wedding is May 2",
+  "tell Marco to ping me at 9", "look for my keys", "get the kids on the bus", "put the chairs on the lawn", "things I want to add to my list", "idea session with Kim Friday at 3", "should I put it on my calendar", "what did I put on my calendar", "get the tarp off the field", "we meet at 5 instead of practice", "Ping pong with Kim Friday at 7",
 ];
 
 describe("said another way round", () => {

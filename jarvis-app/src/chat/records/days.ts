@@ -17,7 +17,7 @@ import type { Desk } from "../desk";
 import { dayAskAnswer } from "../readLine";
 import { dayLabel, eachDayOf, readPart, readSpan, type AskSpan, type DayPart } from "../askSpan";
 import { whichNamed } from "../matching";
-import { answered, several, subjectOf } from "./question";
+import { aTopic, answered, several, subjectOf } from "./question";
 import { peopleSaid } from "./who";
 import type { World } from "./world";
 
@@ -208,6 +208,8 @@ async function oneEvent(w: World, words: string[], s: AskSpan | null, past: bool
     if (!s || !YESNO.test(q)) return null;
     const rows = inOrder(await desk.eventsOn(s.from));
     const who = peopleSaid(q, await desk.people());
+    // "Am I open Thursday cause a parent is asking": no thing's name is in what is left, so "Nothing Called Open Parent Asking" is never said.
+    if (!who.length && (!aTopic(words.join(" ")) || words.every((x) => new RegExp(`\\b(?:after|before|by|around|between|until|till|since|past)\\s+(?:my\\s+|the\\s+)?${x}\\b`).test(q)))) return null;
     return answered([`No · Nothing ${who.length ? `With ${who.map((p) => p.data.name).join(" or ")}` : `Called ${name}`} ${past ? "Was on" : "Is on"} Your Calendar ${s.label}`, ...(s.from === s.to ? rows.slice(0, 6).map((x) => `${x.data.title} · ${at(x)}`) : [])], rows.map(eventRef));
   }
   const day = dayLabel(e.on, desk.today), ev = e.ev, more = hits.length - 1;

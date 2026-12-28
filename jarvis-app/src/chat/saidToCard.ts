@@ -5,6 +5,7 @@
 //
 // A bare "yes" is his only over a card with one thing to say yes to. Pure.
 import { actOf, type Ask } from "./ask";
+import { wantsDone } from "./alsoHeard";
 import { readChatter } from "./chatter";
 import { readNeverMind } from "./readLine";
 import { pointsAt } from "./pointing";
@@ -29,12 +30,15 @@ const NOT_A_YES = /^(?:that|please|it)$/;
 /** "Not now" and its cousins. "Never mind" and "no" are read where they always were. */
 /** "Wait, no, don't do that, I changed my mind, just leave them all there", "keep my tasks, I don't want to delete them": every piece of it says to leave
  *  things as they are, or says nothing. One piece that says something else and it is a line of its own. */
-const UNSAID = /^(?:no|nah|nope|wait|hold on|hold up|hang on|stop|actually|oh|ok|okay|just|please|you know what|sorry|my bad|for now|on second thought|never ?mind)$/;
-const AS_THEY_ARE = "(?: (?:all|both|alone|there|here|for now|right there|on (?:there|it|my list|the list|my calendar)|in there|(?:right )?where (?:it|they) (?:is|are)|as (?:is|it is|they are)|how (?:it|they) (?:is|are)|the way (?:it|they) (?:is|are)))*", OF_THEM = "(?:it|that|this|them|em|'em|those|these|everything|anything|any of (?:it|that|them|those)|all of (?:it|that|them|those)|(?:all )?(?:of )?(?:my|the) (?:tasks?|events?|lists?|reminders?|notes?|calendar|schedule|stuff|things?))";
-const LEAVES = new RegExp(`^(?:(?:just|please|actually|no|wait|so|then) )*(?:(?:leave|keep) ${OF_THEM}${AS_THEY_ARE}|(?:don't|do not|dont)(?: (?:do|delete|remove|cancel|clear|touch|erase|wipe|get rid of|take off|change)(?: ${OF_THEM})?${AS_THEY_ARE})?|(?:i|we) (?:don't|do not|dont|didn't|did not) (?:really |actually |even )?(?:want|wanna|need|mean)(?: to| you to)?(?: (?:do|delete|remove|cancel|clear|lose|erase|wipe|get rid of)(?: ${OF_THEM})?)?|(?:i )?(?:just )?changed my mind|i (?:still )?need ${OF_THEM}|i(?:'m| am)? (?:keeping|gonna keep|going to keep|want to keep|wanna keep) ${OF_THEM})$`);
+const UNSAID = /^(?:no|nah|nope|wait|hold on|hold up|hang on|stop|(?:w(?:hoa|oah)\s*)+|easy|actually|oh|ok|okay|just|please|you know what|sorry|my bad|for now|on second thought|never ?mind|jk|i(?:'m| am| was)? (?:just |only )?(?:kidding|joking|messing around|venting|talking out loud|thinking out loud|saying|frustrated)|not (?:for real|really|seriously))$/;
+const AS_THEY_ARE = "(?: (?:all|both|alone|there|here|for now|right there|on (?:there|it|my list|the list|my calendar)|in there|(?:right )?where (?:it|they) (?:is|are)|as (?:is|it is|they are)|how (?:it|they) (?:is|are)|the way (?:it|they) (?:is|are)))*", OF_THEM = "(?:it|that|this|them|em|'em|those|these|everything|anything|(?:any|every (?:last |single )?one|all|each) of (?:it|that|them|those)|(?:all )?(?:of )?(?:my|the|that|this|those|these) (?:(?:whole|entire|full) )?(?:tasks?|events?|lists?|reminders?|notes?|calendar|schedule|stuff|things?|ones?))";
+const LEAVES = new RegExp(`^(?:(?:just|please|actually|no|wait|so|then) )*(?:(?:leave|keep) ${OF_THEM}${AS_THEY_ARE}|(?:don't|do not|dont)(?: (?:do|delete|remove|cancel|clear|touch|erase|wipe|get rid of|take off|change)(?: ${OF_THEM})?${AS_THEY_ARE})?|(?:i|we) (?:don't|do not|dont|didn't|did not) (?:really |actually |even )?(?:want|wanna|need|mean)(?: to| you to)?(?: (?:do|delete|remove|cancel|clear|lose|erase|wipe|get rid of)(?: ${OF_THEM})?)?|(?:i )?(?:just )?changed my mind|i (?:still )?(?:need|want) ${OF_THEM}|(?:it|that|this|everything|(?:all )?(?:of )?(?:my|the) (?:whole )?(?:list|lists|tasks|stuff|calendar|schedule|things)|they|those) (?:all )?(?:stays?|(?:can|should|needs? to|has to|have to) stay)(?: (?:put|there|here|on (?:there|it)|right|exactly|where (?:it|they) (?:is|are)|as (?:it is|is|they are)))*|(?:i )?(?:don't|do not|didn't|did not) (?:really |actually )?mean (?:it|that|to)(?: (?:like that|for real))?|i(?:'m| am)? (?:keeping|gonna keep|going to keep|want to keep|wanna keep) ${OF_THEM})$`);
+const BARE_THEM = new RegExp(`^(?:all|${OF_THEM})$`), CARD_ORDER = /\b(?:delete|remove|cancel|clear|erase|wipe|get rid|take|yes|yeah|do|except|but|only|just|first|second|third|last|one|two|rest|others?|move|change|approve|send|add|save|put)\b/;
 const leavesIt = (t: string): boolean => {
-  const bits = t.replace(/\b(?:cause|because|cuz)\b/g, ",").split(/\s*[,.;!]+\s*|\s+(?:and|so|but)\s+|\s+(?=(?:i|we) (?:just )?changed\b|(?:just )?(?:leave|keep)\b)|(?<!\b(?:i|we|really|actually|even|just|please))\s+(?=(?:don't|do not|dont) \S)|(?<=^(?:.* )?(?:no|wait|hold on|nah|nope|actually|stop|my mind))\s+(?=\S)/).map((b) => b.trim()).filter(Boolean);
-  return bits.length > 0 && bits.length < 9 && bits.every((b) => UNSAID.test(b) || LEAVES.test(b)) && bits.some((b) => LEAVES.test(b));
+  const bits = t.replace(/\b(?:cause|because|cuz)\b/g, ",").split(/\s*[,.;!]+\s*|\s+(?:and|so|but)\s+|\s+(?=(?:i|we) (?:just )?changed\b|i (?:still )?(?:need|want) (?:every|all|each|them|those|it)\b|i (?:didn't|did not|don't) mean\b|i(?:'m| was| am) (?:just |only )?(?:talking|kidding|joking|thinking|messing|venting)\b|(?:all )?(?:my|the) (?:whole )?(?:list|lists|tasks|stuff|calendar|schedule|things) (?:all )?stays?\b|(?:just |please )*(?:leave|keep)\b)|(?<!\b(?:i|we|really|actually|even|just|please))\s+(?=(?:don't|do not|dont) \S)|(?<=^(?:.* )?(?:no|wait|hold on|nah|nope|actually|stop|whoa|woah|my mind))\s+(?=\S)/).map((b) => b.trim()).filter(Boolean);
+  // One piece may be only how it felt ("oh man, that about gave me a heart attack"): it asks for nothing, and what is left says to leave them.
+  const more = bits.filter((b) => !UNSAID.test(b) && !LEAVES.test(b) && !BARE_THEM.test(b));
+  return bits.length > 0 && bits.length < 11 && bits.some((b) => LEAVES.test(b)) && (!more.length || (more.length === 1 && !/\d/.test(more[0]!) && !wantsDone(more[0]!) && !CARD_ORDER.test(more[0]!)));
 };
 const LATER = /^(?:(?:no|nah|nope|ok|okay|eh|uh|oh|wait|actually|just|maybe),?\s+)*(?:nah|not (?:now|right now|yet|today|tonight|this time|at the moment)|(?:maybe |some other time|another time|another day)?later(?: on)?|some other time|another (?:time|day)|skip (?:it|that|this)|pass|no thanks|no thank you|i'm (?:good|ok|okay|all set)|(?:leave|keep) (?:it|that|this|them|those|these|everything|them all|all of (?:it|them|those))(?: (?:all|both|alone|for now|there|here|as (?:it |they )?(?:is|are)|how (?:it|they) (?:is|are)|where (?:it|they) (?:is|are)))*|(?:i )?(?:changed my mind|take (?:it|that) back|(?:didn't|did not) mean (?:it|that|to (?:do|say) (?:it|that)))|not (?:interested|necessary)|don't (?:bother|worry about it))$/;
 const WAIT = /^(?:(?:ok|okay|um+|uh+|wait|no),?\s+)*(?:hold on|hold up|hang on|wait(?: a (?:sec|second|minute|min|moment))?|(?:one|just a|give me a) (?:sec|second|minute|min|moment)|let me (?:think|check|see)(?: about (?:it|that))?|(?:i'm )?not sure(?: yet)?|i don't know(?: yet)?|idk|i'll think about it|thinking)$/;
@@ -83,7 +87,9 @@ function option(a: Ask, t: string): string | null {
 /** What this line says to that card. Null: it is about something else. */
 export function saidToCard(a: Ask, raw: string): SaidToCard | null {
   const t = plain(raw);
-  if (!t || t.length > 90 || /\n/.test(raw.trim())) return null;
+  // A no can be a long one ("whoa, wait, no, don't do that, I was just talking out loud, all my stuff stays right where it is"). A yes is short.
+  if (!t || /\n/.test(raw.trim())) return null;
+  if (t.length > 90) return t.length < 200 && leavesIt(t) ? { no: true } : null;
   const c = actOf(a.act), verb = c ? VERB[c.kind] : undefined, bare = t.replace(new RegExp(TAIL + "$"), "").trim();
   // "Delete This Task?" and he says "delete it": the word is the card's own. "Cancel" by itself, over a card that asks to cancel something, could be either.
   if (a.kind === "approval" && verb && new RegExp(`^${LEAD}(?:${verb}) ${THING}$|^${LEAD}(?:approve|confirm|delete|remove|save|move|send|add|open|forget|change)$`).test(bare)) return { yes: true };

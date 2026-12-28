@@ -22,9 +22,11 @@ the ones a future session would otherwise get wrong.
 - **The main conversation's day turns at five in the morning, not midnight** (`ChatFlow.tsx` `dayStart`, as `paste/when.ts` `sameNight` already read his weekdays): he is up past midnight, and what he had just
   said folded away in front of him. "A reminder" is a new one and "the reminder" is one he has (`paste/remindWords.ts`).
 - **A fresher list drops the store's three-second copy before a page is told** (`data/store.ts` `tellFresh`). Do not call `notifyFreshLists` from a sync path by itself: the page then draws the old list and never looks again.
-- **His line is put into plain words once, before anything reads it** (27 December 2026): his shorthand is spelled out (`chat/spelled.ts`), a thing said another way round is turned into the order the readers know
-  (`chat/otherWay.ts`: what first and what to do with it after, the day first, the reason first), and a question is matched to the one the answers know (`chat/records/sameAsk.ts`). A new way of saying an old thing goes in one of those three, as the
+- **His line is put into plain words once, before anything reads it** (27 December 2026): his shorthand is spelled out and his slips are mended (`chat/spelled.ts`, `chat/typos.ts`), the talk around a thing is taken off it (`chat/toThePoint.ts`), a thing said
+  another way round is turned into the order the readers know (`chat/otherWay.ts`), and a question is matched to the one the answers know (`chat/records/sameAsk.ts`). A new way of saying an old thing goes in one of those four, as the
   shape of a sentence and never as one phrase, with lines it must leave alone in its test. What he said stays in the conversation as he said it, and pasted words are never put through it.
+- **A scrap of a sentence is never a name** (`chat/alsoHeard.ts` `aScrap`): where one would be, code saves nothing from that line and the whole of it goes on. An answer never says a scrap back either (`records/question.ts` `aTopic`).
+- **"Got it · Nothing was saved" is only for a line that asks for nothing** (`chat/alsoHeard.ts` `wantsDone`): an order, a question or money he paid anywhere in it, and it is held or read by the AI instead.
 - **To change how a line is read:** add it to `chat/everyday.transcript.txt`, run with `EVERYDAY_OUT=<path>`, and READ every line that changed before it is kept. Then the battery, the corpus and the journeys.
   Walk: `tools/speech/chatRebuild.mjs` (32 checks at 430). Proven in Chromium with a stand-in account, Room and model: NOT on his iPhone and NOT against the live model until the record says so.
 - It supersedes, below: "Still a card" for facts, decisions, money and changes to older tasks; `ProposalCards.tsx`; six reads and three proposals (`CHAT-TOOLS.md` has the thirty-two); the plan as one line.
@@ -60,7 +62,7 @@ the ones a future session would otherwise get wrong.
 - **The pinned line is the one thing drawn above his conversation, and only when he pins.** It is close to "nothing is stacked on it": if he calls it stacking, take it out of `chat/ConversationTools.tsx`.
 - An event from a message always asks its day and time. Nothing in the menu sends anything to anyone: forward to a person is the phone's share sheet.
 - What waited on 26 December (reopen, Room edit and delete, a mute in the Room, the exact message from an alert, travel) was built on 27 December: see the note above.
-- **Answers arrive as they are written** (27 December 2026; `api/_aiStream.ts`, `ai/streamWire.ts`, `chat/liveWords.ts`, `chat/LiveAnswer.tsx`). Only a whole sentence that will stand is drawn: each goes through the claim filter
+- **Answers arrive as they are written** (27 December 2026; `api/_aiStream.ts`, `ai/streamWire.ts`, `chat/tools/liveWords.ts`, `chat/LiveAnswer.tsx`). Only a whole sentence that will stand is drawn: each goes through the claim filter
   first (`turnWords.ts` `withoutClaims`), so "Done, I added it" is never on the screen for a frame when nothing was added. The reply sent at the end is the one that is saved, once. A try that dies takes its words back and is
   asked again whole. Never draw the model's raw words (`laws/chatTools.test.ts`). Walk: `tools/speech/answerArrives.mjs`. NOT proven against the live model.
 - Tests: `chat/ChatFlow.messageMenu.test.tsx`, `hub/roomMessageMenu.test.tsx`. Walk: `tools/speech/messageMenu.mjs`. Proven in Chromium at 430 with a stand-in account and a scripted model, NOT on his iPhone and NOT against the live model.
