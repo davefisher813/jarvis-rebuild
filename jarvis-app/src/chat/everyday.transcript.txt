@@ -10169,7 +10169,7 @@
 > call dentidt n move my appt
   “Call the Dentist and Move My Appointment Nothing Is Done Yet Hand It to the Team Add to My Tasks Something Else Not Now”
 
-*> I hate being that guy but it's happening again shoot Marco a message that I'm on my way
+> I hate being that guy but it's happening again shoot Marco a message that I'm on my way
   “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
 
 > I hate being late
@@ -10256,7 +10256,7 @@
 > Last tiem i spoke w marco
   “No Past Contact With Marco Diaz in Your Records No Email Saved for Marco Diaz, So Mail Was Not Checked Calls and texts are not kept here”
 
-*> We're out of milk so put eggs on the list
+> We're out of milk so put eggs on the list
   “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
 
 > we're low on tape and we need to call Marco
@@ -10356,7 +10356,7 @@
 *> text Kim my bad I'm late
   “Text Kim Lee? My bad I'm late. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
 
-*> every single day is the same
+> every single day is the same
   “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
 
 *> call me at one of those numbers
@@ -10372,12 +10372,12 @@
   “Finish the monthly report · No Deadline Then Call the plumber, Email Josh about Friday Finish the monthly reportOpen Task 2 More SourcesCall the plumber Email Josh about Friday All Tasks”
 
 *> what do I owe this mo
-  “The Next 30 Days · No Bills Due From Your Bills”
+  “This Month · No Bills Due From Your Bills”
 
 *> how many min in 3 hours
   “3 Hours Is 180 Minutes”
 
-*> man I'm tired
+> man I'm tired
   “Got it · Nothing was saved”
 
 *> I'm sitting here thinking what if we did a pitching camp in August hold onto that
@@ -10388,12 +10388,12 @@
 *> tell Marco to ping me at 9
   “Text Marco Diaz? To (555) 201-3344 Can you ping me at 9? Open in Messages Not Now”
 
-*> practice is gonna be at the park now
+> practice is gonna be at the park now
   “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
 
 *> we gotta order more baseballs
   + task Order More Baseballs
   “Saved: Order More Baseballs Done Undo Open Task”
 
-*> we need to talk about the roster
+> we need to talk about the roster
   “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”

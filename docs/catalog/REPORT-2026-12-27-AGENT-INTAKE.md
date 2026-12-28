@@ -49,7 +49,8 @@ The walks are Chromium with a stand-in account and a stand-in Room. Nothing of D
 ## Not in the app
 
 - **Migration 0105** is not run on the live database. Until it is, an agent can be told that an event on "the first Monday" falls on another day, and that a reminder that has ended
-  still runs. The app itself is right either way. The steps are in `AGENT-INTAKE-SQL.md`, "0105", and they are Alfred's.
+  still runs. The app itself is right either way. The steps are in `AGENT-INTAKE-SQL.md`, "0105". The chat seat was
+  given it the same evening and cannot reach the live database; what unblocks it is in `REPORT-2026-12-27-CHAT-FOLLOW-ON.md`.
 - **Money, health, goals, notes and private areas** are not shown to an agent. That is on purpose.
 - **A ringing alarm.** An alarm is a reminder with a time.
 

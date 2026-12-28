@@ -62,7 +62,8 @@ every reader after it gets the benefit. What he said stays in the conversation a
 
 1. `spelled.ts`: his shorthand and his typos. "tmrw 5pm w marco" is "tomorrow 5pm with Marco". A slip is mended only where it can be one word (`typos.ts`): one wrong letter in the
    app's own long words ("calender", "dentidt"), two letters swapped or one left out of an everyday one ("emial", "somethng"). It was run against 275,000 English words and 5,000 names, and what is something in
-   itself is left as he typed it. A word with a capital in the middle of a line is a name and is left.
+   itself is left as he typed it. A word with a capital in the middle of a line is a name and is left. An hour said in words is written as an hour here too, by the one reader of spoken times both doors
+   share (`paste/spoken.ts` `clocksSaid`): add a way of saying a time there and nowhere else. "At one of the fields" and "switch to one of the others" are no times, and its test holds them.
 2. `toThePoint.ts`: what he says on the way to it. "Yeah so I'm gonna be meeting up with Marco and that's tomorrow at 5 so go ahead and put that in there" is "meeting with Marco tomorrow at 5".
 3. `otherWay.ts`: the same thing, another way round. "My tasks, delete all of them", "practice at 5 instead of 4", "42 bucks went to gas", "Marco needs a text that says I'm late",
    "ping me at 9 about the bank", and where it goes said on the end of it ("dinner with Marco Friday at 7, put it on my calendar", "I need milk, throw it on the list").
@@ -77,6 +78,12 @@ Three guards stand behind it, because a reading can still be wrong:
 - **An answer never says a scrap back to him** (`records/question.ts` `aTopic`). "Nothing Recorded on End" is not an answer. Where what is left over is no topic, the line goes on.
 
 A new way of saying an old thing goes into one of those four as the shape of a sentence, never as one phrase, with lines it must leave alone in its test.
+
+After those four, `finalMeaning.ts` reads a change of mind. The hour he ends on is the hour, whatever comes after it ("at 6, no wait, 7 tomorrow" was read as 6), and only one end of a stretch is changed when he puts one
+end right ("from 4 to 5, no, 5:30").
+
+How well this does on words nobody here had thought of is measured in `BATTERY-2026-12-27.md`: about half are done at once, about 4 in 10 are held or go to the AI, about 1 in 8 came out wrong. To
+measure it again, have the meanings written fresh by somebody who has not seen the code, and score them BEFORE anything is changed because of them. After that they are tests, not a measure.
 
 ### Answers as they are written (27 December 2026)
 
@@ -281,7 +288,7 @@ phone width. None of it is his iPhone or the live model.
   the provider's console, not here. If the provider account keeps nothing for 30 days, Fable 5.2 and Opus 5.6 refuse and Opus 5.5 answers.
 - **The Room with real agents.** The hand-off was proven against a stand-in Room. How soon someone answers is theirs (`PING-STATE.md`).
 - **Migration 0105** (an open monthly or weekday repeat on an assistant's check-in) is written and proven on a local database and not applied live. The
-  steps are in `AGENT-INTAKE-SQL.md`. The chat does not need it.
+  steps are in `AGENT-INTAKE-SQL.md`. The chat seat was given it on 27 December and cannot reach the live database. The chat does not need it.
 - Battery lines 31 to 40 ask about his own life. They pass on made-up records; the true answers are his.
 - A timer or an alarm is a reminder with a time, not a ringing clock. A reminder at a place asks for an hour, because the app cannot tell where he is.
 - An all-day event still reads 12:00 AM on the frozen Today guide. The guide is not touched without his word.

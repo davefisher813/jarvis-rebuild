@@ -140,8 +140,9 @@ async function bills(w: World): Promise<Read | null> {
     const b = mine.find((x) => !isPaid(x.data)) ?? mine[0], name = b?.data.vendor ?? old[0]?.data.text ?? titleCase(said);
     if (!mine.length && !old.length && !(paidAsk && tx.length)) {
       if ((!paidAsk && !BILL.test(q)) || !aTopic(said)) return null;
+      if (paidAsk) return answered([`I Can’t Find a Payment for ${titleCase(said)}`, "From Your Bills and Your Finances"]);
       // It may be a word he meant some other way, so the AI is asked where it is on, and this is what is said where it is not.
-      return { kind: "unsure", otherwise: answered([paidAsk ? `I Can’t Find a Payment for ${titleCase(said)}` : `No Bill Called ${titleCase(said)}`, "From Your Bills and Your Finances"]) };
+      return { kind: "unsure", otherwise: answered([`No Bill Called ${titleCase(said)}`, "From Your Bills and Your Finances"]) };
     }
     if (paidAsk) {
       const last = mine.filter((x) => isPaid(x.data)).sort((a, b_) => (b_.data.paidAt ?? "").localeCompare(a.data.paidAt ?? ""))[0], owed = mine.find((x) => !isPaid(x.data)), when = last?.data.paidAt?.slice(0, 10) ?? old.find((t) => t.data.lastDone)?.data.lastDone ?? tx[0]?.data.date;
