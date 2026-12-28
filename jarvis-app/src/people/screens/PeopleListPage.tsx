@@ -260,8 +260,6 @@ export default function PeopleListPage({
           <div className="empty-sub">Add Someone, or Bring In Your Contacts From a File</div>
           {/* ONE DOOR (the round 2 review, D9): the head's Add Person fills this; a second filled button
               here said the same thing. */}
-          {/* THE OTHER HALF OF THAT SENTENCE HAS ITS DOOR HERE (28 December 2026, "Everything should be EASY for users."). The words above
-              offer a file, and the only way to one was the head's More. A different action from Add Person, in words only. */}
         </div>
       ) : (
         <>
