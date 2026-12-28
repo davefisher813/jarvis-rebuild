@@ -46,6 +46,8 @@ describe("a reminder", () => {
     expect(said(raise("reminder", "1", 90), { tasks: rings({ time: "09:00", repeat: { kind: "once" }, startDate: day(-9) }) })).toBe("spent");
     expect(said(raise("reminder", "1", 90), { tasks: rings({ time: "09:00", paused: true }) })).toBe("paused");
     expect(said(raise("reminder", "1", 90), { tasks: rings({ time: "", scheduleKind: "unscheduled" }) })).toBe("no_time");
+    // A repeat no build of the app has written: not known, so it is not said to be over.
+    expect(said(raise("reminder", "1", 90), { tasks: rings({ time: "09:00", repeat: "once", startDate: day(-9) }) })).toBe("leave");
     // Ticked since, turned back on since, or a daily one that was only about that day.
     expect(said(raise("reminder", "1", 90), { tasks: rings({ time: "09:00", repeat: { kind: "once" }, startDate: day(-9), lastDone: today }) })).toBe("over");
     expect(said(raise("reminder", "1", 90), { tasks: rings({ time: "09:00" }) })).toBe("over");

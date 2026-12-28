@@ -1,7 +1,8 @@
 import { holdReload } from "../shared/reloadWhenSafe";
 import { isProviderError } from "../ai/providerFailure";
 import { KindGlyph, kindOf } from "../shared/anatomy";
-import { fitForAI, FIT_PLAIN, FIT_STEPS, FIT_TOOLS, readNeverMind, readTakeBack, readUndo } from "./readLine";
+import { LEAVE_IT } from "./smallTalk";
+import { fitForAI, FIT_PLAIN, FIT_STEPS, FIT_TOOLS, readNeverMind, readOffIt, readTakeBack, readUndo } from "./readLine";
 import { wholeLine, jobsIn, type Part } from "./wholeLine";
 import { HEARD, type LineContext, type Refs } from "./oneThing";
 import { makeDesk, type Desk } from "./desk";
@@ -1005,6 +1006,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (more?.rest && !more.how) return more.rest;
     if (/^[\s?!.]+$/.test(text)) { await records("What do you want to ask?"); return true; }
     // Under a job his agents have, "never mind" takes it back, and "I'll do it myself" puts it on his list instead.
+    if (LEAVE_IT.test(text.trim().toLowerCase().replace(/[.!]+$/, ""))) return false;
     const near: readonly ChatMessage[] = of ? of.turn : history, job = [...near].reverse().find((m) => m.data.role === "jarvis"), hand = job?.data.provenance?.hand;
     if (job && hand && handOpen(hand) && (MINE_NOW.test(text) || readNeverMind(text) || readTakeBack(text))) {
       const his = MINE_NOW.test(text);
@@ -1016,7 +1018,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     // "Delete it", said to something from this morning, is about the thing and asks first, as it always does; "undo this" is its Undo however old it is.
     const under = askOf(job), justDone = !!under && canUndo(under, Date.now()) && (Date.now() - under.at < JUST_NOW_MS || (!!of && !/\b(?:delete|remove|erase|cancel)\b/i.test(text)));
     // Under a change, "delete it" is about the thing and not the change, and so is "cancel it" of an event: both are asked about on a card.
-    const did = under ? actOf(under.act) : null, changed = did?.kind === "move_event" || did?.kind === "edit" ? (did.kind === "move_event" || did.of === "event" ? /^\W*(?:\w+,?\s+)?(?:cancel|delete|remove|erase)\s+(?:it|that)\b/i : /^\W*(?:\w+,?\s+)?(?:delete|remove|erase)\s+(?:it|that)\b/i).test(text) : false;
+    const did = under ? actOf(under.act) : null, changed = did?.kind === "move_event" || did?.kind === "edit" ? !!readOffIt(text) || (did.kind === "move_event" || did.of === "event" ? /^\W*(?:\w+,?\s+)?(?:cancel|delete|remove|erase)\s+(?:it|that)\b/i : /^\W*(?:\w+,?\s+)?(?:delete|remove|erase)\s+(?:it|that)\b/i).test(text) : false;
     if (!readUndo(text) && !(justDone && !changed && (readTakeBack(text) || readNeverMind(text)))) return false;
     // The newest thing done, here or on another page. One from hours ago is not undone on three words.
     const line = [...near].reverse().find((m) => canUndo(askOf(m), Date.now()) && (!!of || Date.now() - askOf(m)!.at < UNDO_WORDS_MS)), took = of ? null : takeLastUndo(line ? askOf(line)!.at : 0);

@@ -7681,6 +7681,279 @@
 > no, delete the plumber one
   “Delete This Task? Call the plumber My Inbox · No due date Delete Task Not Now”
 
+## What Rings, and a Change of Mind
+
+*> remind me to call mom at 6pm
+  + task Call Mom
+  “Saved: Call Mom Sat, Dec 26, 6:00 PM Just Once Done Undo Open Task”
+> leave it
+  “Left as It Is · Nothing Was Changed”
+
+> remind me to call mom at 6pm
+  + task Call Mom
+  “Saved: Call Mom Sat, Dec 26, 6:00 PM Just Once Done Undo Open Task”
+> ok leave it alone
+  “Left as It Is · Nothing Was Changed”
+
+*> remind me to call mom at 6pm
+  + task Call Mom
+  “Saved: Call Mom Sat, Dec 26, 6:00 PM Just Once Done Undo Open Task”
+> don't remind me
+  ~ task Call Mom
+  “Call Mom · Reminder Off Done Undo Open Task”
+
+*> remind me to call mom at 6pm
+  + task Call Mom
+  “Saved: Call Mom Sat, Dec 26, 6:00 PM Just Once Done Undo Open Task”
+> no reminder needed
+  ~ task Call Mom
+  “Call Mom · Reminder Off Done Undo Open Task”
+
+> remind me to call mom at 6pm
+  + task Call Mom
+  “Saved: Call Mom Sat, Dec 26, 6:00 PM Just Once Done Undo Open Task”
+> delete the reminder
+  “Delete This Reminder? Call Mom Sat, Dec 26, 6:00 PM Delete Reminder Not Now”
+
+*> remind me to call mom at 6pm
+  + task Call Mom
+  “Saved: Call Mom Sat, Dec 26, 6:00 PM Just Once Done Undo Open Task”
+> take it off my plate
+  - task Call Mom
+
+> remind me to call mom at 6pm
+  + task Call Mom
+  “Saved: Call Mom Sat, Dec 26, 6:00 PM Just Once Done Undo Open Task”
+> take it down
+  “Take What Down? Nothing saved yet Answer Not Now”
+
+> remind me to call mom at 6pm
+  + task Call Mom
+  “Saved: Call Mom Sat, Dec 26, 6:00 PM Just Once Done Undo Open Task”
+> turn the reminder off
+  ~ task Call Mom
+  “Call Mom · Reminder Off Done Undo Open Task”
+> turn it back on
+  ~ task Call Mom
+  “Call Mom · Reminder On Done Undo Open Task”
+
+*> dinner with Marco Thursday at 7
+  + event Dinner with Marco
+  “Saved: Dinner with Marco Thu, Dec 31, 7:00 PM Done Undo Open Event”
+> leave it
+  “Left as It Is · Nothing Was Changed”
+
+*> dinner with Marco Thursday at 7
+  + event Dinner with Marco
+  “Saved: Dinner with Marco Thu, Dec 31, 7:00 PM Done Undo Open Event”
+> don't remind me about it
+  ~ event Dinner with Marco
+  “Dinner with Marco · Reminder Off Done Undo Open Event”
+
+> dinner with Marco Thursday at 7
+  + event Dinner with Marco
+  “Saved: Dinner with Marco Thu, Dec 31, 7:00 PM Done Undo Open Event”
+> I don't want an alert for it
+  ~ event Dinner with Marco
+  “Dinner with Marco · Reminder Off Done Undo Open Event”
+
+*> dinner with Marco Thursday at 7
+  + event Dinner with Marco
+  “Saved: Dinner with Marco Thu, Dec 31, 7:00 PM Done Undo Open Event”
+> delete the reminder
+  ~ event Dinner with Marco
+  “Dinner with Marco · Reminder Off Done Undo Open Event”
+
+> dinner with Marco Thursday at 7
+  + event Dinner with Marco
+  “Saved: Dinner with Marco Thu, Dec 31, 7:00 PM Done Undo Open Event”
+> delete the event
+  “Delete Dinner with Marco? Thu, Dec 31, 7:00 PM Delete Event Not Now”
+
+*> dinner with Marco Thursday at 7
+  + event Dinner with Marco
+  “Saved: Dinner with Marco Thu, Dec 31, 7:00 PM Done Undo Open Event”
+> move it
+  “Move Dinner with Marco to When? Nothing Changed Yet Answer Not Now”
+
+> dinner with Marco Thursday at 7
+  + event Dinner with Marco
+  “Saved: Dinner with Marco Thu, Dec 31, 7:00 PM Done Undo Open Event”
+> actually cancel it
+  - event Dinner with Marco
+
+> dinner with Marco Thursday at 7
+  + event Dinner with Marco
+  “Saved: Dinner with Marco Thu, Dec 31, 7:00 PM Done Undo Open Event”
+> at 6 instead
+  ~ event Dinner with Marco
+  “Moved Dinner with Marco, Now Thu, Dec 31, 6:00 PM Was Thu, Dec 31, 7:00 PM Done Undo Open Event”
+
+*> dinner with Marco Thursday at 7, no reminder
+  + event Dinner with Marco
+  “Saved: Dinner with Marco Thu, Dec 31, 7:00 PM No Reminder Done Undo Open Event”
+
+> dinner with Marco Thursday at 7 and don't remind me about it
+  + event Dinner with Marco
+  “Saved: Dinner with Marco Thu, Dec 31, 7:00 PM No Reminder Done Undo Open Event”
+
+> dinner with Marco Thursday at 7 without a reminder
+  + event Dinner with Marco
+  “Saved: Dinner with Marco Thu, Dec 31, 7:00 PM No Reminder Done Undo Open Event”
+
+> add call the vet, no reminder
+  + task Call the Vet
+  “Saved: Call the Vet Done Undo Open Task”
+
+*> move practice to 6 and no reminder
+  ~ event Team Practice
+  “Both Done Moved Team Practice, Now Mon, Dec 28, 6:00 PM Was Mon, Dec 28, 5:00 PM Team Practice · Reminder Off Undo Both”
+
+*> don't remind me about practice
+  ~ event Team Practice
+  “Team Practice · Reminder Off Done Undo Open Event”
+
+> don't remind me about practice on monday
+  ~ event Team Practice
+  “Team Practice · Reminder Off Done Undo Open Event”
+
+> don't remind me to call mom
+  “I Can't Find Call Mom in Your Reminders · Nothing Was Changed”
+
+*> remove the reminder from practice
+  ~ event Team Practice
+  “Team Practice · Reminder Off Done Undo Open Event”
+
+> I don't want a reminder for practice
+  ~ event Team Practice
+  “Team Practice · Reminder Off Done Undo Open Event”
+
+*> reminder: practice moved to 6
+  “Move It on Your Calendar? Nothing Was Changed Move It Team Practice · Mon, Dec 28, 6:00 PM Just Remember It Practice moved to 6 Something Else Not Now”
+
+> friendly reminder: practice moved to 6
+  “Move It on Your Calendar? Nothing Was Changed Move It Team Practice · Mon, Dec 28, 6:00 PM Just Remember It Practice moved to 6 Something Else Not Now”
+
+> Reminder: practice is cancelled Monday
+  “Take It Off Your Calendar? Nothing Was Changed Cancel It Team Practice · Mon, Dec 28, 5:00 PM Just Remember It Practice is cancelled Monday Something Else Not Now”
+
+> reminder: the meeting moved to 6
+  + brain_memory The meeting moved to 6
+  “HAiGEN will remember that: The meeting moved to 6 Done Undo Open Fact”
+
+> reminder: practice is at 5
+  “Team Practice Is on Your Calendar Already · Mon, Dec 28, 5:00 PM Team PracticeOpen Event”
+
+> reminder: kids are off school monday
+  + event Kids Off School
+  “Saved: Kids Off School Mon, Dec 28, All Day Done Undo Open Event”
+
+*> remind me tomorrow practice got moved to 6
+  + task Practice Got Moved to 6
+  “Saved: Practice Got Moved to 6 Sun, Dec 27, 8:00 AM Just Once Done Undo Open Task”
+
+> reminder for friday: dentist is cancelled
+  + task Dentist Is Cancelled
+  “Saved: Dentist Is Cancelled Fri, Jan 1, 8:00 AM Just Once Done Undo Open Task”
+
+> print it
+  “Print What? Nothing saved yet Answer Not Now”
+
+> hang it up
+  “Hang What Up? Nothing saved yet Answer Not Now”
+
+> turn off my alarm
+  “No Alarm Set”
+
+> turn off the stove reminder
+  “I Can't Find Stove in Your Reminders · Nothing Was Changed”
+
+> ugh don't remind me
+  “Got it · Nothing was saved”
+
+*> reminder: practice moved to 6
+  “Move It on Your Calendar? Nothing Was Changed Move It Team Practice · Mon, Dec 28, 6:00 PM Just Remember It Practice moved to 6 Something Else Not Now”
+> [Move It]
+  ~ event Team Practice
+
+> reminder: practice moved to 6
+  “Move It on Your Calendar? Nothing Was Changed Move It Team Practice · Mon, Dec 28, 6:00 PM Just Remember It Practice moved to 6 Something Else Not Now”
+> [Just Remember It]
+  + brain_memory Practice moved to 6
+  “HAiGEN will remember that: Practice moved to 6 Done Undo Open Fact”
+
+> set an alarm for 6:30
+  + task Wake Up
+  “Saved: Wake Up Sun, Dec 27, 6:30 AM Just Once Done Undo Make It 6:30 PM Open Task”
+> turn off my alarm
+  ~ task Wake Up
+  “Wake Up · Reminder Off Done Undo Open Task”
+
+> remind me every day at 8am to take my vitamins
+  + task Take My Vitamins
+  “Saved: Take My Vitamins 8:00 AM Every Day Done Undo Open Task”
+> turn off the vitamins reminder
+  ~ task Take My Vitamins
+  “Take My Vitamins · Reminder Off Done Undo Open Task”
+> turn it back on
+  ~ task Take My Vitamins
+  “Take My Vitamins · Reminder On Done Undo Open Task”
+
+*> add eggs
+  + task Eggs
+  “Saved: Eggs Done Undo Open Task”
+> actually delete buy milk
+  “Delete This Task? Buy milk My Inbox · No due date Delete Task Not Now”
+
+> add eggs
+  + task Eggs
+  “Saved: Eggs Done Undo Open Task”
+> actually mark buy milk done
+  ~ task Buy milk
+  “Done: Buy milk Undo Open Task”
+
+> add eggs
+  + task Eggs
+  “Saved: Eggs Done Undo Open Task”
+> actually move practice to 6
+  ~ event Team Practice
+  “Moved Team Practice, Now Mon, Dec 28, 6:00 PM Was Mon, Dec 28, 5:00 PM Done Undo Open Event”
+
+*> add eggs
+  + task Eggs
+  “Saved: Eggs Done Undo Open Task”
+> on second thought remind me to call kim at 5
+  + task Call Kim
+  “Saved: Call Kim Sun, Dec 27, 5:00 PM Just Once Done Undo Open Task”
+
+*> add eggs
+  + task Eggs
+  “Saved: Eggs Done Undo Open Task”
+> at 5 remind me to call kim
+  + task Call Kim
+  “Saved: Call Kim Sun, Dec 27, 5:00 PM Just Once Done Undo Open Task”
+
+> add eggs
+  + task Eggs
+  “Saved: Eggs Done Undo Open Task”
+> on second thought tuesday
+  ~ task Eggs
+  “Moved to Tue, Dec 29: Eggs Done Undo Open Task”
+
+> add eggs
+  + task Eggs
+  “Saved: Eggs Done Undo Open Task”
+> actually never mind
+  - task Eggs
+
+> add eggs
+  + task Eggs
+  “Saved: Eggs Done Undo Open Task”
+> actually oat milk
+  “Oat Milk, Not Eggs? Nothing Changed Yet Change It Add It Too Something Else Not Now”
+> [Change It]
+  ~ task Eggs
+
 ## Just Talk
 
 > spent 30 minutes on the report

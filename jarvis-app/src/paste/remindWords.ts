@@ -35,12 +35,14 @@ const LEAD = new RegExp(`^${POLITE}(?:(${ASKS})\\s+)?(?:me\\s+|us\\s+)?(?:(an?|a
 /** Where it is kept, which is nothing it says: "add a reminder to my phone for 9". */
 const WHERE = /^\s+(?:to|on|in)\s+(?:my|the)\s+(?:phone|calendar|list|schedule|reminders?|app)\b/i, SAYS = /^(to|about|that|of|for|saying|that\s+says|which\s+says|called|named)\s+(\S.*)$/i;
 
+/** "The dentist is cancelled", "practice moved to 6": a sentence of its own, and no name for a thing. */
+const SAYS_SO = /^(?:[\w'\u2019&-]+\s+){1,6}?(?:is|are|was|were|isn['\u2019]?t|aren['\u2019]?t|will|won['\u2019]?t|has|have|had|got|gets|moved|starts?|started|ends?|needs?|goes|comes|cancell?ed|closes?|closed|opens?|expires?)\b|^(?:[\w-]+\s+){0,5}[\w-]+['\u2019]s\s+(?:cancell?ed|moved|off|out|closed|late|due|at|on|in|not|now|been|going|coming|\d)/i;
 /** "Remind me to call mom", "remind me about the dentist", from the word that joins them. */
 function thing(join: string, words: string, does: (t: string) => boolean): string {
   const t = words.trim(), j = join.toLowerCase();
   // "A reminder to the dentist appointment" is about it: what is done is never led by "the".
   if (j === "to") return `${/^(?:the|my|our|his|her|their|this|that)\b/i.test(t) ? "about" : "to"} ${t}`;
-  return does(t) ? `to ${t}` : j === "that" ? `that ${t}` : `about ${t}`;
+  return does(t) ? `to ${t}` : j === "that" || (/^[:s]/.test(j) && SAYS_SO.test(t)) ? `that ${t}` : `about ${t}`;
 }
 /** When first, and then what: a list of things keeps its hour, and the hour is never taken for the thing's own ("about the dentist tomorrow at 9" is the dentist's). */
 const asked = (when: string, what: string): string => `remind me ${when ? `${when} ` : ""}${what}`;

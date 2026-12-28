@@ -394,7 +394,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
       end: clock("Its new end."),
       title: words(120, "Its new name."),
       location: words(120, "Its place."),
-      alert_minutes: { type: "integer", minimum: 0, maximum: 40320, description: "How long before it to alert them." },
+      alert_minutes: { type: "integer", minimum: -1, maximum: 40320, description: "How long before it to alert them. -1: no alert for it at all." },
       person_ref: ref("Who it is with."),
       add_note: words(2000, "Words to add to it."),
       on: day("For one that repeats: which day of it they mean."),

@@ -66,6 +66,8 @@ const WHOEVER = "(?:[Ii]|[Ww]e|[Tt]hey|[Hh]e|[Ss]he|[Cc]oach|(?:[Mm]y|[Tt]he|[Oo
 export function readEventChange(raw: string): EventChange | null {
   if (raw.length > 240 || /\n/.test(raw.trim())) return null;
   let t = tidyAsk(raw);
+  // "Remind me tomorrow practice got moved to 6" is something to be told tomorrow. It was read as a move of something called Remind Me Tomorrow (27 December 2026).
+  if (/^(?:(?:and|also|then|please)\s+)*remind\s+me\b/i.test(t)) return null;
   const scope = EVERY.test(t) || new RegExp(`^(?:${MOVES}|cancel)\\s+(?:all|every)\\b`, "i").test(t) ? "all" as const : JUST.test(t) ? "one" as const : undefined;
   t = t.replace(EVERY, " ").replace(JUST, " ").replace(new RegExp(`^(${MOVES}|cancel)\\s+(?:all(?:\\s+of)?(?:\\s+(?:my|the))?|every)\\s+`, "i"), "$1 ").replace(/\s{2,}/g, " ").trim();
   // "Move it to Friday", "cancel that": the thing is the one just shown, and what it is moved to has to be a day or a clock ("change it to oat milk" is
@@ -127,7 +129,7 @@ export function readEventChange(raw: string): EventChange | null {
   const gone = new RegExp(`^${NOT_WHO}(.+?)\\s+(?:just\\s+|already\\s+)?(?:cancell?ed|called\\s+off|rained\\s+out)(?:\\s+on\\s+(?:me|us))?(?:\\s+(?:(?:on|for)\\s+)?(.+))?$`, "i").exec(t);
   if (gone && (!gone[2] || isWhen(gone[2]))) return out({ kind: "cancel", query: naming(gone[1]! + (gone[2] ? ` ${gone[2]}` : "")) }, true);
   const none = /^(?:there(?:['\u2019]s|\s+is|\s+isn['\u2019]?t)\s+|(?:i|we)\s+(?:have|don['\u2019]?t\s+have|no longer have)\s+)?(?:no\s+(?:more\s+)?|any\s+|a\s+)?(.+)$/i.exec(t);
-  if (none && /^(?:no\s+(?!,)|there(?:['\u2019]s|\s+is)\s+no\s|there\s+isn|(?:i|we)\s+(?:have\s+no\s|don['\u2019]?t\s+have\s|no longer have\s))/i.test(t)) return out({ kind: "cancel", query: naming(none[1]!) }, true);
+  if (none && !/^(?:no|any)\s+(?:more\s+)?(?:reminders?|alerts?|notifications?)\b/i.test(t) && /^(?:no\s+(?!,)|there(?:['\u2019]s|\s+is)\s+no\s|there\s+isn|(?:i|we)\s+(?:have\s+no\s|don['\u2019]?t\s+have\s|no longer have\s))/i.test(t)) return out({ kind: "cancel", query: naming(none[1]!) }, true);
   return null;
 }
 

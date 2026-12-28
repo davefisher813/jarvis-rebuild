@@ -140,7 +140,7 @@ export function asHis(c: ProposalContent, s: Said): ProposalContent | null {
         case "repeat": return (set.again ? REPEATS.test(said) : /\b(?:stop|end|quit|once|repeat\w*|recur\w*|any ?more|no longer|one[- ]?time)\b/i.test(said)) && time(set.start) && (!set.until || !!due(set.until)) ? c : null;
         case "until": return WHEN.test(said) && (when().days.has(set.day) || TRICKY.test(said) || LASTLY.test(said)) ? c : null;
         case "skip": return /\b(?:skip|not|no|off|miss|without|except)\b/i.test(said) && !!due(set.day) ? c : null;
-        case "alert": return LENGTH.test(said) ? c : null;
+        case "alert": return (set.mins !== null && set.mins < 0 ? /\b(?:no|not|never|don['\u2019]?t|stop|off|mute|silence|quiet|without|kill)\b/i : LENGTH).test(said) ? c : null;
         case "person": return !set.person || hisWords(set.name.split(/\s+/)[0]!, said) ? c : null;
         case "amount": case "saved": return amounts(said).has(set.cents) ? c : null;
       }

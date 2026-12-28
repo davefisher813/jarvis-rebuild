@@ -55,6 +55,8 @@ export function readDelete(raw: string): DeleteAsk | null {
   }
   // "Remove the old deck boards", "clear the garage" and "empty the dishwasher" are chores. Only these verbs are said to an app about one thing.
   if (!/^(?:delete|erase|trash)$/.test(verb) && !/^(?:the\s+|my\s+)?(?:task|event|note|reminder)\b|\s(?:task|to-?do|event|note|reminder)$/i.test(rest)) return null;
+  // "Delete the reminder" is the one just said or shown.
+  if (/^(?:the|my|this|that)\s+(?:task|event|note|reminder|one)$/i.test(rest)) return { kind: "one", query: "that one" };
   // "the task X" and "the X task" both name X.
   const query = rest.replace(/^(?:the\s+|my\s+|this\s+)?(?:(?:task|event|note|reminder)\s+(?:called\s+|named\s+)?)?/i, "").replace(/\s+(?:task|event|note|reminder)$/i, "").replace(/^["“]|["”]$/g, "").trim();
   return query ? { kind: "one", query } : { kind: "other", what: "that" };
@@ -257,9 +259,12 @@ export function readNextAsk(raw: string, now: Date = new Date()): { day: string;
 }
 
 /** "Undo that", "undo", "put it back": the last change, taken back. */
-export const readUndo = (raw: string): boolean => /^(?:(?:no|wait|oops|actually|never\s?mind),?\s+)*(?:undo(?: (?:that|it|this|those|these|them|both|everything|all|all of (?:that|it|those|them)|what you (?:just )?did|the last (?:one|change|thing|two|few)))?|put (?:it|that|them|those) back(?: (?:how|the way) (?:it was|they were))?|take (?:that|it) back|change (?:it|that) back|scratch that|reverse (?:that|it)|revert(?: (?:that|it))?|(?:i )?did(?:n['\u2019]?t| not) mean (?:to do )?that)$/i.test(tidy(raw));
+export const readUndo = (raw: string): boolean => /^(?:(?:no|wait|oops|actually|never\s?mind),?\s+)*(?:undo(?: (?:that|it|this|those|these|them|both|everything|all|all of (?:that|it|those|them)|what you (?:just )?did|the last (?:one|change|thing|two|few)))?|(?:put|bring) (?:it|that|them|those) back(?: (?:how|the way) (?:it was|they were))?|take (?:that|it) back|change (?:it|that) back|scratch that|reverse (?:that|it)|revert(?: (?:that|it))?|(?:i )?did(?:n['\u2019]?t| not) mean (?:to do )?that)$/i.test(tidy(raw));
+/** "Take it off", "get that off my list": the one just said or shown, taken away. The word that points at it, or null. "Take that down" is a note to write and
+ *  "take it off the wall" a chore. It was kept as a task called Take It Off (27 December 2026). */
+export const readOffIt = (raw: string): string | null => /^(?:(?:no|ok|okay|and|just|please|actually|wait|oops|can you|could you|you can)[,\s]+)*(?:take|get|pull)\s+(it|that|this|them|those|these|both|that one|this one)\s+(?:back\s+)?(?:off(?:\s+(?:of\s+)?(?:there|here|(?:my|the)\s+(?:(?:to-?\s?do|task|reminders?)\s+)?(?:lists?|calendar|schedule|tasks?|to-?\s?dos?|reminders?|plate|agenda)))?|out\s+of\s+(?:there|here|(?:my|the)\s+(?:(?:to-?\s?do|task)\s+)?(?:lists?|calendar|schedule|tasks?|reminders?)))$/i.exec(tidy(raw))?.[1]?.toLowerCase() ?? null;
 /** "Cancel that", said right under what was just done, is about that. Anywhere else it is about whatever was being talked about. */
-export const readTakeBack = (raw: string): boolean => /^(?:(?:no|wait|oops|actually),?\s+)*(?:cancel (?:that|it)|never\s?mind (?:that|it)|forget (?:that|it)(?: one)?|remove (?:that|it)|delete (?:that|it)|erase (?:that|it))$/i.test(tidy(raw));
+export const readTakeBack = (raw: string): boolean => !!readOffIt(raw) || /^(?:(?:no|wait|oops|actually),?\s+)*(?:cancel (?:that|it)|never\s?mind (?:that|it)|forget (?:that|it)(?: one)?|remove (?:that|it)|delete (?:that|it)|erase (?:that|it))$/i.test(tidy(raw));
 
 /** Does this line belong in the conversation and never in a filing lane, whichever box it was typed in? */
 export const neverFiled = (raw: string, names: readonly string[] = []): boolean =>

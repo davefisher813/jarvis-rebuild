@@ -368,7 +368,7 @@ async function editOne(c: Extract<AppChange, { kind: "edit" }>, day: string, own
   const title = set.act === "rename" ? set.to : now.title;
   const made = await own.moveOneDay(item.id, day, { title, opts: {
     ...dayCopy(now), date: day, start: now.start, ...(now.end ? { end: now.end } : {}),
-    ...(set.act === "place" ? { location: set.to } : set.act === "length" ? { end: set.end } : set.act === "alert" ? { remindMin: set.mins } : set.act === "area" ? { category: set.area }
+    ...(set.act === "place" ? { location: set.to } : set.act === "length" ? { end: set.end } : set.act === "alert" ? { remindMin: set.mins ?? undefined } : set.act === "area" ? { category: set.area }
       : set.act === "note" ? { notes: [now.notes, set.add].filter(Boolean).join("\n") } : {}),
     ...(set.act === "person" ? { personId: set.person ?? undefined } : {}),
   } }, c.copyId);

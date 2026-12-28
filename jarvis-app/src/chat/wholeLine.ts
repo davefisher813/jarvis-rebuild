@@ -29,7 +29,7 @@ import { oneOf, secondHalf, withIt, type Half } from "./sameThing";
 import { normalizeSpoken } from "../paste/spoken";
 import { onlyWhen, readWhen } from "../paste/when";
 import { toEach } from "./messageWords";
-import { BY_PHONE, blind, oneThing, type LineContext, type Read, type Refs } from "./oneThing";
+import { BY_PHONE, blind, oneThing, type LineContext, type Read, type Refs, notice } from "./oneThing";
 import { pointed } from "./pointing";
 import { wholly } from "./alsoDoes";
 import { manyNamed } from "./manyNamed";
@@ -111,7 +111,7 @@ async function onIt(half: Half, desk: Desk, c: LineContext): Promise<Part[] | nu
   // "The plumber is sorted, tick it off for me": said twice, and done once.
   if (e.act === "done" && ((last.kind === "update_task" && last.change.done) || (last.kind === "edit" && last.set.act === "done"))) return [...parts.slice(0, at), { ...parts[at]!, text: `${parts[at]!.text}, ${half.words}` }];
   if (id) {
-    const read = await oneThing(e.act === "place" ? `set the place of it to ${e.to}` : e.act === "note" ? `add a note to it: ${e.add}` : e.act === "alert" ? `remind me ${e.mins} minutes before it` : half.words, desk, { ...c, part: true, pin: id });
+    const read = await oneThing(e.act === "place" ? `set the place of it to ${e.to}` : e.act === "note" ? `add a note to it: ${e.add}` : e.act === "alert" ? (e.mins < 0 ? "no reminder on it" : `remind me ${e.mins} minutes before it`) : half.words, desk, { ...c, part: true, pin: id });
     return read.kind === "do" ? [...parts, { text: half.words, read }] : null;
   }
   const area = e.act === "area" ? (await desk.areas()).find((a) => a.data.name.toLowerCase() === e.to.toLowerCase().replace(/^(?:my|the)\s+/, "").replace(/\s+(?:area|category|folder)$/, "").trim()) : undefined;
@@ -132,6 +132,8 @@ export async function wholeLine(said_: string, desk: Desk, c: LineContext, asked
   const today = desk.today, names = (await desk.people()).map((p) => p.data.name), means = (s: string) => bornOn(plainly(finalMeaning(namesBig(s, names), today, names)), today), text = means(said_), asked = asked_ === said_ ? text : means(asked_);
   const steps = readPlan(text, today);
   if (steps && steps.length > 1) { const chain = await chained(text, steps, desk, c); if (chain) return chain; }
+  const noted = await notice(text, desk, c);
+  if (noted) return [{ text, read: noted }];
   // "Kim sent the contract, take it off my waiting list" is one thing said twice, and a list with its lines is one list.
   const whole = await wholly(text, asked, desk, c);
   if (whole) return [{ text, read: whole }];

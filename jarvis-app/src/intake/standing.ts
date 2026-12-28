@@ -11,7 +11,7 @@ import type { WaitingItem } from "../substrate/waiting/types";
 import { dayOfRev } from "./mark";
 import { inPrivateArea } from "../categories/privateAreas";
 import { urgencyFor } from "../tasks/grouping";
-import { dayGoneBy, scheduleKindOf, viewOf } from "../tasks/reminders";
+import { dayGoneBy, repeatRuleOf, scheduleKindOf, viewOf } from "../tasks/reminders";
 import { addDays, isAllDay, nextOccurrence, occursOn } from "../schedule/calendar";
 import { durationOf, overlapsOn } from "../schedule/dayEdit";
 
@@ -49,6 +49,8 @@ function taskNow(f: RaisedFinding, id: string, l: Lists): Standing | "over" | "l
     return !dated && !t.data.due && !t.data.recurrence ? is("no_date") : elseOver(f);
   }
   if (!r) return "over";
+  // When it comes round is not something this build can read: nothing is worked out from it, and it stays where he can see it.
+  if (typeof repeatRuleOf(r).kind !== "string") return "leave";
   if (aboutNow(f, l)) {
     const v = viewOf(t, l.today, l.now);
     if (v && !v.unscheduled) return v.done || v.letGo ? "over" : is(v.missed ? "missed" : "next", v.time);

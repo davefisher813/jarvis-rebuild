@@ -136,6 +136,13 @@ export function gapped(text: string): string | null {
   const m = WHICH.exec(text) ?? BY_WORD.exec(text);
   return m ? `${text.slice(0, m.index)}\u2026${text.slice(m.index + m[0].length)}` : null;
 }
+/** A thing to do, and nothing in it that says to what: "Print It", "Hang Them Up", "Get It Done". What to ask, and the word to put the answer in place of. Null: it
+ *  says what itself, or it is only a way of talking. With nothing before it that it could mean, it was kept under that name (27 December 2026). */
+const DOES_TO = new RegExp(`^(?:(?:just|also|now)\\s+)*([a-z][\\w'\\u2019-]*(?:\\s+(?:${PART}))?)\\s+(it|that|this|them|those|these)((?:\\s+(?:${PART}|done|ready))?)(?:\\s+(?:there|here|too|also|again|now|first|later|asap|for\\s+me))*[.!]*$`, "i"), TO_SOMEBODY = /^(?:call|text|e-?mail|tell|ask|meet|invite|thank|visit|message|remind)\b/i;
+export function doesToWhat(title: string): { ask: string; word: string } | null {
+  const m = IDIOM.test(title) ? null : DOES_TO.exec(title.trim());
+  return m ? { ask: `${m[1]} ${TO_SOMEBODY.test(m[1]!) && !/^(?:it|this|that)$/i.test(m[2]!) ? "Who" : "What"}${m[3]!}?`, word: m[2]!.toLowerCase() } : null;
+}
 /** Nothing in it but the word that points: "It", "That", "Do the First One", "Save That". It is never the name of anything. */
 export const onlyPoints = (title: string): boolean => /^(?:just\s+|only\s+)?(?:every|each|this|that)\s+(?:one|time)$/i.test(title.trim()) || /^(?:(?:do|get|save|note|add|keep|put|log|make|remember|handle|finish)\s+)?(?:about\s+)?(?:it|that|this|them|those|these|both|all\s+of\s+(?:it|them|those)|(?:this|that)\s+one|(?:the\s+)?(?:first|second|third|fourth|fifth|last|top|other|next)(?:\s+(?:one|ones|two|three|couple|thing|task|item))?)(?:\s+(?:down|too|also))?[.!]*$/i.test(title.trim());
 

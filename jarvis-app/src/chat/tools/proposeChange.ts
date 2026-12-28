@@ -11,6 +11,7 @@ import { movedFrom, scheduleKindOf } from "../../tasks/reminders";
 import { weekdayOf } from "../../shared/rhythm";
 import { eventRepeat, skipOf, taskComesBack, taskRepeat } from "../again";
 import { alertFor, repeats } from "../alertFor";
+import { NO_REMINDER } from "../../schedule/eventRemind";
 import { cancelOf, moveOf, repeatMove } from "../build";
 import { revokePreview } from "../rules";
 import type { Slot } from "../eventChange";
@@ -192,7 +193,8 @@ export function makeChanges(deps: ProposeDeps): Record<ChangeName, Proposer> {
     if (place && place !== e.location) out.push(change({ act: "place", to: titleCase(place) }, one));
     if (input.person_ref !== undefined) { const p = await contact(input.person_ref, desk); if (p.id !== e.personId) out.push(change({ act: "person", person: p.id, name: p.data.name }, one)); }
     if (note) out.push(change({ act: "note", add: note }, one));
-    if (alert !== undefined) {
+    if (alert !== undefined && alert < 0) out.push(change({ act: "alert", mins: NO_REMINDER }, one));
+    else if (alert !== undefined) {
       const a = alertFor({ ...ev, data: { ...e, date: moves && !again ? date : e.date, start } }, moves ? date : on, alert, { today: t, now: desk.now, morning: deps.morning?.() ?? "08:00", one: !!one });
       if ("past" in a) throw new ToolFailure("past_time", `${a.past}, so it could not ring.`);
       out.push(a.change);

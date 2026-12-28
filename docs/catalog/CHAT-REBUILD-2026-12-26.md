@@ -81,6 +81,16 @@ Team calls, inside his settled picks. Each is held by kept conversations.
   another, and he is asked of what (`chat/keepThat.ts`).
 - **His alarm is one thing** (`hisAlarm`, `alarmsOf`): "set my alarm for 6:30" moves the one he has, "when is my alarm" is answered from it, and with two of them he is asked
   which. A bare hour of an alarm is the morning's, with the evening one a tap on the receipt. It is a reminder with a time: the phone does not ring like a clock.
+- **What rings for a thing is turned off and on in any order of words** (`changeWords.ts` `readBell`, read in `oneThing.ts` `quieting` before anything can be taken for a delete): "turn the
+  reminder off", "no reminder on that", "don't remind me about practice", "remove the reminder from practice". The thing stays; the receipt says "Reminder Off", with Undo. It works on a task and
+  on an event (its alert goes to None). "Delete the reminder" is the reminder itself when it is a reminder, and only its alert when it is an event. "Don't remind me" alone is a way of talking, except right
+  under something just done. Before this, "remove the reminder from practice" offered to delete practice.
+- **"Dinner with Marco Thursday at 7, no reminder"** is one event with none, and the words are not part of its name.
+- **A notice that starts "Reminder:" is not an order** (`notice`): "Reminder: practice moved to 6" asks, Move It or Just Remember It. It used to move his practice.
+- **"Leave it" changes nothing.** It used to take back what he had just saved. "Take it off", "take that off my calendar" and "off my plate" are about the thing, never about the last change made to it.
+- **A line that opens "on Tuesday" or "at 5 instead" is about what was just saved only when there is nothing else in it** (`justWhen`). "At 5 remind me to call Kim", said after another task, moved that task.
+- **"Actually delete the milk task" is an order of its own**, and "actually oat milk" after "add eggs" is one tap: Change It, or Add It Too. A verb with only a pointing word ("print it", "hang it up") is
+  asked about, never saved as a task called Print It.
 - **"Remind me at 9 that the roster is due Monday"**: 9 is when, and the rest is what he is told, whole.
 - "Order more baseballs", "book a plumber": his list or his agents, one tap. "Book THE plumber", "order THE uniforms": his to do, saved.
 - What he says he DID ticks what it surely was. If nothing of his matches, it is heard and nothing is made of it.

@@ -32,10 +32,18 @@ wait or asking for the board was handed nothing. So it is the coming in that bri
 - **He can ask about all of it in his own words**, AI on, off or out of reach, and the model is not what answers (`chat/records/flagged.ts`): "what did my agents flag",
   "why did Dot flag the van", "clear them", "mark them done", "did anybody look at my schedule today", "what do my agents need from me", "don't let Dot see my
   schedule", "undo". What is said is read from the server's record. A record that did not answer is said to be unread.
-- **Clearing is told to the server when its Undo is over** (two minutes, or when he leaves the app), because nothing on the server brings one back.
+- **Clearing is told to the server when its Undo is over** (two minutes, or when he leaves the app), because nothing on the server brings one back. That is so for
+  the card's own buttons, for "clear them" typed or spoken, and for Clear These in Needs You: Undo in any of the three brings the flags back.
+- **One thing of the app's own at a time.** While the opening line about what needs him stands in the conversation, the card waits. It comes after that line has gone:
+  swiped, tapped, or spoken past.
+- **An assistant's words are shown whole** on the sheet in Needs You, under the thing they are about and in quotes, never cut at one line. A flag is called by who raised it
+  and what it is ("What Dot Flagged"), and an assistant that flagged something is said to have been in, whether or not it called check-in.
 - **Things that belong to a day carry it.** An answer about today's practice or this morning's reminder used to hold for good, so a weekly event answered once
   never came up again. The revision now names the day (`<rev>@2026-12-27`), and next week's is a new finding.
 - **A one-time reminder whose day was yesterday is old today.** It used to take two days, so for one day nobody was told of it.
+
+The walk: `tools/speech/agentIntake.mjs` (26 checks in the real app at 430, light and dark, with a stand-in account): the card, its receipt and Undo, a pile as one card, the line in
+Needs You, the sheet, what he asks about it, and that none of it is drawn while he types or under the opening line.
 
 Proof: `src/substrate/gateway/entry.test.ts`, `src/intake/entry.test.ts`, `api/_agentIntake.test.ts` (the deployed edge function, end to end against a stand-in
 database), `src/chat/ChatFlow.raised.test.tsx` (both sides against one another), and the battery (below).

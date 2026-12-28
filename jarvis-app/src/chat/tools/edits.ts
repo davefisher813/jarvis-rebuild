@@ -27,7 +27,8 @@ export type RecordSet =
   | { act: "area"; area: string; name: string }
   | { act: "place"; to: string }
   | { act: "length"; end: string }
-  | { act: "alert"; mins: number }
+  /** Told this long before an event. Below zero nothing rings for it, and null is back to the usual ones (schedule/eventRemind.ts). */
+  | { act: "alert"; mins: number | null }
   /** A project put down for now, or picked up again. */
   | { act: "hold"; on: boolean }
   /** Whose it is. Null takes the person off. */
@@ -99,7 +100,7 @@ export function saysOf(set: RecordSet): string {
     case "area": return `In ${set.name}`;
     case "place": return `At ${plain(set.to)}`;
     case "length": return `Ends at ${at(set.end)}`;
-    case "alert": return `Alert ${spanWords(set.mins)} Before`;
+    case "alert": return set.mins === null ? "Reminder On" : set.mins < 0 ? "Reminder Off" : `Alert ${spanWords(set.mins)} Before`;
     case "repeat": return set.again ? againWords(set.again, set.day) : "Does Not Repeat";
     case "until": return `Through ${weekdayShortDate(set.day)}`;
     case "skip": return `Skipped ${weekdayShortDate(set.day)}`;
