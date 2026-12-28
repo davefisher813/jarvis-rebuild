@@ -74,7 +74,7 @@ export function readSpan(q: string, today: string, o: { past?: boolean; early?: 
 /** "WHAT'S DUE BY WEDNESDAY" IS EVERYTHING UP TO WEDNESDAY (28 December 2026). It was answered with Wednesday alone, so what was late and what was due
  *  Monday and Tuesday were not in it. "How long until Friday" asks for a number, and "before practice Friday" is about the practice. */
 const A_DAY = `(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day|mon|tue|wed|thu|fri|sat|sun|week(?:end)?|month|year|(?:${MONTHS.map((x) => `${x}|${x.slice(0, 3)}`).join("|")})\\b|\\d{1,2}(?:st|nd|rd|th)\\b|\\d{1,2}\\/\\d{1,2})`;
-const UP_TO = new RegExp(`\\b(by|before|until|till|til|through|thru|between now and|from now (?:to|until|till|through|thru)|from today (?:to|until|till|through|thru))\\s+((?:the\\s+)?(?:very\\s+)?end\\s+of\\s+)?(?:(?:the|this|my|next|coming|day\\s+after)\\s+)*${A_DAY}`);
+const UP_TO = new RegExp(`(?<!\\b(?:run|walk|talk|take|go|going|step|look|looking|read|get|lead|guide)\\s+(?:(?:me|us|you)\\s+)?)\\b(by|before|until|till|til|through|thru|between now and|from now (?:to|until|till|through|thru)|from today (?:to|until|till|through|thru))\\s+((?:the\\s+)?(?:very\\s+)?end\\s+of\\s+)?(?:(?:the|this|my|next|coming|day\\s+after)\\s+)*${A_DAY}`);
 function upTo(q: string, s: AskSpan, today: string): AskSpan {
   const m = UP_TO.exec(q);
   if (!m || /\bhow (?:long|many|much|soon)\b/.test(q)) return s;

@@ -40,7 +40,7 @@ function task(d: TaskData, s: BriefShelf, who: (id: string | undefined) => strin
   }
   const steps = d.steps ?? [], late = d.due && !d.done ? (d.due < s.today ? " (late)" : d.due === s.today ? " (today)" : "") : "";
   return join([d.done && "done", d.due && `due ${dayIs(d.due)}${late}`, d.recurrence && `comes back ${d.recurrence}`, (d.priority === "high" || d.priority === "low") && `${d.priority} priority`,
-    steps.length > 0 && `${steps.filter((x) => x.done).length} of ${steps.length} steps done`, person && `about ${person}`]);
+    steps.length > 0 && `steps done: ${steps.filter((x) => x.done).length} of ${steps.length}`, person && `about ${person}`]);
 }
 
 function event(d: EventData, s: BriefShelf, who: (id: string | undefined) => string | undefined): string {

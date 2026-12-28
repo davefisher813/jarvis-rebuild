@@ -11650,3 +11650,27 @@
 
 > last thing I bought was a glove
   “Got it · Nothing was saved”
+
+*> I've decided, no more. Friday night lessons. I'm just too fried by then.
+  + decision_record 
+  “Saved decision · No more Friday night lessons Done Undo Open Decision”
+
+*> Remind me, tomorrow, around 7 PM to charge the camera.
+  + task Charge the Camera
+  “Saved: Charge the Camera Sun, Dec 27, 7:00 PM Just Once Done Undo Open Task”
+
+*> can you send Marco a text and just say I'm gonna be late
+  “Text Marco Diaz? To (555) 201-3344 I'm gonna be late. Open in Messages Not Now”
+
+> the quote came back and it was $300 for uniforms
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
+
+*> can you run me through tomorrow
+  “Tomorrow Starts at 10:00 AM With Session with Kim and Ends at 8:00 PM 10:00 AM · Session with Kim 7:00 PM · Dinner with Marco Open · 8:00 AM to 10:00 AM, 11:00 AM to 7:00 PM, 8:00 PM to 9:00 PM Room for · Finish the monthly report As of 5:45 PM Session with KimOpen Event 2 More SourcesDinner with Marco Finish the monthly report”
+
+*> can I fit something in Thursday in the afternoon
+  “Yes · Nothing on Your Calendar Thursday Afternoon, Dec 31”
+
+*> Nine o'clock the bank needs a call so give me a nudge
+  + task Call the Bank
+  “Saved: Call the Bank Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”

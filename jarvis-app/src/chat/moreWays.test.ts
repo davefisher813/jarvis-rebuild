@@ -37,6 +37,9 @@ describe("one of the ways he says it", () => {
     ["remind me friday 7:30am bring extra tees", "remind me friday 7:30am to bring extra tees"], ["remind me sat 9am pick up cones", "remind me Saturday 9am to pick up cones"], ["remind me at 7:30 bring the tees", "remind me at 7:30 to bring the tees"],
     ["remind me friday 8am practice is cancelled", "remind me friday 8am that practice is cancelled"], ["I need to what was it oh yeah get new batteries", "I need to get new batteries"], ["get a notary this week if possible", "get a notary this week"],
     ["last thing I bought", "what was the last thing I bought"], ["my last purchase", "what was my last purchase"], ["last time I talked to Kim", "when was the last time I talked to Kim"], ["how's my week looking", "what's on this week"], ["how's my weekend looking", "what's on this weekend"],
+    ["9 o'clock the bank needs a call so give me a nudge", "remind me at 9:00 to call the bank"], ["Summer clinic in July that's an idea I just had so keep that somewhere", "idea: summer clinic in July"],
+    ["sitting here thinking what if we did a camp in August hold onto that for me", "idea: a camp in August"], ["the electric bill's gotta get paid Friday", "electric bill due Friday"],
+    ["something came up so I'm gonna need you to cancel whatever I have going on Friday", "cancel everything Friday"],
     ["the raffle's on the 9th", "the raffle is on the 9th"], ["team fundraiser's on the 28th", "team fundraiser is on the 28th"], ["the raffle's friday", "the raffle is friday"],
   ] as const)("%s", (said, is) => { expect(plain(said)).toBe(is); });
 });

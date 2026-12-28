@@ -20,7 +20,7 @@ const past = (day: string) => /^(?:yesterday|last|this past)\b/.test(day);
 
 /** A day with a clock in it, whichever is said first: "monday at 5", "5 on monday", "noon tomorrow". */
 const HOUR = "(?:(?:at |around |from )?(?:\\d{1,2}(?::\\d{2})?(?: ?[ap]m)?|noon|midnight)(?: ?(?:to|till|until|-) ?\\d{1,2}(?::\\d{2})?(?: ?[ap]m)?)?)";
-const AT = `(?:${DAY}(?: ${HOUR})?|${HOUR} (?:on )?${DAY})`;
+const AT = `(?:${DAY}(?: (?:in the |at )(?:morning|afternoon|evening|night))?(?: ${HOUR})?|${HOUR} (?:on )?${DAY})`;
 /** What two things on one day do to each other. */
 const HITS = "(?:hit|hits|clash|clashes|conflict|conflicts|overlap|overlaps|collide|collides|run into|runs into|bump into|bumps into|interfere|interferes|step on|steps on|mess with|messes with|get in the way|gets in the way|double book(?:s| me)?)";
 type Same = [RegExp, string | ((m: RegExpExecArray) => string | null)];

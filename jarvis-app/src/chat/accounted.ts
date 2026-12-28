@@ -212,6 +212,10 @@ export interface Short { half: boolean; some: ReadonlySet<number>; never: Readon
 const putAway = (p: Part): boolean => p.read.kind === "do" && p.read.jobs.length === 1 && p.read.jobs[0]!.content.kind === "save" && p.read.jobs[0]!.content.plan.every((x) => x.kind === "note") && !hisOwnWords(p.text) && !/\b(?:note|write|jot|journal|log|keep\s+track|idea|save|remember)\b/i.test(p.text)
   && p.text.split(/(?<=[.!?])\s+|\n+/).some((s, _i, all) => { const t = flat(s).replace(/^(?:(?:and|also|then|so|but|ok|okay|oh|plus)[,\s]+)+/, ""); return all.length > 1 && (/\?\s*$/.test(t) || new RegExp(`^(?:what|when|where|who|how\\s+(?:much|many|long))\\b(?!\\s+(?:i|we)\\b)`).test(t) || (TO_DO.test(t.replace(HE_IS_TO, "")) && !ABOUT_IT.test(t.replace(HE_IS_TO, "")))); });
 
+/** "The quote came back and it was $300 for uniforms": what somebody wants for it, and no money that went out. It was saved as $300 spent. */
+const QUOTED = /\b(?:quotes?|quoted|quoting|estimates?|estimated|bids?|asking\s+(?:price|for)|price\s+tag|(?:would|will|could|gonna|going\s+to)\s+(?:be|cost|run)|wants?\s+\$?\d)\b/, PAID_IT = /\b(?:paid|pay|spent|bought|dropped|put|gave|charged|swiped|handed|cost\s+me)\b/;
+const priced = (p: Part, line: string): boolean => p.read.kind === "do" && p.read.jobs.some((j) => j.content.kind === "save" && j.content.plan.some((x) => !!x.result?.expense)) && QUOTED.test(flat(line)) && !PAID_IT.test(flat(line));
+
 const ONLY_A_TIME = /^(?:at\s+)?(?:\d{1,2}(?::[0-5]\d)?\s*(?:am|pm)?|noon|midnight)[.!]*$/;
 /** What stands between a reading and being sure of it. `line` is his line as he said it, spelled out, and `parts` what came of it; `own` is what his own
  *  things and people are called, and `kept` the line with what he took back gone ("add milk, scratch that, add eggs"): nothing of that was let go of here. */
@@ -222,7 +226,7 @@ export function short(line: string, parts: readonly Part[], own: readonly string
   if (parts.length > 1 && parts.some((p) => is(p) && ONLY_A_TIME.test(flat(p.text).trim()))) return { half: true, some, never, lost: [], why: ["a time by itself"] };
   for (const [i, p] of parts.entries()) {
     if (!is(p) || p.chain) continue;
-    const d = putAway(p) ? "half" : named(p.read, own), left = !d && p.read.kind === "do" && !p.read.whole ? leftOver(p, own ?? []) : [];
+    const d = putAway(p) || priced(p, line) ? "half" : named(p.read, own), left = !d && p.read.kind === "do" && !p.read.whole ? leftOver(p, own ?? []) : [];
     if (d === "half") return { half: true, some, never, lost: [], why: [`the name of it: ${p.text}`] };
     if (d && own && p.read.kind === "do" && p.read.jobs.some((j) => j.content.kind === "save" && j.content.plan.some((x) => x.kind === "task" && doneToHis(x.title, own)))) never.add(i);
     const not = d ? null : p.read.kind === "answer" ? (notFound(p) ? "not found" : null) : unmet(p, line);

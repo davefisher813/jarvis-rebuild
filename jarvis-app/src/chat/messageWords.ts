@@ -23,7 +23,7 @@ export interface MessageAsk {
 
 const POLITE = /^(?:(?:hey|ok|okay)[,\s]+)?(?:(?:haigen|jarvis)[,\s]+)?(?:(?:can|could|would|will)\s+(?:you|u)\s+(?:please\s+)?|please\s+|i\s+need\s+(?:you\s+)?to\s+|go\s+ahead\s+and\s+)*/i;
 const OPENS = /^(?:(?:send|shoot|write|draft|drop)\s+(?:an?\s+)?(quick\s+)?(text|email|message|note)\s+(?:to\s+)?|(?:(send|shoot)\s+)|(text|email|message|tell|ping|let|msg)\s+|(reply|respond|write back|get back|answer)\s+(?:back\s+)?(?:to\s+)?|(ask)\s+)(.+)$/i;
-const SAYS = /^(?:that|with|w\/|saying|to say|and say|(?:(?:and|to|then) )?(?:tell|let) (?:him|her|them)(?: know)?(?: that)?|know that|know|:|-)\s*[,:]?\s*(.+)$/i;
+const SAYS = /^(?:that|with|w\/|saying|(?:(?:and|to|then) )?(?:just )?(?:to )?say|(?:(?:and|to|then) )?(?:just )?(?:tell|let) (?:him|her|them)(?: know)?(?: that)?|know that|know|:|-)\s*[,:]?\s*(.+)$/i;
 /** What was moved or called off a moment ago, named and not said: "the new time", "about the time change", "with the update". */
 const WHAT_CHANGED = /^(?:(?:about|re|regarding|with|w\/|on|of|that there(?:['\u2019]?s|\s+is|\s+was))\s+)?(?:(?:the|a|this|our)\s+)?((?:new|updated|changed)\s+(?:time|day|date|place|schedule)|(?:(?:time|day|date|schedule|practice|game)\s+)?change|update|move|switch|cancell?ation)(?:\s+(?:in|of|to|for)\s+(?:the\s+)?(?:time|day|date|schedule|practice|game))?[.!]*$/i;
 /** What follows the name reads as words said to somebody, not as a subject. */

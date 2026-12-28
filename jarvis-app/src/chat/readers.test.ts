@@ -18,6 +18,8 @@ describe("everything up to a day, and that day alone", () => {
   it.each([
     ["what is due by wednesday", "2026-12-26", "2026-12-30", "By Wednesday, Dec 30"], ["what is due before wednesday", "2026-12-26", "2026-12-29", "Before Wednesday, Dec 30"], ["what do i have through tuesday", "2026-12-26", "2026-12-29", "Through Tuesday, Dec 29"],
     ["what is due on wednesday", "2026-12-30", "2026-12-30", "Wednesday, Dec 30"], ["how long until friday", "2027-01-01", "2027-01-01", "Friday, Jan 1"],
+    // "Through" is up to a day, and "run me through" is that day.
+    ["run me through tomorrow", "2026-12-27", "2026-12-27", "Tomorrow"], ["walk me through friday", "2027-01-01", "2027-01-01", "Friday, Jan 1"],
   ])("%s", (q, from, to, label) => { expect(readSpan(q, TODAY)).toMatchObject({ from, to, label }); });
 });
 

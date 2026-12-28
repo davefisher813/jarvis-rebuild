@@ -2,7 +2,7 @@
 // written, and "Overlaps Practice at 6:30 PM" was said of the very practice that had just been put there.
 import { describe, expect, it } from "vitest";
 import { addDays, todayISO } from "../../schedule/calendar";
-import type { EventItem } from "../../schedule/ScheduleService";
+import type { EventItem } from "../../schedule/types";
 import { clashesOf } from "./changes";
 
 const HOME = "America/New_York", day = addDays(todayISO(), 7), dow = new Date(`${day}T12:00:00`).getDay(), ev = (id: string, title: string, start: string, end: string, more: object = {}): EventItem => ({ id, data: { title, category: "", date: day, start, end, ...more } }) as never;

@@ -87,6 +87,7 @@ describe("a pause he left out", () => {
     expect(paused("milk's done plumber's done")).toBe("milk's done, plumber's done");
     expect(paused("call the vet tomorrow at 9 pick up milk")).toBe("call the vet tomorrow at 9, pick up milk");
   });
+  it.each(["something came up so I'm gonna need you to cancel whatever I have going on Friday", "Coach is gonna need to know the new time, can you email it"])("puts none in: %s", (l) => { expect(paused(l)).toBe(l); });
   it.each(["do laundry call mom", "who should I call to fix the sink", "Wait for Alfred", "remind me friday 7:30am bring extra tees", "remind me at 7:30 pick up the tees"])("leaves alone, or cuts it in no wrong place: %s", (l) => { expect(paused(l).replace(/,/g, "")).toBe(l); });
 });
 

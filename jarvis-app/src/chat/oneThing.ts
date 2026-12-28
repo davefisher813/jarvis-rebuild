@@ -1040,7 +1040,13 @@ async function deciding(text: string, desk: Desk, c: LineContext): Promise<Read 
   // "We're not doing Sunday practices this spring. Everybody's burnt out": what is settled, and why in the breath after it.
   const [ruled, ...since] = desk.has.decisions && !line ? shot.split(/(?<=\S)[.;]\s+|,?\s+(?=(?:be)?cause\b)/) : [], reason = since.join(". ").replace(/^(?:be)?cause\s+/i, "").replace(/[.!]+$/, "").trim();
   if (ruled && SETTLED.test(ruled) && (!reason || (reason.split(/\s+/).length < 16 && !wantsDone(reason) && !/\?/.test(reason)))) return doing({ kind: "capture_decision", decision: capital(ruled.replace(LEAD, "").replace(/[.!,\s]+$/, "")), ...(reason ? { why: capital(reason) } : {}), from: c.from }, "capture_decision");
-  const settled = desk.has.decisions && !line ? DECIDED.exec(shot)?.[1]?.split(/(?<=\S)[.;]\s+|,?\s+(?=(?:be)?cause\b)/) : undefined, why = settled?.slice(1).join(". ").replace(/^(?:be)?cause\s+/i, "").trim();
+  const settled = desk.has.decisions && !line ? DECIDED.exec(shot)?.[1]?.split(/(?<=\S)[.;]\s+|,?\s+(?=(?:be)?cause\b)/) : undefined;
+  let why = settled?.slice(1).join(". ").replace(/^(?:be)?cause\s+/i, "").trim();
+  // "I've decided, no more. Friday night lessons.": the phone's own stop in the middle of it. "No more" by itself is no decision, and is never saved as one.
+  if (settled && /^(?:no|no\s+more|not|not\s+\w+ing)[,\s]*$/i.test(settled[0]!)) {
+    if (!settled[1] || /^(?:i|we|he|she|they|it|there|that|this|you|everybody|everyone|nobody)\b/i.test(settled[1])) return { kind: "unsure" };
+    settled.splice(0, 2, `${settled[0]!.replace(/[,\s]+$/, "")} ${settled[1]}`); why = settled.slice(1).join(". ").replace(/^(?:be)?cause\s+/i, "").trim();
+  }
   if (settled && !wantsDone(settled.join(". "))) return doing({ kind: "capture_decision", decision: capital(settled[0]!.replace(/[,\s]+$/, "")), ...(why ? { why: capital(why) } : {}), from: c.from }, "capture_decision");
   if (line) {
     const said = line.decision.charAt(0).toUpperCase() + line.decision.slice(1), old = await decidedBefore(said, desk), made = (replaces?: { id: string; text: string }): ProposalContent => ({ kind: "capture_decision", decision: said, from: c.from, ...(replaces ? { replaces } : {}) });

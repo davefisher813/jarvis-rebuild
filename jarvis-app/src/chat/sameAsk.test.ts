@@ -9,6 +9,7 @@ import { spelled } from "./spelled";
 const asks = (line: string) => { const q = readQuestion(spelled(line)).q; return sameAsk(q) ?? q; };
 const GROUPS: readonly (readonly [string, readonly string[]])[] = [
   ["am i free thursday afternoon", ["am I clear Thursday afternoon", "Thursday afternoon am i available", "am i in the clear Thursday afternoon"]],
+  ["am i free thursday in the afternoon", ["can I fit something in Thursday in the afternoon", "could I squeeze a lesson in Thursday in the afternoon"]],
   ["what is left today", ["anything else I gotta do before I call it a day", "is there anything left to do before I go to bed", "anything I need to do before i clock out"]],
   ["what day is it", ["what date are we on", "whats the date today", "remind me what day of the week it is", "today is what day", "what day of the month is it"]],
   ["how do you not know the date", ["thats the wrong date", "you have the date wrong", "how do you not know what today is"]],

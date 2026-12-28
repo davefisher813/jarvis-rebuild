@@ -18,7 +18,8 @@ const LONG = /^(?:next|this)\s+(?:week|month|year|weekend)$|^all\s+day(?:\s+long
 const A_LENGTH = /^(?:for\s+)?(?:about\s+)?(?:an?|one|two|three|\d{1,3}|half\s+an?)\s*(?:hours?|hrs?|minutes?|mins?|days?|weeks?)$/i;
 /** Does it say when and nothing else: "tomorrow at 9", "by Friday", "to Monday", "for an hour", "next week"? */
 function saysWhen(words: string): boolean {
-  const s = words.trim().replace(/[.,]+$/, ""), t = s.replace(LEANS, "").replace(/^for\s+/i, "");
+  // "Around 7" is an hour like "at 7" is.
+  const s = words.trim().replace(/[.,]+$/, "").replace(/\b(?:around|about)\s+(?=(?:\d{1,2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?|noon|midnight)$)/i, "at "), t = s.replace(LEANS, "").replace(/^for\s+/i, "");
   if (!t) return false;
   if (isWhenOnly(s) || isWhenOnly(t) || A_LENGTH.test(t) || (LONG.test(t) && !/^(?:an?|one|two|three|\d{1,3}|half\s+an?)$/i.test(t))) return true;
   // "Tomorrow after work", "Friday first thing": a day with a loose hour on it.
@@ -66,7 +67,7 @@ export function noStops(line: string): string {
     }
     if (!w) continue;
     // "Call the vet. Tomorrow, get milk.": he stopped harder in front of the day than behind it.
-    if (m[1] === "." && !LEANS.test(w) && /^,\s+(?!(?:wait|no|nope|actually|sorry|i\s+mean|make\s+that|or)\b)\S/i.test(rest) && !saysWhen(rest.slice(1).split(/[,.;!?](?:\s|$)|\s(?:and|then|but)\s/)[0]!)) continue;
+    if (m[1] === "." && !LEANS.test(w) && !(RINGS.test(it) && WHAT_FOR.test(rest.replace(/^,\s+/, ""))) && /^,\s+(?!(?:wait|no|nope|actually|sorry|i\s+mean|make\s+that|or)\b)\S/i.test(rest) && !saysWhen(rest.slice(1).split(/[,.;!?](?:\s|$)|\s(?:and|then|but)\s/)[0]!)) continue;
     const lean = LEANS.test(w), bare = /^\d{1,2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?$/i.test(w), led = saysWhen(before.slice(0, before.length - it.length).replace(/[,.;!?]\s+$/, "").replace(LAST_STOP, ""));
     const day = HAS_DAY.test(w), hour = HAS_HOUR.test(w) || bare;
     if (led || (!lean && ((day && HAS_DAY.test(it.replace(OFTEN, " "))) || (hour && HAS_HOUR.test(it))))) continue;

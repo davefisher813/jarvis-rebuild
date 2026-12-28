@@ -60,7 +60,7 @@ export function doubtName(name: string, kind: "event" | "task" | "ring", o: Name
   // Several things in one name, each cut off by a comma, where one of them is said rather than named.
   const cut = t.split(/\s*[,;]\s*/).filter(Boolean);
   if (kind === "task" && ONE_ERRAND.test(t) && cut.every((c) => c.split(/\s+/).length < 8 && !LOOSE_NUMBER.test(c) && !SAID_OF.test(c) && !VERBS_IN.test(c) && !POINTS.test(c))) return null;
-  if (cut.length > 1) { if (cut.length > 2 && cut.some((c) => LOOSE_NUMBER.test(c) || SAID_OF.test(c) || VERBS_IN.test(c) || /^(?:and\s+)?to\s/.test(c) || POINTS.test(c))) return "half"; if (kind === "event" && wordsIn(cut[0]!).length < 2) return "half"; return "some"; }
+  if (cut.length > 1) { if (cut.length > 2 && cut.some((c) => LOOSE_NUMBER.test(c) || SAID_OF.test(c) || VERBS_IN.test(c) || /^(?:and\s+)?to\s/.test(c) || POINTS.test(c))) return "half"; if (kind === "event" && (wordsIn(cut[0]!).length < 2 || cut.some((c) => LOOSE_NUMBER.test(c) && !COUNTED.test(c)))) return "half"; return "some"; }
   if (ITS_OWN_WORDS.test(t) && !(act && FOR_SOMEBODY.test(t)) && !/^(?:my\s+)?alarm$/.test(t)) return "some";
   if (kind === "ring") return HE_IN_IT.test(t) || !act ? null : DONE_TO_IT.test(t) && (!o.own || touches(o.own, words)) && /^(?:cancel|move|push|bump|turn|stop|flip|swap|switch|change)/.test(t) ? "some" : null;
   if (LOOSE_NUMBER.test(t) && !COUNTED.test(t) && !(kind !== "event" && SUM_TO.test(t))) return "some";
