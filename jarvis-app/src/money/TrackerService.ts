@@ -22,6 +22,9 @@ type Emit = (e: { type: "entity.created" | "entity.updated" | "entity.deleted"; 
 // feature reaches it through a small service like this one. MoneyService is
 // the same shape for accounts. So the RPC stays where it already lives and
 // this file only says what a Tracker record IS.
+/** Sample rows taken out, as they were. */
+export type SampleRows = { type: string; id: string; data: TrackerAccountData | TrackerSubData | TrackerTxData }[];
+
 export class TrackerService {
   constructor(private store: Store, private ownerId: string, private onEvent: Emit = () => {}, private now: Clock = isoNow) {}
 
@@ -173,17 +176,26 @@ export class TrackerService {
 
   /**
    * Take the sample back out: every row marked `sample`, and nothing else. A row he typed is never marked, so an
-   * account or a payment of his own that he added beside the sample stays. Returns how many rows went.
+   * account or a payment of his own that he added beside the sample stays. Returns the rows that went, each under
+   * the id it had, so the caller's Undo can put back exactly those (`putBackSample`).
    */
-  async removeSample(): Promise<number> {
+  async removeSample(): Promise<SampleRows> {
     const [a, s, t] = await Promise.all([
       this.listOf<TrackerAccountData>(ENTITY_MONEY_ACCOUNT), this.listOf<TrackerSubData>(ENTITY_MONEY_SUB), this.listOf<TrackerTxData>(ENTITY_MONEY_TX),
     ]);
-    let n = 0;
-    for (const x of t) if (x.data.sample) { await this.drop(ENTITY_MONEY_TX, x.id); n++; }
-    for (const x of s) if (x.data.sample) { await this.drop(ENTITY_MONEY_SUB, x.id); n++; }
-    for (const x of a) if (x.data.sample) { await this.drop(ENTITY_MONEY_ACCOUNT, x.id); n++; }
-    return n;
+    const gone: SampleRows = [];
+    for (const x of t) if (x.data.sample) { await this.drop(ENTITY_MONEY_TX, x.id); gone.push({ type: ENTITY_MONEY_TX, id: x.id, data: x.data }); }
+    for (const x of s) if (x.data.sample) { await this.drop(ENTITY_MONEY_SUB, x.id); gone.push({ type: ENTITY_MONEY_SUB, id: x.id, data: x.data }); }
+    for (const x of a) if (x.data.sample) { await this.drop(ENTITY_MONEY_ACCOUNT, x.id); gone.push({ type: ENTITY_MONEY_ACCOUNT, id: x.id, data: x.data }); }
+    return gone;
+  }
+
+  /** The Undo of Remove: the same rows, under the ids they had. Only ever rows `removeSample` returned, which are sample rows. */
+  async putBackSample(rows: SampleRows): Promise<void> {
+    for (const r of [...rows].reverse()) {
+      await this.store.create(this.ownerId, r.type, r.data as unknown as ItemData, r.id);
+      this.onEvent({ type: "entity.created", entityType: r.type, entityId: r.id });
+    }
   }
 
   /** An imported row says so, and carries its fingerprint, the way a typed

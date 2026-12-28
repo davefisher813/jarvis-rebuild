@@ -222,14 +222,19 @@ describe("TrackerService", () => {
     await s.saveTx(null, { date: "2026-01-05", month: "2026-01", merchant: "Corner Shop", name: "Corner Shop", amountCents: 700, category: "Other", account: "My Checking" });
     await s.saveSub(null, { merchantName: "My Paper", amountCents: 900, frequency: "Monthly", status: "active" });
     expect(await s.sampleCount()).toBe(SAMPLE_TX_COUNT + SAMPLE_ACCOUNTS.length + SAMPLE_SUBS.length);
-    expect(await s.removeSample()).toBe(SAMPLE_TX_COUNT + SAMPLE_ACCOUNTS.length + SAMPLE_SUBS.length);
+    const gone = await s.removeSample();
+    expect(gone).toHaveLength(SAMPLE_TX_COUNT + SAMPLE_ACCOUNTS.length + SAMPLE_SUBS.length);
     const left = await s.load();
     expect(left.accounts.map((a) => a.data.name)).toEqual(["My Checking"]);
     expect(left.txs.map((t) => t.data.merchant)).toEqual(["Corner Shop"]);
     expect(left.subs.map((x) => x.data.merchantName)).toEqual(["My Paper"]);
     expect(await s.sampleCount()).toBe(0);
     // Nothing left to take, and nothing of his goes on a second run.
-    expect(await s.removeSample()).toBe(0);
+    expect(await s.removeSample()).toHaveLength(0);
+    // Undo puts back exactly the rows that went, and they are still marked.
+    await s.putBackSample(gone);
+    expect(await s.sampleCount()).toBe(gone.length);
+    expect(await s.removeSample()).toHaveLength(gone.length);
     expect((await s.load()).txs).toHaveLength(1);
   });
 

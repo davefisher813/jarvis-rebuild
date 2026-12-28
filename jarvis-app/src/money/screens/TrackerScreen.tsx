@@ -1,3 +1,4 @@
+import type { SampleRows } from "../TrackerService";
 import { isAway, putAway, useAway } from "../../shared/noticeAway";
 import { SAMPLE_TX_COUNT } from "../trackerSeed";
 import { KindGlyph, RowMark } from "../../shared/anatomy";
@@ -135,10 +136,10 @@ export default function TrackerScreen({ onBack, openNew }: {
   const canSeed = loaded && data.txs.length === 0;
   const hasSample = loaded && (data.txs.some((t) => t.data.sample) || data.accounts.some((a) => a.data.sample) || data.subs.some((x) => x.data.sample));
   const takeSampleOut = async () => {
-    const n = await attemptWrite(() => svc.removeSample());
-    if (n === undefined || n === null) return;
+    let gone: SampleRows = [];
+    if (!(await attemptWrite(async () => { gone = await svc.removeSample(); }))) return;
     await reload();
-    showToast({ message: "Sample Data Removed" });
+    showToast({ message: "Sample Data Removed", actionLabel: "Undo", onAction: async () => { await attemptWrite(() => svc.putBackSample(gone)); await reload(); } });
   };
   const runSeed = async () => {
     if (seeding) return;
@@ -176,7 +177,7 @@ export default function TrackerScreen({ onBack, openNew }: {
           title="This Is Sample Data"
           sub="None of It Is Yours"
           action={{ label: "Remove", onClick: () => void takeSampleOut() }}
-          onDismiss={() => putAway("money.sample")} />
+          onOpen={() => setTab("transactions")} onDismiss={() => putAway("money.sample")} />
         </div>
       )}
       {failed && !loaded && <LoadFailed what="Your Tracker" onRetry={() => void reload()} />}
