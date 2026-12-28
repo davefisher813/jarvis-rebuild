@@ -93,7 +93,13 @@ async function free(w: World, s: AskSpan, q: string): Promise<Read> {
     return answered([`${s.label} · When You’re Free`, ...lines], refs);
   }
   // "Am I free at 3": the hour from then.
-  const said = !s.part ? readWhen(q, today).time : null;
+  let said = !s.part ? readWhen(q, today).time : null;
+  // "Am I free tomorrow at 7" says neither morning nor night. Where only one of the two is taken, that is the one he would want to hear about, and the other is said too.
+  let open: string | null = null;
+  if (said && !said.end && !/\b(?:noon|midnight|morning|afternoon|evening|night|tonight)\b|\d\s?[ap]\.?m\b/.test(q)) {
+    const other = addMinutes(said.hhmm, 720), timed = (await desk.eventsOn(s.from)).filter((e) => !isAllDay(e.data)), taken = (at: string) => timed.some((e) => mins(e.data.start) <= mins(at) && mins(e.data.start) + lengthOf(e) > mins(at)), gone = (at: string) => s.from === today && mins(at) < mins(desk.now);
+    if ((gone(said.hhmm) && !gone(other)) || (!taken(said.hhmm) && taken(other) && !gone(other))) { open = gone(said.hhmm) ? null : `Free at ${clock(said.hhmm)}`; said = { ...said, hhmm: other }; }
+  }
   const part: DayPart | undefined = s.part ?? (said ? { from: said.hhmm, to: said.end ?? addMinutes(said.hhmm, 60), label: "" } : undefined);
   const all = inOrder(await desk.eventsOn(s.from)), whole = all.filter((e) => isAllDay(e.data)), rows = all.filter((e) => !isAllDay(e.data));
   const start = Math.max(part ? Math.max(mins(part.from), part.from === "00:00" ? DAY_FROM : 0) : DAY_FROM, s.from === today ? mins(desk.now) : 0);
@@ -104,12 +110,20 @@ async function free(w: World, s: AskSpan, q: string): Promise<Read> {
   const kept = (await w.kept?.(s.from).catch(() => []) ?? []).filter((k) => mins(k.start) < end && mins(k.end) > start);
   const tail = [
     ...whole.map((e) => `All Day · ${e.data.title}`), ...kept.map((k) => `You Keep ${clock(k.start)} to ${clock(k.end)} for ${titleCase(k.label)}`),
+    open,
     leave && mins(leave) < end ? `Leave by ${clock(leave)} for ${next!.data.title}` : next && (hits.length === 0) && part ? `Next After That · ${next.data.title}, ${clock(next.data.start)}` : null,
   ];
   if (!hits.length && whole.length) return answered([`${whole.map((e) => e.data.title).join(" and ")} ${whole.length === 1 ? "Is" : "Are"} All Day ${s.label} · Nothing Else Is on It`, ...tail.filter((l) => !l?.startsWith("All Day"))], whole.map(eventRef));
   if (!hits.length) return answered([`${yes ? (busy || any ? "No · " : "Yes · ") : ""}Nothing on Your Calendar ${label}`, ...tail], [...whole, ...(next ? [next] : [])].map(eventRef));
   if (timeFor && !fit) { const room = gaps.filter((g) => g.to - g.from >= 45); return answered([room.length ? `Yes · ${label} · ${room.map(gapWords).join(", ")}` : `No · ${label} ${gaps.length ? "Has No Stretch of 45 Minutes" : "Is Full"}`, ...hits.map((e) => `${e.data.title} · ${at(e)}`), ...tail], hits.map(eventRef)); }
   if (fit) { const n = Number(fit[1]) || (/^half/.test(fit[1]!) ? 0.5 : ({ a: 1, an: 1, one: 1, two: 2, three: 3 } as Record<string, number>)[fit[1]!] ?? 1), need = n * (/^h/.test(fit[2]!) ? 60 : 1), room = gaps.filter((g) => g.to - g.from >= need); if (room.length) return answered([`Yes · ${label} · ${room.map(gapWords).join(" · ")}`, ...hits.map((e) => `${e.data.title} · ${at(e)}`), ...tail], hits.map(eventRef)); }
+  // "AM I FREE AT 4" ASKS ABOUT FOUR O'CLOCK (28 December 2026). With a lesson on until 4:30 it is no, and it said "Partly".
+  if (said && !said.end && !s.part && yes && !busy && !any && gaps.length) {
+    let free = start;
+    for (const e of [...hits].sort((a, b) => mins(a.data.start) - mins(b.data.start))) if (mins(e.data.start) <= free && mins(e.data.start) + lengthOf(e) > free) free = mins(e.data.start) + lengthOf(e);
+    const soon = hits.map((e) => mins(e.data.start)).filter((m) => m > start).sort((a, b) => a - b)[0];
+    return answered([free > start ? `No · ${label} Is Taken` : `Yes · ${label}${soon ? `, Until ${clock(minToHHMM(soon))}` : ""}`, ...hits.map((e) => `${e.data.title} · ${at(e)}`), free > start ? `Free Again at ${clock(minToHHMM(free))}` : null, ...tail], hits.map(eventRef));
+  }
   const head = !gaps.length ? `${yes ? (busy || any ? "Yes · " : "No · ") : ""}${label} Is Full` : `${yes ? (busy || any ? "Yes · " : "Partly · ") : ""}${label}`;
   return answered([head, ...hits.map((e) => `${e.data.title} · ${at(e)}`), gaps.length ? `Free ${gaps.map(gapWords).join(" · ")}` : null, ...tail], hits.map(eventRef));
 }
@@ -174,6 +188,8 @@ const farOff = (on: string, start: string, w: World): string => {
   const d = daysBetween(w.desk.today, on);
   return d === 1 ? "Tomorrow" : `In ${d} Days`;
 };
+/** How long until something tomorrow, in hours: the day is said beside it. */
+const soonIn = (on: string, start: string, w: World): string => { const m = Math.round((new Date(`${on}T${start}:00`).getTime() - w.desk.at.getTime()) / 60000); return m <= 0 ? "" : `In ${span(m >= 180 ? Math.round(m / 60) * 60 : m)}`; };
 /** Where an event that names a person, or whose words fit, is on his calendar. Past ones when he asks about what was. */
 async function named(w: World, words: string[], s: AskSpan | null, past: boolean): Promise<NamedEvent[]> {
   const events = await w.desk.events(), today = w.desk.today, who = peopleSaid(w.ask.q, await w.desk.people()).map((p) => p.id);
@@ -205,6 +221,8 @@ async function oneEvent(w: World, words: string[], s: AskSpan | null, past: bool
   if (!e) {
     // "What time is practice tomorrow", and there is none tomorrow: that is the answer, and the day it is on is the next thing he would ask.
     if (s && !past && /^(?:when|what time|where)\b/.test(q)) { const next = (await named(w, words, null, false))[0]; return next ? answered([`No ${next.ev.data.title} ${s.label}`, `Next Is ${dayLabel(next.on, desk.today)}, ${at(next.ev)}`], [eventRef(next.ev)]) : null; }
+    // "When did I last see Marco", and there has been nothing yet: that is said, and never the next one put up as if it had been.
+    if (!s && past && /^(?:when|what day)\b.*\blast\b/.test(q)) { const next = (await named(w, words, null, false))[0], who = peopleSaid(q, await desk.people())[0]?.data.name; return next ? answered([lineCase(who ? `Nothing with ${who} before today` : `No ${name} before today`), `Next Is ${dayLabel(next.on, desk.today)}, ${at(next.ev)} · ${next.ev.data.title}`], [eventRef(next.ev)]) : null; }
     if (!s || !YESNO.test(q)) return null;
     const rows = inOrder(await desk.eventsOn(s.from));
     const who = peopleSaid(q, await desk.people());
@@ -220,7 +238,7 @@ async function oneEvent(w: World, words: string[], s: AskSpan | null, past: bool
   if (ENDS.test(q) && !LENGTH.test(q)) return answered([ev.data.end ? `${ev.data.title} Ends at ${clock(ev.data.end)}` : `${ev.data.title} Has No End Time · Starts ${clock(ev.data.start)}`, `${day} · ${at(ev)}`, last], [eventRef(ev)]);
   if (WHERE.test(q)) return answered([ev.data.location ? `${ev.data.title} · ${ev.data.location}` : `${ev.data.title} Has No Place on It`, `${day} · ${at(ev)}`], [eventRef(ev)]);
   const far = past ? "" : farOff(e.on, ev.data.start, w), leave = e.on === desk.today || e.on === addDays(desk.today, 1) ? leaveByOf(ev.data) : null;
-  const head = [`${YESNO.test(q) && !past ? "Yes · " : YESNO.test(q) ? "Yes · " : ""}${ev.data.title}`, `${day}, ${at(ev)}`, UNTIL.test(q) || (far && far !== day) ? far : ""].filter(Boolean).join(" · ");
+  const head = [`${YESNO.test(q) && !past ? "Yes · " : YESNO.test(q) ? "Yes · " : ""}${ev.data.title}`, `${day}, ${at(ev)}`, far && far !== day ? far : UNTIL.test(q) && !past ? soonIn(e.on, ev.data.start, w) : ""].filter(Boolean).join(" · ");
   const rest = hits.slice(1, 5).filter((h) => h.ev.id !== ev.id || h.on !== e.on);
   return answered([head, ev.data.location ?? null, leave ? `Leave by ${clock(leave)}` : null, ...(s || YESNO.test(q) || ev.data.recurrence === undefined || ev.data.recurrence === "none" ? rest.map((h) => `${h.ev.data.title} · ${dayLabel(h.on, desk.today)}, ${at(h.ev)}`) : []), more > 4 ? `${more - 4} More on the Schedule` : null], [e, ...rest].map((h) => eventRef(h.ev)));
 }
@@ -359,7 +377,7 @@ export async function aboutDays(w: World): Promise<Read | null> {
   const who_ = /^who (?:am|are|do|did) (?:i|we)\b/.test(q) && s && !who.length ? words.filter((x) => !/^(?:meeting|seeing|meet|see|with)$/.test(x)) : words;
   // "Do I have time for a run tomorrow" is about the time, whatever it is for.
   if (/^(?:do|will|would|did) (?:i|we) (?:still )?have (?:any |enough |some |the )?(?:time|room) (?:for|to)\b|^is there (?:any |enough |some )?(?:time|room) (?:for|to)\b/.test(q)) return free(w, s ?? today_, q);
-  if ((FREE.test(q) || (s && OPEN.test(q))) && !/\b(?:is|are) (?:it|they|this|that|there) free\b(?!.*\bi\b)/.test(q) && subjectOf(q, new RegExp(`${FREE.source}|${OPEN.source}|${DROP.source}|\\b(?:me|lunch|quick|call|another|fit|in|hour|hours|\\d+)\\b`)).length === 0) return free(w, s ?? today_, q);
+  if ((FREE.test(q) || (s && OPEN.test(q))) && !/\b(?:is|are) (?:it|they|this|that|there) free\b(?!.*\bi\b)/.test(q) && subjectOf(q, new RegExp(`${FREE.source}|${OPEN.source}|${DROP.source}|\\b(?:me|lunch|quick|call|another|fit|in|hour|hours|\\d+(?::\\d{2})?(?:\\s?[ap]m)?)\\b`)).length === 0) return free(w, s ?? today_, q);
   if (!who_.length && !who.length) {
     if (NEXT.test(q) && !(s && s.from !== s.to)) return nextAnswer(w, today);
     if (FIRST.test(q) && (s ? s.from === s.to : true)) return edges(w, s ?? today_, "first");

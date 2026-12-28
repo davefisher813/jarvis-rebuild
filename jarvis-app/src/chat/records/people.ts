@@ -20,6 +20,7 @@ import { namedBy } from "../matching";
 import { readRule, ruleAnswer } from "../rules";
 import { answered, aTopic, readQuestion, several, subjectOf } from "./question";
 import { eventRef } from "./days";
+import { bills } from "./money";
 import { localDay, taskRef } from "./work";
 import { nameWords, peopleSaid } from "./who";
 import { toldAbout } from "./known";
@@ -43,14 +44,40 @@ const OWE = /\b(?:(?:do|did|have|am) i (?:still )?(?:owe|owing|promised?)|i (?:o
 const HANDLED = /\b(?:got handled|been handled|is handled|did i (?:handle|close out|get back)|got (?:answered|resolved)|who got back to me|who (?:answered|replied))\b/;
 const OWES_WORDS = new RegExp(`${OWED.source}|${OWE.source}|${HANDLED.source}|\\b(?:waiting|follow|chase|supposed|need|reply|answer|still|back|list|person|people|response|responses|should|who|hook|promise[d]?|owe[sd]?|handled|owing)\\b`);
 
+/** "Who owes me money and is late": which of them, and neither word is what it is about. */
+const MONEY_ASK = /\b(?:money|cash|dollars|bucks|payments?|pay|paid|paying)\b/, LATE_ASK = /\b(?:late|overdue|past due|behind)\b/, ANYBODY = /\b(?:others?|else|any ?one|any ?body|every ?one|every ?body|some ?one|some ?body|folks|people|friends?|parents?|families)\b/;
+/** What somebody owes, when it is money. */
+const IN_MONEY = /\$\s?\d|\b\d+(?:\.\d{2})?\s*(?:dollars|bucks)\b|\b(?:pay(?:s|ing|ment|ments|back)?|paid|money|cash|checks?|venmo|zelle|invoices?|fees?|dues|deposit|refund|reimburse\w*|balance|rent)\b/i;
 async function owes(w: World, side: Side, ask: OwesAsk | null): Promise<Read | null> {
   const { desk } = w, { q, raw } = w.ask, today = desk.today, people = await desk.people(), who = peopleSaid(q, people), waiting = await desk.waiting(), tasks = await desk.tasks();
   if (desk.missed.has("waiting") && side !== "owe") return answered(["Couldn’t read your Waiting list · Nothing is worked out from it"]);
   if (who.length > 1 && !waiting.some((x) => who.some((p) => x.data.contactId === p.id))) return whichPerson(raw, who);
-  const off = new Set(nameWords(...who)), words = ask ? [] : subjectOf(q.replace(/^who (?:is|are) (?=.* waiting)/, ""), OWES_WORDS).filter((x) => !off.has(x));
+  const off = new Set(nameWords(...who)), words = ask ? [] : subjectOf(q.replace(/^who (?:is|are) (?=.* waiting)/, ""), OWES_WORDS).filter((x) => !off.has(x) && !ANYBODY.test(x) && !LATE_ASK.test(x) && !(side === "owed" && MONEY_ASK.test(x)));
+  // "Who still owes me for January" is about the thing with January in its name, wherever there is one, and no day a year from now.
+  const month = /\b(?:for|from|of|about)\s+(january|february|march|april|may|june|july|august|september|october|november|december)\b/.exec(q)?.[1], named = !!month && waiting.some((x) => x.data.status === "open" && new RegExp(`\\b${month}\\b`, "i").test(`${x.data.title} ${x.data.waitingFor}`));
+  if (named && !words.includes(month!)) words.push(month!);
   const mine = (x: WaitingItem) => (!who.length || who.some((p) => x.data.contactId === p.id || namePatterns(p.data.name, p.data.aliases ?? []).some((re) => re.test(x.data.counterpartyDisplay)))) && (!words.length || !!namedBy(words.join(" "), `${x.data.title} ${x.data.waitingFor} ${x.data.counterpartyDisplay}`));
-  const jobs = side === "owed" && w.jobs && !who.length && !words.length ? await w.jobs().catch(() => null) : [], s = ask ? null : readSpan(q, today);
+  const money = side === "owed" && MONEY_ASK.test(q), late = side === "owed" && LATE_ASK.test(q), day_ = (x: WaitingItem) => x.data.dueOn ?? x.data.followUpOn ?? "9999";
+  const jobs = side === "owed" && w.jobs && !who.length && !words.length && !money ? await w.jobs().catch(() => null) : [], s = ask || named ? null : readSpan(q, today);
   const o: OwesAsk = ask ?? { side, from: side === "handled" && s ? s.from : null, to: s ? s.to : null, span: s ? s.label : "" };
+  if (money || late) {
+    // "Who owes me money and is late": the late ones, and with none of those, who does owe him.
+    const all = waiting.filter((x) => x.data.status === "open" && mine(x) && (!money || IN_MONEY.test(`${x.data.title} ${x.data.waitingFor} ${x.data.said ?? ""}`))), over = late ? all.filter((x) => day_(x) < today) : all;
+    const put = (rows: WaitingItem[]) => owesAnswer(o, { waiting: rows, tasks: [], jobs: late && !money ? jobs : [], people: people as never }, today), got = put(over.length ? over : all);
+    const refs = got.card?.rows.map((r) => ({ kind: r.kind, id: r.id, label: r.label }));
+    // "No Money Owed to You" is said of all of it. With a thing named that none of it is about, that is what is said, and a scrap of a sentence is no thing.
+    if (!got.card && words.length) return aTopic(words.join(" ")) ? answered([`${money ? "No Money Owed to You" : "Nobody Is Late"} for ${titleCase(words.join(" "))}`, "From Your Waiting List"]) : null;
+    if (!got.card) return answered([money ? `No Money Owed to You${who.length ? ` by ${who.map((p) => p.data.name).join(" or ")}` : ""}` : "Nobody Is Late", "From Your Waiting List"]);
+    return { kind: "answer", text: late && !over.length ? `Nobody Is Late Yet\n${got.text}` : got.text, card: got.card, refs };
+  }
+  // WHAT HE OWES IS TWO THINGS (28 December 2026): what he promised somebody, and the bills that are not paid. "What do I owe" was told "Nothing You Owe" with
+  // three bills coming. Somebody in it, by name or not, asks for the first alone.
+  if (side === "owe" && !who.length && /\b(?:owe|owing)\b/.test(q) && !/^who\b/.test(q) && !ANYBODY.test(q)) {
+    const mine_ = owesAnswer(o, { waiting: [], tasks: tasks.filter((t) => !words.length || !!namedBy(words.join(" "), t.data.text)), jobs: [], people: people as never }, today), b = await bills(w), due = b?.kind === "answer" ? b : null;
+    if (due?.refs?.length) return { kind: "answer", text: mine_.card ? `${mine_.text}\n${due.text}` : due.text, ...(mine_.card ? { card: mine_.card } : {}), refs: [...(mine_.card?.rows.map((r) => ({ kind: r.kind, id: r.id, label: r.label })) ?? []), ...due.refs] };
+    if (!mine_.card && !words.length) return answered(["Nothing You Owe", due ? due.text.split("\n")[0]! : null]);
+    if (!mine_.card && b) return b;
+  }
   const a = owesAnswer(o, { waiting: waiting.filter(mine), tasks: tasks.filter((t) => (!who.length || who.some((p) => t.data.personId === p.id || peopleSaid(t.data.text.toLowerCase(), [p]).length > 0)) && (!words.length || !!namedBy(words.join(" "), t.data.text))), jobs, people: people as never, }, today);
   if (!a.card && (who.length || words.length)) {
     const about = [who.length ? ` ${side === "owe" ? "to" : "from"} ${who.map((p) => p.data.name).join(" or ")}` : "", words.length ? ` About ${titleCase(words.join(" "))}` : ""].join("");
@@ -96,6 +123,7 @@ async function replies(w: World): Promise<Read | null> {
 
 const DECIDE = /\b(?:decid(?:e|ed|ing)|decisions?|settled? on|(?:land(?:ed)?|end(?:ed)? up) (?:on|with)|(?:go|gone|going|went) with|pick(?:ed)?|chose|choose|chosen|agreed? (?:on|to)|ma(?:k|d)e (?:up )?my mind|(?:the|my|our) (?:call|plan|ruling|policy|rules?) (?:on|about|for|with)|my rules?|rule (?:on|about|for)|rul(?:ed|ing) out)\b/;
 const DECIDE_WORDS = new RegExp(`${DECIDE.source}|\\b(?:final|finally|end|made|make|my mind|with|which|did|when|use|using|do|doing|recent(?:ly)?|latest|lately|list|show)\\b`);
+const WHAT_OF_IT = /\b(?:sizes?|numbers?|limits?|counts?|amounts?|rates?|prices?|pricing|costs?|cap|max|maximum|minimum|rules?|polic(?:y|ies)|things?|stuff|situation|total|plans?|schedule|colou?rs?)\b/gi;
 async function decisions(w: World): Promise<Read | null> {
   const { desk } = w, { q } = w.ask, today = desk.today, people = await desk.people(), areas = await desk.areas(), all = await desk.decisions();
   if (desk.missed.has("decisions")) return answered(["Couldn’t read your decisions · Nothing is worked out from them"]);
@@ -108,9 +136,11 @@ async function decisions(w: World): Promise<Read | null> {
   }
   const area = areas.find((a) => new RegExp(`\\b(?:for|at|in|with) (?:the |my )?${esc(a.data.name.toLowerCase())}\\b`).test(q));
   const asked = given ?? [words.filter((x) => !area || !area.data.name.toLowerCase().split(/\s+/).includes(x)).join(" ") || who[0]?.data.name || "", who.length && words.length ? `for ${who[0]!.data.name}` : area ? `for ${area.data.name}` : ""].filter(Boolean).join(" ");
-  const a = ruleAnswer(asked, { decisions: [...all] as DecisionRecord[], people: people as never, areas }, today);
+  const look = (about: string) => ruleAnswer(about, { decisions: [...all] as DecisionRecord[], people: people as never, areas }, today), found = (x: ReturnType<typeof look>) => !!x.rule || !!x.card || /\bSay Which\b/.test(x.text);
+  // "The roster size", "the lesson price": the last word says what about it, and what he decided need not have said it.
+  const first = look(asked), less = asked.replace(WHAT_OF_IT, " ").replace(/\s+/g, " ").trim(), again = !found(first) && less && less !== asked ? look(less) : null, a = again && found(again) ? again : first;
   const card = a.card ? { card: a.card, refs: a.card.rows.map((r) => ({ kind: r.kind, id: r.id, label: r.label })) } : {};
-  if (a.rule || a.card || /\bSay Which\b/.test(a.text)) return { kind: "answer", text: a.text, ...card };
+  if (found(a)) return { kind: "answer", text: a.text, ...card };
   // Nothing saved as a decision. What he said or wrote about it is offered as that, and never as his decision.
   const near = await w.closest?.(asked).catch(() => null);
   if (!near?.lines.length && !aTopic(asked)) return null;
@@ -204,7 +234,7 @@ export async function aboutPeople(w: World): Promise<Read | null> {
   if (!asks && !/^(?:my |all )?(?:decisions|waiting(?: list)?|birthdays)$/.test(q) && !/^(?:any|anything) /.test(q) && !/ (?:number|email|birthday|address|decision)$/.test(q)) return null;
   if (REPLY.test(q) && !LAST.test(q)) { const r = await replies(w); if (r) return r; }
   if (OWED.test(q) && !/\b(?:decisions?|bills?)\b/.test(q)) return owes(w, "owed", null);
-  if (OWE.test(q) && !/\b(?:money|bills?|dollars|rent)\b/.test(q)) return owes(w, "owe", null);
+  if (OWE.test(q) && !/\b(?:bills?|rent)\b/.test(q)) return owes(w, "owe", null);
   if (HANDLED.test(q)) return owes(w, "handled", null);
   if (DECIDE.test(q) && !/^(?:should|can|could|would|will|help)\b/.test(q) && !/\bshould\b|\bpick(?:ed)? up\b/.test(q)) return decisions(w);
   const who = peopleSaid(q, await desk.people());

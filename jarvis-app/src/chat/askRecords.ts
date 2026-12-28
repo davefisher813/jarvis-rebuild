@@ -56,6 +56,8 @@ export async function fromRecords(asked_: string, desk: Desk, elsewhere: Elsewhe
   if (!q) return null;
   // "Or should it be Monday?" is about what was just said, and what he should do is not in his records.
   if (/^(?:(?:or|and|so|but|then|ok|okay|hmm)[,\s]+)*(?:should|shouldn't|would|could|can) (?:it|that|this|they|those|these) (?:be|go|move|happen|wait)\b/.test(q)) return null;
+  // What a thing is called, or a word means, is nobody's record: "what do you call it when a pitcher steps off" was looked for by the name of "Pitcher Steps".
+  if (/^what (?:do|does|would|did) (?:you|we|they|people|coaches|one|everybody) call\b|^what is (?:it|that|this) called when\b|^what is the (?:word|name|term) (?:for|of) (?:when|a|an|it)\b/.test(q)) return null;
   if (HELP.test(q)) return answered(CAN);
   if (WHO.test(q)) return answered(["I’m HAiGEN · Your days, your lists and everything you tell me, in one conversation", ...CAN]);
   const sums = sum(q); if (sums) return answered(sums);
@@ -75,7 +77,7 @@ export async function fromRecords(asked_: string, desk: Desk, elsewhere: Elsewhe
   // "Who do I need to email" is on his list, not in his mail.
   const todo = await toDoTo(w); if (todo) return todo;
   // His next thing is asked in so few words that a list or a person's name could claim it.
-  if (readNextAsk(asked)) { const d = await aboutDays(w); if (d) return d; }
+  if (readNextAsk(asked)) { const d = await aboutDays({ ...w, ask: { ...w.ask, asks: true } }); if (d) return d; }
   for (const topic of [searched, known, aboutMail, aboutWork, aboutPeople, aboutMoney, aboutRest, aboutDays, whenItIs, notTold, lookedUp]) { const r = await topic(w); if (r) return r; }
   return null;
 }

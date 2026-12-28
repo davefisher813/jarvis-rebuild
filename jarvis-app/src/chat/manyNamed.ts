@@ -14,6 +14,7 @@ import { HE_DID, NEWS } from "../paste/parts";
 import { whichNamed } from "./matching";
 import { oneThing, type LineContext, type Read } from "./oneThing";
 import type { ProposalContent } from "./tools/proposals";
+import { isWhenOnly } from "../paste/remindWords";
 
 interface Part { text: string; read: Read }
 interface Order {
@@ -76,9 +77,22 @@ const SEP = /\s*,\s*(?:(?:and|also|plus)\s+)?|\s+(?:and|plus|&)\s+(?:also\s+)?/i
 const MOVED = /^(move|push|bump|reschedule|shift|switch|slide|postpone|delay|change)\s+(.+)$/i;
 const OWN_TIME = /\S\s+(?:to|until|till|back|up|by)\s+(?:(?:to|by)\s+)?(?:an?\s+(?:half\s+)?hour|half|\d|noon|midnight|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:this|next|the)\s|(?:sun|mon|tues|wednes|thurs|fri|satur)day|today|tonight|tomorrow|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i;
 
+/** "Delete milk plumber and josh": two of his things with no pause between them. Only where the words are no one thing of his and every piece of them is. */
+function unjoined(words: string, has: (words: string, exact?: true) => boolean): string[] | null {
+  const w = words.split(/\s+/);
+  // "Dinner Friday" is one thing and its day.
+  if (w.length < 2 || w.length > 6 || w.some((x) => isWhenOnly(x)) || FRESH.test(words) || /\b(?:with|for|to|at|on|in|of|about|the|my|a|an)\b/i.test(words) || has(words)) return null;
+  const from = (i: number): string[] | null => {
+    if (i === w.length) return [];
+    for (let n = w.length - i; n > 0; n--) { const run = w.slice(i, i + n).join(" "), rest = n < w.length && has(run) ? from(i + n) : null; if (rest) return [run, ...rest]; }
+    return null;
+  };
+  return from(0);
+}
+
 /** The names in it, and what is left of the line after the last one. A name of his that holds an "and" is one name. */
 function named(list: string, has: (words: string, exact?: true) => boolean, all: boolean): { names: string[]; rest: string } | null {
-  const bits = list.split(SEP).map((x) => x.trim()).filter(Boolean), names: string[] = [];
+  const bits = list.split(SEP).map((x) => x.trim()).filter(Boolean).flatMap((b) => unjoined(b, has) ?? [b]), names: string[] = [];
   if (bits.length < 2 || bits.length > 14) return null;
   let known = 0, i = 0;
   while (i < bits.length) {

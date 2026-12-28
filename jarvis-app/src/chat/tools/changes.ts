@@ -109,7 +109,8 @@ export function slotOfChange(c: AppChange): string {
     case "amend_set": return `set:${c.at.ids.join(",")}`;
     case "correct": return `correct:${c.id}`;
     case "draft_message": return `draft:${c.personId}:${c.subject.toLowerCase()}`;
-    case "edit": return c.items.length === 1 ? `${c.of === "event" ? "event" : "update"}:${c.items[0]!.id}` : `edit:${c.set.act}:${c.items.map((i) => i.id).join(",")}`;
+    // Two things changed about one record are two changes: its new name never took the place of where it is (28 December 2026, "her office, 40 mill st").
+    case "edit": return `edit:${c.of}:${c.set.act}:${c.items.map((i) => i.id).join(",")}`;
     case "add_to_note": return `note:${(c.make ? c.title : c.id ?? c.title).toLowerCase()}`;
     case "delete_record": return `delete:${c.of}:${c.id}`;
     case "remember": return `fact:${c.was?.id ?? c.text.toLowerCase()}`;
@@ -262,8 +263,10 @@ export function editChange(c: AppChange, key: string, value: string): AppChange 
 /** What the change runs into on his calendar, said before he taps ("Overlaps Dinner at 6:00 PM"). Empty when it runs into nothing. */
 export function clashesOf(c: { kind: string }, events: readonly EventItem[], home: string): string[] {
   if (!isAppChange(c)) return [];
+  // The rest of a series, moved, has an id of its own: "Overlaps Practice at 6:30" was said of the very practice that had just been moved there.
+  const own_ = "copyId" in c ? c.copyId : undefined;
   const lines = (moving: EventData, to: Slot, ignore?: string) => {
-    const hits = trueClashes(events, moving, to, home, ignore);
+    const hits = trueClashes(own_ ? events.filter((e) => e.id !== own_) : events, moving, to, home, ignore);
     return hits[0] ? [clashWords(hits[0]) + (hits.length > 1 ? ` · ${hits.length - 1} More` : "")] : [];
   };
   if (c.kind === "move_event" && !c.instead) {

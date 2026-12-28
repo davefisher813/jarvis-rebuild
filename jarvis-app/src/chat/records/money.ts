@@ -129,7 +129,7 @@ async function subs(w: World): Promise<Read> {
 }
 
 /** Bills: what is coming, one by its name, and whether it is paid. */
-async function bills(w: World): Promise<Read | null> {
+export async function bills(w: World): Promise<Read | null> {
   const { desk } = w, { q } = w.ask, today = desk.today, ledger = await desk.bills(), tasks = await desk.tasks();
   if (desk.missed.has("bills")) return answered(["Couldn’t read your bills · Nothing is worked out from them"]);
   const said = subjectOf(q, /\b(?:bills?|due|coming|up|upcoming|autopay|payments?|pay|paid|owe|late|overdue|amount|total|month|week|unpaid|left|money|cost|costs|yet|already|soon|set|automatically|have)\b/).join(" ");

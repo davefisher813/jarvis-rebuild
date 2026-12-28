@@ -20,6 +20,7 @@
 import { isDuplicateKey } from "@core";
 import { eligible } from "./freedom";
 import type { TaskData } from "../../notes/types";
+import { titleCase } from "../../shared/casing";
 import { weekdayShortDate } from "../../shared/dateFormat";
 import type { RecordRef } from "./dispatcher";
 import { carryOut, type OwnWrites } from "./carryOut";
@@ -95,7 +96,8 @@ export async function executeProposal(c: ProposalContent, deps: WriteDeps, free?
         if (!id) return failed("That task could not be saved · Nothing was added");
         return {
           ok: true,
-          receipt: `Added: ${c.text}`,
+          // What was put on it stands on its receipt, as it does on every other one: a day nobody was shown is a day nobody can put right.
+          receipt: [`Added: ${c.text}`, ...(c.due ? [`Due ${weekdayShortDate(c.due)}`] : []), ...(c.priority ? [`${titleCase(c.priority)} Priority`] : []), ...(c.personName ? [`About ${plain(c.personName)}`] : [])].join("\n"),
           toast: "Task added",
           refs: [{ kind: "task", id, label: c.text }],
           undo: () => deps.deleteTask(id),
@@ -180,5 +182,7 @@ function receiptFor(c: Extract<ProposalContent, { kind: "update_task" }>, ticked
   if (keys.length === 1 && ch.done) return `Done: ${title}`;
   if (keys.length === 1 && ch.due !== undefined) return ch.due === null ? `Cleared the date: ${title}` : `Moved to ${weekdayShortDate(ch.due)}: ${title}`;
   if (keys.length === 1 && ch.text !== undefined) return `Renamed: ${ch.text}`;
-  return `Changed: ${ch.text ?? title}`;
+  // "Changed: Book the Hotel" said nothing of what was changed.
+  const says = [ch.priority ? `${ch.priority.charAt(0).toUpperCase()}${ch.priority.slice(1)} Priority` : ch.priority === null ? "No Priority" : "", ch.done ? "Done" : "", ch.due ? `Due ${weekdayShortDate(ch.due)}` : ch.due === null ? "No Due Date" : ""].filter(Boolean);
+  return `Changed: ${ch.text ?? title}${says.length ? ` · ${says.join(" · ")}` : ""}`;
 }

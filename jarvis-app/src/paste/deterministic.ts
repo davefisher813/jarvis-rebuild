@@ -312,10 +312,16 @@ const JOTTED = [
   new RegExp(`^(?:the\\s+)?(${SPENDS})(\\s+with\\s+[\\w'\u2019&. -]{2,40}?)?(?:\\s+(?:at|from)\\s+([\\w'\u2019&. -]{2,40}?))?\\s*[:,-]?\\s+(?:for\\s+)?(\\$?\\s?\\d[\\d,]*(?:\\.\\d{1,2})?)$`, "i"),
   new RegExp(`^(\\$\\s?\\d[\\d,]*(?:\\.\\d{1,2})?|\\d[\\d,]*(?:\\.\\d{1,2})?(?=\\s+(?:for|on|in)\\s))\\s+(?:for\\s+|on\\s+|in\\s+)?(?:the\\s+|some\\s+)?(${SPENDS})(?:\\s+(?:at|from|with)\\s+(.{2,40}))?$`, "i"),
   /^(\$\s?\d[\d,]*(?:\.\d{1,2})?)\s+at\s+(?!\d)(.{2,40})$/i];
+/** "Harvest Market 38.20", "cvs 12.47": a name, and a price to the cent. Nothing else is written that way, but for a time ("practice 5.30") and what is
+ *  measured ("ran 3.25", "weight 181.40"). */
+const TO_THE_CENT = /^([A-Za-z][\w'\u2019&.-]*(?:\s+[\w'\u2019&.-]+){0,3}?)\s*[:,-]?\s+(\$?\s?\d{1,3}(?:,\d{3})*\.\d{2})$/;
+const NO_PRICE = /\b(?:practices?|games?|lessons?|sessions?|meetings?|class|workouts?|appointments?|camp|tournament|tryouts?|flight|train|call|weigh\w*|weight|score|gpa|pace|runs?|ran|miles?|avg|average|version|page|chapter|section|times?|sprint|dash|split|temp|temperature|ratio|level|era|whip|batting|at|to|by|for|from|is|was|until|till|budget|balance|goal|limit|owes?|owed|pay|send|give|venmo|zelle|bring|collect|charge|invoice|need|want|set|change|move|make|add|and|or|the|my|a|an)$/i;
 function jotted(line: string): { amountCents: number; merchant: string } | null {
   // "20 for dinner" may be how many are coming: a bare number for a meal counts as money only when he says to write it down.
   const t = line.replace(/^(?:please\s+)?(?:log|record|enter|track|note|jot\s+down|put\s+down|write\s+down|mark\s+down|add)\s+/i, ""), told = t !== line;
   if (!told && /^\d[\d,.]*\s+(?:for|on)\s+(?:the\s+)?(?:breakfast|brunch|lunch|dinner|food|snacks?|drinks?|beers?|pizza|donuts?|ice cream)\b/i.test(t)) return null;
+  const cents = TO_THE_CENT.exec(t), own = cents?.[1]!.trim();
+  if (cents && own && !JOTTED.some((is) => is.test(t)) && !NO_PRICE.test(own) && !sureOpener(own) && !WITH_MONEY.test(own) && !/^(?:pay|owe|owes|he|she|they|we|i|it|this|that)\b/i.test(own)) return { amountCents: Math.round(Number(cents[2]!.replace(/[$,\s]/g, "")) * 100), merchant: own };
   const [a, b, c] = [JOTTED[0]!.exec(t), JOTTED[1]!.exec(t), JOTTED[2]!.exec(t)], sum = (a?.[4] ?? b?.[1] ?? c?.[1])?.trim(), n = Number(sum?.replace(/[$,\s]/g, ""));
   if (!sum || !n || (!/\$|\./.test(sum) && !(n > 12 && n < 1000))) return null;
   return { amountCents: Math.round(n * 100), merchant: (a ? a[3] ?? `${a[1]}${a[2] ?? ""}` : b ? b[3] ?? b[2] : c![2])!.trim() };
@@ -676,7 +682,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // with Ridgeline" names a thing, not a person.
   const decided = decisionLine(t);
   if (decided) {
-    return { kind: "decision", title: decided.decision, confident: true, raw: orig, inferred: [] };
+    return { kind: "decision", title: decided.decision[0]!.toUpperCase() + decided.decision.slice(1), confident: true, raw: orig, inferred: [] };
   }
   // `who` above is already the person and project this line is ABOUT
   // (UP-CORE-01); this is the person the line is a FACT about, which is a

@@ -8,6 +8,7 @@ import type { ChatMessage } from "../ChatService";
 import type { Desk } from "../desk";
 import type { Elsewhere } from "../records/world";
 import { deskForAI, elsewhereForAI } from "./sharedDesk";
+import { atHand, type Hand } from "./atHand";
 import { UNDO_TEXT } from "./toolPrompt";
 import { todayISO, useAIContext } from "../../ai/useAIContext";
 import { WaitingService } from "../../substrate/waiting/WaitingService";
@@ -63,6 +64,8 @@ export function storeFor(userId: string): ProposalStore {
 /** What a turn is given besides the conversation. `place` is the engine's (chat/asks.ts): the one thing a change it asks for is handed to. */
 export interface TurnOpts {
   place: NonNullable<DispatchDeps["place"]>;
+  /** Told which events the calls after this one move (turn.ts), so that what is leaving an hour is not called a clash with what takes it. */
+  soon?: TurnDeps["soon"];
   /** His line, as the app is reading it: its id, the desk it is read against, what lies beyond that, and what of the conversation the AI may be sent. */
   line: { id: string; desk: Desk; elsewhere: Elsewhere; send(said: ChatMessage[]): Promise<ChatMessage[]>;
     /** The records the conversation in front of it names already (thread.ts, namedIn). */ named?: readonly string[];
@@ -160,7 +163,7 @@ export function useChatTools(ai: AIService) {
     morning: morningTime,
   }), [tasks, people]);
 
-  const run = useCallback(async (history: AIMessage[], system: AISystem, { recordRead, place, line: his, talk, signal, asOf, writing }: TurnOpts): Promise<TurnResult> => {
+  const run = useCallback(async (history: AIMessage[], system: AISystem, { recordRead, place, soon, line: his, talk, signal, asOf, writing }: TurnOpts): Promise<TurnResult> => {
     ctx.current.now = new Date();
     line.current = his;
     if (his.named?.length) ctx.current.seen = new Set([...ctx.current.seen, ...his.named]);
@@ -180,11 +183,14 @@ export function useChatTools(ai: AIService) {
         place: async (tool, content) => { const p = await place(tool, content); if (p.state === "done") his.desk.fresh(); return p; },
       },
       ...(recordRead ? { recordRead } : {}),
+      ...(soon ? { soon } : {}),
       ...(writing ? { writing } : {}),
       working: setWorking,
     });
   }, [ai, impls, proposers, store]);
 
+  /** What he has that this line could be about, for the assistant to have in front of it (atHand.ts). Nothing at all when it could not be read. */
+  const inHand = useCallback(async (desk: Desk, said: string): Promise<Hand> => atHand(deskForAI(desk), said, { mail: !!google?.apis("mail")[0]?.api, morning: morningTime() }).catch(() => ({ text: "", refs: [] })), [google]);
   /** The person tapped a card, which drew `shownHash`. The one road to a write. */
   const approve = useCallback((id: string, shownHash: string) => approveAndRun(store, id, shownHash, writes), [store, writes]);
   /** A card kept in the conversation, answered: put up under its own id with the time it was drawn, approved with its hash, and made. */
@@ -209,7 +215,7 @@ export function useChatTools(ai: AIService) {
     return done.ok || done.reason === "failed" ? done : null;
   }, [store, userId, tasks, writes]);
   const again = useCallback((content: ProposalContent) => asItStands(content, writes, todayISO()), [writes]);
-  return { store, run, working, answer, ownWords, granted, playBack, again };
+  return { store, run, inHand, working, answer, ownWords, granted, playBack, again };
 }
 
 // AN OUTSIDE AGENT'S REQUEST, MADE ON THE AI HUB (the agent layer, Phase 3, migration 0076). The Hub draws the card and asks the server

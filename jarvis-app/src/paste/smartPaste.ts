@@ -61,7 +61,7 @@ export interface SavedEntity {
   reminder?: { time: string; days?: number[]; repeat?: import("../notes/types").RepeatRule; startDate?: string };
   bill?: { amount: number };
   // "expense": a payment already made, filed in Money's tracker; Undo removes it.
-  expense?: { amountCents: number; merchant: string };
+  expense?: { amountCents: number; merchant: string; /** Its kind, when that is plain. */ category?: string; /** What it was for, when he said that as well as where. */ what?: string };
   personId?: string;
   // More than one contact answered to the line, so nobody was filed and the
   // receipt asks (the Uncertainty Protocol).

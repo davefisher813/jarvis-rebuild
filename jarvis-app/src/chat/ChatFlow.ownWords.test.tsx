@@ -127,11 +127,21 @@ describe("his own tasks save at once", () => {
     expect((await tasksRef!.listTasks()).map((t) => t.data.due)).toEqual([comingFriday, comingFriday]);
   });
 
-  it("a change to a task he did not just add is still a card", async () => {
+  it("a change to an older task he names, with the day he gave, is made at once with its Undo", async () => {
     await open("own-old");
     const id = await tasksRef!.createTask("Call the plumber");
+    ai.completeTurn.mockResolvedValueOnce(asks(call("search_items", { query: "plumber" }))).mockResolvedValueOnce(asks(call("update_task", { ref: `task:${id}`, due: TOMORROW }))).mockResolvedValueOnce(says("It's on tomorrow."));
+    await ask("Sort out the plumber one for tomorrow please and thanks");
+    await waitFor(async () => expect((await tasksRef!.task(id!))!.due ?? null).toBe(TOMORROW));
+    await screen.findByRole("button", { name: "Undo" });
+    expect(screen.queryByRole("button", { name: "Not Now" })).toBeNull();
+  });
+
+  it("a day he never said, or a task he never named, is still a card", async () => {
+    await open("own-old-guess");
+    const id = await tasksRef!.createTask("Call the plumber");
     ai.completeTurn.mockResolvedValueOnce(asks(call("search_items", { query: "plumber" }))).mockResolvedValueOnce(asks(call("update_task", { ref: `task:${id}`, due: FRIDAY }))).mockResolvedValueOnce(says("Ready for you."));
-    await ask("Sort out the plumber one for Friday please and thanks");
+    await ask("Sort out the plumber one for me please and thanks");
     await screen.findByRole("button", { name: "Not Now" });
     expect((await tasksRef!.task(id!))!.due ?? null).toBeNull();
   });

@@ -8,6 +8,7 @@
 import { sureTask } from "../paste/deterministic";
 import { isWhenOnly } from "../paste/remindWords";
 import { normalizeSpoken } from "../paste/spoken";
+import { BOUGHT } from "./spelled";
 
 type Way = (t: string) => string | null;
 const re = (...p: string[]) => new RegExp(p.join(""), "i");
@@ -40,9 +41,9 @@ const WHOM = "((?:my\\s+|the\\s+|our\\s+)?[A-Za-z][\\w'\\u2019-]*(?:\\s+(?!(?:is
 const HIS_THING = "(?:(?:all\\s+(?:of\\s+)?)?(?:my|the|that|those|these|this|our)\\s+(?:[\\w'\\u2019:-]+\\s*){1,5}?|(?:everything|all|anything|whatever)(?:\\s+(?:else|that|on|for|i(?:['\\u2019]ve)?|i\\s+have|got|have|going|planned|scheduled|booked|this|next|\\w+day|today|tonight|tomorrow|week|weekend|morning|afternoon|evening|my|the|list|calendar|schedule))*)";
 const A_THING = "(?!(?:i|we|you|he|she|they|it|there|if|when|please|can|could|would|do|did|don['\\u2019]?t|add|call|text|email|tell|ask|buy|get|make|put|move|cancel|delete|remind|send|find|order|book|pay|log|save|note|no|yes|ok|okay|not|never|just|actually|so|and|but|hey|also|then|wait|oh|what|who|where|how|why|which)\\b)(?:[\\w'\\u2019-]+\\s+){0,5}?[\\w'\\u2019-]+";
 /** Has a verb of its own, so it is told or asked and not a name: "the gate code is 4471". */
-const SAYS = /\b(?:is|are|was|were|am|has|had|will|would|can|could|should|must|gotta|needs?|did|does|do|said|says|told|went|ran|came|got(?!\s*$)|moved|changed|cancell?ed)\b/i;
+const SAYS = /\b(?:is|are|was|were|am|has|had|will|would|can|could|should|must|gotta|needs?|did|does|do|said|says|told|went|ran|came|got(?!\s*$)|moved|changed|cancell?ed)\b|\w['\u2019](?:s|re)\s+(?:(?:not|still|just|always|now)\s+)*(?:\w{2,}ing|gonna|been|broken|dead|out)\b/i;
 const ON_IT_ = "(?:delete|remove|erase|clear|wipe|trash|scrap|cancel|call\\s+off|undo|reverse|revert|take\\s+back|move|push|bump|change|email|text|send|forward|show|read|open|pull\\s+up|bring\\s+up|find|look\\s+up|look\\s+at|book|reserve|order|reorder|buy|get|grab|pay|sign|print|fix|finish|help\\s+me\\s+(?:get\\s+)?(?:ready|prepped|prepared|set)?|prep\\s+me|get\\s+me\\s+(?:ready|prepped|prepared|set)|walk\\s+me\\s+through|run\\s+me\\s+through|tell\\s+me\\s+(?:about|what['\\u2019]?s\\s+in)|check\\s+on|make)";
-const FIRST_IT = /\b(?:all\s+of\s+(?:it|them|those|that)|them\s+all|it\s+all|it|them|that|those|these)\b(?!['\u2019])/i;
+const FIRST_IT = /\b(?:all\s+of\s+(?:it|them|those|that)|them\s+all|it\s+all|it|them|that(?!\s+(?:can|could|will|would|is|are|has|have|does|do|takes?|fits?|works?|opens?|i|we|you|he|she|they)\b)|those|these)\b(?!['\u2019])/i;
 /** "My tasks, delete all of them", "that last change, undo it", "flight to Boston, book it", "tomorrow, help me get ready for it". */
 const THING_THEN = re(`^(${HIS_THING})${STOP}${SO}(${ON_IT_}\\b.*)$`), NAMED_THEN = re(`^(${A_THING})\\s*[,:;]+\\s*${SO}(${ON_IT_}\\b.*)$`), DAY_THEN_IT = re(`^(${DAY})\\s*[,:;]?\\s+${SO}(${ON_IT_}\\b.*\\b(?:it|that)\\b.*)$`);
 /** "My phone plan, find me a cheaper one", "baseballs, order some more". */
@@ -104,6 +105,8 @@ const pinged: Way = (t) => {
   const m = PINGS.exec(t), before = m && t.slice(0, m.index + m[1]!.length);
   return m && !TOLD_TO.test(before!) ? `${before}remind me${t.slice(m.index + m[0].length)}` : null;
 };
+/** An hour and no day ("at 9 in the morning"), and whether an hour is in there at all. */
+const ONLY_HOUR = /^(?:at\s+)?(?:\d{1,2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?(?:\s+in\s+the\s+(?:morning|afternoon|evening)|\s+at\s+night)?|noon|midnight)$/i, SAYS_HOUR = /\bat\s+\d|\d\s*[ap]\.?m|\d:\d|\bnoon\b|\bmidnight\b/i;
 const WHEN_FIRST = re(`^(?!${ME}\\b)(\\S.{0,40}?)[,\\s]+(?:please\\s+)?${ME}\\s+(\\S.*)$`);
 /** "At 9 I need to call the bank, don't let me forget", "the gym bag is in the car, ping me tonight": it is said first, and asked for after. */
 const AFTER = re(`^(\\S.{3,}?)${STOP}${SO}(?:(?:do\\s+not|don['\\u2019]?t)\\s+let\\s+me\\s+forget|make\\s+sure\\s+(?:i|that\\s+i)\\s+(?:don['\\u2019]?t\\s+forget|remember|do|get\\s+${IT}\\s+done)|${ME}|(?:give|set|send|get)\\s+me\\s+(?:up\\s+)?a\\s+(?:quick\\s+|little\\s+)?reminder)(?:\\s+(?:about\\s+|to\\s+do\\s+|of\\s+)?${IT})?(?:[,\\s]+(\\S.*?))?[.!?]*$`);
@@ -119,7 +122,9 @@ const toDo = (said: string): string | undefined => { const c = NEEDS_CALL.exec(s
 /** The words of a time at the front, and what is left. */
 function whenFirst(t: string): { when: string; rest: string } | null {
   const w = t.trim().split(/\s+/);
-  for (let n = Math.min(6, w.length - 1); n > 0; n--) { const head = w.slice(0, n).join(" ").replace(/,$/, ""); if (isWhenOnly(head) && !/\b(?:and|or|for|every)$/i.test(head)) return { when: head, rest: w.slice(n).join(" ") }; }
+  // "At 6 am" is all of it a time, and its "am" is no thing to be reminded of.
+  if (isWhenOnly(t)) return null;
+  for (let n = Math.min(6, w.length - 1); n > 0; n--) { if (/^[ap]\.?m\b/i.test(w[n]!)) continue; const head = w.slice(0, n).join(" ").replace(/,$/, ""); if (isWhenOnly(head) && !/\b(?:and|or|for|every)$/i.test(head)) return { when: head, rest: w.slice(n).join(" ") }; }
   return null;
 }
 const about = (s: string) => (sureTask(s) ? `to ${s}` : /^(?:the|my|our|his|her|a|an)\s+(?:\S+\s+){1,6}?(?:is|are|was|has|needs)\b/i.test(s) ? `that ${s}` : `about ${s}`);
@@ -140,7 +145,7 @@ const reminded: Way = (t) => {
     if (tail && !isWhenOnly(tail)) return null;
     const kept = FORGET.exec(said)?.[1];
     if (kept) return tail ? `remind me ${at(tail)} ${about(kept)}` : null;
-    if (task && need) return `remind me ${at(need.when)} to ${task}`;
+    if (task && need) return `remind me ${at(need.when)}${ONLY_HOUR.test(tail) && !SAYS_HOUR.test(need.when) ? ` at ${tail.replace(/^at\s+/i, "")}` : ""} to ${task}`;
     // "Tonight the gym bag has to go in the car so don't let me forget": when, and then what is so.
     if (need && !tail && !HAS_WHEN.test(need.rest) && /^(?:to|that)\s/.test(about(need.rest))) return `remind me ${at(need.when)} ${about(need.rest)}`;
     if (task && !tail) return `remind me to ${task}`;
@@ -168,7 +173,7 @@ const bareRemind: Way = (t) => {
   return d && sureTask(d[2]!) ? `remind me to ${d[2]}` : null;
 };
 /** "Bank call reminder at 9". With "the" or "my" it is one he has. */
-const NAMED_ONE = /^(?!(?:the|my|our|a|an|another|set|add|make|create|put|new|move|change|cancel|delete|remove|turn|any|what|when|show|no|stop|edit|snooze|which|is|did|do)\b)([\w'\u2019-]+(?:\s+[\w'\u2019-]+){0,4})\s+reminder\s+(\S.*)$/i;
+const NAMED_ONE = /^(?!(?:the|my|our|a|an|another|set|add|make|create|put|new|move|change|cancel|delete|remove|turn|any|what|when|show|no|stop|edit|snooze|skip|pause|mute|silence|drop|kill|take|push|bump|reschedule|leave|keep|which|is|did|do)\b)([\w'\u2019-]+(?:\s+[\w'\u2019-]+){0,4})\s+reminder\s+(\S.*)$/i;
 const namedReminder: Way = (t) => { const m = NAMED_ONE.exec(t.replace(/[.!]+$/, "")), w = m && m[2]!.replace(/^for\s+/i, ""); return m && w && isWhenOnly(w) ? `remind me ${at(w)} ${about(m[1]!)}` : null; };
 
 // ---- WHAT TO DO WITH WHAT HE JUST SAID ----
@@ -354,13 +359,14 @@ const noteIt: Way = (t) => {
 const THAT_I = re(`^(?:please\\s+)?(?:put|write|note|jot|log|mark|record|add|save)\\s+(?:down\\s+)?(?:that|how)\\s+((?:i|we)\\s+(?:just\\s+)?(?:paid|spent|owe|got|gave|bought|made|deposited|lent)\\b.*)$`), SUM_PAID = /^(\$?\s?\d[\d,]*(?:\.\d{1,2})?)(?:\s*(?:dollars|bucks))?\s+(?:was\s+|got\s+)?(paid|spent)\b(.*)$/i;
 /** "Gas was 42", "42 bucks went to gas", "it came out to 42 bucks so log that for gas": bought and paid. Only what people buy, or an amount said as money:
  *  "practice was 90 minutes" is no money at all. */
-const BOUGHT = "(?:gas|groceries|lunch|dinner|breakfast|coffee|food|parking|tolls?|uber|lyft|cab|taxi|snacks?|drinks?|pizza|takeout|tickets?|haircut|baseballs|gear|equipment|cleats|uniforms?|supplies|laundry|dry\\s+cleaning|car\\s+wash|oil\\s+change|medicine|the\\s+(?:gas|groceries|lunch|dinner|breakfast|coffee|food|parking|haircut|tickets?|tab|check|uber))";
 const MONEY = "(?:\\$\\s?\\d[\\d,]*(?:\\.\\d{1,2})?|\\d[\\d,]*(?:\\.\\d{1,2})?\\s*(?:dollars|bucks))", ANY_SUM = "(?:\\$\\s?)?\\d[\\d,]*(?:\\.\\d{1,2})?(?:\\s*(?:dollars|bucks))?";
-const WAS_SUM = re(`^(?:my\\s+)?(${BOUGHT})\\s+(?:was|were|ran\\s+(?:me\\s+)?|cost(?:\\s+me)?|came\\s+(?:out\\s+)?to)\\s+(?:about\\s+|like\\s+)?(${ANY_SUM})(?:\\s+(today|yesterday|tonight|this\\s+morning|last\\s+night))?[.!]*$`), WENT_TO = re(`^(${MONEY})\\s+(?:went|goes|gone)\\s+(?:to|toward|towards|on|for|into)\\s+(\\S.{1,40}?)(?:\\s+(today|yesterday))?[.!]*$`);
+const WAS_SUM = re(`^(?:my\\s+)?(${BOUGHT})\\s+(?:was|were|ran(?:\\s+me)?|cost(?:\\s+me)?|came\\s+(?:out\\s+)?to)\\s+(?:about\\s+|like\\s+)?(${ANY_SUM})(?:\\s+(today|yesterday|tonight|this\\s+morning|last\\s+night))?[.!]*$`), WENT_TO = re(`^(${MONEY})\\s+(?:went|goes|gone)\\s+(?:to|toward|towards|on|for|into)\\s+(\\S.{1,40}?)(?:\\s+(today|yesterday))?[.!]*$`);
 const FOR_THAT = re(`\\b(?:it|that)\\s+(?:came\\s+(?:out\\s+)?to|was|cost(?:\\s+me)?|ran\\s+me)\\s+(?:about\\s+|like\\s+)?(${MONEY})${STOP}${SO}(?:log|put|record|save|track|add|mark|file|count)\\s+(?:that|it|this)\\s+(?:down\\s+)?(?:for|as|under|to)\\s+(\\S.{1,30}?)${END}`);
 /** "Gas just now 42 bucks": what, and how much. */
 const GAS_SUM = re(`^(?:for\\s+)?(${BOUGHT})\\s+(?:(?:just\\s+now|right\\s+now|earlier|this\\s+morning)\\s+(?:for\\s+)?(?=${MONEY}[.!]*$)|(?=${MONEY}\\s+just\\s+now[.!]*$))(${MONEY})(?:\\s+just\\s+now)?[.!]*$`);
-const bought: Way = (t) => { const j = GAS_SUM.exec(t); if (j) return `spent ${j[2]} on ${j[1]!.replace(/^the\s+/i, "")}`; const w = WAS_SUM.exec(t); if (w) return `spent ${w[2]} on ${w[1]!.replace(/^the\s+/i, "")}${w[3] ? ` ${w[3]}` : ""}`; const g = WENT_TO.exec(t); if (g && !sureTask(g[2]!)) return `spent ${g[1]} on ${g[2]}${g[3] ? ` ${g[3]}` : ""}`; const f = FOR_THAT.exec(t); return f ? `spent ${f[1]} on ${f[2]}` : null; };
+/** "I put 60 in the tank", "filled up the truck, 60 bucks", and what he wants it kept as after it. */
+const IN_TANK = re(`^(?:(?:i|we)(?:['\u2019]ve)?\\s+)?(?:(?:just|also)\\s+)*(?:(?:put|threw|pumped|dropped)\\s+(?:about\\s+|like\\s+|another\\s+)?(?:(${ANY_SUM})\\s+(?:worth\\s+)?(?:of\\s+gas\\s+)?in(?:to)?\\s+(?:the\\s+|my\\s+)?(?:gas\\s+)?tank|(${MONEY})\\s+(?:worth\\s+)?(?:of\\s+gas\\s+)?in(?:to)?\\s+(?:the\\s+|my\\s+)?(?:truck|car|van|suv|jeep))|(?:filled|gassed|topped)\\s+(?:(?:up|off)\\s*)?(?:(?:the|my)\\s+)?(?:tank|truck|car|van|suv|jeep)?(?:\\s+(?:up|off))?${STOP}(?:(?:for|it\\s+was|that\\s+was)\\s+)?(${ANY_SUM}))(?:\\s+(today|yesterday|tonight|this\\s+morning|last\\s+night))?(?:${STOP}(?:(?:and|so)\\s+)?(?:log|put|record|save|track|add|mark|file|count)\\s+(?:that|it|this)\\s+(?:down\\s+)?(?:for|as|under|to)\\s+(?:gas|fuel))?[.!]*$`);
+const bought: Way = (t) => { const k = IN_TANK.exec(t); if (k) return `spent ${k[1] ?? k[2] ?? k[3]} on gas${k[4] ? ` ${k[4]}` : ""}`; const j = GAS_SUM.exec(t); if (j) return `spent ${j[2]} on ${j[1]!.replace(/^the\s+/i, "")}`; const w = WAS_SUM.exec(t); if (w) return `spent ${w[2]} on ${w[1]!.replace(/^the\s+/i, "")}${w[3] ? ` ${w[3]}` : ""}`; const g = WENT_TO.exec(t); if (g && !sureTask(g[2]!)) return `spent ${g[1]} on ${g[2]}${g[3] ? ` ${g[3]}` : ""}`; const f = FOR_THAT.exec(t); return f ? `spent ${f[1]} on ${f[2]}` : null; };
 /** "Just filled the truck up and that was $42 for gas": where he was, and then what it came to. A price somebody gave him is not one he paid. */
 const THAT_FOR = re(`^(?:(\\S.{0,90}?)[,\\s]+(?:(?:and|so)\\s+)?)?(?:it|that)(?:['\\u2019]s|\\s+was|\\s+came\\s+(?:out\\s+)?to|\\s+cost(?:\\s+me)?|\\s+ran\\s+me)\\s+(?:about\\s+|like\\s+)?(${MONEY})\\s+(?:for|on|in)\\s+(${BOUGHT})${END}`), WAS_THERE = /\b(?:filled|stopped|went|hit|grabbed|picked\s+up|bought|paid|ran|swung|came\s+from|left|just|got)\b/i, NOT_PAID = /\b(?:quoted?|estimate|asking|wants?|remind|text|tell|call|email|add|send|order|if|would|could|will)\b/i;
 /** "I just dropped 42 bucks": spent. "I dropped 42 pounds" is weight. */
@@ -529,7 +535,215 @@ const LAST = re(`^${SO}(?:no\\s+|wait\\s+|actually\\s+)*(?:delete|remove|erase|t
 const LAST_THEN = re(`^${SO}(?:(?:that|the|my|this)\\s+)*(?:very\\s+)?(?:last|latest|most\\s+recent|newest)\\s+(?:one|task|thing|item|entry)(?:\\s+(?:i|you)\\s+(?:just\\s+)?(?:added|made|put\\s+in|saved))?(?:\\s*,\\s*|\\s+)(?:can\\s+go(?:[,\\s]+${SO}(?:take\\s+it\\s+(?:off|out)|get\\s+rid\\s+of\\s+it|delete\\s+it|remove\\s+it))?|${SO}(?:delete|remove|erase|trash|scratch|scrap|drop|kill|get\\s+rid\\s+of|take)(?:\\s+(?:it|that))?(?:\\s+(?:off|out))?)${END}`);
 const last: Way = (t) => ((LAST.test(t) || LAST_THEN.test(t)) && !/^delete the last one$/i.test(t.trim()) ? "delete the last one" : null);
 
-const WAYS: readonly Way[] = [toldFirst, sentFor, manners, pinged, leaving, last, newTime, sayTo, onto, getOn, topDone, bought, goesTo, gottaBe, thingThen, allOff, doneThen, keepIt, wantDo, moveIt, thingAsk, bareTop, moveBare, kindOfDay, saidBy, noteIt, money, howMany, reminded, bareRemind, namedReminder, breath, inner, dayThen, putDown, phone, phoned, outThere];
+// ---- NOT THAT, THIS ----
+
+const TO_DO_IT = "(?:cancel|delete|remove|move|push|bump|reschedule|change|call|text|email|message|tell|ask|send|order|buy|get|pay|book|schedule|add|put|save|log|mark|make|set|keep|leave|skip|drop|rename|do|remind|write|note)";
+/** "Don't cancel it just move it to the 14th", "don't call Kim, text her": what not to do, and then what to do. Only the second half is an order, and "it" is what
+ *  the first half named. "Don't forget to call Kim" is one thing. */
+const NOT_BUT = re(`^${SO}(?:(?:no|nah|wait|actually|hold\\s+on|hey|oh)[,\\s]+)*(?:do\\s+not|don['\\u2019]?t|no\\s+need\\s+to|(?:i|we)\\s+(?:do\\s+not|don['\\u2019]?t)\\s+(?:need|want|have)\\s+(?:you\\s+)?to|instead\\s+of)\\s+${TO_DO_IT}(?:ing)?\\s+(\\S.{0,60}?)(?:\\s*[,.;:-]+\\s*(?:(?:and|but|just|instead|rather|only|please)\\s+)*|\\s+(?:(?:but|and)\\s+)?(?:just|instead|rather|only)\\s+)(?=${TO_DO_IT}\\b)(\\S.*)$`);
+const notBut: Way = (t) => {
+  const m = NOT_BUT.exec(t), what = m && clean(m[1]!), then = m?.[2];
+  if (!m || !what || !then) return null;
+  // Who it is to is a person, and what it is about is a thing.
+  return POINTS.test(what) ? then : then.replace(/^((?:\S+\s+){1,2}?)(it|that|this|them|him|her)\b(?!['\u2019])/i, (_all, order: string) => `${order}${what}`);
+};
+
+/** His line without what he said not to do, where he says what to do instead: what is checked against what was made. */
+export const rather = (line: string): string => notBut(line) ?? line;
+
+// ---- MOVED, WHATEVER HE CALLS IT ----
+
+const HOW_LONG = "(?:an?\\s+)?(?:half\\s+(?:an\\s+)?hour|hour(?:\\s+and\\s+a\\s+half)?|day|week|(?:\\d{1,3}|two|three|four|five|ten|fifteen|twenty|thirty|forty-?\\s?five|couple(?:\\s+of)?|few)\\s*(?:minutes?|mins?|hours?|hrs?|days?|weeks?))";
+/** "Scoot practice to Thursday", "kick the call to Friday", "punt the roster to Monday": a move, when what follows is a time and nothing else. */
+const SHOVED = re(`^(${SO})(?:scoot|skooch|scooch|nudge|kick|punt|roll|flip|swing|bring|pull|knock|bounce|jump|carry|transfer|tweak|adjust|drag|throw)\\s+(?!(?:by|up|down|back|out|over|in)\\s)(\\S.{0,60}?)\\s+(?:(?:up|back|over|out|down|ahead|forward)\\s+)?(?:to|until|till)\\s+(\\S.{0,40}?)${END}`);
+const SHOVED_BY = re(`^(${SO})(?:scoot|skooch|scooch|nudge|kick|punt|bring|pull|swing|knock|bounce)\\s+(\\S.{0,60}?)\\s+(up|back|ahead|forward)\\s+(?:by\\s+)?(${HOW_LONG})${END}`);
+/** "Move it to Tuesday same time", "push practice to Friday, same time same place": with only a day said, the hour stays as it is, so saying so adds nothing. */
+const IS_MOVED = /\b(?:mov(?:e|ed|ing)|push(?:ed)?|bump(?:ed)?|reschedul(?:e|ed)|shift(?:ed)?|switch(?:ed)?|chang(?:e|ed)|slid?e|postponed?|do|make|put|scoot|skooch|scooch|nudge|kick|punt|roll|flip|swing|bring|pull|knock|bounce|jump)\b/i;
+const SAME_TIME = /\s*[,;]?\s+(?:(?:but|and|just)\s+)*(?:(?:keep|leave)\s+(?:it|the\s+time)\s+(?:at\s+)?)?(?:(?:at|for|in)\s+)?(?:the\s+|that\s+)?(?:exact\s+)?same\s+(?:time|hour|slot|place|spot|everything)(?:\s*,?\s*(?:and\s+)?(?:the\s+)?same\s+(?:time|place|spot|everything)|\s+and\s+(?:place|time))?(?:\s+as\s+(?:before|always|usual|it\s+was|last\s+(?:time|week)))?(?=\s*(?:$|[,.!;]|\s+(?:to|on|and)\b))/i;
+const shoved: Way = (t) => {
+  if (IS_MOVED.test(t) && SAME_TIME.test(t) && !/\?\s*$/.test(t)) { const next = t.replace(SAME_TIME, ""); if (HAS_WHEN.test(next) || /\b(?:the\s+)?\d{1,2}(?:st|nd|rd|th)\b|\bnext\s+week\b/i.test(next)) return shoved(next) ?? next; }
+  const m = SHOVED.exec(t), when = m && clean(m[3]!);
+  if (m && when && isWhenOnly(when.replace(/^(?=\d)/, "at ")) && !sureTask(m[2]!)) return `${m[1]}move ${m[2]} to ${when}`;
+  const by = SHOVED_BY.exec(t);
+  return by ? `${by[1]}push ${by[2]} ${by[3]} ${by[4]!.replace(/^a\s+couple(?:\s+of)?/i, "two").replace(/^a\s+few/i, "three")}` : null;
+};
+
+// ---- "'S" THAT IS "IS" ----
+
+/** "The haircut's due Monday", "the second one's gotta be Monday", "practice's cancelled": the name of a thing never ends in it. "Kim's due date" is Kim's. */
+const IS_SHORT = re(`^(${SO})((?!(?:it|that|this|what|where|who|when|how|there|here|he|she|let|everybody|everyone|everything|somebody|someone|nobody|one)['\\u2019]s\\b)[A-Za-z].{0,60}?)['\\u2019]s\\s+((?:(?:now|also|still|officially|actually|already|really|just|not)\\s+)*)(?=due\\b(?!\\s+(?:date|diligence))|(?:gotta|got\\s+to|gonna|going\\s+to|supposed\\s+to|overdue|cancell?ed|postponed|rescheduled|moved|pushed|bumped)\\b|(?:done|finished|late|over|off|next)(?=\\s*(?:$|[,.!]|and\\b|now\\b|today\\b|tomorrow\\b|already\\b)))`);
+const HAS_TO_BE = re(`^(${SO})(\\S.{1,60}?)(?:['\\u2019]s\\s+(?:gotta|got\\s+to)|\\s+is\\s+(?:gotta|got\\s+to)|\\s+has\\s+(?:gotta|got\\s+to|to)|\\s+needs\\s+to|\\s+gotta)\\s+be\\s+(?:in\\s+)?(?:(?:by|on|before|due(?:\\s+(?:by|on))?)\\s+)?(\\S.{0,24}?)${END}`);
+const GOTTA_BE_DONE = re(`^(${SO})(\\S.{1,60}?)(?:['\\u2019]s\\s+(?:gotta|got\\s+to)|\\s+is\\s+(?:gotta|got\\s+to)|\\s+has\\s+(?:gotta|got\\s+to)|\\s+gotta)\\s+be\\s+done\\s+(\\S.{0,40}?)${END}`);
+const AN_HOUR_IT_IS = re(`^(${SO})(\\S.{1,60}?)(?:['\\u2019]s\\s+(?:gotta|got\\s+to)|\\s+is\\s+(?:gotta|got\\s+to)|\\s+has\\s+(?:gotta|got\\s+to|to)|\\s+needs\\s+to|\\s+gotta)\\s+be\\s+at\\s+((?:\\d|noon\\b|midnight\\b).{0,40}?)${END}`);
+/** "The haircut's gonna be Friday" says when. "Dinner's gonna be late now" says how it is. */
+const SOON_ON = re(`^(?:gonna|going\\s+to)\\s+be\\s+(?:(?:on|at|by|this|next)\\s+)*(?:${DAY}|\\d)`);
+const itIs: Way = (t) => {
+  const s = IS_SHORT.exec(t);
+  // "Kim's moved to Denver" is what Kim did.
+  if (s && !/\?\s*$/.test(t) && !(/^moved\b/i.test(t.slice(s[0].length)) && /^[A-Z][a-z]+$/.test(s[2]!)) && !/\b(?:it|that|this|what|there|here|he|she|who)$/i.test(s[2]!) && (!/^(?:gonna|going\s+to)\b/i.test(t.slice(s[0].length)) || SOON_ON.test(t.slice(s[0].length)))) return `${s[1]}${s[2]} is ${s[3]}${t.slice(s[0].length)}`;
+  // "Practice has to be at 5", "the game's gotta be at 7 pm": when it is.
+  const h = AN_HOUR_IT_IS.exec(t);
+  if (h && !/^(?:i|we|he|she|they|you|there|it|that|this)$/i.test(h[2]!)) return `${h[1]}${h[2]} is at ${h[3]}`;
+  // "Get a haircut's gotta be done by Monday": the haircut, by Monday. "The roster's gotta be done by Friday" is said the way the readers know.
+  const d = GOTTA_BE_DONE.exec(t);
+  if (d) return sureTask(d[2]!) && isWhenOnly(clean(d[3]!).replace(/^(?:by|on|before)\s+/i, "")) ? `${d[1]}${d[2]} ${/^(?:by|on|before)\b/i.test(d[3]!) ? "" : "by "}${d[3]}` : `${d[1]}${d[2]} has to be done ${d[3]}`;
+  // "The second one has to be Monday": when it is due.
+  const m = HAS_TO_BE.exec(t), day = m && clean(m[3]!);
+  return m && day && isWhenOnly(day) && !/\d\s*(?:am|pm)|\d:\d|^at\b|^\d{1,2}$|noon|midnight/i.test(day) && !/^(?:i|we|he|she|they|you|there)$/i.test(m[2]!) ? `${m[1]}${m[2]} is due ${day}` : null;
+};
+
+// ---- HOW LONG, SAID AFTER ----
+
+/** "Lesson with Owen Friday at 5, and that'll run me about 90 minutes", "practice at 5, it'll take about an hour": for how long. */
+const RUNS_ME = re(`^(\\S.{6,}?)[\\s,.;]+(?:(?:and|so)\\s+)?(?:it|that|this|which)(?:['\\u2019]ll|\\s+will|['\\u2019]s\\s+(?:gonna|going\\s+to)|\\s+(?:is\\s+)?(?:gonna|going\\s+to)|\\s+should|\\s+usually)?\\s+(?:(?:probably|usually|only|just)\\s+)*(?:run(?:s)?|take(?:s)?|last(?:s)?|go(?:es)?|be|need(?:s)?)\\s+(?:me\\s+|us\\s+)?(?:(?:for|about|around|like|maybe|roughly|another)\\s+)*(${HOW_LONG})(?:\\s+(?:long|or\\s+so|total|ish))?${END}`);
+const runsMe: Way = (t) => { const m = RUNS_ME.exec(t); return m && HAS_WHEN.test(m[1]!) && !/\?\s*$/.test(t) && !/\b(?:for|to|till|until)\s+\d|-\s*\d/i.test(m[1]!) ? `${clean(m[1]!)} for ${m[2]!.replace(/^a\s+couple(?:\s+of)?/i, "two")}` : null; };
+
+// ---- WHO TOLD HIM, AND WHAT HE WANTS DONE WITH WHAT HE TOLD ----
+
+/** "Coach called, game moved to Saturday at 10": who called is how he knows, and what moved is the game. It looked for something called "Coach Called, Game". */
+const THEY_CALLED = /^(?:(?:so|ok|okay|hey|oh|just)[,\s]+)*(?:(?:the|my|our)\s+)?[A-Za-z][\w'\u2019-]*(?:\s+[A-Z][\w'\u2019-]*)?\s+(?:(?:just|finally)\s+)*(?:called|texted|emailed|messaged|phoned|wrote|(?:hit|got)\s+me\s+(?:up|back))(?:\s+(?:me|us|back|earlier|today|just\s+now|this\s+(?:morning|afternoon)|last\s+night|yesterday))*\s*[,;:.]\s+(?!(?:i|we|he|she|they|it|that|this|and|but|so|to|about|because|no|yes|wants?|needs?|says?|said)\b)(?=\S+(?:\s+\S+){0,5}?(?:['\u2019]s)?\s+(?:(?:is|are|was|got|has|been|just)\s+)*(?:moved|changed|pushed|bumped|cancel+ed|called\s+off|rained\s+out|rescheduled|delayed|postponed|starts?|starting|switched)\b|\S+(?:\s+\S+){0,5}?(?:['\u2019]s|\s+(?:is|are|was))\s+off\b)/i;
+const theyCalled: Way = (t) => (/\?\s*$/.test(t) ? null : THEY_CALLED.test(t) ? t.replace(THEY_CALLED, "") : null);
+/** "Nora's birthday is February 9, so I need you to know that", "... so remember that", "... just so you know": to be kept, said after it. */
+const KNOW_THAT = re(`^(\\S.{7,}?)${STOP}(?:(?:so|and|just|but)\\s+)*(?:(?:(?:i|we)\\s+(?:just\\s+)?(?:need|want)\\s+you\\s+to|please|make\\s+sure\\s+(?:you|to)|you\\s+(?:should|need\\s+to|gotta|have\\s+to))\\s+)*(?:(?:know|remember|keep|note|store|hold\\s+on\\s*to|don['\\u2019]?t\\s+(?:ever\\s+)?forget)\\s+${IT}(?:\\s+(?:in\\s+mind|on\\s+file|somewhere|in\\s+there|one))*|(?:just\\s+)?so\\s+you\\s+(?:know|have\\s+it|remember))${END}`);
+/** A whole statement: something is said of something. And one that is for somebody else to know. */
+const STATES = /\b(?:is|are|was|were|has|have|had|likes?|loves?|hates?|wants?|prefers?|needs?|goes|lives?|works?|plays?|throws?|bats?|starts?|opens?|closes?|costs?|pays?|owes?|can|can['\u2019]?t|won['\u2019]?t|will|does(?:n['\u2019]?t)?|don['\u2019]?t|never|always|takes?|drives?|uses?|turns?|moved|quit|retired)\b|\w['\u2019](?:s|re)\s+(?:(?:an?|the|my|our|his|her|not|allergic|on|at|in|from|always|never|now|only|out|off|left|right|\d+)\b|\w+ing\b)/i, FOR_THEM = /^(?:text|tell|email|message|let|ask|say|write|send|remind|call)\b/i;
+const knowThat: Way = (t) => {
+  const m = KNOW_THAT.exec(t), told = m && clean(m[1]!).replace(/\s+(?:so|and|but|just)$/i, "");
+  return told && words(told) > 2 && STATES.test(told) && !POINTS.test(told) && !/\?\s*$/.test(m![1]!) && !FOR_THEM.test(told) && !/^(?:remember|note|save|write|jot|i\s+(?:need|have|got)\s+to|gotta)\b/i.test(told) && !sureTask(told) ? `remember ${told}` : null;
+};
+/** "Bday party, jan 10, 1-4, jump city", "dinner with Nora, sat 7, giannis": what, when and where, with only commas between them. */
+export const listed: Way = (t) => {
+  // "Saturday 7" is Saturday at 7.
+  const bits = t.split(/\s*,\s*/).map((x) => x.trim().replace(/^((?:(?:this|next)\s+)?(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day))\s+(?=\d{1,2}(?::\d{2})?(?:\s*[ap]m)?$)/i, "$1 at ")).filter(Boolean);
+  if (bits.length < 3 || bits.length > 5 || /[.;:?!]\s|\?$/.test(t)) return null;
+  const when = bits.map((b) => isWhenOnly(b.replace(/^(?=\d{1,2}(?::\d{2})?\s*(?:-|to|till|until|\u2013|am\b|pm\b|$))/i, "at "))), first = when.indexOf(true), last = when.lastIndexOf(true), what = bits.slice(0, first), where = bits.slice(last + 1);
+  if (first !== 1 || last !== bits.length - 2 || when.slice(first, last + 1).some((x) => !x) || words(what[0]!) > 7 || words(where[0]!) > 5 || sureTask(where[0]!) || /^(?:and|with|then|also|but|so|or|bring|remind|not|no|please|about|for|every|because|starting|beginning|until|till|through|from|by|weekly|daily|monthly|all|next|this|maybe|probably)\b/i.test(where[0]!) || /^(?:i|we|it|he|she|they)\b/i.test(where[0]!)) return null;
+  return `${what[0]} ${bits.slice(first, last + 1).map((b) => (/^\d{1,2}(?::\d{2})?\s*(?:-|to|till|until|\u2013)\s*\d/i.test(b) ? `from ${b}` : /^\d{1,2}(?::\d{2})?(?:\s*[ap]m)?$/i.test(b) ? `at ${b}` : b)).join(" ")} at ${where[0]!.replace(/^(?:at|in|@)\s+/i, "")}`;
+};
+
+// ---- WHEN IT IS OVER, WHO COMES, WHAT IS DONE, AND WHO SAID HE WOULD (28 December 2026, a third set of fresh wordings) ----
+
+const AN_HOUR = "(?:(?:1[0-2]|[1-9])(?::?[0-5]\\d)?(?:\\s*[ap]\\.?m\\b\\.?)?|noon|midnight)";
+/** "Make the clinic end at 1", "practice has to end at 7", "clinic runs til 1 now not noon": when it is over. It was saved as something called "Clinic Ends". */
+const ENDS_AT = re(`^(${SO}(?:make|have|let)\\s+|)(?!(?:i|we|he|she|they|it|that|this|what|when|who|where|how|if|remind|tell|text)\\b)(?:the\\s+|my\\s+|our\\s+)?(\\S.{0,50}?)\\s+(?:only\\s+|just\\s+)?((?:(?:has|have|needs?|got)\\s+to|should|will|must|gotta|(?:is|are)\\s+(?:gonna|going\\s+to))\\s+)?(?:(?:now|only)\\s+)?(?:ends?|finish(?:es)?|wraps?\\s+up|runs?|goes|go)\\s+(?:at|till?|until|to)\\s+(${AN_HOUR})((?:\\s+(?:now|instead))*(?:[,\\s]+(?:and\\s+)?(?:not|instead\\s+of)\\s+(?:at\\s+)?${AN_HOUR})?)${END}`);
+const endsNow: Way = (t) => { const m = ENDS_AT.exec(t); return m && (m[1] || m[3] || m[5]?.trim() || /\bnow\b/i.test(t)) && !/\?\s*$/.test(t) ? `${m[2]} ends at ${m[4]}` : null; };
+
+const SO_LONG = "(?:(?:an?\\s+)?half\\s+(?:an\\s+)?hour|(?:an?|one|two|\\d(?:\\.5)?)\\s+hours?(?:\\s+and\\s+a\\s+half)?|(?:\\d{1,3}|ten|fifteen|twenty|thirty|forty-?\\s?five)\\s*(?:minutes?|mins?))";
+const inMinutes = (s: string) => s.trim().replace(/^(?:an?\s+)?half\s+(?:an\s+)?hour$/i, "30 minutes").replace(/^(?:an?|one)\s+hour\s+and\s+a\s+half$/i, "90 minutes").replace(/^(?:an?|one)\s+hour$/i, "60 minutes").replace(/^(ten|fifteen|twenty|thirty|forty)\b/i, (w) => ({ ten: "10", fifteen: "15", twenty: "20", thirty: "30", forty: "40" })[w.toLowerCase()]!);
+/** "Give Eli an extra half hour on Friday", "make Friday's practice 30 minutes longer", "add 15 minutes to Eli's lesson": it goes on for longer. */
+const EXTRA = re(`^${SO}(?:give|get)\\s+((?:(?:the|my)\\s+)?[A-Za-z][\\w'\\u2019-]*(?:\\s+(?!(?:an?|extra|additional|another|more)\\b)[A-Z][\\w'\\u2019-]*)?)\\s+(?:an?\\s+)?(?:extra|additional|another|more)\\s+(${SO_LONG}|half\\s+hour|hour)(?:\\s+(?:on\\s+)?(${DAY}))?${END}`);
+const LONGER = re(`^${SO}(?:make|have|let)\\s+(\\S.{1,50}?)\\s+(?:(?:run|go|last)\\s+)?(?:for\\s+|by\\s+)?(${SO_LONG})\\s+longer(?:\\s+(?:on\\s+)?(${DAY}))?${END}`), MORE_ON = re(`^${SO}(?:add|tack|put)\\s+(?:(?:an?\\s+)?(?:extra|another|more)\\s+)?(${SO_LONG})\\s+(?:on)?to\\s+(?:the\\s+end\\s+of\\s+)?(\\S.{1,50}?(?:lesson|practice|session|game|meeting|clinic|workout|call|class|appointment|block)s?)(?:\\s+(?:on\\s+)?(${DAY}))?${END}`);
+const goesLonger: Way = (t) => {
+  const e = EXTRA.exec(t) ?? LONGER.exec(t), a = e ? null : MORE_ON.exec(t), what = e?.[1] ?? a?.[2], by = (e?.[2] ?? a?.[1])?.replace(/^hour$/i, "an hour").replace(/^half\s+hour$/i, "half an hour"), day = e?.[3] ?? a?.[3];
+  return what && by && !/\?\s*$/.test(t) && !/^(?:me|him|her|them|us|it)$/i.test(what) ? `extend ${what}${day ? ` ${day}` : ""} by ${inMinutes(by)}` : null;
+};
+
+const LESSON = "(lesson|session|workout|bullpen|evaluation|eval|assessment|tryout|hitting\\s+lesson|pitching\\s+lesson|hitting|pitching)";
+const COMES = "(?:['\\u2019]s|\\s+is|\\s+are)?(?:\\s+(?:gonna|going\\s+to)(?:\\s+be)?)?(?:\\s+(?:coming|come|stopping|stop|swinging|swing|dropping|drop)(?:\\s+(?:in|by|over|through))?|\\s+(?:in|booked|here))";
+/** "Nico's coming in Friday at 5 for a lesson": a lesson with Nico, and not something called "Nico's Coming in for a Lesson". */
+const COMES_FOR = new RegExp(`^${SO}([A-Z][\\w'\\u2019-]*?(?:\\s+[A-Z][\\w'\\u2019-]*?)?)${COMES}\\s+(\\S.{1,40}?)\\s+for\\s+(?:an?|his|her|their|the|another)\\s+(?:\\d+\\s+minute\\s+)?${LESSON}[.!]*$`), COMES_THEN = new RegExp(`^${SO}([A-Z][\\w'\\u2019-]*?(?:\\s+[A-Z][\\w'\\u2019-]*?)?)${COMES}\\s+for\\s+(?:an?|his|her|their|the|another)\\s+${LESSON}\\s+(\\S.{1,40}?)[.!]*$`);
+const comesFor: Way = (t) => {
+  const a = COMES_FOR.exec(t), b = a ? null : COMES_THEN.exec(t), who = a?.[1] ?? b?.[1], when = clean(a?.[2] ?? b?.[3] ?? ""), what = a?.[3] ?? b?.[2];
+  return who && what && when && isWhenOnly(when.replace(/^(?=\d)/, "at ")) && !/^(?:I|We|He|She|They|It|Who|What|When|That|This|There|Nobody|Everybody)$/.test(who) ? `${what} with ${who} ${when}` : null;
+};
+
+/** "Alarm 6 am", "set a 6 am alarm", "reminder 9 pm": the same asking with less said. It went on his calendar as something called "Alarm". */
+const BARE_ALARM = re(`^${SO}(?:an?\\s+)?(alarm|reminder)\\s*[:,-]?\\s+(?:for\\s+|at\\s+)?(\\S.*)$`), HOUR_ALARM = re(`^${SO}(?:set|make|give|get|put|add|i\\s+need|need)\\s+(?:me\\s+)?(?:an?\\s+|my\\s+)?(\\d{1,2}(?::\\d{2})?\\s*(?:[ap]\\.?m\\.?|o['\\u2019]?clock)?)\\s+(alarm|reminder)(?:\\s+(\\S.*))?$`), GET_UP = re(`^(${SO}set\\s+(?:me\\s+)?an\\s+alarm\\s+(?:for|at)\\s+\\S.*?)\\s+(?:so\\s+i\\s+can\\s+|to\\s+)(?:get|wake)(?:\\s+me)?\\s+up${END}`);
+const alarmLine: Way = (t) => {
+  if (/\?\s*$/.test(t)) return null;
+  const up = GET_UP.exec(t); if (up) return up[1]!;
+  const h = HOUR_ALARM.exec(t); if (h) return `set ${/^a/i.test(h[2]!) ? "an" : "a"} ${h[2]} for ${h[1]!.trim()}${h[3] ? ` ${h[3]}` : ""}`;
+  const b = BARE_ALARM.exec(t), w = b && clean(b[2]!);
+  return b && w && isWhenOnly(w.replace(/^(?=\d)/, "at ")) ? `set ${/^a/i.test(b[1]!) ? "an" : "a"} ${b[1]} for ${w}` : null;
+};
+/** "Reminder 10pm lock the shed": it went on his calendar as "Reminder Lock the Shed". */
+const REMINDER_LINE = re(`^${SO}(?:(?:set|add|new|make|put\\s+in)\\s+)?(?:an?\\s+)?(?:quick\\s+)?(?:reminder|remind|alarm)\\s*[:,-]?\\s+(?!(?:me|us|for|to|about|that|on|when|if|him|her|them|kim)\\b)(\\S.*)$`);
+const reminderLine: Way = (t) => { const m = REMINDER_LINE.exec(t), w = m && !/\?\s*$/.test(t) ? whenFirst(m[1]!) : null; return w && !/^(?:only|instead|now|off|on)\b/i.test(w.rest) && !isWhenOnly(w.rest) ? `remind me ${at(w.when)} ${about(w.rest.replace(/^(?:to|for|about)\s+/i, ""))}` : null; };
+/** "Meds reminder weekdays only": how often one he has comes back. */
+const ON_DAYS = "(?:week\\s?days|week\\s?ends|every\\s?day|daily|weekly|monthly|(?:(?:sun|mon|tues|wednes|thurs|fri|satur)days?(?:\\s*(?:,|and|,\\s*and)\\s*)?)+)";
+const ONLY_ON = re(`^${SO}(?:(?:the|my)\\s+)?(\\S.{1,40}?)\\s+(?:reminder|alarm|alert)s?\\s+((?:(?:should|needs?\\s+to|has\\s+to|can)\\s+(?:only\\s+|just\\s+)?(?:be|go\\s+off|ring)|is|only|just|on|to)\\s+)*(${ON_DAYS})(\\s+(?:only|not\\s+every\\s?day))?${END}`);
+const onlyOn: Way = (t) => { const m = ONLY_ON.exec(t); return m && (m[2] || m[4]) && !/^(?:change|set|make|move|switch|turn|remind|add)\b/i.test(m[1]!) && !/\?\s*$/.test(t) ? `change the ${m[1]} reminder to ${m[3]}` : null; };
+
+/** "The L screen's ordered", "the hotel is booked": he did it. */
+const DID_TO_IT = "(ordered|paid(?:\\s+off)?|booked|sent(?:\\s+(?:out|off|in))?|mailed|signed|fixed|cleaned|picked\\s+up|dropped\\s+off|submitted|renewed|filed|returned|printed|washed|mowed|packed|confirmed|registered|bought)";
+const IT_WAS_DONE = re(`^${SO}(?:(the|my|our)\\s+|(?!(?:i|we|you|he|she|they|it|that|this|these|those|there|who|what|which|everything|everyone|everybody|nobody|nothing|all|both|mom|dad|coach)\\b))(\\S.{1,40}?)(?:['\\u2019]s|\\s+(?:is|are|got|(?:has|have)\\s+been))\\s+(?:(?:all|finally|already|now|officially)\\s+)*${DID_TO_IT}(?:\\s+(?:now|already|today|finally|this\\s+(?:morning|afternoon)))*${END}`);
+const itWasDone: Way = (t) => { const m = IT_WAS_DONE.exec(t); return m && !/\?\s*$/.test(t) && !HAS_WHEN.test(m[2]!) && (m[1] || (!/\s[A-Z]/.test(m[2]!) && (/^[a-z]/.test(m[2]!) || /\s/.test(m[2]!)))) ? `I ${m[3]} ${(m[1] ?? "the").toLowerCase()} ${m[1] ? m[2] : m[2]!.charAt(0).toLowerCase() + m[2]!.slice(1)}` : null; };
+
+/** "Hector told me he'd have the pitch counts to me by Saturday so hold him to that": he is waiting on Hector for them. */
+const HOLD_TO_IT = re(`^${SO}((?:(?:the|my|our)\\s+)?[A-Za-z][\\w'\\u2019-]*(?:\\s+[A-Z][\\w'\\u2019-]*)?)\\s+(?:told\\s+(?:me|us)|said|says|promised(?:\\s+(?:me|us))?|swore|swears)\\s+(?:that\\s+)?(?:he|she|they)(?:['\\u2019](?:d|ll)|\\s+(?:would|will|(?:was|is|are|were)\\s+(?:gonna|going\\s+to)))\\s+(\\S.{2,80}?)[\\s,.;]+(?:(?:so|and)\\s+)?(?:please\\s+)?(?:hold\\s+(?:him|her|them)\\s+to\\s+${IT}|don['\\u2019]?t\\s+let\\s+(?:him|her|them)\\s+(?:forget|off(?:\\s+the\\s+hook)?|slide)(?:\\s+${IT})?|keep\\s+(?:him|her|them)\\s+(?:honest|to\\s+${IT})|stay\\s+on\\s+(?:him|her|them)(?:\\s+about\\s+${IT})?|make\\s+sure\\s+(?:he|she|they)\\s+do(?:es)?(?:\\s+${IT})?|(?:track|watch)\\s+(?:that|it)(?:\\s+for\\s+me)?)${END}`);
+const HANDS_OVER = /^(?:have|get|give|send|bring|return|email|text|drop\s+off|mail|hand\s+(?:in|over)|pay)\s+(?:(?:me|us)\s+)?(?:back\s+)?(\S.*)$/i;
+const holdTo: Way = (t) => {
+  const m = HOLD_TO_IT.exec(t), what = m && clean(m[2]!), gives = what ? HANDS_OVER.exec(what)?.[1]?.replace(/\s+(?:over\s+|back\s+)?to\s+(?:me|us)\b/i, "") : undefined;
+  return m && what ? `I'm waiting on ${m[1]} ${gives ? `for ${gives}` : `to ${what}`}` : null;
+};
+/** "Change the tires one to say 4 new tires": what it is called. */
+const TO_SAY = re(`^${SO}(?:change|make|edit|update|fix|have|switch)\\s+(?:the\\s+|my\\s+)?(\\S.{1,50}?)\\s+(?:to\\s+)?(?:say|read)\\s+(?!(?:that|it|yes|no|hi|hello)\\b)(\\S.+?)${END}`);
+const toSay: Way = (t) => { const m = TO_SAY.exec(t); return m && !POINTS.test(m[1]!) && !/^(?:text|email|message|note)$/i.test(m[1]!) ? `the ${m[1]} should say ${m[2]}` : null; };
+/** "Flip today, Arjun at 4, Jaylen at 5": each to the other's hour. */
+const FLIPS = new RegExp(`^${SO}(?:[Ff]lip|[Ss]wap|[Ss]witch)(?:\\s+(?:them|those|the\\s+two|lessons|it))?(?:\\s+(?:on\\s+)?(${DAY}))?\\s*[,:;.-]?\\s+([A-Za-z][\\w'\\u2019-]*(?:\\s+[A-Z][\\w'\\u2019-]*)?)\\s+(?:at|to)\\s+(${AN_HOUR})\\s*,?\\s+(?:and\\s+)?([A-Za-z][\\w'\\u2019-]*(?:\\s+[A-Z][\\w'\\u2019-]*)?)\\s+(?:at|to)\\s+(${AN_HOUR})[.!]*$`);
+const flips: Way = (t) => { const m = FLIPS.exec(t); return m ? `move ${m[2]} to ${m[3]}${m[1] ? ` ${m[1]}` : ""} and move ${m[4]} to ${m[5]}${m[1] ? ` ${m[1]}` : ""}` : null; };
+
+/** "Stuff I gotta do, ice melt, batteries for the radar gun, sign Theo up for soccer": a list of his, and what is on it. */
+const STUFF = /^(?:(?:ok|okay|so|alright|hey|oh|and)[,\s]+)*(?:(?:the\s+)?(?:stuff|things|errands|list)|what)\s+(?:that\s+)?(?:i|we)(?:['\u2019]ve)?\s+(?:gotta|got\s+to|have\s+to|need\s+to|need|should)(?:\s+(?:do|get|buy|grab|handle|knock\s+out|take\s+care\s+of|get\s+done|pick\s+up))?(?:\s+(today|tonight|tomorrow|this\s+week(?:end)?))?\s*[,:;.-]+\s*(?=\S[^,]*,\s*\S)/i;
+/** "Add ice melt for the driveway, batteries for the radar gun and sign Theo up for soccer to my list": where it goes is said once, for all of them. */
+const ALL_ONTO = re(`^${SO}(?:add|put|throw|stick)\\s+(\\S.*,\\s*\\S.*?)\\s+(?:to|on|onto)\\s+(?:my|the)\\s+(?:list|to-?do(?:s|\\s+list)?|task\\s+list|tasks)${END}`);
+const stuff: Way = (t) => {
+  const m = STUFF.exec(t), on = m ? null : ALL_ONTO.exec(t);
+  if (on && on[1]!.split(/,\s*(?:and\s+)?|\s+and\s+/).slice(1).some((s) => sureTask(s))) return `things to do: ${on[1]}`;
+  return m && !/\?\s*$/.test(t) ? `things to do${m[1] ? ` ${m[1]}` : ""}: ${t.slice(m[0].length)}` : null;
+};
+/** "45 on pizza", "twelve on parking": what he spent, said short. Only where it is a thing people buy. */
+const SPENT_SHORT = re(`^${SO}(\\$?\\d[\\d,]*(?:\\.\\d{1,2})?)(?:\\s*(?:bucks|dollars))?\\s+(?:on|for)\\s+(${BOUGHT}(?:\\s+(?:at|from)\\s+\\S.*)?)${END}`);
+const spentShort: Way = (t) => { const m = SPENT_SHORT.exec(t); return m ? `spent ${m[1]} on ${m[2]}` : null; };
+/** "I told Wyatt I'd give him half an hour Saturday right after the clinic, 12:15": he has a time with Wyatt. */
+const GAVE_TIME = re(`^${SO}i\\s+(?:told|promised)\\s+((?:[A-Za-z][\\w'\\u2019-]*)(?:\\s+[A-Z][\\w'\\u2019-]*)?)\\s+(?:that\\s+)?i(?:['\\u2019](?:d|ll)|\\s+(?:would|will|could))\\s+(?:give|do|spend|work\\s+with|train|see|take|fit|squeeze|get)\\s+(?:(?:him|her|them)\\s+(?:in\\s+)?)?(?:for\\s+)?(${SO_LONG})(?:\\s+with\\s+(?:him|her|them))?\\s+(?:on\\s+)?(${DAY})(?:\\s+(?:right\\s+)?(?:after|before)\\s+[^,]{2,40}?)?\\s*,?\\s+(?:at\\s+)?(${AN_HOUR})${END}`);
+const gaveTime: Way = (t) => { const m = GAVE_TIME.exec(t); return m ? `session with ${m[1]} ${m[3]} at ${m[4]} for ${inMinutes(m[2]!)}` : null; };
+/** "The parent meeting, the library's closed that night so we're gonna have to do it at the Barn", "we're doing the parent meeting at the Barn": where it is now. */
+const PLACE_NAMED = "((?:the\\s+|my\\s+|our\\s+)?(?!(?:it|that|this|\\d|noon|midnight|the\\s+same)\\b)[A-Za-z][\\w'\\u2019-]*(?:\\s+[\\w'\\u2019-]+){0,3})";
+const MEETS = "(?:meeting|practice|session|lesson|clinic|game|dinner|lunch|breakfast|party|class|workout|scrimmage|tryouts?|camp|call|appointment|event|banquet|film|review|training|bullpen)s?";
+const HELD_AT = re(`^${SO}((?:the|my|our)\\s+(?:[\\w'\\u2019-]+\\s+){0,3}?${MEETS})[,\\s]+(?:\\S+\\s+){0,12}?(?:so\\s+)?(?:we(?:['\\u2019]?re|['\\u2019]?ll|\\s+are|\\s+will)?|i(?:['\\u2019]?m|['\\u2019]?ll)?|let['\\u2019]?s)\\s+(?:(?:just|now|gonna|going\\s+to|have\\s+to|need\\s+to|gotta|probably)\\s+)*(?:do|doing|have|having|hold|holding|run|running)\\s+it\\s+(?:over\\s+)?(?:at|in)\\s+${PLACE_NAMED}(?:\\s+(?:instead|now))?${END}`);
+const HOLDING_AT = re(`^${SO}(?:\\S.{3,80}?[,\\s]+so\\s+)?(?:we(?:['\\u2019]?re|\\s+are)|i(?:['\\u2019]?m|\\s+am))\\s+(?:(?:now|gonna\\s+be|going\\s+to\\s+be)\\s+)*(?:doing|having|holding|moving)\\s+(the\\s+(?:[\\w'\\u2019-]+\\s+){0,3}?${MEETS})\\s+(?:over\\s+)?(?:at|to)\\s+${PLACE_NAMED}(?:\\s+(?:instead|now))?${END}`);
+const heldAt: Way = (t) => { const m = HELD_AT.exec(t) ?? HOLDING_AT.exec(t); return m && !/\?\s*$/.test(t) && !isWhenOnly(m[2]!) ? `move ${m[1]!.replace(/^The\b/, "the")} to ${m[2]}` : null; };
+
+/** "Eli can't make Friday, so put him Saturday at 1": his moves, from the one day to the other. */
+const NOT_THEN_THEN = re(`^${SO}((?:my\\s+|the\\s+)?[A-Za-z][\\w'\\u2019-]*(?:\\s+[A-Z][\\w'\\u2019-]*)?)\\s+(?:can(?:['\\u2019]?t|not)|won['\\u2019]?t\\s+be\\s+able\\s+to|(?:is|isn['\\u2019]?t)\\s+(?:not\\s+)?able\\s+to|couldn['\\u2019]?t)\\s+(?:make|do|come)\\s+(?:it\\s+)?(?:on\\s+)?(${DAY})[,\\s.;]+(?:(?:so|and|can\\s+you|just|let['\\u2019]?s|please)\\s+)*(?:put|move|switch|slide|bump|make|do|get|push|have)\\s+(?:him|her|them|it|that)\\s+(?:in\\s+)?(?:(?:to|on|for)\\s+)?(\\S.*?)(?:\\s+instead)?${END}`);
+const notThenThen: Way = (t) => { const m = NOT_THEN_THEN.exec(t); return m && !/\?\s*$/.test(t) && isWhenOnly(clean(m[3]!).replace(/^(?=\d)/, "at ")) ? `move ${m[1]} ${m[2]} to ${clean(m[3]!)}` : null; };
+/** "Arjun only doing 30 min today": his is that long. */
+const ONLY_LONG = re(`^${SO}([A-Za-z][\\w'\\u2019-]*?(?:\\s+[A-Z][\\w'\\u2019-]*?)?)(?:['\\u2019]s|\\s+is)?\\s+(?:only|just)\\s+(?:doing|going|staying|here|got|has|gets|getting|doin)\\s+(?:for\\s+)?(${SO_LONG})(?:\\s+(${DAY}))?(?=[,.;]|\\s*$)`);
+const onlyLong: Way = (t) => { const m = ONLY_LONG.exec(t); return m && !/^(?:i|we|he|she|they|it|that|this|who|what|practice)$/i.test(m[1]!) && !/\?\s*$/.test(t) ? `make ${m[1]}${m[3] ? ` ${m[3]}` : ""} ${inMinutes(m[2]!)} long${t.slice(m[0].length)}` : null; };
+/** "Groceries in January, what's the total": what he spent on them. */
+const IN_TOTAL = re(`^${SO}(\\S[^,?]{2,60}?)[,\\s]+(?:what(?:['\\u2019]?s|\\s+is|\\s+was)\\s+(?:the|my)\\s+(?:total|damage|number|tab)|how\\s+much(?:\\s+(?:total|in\\s+total|altogether|all\\s+together|so\\s+far))?)\\s*[?.!]*$`);
+const inTotal: Way = (t) => { const m = IN_TOTAL.exec(t); return m && !POINTS.test(m[1]!) && !SAYS.test(m[1]!) && !sureTask(m[1]!) && !/^(?:i|we|so|what|how)\b/i.test(m[1]!) ? `how much did I spend on ${m[1]}` : null; };
+/** "140 at Batter's Box": more than any hour, so it is what he paid there. */
+const PAID_AT = new RegExp(`^${SO}\\$?((?:1[3-9]|[2-9]\\d|\\d{3,})(?:\\.\\d{2})?|\\d+\\.\\d{2})(?:\\s*(?:bucks|dollars))?\\s+at\\s+((?:the\\s+)?[A-Z][\\w'\\u2019&.-]*(?:\\s+[A-Z&][\\w'\\u2019&.-]*){0,3})[.!]*$`);
+const paidAt: Way = (t) => { const m = PAID_AT.exec(t); return m ? `spent ${m[1]} at ${m[2]}` : null; };
+/** "Greg venmoed me the 340": he paid it. */
+const SENT_ME = re(`^${SO}(\\S+(?:\\s+\\S+)?)\\s+(?:(?:just|finally|already)\\s+)?(?:venmo(?:['\\u2019]?d|ed)|zelle(?:['\\u2019]?d|d)|cash\\s?app(?:['\\u2019]?e?d|ped)|paypal(?:['\\u2019]?e?d|led))\\s+(?:me|us)\\b(?=\\s+\\S)`);
+const sentMe: Way = (t) => (SENT_ME.test(t) && !/\?\s*$/.test(t) ? t.replace(SENT_ME, "$1 paid me").replace(/\bpaid me\s+(?:the|that|his|her|their)\s+\$?(?=\d)/i, "paid me $") : null);
+/** "This new dad wants to meet up Monday afternoon, do I got anything then": what he has then. */
+const ANYTHING_THEN = re(`^(\\S.{5,120}?)[,.;]\\s+(?:(?:so|and|but)\\s+)?((?:do|have)\\s+(?:i|we)\\s+(?:have|got|get)\\s+(?:anything|something|stuff|a\\s+lot)(?:\\s+(?:going\\s+on|on))?|am\\s+i\\s+(?:free|busy|open|around|good)|what\\s+do\\s+(?:i|we)\\s+(?:have|got)|anything\\s+on|is\\s+that\\s+(?:open|free))\\s*(?:then|that\\s+day|at\\s+that\\s+time|around\\s+then)?\\s*\\?*$`);
+const anythingThen: Way = (t) => {
+  const m = ANYTHING_THEN.exec(t), w = m?.[1]!.trim().split(/\s+/);
+  if (!m || !w || /^(?:add|put|move|schedule|book|remind|cancel|make|set)\b/i.test(m[1]!)) return null;
+  for (let n = Math.min(5, w.length - 1); n > 0; n--) { const when = w.slice(-n).join(" "); if (isWhenOnly(when.replace(/^(?=\d)/, "at ")) && HAS_WHEN.test(when)) return /^am|^is/i.test(m[2]!) ? `am I free ${when}?` : `what do I have ${when}?`; }
+  return null;
+};
+
+/** "Got the monthly report done today", "got the report finished finally": it is done, whenever that was. */
+const GOT_DONE = re(`^${SO}(?:i\\s+|we\\s+)?(?:(?:just|finally)\\s+)*got\\s+((?:the|my|our|that|those|all\\s+the)\\s+\\S.{1,40}?)\\s+(?:all\\s+)?(done|finished)(?:\\s+(?:finally|already|today|yesterday|now|earlier|(?:this|last)\\s+(?:morning|afternoon|night)|at\\s+last))+${END}`);
+const gotDone: Way = (t) => { const m = GOT_DONE.exec(t); return m && !HAS_WHEN.test(m[1]!) ? `got ${m[1]} done` : null; };
+/** "Decided we're going with Nike", "decided to drop the 9U team": who decided is him. */
+const DECIDED_IT = re(`^${SO}(?:just\\s+|finally\\s+)?decided\\s+(?:that\\s+)?((?:we|i)(?:['\\u2019](?:re|m|ll|ve))?\\s+\\S.+|(?:to|on|against|not\\s+to)\\s+\\S.+)$`);
+const decidedIt: Way = (t) => { const m = DECIDED_IT.exec(t); return m && !/\?\s*$/.test(t) ? `we decided ${/^(?:to|on|against|not)\b/i.test(m[1]!) ? "" : "that "}${m[1]}` : null; };
+/** "I'm waiting on the print shop for the banner, they said Wednesday": when it is due from them. */
+const THEY_SAID_BY = re(`^${SO}((?:i['\\u2019]?m|i\\s+am|we['\\u2019]?re|we\\s+are)\\s+(?:still\\s+)?waiting\\s+(?:on|for)\\s+\\S.{2,80}?)[\\s,.;]+(?:and\\s+)?(?:they|he|she|it)\\s+(?:said|says|told\\s+me|promised|swore)\\s+(?:(?:it|they|he|she)(?:['\\u2019]d|\\s+(?:would|will|should))\\s+be\\s+(?:here|ready|in|done|there)\\s+)?(?:by\\s+|on\\s+|like\\s+|maybe\\s+)*(\\S.{2,30}?)${END}`);
+const theySaidBy: Way = (t) => { const m = THEY_SAID_BY.exec(t); return m && isWhenOnly(clean(m[2]!)) ? `${m[1]} by ${m[2]}` : null; };
+
+/** "Add 12 eggs", "add 2 lbs of chicken": how many, and of what, for his list. With the "add" gone "12 Eggs" was a number nobody could place. */
+const SO_MANY = re(`^${SO}(?:add|put\\s+down)\\s+(\\d{1,3}\\s+(?!(?:minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|sets?|reps?|dollars?|bucks|people|kids|players|more|or|and|to|for|at|on|from|with|in|by|of|am|pm|percent)\\b)(?!(?:lbs?|pounds?|kilos?|kg|miles?|k)\\b(?!\\s+of\\b))[a-z][a-z'\\u2019-]*(?:\\s+(?!(?:to|for|at|on|from|with|and|because|so|then|today|tomorrow|tonight|by|in)\\b)[a-z][a-z'\\u2019-]*){0,4}(?:\\s+for\\s+(?!\\d)[a-z][a-z'\\u2019-]*)?)${END}`);
+const soMany: Way = (t) => { const m = SO_MANY.exec(t); return m && !/\?\s*$/.test(t) ? `add ${m[1]} to my list` : null; };
+
+const WAYS: readonly Way[] = [soMany, gotDone, decidedIt, theySaidBy, notThenThen, onlyLong, inTotal, paidAt, sentMe, anythingThen, stuff, spentShort, gaveTime, heldAt, endsNow, goesLonger, comesFor, alarmLine, reminderLine, onlyOn, itWasDone, holdTo, toSay, flips, notBut, theyCalled, toldFirst, shoved, itIs, runsMe, knowThat, listed, sentFor, manners, pinged, leaving, last, newTime, sayTo, onto, getOn, topDone, bought, goesTo, gottaBe, thingThen, allOff, doneThen, keepIt, wantDo, moveIt, thingAsk, bareTop, moveBare, kindOfDay, saidBy, noteIt, money, howMany, reminded, bareRemind, namedReminder, breath, inner, dayThen, putDown, phone, phoned, outThere];
 /** His line in the order the readers know. The same line when it already is. */
 export function otherWay(line: string): string {
   let t = line.trim();

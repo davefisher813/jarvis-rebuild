@@ -380,6 +380,16 @@ export class NotesService {
     return done ? false : this.addLines(id, [line]);
   }
 
+  /** One line of the note said another way, where it stands: what is bold or linked in the rest of it stays so. Nothing in `to` takes the line out, and
+   *  nothing in `line` puts `to` in under the line that reads `after`, or at the top. False when no line reads that way any more. */
+  async rewordLine(id: string, line: string, to: string, after?: string): Promise<boolean> {
+    const note = await this.getNote(id);
+    if (!note) return false;
+    const { blocksToDoc, putLine, rewordLine } = await import("./docModel");
+    const doc = note.doc ?? blocksToDoc(note.blocks), next = line ? rewordLine(doc, line, to) : putLine(doc, to, after);
+    return !!next && this.setDoc(id, next);
+  }
+
   async moveBlock(id: string, from: number, to: number): Promise<boolean> {
     const note = await this.getNote(id);
     if (!note) return false;

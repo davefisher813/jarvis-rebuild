@@ -20,6 +20,7 @@ import { shortDate, weekdayShortDate } from "../shared/dateFormat";
 import { dayLabel, eachDayOf, readSpan } from "./askSpan";
 import { eventsNamed, slotWords } from "./eventChange";
 import { namedBy } from "./matching";
+import { BOUGHT } from "./spelled";
 import { eventFacts } from "./tools/changes";
 
 const NOTHING = "Nothing Was Changed";
@@ -187,7 +188,9 @@ export function noteNamed(said: string): string | null {
 const DID = /^(?:(?:the|my|our|his|her|their|that|this)\s+)?[\w'\u2019-]+(?:\s+[\w'\u2019-]+)?\s+(?:(?:just|finally|really|already|totally|actually|still|barely|almost|never)\s+)*(?:ran|loved|liked|hated|enjoyed|pitched|hit|threw|caught|scored|struck|played|sold|fell|slept|woke|ate|drank|cost|spent|grew|hurt|cried|laughed|smiled|helped|worked|turned|stayed|opened|closed|sounded|looked|felt|seemed|became|began|lasted|rained|snowed|crashed|froze|leaked|stopped|failed|passed|agreed|decided|refused|forgot|remembered|loves|likes|hates|hopes|knows|feels|looks|seems|sounds|starts|begins|ends|opens|closes|keeps|hurts|thinks|says|wants|got|gets|became|took|made|gave|showed|missed|asked|wanted|needed|dropped|kept|let|sent|bought|brought|threw)\b(?!\s+(?:up|down)?\s*(?:sheet|form|list|sign|shoes?|goods?)\b)/i;
 /** "Lost dog posters" are posters. "Lost my wallet" is told. */
 const A_THING = /^(?:lost|tied|moved|started|finished|left|beat|won|cancell?ed|delayed)\s+(?!(?:my|the|an?|our|his|her|their|to|by|again|it|that|this|him|them|in|on|at|for|with|some|all|another|\d)\b)\S+\s*\S*/i;
-export const isTold = (title: string): boolean => !A_THING.test(title) && (TELLS.test(title) || DID.test(title)) && (!DOES.test(title) || SAID_OF.test(title));
+/** "Coach called", "Kim just texted me": how he comes to know it, and all there is to it. */
+export const CAME_BY = /^(?:(?:so|and|ok|okay|oh|hey|also|just|well)[,\s]+)*(?:(?:the|my|our)\s+)?[\w'-]+(?:\s+[\w'-]+)?\s+(?:(?:just|finally|already|also)\s+)*(?:called|texted|emailed|messaged|phoned|wrote|stopped\s+by|came\s+by)(?:\s+(?:me|us|back|earlier|today|again|just\s+now|this\s+(?:morning|afternoon)|last\s+night|yesterday))*$/i;
+export const isTold = (title: string): boolean => CAME_BY.test(title.trim()) || (!A_THING.test(title) && (TELLS.test(title) || DID.test(title)) && (!DOES.test(title) || SAID_OF.test(title)));
 
 // ---- TOLD, AND NOTHING ASKED ----
 //
@@ -221,7 +224,11 @@ const EXCLAIMS = /\bwhat\s+can\s+(?:you|i|we)\s+(?:do|say)\b|\bwhat\s+do\s+you\s
 const SUBJECT = "(?:i|we|you|it|they|he|she|that|this|there|the|my|our|those|these|anybody|anyone|somebody|someone|everybody|everyone)";
 const QUESTION_IN = new RegExp(`${TAKES_IT}\\b(?:what|who|when|where|how|which|why)(?:\\s+(?!${SUBJECT}\\b)[\\w'-]+){0,3}?(?:'s|'d|'ve|'re|\\s+(?:is|are|am|was|were|do|does|did|have|has|can|could|should|will|would))\\s+${SUBJECT}\\b|(?<!\\b(?:i|we|you|they|he|she|it|to|who|that|so|neither|nor|as|than|glad|not|don't|didn't|can't|won't|what|when|where|how|why|which)\\s+)\\b(?:did|do|does|has|have|am|is|are|was|were|can|could|will|would|should)\\s+(?:i|we|anybody|anyone|somebody|someone)\\b`, "i");
 const PAID_IN = /\b(?:paid|pay|paying|spent|spending|cost|bought|gave|owe|owes|forked|dropped|blew|shelled|coughed)\b|\b(?:it|that)(?:'s|\s+was|\s+came\s+to|\s+ran\s+me)\s+(?:about\s+|like\s+)?\$\s?\d/i, A_SUM = /\$\s?\d|\b\d[\d,.]*\s*(?:dollars|bucks|even)\b/i;
-export const wantsDone = (line: string): boolean => { const t = line.trim().replace(/[\u2018\u2019]/g, "'").replace(EXCLAIMS, ""); return ORDER_IN.test(t) || ORDER_ANY.test(t) || QUESTION_IN.test(t) || ASKED_OUT.test(t) || (PAID_IN.test(t) && A_SUM.test(t)); };
+/** "Add milk and lunch was 12": what something he bought came to. */
+const CAME_TO_IT = new RegExp(`\\b${BOUGHT}\\s+(?:was|were|ran(?:\\s+me)?|cost(?:\\s+me)?|came\\s+(?:out\\s+)?to)\\s+(?:about\\s+|like\\s+)?\\$?\\d[\\d,.]*(?!\\s*(?:am|pm|minutes?|mins?|hours?|people|o'clock|:))`, "i");
+/** "Cut it to forty five minutes", "keep track of that", "got the gear ordered", "he gave me the one fifty cash": something to do or to mark, with no list named. */
+const TO_MARK = /\b(?:that|it|this|everything)(?:'s|\s+is)\s+(?:all\s+)?(?:handled|taken\s+care\s+of|squared\s+away)\b|\S(?:'s|\s+has|\s+have)\s+(?:all\s+)?paid(?:\s+(?:up|in\s+full))?$|\bpaid\s+(?:me|us|up)\b|^(?:i\s+)?(?:just\s+)?(?:ran|walked|biked|rowed|swam|cycled|slept|weighed(?:\s+in\s+at)?|benched|squatted|deadlifted)\s+(?:like\s+|about\s+)?\d|\b(?:i|we)\s+(?:gotta|need\s+to|have\s+to|got\s+to|ought\s+to)\s+(?:figure\s+out|find|look\s+into|track\s+down|sort\s+out|deal\s+with|take\s+care\s+of|get\s+(?:a|the|my|our|some|more|new)\s+(?!(?:sleep|rest|break|nap|drink)\b))\b|\b(?:cut|trim|shorten|stretch|extend|bump|drop|make|push|move)\s+(?:it|that|this)\s+(?:down\s+|up\s+|back\s+|out\s+)?(?:to|by)\s+\S|\bkeep\s+(?:track\s+of|an\s+eye\s+on|tabs\s+on)\s+(?:that|it|this)\b|\bhold\s+(?:him|her|them)\s+to\s+(?:that|it)\b|^(?:(?:ok|okay|so|and|finally|dude|man|yes|oh)[,\s]+)*(?:i\s+|we\s+)?(?:finally\s+)?(?:got|had)\s+(?!(?:nothing|anything|something|everything|stuff|so\s+much|a\s+(?:lot|ton|bunch)|not?\b|it\b))(?:(?:the|my|our|that|those|all)\s+)?(?:(?:damn|dang|stupid|freaking|darn)\s+)?(?:\S+\s+){1,4}?(?:ordered|done|finished|fixed|signed|mailed|shipped|booked|paid|submitted|scheduled|cleaned|sent|returned|picked\s+up|taken\s+care\s+of)\b|\b(?:gave|paid|handed|venmo(?:'?d|ed)|sent)\s+(?:me|us)\s+(?:back\s+)?(?:the|that|his|her|their|my)\s+(?:money|cash|check|\$?\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\b)|\b(?:is|are|was|were)\s+going\s+(?:up\s+|down\s+)?to\s+\$?\d+\s*(?:,?\s*not\b|now\b|from\b|instead\b|$)/i;
+export const wantsDone = (line: string): boolean => { const t = line.trim().replace(/[\u2018\u2019]/g, "'").replace(EXCLAIMS, ""); return ORDER_IN.test(t) || ORDER_ANY.test(t) || QUESTION_IN.test(t) || ASKED_OUT.test(t) || (PAID_IN.test(t) && A_SUM.test(t)) || CAME_TO_IT.test(t) || TO_MARK.test(t); };
 export function justTold(line: string, today: string): boolean {
   const t = line.trim().replace(/[\u2018\u2019]/g, "'").replace(/[.!\s]+$/, "");
   if (!t || t.length > 160 || /[?\n]/.test(line.trim()) || WANTS_IT.test(t) || COUNTS.test(t) || ASKS_TOO.test(t)) return false;

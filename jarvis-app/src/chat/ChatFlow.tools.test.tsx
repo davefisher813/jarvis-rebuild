@@ -81,7 +81,9 @@ describe("a question the model looks up", () => {
     expect(first).toHaveLength(1);
     const [app, his] = first[0].content;
     expect(first[0].content).toHaveLength(2);
-    expect(app.text).toMatch(/^\(From the app, not the person[\s\S]*Open tasks: Call the plumber[\s\S]*Today is 20\d\d-/);
+    expect(app.text).toMatch(/^\(From the app, not the person[\s\S]*Today is 20\d\d-/);
+    // His open task is in front of it with its ref, so it can be acted on with no search first (tools/atHand.ts).
+    expect(app.text).toContain(`task:${id} "Call the plumber"`);
     expect(his).toEqual({ type: "text", text: Q });
     expect(firstOpts).toMatchObject({ kind: "chat" });
     expect(String(system.context)).toContain("look it up with a tool");
@@ -352,7 +354,7 @@ describe("a new task, and a decision", () => {
     expect(await tasksRef!.listTasks()).toHaveLength(0);
 
     fireEvent.click(screen.getByRole("button", { name: "Add Task" }));
-    expect(await screen.findByText("Added: Call the plumber about the leak")).toBeInTheDocument();
+    expect(await screen.findByText(/^Added: Call the plumber about the leak\s+Due \w+, \w+ \d+\s+High Priority$/)).toBeInTheDocument();
     const [made] = await tasksRef!.listTasks();
     expect(made!.data).toMatchObject({ text: "Call the plumber about the leak", due: D1, priority: "high", done: false });
     await undoIt();

@@ -44,9 +44,9 @@ const WHO = "(?:(?:my|our|his|her)\\s+(?:wife|husband|son|daughter|kid|mom|dad|m
 const NOT_WHO = /^(?:i|it|this|that|these|those|he|she|they|we|you|there|here|what|who|where|when|why|how|everyone|everybody|nobody|someone|somebody|practice|today|tomorrow|tonight|yesterday|the|a|an|my|our|and|but|so|also|please|remind|add|call|text|email|move|cancel|delete|buy|get|pick|pay|send|make|set|show|find|note|idea|coach said|(?:mon|tues|wednes|thurs|fri|satur|sun)day)$/i;
 
 /** Where somebody went to school is true for good. "I went to the store and bought milk" is this morning. */
-const SCHOOLED = "went to(?=\\s+(?!(?:the|a|an|my|our|his|her|their)\\b).*\\b(?:[Cc]ollege|[Uu]niversity|[Ss]chool|[Aa]cademy|[Ii]nstitute|State|Tech|Prep)\\b)";
+const SCHOOLED = "went to(?=\\s+(?!(?:the|a|an|my|our|his|her|their)\\b)(?!school\\s*(?:$|today|yesterday|this|early|late|and|then|for))(?:.*\\b)(?:[Cc]ollege|[Uu]niversity|[Ss]chool|[Aa]cademy|[Ii]nstitute|State|Tech|Prep|(?<=\\s\\S+\\s)(?:state|tech|prep))\\b)";
 const SAID: { rel: Rel; one: boolean; re: RegExp }[] = [
-  { rel: "food", one: false, re: new RegExp(`^(${WHO}|I)\\s*((?:is|am|['\u2019]m)\\s+(?:allergic|sensitive|intolerant) to\\s+.+|(?:has|have)\\s+an?\\s+.*allergy.*|(?:can['\u2019]?t|cannot|can not|doesn['\u2019]?t|don['\u2019]?t|does not|do not|won['\u2019]?t)\\s+(?:eat|drink|have|do)\\s+.+|(?:is|am|['\u2019]m)\\s+(?:a |an )?(?:vegetarian|vegan|pescatarian|diabetic|gluten[- ]free|lactose intolerant|kosher|halal)\\b.*)$`) },
+  { rel: "food", one: false, re: new RegExp(`^(${WHO}|I)\\s*((?:is|am|['\u2019](?:m|s))\\s+(?:allergic|sensitive|intolerant) to\\s+.+|(?:has|have)\\s+an?\\s+.*allergy.*|(?:can['\u2019]?t|cannot|can not|doesn['\u2019]?t|don['\u2019]?t|does not|do not|won['\u2019]?t)\\s+(?:eat|drink|have|do)\\s+.+|(?:is|am|['\u2019]m)\\s+(?:a |an )?(?:vegetarian|vegan|pescatarian|diabetic|gluten[- ]free|lactose intolerant|kosher|halal)\\b.*)$`) },
   { rel: "likes", one: false, re: new RegExp(`^(${WHO})\\s+((?:really |only |always )?(?:likes|loves|hates|prefers|enjoys|dislikes|can['\u2019]?t stand|is into|is a fan of)\\s+.+)$`) },
   { rel: "lives", one: true, re: new RegExp(`^(${WHO}|I)\\s+((?:lives?|live|stays?|is staying)\\s+(?:in|at|on|near|by|off)\\s+.+|(?:just |has )?moved to\\s+.+)$`) },
   { rel: "works", one: true, re: new RegExp(`^(${WHO}|I)\\s+((?:works?|work)\\s+(?:at|for|with|in)\\s+.+|(?:is|am) (?:now )?(?:at|with)\\s+[A-Z].+|(?:started|got a job|just started) at\\s+.+)$`) },
@@ -59,6 +59,8 @@ const PARKED = new RegExp(`^(?:I(?:['\u2019]m|\\s+am)?\\s+)?parked\\s+(${SPOT}\\
 const SITS = new RegExp(`^(${OWN}\\s+.{2,50}?)\\s+(?:is|are)\\s+(${SPOT}\\s+(?:${OWN}\\s+.+|[A-Z].+|a\\s+.+|storage\\b.*))$`, "i");
 const EQUALS = new RegExp(`^((?:(?:the|my|our|his|her|their)\\s+)?(?:new\\s+)?.{2,60}?)\\s*(?:\\s(?:is now|are now|is|are|was changed to|got changed to|changed to|equals)\\s|\\s*[=:]\\s*)(.+)$`, "i");
 const PRICE = /^((?:(?:the|my|our|his|her|their)\s+)?(?:[\w'\u2019&-]+\s+){0,4}[\w'\u2019&-]+?)\s+(?:costs?|is|are|runs?|goes\s+for|go\s+for|charges?|(?:is|are)\s+(?:going\s+to|gonna)\s+(?:be|cost)|will\s+(?:be|cost))\s+(?:about\s+|around\s+|like\s+)?(\$\s?\d[\d,]*(?:\.\d{1,2})?(?:\s+(?:an?|per|each|for\s+(?:each|the|a|an|\d+))\b(?:\s+\S+){0,3}|\s+apiece)?)$/i;
+/** "The gate code is 4471. The door code is 1212": two things to know, and each is kept by itself. */
+const TWO_OF_THEM = /\b(?:is|are|=|:)\s*(?=\S*\d)[\w#*!@$./-]*[\w#*!@$](?:[.;,]\s+(?:and\s+)?|\s+and\s+)(?:(?:the|my|our|his|her|their)\s+)?(?:[a-z][\w'\u2019-]*\s+){1,4}(?:is|are)\s+\S*\d/i;
 const BARE = /^((?:(?:the|my|our|new)\s+)*(?:\S+\s+){0,4}(?:code|passcode|password|pin|combo|combination))\s+([#*]?[A-Za-z0-9][\w#*!@$.-]*)$/i;
 
 const strip = (s: string) => s.trim().replace(/^(?:the|my|our|a|an|some)\s+/i, "").replace(/^new\s+/i, "").trim();
@@ -77,6 +79,7 @@ export function readFact(raw: string, today: string): Fact | null {
   // "Make sure the gate is locked" is something to do, and not something true of the gate.
   if (t.length < 5 || t.length > 200 || /\n|\?/.test(raw.trim()) || looksLikeQuestion(t) || /^(?:(?:make|be)\s+sure|double[\s-]check|check|see)\b/i.test(t)) return null;
   const text = capital(said), made = (f: Omit<Fact, "text" | "self">): Fact => ({ text, ...f, about: strip(f.about), value: f.value.trim() });
+  if (TWO_OF_THEM.test(t)) return null;
   const bare = BARE.exec(t);
   if (bare && /\d/.test(bare[2]!)) return made({ about: bare[1]!, rel: "is", value: bare[2]!, one: true });
   // "Camp costs $450 a kid", "the field is $75 an hour": what a thing costs, and he will ask. A bill and a day still to come are Money's and the calendar's.
@@ -160,6 +163,21 @@ export function putRight(said: string, held: string, today: string): string | nu
   if (f.rel !== "is" && f.rel !== "where" && f.rel !== "born") return null;
   const at = held.toLowerCase().lastIndexOf(f.value.toLowerCase());
   return at < 0 || plain(now) === plain(f.value) ? null : held.slice(0, at) + now;
+}
+
+/** A number that counts or prices something: not a day, an hour, a year or a name with a number in it ("9U"). */
+const COUNTED = /(?<![\w:/.,$-])\$?\s?\d[\d,]*(?:\.\d{1,2})?(?![\w:/%-]|\.\d|\s*(?:am|pm|a\.m|p\.m|o['\u2019]?clock)\b)/gi, IN_WORDS = /\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty)\b/gi;
+const NEW_NUMBER = /^(?:(?:no|nope|actually|sorry|wait|oh|ok|okay|yeah|and|so|let['\u2019]?s|can\s+(?:we|you)|we\s+should|please|just)\b[,.:\s]*)*(?:(?:bump|change|raise|lower|move|drop|cut|switch|update|push|set|make|put|take|increase|decrease|bring|turn)\s+(?:it|that|this|the\s+(?:number|cap|limit|max|maximum|price|rate|fee|total|count))\s+(?:(?:up|down|back)\s+)?(?:(?:to|at)\s+)?|(?:it|that)(?:['\u2019]s|\s+is|\s+should\s+be|\s+was)\s+(?:now\s+)?)(\$?\s?\d[\d,]*(?:\.\d{1,2})?)(?:\s+(?:now|instead|people|kids|players|guys|dollars|bucks|from\s+now\s+on))*[.!\s]*$/i;
+/** "No, 14", "actually 14": the new one and nothing else, behind a word that says the old one was wrong. */
+const ONLY_NUMBER = /^(?:(?:no|nope|actually|sorry|wait|make\s+that|i\s+me(?:an|ant))\b[,.:\s]*)+(\$?\s?\d[\d,]*(?:\.\d{1,2})?)(?:\s+(?:now|instead|people|kids|players|guys|dollars|bucks))*[.!\s]*$/i;
+/** "Bump it to 13", "make it $50", said about something he has just been read with one number in it: the same words, with the new number. */
+export function numberPutRight(said: string, held: string): string | null {
+  const to = (NEW_NUMBER.exec(said.trim()) ?? ONLY_NUMBER.exec(said.trim()))?.[1]?.replace(/\s/g, "");
+  if (!to) return null;
+  const there = [...held.matchAll(COUNTED)].filter((m) => !/^\s?(?:19|20)\d\d$/.test(m[0])), at = there.length ? there : [...held.matchAll(IN_WORDS)];
+  if (at.length !== 1) return null;
+  const was = at[0]![0], lead = /^\s/.exec(was)?.[0] ?? "", now = lead + (/\$/.test(was) && !/^\$/.test(to) ? `$${to}` : to);
+  return now.trim() === was.trim() ? null : held.slice(0, at[0]!.index) + now + held.slice(at[0]!.index! + was.length);
 }
 
 /** "Forget the gate code", "that's not true anymore": what he wants gone. "" means the one just talked about. */

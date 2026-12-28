@@ -46,6 +46,8 @@ const SEAM = new RegExp([
   "\\s*,\\s+",
   "\\s+&\\s+",
 ].join("|"), "gi");
+/** "We're dropping the 9U team for good", "I've decided we're not doing Fridays", "from now on it's 45": something settled, said whole. */
+const SETTLED = /^(?:(?:ok|okay|so|alright|yeah|well)[,\s]+)*(?:(?:i|we)(?:['\u2019]ve|\s+have)?\s+(?:just\s+|finally\s+)?decided\s+(?!(?:if|when|what|how|where|who|whether)\b)\S+\s+\S|(?:we|i)(?:['\u2019](?:re|m)|\s+are|\s+am)\s+(?:not\s+\w+ing|no\s+longer\s+\w+ing|dropping|cutting|quitting|ending|scrapping|closing|getting\s+rid\s+of|done\s+with|sticking\s+with|switching|moving\s+to|raising|lowering|capping)\s+\S.*\s(?:for\s+good|from\s+now\s+on|going\s+forward|permanently|any\s?more)\s*[.!]*$|from\s+now\s+on\s+\S+\s+\S)/i;
 /** The words that say this one starts when the last one ends. */
 const NEXT_UP = /\b(?:right|straight|immediately) after\b|\bafter that\b|\bfollowed by\b/i;
 
@@ -129,6 +131,8 @@ function cutAtSeams(line: string): Said[] {
 
 /** "$45 on groceries" right after "spent $20 on gas". */
 const PAID = /\b(?:paid|spent)\b/i, AMOUNT_FIRST = /^\$?\s?\d[\d,]*(?:\.\d{1,2})?\s+(?:on|for|at|to)\s+\S/;
+/** "Gas was 41, lunch was 12": what he bought and what it came to, each a purchase of its own. */
+const CAME_TO_SO_MUCH = /^(?:my\s+|the\s+)?(?:gas|groceries|lunch|dinner|breakfast|coffee|food|parking|tolls?|uber|lyft|cab|taxi|snacks?|drinks?|pizza|takeout|tickets?|haircut|baseballs|gear|equipment|cleats|uniforms?|supplies|dry\s+cleaning|car\s+wash|oil\s+change|medicine)\s+(?:was|were|ran(?:\s+me)?|cost(?:\s+me)?|came\s+(?:out\s+)?to)\s+(?:about\s+|like\s+)?\$?\d[\d,]*(?:\.\d{1,2})?(?:\s*(?:dollars|bucks))?(?:\s+(?:today|yesterday|tonight))?[.!]*$/;
 /** Whether these words are a thing by themselves, with `before` the thing said ahead of them and `seam` what joined the two. */
 function stands(raw: string, today: string, before: string | undefined, seam = ""): boolean {
   const text = bare(raw), lower = lowerOf(raw);
@@ -136,11 +140,14 @@ function stands(raw: string, today: string, before: string | undefined, seam = "
   if (before !== undefined && asksIt(raw)) return true;
   if (onlyWhen(lower, today)) return before !== undefined;
   const w = readWhen(lower, today), lead = lower.replace(DAY_FIRST, "").replace(WANTS, "").replace(/^(pick|drop|turn|send|give|take|bring|hand)\s+(it|them|him|her|that|those|these)\s+(up|off|in|back|out|over)\b/, "$1 $3 $2");
-  if (REMIND.test(text) || LET_KNOW.test(text)) return true;
+  if (REMIND.test(text) || LET_KNOW.test(text) || SETTLED.test(text)) return true;
   const does = (TO_DO.test(lead) || CHANGES.test(lead)) && /^\S+(?:\s+(?:up|off|out|by|to))?\s+\S/.test(lead) && !/^\S+\s+(?:it|that|this|them)$/.test(lead);
   if (before !== undefined && does && ((!w.time && LEANS.test(lead)) || LEANS_ON.test(lead))) return false;
   if (w.time || does || (IS_MOVED.test(text) && !/^(?:i|we|he|she|they|it|that|this)\b/i.test(text))) return true;
   if (/\$\s?\d|\b(?:paid|spent)\s+\d/.test(lower) || (before !== undefined && (PAID.test(before) || AMOUNT_FIRST.test(lowerOf(before))) && AMOUNT_FIRST.test(lower))) return true;
+  if (CAME_TO_SO_MUCH.test(lower)) return true;
+  // "I'm waiting on Marco for the forms and I'm waiting on Kim for a key".
+  if (/^(?:i|we)(?:'m|'re|\s+am|\s+are)\s+(?:still\s+|also\s+)?waiting\s+(?:on|for)\s+\S/.test(lower)) return true;
   if (NEXT_UP.test(seam) && EVENT_WORD.test(lower)) return true;
   // "Picture day is Friday", "the kids' practice is Tuesday": a thing and its day, said whole.
   const isOn = /^(?!(?:i|we|he|she|they|it|that|this|there|what|who|today|tomorrow)\b)(.{3,50}?)(?:['\u2019]s|\s+(?:is|are|starts|begins|ends|falls))\s+(?:on\s+)?(\S.*)$/.exec(lower);
@@ -195,9 +202,11 @@ function toldList(text: string, today: string): Said[] | null {
   return pieces.map((p, i) => ({ text: does[i] ? p : p.replace(/^(?:the|an?)\s+(?=\S)/i, ""), seam: i ? ", " : `${tail || "to do"}: `, whole: true }));
 }
 
+/** "Did her recital make it on here? What time?": the second asks about the first, and is no question by itself. */
+const ASKS_MORE = /^[^?]*\?\s*(?:(?:and|so|also|like)[,\s]+)?(?:(?:at\s+)?what\s+(?:time|day|date)|when|where|how\s+(?:long|much|many|far)|who(?:\s+with)?|which\s+(?:day|one))(?:\s+(?:is|was)\s+(?:it|that)(?:\s+(?:at|again))?)?\s*[?.!]*$/i;
 /** Where one line is cut, each part in his own words. Null when it is one thing, one question, or something that may not happen. */
 export function splitParts(line: string, today: string): Said[] | null {
-  if (OPEN.test(line) || ON_RECORD.test(line.trim())) return null;
+  if (OPEN.test(line) || ON_RECORD.test(line.trim()) || ASKS_MORE.test(line.trim())) return null;
   if (readQuestion(line)) return withQuestions(line, today);
   const text = plainMeridiem(line.trim()).replace(/\?+$/, "");
   // "Tomorrow: call Kim, buy milk, pay rent" names the list first. Everything after the colon is its own line on it.

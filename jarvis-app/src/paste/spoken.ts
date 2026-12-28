@@ -117,12 +117,19 @@ const MONTH_WORD = "january|jan|february|feb|march|mar|april|apr|may|june|jun|ju
 const nth = (n: number): string => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 const dayOf = (w: string): number | undefined => ORDINAL[w.toLowerCase().replace(/[-\s]+/g, " ")];
 
-/** "January fifth", "the fifth of January", "on the thirtieth". "The first practice" and "the second floor" are not days. */
-function daysSaid(line: string): string {
+/** From the fourth on, "the fourteenth" by itself is a day; "the first", "the second" and "the third" are as often the first of some things, and need a word in front. */
+const LATER_ORDINAL = `(?:twenty|thirty)[- ](?:${ORDINALS.slice(0, 9).join("|")})|${ORDINALS.slice(3).join("|")}|thirtieth`;
+const AFTER_DAY = "(?=\\s*(?:$|[,.;!?]|(?:at|from|to|for|with|and|then|or|instead|please|in\\s+the|around|same)\\b))";
+const MOVES = "(?:moved?|push(?:ed)?|bump(?:ed)?|shift(?:ed)?|changed?|switch(?:ed)?|rescheduled?|slide|slid|scoot|kick(?:ed)?|put|set|make)";
+/** "January fifth", "the fifth of January", "on the thirtieth", "move it to the fourteenth". "The first practice", "the second floor" and "in the fourth" are not days. */
+export function daysSaid(line: string): string {
+  const on = (all: string, lead: string, o: string) => (dayOf(o) ? `${lead}${nth(dayOf(o)!)}` : all);
   return line
     .replace(new RegExp(`\\b(${MONTH_WORD})\\s+(?:the\\s+)?(${ORDINAL_WORD})\\b`, "gi"), (all, mon: string, o: string) => (dayOf(o) ? `${mon} ${nth(dayOf(o)!)}` : all))
     .replace(new RegExp(`\\b(${ORDINAL_WORD})(\\s+of\\s+(?:${MONTH_WORD})\\b)`, "gi"), (all, o: string, of: string) => (dayOf(o) ? `${nth(dayOf(o)!)}${of}` : all))
-    .replace(new RegExp(`(\\b(?:on|by|until|till|through|before|day)\\s+the\\s+)(${ORDINAL_WORD})\\b(?=\\s*(?:$|[,.;!?]|(?:at|from|to|for|with|and|then|in\\s+the)\\b))`, "gi"), (all, lead: string, o: string) => (dayOf(o) ? `${lead}${nth(dayOf(o)!)}` : all));
+    .replace(new RegExp(`(\\b(?:on|by|until|till|through|thru|before|since|day)\\s+the\\s+)(${ORDINAL_WORD})\\b${AFTER_DAY}`, "gi"), on)
+    .replace(new RegExp(`(\\b${MOVES}\\b[^,.;?]{1,60}?\\s(?:to|for|from)\\s+the\\s+)(${ORDINAL_WORD})\\b${AFTER_DAY}`, "gi"), on)
+    .replace(new RegExp(`(?<!\\b(?:in|of|hit|hits|hitting|bat|bats|batting|hole|round|grade)\\s)(\\bthe\\s+)(${LATER_ORDINAL})\\b${AFTER_DAY}`, "gi"), on);
 }
 
 export function normalizeSpoken(line: string): string {

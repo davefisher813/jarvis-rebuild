@@ -24,12 +24,22 @@ export function readRule(raw: string): string | null {
   return m?.[1]?.trim() || null;
 }
 
-/** "Revoke that rule", "that decision is off", or "revoke my rule on receipts for Kim Lee" (its topic comes back). */
-export function readRevoke(raw: string): { topic: string | null } | null {
+const TAKE_BACK = "(?:please\\s+)?(?:(?:can|could)\\s+you\\s+|i\\s+(?:want|need)\\s+(?:you\\s+)?to\\s+|let'?s\\s+)?(?:revoke|scrap|drop|retire|cancel|undo|reverse|kill|lift|delete|remove|forget(?:\\s+about)?|take\\s+back|get\\s+rid\\s+of|throw\\s+out|toss|scratch|nix|ditch|never\\s?mind)";
+const RULE = "(?:rule|decision|policy)", THE_RULE = "(?:my|the|our|that|this)";
+const back = (body: string) => new RegExp(`^${body}$`, "i");
+/** The ones that name it: what it is about is in the words, before "rule" or after it. */
+const NAMED_RULE: readonly RegExp[] = [
+  back(`${TAKE_BACK}\\s+${THE_RULE}\\s+${RULE}\\s+(?:on|about|for|to|that|of|with|where|not\\s+to)\\s+(.+)`), back(`${TAKE_BACK}\\s+${THE_RULE}\\s+(.+?)\\s+${RULE}`), back(`take\\s+${THE_RULE}\\s+(.+?)\\s+${RULE}\\s+(?:back|off)`),
+  back(`(?:take\\s+back|undo|reverse|scrap|scratch|forget)\\s+what\\s+(?:i|we)\\s+(?:decided|said)\\s+(?:on|about|for)\\s+(.+)`), back(`${THE_RULE}\\s+(.+?)\\s+${RULE}\\s+(?:is\\s+(?:off|done|over|dead|cancell?ed|no\\s+more)|no\\s+longer\\s+(?:applies|stands|counts)|doesn't\\s+apply(?:\\s+anymore)?|goes\\s+away)`),
+  back(`${THE_RULE}\\s+${RULE}\\s+(?:on|about|for)\\s+(.+?)\\s+(?:is\\s+(?:off|done|over|dead|cancell?ed)|no\\s+longer\\s+(?:applies|stands|counts)|doesn't\\s+apply(?:\\s+anymore)?)`),
+];
+/** "Revoke that rule", "that decision is off", "revoke my rule on receipts for Kim Lee", "take back the no Sunday practice rule" (its topic comes back). `sure`: it can
+ *  be nothing but a decision; the other way round ("delete the dress code rule") it is one only where one is found, and may be the name of a task. */
+export function readRevoke(raw: string): { topic: string | null; sure: boolean } | null {
   const t = tidy(raw);
-  if (/^revoke (?:that|this|it)$|^(?:revoke|scrap|drop|retire|cancel) (?:that|this|the) (?:rule|decision)$|^(?:that|this) (?:rule|decision) (?:is off|no longer applies|is done|is over)$|^forget (?:that|this) (?:rule|decision)$/i.test(t)) return { topic: null };
-  const m = t.match(/^(?:revoke|scrap|drop|retire|forget) (?:my|the|our) (?:rule|decision) (?:on|about|for)\s+(.+)$/i);
-  return m?.[1] ? { topic: m[1].trim() } : null;
+  if (/^revoke (?:that|this|it)$|^(?:that|this) (?:rule|decision) (?:is off|no longer applies|is done|is over)$/i.test(t) || back(`${TAKE_BACK}\\s+${THE_RULE}\\s+(?:rule|decision)`).test(t)) return { topic: null, sure: true };
+  for (const [i, is] of NAMED_RULE.entries()) { const m = is.exec(t); if (m?.[1] && !/^(?:my|the|our|a)$/i.test(m[1])) return { topic: m[1].trim(), sure: i === 0 || i === 3 || i === 5 }; }
+  return null;
 }
 
 /** "Why did you do that?" */
@@ -66,8 +76,11 @@ const from = (d: DecisionRecord): string => (d.data.source ? `From ${SOURCE_LABE
 const row = (d: DecisionRecord, sub: string): AnswerCard["rows"][number] => ({ kind: "decision", id: d.id, label: d.data.decision, sub });
 const DOOR: AnswerCard["door"] = { kind: "place", id: "decisions", label: "Open Decisions" };
 
+/** What he charges for a thing is the decision about it with an amount in it: "no lessons on Sundays" is about lessons too, and is no price. */
+const PRICE_OF = /\b(?:(?:the|my|our)\s+)?(?:prices?|rates?)\s+(?:of|for)\s+/i, SUM_IN = /\$\s?\d|\b\d+(?:\.\d{2})?\s*(?:dollars|bucks|an\s+hour|each|a\s+(?:kid|head|person|month|session|lesson)|per\s)/i;
 /** The answer, and the decision it rests on (so "revoke that" has one record to mean). */
-export function ruleAnswer(words: string, r: RuleRecords, today: string): { text: string; card?: AnswerCard; rule?: DecisionRecord } {
+export function ruleAnswer(asked: string, all: RuleRecords, today: string): { text: string; card?: AnswerCard; rule?: DecisionRecord } {
+  const words = asked.replace(PRICE_OF, ""), sums = words !== asked ? all.decisions.filter((d) => SUM_IN.test(d.data.decision)) : [], r = sums.length ? { ...all, decisions: sums } : all;
   const ask = placeAsk(words, r);
   const about = titleCase(ask.topic);
   if (ask.unsure) return { text: `${lineCase(`${ask.unsure.names.length} fit “${ask.unsure.said}”`)} · ${ask.unsure.names.map(titleCase).join(", ")} · Say Which` };

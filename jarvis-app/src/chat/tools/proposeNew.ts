@@ -17,6 +17,7 @@ import { titleCase } from "../../shared/casing";
 import { namedBy } from "../matching";
 import { whichAccount } from "../accountNamed";
 import { alertFor } from "../alertFor";
+import { askTime } from "../build";
 import { meets, readFact } from "../memory";
 import { ToolFailure } from "./dispatcher";
 import type { Every } from "./otherChanges";
@@ -27,11 +28,16 @@ import { above, againOf, areaNamed, called, centsOf, checkDay, checkPast, clean,
 
 export type NewName = Exclude<WriteToolName, "update_task" | "capture_decision" | "update_event" | "add_to_note" | "update_record" | "delete_items">;
 
+/** "Friday January 8": a day as his own line would say it. */
+const longDay = (iso: string) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).replace(",", "");
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
 const dow = (iso: string) => new Date(iso + "T12:00:00Z").getUTCDay();
 /** What adds up over a day; the rest is one number for the day, and a newer one takes its place. */
 const ADDS_UP = new Set(["hydration", "protein", "caffeine"]);
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The kinds of spending his budgets and his records name, and the ones every account starts with. */
+export const kindsOf = (m: { budgets: readonly { data: { allocations: Record<string, number> } }[]; txs: readonly { data: { category: string } }[] }) => [...new Set([...m.budgets.flatMap((b) => Object.keys(b.data.allocations)), ...m.txs.map((x) => x.data.category), ...DEFAULT_BUDGET_CATEGORIES])];
 
 type Named = Record<string, string>;
 const save = (plan: PlannedSave[], names: Named = {}): ProposalContent => ({ kind: "save", plan, ...(Object.keys(names).length ? { names } : {}) });
@@ -86,8 +92,6 @@ export function makeNew(deps: ProposeDeps): Record<NewName, Proposer> {
     if (!title) throw new ToolFailure("bad_input", "The event has no name.");
     let date = checkDay(String(input.date), t);
     const start = input.start as string | undefined, whole = input.all_day === true && !start;
-    // A day and no hour is not a reason to make one up, and it is never a reason to call it a task.
-    if (!start && !whole) throw new ToolFailure("no_time", "It has a day and no time. If it lasts the whole day, say all_day. Otherwise ask them what time with offer_choices: likely times, and All Day.");
     // A stay of several days is one day after another; so is anything with a last day and no repeat said.
     const rule = againOf(input) ?? (until && until > date ? { recurrence: "daily" as const } : undefined);
     date = startsOn(rule, date);
@@ -95,17 +99,20 @@ export function makeNew(deps: ProposeDeps): Record<NewName, Proposer> {
     const again = rule ? { recurrence: rule.recurrence, ...(rule.recurrence === "weekly" && (rule.days?.length ?? 0) > 0 ? { days: rule.days } : {}), ...(rule.interval ? { interval: rule.interval } : {}), ...(rule.nth ? { nth: rule.nth } : {}) } : {};
     // The calendar holds one day at a time, so an end past midnight is left off, as it is when the app reads his words itself.
     const given = input.end as string | undefined, end = whole ? undefined : given && start && minutes(given) > minutes(start) ? given : start === "00:00" ? "01:00" : undefined;
+    const place = clean(input.location), note = cleanLines(input.note), who = input.person_ref === undefined ? null : await contact(input.person_ref, desk);
+    // A day and no hour is not a reason to make one up, and it is never a reason to call it a task: the app asks for the hour, with the rest of it kept.
+    if (!start && !whole) return { choose: { ...askTime(title, [date], await desk.events(), title, { ...again, ...(rule && until ? { until } : {}), ...(place ? { place } : {}), ...(who ? { personId: who.id } : {}) }, note || undefined), ...(rule || place || note || who ? {} : { fill: `${title} on ${longDay(date)} at ` }) } };
     const at = whole ? "00:00" : start!;
     const had = eventsForDate(await desk.events(), date).find((e) => e.data.start === at && same(e.data.title, title));
     if (had) throw new ToolFailure("already_there", `${had.data.title} is on their calendar at that time already. Nothing was added.`, [{ kind: "event", id: had.id, label: had.data.title }]);
-    const place = clean(input.location), mins = input.alert_minutes as number | undefined, who = input.person_ref === undefined ? null : await contact(input.person_ref, desk);
+    const mins = input.alert_minutes as number | undefined;
     // An event's own alert reaches back a day at most. Further back, or on something that lasts the whole day, it is a reminder beside it (alertFor.ts).
     const alert = mins === undefined ? null : alertFor({ id: "new", data: { title, date, start: at, category: "", ...(end ? { end } : {}), ...again } }, date, mins, { today: t, now: desk.now, morning: deps.morning?.() ?? "08:00" });
     if (alert && "past" in alert) throw new ToolFailure("past_alert", `${alert.past}, so that alert can never go off. Add the event without alert_minutes and say so, or ask when they want to hear.`);
     const beside = alert && alert.change.kind !== "edit" ? alert.change : null, made = save([thing("event", title, {
       date, start: at, ...(end ? { end } : {}), ...again, ...(rule && until ? { until } : {}),
       ...(place ? { place } : {}), ...(alert && !beside ? { alertMin: mins } : {}), ...(who ? { personId: who.id } : {}),
-    }, title)], who ? { [who.id]: who.data.name } : {});
+    }, title, note)], who ? { [who.id]: who.data.name } : {});
     return beside ? [made, beside] : made;
   };
 
@@ -137,7 +144,9 @@ export function makeNew(deps: ProposeDeps): Record<NewName, Proposer> {
   const log_expense: Proposer = async (input) => {
     const merchant = titleCase(clean(input.merchant)), cents = above(centsOf(input.amount)), date = input.date === undefined ? today() : checkPast(String(input.date), today());
     if (!merchant) throw new ToolFailure("bad_input", "Say where it was, or what it was for.");
-    return save([thing("expense", merchant, { date, expense: { amountCents: input.came_in === true ? -cents : cents, merchant } }, merchant)]);
+    // One of his own kinds of spending, or none: a new kind is never made out of a guess.
+    const said = clean(input.category), what = titleCase(clean(input.what_for)), category = said ? kindsOf(await deskOf(deps).money()).find((k) => same(k, said)) : undefined;
+    return save([thing("expense", merchant, { date, expense: { amountCents: input.came_in === true ? -cents : cents, merchant, ...(category ? { category } : {}), ...(what && !same(what, merchant) ? { what } : {}) } }, merchant)]);
   };
 
   const add_bill: Proposer = async (input) => {
@@ -151,7 +160,7 @@ export function makeNew(deps: ProposeDeps): Record<NewName, Proposer> {
     if (!name) throw new ToolFailure("bad_input", "Say which one.");
     if (input.what === "budget") {
       if (input.amount === undefined && input.no_limit !== true) throw new ToolFailure("bad_input", "Give the amount, or no_limit to take the limit off.");
-      const m = await desk.money(), known = [...new Set([...m.budgets.flatMap((b) => Object.keys(b.data.allocations)), ...m.txs.map((x) => x.data.category), ...DEFAULT_BUDGET_CATEGORIES])];
+      const known = kindsOf(await desk.money());
       const hit = known.find((k) => same(k, name)) ?? known.find((k) => namedBy(name, k)?.exact) ?? titleCase(name);
       return { kind: "set_budget", month: t.slice(0, 7), name: hit, cents: input.no_limit === true ? null : centsOf(input.amount) };
     }

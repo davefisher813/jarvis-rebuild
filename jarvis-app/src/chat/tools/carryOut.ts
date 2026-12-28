@@ -6,7 +6,8 @@
 // record as it was at that moment. A change of several parts does what it can and says what it could not; `rest` is that remainder, exactly,
 // so trying again never does a finished part twice.
 
-import type { TaskData } from "../../notes/types";
+import type { NoteData, TaskData } from "../../notes/types";
+import { linesIn } from "../../notes/docModel";
 import type { EventData } from "../../schedule/types";
 import type { PlannedSave, SavedEntity } from "../../paste/smartPaste";
 import type { SetLogged } from "../../capture/logSpokenSet";
@@ -46,6 +47,8 @@ export interface OwnWrites {
   putOther(c: OtherChange, id: string, was: Record<string, unknown> | null): Promise<boolean | "changed">;
   /** One line of a note's list checked, or unchecked. False when no such line is there. */
   tick(id: string, line: string, done: boolean): Promise<boolean>;
+  /** One line of a note said another way, taken out, or put back in (NotesService.rewordLine). False when no line reads that way any more. */
+  reword(id: string, line: string, to: string, after?: string): Promise<boolean>;
   /** Lines on the end of a note; `make` starts one under this id first. The note's id, or null. */
   addLines(id: string, title: string, lines: string[], make: boolean): Promise<string | null>;
   cut(id: string, lines: string[]): Promise<boolean>;
@@ -326,6 +329,7 @@ async function edit(c: Extract<AppChange, { kind: "edit" }>, own: OwnWrites): Pr
     if (!now) { why = GONE[c.of]; continue; }
     const name = c.of === "task" ? now.text : c.of === "expense" ? (now as unknown as { merchant: string }).merchant : c.of === "bill" ? (now as unknown as { vendor: string }).vendor : now.title || "Untitled";
     if (name !== item.title) { why = `That ${EDIT_NOUN[c.of]} Changed Since · Nothing Was Changed`; continue; }
+    if (c.set.act === "reword" && !linesIn(now as unknown as NoteData).includes(c.set.line)) { why = "That Line Changed Since · Nothing Was Changed"; continue; }
     const was = Object.fromEntries(fieldsOf(c.of, c.set, !!now.reminder).map((k) => [k, (now as unknown as Record<string, unknown>)[k] ?? null]));
     const r = await own.edit(c.of, item.id, c.set).catch(() => null);
     if (!r?.ok) { why = OFFLINE; missed.push(item); continue; }
@@ -338,7 +342,7 @@ async function edit(c: Extract<AppChange, { kind: "edit" }>, own: OwnWrites): Pr
   const words = editReceipt(c.set, names, next, c.of, made.every((m) => m.rings)), set = c.set;
   return done(own, {
     receipt: words + (lost ? `\n${lost} Not Changed · ${why}` : ""), toast: words.split("\n")[0]!, refs: made.map((m) => ref(c.of, m.id, c.set.act === "rename" ? c.set.to : m.name)),
-    steps: await Promise.all(made.map(async (m): Promise<UndoStep> => (set.act === "tick" && c.of === "note" ? { act: "tick", id: m.id, name: m.name, line: set.line, done: !set.done } : { act: "fields", of: c.of, id: m.id, name: m.name, data: m.was, ...(await v(own, c.of, m.id)) }))),
+    steps: await Promise.all(made.map(async (m): Promise<UndoStep> => (set.act === "tick" && c.of === "note" ? { act: "tick", id: m.id, name: m.name, line: set.line, done: !set.done } : set.act === "reword" ? { act: "reword", id: m.id, name: m.name, line: set.to, to: set.line, ...(set.after ? { after: set.after } : {}) } : { act: "fields", of: c.of, id: m.id, name: m.name, data: m.was, ...(await v(own, c.of, m.id)) }))),
     back: names.length === 1 ? `Undone · ${names[0]} Is as It Was` : `Undone · ${names.length} Put Back`,
     ...(missed.length ? { rest: { ...c, items: missed } } : {}),
   });
@@ -427,11 +431,13 @@ async function move(c: Move, now: EventData, own: OwnWrites): Promise<Executed> 
   return moved(c, now, own);
 }
 
+/** How long it is, in minutes. One with no end has none. */
+const lasts = (s: Slot): number => (s.end ? (Number(s.end.slice(0, 2)) * 60 + Number(s.end.slice(3)) - Number(s.start.slice(0, 2)) * 60 - Number(s.start.slice(3)) + 1440) % 1440 : 0);
 /** What is said of a move once the event stands where he asked for it, and the way back to where the card found it. */
 async function moved(c: Move, now: EventData, own: OwnWrites): Promise<Executed> {
   const was = slotOf(c.was), stayed = sameSlot(was, c.to);
   return done(own, {
-    receipt: stayed ? lineCase(`${now.title} Is Already ${slotWords(c.to)}`) : lineCase(`Moved ${now.title}, Now ${slotWords(c.to)}`) + "\n" + (c.instead ? "Nothing Overlaps" : `Was ${slotWords(was)}`),
+    receipt: stayed ? lineCase(`${now.title} Is Already ${slotWords(c.to)}`) : lineCase(`Moved ${now.title}, Now ${slotWords(c.to)}${lasts(c.to) !== lasts(was) && c.to.end ? ` to ${at(c.to.end)}` : ""}`) + "\n" + (c.instead ? "Nothing Overlaps" : `Was ${slotWords(was)}`),
     toast: lineCase(`Moved ${now.title}`), refs: [ref("event", c.id, now.title)],
     steps: stayed ? [] : [{ act: "fields", of: "event", id: c.id, name: now.title, data: { date: was.date, start: was.start, end: was.end ?? null }, ...(await v(own, "event", c.id)) }],
     back: lineCase(`Undone, ${now.title} Is Back to ${slotWords(was)}`),

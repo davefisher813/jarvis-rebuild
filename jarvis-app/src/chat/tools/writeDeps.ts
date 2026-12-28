@@ -157,6 +157,7 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
           case "note": return ok(notes.addLines(id, [set.add]));
           case "pin": return !!(await notes.note(id))?.pinned === set.on ? same : ok(notes.setPinned(id, set.on));
           case "tick": return ok(notes.tickLine(id, set.line, set.done));
+          case "reword": return ok(notes.rewordLine(id, set.line, set.to));
           default: return no;
         }
       }
@@ -275,6 +276,7 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
     },
     cut: (id, lines) => s.kept.notes.cutLines(id, lines),
     tick: (id, line, done) => s.kept.notes.tickLine(id, line, done),
+    reword: (id, line, to, after) => s.kept.notes.rewordLine(id, line, to, after),
     other: (c) => makeOther(c, s, once),
     putOther: (c, id, was) => putOther(c, id, was, s),
     remove: async (of, id) => {

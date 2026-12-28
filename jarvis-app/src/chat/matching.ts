@@ -5,6 +5,8 @@
 // the whole name, or they stop where the name's own thought stops.
 //
 // Pure.
+import { oneOff } from "./stems";
+
 export interface Named<T> { row: T; sure: boolean; exact: boolean }
 
 const FILLER = new Set("my the that this our a an thing task tasks todo note notes reminder event one ones with w for at on of from about to in into and or by up out off some his her their your please all item list again just also".split(" "));
@@ -12,13 +14,18 @@ const FILLER = new Set("my the that this our a an thing task tasks todo note not
 const TAIL = new Set("about for to with at on by and before after from in of re regarding because so if when until".split(" "));
 
 const plain = (s: string) => s.toLowerCase().replace(/[\u2019']s\b/g, "").replace(/[\u2019']/g, "").replace(/[^a-z0-9$#.]+/g, " ").replace(/\.(?!\d)/g, " ").trim();
-const every = (s: string) => plain(s).split(/\s+/).filter(Boolean);
+/** One word or two, it is the same thing: "the Maddie pickup" is "Pick Up Maddie". */
+const AS_TWO = /\b(pick|drop|clean|check|set|sign|follow|line|warm|back|work|cook|tune|make|take)-?(up|off|out)\b/g;
+const every = (s: string) => plain(s).replace(AS_TWO, (all, a: string, b: string) => (/^(?:lineup|warmup|backup|workout|cookout|makeup|takeout|takeoff)$/.test(all) ? all : `${a} ${b}`)).split(/\s+/).filter(Boolean);
 export const meaning = (s: string): string[] => every(s).filter((w) => (w.length > 1 || /\d/.test(w)) && !FILLER.has(w));
 const stem = (w: string) => (w.length > 4 ? w.replace(/(?:ies)$/, "y").replace(/(?:ing|es|s|ed)$/, "") : w);
-const same = (a: string, b: string) => a === b || stem(a) === stem(b) || (a.length > 3 && b.length > 3 && (a.startsWith(b) || b.startsWith(a)));
+/** A letter out of place in a long word: "excercises". Looked at only when nothing of his fits as he wrote it. */
+const slip = (a: string, b: string) => a.length > 5 && b.length > 5 && oneOff(stem(a), stem(b));
+const same_ = (a: string, b: string) => a === b || stem(a) === stem(b) || (a.length > 3 && b.length > 3 && (a.startsWith(b) || b.startsWith(a)));
 
 /** How `query` names `name`, or null when it does not. */
-export function namedBy(query: string, name: string): { sure: boolean; exact: boolean } | null {
+export function namedBy(query: string, name: string, near = false): { sure: boolean; exact: boolean } | null {
+  const same = near ? (a: string, b: string) => same_(a, b) || slip(a, b) : same_;
   const q = meaning(query), n = every(name), nm = meaning(name);
   if (!q.length || !nm.length) return null;
   const all = (words: string[]) => words.length > 0 && words.every((w) => n.some((x) => same(w, x)));
@@ -40,6 +47,7 @@ export function namedBy(query: string, name: string): { sure: boolean; exact: bo
 /** The rows his words name: the ones that are exactly it when there are any, else every one that fits. */
 export function whichNamed<T>(query: string, rows: readonly T[], name: (r: T) => string): Named<T>[] {
   const hits = rows.flatMap((row) => { const m = namedBy(query, name(row)); return m ? [{ row, ...m }] : []; });
+  if (!hits.length) return rows.flatMap((row) => { const m = namedBy(query, name(row), true); return m ? [{ row, ...m, exact: false }] : []; });
   const exact = hits.filter((h) => h.exact);
   return exact.length ? exact : hits;
 }

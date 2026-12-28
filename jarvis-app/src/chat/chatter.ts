@@ -46,6 +46,8 @@ const HIS_OWN = /^(?:(?:no|never ?mind|nah|actually|ok|okay|wait|you know what|i
  *  task called Keep My Tasks (27 December 2026). */
 const ALL_MINE = "(?:it|that|them|those|these|everything|(?:all )?(?:of )?(?:my|the|those|these) (?:(?:whole|entire|full) )?(?:tasks?|events?|lists?|reminders?|notes?|calendar|schedule|stuff))";
 const LET_BE = new RegExp(`^(?:(?:no|nah|wait|hold on|actually|oh|ok|okay|hey|please|just|so|and)[, ]+)*(?:(?:keep|leave) ${ALL_MINE}(?: (?:alone|be|there|(?:right )?where (?:it is|they are)|as (?:it is|is|they are)|how (?:it is|they are)|the way (?:it is|they are)|for now|please))*|(?:don'?t|do not) (?:get rid of|delete|remove|erase|clear|cancel|wipe|touch|lose|mess with) (?:any of )?${ALL_MINE}(?: (?:yet|now|please|for now))*)$`);
+/** A word of thanks or praise with more of the same right behind it. */
+const ONE_BREATH = /^(thanks(?: (?:so much|a lot|again|man|bro|dude|buddy))?|thank you(?: (?:so much|very much|again))?|thx|ty|tysm|cheers|appreciate (?:it|you|that)|nice|perfect|awesome|great|cool|sweet|amazing|excellent|love it|good (?:job|work|stuff|call)|ok|okay|yes|yeah|yep|got it|wow|oh|haha+|lol) (?=\S)(.+)$/;
 const HERE: Chatter = { kind: "greeting", reply: "I'm here · Tell me anything, or ask" }, HEARD_YOU: Chatter = { kind: "ack", reply: "Got it · Nothing was saved" }, AS_IT_IS: Chatter = { kind: "ack", reply: "Left as It Is · Nothing Was Changed" };
 export function readChatter(raw: string): Chatter | null {
   const t = norm(raw), said = t.replace(/[?\s]+$/, "");
@@ -53,6 +55,9 @@ export function readChatter(raw: string): Chatter | null {
   if (THERE.test(said)) return HERE;
   // A line with a time, a date word or a number in it is a thing to do or remember, not talk.
   if (/\d/.test(t)) return null;
+  // "Thx that's perfect", "thanks you're the best", "perfect thank you so much": the same, said in one breath.
+  const breath = ONE_BREATH.exec(said), rest = breath && readChatter(breath[2]!);
+  if (rest && rest.kind !== "request") return /^(?:th|ty|tysm|cheers|appreciate)/.test(breath![1]!) || rest.kind === "thanks" ? { kind: "thanks", reply: "Anytime" } : rest;
   // "Awesome, thank you" is thanks, and "ok bye" is goodbye: what stands in front of it is only a sound.
   for (const s of new Set([said, pastSounds(said)])) {
     if (!s) break;

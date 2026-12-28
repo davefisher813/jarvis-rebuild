@@ -54,6 +54,7 @@ talking and typing over a card.
 
 - **Migration 0105** is not run on the live database. It lets an assistant's check-in read an open monthly or weekday repeat. The steps are in
   `AGENT-INTAKE-SQL.md` and they are Alfred's. The chat does not need it.
+  **Since then (28 December 2026): it is run.** Alfred ran it himself in the live project's SQL Editor and Supabase answered "Success. No rows returned". That is his report; this seat cannot read that database.
 - **A ringing alarm and a reminder by place.** A timer is a reminder with a time. For a place it asks what time, because the app cannot tell where he is.
 
 ## In the app and not proven

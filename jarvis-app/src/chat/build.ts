@@ -1,14 +1,17 @@
 // HIS WORDS, MADE INTO A CHANGE (26 December 2026). The readers say what a line asks for; these say exactly what would be done about it, as
 // content (tools/proposals.ts) for asks.ts to do or to put to him. Pure: the records are handed in and nothing is written.
 import type { TaskData } from "../notes/types";
-import type { EventItem } from "../schedule/types";
+import type { EventData, EventItem } from "../schedule/types";
+import { cadenceOf } from "../schedule/repeats";
+import { weekdayShortDate } from "../shared/dateFormat";
+import { whichNamed } from "./matching";
 import type { PlannedSave } from "../paste/smartPaste";
 import type { Person } from "../people/types";
 import { namePatterns } from "../people/mentions";
 import { classifyLine } from "../paste/deterministic";
 import { onlyWhen } from "../paste/when";
 import { titleCase, lineCase } from "../shared/casing";
-import { addDays, fmtTime } from "../schedule/calendar";
+import { addDays, fmtTime, isAllDay } from "../schedule/calendar";
 import type { ChatCommand } from "./commands";
 import type { Suggested } from "./commitments";
 import { slotWords, type Slot } from "./eventChange";
@@ -45,6 +48,17 @@ export function repeatMove(ev: EventItem, occ: string, to: Slot): { title: strin
       whole ? `Every One · ${clock(to.start)} From ${dayOf({ date: occ, start: to.start })}` : "Every One · Change the Days on Its Sheet"],
     options: [{ key: "one", label: "Just This One", act: keepAct(moveOf(ev, to, { scope: "one", on: occ })) },
       ...(whole ? [{ key: "all", label: "Every One", act: keepAct(moveOf(ev, to, { scope: "all", on: occ })) }] : [])],
+  };
+}
+/** A DAY AND NO TIME. The one thing that is missing, asked by the app whoever read the line: when it usually is, the whole day, or what he types. `more` is
+ *  whatever else is known of it, and goes with it whichever he picks. */
+export function askTime(name: string, days: readonly string[], events: readonly EventItem[], raw: string, more: Partial<NonNullable<PlannedSave["result"]>> = {}, details?: string): { title: string; lines: string[]; options: AskOption[] } {
+  const same = events.filter((x) => !isAllDay(x.data) && whichNamed(name, [x], (y) => y.data.title).length > 0).sort((a, b) => b.data.date.localeCompare(a.data.date)), usual = same[0]?.data, date = days[0]!;
+  const option = (key: string, label: string, sub: string | undefined, r: { start: string; end?: string }): AskOption => ({ key, label, ...(sub ? { sub } : {}), act: keepAct({ kind: "save", plan: days.map((day) => ({ kind: "event" as const, title: name, result: { ...more, kind: "event" as const, title: name, date: day, ...r }, write: { raw, ...(details ? { details } : {}) } })) }) });
+  return {
+    // "Practice every Tuesday": the hour is asked for once, and it is every Tuesday whichever he picks.
+    title: "What Time?", lines: [lineCase(`${name} \u00b7 ${more.recurrence ? cadenceOf({ date, start: "00:00", ...more } as EventData) : weekdayShortDate(date)}`), "Nothing saved yet"],
+    options: [...(usual ? [option("usual", clock(usual.start), "When It Usually Is", { start: usual.start, ...(usual.end ? { end: usual.end } : {}) })] : []), option("all", "All Day", undefined, { start: "00:00" })],
   };
 }
 /** "Kim said she'd send the contract by Friday." The person is a saved contact only when exactly one fits the name, and the day is the day he said. */

@@ -83,9 +83,9 @@ export interface PlaceOpts {
  *  pasted never. Whether it covers this very change is freedom.ts's to say, and its count and its days are limits.ts's. */
 const granting = (o: { own?: boolean; tool?: ProposalTool; pasted?: true }) => !o.pasted && (!!o.own || !!o.tool);
 export type Placed =
-  | { state: "done"; id: string; text: string; refs: Refs }
+  | { state: "done"; id: string; text: string; refs: Refs; /** What of it his words did not hold, so it was not saved with it (own.ts, leftOff). */ left?: string[] }
   /** `replaced`: what the cards this one took the place of had said. */
-  | { state: "open"; id: string; lines: string[]; replaced?: string[][] }
+  | { state: "open"; id: string; lines: string[]; replaced?: string[][]; left?: string[] }
   | { state: "never"; text: string }
   | { state: "failed"; id: string; text: string };
 
@@ -114,7 +114,20 @@ export class Asks {
   private at = new Set<string>();
   private planning = new Set<string>();
 
+  /** Events the rest of the same step is about to move. What a change runs into by an hour that is being left is no clash. */
+  private leaving: ReadonlySet<string> = new Set();
+
   constructor(private d: () => AskDeps) {}
+
+  /** Told before each change of a step which events the ones after it move (tools/turn.ts), and nothing once the step is over. */
+  soon(ids: readonly string[]): void { this.leaving = new Set(ids); }
+  /** What it runs into, as his day will stand when everything asked for in the same breath is done: the jobs of its plan that wait their turn, and the calls
+   *  the assistant has still to make. */
+  private async clash(a: Ask, c: ProposalContent): Promise<string[]> {
+    if (c.kind !== "move_event" && c.kind !== "save") return [];
+    const d = this.d(), after = a.plan ? jobsOf(await d.list(), a.plan.id).flatMap((j) => { const x = j.ask.state === "queued" ? actOf(j.ask.act) : null; return x?.kind === "move_event" ? [x.id] : []; }) : [];
+    return clashesOf(c, (await d.events().catch(() => [])).filter((e) => (c.kind === "move_event" && e.id === c.id) || !(this.leaving.has(e.id) || after.includes(e.id))), d.home());
+  }
 
   /** He said something new, so what he taps next is what he sees now. */
   said(): void { this.tapAt = 0; }
@@ -477,7 +490,7 @@ export class Asks {
   private async drawn(a: Ask, c: ProposalContent): Promise<Ask> {
     const [title, ...lines] = cardLines(c, new Date(this.d().now()));
     const { clash: _was, ...rest } = a;
-    const clash = c.kind === "move_event" || c.kind === "save" ? clashesOf(c, await this.d().events().catch(() => []), this.d().home()) : [];
+    const clash = await this.clash(a, c);
     return { ...rest, title: title!, lines, yes: confirmLabel(c), ...(cardFace(c).danger ? { danger: true as const } : {}), ...(clash.length ? { clash } : {}) };
   }
 
@@ -532,7 +545,7 @@ export class Asks {
       return { text, provenance: { kind: "records", ask: { ...kept, state: "failed", at: now, error: ran.message, ...(look ? { look: true as const } : {}) } } };
     }
     // What it runs into is said on the receipt too: a change made with no card had no other place to say it.
-    const clash = c.kind === "move_event" || c.kind === "save" ? clashesOf(c, await this.d().events().catch(() => []), this.d().home()) : [];
+    const clash = await this.clash(a, c);
     const proof = await this.d().proof(ran).catch(() => undefined), flip = flipOf(c, ran.refs[0]);
     const draft = c.kind === "draft_message";
     return {

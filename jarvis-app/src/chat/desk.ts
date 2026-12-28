@@ -73,3 +73,18 @@ export function makeDesk(s: DeskServices, o: { power: Power; ai: boolean; at?: D
   };
 }
 export type Desk = ReturnType<typeof makeDesk>;
+/** Who each open record of his is with, by its id: who he is waiting on, who an event or a task is for. */
+export async function whoOf(d: Desk): Promise<Map<string, string[]>> {
+  const [waiting, events, tasks, people] = await Promise.all([d.waiting(), d.events(), d.tasks(), d.people()]), named = new Map(people.map((p) => [p.id, [p.data.name, ...(p.data.aliases ?? [])]]));
+  const with_ = (id: string, who: readonly (string | undefined)[]): [string, string[]] => [id, who.filter((x): x is string => !!x)];
+  return new Map([...waiting.map((w) => with_(w.id, [w.data.counterpartyDisplay])), ...[...events, ...tasks].flatMap((x) => { const n = named.get(String((x.data as { personId?: string }).personId ?? "")); return n ? [with_(x.id, n)] : []; })]);
+}
+/** What his own things are called, to tell a word of his from somebody else's (tools/hisWords.ts). Names only: never a word of what is written in one, because a
+ *  note, a mail or a calendar he follows can hold anybody's. A decision's words are its name. */
+export async function namesOf(d: Desk): Promise<string[]> {
+  const [tasks, events, people, waiting, projects, goals, bills, money, notes, decisions] = await Promise.all([d.tasks(), d.events(), d.people(), d.waiting(), d.projects(), d.goals(), d.bills(), d.money(), d.notes(), d.decisions()]);
+  return [...new Set([
+    ...tasks.map((x) => x.data.text), ...events.flatMap((x) => [x.data.title, x.data.location ?? ""]), ...people.flatMap((x) => [x.data.name, ...(x.data.aliases ?? [])]), ...waiting.flatMap((x) => [x.data.title, x.data.counterpartyDisplay ?? ""]),
+    ...projects.map((x) => x.data.title), ...goals.map((x) => x.data.title), ...bills.map((x) => x.data.vendor), ...money.txs.map((x) => x.data.merchant), ...notes.map((x) => x.data.title), ...decisions.flatMap((x) => [x.data.decision, x.data.why ?? ""]),
+  ])].filter(Boolean);
+}

@@ -147,7 +147,7 @@ select intake_data('event', '{"title":"x","nth":[1]}'::jsonb) ? 'nth' as event_n
 ```
 
 Expected: `t | t | f`. Then record it: `insert into supabase_migrations.schema_migrations (version, name) values ('0105', 'intake_repeats') on conflict (version) do nothing;`
-NOT run as of the night of 27 December 2026: the chat seat was given it, and its Supabase connection shows two other projects and not the live one. Rollback: `rollback/0105_intake_repeats_down.sql`. Proof: `tests/intakerepeats.sh` (15 checks, local Postgres).
+APPLIED LIVE: Alfred ran it in the live project's SQL Editor on 28 December 2026, on Dave's word at 8:09 that morning, and Supabase answered "Success. No rows returned". That is his report; the chat seat has no way to read that database and did not check it. Rollback: `rollback/0105_intake_repeats_down.sql`. Proof: `tests/intakerepeats.sh` (15 checks, local Postgres).
 
 ## Rollback
 

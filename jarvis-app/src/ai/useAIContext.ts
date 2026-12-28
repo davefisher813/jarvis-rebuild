@@ -29,7 +29,7 @@ import { trainingLines } from "../gym/trainingContext";
 import { readGymSettings, rackFrom } from "../gym/settings";
 import { protectedRangesOn, DEFAULT_ROUTINE } from "../routine/types";
 import { occursOn, addDays } from "../schedule/calendar";
-import { inForce, placeNames } from "../decisions/scope";
+import { effectiveDay, inForce, placeNames } from "../decisions/scope";
 import type { EventItem } from "../schedule/types";
 import { sealLines } from "../review/seal";
 import { rankForRecall } from "../brain/recall";
@@ -352,6 +352,8 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
         // In force today only (10/10 item 16): one with a first day still ahead is not yet a thing to hold him to. list() has already
         // left out what he revoked or replaced. Where it applies rides with it, so a rule for one area is never read as a rule for all.
         .filter((d) => inForce(d.data, today))
+        // The newest first, and always in one order: the same records said in another order each time are read as something new.
+        .sort((a, b) => effectiveDay(b.data).localeCompare(effectiveDay(a.data)) || b.data.createdAt.localeCompare(a.data.createdAt) || a.data.decision.localeCompare(b.data.decision))
         .slice(0, 12)
         .map((d) => {
           const parts: string[] = [];

@@ -25,7 +25,7 @@ export interface ProposeDeps {
 }
 
 /** Something that is his to settle first: which one, or whether just this once. Each option is a whole change, or a line in his own voice. */
-export interface Choice { title: string; lines?: string[]; options: AskOption[] }
+export interface Choice { title: string; lines?: string[]; options: AskOption[]; /** His words up to the gap, when what he types can fill it. */ fill?: string }
 /** What a call became: one change, several that stand each on their own, or a choice of his. */
 export type Proposed = ProposalContent | ProposalContent[] | { choose: Choice };
 export type Proposer = (input: Record<string, unknown>) => Promise<Proposed>;

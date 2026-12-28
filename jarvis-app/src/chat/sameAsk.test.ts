@@ -3,7 +3,7 @@
 // to do, and a question about something else.
 import { describe, expect, it } from "vitest";
 import { readQuestion } from "./records/question";
-import { sameAsk, TOLD, WRONG } from "./records/sameAsk";
+import { sameAsk, toldAlready, WRONG } from "./records/sameAsk";
 import { spelled } from "./spelled";
 
 const asks = (line: string) => { const q = readQuestion(spelled(line)).q; return sameAsk(q) ?? q; };
@@ -40,8 +40,8 @@ describe("one question, however he puts it", () => {
 });
 
 describe("he has said it before, and it is not right", () => {
-  it.each(["we already went over this I know I gave you this before why do I gotta keep saying it", "You should know this, I said it before", "I told you this already", "we've been over this", "bro i literally just said that", "you already have this from me", "you got this already", "i gave you this last week", "we already talked about this"])("told: %s", (line) => { expect(TOLD.test(line)).toBe(true); });
-  it.each(["we went over the roster with Kim", "I told you about the roster", "you got this", "you know it", "like I said", "as i said", "i told Marco already", "i told you Marco is coming", "I said yes to Kim"])("not told: %s", (line) => { expect(TOLD.test(line)).toBe(false); });
+  it.each(["we already went over this I know I gave you this before why do I gotta keep saying it", "You should know this, I said it before", "I told you this already", "we've been over this", "bro i literally just said that", "you already have this from me", "you got this already", "i gave you this last week", "we already talked about this"])("told: %s", (line) => { expect(toldAlready(line)).toBe(true); });
+  it.each(["we went over the roster with Kim", "I told you about the roster", "you got this", "you know it", "like I said", "as i said", "i told Marco already", "i told you Marco is coming", "I said yes to Kim"])("not told: %s", (line) => { expect(toldAlready(line)).toBe(false); });
   it.each(["no no hold on that's not right you messed something up there", "that's not what I told you", "I never said that", "What you just gave me isn't right", "that's not right, fix it", "thats not right", "That's wrong", "no, you have it wrong", "not what i said", "you messed that up"])("wrong: %s", (line) => { expect(WRONG.test(spelled(line))).toBe(true); });
   it.each(["that's not right for the kids", "the wrong address is on the form", "something is wrong with the van", "that's right"])("not wrong: %s", (line) => { expect(WRONG.test(line)).toBe(false); });
 });

@@ -54,6 +54,31 @@ describe("whose words a change is made of", () => {
     expect(ownWords(c({ due: addDays(today, 9) }), said("push the plumber out"))).toBe(false);
     expect(ownWords(c({ done: true }), said("what's left with the plumber?"))).toBe(false);
   });
+  it("is his the way people say it, wherever in the line it stands", () => {
+    const eve = addDays(today, 3), day = new Date(`${eve}T12:00:00`).toLocaleDateString("en-US", { weekday: "long" }).toLowerCase(), known = ["Karen Whitlow", "Mail Karen Her Receipt", "Lesson with Tyler"];
+    expect(ownWords({ kind: "save", plan: [{ kind: "expense", title: "Dunmore", result: { kind: "task", title: "Dunmore", expense: { amountCents: 8500, merchant: "Dunmore" } } }] }, said("so I ran by Dunmore this morning and that was eighty five for the net"))).toBe(true);
+    expect(ownWords(event("Lesson with Caleb", eve, "18:30"), said(`okay quick ones Caleb starts ${day} at six thirty and I still need stamps`))).toBe(true);
+    expect(ownWords({ kind: "edit", of: "task", items: [{ id: "t1", title: "Mail Karen Her Receipt" }], set: { act: "done" } } as never, { ...said("Karen's receipt I stuck that in the mail this morning so cross that off"), known })).toBe(true);
+    // The same words, and he says he has not done it.
+    expect(ownWords({ kind: "edit", of: "task", items: [{ id: "t1", title: "Mail Karen Her Receipt" }], set: { act: "done" } } as never, { ...said("I still have to mail Karen her receipt"), known })).toBe(false);
+  });
+  it("on his calendar the hour is one he said, and what somebody else said about it asks", () => {
+    const move: ProposalContent = { kind: "move_event", id: "e1", was: { title: "Lesson with Tyler", date: tomorrow, start: "17:30", end: "18:30" }, to: { date: tomorrow, start: "18:00", end: "19:00" } } as never, known = ["Lesson with Tyler"];
+    expect(ownWords(move, { ...said("bump tyler to six"), known })).toBe(true);
+    expect(ownWords(move, { ...said("bump tyler to seven"), known })).toBe(false);
+    expect(ownWords(move, { ...said("Tyler's mom says six works better for him"), known })).toBe(false);
+  });
+  it("a note under an event is kept when he said it, and taken off when he did not", () => {
+    const c = (details: string): ProposalContent => ({ kind: "save", plan: [{ kind: "event", title: "Dinner with Sam", result: { kind: "event", title: "Dinner with Sam", date: tomorrow, start: "19:00" }, write: { raw: "", details } }] });
+    const of = (x: ProposalContent | null) => (x?.kind === "save" ? x.plan[0]?.write?.details : "no plan");
+    expect(of(asHis(c("bring the grill tools"), said("Dinner with Sam tomorrow at 7, bring the grill tools")))).toBe("bring the grill tools");
+    expect(of(asHis(c("Sam is allergic to shellfish"), said("Dinner with Sam tomorrow at 7")))).toBeUndefined();
+  });
+  it("one line of a note put right: what is new in it is his, and what goes is what he told it to take out", () => {
+    const c = (line: string, to: string): ProposalContent => ({ kind: "edit", of: "note", items: [{ id: "n1", title: "Hangar Info" }], set: { act: "reword", line, to } } as never), known = ["Hangar Info"];
+    expect(ownWords(c("Door code is 4471, hit pound after.", "Door code is 5520, hit pound after."), { ...said("the hangar code changed it's 5520 now, fix my note"), known })).toBe(true);
+    expect(ownWords(c("Door code is 4471, hit pound after.", "Door code is 9999, hit pound after."), { ...said("the hangar code changed it's 5520 now, fix my note"), known })).toBe(false);
+  });
   it("a delete is never called his own: it asks whatever he typed", () => {
     expect(ownWords({ kind: "delete_tasks", tasks: [{ id: "t1", was: { text: "Call the plumber", due: null, done: false } }] }, said("delete call the plumber"))).toBe(false);
   });

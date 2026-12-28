@@ -26,7 +26,7 @@
 
 import { TOOL_REGISTRY, REF_PATTERN, TALK_TOOL_NAMES, WRITE_TOOL_NAMES, type ReadToolName, type ToolDef, type ToolSchema, type WriteToolName } from "./registry";
 import { validateInput } from "./validate";
-import { ASKED_NOTE, DONE_NOTE, HANDED_NOTE, PARTS_NOTE, PROPOSED_NOTE, REFUSAL_TEXT } from "./toolPrompt";
+import { ASKED_NOTE, DONE_NOTE, HANDED_NOTE, LEFT_OFF_NOTE, PARTS_NOTE, PROPOSED_NOTE, REFUSAL_TEXT } from "./toolPrompt";
 import { utf8Bytes, type ToolCall } from "./wire";
 import type { AIBlock } from "../../ai/AIService";
 import { MAX_PROPOSALS_PER_TURN, type ProposalContent, type ProposalStore } from "./proposals";
@@ -234,8 +234,9 @@ const records = (refs: readonly RecordRef[]) => refs.map((r) => ({ ref: `${r.kin
 /** What the model is shown of one change: the card's own lines, or the receipt's, so what it says about it cannot differ from what he reads. A record it
  *  made can be named again ("move that one to Friday"). */
 function shown(p: Placed): Record<string, unknown> {
-  if (p.state === "done") return { status: "done", receipt: p.text.split("\n"), ...(p.refs.length ? { records: records(p.refs) } : {}) };
-  if (p.state === "open") return { status: "awaiting_approval", card: p.lines, ...(p.replaced?.length ? { replaced_earlier_card: p.replaced } : {}) };
+  const left = "left" in p && p.left?.length ? { left_off: p.left, about_that: LEFT_OFF_NOTE } : {};
+  if (p.state === "done") return { status: "done", receipt: p.text.split("\n"), ...(p.refs.length ? { records: records(p.refs) } : {}), ...left };
+  if (p.state === "open") return { status: "awaiting_approval", card: p.lines, ...(p.replaced?.length ? { replaced_earlier_card: p.replaced } : {}), ...left };
   return { status: "not_done", error: { code: p.state === "never" ? "switched_off" : "not_saved", message: p.text } };
 }
 

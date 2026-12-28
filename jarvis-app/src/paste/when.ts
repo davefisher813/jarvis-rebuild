@@ -443,7 +443,7 @@ export const EVENT_WORD = /\b(?:practices?|practise|games?|scrimmages?|try-?outs
 
 // AM OR PM, WHEN NOBODY SAID (22 December 2026). The words settle it where they can: dinner is evening, breakfast is morning, and 12:30 is
 // lunchtime. One to six with nothing else said is the afternoon, because nobody books a haircut for 3:45 in the morning.
-const AM_WORDS = /\b(?:breakfast|mornings?|sunrise|wake ?up|alarm|church|mass|sunday school|before (?:work|school))\b/;
+const AM_WORDS = /\b(?:breakfast|mornings?|sunrise|wake ?up|alarm(?! (?:company|guys?|system|tech|people|panel|code|install|inspection|repair|sales))|church|mass|sunday school|before (?:work|school))\b/;
 const PM_WORDS = /\b(?:to bed|lock(?:ing)? (?:up|the)|reservations?|tables? (?:for|at (?!\d))|dinner|supper|evenings?|tonight|nights?|afternoons?|happy hour|drinks|bedtime|after (?:work|school|practice)|lunch|party|concerts?|movies?|banquet|theat(?:er|re)|poker|karaoke|beers|cocktails|fireworks)\b/;
 /** "Weekday mornings at 7 to pack lunch": the part of the day he said comes before what the thing puts anybody in mind of. */
 const SAID_AM = /\bmornings?\b/, SAID_PM = /\b(?:afternoons?|evenings?|nights?|tonight)\b/;

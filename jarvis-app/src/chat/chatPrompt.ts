@@ -47,10 +47,12 @@ export function teamForModel(members: readonly Member[], reached = true): string
   ].join("\n");
 }
 
-/** One line of his held several things, and the app has done the ones it was sure of: what is left of it, and what not to do again. */
-export const alreadyDone = (done: readonly string[], left: readonly string[]) => [
+/** One line of his held several things, and the app has done the ones it was sure of: what is left of it, what not to do again, and what came of that
+ *  (`came`: the receipts and the answers it was given), so that nothing said about it is a guess. */
+export const alreadyDone = (done: readonly string[], left: readonly string[], came: readonly string[] = []) => [
   "The person's newest message held several things, and the app has done part of it already. Those parts are finished and their receipts are in the conversation. Do not do them again and do not repeat them:",
   ...done.map((d) => `- ${JSON.stringify(d)}`),
+  ...(came.length ? ["What the app put in the conversation for them, as it stands now:", ...came.map((c) => `- ${JSON.stringify(c)}`)] : []),
   "What is left for you, in their words:",
   ...left.map((l) => `- ${JSON.stringify(l)}`),
 ].join("\n");

@@ -16,6 +16,8 @@ export interface AskSpan {
   part?: DayPart;
   /** Only what is still to come on the first day. */
   rest?: true;
+  /** "By Wednesday", "before the 5th": everything from now up to a day. What was due before today is still owed by then, so it counts. */
+  by?: true;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -62,11 +64,23 @@ export function readPart(q: string): DayPart | null {
 /** The days the words name, or null when they name none. `early`: it is before five in the morning, when "tomorrow" may well mean the day that
  *  has already begun, so tomorrow says which day it is. */
 export function readSpan(q: string, today: string, o: { past?: boolean; early?: boolean } = {}): AskSpan | null {
-  const s = days(q, today, !!o.past);
+  const said = days(q, today, !!o.past), s = said && !o.past ? upTo(q, said, today) : said;
   if (!s) return null;
   if (o.early && s.label === "Tomorrow") s.label = `Tomorrow, ${dayLabel(s.from, s.from === today ? "" : addDays(today, -9))}`;
   const part = s.from === s.to ? readPart(q) : null;
   return part ? { ...s, part } : s;
+}
+
+/** "WHAT'S DUE BY WEDNESDAY" IS EVERYTHING UP TO WEDNESDAY (28 December 2026). It was answered with Wednesday alone, so what was late and what was due
+ *  Monday and Tuesday were not in it. "How long until Friday" asks for a number, and "before practice Friday" is about the practice. */
+const A_DAY = `(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day|mon|tue|wed|thu|fri|sat|sun|week(?:end)?|month|year|(?:${MONTHS.map((x) => `${x}|${x.slice(0, 3)}`).join("|")})\\b|\\d{1,2}(?:st|nd|rd|th)\\b|\\d{1,2}\\/\\d{1,2})`;
+const UP_TO = new RegExp(`\\b(by|before|until|till|til|through|thru|between now and|from now (?:to|until|till|through|thru)|from today (?:to|until|till|through|thru))\\s+((?:the\\s+)?(?:very\\s+)?end\\s+of\\s+)?(?:(?:the|this|my|next|coming|day\\s+after)\\s+)*${A_DAY}`);
+function upTo(q: string, s: AskSpan, today: string): AskSpan {
+  const m = UP_TO.exec(q);
+  if (!m || /\bhow (?:long|many|much|soon)\b/.test(q)) return s;
+  const word = m[1] === "before" ? "Before" : m[1] === "by" ? "By" : "Through", whole = !!m[2], week = s.label === "The Rest of This Week" || s.label === "This Week" || s.label === "The Week Ahead";
+  const to = word === "Before" && !whole && !week ? addDays(s.from, -1) : word === "By" && s.label === "This Weekend" ? s.from : s.to;
+  return { from: today, to, label: week ? s.label : `${word} ${whole ? "the End of " : ""}${s.label.replace(/^This Weekend$/, "the Weekend")}`, by: true };
 }
 
 function days(q: string, today: string, past: boolean): AskSpan | null {

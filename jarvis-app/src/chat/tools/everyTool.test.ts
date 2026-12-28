@@ -138,8 +138,17 @@ describe("a message is put in front of him and never sent", () => {
 describe("what a call is told when it cannot be made", () => {
   const code = async (w: World, tool: WriteToolName, input: Record<string, unknown>) => { try { const r = await ask(w, tool, input); return "choose" in r ? `asks: ${r.choose.title}` : "made"; } catch (e) { if (e instanceof ToolFailure) return e.code; throw e; } };
 
-  it("never makes up an hour, and never makes a task of an event", async () => {
-    expect(await code(world(), "create_event", { title: "Lunch with Kim", date: day(1) })).toBe("no_time");
+  it("never makes up an hour, and never makes a task of an event: the app asks for the hour, and the rest of it waits with the question", async () => {
+    const w = world(); await event(w, "Lunch with Kim");
+    const r = await ask(w, "create_event", { title: "Lunch with Kim", date: day(1), location: "Sal's", note: "Bring the roster" });
+    if (!("choose" in r)) throw new Error("it should ask");
+    expect(r.choose.title).toBe("What Time?");
+    expect(r.choose.options.map((o) => o.label)).toEqual([expect.stringMatching(/^\d{1,2}:\d{2} [AP]M$/), "All Day"]);
+    expect(r.choose.options[0]!.sub).toBe("When It Usually Is");
+    for (const o of r.choose.options) expect(JSON.parse(o.act!)).toMatchObject({ kind: "save", plan: [{ kind: "event", title: "Lunch with Kim", result: { date: day(1), place: "Sal's" }, write: { details: "Bring the roster" } }] });
+    // A plain one can be typed as well: his words are there up to the gap.
+    const plain = await ask(world(), "create_event", { title: "Lunch with Marco", date: day(1) });
+    expect("choose" in plain && plain.choose.fill).toMatch(/^Lunch with Marco on \w+ \w+ \d+ at $/);
   });
   it("does not add what is there already", async () => {
     const w = world(); await event(w, "Team Practice");

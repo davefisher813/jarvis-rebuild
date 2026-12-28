@@ -444,7 +444,7 @@ export function draftInstructions(memory: MemoryAssembly): string {
   if (memory.memoryChars === 0) return "";
   return (
     "When your answer uses one of the filed items above, name it with its date " +
-    `${EM_DASH} "per your decision in March…" ${EM_DASH} instead of restating it flat. ` +
+    "(\"per your decision in March…\") instead of restating it flat. " +
     "That is what makes it sound like you know them instead of giving " +
     "generic advice."
   );

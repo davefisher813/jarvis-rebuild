@@ -7,11 +7,10 @@
 // and a plain sentence never waits on a model.
 //
 // It reads and says nothing by itself, and writes nothing: what comes back is what to do (ChatFlow carries it, asks.ts does it).
-import { bornOn } from "./alsoHeard";
 import type { Desk } from "./desk";
 import type { EventItem } from "../schedule/types";
 import type { ParsedEntity } from "../paste/deterministic";
-import { classifyLine } from "../paste/deterministic";
+import { classifyLine, sureTask } from "../paste/deterministic";
 import { HE_DID, THEIR_NEWS, readParts, splitParts } from "../paste/parts";
 import { nextOccurrence } from "../schedule/calendar";
 import { namePatterns } from "../people/mentions";
@@ -33,15 +32,18 @@ import { BY_PHONE, blind, oneThing, type LineContext, type Read, type Refs, noti
 import { pointed } from "./pointing";
 import { wholly } from "./alsoDoes";
 import { manyNamed } from "./manyNamed";
-import { finalMeaning, namesBig, plainly } from "./finalMeaning";
-import { otherWay } from "./otherWay";
-import { spelled } from "./spelled";
-import { toThePoint } from "./toThePoint";
+import { finalMeaning, plainly } from "./finalMeaning";
+import { paused } from "./pauses";
+import { rather, otherWay } from "./otherWay";
+import { plainWords, spokenWords } from "./plainWords";
+import { noReason, toThePoint } from "./toThePoint";
+import { short } from "./accounted";
+import { namesOf } from "./desk";
 import { BEFORE, bringAlong, minutesAhead, remindBefore } from "./remindBefore";
 import { readPlan, scoped, tellWords, type PlanStep } from "./plan";
 
 /** One thing the line holds, in his own words, and what it came to. */
-export interface Part { text: string; read: Read }
+export interface Part { text: string; read: Read; /** One order with its steps, read whole from a closed set (plan.ts): nothing of it is left over. */ chain?: true }
 
 const repeats = (e: EventItem) => !!e.data.recurrence && e.data.recurrence !== "none";
 const NOT_THERE = "I can’t find that on your calendar · Nothing changed";
@@ -89,7 +91,7 @@ async function chained(text: string, steps: PlanStep[], desk: Desk, c: LineConte
     // He asked for the watch in so many words, so it is one of his own Waiting items.
     if (steps.some((s) => s.kind === "watch")) jobs.push({ content: { kind: "track", side: "owed", what: `a reply about ${was.title}`, title: `Reply from ${p.data.name}`, who: p.data.name, personId: p.id, watch: was.title, at: desk.at.toISOString() }, own: true, after: 1 });
   }
-  return [{ text, read: { kind: "do", jobs, refs } }, ...beside];
+  return [{ text, read: { kind: "do", jobs, refs }, chain: true }, ...beside];
 }
 
 /** When a thing the line has just said happens: an event it adds or moves, or a task with a day. */
@@ -107,8 +109,8 @@ const LEANS = /^(?:(?:and|then|also|please)\s+)*[a-z]+(?:\s+[a-z]+)?\s+(?:it|the
 /** What is said of the thing the line has just named, done to that very thing. Null: it cannot be, and the line is read as it stands. */
 async function onIt(half: Half, desk: Desk, c: LineContext): Promise<Part[] | null> {
   // "Practice Tuesday at 5 and make it every week" is practice every week.
-  if (half.edit.act === "repeat") { const again = await wholeLine(`${half.head} ${half.edit.how}`, desk, c); return again.length === 1 && again[0]!.read.kind === "do" ? [{ ...again[0]!, text: `${half.head} and ${half.words}` }] : null; }
-  const parts = await wholeLine(half.head, desk, c), at = parts.length - 1, r = parts[at]?.read;
+  if (half.edit.act === "repeat") { const again = await readWhole(`${half.head} ${half.edit.how}`, desk, c); return again.length === 1 && again[0]!.read.kind === "do" ? [{ ...again[0]!, text: `${half.head} and ${half.words}` }] : null; }
+  const parts = await readWhole(half.head, desk, c), at = parts.length - 1, r = parts[at]?.read;
   if (r?.kind !== "do") return null;
   const last = r.jobs.at(-1)!.content, id = oneOf(last), e = half.edit;
   // "The plumber is sorted, tick it off for me": said twice, and done once.
@@ -130,9 +132,9 @@ function left(text: string): { head: string; rest: string } | null {
 }
 
 /** What he said, each thing by itself, in the order he said it. */
-export async function wholeLine(said_: string, desk: Desk, c: LineContext, asked_: string = said_): Promise<Part[]> {
+async function readWhole(said_: string, desk: Desk, c: LineContext, asked_: string = said_): Promise<Part[]> {
   // What he means by the end of it. The words in the conversation are his, as he said them.
-  const today = desk.today, names = (await desk.people()).map((p) => p.data.name), means = (s: string) => bornOn(plainly(finalMeaning(otherWay(toThePoint(namesBig(spelled(s), names), today)), today, names)), today), text = means(said_), asked = asked_ === said_ ? text : means(asked_);
+  const today = desk.today, names = (await desk.people()).map((p) => p.data.name), means = (s: string) => plainWords(s, today, names), text = means(said_), asked = asked_ === said_ ? text : means(asked_);
   const steps = readPlan(text, today);
   if (steps && steps.length > 1) { const chain = await chained(text, steps, desk, c); if (chain) return chain; }
   const noted = await notice(text, desk, c);
@@ -142,31 +144,34 @@ export async function wholeLine(said_: string, desk: Desk, c: LineContext, asked
   if (whole) return [{ text, read: whole }];
   // "Dentist Friday at 9 and put it at the Main Street office": the second half is about the first (sameThing.ts).
   const half = c.pin ? null : secondHalf(text, (await desk.areas()).map((a) => a.data.name)), both = half && (await onIt(half, desk, c));
-  if (both) return [...both, ...(half.rest ? await wholeLine(half.rest, desk, c) : [])];
+  if (both) return [...both, ...(half.rest ? await readWhole(half.rest, desk, c) : [])];
   // One order over several of his own things is that order for each of them, and what comes after the last is a line of its own.
   const many = await manyNamed(text, desk, c);
-  if (many) return [...many.parts, ...(many.rest ? await wholeLine(many.rest, desk, c) : [])];
+  if (many) return [...many.parts, ...(many.rest ? await readWhole(many.rest, desk, c) : [])];
   // One call, and what the call is for.
   if (BY_PHONE.test(text.trim())) return [{ text, read: await oneThing(text, desk, c, asked) }];
   const people = await desk.people(), each = async (words: string): Promise<Part[] | null> => { const all = toEach(words, people); return all && Promise.all(all.map(async (w) => ({ text: w, read: await oneThing(w, desk, { ...c, part: true }) }))); };
-  const said = splitParts(text, today), read = said && readParts(text, today, c.ctx, (l, t, x) => classifyLine(plainly(l), t, x));
+  const said = splitParts(text, today), inPlain = (s: string) => plainly(otherWay(s)), read = said && readParts(text, today, c.ctx, (l, t, x) => classifyLine(inPlain(l), t, x));
   if (!said || !read || read.length !== said.length) {
     const them = c.pin ? null : await each(text);
     if (them) return them;
     const r = await oneThing(text, desk, c, asked), more = r.kind === "do" ? left(text) : null;
     // "Move dinner to 8 and see if the place can fit six": the move is made, and what was said after it is not let go of.
-    return more ? [{ text: more.head, read: r }, ...(LEANS.test(more.rest) ? [{ text: more.rest, read: { kind: "unsure" as const } }] : await wholeLine(more.rest, desk, c))] : [{ text, read: r }];
+    return more ? [{ text: more.head, read: r }, ...(LEANS.test(more.rest) ? [{ text: more.rest, read: { kind: "unsure" as const } }] : await readWhole(more.rest, desk, c))] : [{ text, read: r }];
   }
   const parts: Part[] = [], line = c.history.at(-1), as = (text: string, n: number): ChatMessage | null => (line ? { ...line, id: `${line.id}:${n}`, data: { ...line.data, text } } : null);
   for (const [i, s] of said.entries()) {
     // Where it goes was said with it, and the add before the first of them.
     // "The plumber came by and wants $200": who wants it was said first.
     const who = i && /^(?:wants|needs|owes)\b/i.test(s.text) ? WHO_FIRST.exec(said[i - 1]!.text)?.[1] : null;
-    const own = read[i]!.words, put = own && /^add\b/i.test(own) && !/^add\b/i.test(s.text) ? own : plainly(who ? `${who} ${s.text}` : s.text);
+    const own = read[i]!.words, put = own && /^add\b/i.test(own) && !/^add\b/i.test(s.text) ? own : inPlain(who ? `${who} ${s.text}` : s.text);
     // "Had lunch with Kim and she owes me $20": who she is was said in the same breath.
     const near = i && line ? him(put, { history: [...said.slice(0, i).map((p, n) => as(p.text, n)!), as(put, i)!], people, now: Date.parse(line.data.ts) }, true) : put;
     if (near !== put || who) read[i] = classifyLine(near, today, c.ctx);
-    const words = near, before = parts[i - 1]?.read, last = before?.kind === "do" ? before.jobs.at(-1)?.content : undefined;
+    const words = near, before = parts[i - 1]?.read;
+    // "Where's the parent meeting, and when does it get out": the answer above says both. "What time", of a thing nobody has placed yet, asks nothing by itself.
+    if (i && ONLY_WHEN_OF_IT.test(words)) { if (!(before?.kind === "answer" && before.refs?.some((r) => r.kind === "event"))) parts.push({ text: words, read: { kind: "unsure" } }); continue; }
+    const last = before?.kind === "do" ? before.jobs.at(-1)?.content : undefined;
     // "Dentist Friday at 9 and remind me an hour before" is one event with its alert, and "move it to 3 and remind me an hour before" is that event's.
     const mins = minutesAhead(words), made = mins && before?.kind === "do" && last?.kind === "save" && last.plan.length === 1 ? last.plan[0]! : null;
     if (made?.result?.kind === "event" && made.result.start && !(made.result.start === "00:00" && !made.result.end)) {
@@ -195,6 +200,83 @@ export async function wholeLine(said_: string, desk: Desk, c: LineContext, asked
   // What he did and what is left of it are never one thing with one name.
   const told = HE_DID.test(said[0]!.text) || THEIR_NEWS(said[0]!.text);
   return (heard || told) && parts.some((p) => p.read.kind === "unsure") && parts.some((p) => p.read.kind === "talk") ? parts : [{ text, read: r }];
+}
+
+/** "Don't let me forget ice for the clinic. Saturday at 8." is one reminder, said in two breaths: the same thing twice over is made once. */
+function onceEach(parts: Part[]): Part[] {
+  const had = new Set<string>();
+  return parts.filter((p) => { if (p.read.kind !== "do") return true; const is = JSON.stringify(p.read.jobs.map((j) => j.content), (k, v: unknown) => (k === "raw" || k === "said" || k === "at" ? undefined : v)); if (had.has(is)) return false; had.add(is); return true; });
+}
+
+/** "What time", "and when does it get out", "where": asked of what he has just asked about. */
+const ONLY_WHEN_OF_IT = /^(?:(?:and|so|at|like|also|oh)[,\s]+)*(?:(?:what\s+time|when|where|how\s+long|what\s+day|which\s+day)(?:(?:['\u2019]s|\s+(?:is|does|do|was|did))\s+(?:it|that|this|they)(?:\s+(?:at|on|start|end|begin|finish|over|done|get\s+(?:out|over|done)|let\s+out|run|go|last|until|till|to))*)?)\s*\?*$/i;
+/** "And the raffle, we made $210": what the next piece is about, said first. */
+const NAMED_FIRST = /^(?:the|my|our|that)\s+[a-z][\w'\u2019-]*(?:\s+[a-z][\w'\u2019-]*)?$/i;
+/** Where he stopped for breath, and what joins one thing to the next. "7 p.m. tomorrow" and "Dr. Lee" are not stops. */
+const STOPS = /(?<=[.!?])(?<!\b[ap]\.m\.)(?<!\b(?:dr|mr|mrs|ms|st|vs|no)\.)\s+|\s*[;\n]+\s*|,\s+|\s+(?:and\s+also|and\s+then|oh\s+and|plus|also)\s+/i;
+const JOINER = /^(?:(?:and|also|then|plus|oh|so|but|ok|okay)[,\s]+)+/i;
+/** "Fix the note", "check the calendar": which one is what he has just been talking about. */
+const ON_THE_ONE = /^(?:(?:and|then|also|please|so|just)\s+)*(?:fix|update|change|correct|edit|mark|check|delete|remove|cancel|move|clear|redo)\s+(?:the|that|my)\s+(?:notes?|list|task|event|calendar|reminder|one|record|contact|entry|schedule)[.!]*$/i;
+const WANTED = /^(?:(?:and|also|then|so|oh)\s+)*(?:(?:i|we)(?:['\u2019]m|['\u2019]re|\s+am|\s+are)?\s+(?:also\s+|still\s+)?)?(?:need|want|get|grab|buy|order|out\s+of|low\s+on|pick\s+up)\s+\S/i;
+/** A LINE THAT RUNS SEVERAL THINGS TOGETHER (28 December 2026): "wyatt sat 1230, pitching machine is fixed, 45 on pizza, remind me 9 tonight to call mom, what's
+ *  Walt's email". Where it could not be read as it stands it is cut at every stop he made, and each piece is read by itself with the one before it in mind. Every
+ *  piece sure: that is what he said, and it is done. Some of them: the AI reads the whole line, and with no AI to ask, those are done and the rest is held.
+ *  A piece that is only a time, or that points at nothing, says the line was cut in the wrong place, and then none of this stands. */
+async function inPieces(line: string, desk: Desk, c: LineContext, own: readonly string[], names: string[]): Promise<Part[] | null> {
+  if (/^\s*(?:text|email|message|tell|let|write|note|jot|journal)\b/i.test(line)) return null;
+  const pieces = line.split(STOPS).map((s) => toThePoint(s.replace(JOINER, "").replace(/[,\s]+$/, ""), desk.today)).filter(Boolean), leans = (s: string) => LEANS.test(s) || ONLY_WHEN_OF_IT.test(s);
+  if (pieces.length < 2 || pieces.length > 12) return null;
+  const today = desk.today, last = c.history.at(-1), after = (was: string): LineContext => { const s = was.replace(/,\s*[a-z]+(?:\s+[a-z]+)?\s+(?:it|them|that|this)\b[^,]*$/i, "").replace(/^(?=[a-z][\w'\u2019-]*(?:\s+[\w'\u2019-]+){0,3}\s+(?:is|are|was|were)\s)(?!(?:the|my|our|his|her|their|an?|i|we|he|she|it|they|this|that|there)\s)/, "the "); return last ? { ...c, history: [...c.history.slice(0, -1), { ...last, id: `${last.id}:p`, data: { ...last.data, text: s } }, last] } : c; };
+  // "Period", "vets field", "two": a name and no more is a thing to do only on a list that has begun ("need bases, chalk, a rake").
+  let list = false;
+  const onlyNamed = (s: string, parts: Part[]): boolean => parts.some((p) => p.read.kind === "do" && p.read.jobs.some((j) => j.content.kind === "save" && j.content.plan.some((x) => x.kind === "task" && !x.result?.date && !x.result?.reminder))) && !sureTask(s) && !WANTED.test(s);
+  const read = async (s: string, before?: string): Promise<{ text: string; parts: Part[]; sure: boolean }> => {
+    const parts = await readWhole(s, desk, before ? after(before) : c), said = spokenWords(s, names), is = short(said, parts, own, finalMeaning(paused(said), today, names));
+    return { text: s, parts, sure: !is.half && !is.some.size && !is.lost.length && (list || !onlyNamed(s, parts)) && parts.every((p) => p.read.kind === "do" || (p.read.kind === "answer" && !p.read.talk)) };
+  };
+  const out: Awaited<ReturnType<typeof read>>[] = [], people = await desk.people();
+  // "Print it", after "practice plan is done": what it is was said a moment ago, in this same line.
+  const named = (s: string): string => (out.length && last ? him(s, { history: [...out.map((o) => o.text), s].map((t, n) => ({ ...last, id: `${last.id}:${n}`, data: { ...last.data, text: t } })), people, now: Date.parse(last.data.ts) }, true) : s);
+  let about = "";
+  for (const [i, piece] of pieces.entries()) {
+    if (NAMED_FIRST.test(piece) && /^(?:we|i|he|she|they|it|that|is|are|was|were)\b/i.test(pieces[i + 1] ?? "")) { about = piece; continue; }
+    const said_ = about ? `${about}, ${piece}` : piece; about = "";
+    const s = leans(said_) ? said_ : named(said_), before = out.at(-1), when = readWhen(normalizeSpoken(s).toLowerCase(), today);
+    // "Practice plan is done, take it off": said of what came before it, and the two are one.
+    if (before && (leans(s) || ON_THE_ONE.test(s) || onlyWhen(normalizeSpoken(s).toLowerCase(), today))) { const both = await read(`${before.text}, ${s}`, out.at(-2)?.text); if (both.sure) { out[out.length - 1] = both; continue; } if (!leans(s) || ONLY_WHEN_OF_IT.test(s)) return null; }
+    if (WANTED.test(s) || sureTask(s)) list = true; else if (/\?\s*$/.test(s) || when.time || when.day) list = false;
+    const one = await read(s, before?.text);
+    // An hour with no day, after a thing with one, may be on that day: which is his to say.
+    if (one.sure && when.time && !when.day && out.some((o) => !!readWhen(normalizeSpoken(o.text).toLowerCase(), today).day)) return null;
+    if (!one.sure && (s.split(/\s+/).length < 2 || leans(s))) return null;
+    out.push(one);
+  }
+  // "The truck's making that noise again, find me a shop that can take it Monday, I don't care which": one job for his team, and all of it is what they need.
+  const job = out.flatMap((o) => o.parts).find((p) => p.read.kind === "errand");
+  if (job?.read.kind === "errand" && !out.some((o) => o.sure)) return [{ text: line, read: { ...job.read, text: line } }];
+  if (out.length < 2 || !out.some((o) => o.sure)) return null;
+  const all = out.every((o) => o.sure);
+  return out.flatMap((o): Part[] => all ? o.parts : o.sure ? o.parts.map((p) => ({ text: p.text, read: { kind: "unsure" as const, otherwise: p.read, stands: true as const } })) : [{ text: o.text, read: { kind: "unsure" as const } }]);
+}
+
+/** AND ASKED ONCE, AT THE END, WHETHER ALL OF IT WAS READ (accounted.ts, 28 December 2026). One he has already picked an answer to is his. */
+export async function wholeLine(said: string, desk: Desk, c: LineContext, asked: string = said): Promise<Part[]> {
+  const parts = onceEach(await readWhole(said, desk, c, asked));
+  if (c.pin) return parts;
+  const people = await desk.people(), names = people.map((p) => p.data.name), line = spokenWords(said, names), kept = finalMeaning(rather(paused(noReason(line))), desk.today, names), first = short(line, parts, null, kept);
+  // What his own things are called is read only where it could matter: a word that is left over may be one of them.
+  const s = first.some.size && !first.half ? short(line, parts, await namesOf(desk), kept) : first;
+  const none = parts.every((p) => p.read.kind === "unsure" && (!p.read.otherwise || (p.read.otherwise.kind === "answer" && !!p.read.otherwise.talk)));
+  if (s.half || s.some.size || none) {
+    const pieces = await inPieces(kept, desk, c, await namesOf(desk), names);
+    if (pieces && (s.half || none || pieces.every((p) => p.read.kind !== "unsure"))) return onceEach(pieces);
+    if (s.half) return [{ text: parts.length === 1 ? parts[0]!.text : line, read: { kind: "unsure" } }];
+  }
+  if (!s.some.size && !s.lost.length) return parts;
+  // A piece that was let go of is read by itself, ahead of what he is told and after what is done.
+  const more = (await Promise.all(s.lost.map((x) => readWhole(x, desk, c)))).flatMap((ps, i) => (short(s.lost[i]!, ps).half ? [{ text: s.lost[i]!, read: { kind: "unsure" as const } }] : ps.map((p): Part => (p.read.kind === "talk" ? { text: p.text, read: { kind: "unsure" } } : p))));
+  const again = new Set(s.lost), all = parts.flatMap((p, i): Part[] => (p.read.kind === "talk" && again.has(p.text) ? [] : [s.some.has(i) ? { ...p, read: s.never.has(i) ? { kind: "unsure" } : { kind: "unsure", otherwise: p.read, stands: true } } : p])), does = (p: Part) => p.read.kind === "do" || (p.read.kind === "unsure" && p.read.otherwise?.kind === "do");
+  return [...all.filter(does), ...more, ...all.filter((p) => !does(p))];
 }
 
 /** Everything sure in it, as jobs in their order, each keeping what it waits on. */

@@ -6,6 +6,7 @@
 import type { TaskData } from "../../notes/types";
 import { addDays, addMinutes, isAllDay, minutesBetween, nextOccurrence, occursOn, shiftFitsDay } from "../../schedule/calendar";
 import { isPaid } from "../../money/ledger/status";
+import { linesIn } from "../../notes/docModel";
 import { titleCase } from "../../shared/casing";
 import { movedFrom, scheduleKindOf } from "../../tasks/reminders";
 import { weekdayOf } from "../../shared/rhythm";
@@ -31,6 +32,17 @@ const parts = (all: ProposalContent[], what: string): Proposed => {
   const named = (c: ProposalContent) => (c.kind === "edit" && c.set.act === "rename" ? 1 : 0);
   return all.length === 1 ? all[0]! : [...all].sort((a, b) => named(a) - named(b));
 };
+
+/** The one line of a note that holds these words, with the others in their place. Nothing in their place takes them out, and a line left with nothing goes. */
+export function rewordOf(lines: readonly string[], find: string, put: string): Extract<RecordSet, { act: "reword" }> {
+  const low = find.toLowerCase(), hit = lines.flatMap((l, i) => (find && l.toLowerCase().includes(low) ? [i] : []));
+  if (!hit.length) throw new ToolFailure("not_in_note", "Those words are not in the note as given. Open it with read_document and give them exactly as they stand in it.");
+  const line = lines[hit[0]!]!, at = line.toLowerCase().indexOf(low);
+  if (hit.length > 1 || line.toLowerCase().indexOf(low, at + 1) >= 0) throw new ToolFailure("which_one", `Those words are in it more than once: ${hit.slice(0, 4).map((i) => lines[i]).join(" | ")}. Give more of the line, or the whole of it.`);
+  const to = (line.slice(0, at) + put + line.slice(at + find.length)).replace(/\s+([,.;:!?])/g, "$1").replace(/\s+/g, " ").trim(), gone = !/[\p{L}\p{N}]/u.test(to), after = lines[hit[0]! - 1];
+  if (to === line) throw new ToolFailure("nothing_to_change", "It says that already.");
+  return { act: "reword", line, to: gone ? "" : to, ...(gone && after ? { after } : {}) };
+}
 
 export function makeChanges(deps: ProposeDeps): Record<ChangeName, Proposer> {
   const today = () => deps.today();
@@ -271,10 +283,12 @@ export function makeChanges(deps: ProposeDeps): Record<ChangeName, Proposer> {
       return parts(out, "goal");
     }
     if (kind === "note") {
-      takes(["title", "area", "pinned"]);
+      takes(["title", "area", "pinned", "find", "put"]);
       const n = (await desk.notes()).find((x) => x.id === id && !x.data.deletedAt);
       if (!n) throw gone("note");
       const set = editOf("note", id, n.data.title || "Untitled"), area = await areaNamed(input.area, desk);
+      if (input.find === undefined && input.put !== undefined) throw new ToolFailure("bad_input", "Say which words to change with find. To put new lines on the end, use add_to_note.");
+      if (input.find !== undefined) out.push(set(rewordOf(linesIn(n.data), clean(input.find), clean(input.put))));
       if (input.pinned !== undefined && !!n.data.pinned !== input.pinned) out.push(set({ act: "pin", on: input.pinned === true }));
       if (area && area.id !== n.data.category) out.push(set({ act: "area", area: area.id, name: area.name }));
       if (title && title !== n.data.title) out.push(set({ act: "rename", to: title }));

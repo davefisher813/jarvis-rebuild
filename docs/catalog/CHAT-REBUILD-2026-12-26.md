@@ -287,8 +287,8 @@ phone width. None of it is his iPhone or the live model.
 - **The live model.** It could not be called from a code seat. Which model answers, how well and at what price is seen in the server log and
   the provider's console, not here. If the provider account keeps nothing for 30 days, Fable 5.2 and Opus 5.6 refuse and Opus 5.5 answers.
 - **The Room with real agents.** The hand-off was proven against a stand-in Room. How soon someone answers is theirs (`PING-STATE.md`).
-- **Migration 0105** (an open monthly or weekday repeat on an assistant's check-in) is written and proven on a local database and not applied live. The
-  steps are in `AGENT-INTAKE-SQL.md`. The chat seat was given it on 27 December and cannot reach the live database. The chat does not need it.
+- **Migration 0105** (an open monthly or weekday repeat on an assistant's check-in) is written, proven on a local database, and run live by Alfred on 28 December
+  2026 (his report: "Success. No rows returned"; the chat seat cannot read the live database). The chat does not need it.
 - Battery lines 31 to 40 ask about his own life. They pass on made-up records; the true answers are his.
 - A timer or an alarm is a reminder with a time, not a ringing clock. A reminder at a place asks for an hour, because the app cannot tell where he is.
 - An all-day event still reads 12:00 AM on the frozen Today guide. The guide is not touched without his word.
