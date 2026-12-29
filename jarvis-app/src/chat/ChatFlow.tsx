@@ -67,7 +67,7 @@ import type { Executed } from "./tools/execute";
 import { asHis, asksBack } from "./tools/own";
 import { shortDate, weekdayLongDate } from "../shared/dateFormat";
 import { canSpeak, speak, stopSpeaking } from "../messages/readAloud";
-import { useUserId, useSettings, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, useOptionalLedger, useOptionalTracker, useOptionalMoney, useOptionalMetrics, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useStore } from "../data/NotesProvider";
+import { useUserId, useSettings, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, useOptionalLedger, useOptionalTracker, useOptionalMoney, useOptionalMetrics, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useOptionalTrash, useStore } from "../data/NotesProvider";
 import { WaitingService } from "../substrate/waiting/WaitingService";
 import { routeFile, saidWhere, parseRouteAnswer, ROUTE_PROMPT, DESTINATION_LABEL, isPdf, type FileDestination } from "../files/route";
 import { fileStem, sizeLabel } from "../files/types";
@@ -291,6 +291,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const money = { ...(ledger ? { ledger } : {}), ...(tracker ? { tracker } : {}) };
   const decisionsSvc = useOptionalDecisions();
   const goalsSvc = useOptionalGoals();
+  // What he deleted and can still take back: "bring back buy milk" looks there (getBack.ts).
+  const trash = useOptionalTrash();
   // Waiting folds into the talk bar (remodel stage 3): the same store Today and Email read.
   const waitingStore = useStore();
   const waitingUid = owner;
@@ -1046,7 +1048,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   };
 
   /** His records, each read once, as of a moment. */
-  const deskAt = (at: Date) => makeDesk({ tasks: tasksSvc, schedule, notes, people: peopleSvc, areas: catsSvc, decisions: decisionsSvc, waiting: waitingStore && waitingUid ? new WaitingService(waitingStore, waitingUid) : null, projects: projectsSvc, goals: goalsSvc, ledger, tracker, accounts: moneySvc, metrics: !!metricsSvc, strands, memory: brainMemory }, { power: power.now(), ai: aiOn(), at });
+  const deskAt = (at: Date) => makeDesk({ tasks: tasksSvc, schedule, notes, people: peopleSvc, areas: catsSvc, decisions: decisionsSvc, waiting: waitingStore && waitingUid ? new WaitingService(waitingStore, waitingUid) : null, projects: projectsSvc, goals: goalsSvc, ledger, tracker, accounts: moneySvc, metrics: !!metricsSvc, strands, memory: brainMemory, trash }, { power: power.now(), ai: aiOn(), at });
   /** His line with everything it is read against, as things stood when he said it. */
   const readied = async (text: string, o: Omit<Line, "text" | "asked" | "desk" | "off" | "c">, /** A line from before: what was last asked now is not what it was about. */ earlier = false): Promise<Line> => {
     const of = readFrom(o.history, o.from, o.at.getTime()), history = of?.history ?? o.history, before = of ? of.prior : earlier ? null : prior;

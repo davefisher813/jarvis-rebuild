@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useStore, useOptionalGym, useOptionalMetrics, useOptionalRoutine, useOptionalLedger, useOptionalTracker, useOptionalTasks, useOptionalDecisions, useTasks, useSchedule, useNotes, usePeople, useProjects, useMoney, useGoals, useCategories, useDecisions, useChat, useUserId, useOptionalStrands, useOptionalBrainMemory } from "../../data/NotesProvider";
+import { useStore, useOptionalGym, useOptionalMetrics, useOptionalRoutine, useOptionalLedger, useOptionalTracker, useOptionalTasks, useOptionalDecisions, useTasks, useSchedule, useNotes, usePeople, useProjects, useMoney, useGoals, useCategories, useDecisions, useChat, useUserId, useOptionalStrands, useOptionalBrainMemory, useOptionalTrash } from "../../data/NotesProvider";
 import { useOptionalGoogle } from "../../connections/google/GoogleSession";
 import { useEverything } from "../../search/everything";
 import { morningTime } from "../../tasks/quickReminder";
@@ -80,7 +80,7 @@ export interface TurnOpts {
 export function useWrites(ai: AIService) {
   const tasks = useTasks(), schedule = useSchedule(), notes = useNotes(), people = usePeople(), projects = useProjects(), money = useMoney(), goals = useGoals(), categories = useCategories(), decisions = useDecisions();
   const strands = useOptionalStrands(), brainMemory = useOptionalBrainMemory(), ledger = useOptionalLedger(), tracker = useOptionalTracker(), gym = useOptionalGym(), metrics = useOptionalMetrics(), routine = useOptionalRoutine();
-  const userId = useUserId(), store0 = useStore(), gather = useAIContext();
+  const userId = useUserId(), store0 = useStore(), gather = useAIContext(), trash = useOptionalTrash();
   const writes = useMemo(() => makeWriteDeps({ tasks, decisions, own: {
     schedule, today: todayISO,
     async paste() {
@@ -95,7 +95,8 @@ export function useWrites(ai: AIService) {
     gym: () => gym,
     kept: { notes, projects, goals, people, areas: categories, accounts: money, ...(ledger ? { ledger } : {}), ...(tracker ? { tracker } : {}), ...(strands ? { strands } : {}), ...(brainMemory ? { memory: brainMemory } : {}), ...(metrics ? { metrics } : {}), ...(routine ? { routine } : {}) },
     waiting: () => (store0 && userId ? new WaitingService(store0, userId) : null),
-  } }), [tasks, decisions, schedule, notes, categories, people, projects, goals, money, metrics, routine, strands, brainMemory, ledger, tracker, gym, store0, userId, ai, gather]);
+    trash: () => trash,
+  } }), [tasks, decisions, schedule, notes, categories, people, projects, goals, money, metrics, routine, strands, brainMemory, ledger, tracker, gym, store0, userId, ai, gather, trash]);
   const playBack = useCallback(async (kept: string): Promise<{ left: string[] }> => {
     const u = readLineUndo(kept);
     if (!u) throw new Error("no way back");

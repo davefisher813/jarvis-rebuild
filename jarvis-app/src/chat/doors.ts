@@ -8,6 +8,19 @@ import type { MoreRoute } from "../more/routes";
 
 export interface Door { key: string; /** The line's own words. */ label: string; /** What he calls it. */ words: string; open: (d: SideDoors, health: string | undefined) => void }
 
+// WHERE IT IS, IN WORDS A FIRST-TIME USER KNOWS (Dave, 28 December 2026: "Everything should be EASY for users"). "That Is on Notes" answered with the app's own
+// name for a page he had never seen. Each sentence says what of his is there; the button under it still names the page, because that is what he will tap.
+const SAYS: Record<string, string> = {
+  needs: "What Needs You Is on Its Own Page", schedule: "Your Calendar Is on Its Own Page", reminders: "Your Reminders Are on Their Own Page", today: "Your Day Is on Its Own Page",
+  tasks: "All Your Tasks Are on One Page", waiting: "What You Are Waiting on Is With All Your Tasks", goals: "Your Goals Are on Their Own Page", projects: "Your Projects Are on Their Own Page",
+  life: "The Areas of Your Life Are on Their Own Page", notes: "Your Notes Are on Their Own Page", contacts: "Your Contacts Are on Their Own Page", decisions: "Your Decisions Are on Their Own Page",
+  messages: "Your Email Is on Its Own Page", money: "Your Money Is on Its Own Page", training: "Your Training Is on Its Own Page", room: "Your Assistants Talk on a Page of Their Own",
+  aihub: "Your Assistants Are on Their Own Page", "set-trash": "What You Delete Is Kept for 30 Days on Its Own Page", "set-account": "Your Name, Your Password and Sign Out Are on One Page",
+  settings: "Your Settings Are on Their Own Page", "set-appearance": "How It Looks Is Changed on a Page of Its Own", "set-notifsettings": "When It May Interrupt You Is Set on a Page of Its Own",
+};
+/** One plain sentence for where a page is. `changes`: he asked how to change something there. */
+export const doorSays = (d: Door, changes = false): string => SAYS[d.key] ?? (changes || d.key.startsWith("set-") ? "You Change That on a Page of Its Own" : "That Has a Page of Its Own");
+
 const place = (key: string) => (d: SideDoors) => d.place(key), brain = (key: string) => (d: SideDoors) => d.brain(key), setting = (r: MoreRoute) => (d: SideDoors) => d.setting(r);
 export const DOORS: readonly Door[] = [
   { key: "room", label: "The Room", words: "(?:the )?room|(?:my |the )?(?:agents?|team)(?: chat| room)?|group chat", open: brain("room") },
@@ -92,3 +105,56 @@ export function readDoor(line: string): { door: Door; go: boolean } | null {
   return set && (set.key.startsWith("set-") || set.key === "settings") ? { door: set, go: false } : null;
 }
 export const doorBy = (key: string): Door | undefined => DOORS.find((d) => d.key === key);
+
+// "HOW DO I ADD A GOAL?" (Dave, 28 December 2026: "Everything should be EASY for users"). It was answered "No Goal or Project Called Add": the question was
+// looked up as the name of a thing. A how-to is read as the SHAPE of a sentence, never as a list of them: how or where, then I, then what is to be done, then
+// the kind of thing it is done to, and nothing after it. "How do I tell Marco I'm late" names no kind of thing and "where do I meet Sam tomorrow" is about his
+// day, so neither is one. The answer is one sentence that says how in the conversation, where every one of these can be done by saying it, and the one door.
+type HowAct = "add" | "delete" | "finish" | "change" | "back" | "see";
+interface Thing { door: string; /** "in All Tasks". */ where: string; /** Words that add one, read in code with the AI on or off. */ add: string; /** Words that change one. None: it is changed on its page. */ change?: string }
+const THINGS: readonly [words: string, Thing][] = [
+  ["tasks?|to-?dos?|things? to do", { door: "tasks", where: "in All Tasks", add: "call the plumber Friday", change: "move it to Friday" }],
+  ["reminders?", { door: "reminders", where: "in Reminders", add: "remind me to call mom at 8", change: "change the call mom reminder to 9am" }],
+  ["events?|appointments?|meetings?", { door: "schedule", where: "on Your Schedule", add: "dinner with Sam Thursday at 7", change: "move dinner to 8" }],
+  ["notes?", { door: "notes", where: "in Notes", add: "note: the gate code is 4417", change: "add milk to my grocery note" }],
+  ["goals?", { door: "goals", where: "in Goals", add: "new goal: read twelve books", change: "rename it to …" }],
+  ["projects?", { door: "projects", where: "in Projects", add: "new project: spring camp", change: "rename it to …" }],
+  ["contacts?|people|person", { door: "contacts", where: "in Contacts", add: "add Sam Lee to my contacts", change: "Sam’s number is 555-0100" }],
+  ["bills?", { door: "money", where: "in Finances", add: "electric bill 95 due Friday" }],
+  ["expenses?|purchases?|spending", { door: "money", where: "in Finances", add: "spent 42 on gas" }],
+];
+const HOW_ACTS: readonly [HowAct, string][] = [
+  ["back", "(?:get|bring|have)(?:\\s+back)?|restore|recover|undelete|un-delete|find"],
+  ["add", "add|make|create|start|set\\s+up|write|log|enter|put\\s+in|schedule|book|save|record"],
+  ["delete", "delete|remove|erase|trash|cancel|get\\s+rid\\s+of"],
+  ["finish", "mark|check\\s+off|tick\\s+off|cross\\s+off|finish|complete|close|pay"],
+  ["change", "change|edit|rename|move|update|fix|reschedule"],
+  ["see", "see|find|view|look\\s+at|get\\s+to|open|read"],
+];
+const HOW_ASKS = "(?:how\\s+(?:do|can|would|could|should)\\s+(?:i|we|you)|how\\s+to|where\\s+(?:do|can|would|could)\\s+(?:i|we|you)(?:\\s+go\\s+to)?|what(?:['\u2019]s|\\s+is)\\s+the\\s+way\\s+to|is\\s+there\\s+(?:a|any)\\s+way\\s+to)";
+const A_KIND = "(?:(?:an?|my|the|new|another|some|one\\s+of\\s+my|that|this)\\s+)*";
+const HOW_TAIL = "(?:\\s+(?:as\\s+)?(?:done|complete|completed|finished|achieved|off|over))?(?:\\s+(?:to|on|in|from|off|into)\\s+(?:my|the|this|here)\\s*(?:list|calendar|schedule|app|phone|haigen|trash)?)?(?:\\s+(?:in\\s+)?here)?";
+export interface HowTo { act: HowAct; door: Door; text: string }
+/** A question about how something is done here, with the page it is done on. Null: it is not one, and nothing about it is guessed. */
+export function readHowTo(line: string): HowTo | null {
+  const t = line.trim().replace(/[?.!]+$/, "").replace(/\s+/g, " ");
+  if (t.length > 80) return null;
+  for (const [act, verbs] of HOW_ACTS) for (const [kinds, thing] of THINGS) {
+    // What he deleted is in one place whatever kind it was: "how do I get a deleted note back".
+    const m = new RegExp(`^${HOW_ASKS}\\s+(?:${verbs})\\s+${A_KIND}(deleted\\s+|finished\\s+|done\\s+)?(?:${kinds})(\\s+back)?${HOW_TAIL}$`, "i").exec(t);
+    if (!m) continue;
+    const gone = /deleted/i.test(m[1] ?? ""), back = act === "back" || !!m[2] || gone;
+    if (act === "back" && !m[2] && !gone && !/back|restore|recover|undelete/i.test(t)) continue;
+    const door = doorBy(back ? "set-trash" : thing.door);
+    if (!door) return null;
+    const goal = thing.door === "goals";
+    const text = back ? "Type “bring back” and Its Name Here, or Find It in the Trash"
+      : act === "add" ? `Type It Here, Like “${thing.add}”, or Add One ${thing.where}`
+      : act === "delete" ? `Type “delete” and Its Name Here and It Asks First, or Open It ${thing.where}`
+      : act === "finish" ? (goal ? "Type “mark … achieved” Here, or Open the Goal and Tap Mark Achieved" : thing.door === "money" ? `Type “paid” and Its Name Here, or Open It ${thing.where}` : `Type Its Name and “is done” Here, or Open It ${thing.where}`)
+      : act === "change" ? (thing.change ? `Type the Change Here, Like “${thing.change}”, or Open It ${thing.where}` : `Open It ${thing.where} to Change It`)
+      : doorSays(door);
+    return { act: back ? "back" : act, door, text };
+  }
+  return null;
+}

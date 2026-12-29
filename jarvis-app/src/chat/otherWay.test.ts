@@ -63,9 +63,15 @@ const TURNED: readonly (readonly [string, string])[] = [
   ["idea pitching camp in aug dont lose it", "idea: pitching camp in August"], ["that's an idea, pitching camp in August", "idea: pitching camp in August"], ["call the bank dont forget it", "call the bank"], ["check off 1st 2 on my list", "mark the first 2 done"], ["top two on the list they're finished so cross em off", "mark the first two done"],
   // Somebody to call, something to find.
   ["look for cheaper cell plan", "find me a cheaper cell plan"],
+  // The button's own words, and a thing taken back (28 December 2026).
+  ["mark read twelve books achieved", "mark read twelve books done"], ["Mark my Read Twelve Books goal as achieved", "mark my Read Twelve Books goal done"], ["set the marathon goal to accomplished", "mark the marathon goal done"],
+  ["read twelve books is achieved", "read twelve books is done"], ["unfinish buy milk", "reopen buy milk"], ["I didn't mean to finish buy milk", "reopen buy milk"], ["oops I didn't mean to check off the report", "reopen the report"],
+  ["not done", "mark it not done"], ["I didn't mean to delete buy milk", "undelete buy milk"], ["whoops, i never meant to delete the camp ideas note", "undelete the camp ideas note"], ["I didn't mean to delete it", "put it back"], ["restore it", "put it back"],
   ["ring the dentist and move my appointment", "call the dentist and move my appointment"], ["give marco a call tomorrow", "call marco tomorrow"], ["look around for a phone plan that costs less", "find me a phone plan that costs less"],
 ];
 const AS_IT_WAS: readonly string[] = [
+  "I achieved a lot today", "what did we accomplish", "the goal is to get it achieved by Friday", "it's not done yet", "the report is not done", "restore buy milk", "bring back buy milk", "I didn't mean to be rude", "I didn't mean to delete", "not done with the report yet",
+  "mark the calendar", "nothing was achieved", "undelete buy milk", "he never meant to finish it",
   "Buy milk", "Call Marco tomorrow at 5", "Remind me 2 days before the game", "remind me at 9 to call the bank", "Tell Kim to remind me about the roster", "move court 5", "move practice to 4, sorry, 6", "push practice to 4 no wait 6", "push practice 15", "change page 5", "book club at 7", "order of events for Friday", "the last one was the best", "Practice is at 5 now",
   "Tomorrow I have an elite squad workout from 10:30 to 12:30 and then a lesson with Ryan Lem from 12:30 to 1:30", "Friday I have a doctor appointment at 9", "is it too late to cancel", "put your finger on it", "Kim said practice ran late", "what did I decide about the logo", "idea board for the gym", "Late practice tonight at 8", "a big day for Kim", "give Kim a gift card",
   "At 5pm I have Marco tomorrow", "$20 per kid", "Marco needs a ride", "Kim wants a new bat", "Coach needs to know if I'm coming", "email it to Coach", "text that picture to Marco", "Practice is at 5, bring the bag", "the tasks for Friday are done", "My truck, the blue one", "the last one in locks up", "I need a new glove", "Friday's game is the last one",

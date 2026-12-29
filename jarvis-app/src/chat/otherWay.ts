@@ -529,7 +529,29 @@ const LAST = re(`^${SO}(?:no\\s+|wait\\s+|actually\\s+)*(?:delete|remove|erase|t
 const LAST_THEN = re(`^${SO}(?:(?:that|the|my|this)\\s+)*(?:very\\s+)?(?:last|latest|most\\s+recent|newest)\\s+(?:one|task|thing|item|entry)(?:\\s+(?:i|you)\\s+(?:just\\s+)?(?:added|made|put\\s+in|saved))?(?:\\s*,\\s*|\\s+)(?:can\\s+go(?:[,\\s]+${SO}(?:take\\s+it\\s+(?:off|out)|get\\s+rid\\s+of\\s+it|delete\\s+it|remove\\s+it))?|${SO}(?:delete|remove|erase|trash|scratch|scrap|drop|kill|get\\s+rid\\s+of|take)(?:\\s+(?:it|that))?(?:\\s+(?:off|out))?)${END}`);
 const last: Way = (t) => ((LAST.test(t) || LAST_THEN.test(t)) && !/^delete the last one$/i.test(t.trim()) ? "delete the last one" : null);
 
-const WAYS: readonly Way[] = [toldFirst, sentFor, manners, pinged, leaving, last, newTime, sayTo, onto, getOn, topDone, bought, goesTo, gottaBe, thingThen, allOff, doneThen, keepIt, wantDo, moveIt, thingAsk, bareTop, moveBare, kindOfDay, saidBy, noteIt, money, howMany, reminded, bareRemind, namedReminder, breath, inner, dayThen, putDown, phone, phoned, outThere];
+// ---- THE BUTTON'S OWN WORDS, AND A THING TAKEN BACK (Dave, 28 December 2026: "Everything should be EASY for users") ----
+
+/** "Mark read twelve books achieved", "set my marathon goal as accomplished": the button on a goal says Mark Achieved, and so does he. It is the same thing
+ *  as done, and the readers know done. "Mark my Read Twelve Books goal as achieved" was held for the AI, and with the AI off it went nowhere. */
+const MARK_ACHIEVED = re(`^${SO}(?:mark|set|call|count|check|tick)\\s+(?:off\\s+)?(\\S.*?)\\s+(?:off\\s+)?(?:as\\s+|to\\s+)?(?:achieved|accomplished)${END}`);
+const IS_ACHIEVED = re(`^(\\S.*?)\\s+(?:is|are|has\\s+been|have\\s+been|got)\\s+(?:(?:now|finally|already)\\s+)*(?:achieved|accomplished)${END}`);
+const achieved: Way = (t) => { const m = MARK_ACHIEVED.exec(t); if (m) return `mark ${clean(m[1]!)} done`; const s = IS_ACHIEVED.exec(t); return s && !CLAUSE.test(s[1]!) && words(s[1]!) <= 8 ? `${clean(s[1]!)} is done` : null; };
+/** "Unfinish buy milk", "I didn't mean to finish buy milk", "oops, I didn't mean to check off the report": the tick comes off, and "reopen" is the word
+ *  the readers know. "Unfinish Buy Milk" was saved as a task of that name. */
+const SORRY = "(?:(?:no|wait|oops|whoops|oh|ugh|crap|shit|sorry|actually|my\\s+bad)[,.!\\s]+)*";
+const DIDNT = "(?:i|we)\\s+(?:did\\s*n['\u2019]?t|did\\s+not|never)\\s+mean(?:t)?\\s+to\\s+";
+const UNFINISH = re(`^${SORRY}${SO}(?:un-?finish|un-?do\\s+finishing|un-?done)\\s+(\\S.*?)${END}`);
+const NOT_MEANT_DONE = re(`^${SORRY}${DIDNT}(?:finish|complete|check\\s+off|tick\\s+off|cross\\s+off|close|mark|check|tick)\\s+(?:off\\s+)?(\\S.*?)(?:\\s+(?:off|(?:as\\s+)?(?:done|finished|complete|completed)))?${END}`);
+/** "Not done", and nothing else: the one he just ticked. */
+const NOT_DONE = /^(?:(?:no|wait|oops|whoops|sorry|actually)[,.!\s]+)*not\s+(?:done|finished|complete)(?:\s+yet)?[.!]*$/i;
+const unfinished: Way = (t) => { if (NOT_DONE.test(t)) return "mark it not done"; const m = UNFINISH.exec(t) ?? NOT_MEANT_DONE.exec(t); return m ? `reopen ${clean(m[1]!)}` : null; };
+/** "I didn't mean to delete buy milk" asks for it back, and "undelete" can mean nothing else (getBack.ts). Said of "it", it is the last change taken back,
+ *  as "put it back" is (readLine.ts, readUndo). */
+const NOT_MEANT_GONE = re(`^${SORRY}${DIDNT}(?:delete|remove|erase|trash|get\\s+rid\\s+of|throw\\s+(?:out|away)|toss(?:\\s+out)?|cancel)\\s+(\\S.*?)${END}`);
+const BACK_IT = re(`^${SORRY}${SO}(?:un-?delete|restore|recover|un-?trash)\\s+(${IT})${END}`);
+const notGone: Way = (t) => { const it = BACK_IT.exec(t); if (it) return `put ${it[1]!.toLowerCase()} back`; const m = NOT_MEANT_GONE.exec(t); return m ? (re(`^${IT}$`).test(clean(m[1]!)) ? `put ${clean(m[1]!).toLowerCase()} back` : `undelete ${clean(m[1]!)}`) : null; };
+
+const WAYS: readonly Way[] = [achieved, unfinished, notGone, toldFirst, sentFor, manners, pinged, leaving, last, newTime, sayTo, onto, getOn, topDone, bought, goesTo, gottaBe, thingThen, allOff, doneThen, keepIt, wantDo, moveIt, thingAsk, bareTop, moveBare, kindOfDay, saidBy, noteIt, money, howMany, reminded, bareRemind, namedReminder, breath, inner, dayThen, putDown, phone, phoned, outThere];
 /** His line in the order the readers know. The same line when it already is. */
 export function otherWay(line: string): string {
   let t = line.trim();

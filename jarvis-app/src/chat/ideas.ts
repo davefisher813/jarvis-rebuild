@@ -37,7 +37,8 @@ import { shortDate, weekdayShortDate } from "../shared/dateFormat";
 import type { ProposalContent } from "./tools/proposals";
 
 /** The kinds this voice has. "Stop Suggesting This Kind" stops one of them. */
-export type IdeaKind = Exclude<SuggestKind, "planning" | "weekday">;
+// "ownEvents" (suggest/ownEvents.ts, 28 December 2026) is the page's one offer about his own settings, like the two before it: the conversation puts none of the three.
+export type IdeaKind = Exclude<SuggestKind, "planning" | "weekday" | "ownEvents">;
 /** TWO VOICES, ONE CARD (27 December 2026). What the app noticed by itself, and what one of his assistants found in his day and flagged to him
  *  (kind "raised", raised.ts). They take turns, each with a daily limit of its own, and neither says what the other is already saying. */
 export type Voice = "app" | "team";
