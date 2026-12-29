@@ -179,28 +179,24 @@ async function there(o: Outgoing, body: string): Promise<RoomMessage | null | "u
 
 /** One message to the Room from anywhere else in the app: under its own key, and whole. */
 export async function postWhole(client: RpcClient, body: string, to: string | null, key: string, seat: string | null = null): Promise<RoomMessage | null> {
-  // A delayed, missing or refused seat must never widen the audience.
   if (seat && !to) return null;
-  const said = seat && to ? await inTime(roomSay(client, { body, to, key, seat }), TRY_MS) : null;
-  if (said?.ok) return said.value;
-  if (seat && to) {
-    if (said?.code !== "INVALID_PAYLOAD" || body.length <= ROOM_MAX) return null;
-    const chunks = pieces(body);
-    let sent: RoomMessage | null = null;
-    for (const [i, piece] of chunks.entries()) {
-      const part = await inTime(roomSay(client, { body: `${partHead(i + 1, chunks.length)}\n${piece}`, to, key: `${key}:${i}`, seat }), TRY_MS);
-      if (!part?.ok) return null;
-      sent = part.value;
-    }
-    return sent;
+  const byName = (body: string, key: string) => inTime(roomSay(client, { body, to, key, seat }), TRY_MS);
+  const byConnection = (body: string, key: string) => inTime(roomPostOnce(client, body, to, key), TRY_MS);
+  let send = seat ? byName : byConnection;
+  let r = await send(body, key);
+  // Only a Room without room_say (before 0107) needs the name in the text.
+  // Keep the same destination and key. Never switch routes after a timeout or a refusal.
+  if (seat && r && !r.ok && r.code === "MODULE_UNAVAILABLE") {
+    send = byConnection;
+    body = named(seat, body);
+    r = await send(body, key);
   }
-  const r = await inTime(roomPostOnce(client, body, to, key), TRY_MS);
   if (r?.ok) return r.value;
   if (r?.code !== "INVALID_PAYLOAD" || body.length <= ROOM_MAX) return null;
   const cut = pieces(body);
   let last: RoomMessage | null = null;
   for (const [i, piece] of cut.entries()) {
-    const p = await inTime(roomPostOnce(client, `${partHead(i + 1, cut.length)}\n${piece}`, to, `${key}:${i}`), TRY_MS);
+    const p = await send(`${partHead(i + 1, cut.length)}\n${piece}`, `${key}:${i}`);
     if (!p?.ok) return null;
     last = p.value;
   }
