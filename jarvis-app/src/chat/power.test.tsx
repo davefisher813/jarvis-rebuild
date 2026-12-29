@@ -255,7 +255,23 @@ describe("the tiers are set on one sheet, by his tap", () => {
     const uses = files.filter((f) => /from "(\.\/|\.\.\/chat\/)power(Sheets)?"/.test(readFileSync(f, "utf8"))).map((f) => f.slice(root.length + 1)).sort();
     // What HAiGEN May Do is the settings page (Settings B, 25 December 2026); the sheet it and the chat panel share is powerSheets.
     // The asks, their one rule and the desk a line is read at only read it (26 December 2026): the type, the words for Never, and the value handed in.
-    expect(uses).toEqual(["chat/ChatFlow.tsx", "chat/ToolPanel.tsx", "chat/asks.ts", "chat/desk.ts", "chat/ownRule.ts", "chat/powerSheets.tsx", "settings/WhatItMayDoPage.tsx"]);
+    // E8b (his order of 29 December 2026: "include it only as written there, through the existing suggestion gate, user's tap only"): the
+    // one suggestion at the foot of Needs You may offer "Save My Own Events Without Asking". `suggest/ownEvents.ts` reads the type and
+    // nothing else; `suggest/SuggestionSeam.tsx` holds the setter and uses it in exactly one handler, his Confirm, and in that receipt's Undo.
+    expect(uses).toEqual(["chat/ChatFlow.tsx", "chat/ToolPanel.tsx", "chat/asks.ts", "chat/desk.ts", "chat/ownRule.ts", "chat/powerSheets.tsx", "settings/WhatItMayDoPage.tsx",
+      "suggest/SuggestionSeam.tsx", "suggest/ownEvents.ts"]);
+    const counted = readFileSync(join(root, "suggest/ownEvents.ts"), "utf8");
+    expect(counted).toMatch(/import type \{ Tier \} from "\.\.\/chat\/power"/);
+    expect(counted).not.toMatch(/usePower|power\.set\(|setPower|powerKey|writeMirror/);
+    const seam = readFileSync(join(root, "suggest/SuggestionSeam.tsx"), "utf8");
+    // Two writes and no more: his tap sets his own typed event add free, and the Undo on that receipt puts Ask Me back. Never another tier.
+    expect(seam.match(/setPower\(/g)).toHaveLength(2);
+    expect(seam).toContain('setPower("eventAdd", "free")');
+    expect(seam).toContain('onAction: () => setPower("eventAdd", "ask")');
+    expect(seam).not.toMatch(/powerKey|writeMirror/);
+    const tap = seam.slice(seam.indexOf("const freeOwnEvents = () => {"), seam.indexOf("const confirm = async"));
+    expect(tap.match(/setPower\(/g), "both writes are inside the one handler his tap runs").toHaveLength(2);
+    expect(seam).not.toMatch(/useEffect\([^)]*setPower/);
     for (const f of ["asks", "desk", "ownRule"]) expect(readFileSync(join(root, `chat/${f}.ts`), "utf8"), f).not.toMatch(/power\.set\(|powerKey|writeMirror/);
     const flow = readFileSync(join(root, "chat/ChatFlow.tsx"), "utf8");
     expect(flow).not.toMatch(/power\.set\(|powerKey|writeMirror/);
