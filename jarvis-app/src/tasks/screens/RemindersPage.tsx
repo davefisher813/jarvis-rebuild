@@ -1,3 +1,5 @@
+import { CoreDoor } from "../../core/CorePage";
+import { lineMark } from "../../shared/lineIcons";
 import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useRef, useState, type ReactNode } from "react";
@@ -161,8 +163,10 @@ function RemSwipe({ title, verb, canComplete, onComplete, onDelete, extra, onOpe
 
 export default function RemindersPage({
   chrome, sections, tab, onTab, query, onQuery, searchOpen, onSearchToggle, today, now,
-  onNew, onSettings, onOpen, onTick, onSnooze, onOpenLinked, onResume, onRestore, onDelete, loadFailed, onRetryLoad, elsewhere,
+  onNew, onSettings, onOpen, onTick, onSnooze, onOpenLinked, onResume, onRestore, onDelete, loadFailed, onRetryLoad, elsewhere, foot,
 }: {
+  /** The list's last line (E1): its own Recently Deleted, when there is something in it. */
+  foot?: ReactNode;
   /** The first read failed and nothing is on screen: the page says so, with Retry (shared/LoadFailed), where it drew an empty list. */
   loadFailed?: boolean;
   onRetryLoad?: () => void;
@@ -426,6 +430,12 @@ export default function RemindersPage({
           </div>
         </div>
       ))}
+      {/* EVERY LIST ENDS THE SAME WAY (E1, the easy-for-users list of 28 December 2026): Done, then Recently Deleted, each only when it holds
+          something. Done is this page's own view; the line is one more way to it, at the foot where every other list keeps its finished things. */}
+      {!loadFailed && !query && tab !== "done" && shownSections.length > 0 && (elsewhere?.done ?? 0) > 0 && (
+        <div className="core-tools core-tools-under"><CoreDoor mark={lineMark("check")} onClick={() => onTab("done")}>{elsewhere!.done} Done</CoreDoor></div>
+      )}
+      {!loadFailed && !query && foot}
       <div className="screen-foot" />
       {/* Reminder Settings was a gear in the bar; it is a row in the one
           options sheet all five pages share (handoff rule 7). */}

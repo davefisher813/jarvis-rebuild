@@ -18,12 +18,14 @@ import { countNeeded, earnsItsPlace, quietDays } from "./gate";
 /** A kind is what "Stop Suggesting This Kind" stops, so it is named in words he would use. The first two are what was noticed about how he works, and stand
  *  at the foot of Needs You. The rest are about one thing of his that wants settling, and are put to him in the conversation (chat/ideas.ts, his order of 26
  *  December 2026). One list of what he stopped, and one place to turn a kind back on. */
-export type SuggestKind = "planning" | "weekday" | "clash" | "bill" | "follow" | "late" | "moved" | "birthday" | "raised";
+export type SuggestKind = "planning" | "weekday" | "clash" | "bill" | "follow" | "late" | "moved" | "birthday" | "raised" | "ownEvents";
 export const KIND_NAME: Record<SuggestKind, string> = {
   planning: "How Long Tasks Take", weekday: "Heavy Days of the Week",
   clash: "Two Things at Once", bill: "Bills Coming Up", follow: "Follow-Ups", late: "Late Tasks", moved: "Tasks You Keep Moving", birthday: "Birthdays",
   // What his assistants found in his day and put to him (chat/raised.ts, 27 December 2026). Stopped, it stays a line in Needs You and is not said here.
   raised: "What Your Assistants Flag",
+  // The one offer about his own settings (suggest/ownEvents.ts, 28 December 2026): he approves his own typed events as written.
+  ownEvents: "Asking Before Your Own Events",
 };
 
 export interface Seen {
@@ -38,6 +40,8 @@ export interface Seen {
   source: string;
   /** What it adds up to, counted from the same records. Null when the records say nothing more than the count, and then it is not offered. */
   impact: string | null;
+  /** What Confirm does, when it is not "Remember It": the one offer that changes a setting of his says which, in its own words. */
+  action?: string;
 }
 
 const DAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
@@ -122,7 +126,7 @@ export function quietUntil(m: SuggestMemory, kind: SuggestKind, today: string): 
 export function pickOne(seen: Seen[], m: SuggestMemory, today: string): Seen | null {
   return seen.find((s) => {
     const answered = m.confirmed.includes(s.id) || !!(m.dismissed[s.id] && daysBetween(m.dismissed[s.id]!, today) < DISMISS_DAYS);
-    if (!earnsItsPlace({ source: s.source, action: "Remember It", impact: s.impact, handled: answered })) return false;
+    if (!earnsItsPlace({ source: s.source, action: s.action ?? "Remember It", impact: s.impact, handled: answered })) return false;
     return s.count >= countNeeded(m.waved?.[s.kind]?.n ?? 0) && !m.stopped.includes(s.kind) && quietLeft(m, s.kind, today) === 0;
   }) ?? null;
 }

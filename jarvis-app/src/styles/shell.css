@@ -101,6 +101,14 @@
 .side-fold { position: absolute; top: 0; right: 0; width: 48px; height: 48px; display: flex; align-items: center; justify-content: flex-end; padding: 0 var(--s-3) 0 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .side-fact { flex: none; font-size: var(--t-sub); color: var(--tx-2); font-variant-numeric: tabular-nums; }
 .side-edge { width: 22px; display: grid; place-items: center; flex: none; }
+/* WHAT THE SEARCH FOUND (search/MenuFound.tsx; Dave, 28 December 2026: "Everything should be EASY for users."). A hit is the menu's own
+   line: its name, under it the line that matched in the line's one grey, and its day at the right. The kind chips stand under the box at
+   the lines' own left edge and wrap, so every kind is in sight with nothing to scroll for. A wait is the same line, unfilled. */
+.side-hit-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.side-hit-body > .side-words { flex: none; }
+.side-why { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-sub); color: var(--tx-2); }
+.side .side-chips { flex-wrap: wrap; overflow: visible; padding: 0 var(--s-3) var(--s-2); -webkit-mask-image: none; mask-image: none; }
+.side-scroll .skel-row { min-height: 48px; padding: 0 var(--s-3); gap: var(--s-3); }
 .side-edge .hg-edge { height: 22px; }
 .side-foot { flex: none; display: flex; align-items: center; border-top: 1px solid var(--hg-border, var(--divider)); padding: var(--s-1) var(--s-2) calc(var(--s-1) + env(safe-area-inset-bottom, 0px)); }
 .side-face { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--hg-quiet, var(--surface-2)); font-size: var(--t-sub); font-weight: var(--w-bold); }

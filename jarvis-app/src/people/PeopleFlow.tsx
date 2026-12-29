@@ -1,3 +1,4 @@
+import { useRecentlyDeleted } from "../shared/RecentlyDeleted";
 import { recordReads } from "../ai/whatItSees";
 import { useSaysSpot } from "../shell/lastPlace";
 import { mayRead, type SeeKey } from "../ai/aiGate";
@@ -70,6 +71,9 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
   const notesSvc = useNotes();
   const catsSvc = useCategories();
   const [list, setList] = useState<Person[]>([]);
+  const reloadRef = useRef<() => unknown>(() => undefined);
+  // The list's last line and the Trash it opens, standing on contacts (E1, E6).
+  const deleted = useRecentlyDeleted("person", "Contacts", list, () => void reloadRef.current());
   const [categories, setCategories] = useState<SheetCategoryOpt[]>([]);
   useEffect(() => {
     let on = true;
@@ -150,6 +154,7 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
       if (!loadedRef.current) setLoadFailed(true);
     }
   }, [people]);
+  reloadRef.current = reload;
 
   useEffect(() => { void reload(); }, [reload]);
   // UP-PLAT-06 (2026-09-06): a person edited on another device repaints here.
@@ -881,9 +886,11 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
     );
   }
 
+  if (deleted.page) return <div className={pushCls} key="trash">{deleted.page}</div>;
   return (
     <div className={pushCls} key="base">
       <PeopleListPage
+        foot={deleted.line}
         people={list}
         pendingReview={list.filter(needsAdversarialReview)}
         onConfirmFlag={(id) => { const p = list.find((x) => x.id === id); if (p) void confirmFlag(p); }}

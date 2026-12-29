@@ -3,10 +3,11 @@
 // a one-tap return. Close always returns to the original row."
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useState } from "react";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { readFileSync } from "node:fs";
-import RecordSheet, { type RecordRef, type RecordView } from "./RecordSheet";
+import RecordSheet, { inOrder, type RecordRef, type RecordView } from "./RecordSheet";
+import { subscribeToast } from "../shared/toast";
 import { RecordDoor, taskView, eventView } from "./recordViews";
 import { askEditor, takeEditor } from "./openAs";
 import { NotesProvider } from "../data/NotesProvider";
@@ -19,7 +20,7 @@ import { addDays } from "../schedule/calendar";
 beforeEach(() => { localStorage.clear(); });
 
 describe("the reading sheet", () => {
-  it("opens tall, walks to a related record and back in one tap, and Done gives the focus back to the row", () => {
+  it("opens tall, walks to a related record and back in one tap, and Close gives the focus back to the row", () => {
     const order: string[] = [];
     const views: Record<string, RecordView> = {
       a: { kind: "task", id: "a", title: "Book the Field", facts: [], edit: () => order.push("edit"), primary: { label: "Start", icon: "play", onRun: () => order.push("start") },
@@ -40,7 +41,8 @@ describe("the reading sheet", () => {
     expect(screen.getByRole("dialog")).toHaveAttribute("aria-label", "Tryouts");
     fireEvent.click(screen.getByText("Book the Field", { selector: ".hg-sheet-back" }));
     expect(screen.getByRole("dialog")).toHaveAttribute("aria-label", "Book the Field");
-    fireEvent.click(screen.getByText("Done"));
+    // The sheet's own way out says Close (E2, 28 December 2026): "Done" stood directly above "Mark Done" and read as the same thing.
+    fireEvent.click(screen.getByText("Close"));
     expect(document.activeElement).toBe(row);
     // An action closes the sheet before it runs, so its Undo is not painted under it.
     order.length = 0;
@@ -114,6 +116,28 @@ describe("the sheet the conversation opens", () => {
     expect(takeEditor("task", id)).toBe(false);
     await act(async () => { fireEvent.click(screen.getByText("Mark Done")); });
     await waitFor(async () => expect((await svc.task(id))!.done).toBe(true));
+  });
+  // THE SAME ACTIONS ON EVERY SHEET (E2, 28 December 2026): the sheet opened from a receipt had no Delete and no way to set a day.
+  it("changes the day from the sheet and deletes from it, each with Undo", async () => {
+    const seen: { message: string; actionLabel?: string; onAction?: () => unknown }[] = [];
+    const stop = subscribeToast((t) => { if (t) seen.push(t as never); });
+    const store = new Store(new InMemoryAdapter());
+    const svc = new TasksService(store, "door2");
+    const id = (await svc.createTask("call the bank", { due: todayISO() }))!;
+    const onClose = vi.fn();
+    render(<NotesProvider userId="door2" store={store}><RecordDoor open={{ kind: "task", id }} onEdit={() => {}} onClose={onClose} /></NotesProvider>);
+    fireEvent.click(await screen.findByText("Change the Day"));
+    fireEvent.click(within(screen.getByRole("group", { name: "Change the Day" })).getByText("Tomorrow"));
+    await waitFor(async () => expect((await svc.task(id))!.due).toBe(addDays(todayISO(), 1)));
+    const moved = seen.find((t) => /^Moved to /.test(t.message));
+    expect(moved?.actionLabel).toBe("Undo");
+    await moved!.onAction!();
+    expect((await svc.task(id))!.due).toBe(todayISO());
+    stop();
+  });
+  it("puts a sheet's actions in one order: the day first, Delete last", () => {
+    const a = (label: string) => ({ label, icon: "edit" as const, onRun: () => {} });
+    expect(inOrder([a("Delete Task"), a("First Step"), a("Move to Tomorrow"), a("Add to Schedule")]).map((x) => x.label)).toEqual(["Move to Tomorrow", "First Step", "Add to Schedule", "Delete Task"]);
   });
   it("word left for one record is not taken by another", () => {
     askEditor("event", "1");

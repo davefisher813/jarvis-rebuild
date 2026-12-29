@@ -1,3 +1,5 @@
+import { CoreDoor } from "../core/CorePage";
+import { lineMark } from "../shared/lineIcons";
 import { KindGlyph, type RowKind } from "../shared/anatomy";
 import type { ReactNode } from "react";
 import { highFirst, isHigh, PriorityFlag } from "../tasks/priority";
@@ -233,6 +235,8 @@ export default function TodayPage({
   today,
   onToggleTask,
   onOpenTask,
+  canSwipe,
+  onAddTask,
   onSeeAllSchedule,
   onNewEvent,
   onPlanDay,
@@ -348,6 +352,10 @@ export default function TodayPage({
   today: string;
   onToggleTask?: (id: string) => void;
   onOpenTask?: (id: string) => void;
+  /** A reminder is on the page today: with the headliner, the only lines here a swipe acts on. */
+  canSwipe?: boolean;
+  /** The page's last line: a new task, due today. */
+  onAddTask?: () => void;
   // TODAY-F-18 (2026-09-05): this defaulted to "DF", one account's initials,
   // on a screen built for anybody. The flow passes the real initials, or ""
   // when the profile has no name (2026-10-05): "" draws Account's neutral
@@ -545,7 +553,8 @@ export default function TodayPage({
       )}
       {/* It names its own scope: "0/4 Done" stood over seven tasks finished today, because it counts only what was due today (25 December 2026). */}
       {/* How far along he is, and the door to the day's sheet. It was a ring; it is words on the same line (Dave, 23 December 2026: "plain lines"). */}
-      {ring && (
+      {/* Nothing due today is not "0/0 Due Done" (the walk of 28 December 2026, an empty Full Day): a count of nothing is not drawn. */}
+      {ring && ring.total > 0 && (
         <span className="stat-tile st-quiet day-done" role="button" tabIndex={0} aria-label={`${ring.done} of ${ring.total} Due Today Done, Open Today’s Tasks`} onClick={onOpenRing}>
           <span className="st-n">{ring.done}/{ring.total}</span>
           <span className="st-w">due done</span>
@@ -928,7 +937,9 @@ export default function TodayPage({
 
       {/* TEACHING THE SWIPE (Dave 2026-10-05, locked). One line at the top of the list on first run; gone for good after
           the first swipe or the first dismiss. It shows only when there is a row to swipe. Nothing permanent anywhere. */}
-      {(headliner || notices.length > 0 || reminders || (evening && tasks.length > 0)) && <SwipeTip />}
+      {/* 28 December 2026 (E9: "No swipe tip until there is a task to swipe"). It was drawn for a notice and for the reminders slot, which is
+          always handed in, so an empty Full Day opened on a tip about swiping a task with no task on the page. */}
+      {(headliner || canSwipe || (evening && tasks.length > 0)) && <SwipeTip />}
 
       {/* THE DAY'S OWN ORDER (Dave 2026-08-19: "the order should have the
           same flow as the day", amended by Your Move 2026-08-26): Your Move
@@ -1139,6 +1150,11 @@ export default function TodayPage({
 
       {/* Evening keeps the softened Still Open recap under the Stack; the daytime task list is Up Next, at the head of Needs You. */}
       {evening && tasksSection}
+
+      {/* THE PAGE ENDS IN ITS ONE NEXT STEP (E9, the easy-for-users list of 28 December 2026: "An empty Full Day gives the one next step ...
+          The page ends in 'Add a Task'"). On an empty day the only thing to tap was an offer about the weather. A plain line at the foot, as
+          an area page ends in its "Add to ..." line; never a button in a box. */}
+      {onAddTask && <div className="core-tools core-tools-under"><CoreDoor mark={lineMark("add")} onClick={onAddTask}>Add a Task</CoreDoor></div>}
 
       <div className="screen-foot" />
     </div>

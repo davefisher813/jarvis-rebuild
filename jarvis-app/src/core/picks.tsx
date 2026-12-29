@@ -135,8 +135,10 @@ export function DecisionFirst({ decision, changes, more }: {
 
 /** The kit's sheet shell (the same scrim, card, handle and Done bar as shared/OptionsSheet), holding a pick instead of option rows.
  *  `tall` is detail B's reading sheet, 76% of the viewport; `back` is its one-tap return from a related record. */
-export function CoreSheet({ title, onClose, children, tall = false, back }: {
+export function CoreSheet({ title, onClose, children, tall = false, back, closeLabel = "Done" }: {
   title: string; onClose: () => void; children: ReactNode; tall?: boolean; back?: { label: string; onBack: () => void };
+  /** What the way out says. A record's sheet says Close: "Done" stood directly above "Mark Done" there and meant something else. */
+  closeLabel?: string;
 }): ReactNode {
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -148,7 +150,7 @@ export function CoreSheet({ title, onClose, children, tall = false, back }: {
     <div ref={card} tabIndex={-1} className={"card" + (tall ? " hg-sheet-tall" : "")} role="dialog" aria-modal={tall || undefined} aria-label={title} onClick={(e) => e.stopPropagation()}>
       <div className="sheet-handle" />
       {back && <div className="pad-x"><button type="button" className="hg-sheet-back" onClick={back.onBack}><span className="chev" aria-hidden="true" />{back.label}</button></div>}
-      <div className="opt-bar"><div className="opt-title">{title}</div><button type="button" className="opt-done" onClick={onClose}>Done</button></div>
+      <div className="opt-bar"><div className="opt-title">{title}</div><button type="button" className="opt-done" onClick={onClose}>{closeLabel}</button></div>
       <div className="pad-x hg-sheet-body">{children}</div>
       <div className="xs-foot" />
     </div>

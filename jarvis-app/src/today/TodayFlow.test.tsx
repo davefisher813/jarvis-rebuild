@@ -604,6 +604,8 @@ describe("TodayFlow: a task's notes survive being edited from home", () => {
 
     await waitFor(() => expect(screen.getByText("Call the Referee Assignor")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Call the Referee Assignor"));
+    // The line opens its sheet (E2, 28 December 2026); Edit goes on to the form.
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     await screen.findByText("Edit Task");
 
     // What is stored is what the box shows.

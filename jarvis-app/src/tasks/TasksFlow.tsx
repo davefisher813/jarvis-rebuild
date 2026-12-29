@@ -1,5 +1,7 @@
 import { recordReads } from "../ai/whatItSees";
 import SettingsGuest from "../more/SettingsGuest";
+import { useDeleted } from "../data/useDeleted";
+import { weekdayShortDate } from "../shared/dateFormat";
 import type { SeeKey } from "../ai/aiGate";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -298,6 +300,8 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
   const [waitingAdd, setWaitingAdd] = useState(false);
   // The Trash, opened from the foot of All Tasks as a guest of it: its Back says All Tasks and lands where he was.
   const [trashOpen, setTrashOpen] = useState(false);
+  // How many deleted tasks wait in the Trash, for the page's last line. Counted again whenever the list is (a delete, an Undo, a restore).
+  const deleted = useDeleted(all ? ENTITY_TASK : null, allItems);
   const reloadWaiting = useCallback(async () => {
     if (!waitingSvc) return;
     try { setWaiting(orderWaiting(await waitingSvc.list(), today).open); } catch { /* the group says nothing rather than something wrong */ }
@@ -822,6 +826,32 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     if (ok) showToast({
       message: "Moved to Tomorrow",
       ...(before ? { actionLabel: "Undo", onAction: async () => { await attemptWrite(() => svc.restoreMove(id, before)); await reload(); } } : {}),
+    });
+  };
+
+  // CHANGE THE DAY, from the record's sheet (E2, 28 December 2026): any day, or none, in one place on every kind. Tomorrow is the same
+  // move the swipe makes, in the same words.
+  const onSetDay = async (id: string, iso: string) => {
+    if (iso === tomorrow) { await onSnooze(id); return; }
+    const before = await svc.task(id);
+    const ok = await attemptWrite(async () => { if (!(await svc.setDue(id, iso || null))) throw new Error("not written"); });
+    await reload();
+    if (ok) showToast({
+      message: !iso ? "Date Removed" : iso === today ? "Moved to Today" : "Moved to " + weekdayShortDate(iso),
+      ...(before ? { actionLabel: "Undo", onAction: async () => { await attemptWrite(() => svc.restoreMove(id, before)); await reload(); } } : {}),
+    });
+  };
+  // SEVERAL AT ONCE, TO ONE DAY (E18): one write each, one toast, one Undo that puts every one of them back where it was.
+  const onDayMany = async (ids: string[], iso: string) => {
+    const before = new Map<string, TaskData>();
+    for (const id of ids) { const t = await svc.task(id); if (t && !t.done && !t.bill && !onlyAReminder(t)) before.set(id, t); }
+    if (before.size === 0) { showToast({ message: "Nothing to Move" }); return; }
+    const ok = await attemptWrite(async () => { for (const id of before.keys()) if (!(await svc.setDue(id, iso))) throw new Error("not written"); });
+    await reload();
+    if (ok) showToast({
+      message: lineCase((before.size === 1 ? "Task moved to " : before.size + " tasks moved to ") + (iso === today ? "today" : iso === tomorrow ? "tomorrow" : weekdayShortDate(iso))),
+      actionLabel: "Undo",
+      onAction: async () => { await attemptWrite(async () => { for (const [id, t] of before) await svc.restoreMove(id, t); }); await reload(); },
     });
   };
 
@@ -1352,9 +1382,10 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
       })(),
       start: { word: startLabelFor(t.id), run: (id) => void onStartTask(id) },
       openSource: openSourceFor,
+      setDay: (id, iso) => void onSetDay(id, iso),
       actions: () => t.data.done ? [{ label: "Delete Task", icon: "trash", onRun: () => deleteWithUndo(t.id) }] : [
         // Moving a reminder's due day would not move when it goes off: its own editor does that.
-        ...(t.data.bill || onlyAReminder(t.data) ? [] : [{ label: "Move to Tomorrow", icon: "calendar" as const, onRun: () => void onSnooze(t.id) }, { label: "Add to Schedule", icon: "booking" as const, onRun: () => void onScheduleTask(t.id) }]),
+        ...(t.data.bill || onlyAReminder(t.data) ? [] : [{ label: "Add to Schedule", icon: "booking" as const, onRun: () => void onScheduleTask(t.id) }]),
         ...(ai.available && !t.data.bill ? [{ label: "First Step", icon: "idea" as const, onRun: () => void fsAsk(t.id) }] : []),
         { label: t.data.blockedBy?.taskId ? "Change What It Waits On" : "Choose What It Waits On", icon: "hand", onRun: () => setBlockFor(t.id) },
         { label: "Delete Task", icon: "trash", onRun: () => deleteWithUndo(t.id) },
@@ -1396,7 +1427,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     );
   }
 
-  if (!host && all && trashOpen) return <SettingsGuest route="trash" back="All Tasks" onLeave={() => { setTrashOpen(false); void reload(); }} />;
+  if (!host && all && trashOpen) return <SettingsGuest route="trash" kind={ENTITY_TASK} back="All Tasks" onLeave={() => { setTrashOpen(false); void reload(); }} />;
 
   return (
     <>
@@ -1404,6 +1435,12 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
       {!host && all && <AllTasksPage
         groups={allTasks(allItems, today)} waiting={waiting} today={today} loading={loading} loadFailed={loadFailed} onRetryLoad={() => { setLoading(true); void reload(); }}
         onNew={() => setSheet({ mode: "new", initial: undefined })} onAddWaiting={() => setWaitingAdd(true)} onOpenWaiting={setWaitingOpen} goTo={goTo ?? null} onOpenPlace={(to) => to === "trash" ? setTrashOpen(true) : onOpenPlace?.(to)}
+        deleted={deleted}
+        many={{
+          onDelete: (ids) => void onDeleteMany(ids), onDone: (ids) => void onDoneMany(ids),
+          moves: [{ value: "day:" + today, label: "To Today" }, { value: "day:" + tomorrow, label: "To Tomorrow" }, ...projects.map((p) => ({ value: "project:" + p.id, label: "To " + titleCase(p.data.title) }))],
+          onMove: (ids, v) => void (v.startsWith("day:") ? onDayMany(ids, v.slice(4)) : onMoveMany(ids, v.slice(8))),
+        }}
         rows={{
           onToggle, onOpen: (id) => void openRecord(id), onDelete: (id) => void onDeleteRow(id), onSnooze: (id) => void onSnooze(id),
           onStart: (id) => void onStartTask(id), startLabel: startLabelFor,

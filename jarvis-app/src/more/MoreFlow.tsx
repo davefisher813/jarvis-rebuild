@@ -71,7 +71,7 @@ export default function MoreFlow({
   /** The assistants' own pages, on the AI Hub. */
   onAssistants?: (() => void) | undefined;
   /** One page of this flow, opened from its subject's page: it opens on `route`, and its back says `back` and leaves. */
-  guest?: { route: MoreRoute; back: string; onLeave: () => void };
+  guest?: { route: MoreRoute; back: string; onLeave: () => void; kind?: string };
 }) {
   // A door the caller did not hand in is the shell's own (more/doors.tsx), so a guest reaches the same sheets.
   const shell = useSettingsDoors();
@@ -155,7 +155,7 @@ export default function MoreFlow({
   if (route === "support") return <SupportPage onBack={() => setRoute("about")} />;
   // Backup and Advanced are one page; an old deep link to either lands on it.
   if (route === "system" || route === "advanced" || route === "backup") return <SystemPage back={top} onBack={home} onLearningLab={() => setRoute("learninglab")} onAbout={() => go("about", "system")} onDesignPicks={() => setRoute("designpicks")} onTrash={() => go("trash", "system")} onAppearance={() => go("appearance", "system")} onArrangeSidebar={onArrangeSidebar} />;
-  if (route === "trash") { const b = backOf("trash"); return <TrashPage back={b.label} onBack={b.run} />; }
+  if (route === "trash") { const b = backOf("trash"); return <TrashPage back={b.label} onBack={b.run} {...(guest?.kind ? { kind: guest.kind } : {})} />; }
   if (route === "designpicks") return <DesignPicksPage onBack={() => setRoute("system")} />;
   if (route === "learninglab") return <LearningLabPage onBack={() => setRoute("system")} />;
 

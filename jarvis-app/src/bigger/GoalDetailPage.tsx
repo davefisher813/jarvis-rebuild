@@ -50,7 +50,7 @@ const TARGET = (
 
 
 export default function GoalDetailPage({
-  backTo = "Life", goal,
+  backTo = "All Areas", goal,
   reach,
   projects,
   measure = null,
@@ -329,7 +329,8 @@ export default function GoalDetailPage({
       {askCheckin && onCheckin && (
         <div className="pad-x"><div className="card pad goal-checkin">
           <div className="conn-name">How Is This Going?</div>
-          <div className="conn-meta">Nothing Here Can Be Measured Yet</div>
+          {/* Plain words (E17, 28 December 2026): it said "Nothing Here Can Be Measured Yet". */}
+          <div className="conn-meta">Nothing to Count Here Yet</div>
           <div className="dec-outcome-acts">
             {(["ahead", "on_track", "behind"] as CheckinWord[]).map((w) => (
               <button type="button" key={w} className={"pill-act" + (checkin?.word === w ? " on" : "")} aria-pressed={checkin?.word === w} onClick={() => onCheckin(w)}>{CHECKIN_LABEL[w]}</button>
@@ -612,7 +613,9 @@ export default function GoalDetailPage({
           gave him Add a Project and Drop This Goal and no way to say it was done). The offer above took Mark Achieved off the
           page whenever nothing was filed under the goal, and a goal reached with nothing filed under it is exactly his case.
           Adding a project is still the first move on an empty goal; finishing stands under it in the quiet tier it has when
-          work is outstanding. "Everything should be EASY for users": a basic action never waits on other content. */}
+          work is outstanding. "Everything should be EASY for users": a basic action never waits on other content.
+          THIS AMENDS PICKS 11 AND 8 OF 22 AUGUST 2026, by his order of 28 December 2026: the offer still follows the evidence (which
+          button is filled is his ruling and did not move), and Mark Achieved is on every live goal's page whatever is filed under it. */}
       {onAchieve && goal.data.state !== "achieved" && !goal.data.dropped && empty && (
         <div className="pad-x conn-action">
           <button className="btn btn-primary btn-block" onClick={onAddProject}>Add a Project</button>

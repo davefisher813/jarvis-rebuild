@@ -378,6 +378,12 @@ describe("a goal with nothing filed under it can still be finished", () => {
       fireEvent.click(finish);
       await waitFor(async () => expect((await bareRef!.svc.get(bareRef!.id))?.data.state).toBe("achieved"));
       expect((await bareRef!.svc.get(bareRef!.id))?.data.achievedOn).toBeTruthy();
+      // HE STAYS ON THE GOAL'S PAGE (the walk of 28 December 2026): it once dropped him back on the list, where the goal he had just
+      // finished was folded away. Under the payoff the page says what it is now and carries the way back.
+      fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+      expect(await screen.findByRole("button", { name: "Reopen This Goal" })).toBeInTheDocument();
+      expect(screen.getAllByText("Get a New Job").length).toBeGreaterThan(0);
+      expect(screen.queryByRole("button", { name: "Mark Achieved" })).not.toBeInTheDocument();
       expect(undo).toBeTruthy();
       undo!();
       await waitFor(async () => {
@@ -385,6 +391,8 @@ describe("a goal with nothing filed under it can still be finished", () => {
         expect(g?.data.state).toBe("on_track");
         expect(g?.data.achievedOn ?? null).toBeNull();
       });
+      // And Undo leaves him on the same page, with the goal live again.
+      expect(await screen.findByRole("button", { name: "Mark Achieved" })).toBeInTheDocument();
     } finally {
       stop();
     }

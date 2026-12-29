@@ -743,6 +743,8 @@ html.ios-top .sheet-scrim > .card { max-height: min(calc(0.9 * var(--vv-h, 100dv
 .rec-notes { margin: var(--s-3) 0 0; font-size: var(--t-body); line-height: 1.5; color: var(--tx-1); white-space: pre-wrap; overflow-wrap: anywhere; }
 .rec-scroll > .core-sect { padding-inline: 0; }
 .rec-acts { padding-inline: 0; margin-top: var(--s-3); }
+/* Change the Day, opened in place under its own line: the chips start where the line's words do. */
+.rec-day { padding: var(--s-1) 0 var(--s-3) 32px; }
 .core-line.rec-check { align-items: center; padding-block: 0; }
 .rec-check .task-check-tap { border: 0; background: none; }
 .unfin-row { padding-bottom: var(--s-3); border-bottom: 1px solid var(--divider); }

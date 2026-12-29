@@ -1,3 +1,4 @@
+import { useRecentlyDeleted } from "../shared/RecentlyDeleted";
 import { recordReads } from "../ai/whatItSees";
 import { useSaysSpot } from "../shell/lastPlace";
 import type { ReactNode } from "react";
@@ -110,6 +111,9 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
 
   const [projects, setProjects] = useState<Project[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
+  const reloadRef = useRef<() => unknown>(() => undefined);
+  // The list's last line and the Trash it opens, standing on this lens's kind (E1, E6).
+  const deleted = useRecentlyDeleted(onExit ? null : lens === "projects" ? "project" : "goal", title ?? (lens === "projects" ? "Projects" : "Goals"), lens === "projects" ? projects : goals, () => void reloadRef.current());
   const [categories, setCategories] = useState<Category[]>([]);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   // ONE GOAL, ONE STORY (Dave 2026-09-10, on health-specific goals). A lift or
@@ -216,6 +220,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
       if (!loadedRef.current) setLoadFailed(true);
     }
   }, [read]);
+  reloadRef.current = reload;
   useEffect(() => { void reload(); }, [reload]);
 
   useEffect(() => {
@@ -845,7 +850,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
     return (
       <>
         <ProjectDetailPage
-          backTo={onExit ? "Life" : lens === "projects" ? "Projects" : "Goals"}
+          backTo={onExit ? "All Areas" : lens === "projects" ? "Projects" : "Goals"}
           project={detail}
           estimateFor={estimateFor}
           today={today}
@@ -1104,7 +1109,9 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
     if (!ok) return;
     const mine = projects.filter((p) => p.data.goalId === g.id);
     const ids = new Set(mine.map((p) => p.id));
-    if (fromDetail) setGoalDetailId(null);
+    // HE STAYS ON THE GOAL'S PAGE (the walk of 28 December 2026). Marking it from its own page used to drop him on the Goals list, where
+    // the goal he had just finished was folded away under "1 Done Goal": the thing he acted on left the screen with its only way back
+    // (the page's Reopen This Goal) one fold and one tap away. The page now stands under the payoff, saying Achieved, with Reopen on it.
     setPayoff({
       kind: "goal",
       title: g.data.title,
@@ -1141,7 +1148,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
     return (
       <>
         <GoalDetailPage
-          backTo={onExit ? "Life" : lens === "projects" ? "Projects" : "Goals"}
+          backTo={onExit ? "All Areas" : lens === "projects" ? "Projects" : "Goals"}
           goal={goalDetail}
           reach={reachOfGoal(goalDetail.id)}
           measure={goalMeasure}
@@ -1250,9 +1257,11 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
   }
 
   if (onExit) return null;
+  if (deleted.page) return deleted.page;
   return (
     <>
       <BiggerPicturePage
+        foot={deleted.line}
         lens={lens}
         title={title}
         segments={segments}

@@ -1606,6 +1606,10 @@ export default function TodayFlow({
     });
   };
 
+  // A NEW TASK FROM FULL DAY (E9, 28 December 2026): the page's last line. The same sheet every list adds with, opened on today, written
+  // with the same fields the Tasks page writes (tasks/TasksFlow.tsx onSave), so a task added here lacks nothing one added there has.
+  const [adding, setAdding] = useState(false);
+  // One handler for the sheet in both its modes, as on the Tasks page.
   const onSaveTask = async (draft: TaskDraft): Promise<boolean> => {
     if (sheet?.mode === "edit") {
       // One chain for every screen that opens this sheet (saveTaskEdit.ts). A
@@ -1614,6 +1618,16 @@ export default function TodayFlow({
       // sets the task done, never flips it, and says what it did.
       const saved = await saveTaskEdit(tasks, sheet.id, draft, { closeNow: draft.closeNow, reload });
       if (!saved) return false;
+    } else if (adding) {
+      const rec = (draft.repeat || "") as "" | Recurrence;
+      const ok = await attemptWrite(() => tasks.createTask(titleCase(draft.text), { category: draft.category || undefined, extraCategories: draft.extraCategories, due: draft.due || null, recurrence: rec || undefined,
+        projectId: draft.projectId, goalId: draft.goalId, eventId: draft.eventId, plan: draft.plan, steps: draft.steps, notes: draft.notes, estimateMin: draft.estimateMin, priority: draft.priority, personId: draft.personId,
+        reminder: draft.reminder }));
+      if (!ok) return false;
+      // Save and Add Another keeps the sheet up for the next one.
+      if (!draft.another) setAdding(false);
+      await reload();
+      return true;
     }
     setSheet(null);
     await reload();
@@ -4587,7 +4601,9 @@ export default function TodayFlow({
     <>
     {watch}
     <RowChipWordsContext.Provider value={rowChipWords}>
-    {home && reading && <RecordDoor open={reading} onClose={() => { setReading(null); void reload(); }}
+    {/* ON FULL DAY TOO (E2, the easy-for-users list of 28 December 2026: "A line on Full Day opens the sheet like every other line"). A
+        task line there opened the whole Edit Task form, the one list in the app where a tap did not read first. */}
+    {reading && <RecordDoor open={reading} onClose={() => { setReading(null); void reload(); }}
       onEdit={(r) => { takeEditor(r.kind, r.id); if (r.kind === "task") void onOpenTask(r.id); else if (r.kind === "event") onOpenEvent(r.id); else onOpenEntity?.(r.kind, r.id); }} />}
     {home ? <QuietHome key={userId} note={onOpenEntity ? (id) => onOpenEntity("note", id) : undefined} first={first ? { title: first.data.text, open: () => readTask(first.id) } : null} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
       parked={parked.length === 0 ? null : <>{parked.map((p) => <button key={p.notice} className="hg-line" onClick={() => void p.action.run()}><KindGlyph kind={p.key === "connection" ? "mail" : "task"} /><span className="hg-line-words">{p.parts[0]}<span className="detail">{p.parts[1]}</span></span><span className="hg-line-act">{p.action.label}</span></button>)}</>}
@@ -4635,7 +4651,9 @@ export default function TodayFlow({
       plan={plan}
       ring={ring}
       onToggleTask={onToggleTask}
-      onOpenTask={onOpenTask}
+      onOpenTask={readTask}
+      canSwipe={reminders.length > 0 || remPick.missed.length > 0}
+      onAddTask={() => setAdding(true)}
       onPlanDay={dayOver ? undefined : () => void openPlan("today")}
       onPlanTomorrow={evening ? () => void openPlan("tomorrow") : undefined}
       onRunningLate={onRunningLate}
@@ -4869,6 +4887,20 @@ export default function TodayFlow({
         onSchedule={onScheduleFromToday}
         onBreakDown={ai.available && sheet ? () => void breakDownTask(sheet.id) : undefined}
         onCancel={() => setSheet(null)}
+      />
+    )}
+    {adding && (
+      <TaskSheet
+        events={sheetEvents(allEvents, today)}
+        projects={sheetProjects(projList, goalList)}
+        people={sheetPeople(peopleList)}
+        goals={sheetGoals(goalList, undefined)}
+        mode="new"
+        initial={{ due: today }}
+        categories={categories}
+        categoryMinutes={estimates}
+        onSave={onSaveTask}
+        onCancel={() => setAdding(false)}
       />
     )}
     {conflictSheet}
