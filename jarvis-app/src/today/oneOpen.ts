@@ -33,7 +33,9 @@ export function bodyOf(head: Element, root: Element): Element[] {
       if (isHead(s)) return out;
       const inner = headIn(s);
       if (inner) { upTo(s, inner); return out; }
-      if (!s.matches(".screen-foot")) out.push(s);
+      // The page's own last line (its "Add a Task") belongs to the page, not to the last section: folded with it, the one next step on an
+      // empty day was out of view (found by the walk at 430, 28 December 2026; a test without a stylesheet could not see it).
+      if (!s.matches(".screen-foot, [data-page-foot]")) out.push(s);
     }
   }
   return out;

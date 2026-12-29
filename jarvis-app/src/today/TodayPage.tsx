@@ -1154,7 +1154,7 @@ export default function TodayPage({
       {/* THE PAGE ENDS IN ITS ONE NEXT STEP (E9, the easy-for-users list of 28 December 2026: "An empty Full Day gives the one next step ...
           The page ends in 'Add a Task'"). On an empty day the only thing to tap was an offer about the weather. A plain line at the foot, as
           an area page ends in its "Add to ..." line; never a button in a box. */}
-      {onAddTask && <div className="core-tools core-tools-under"><CoreDoor mark={lineMark("add")} onClick={onAddTask}>Add a Task</CoreDoor></div>}
+      {onAddTask && <div className="core-tools core-tools-under" data-page-foot=""><CoreDoor mark={lineMark("add")} onClick={onAddTask}>Add a Task</CoreDoor></div>}
 
       <div className="screen-foot" />
     </div>

@@ -14,6 +14,7 @@ const page = () => {
     <div id="wrap"><div class="sh2" data-say="Two were missed." data-mark="2 Missed"><span class="t">Reminders</span></div><div id="b"></div></div>
     <div class="sh2"><span class="t">Tomorrow</span></div>
     <div id="c"><div class="card"><div class="sh2"><span class="t">Inside a Card</span></div></div></div>
+    <div data-page-foot="" id="last"></div>
     <div class="screen-foot" id="foot"></div>`;
   document.body.replaceChildren(root);
   return root;
@@ -48,6 +49,8 @@ describe("the fold", () => {
     applyFold(root, null);
     expect([folded("a"), folded("b"), folded("c")]).toEqual([true, true, true]);
     expect(headsOf(root).every((h) => h.getAttribute("data-fold") === "shut")).toBe(true);
+    // The page's own last line ("Add a Task") is no part of the last section: it stands whatever is shut.
+    expect(folded("last")).toBe(false);
   });
 
   it("the name is the control: a button that says whether its section is open, and a shut one carries its sentence", () => {

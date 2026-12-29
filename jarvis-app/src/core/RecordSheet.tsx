@@ -56,8 +56,11 @@ export interface RecordView extends RecordRef {
 // cannot disagree about where Delete is.
 const isDay = (a: RecordAction) => /^(Move to|Change the Day)/.test(a.label);
 const isDelete = (a: RecordAction) => /^(Delete|Skip This Day)/.test(a.label);
+/** The finish, when the sheet's filled button is something else (a task that can be started leads with Start): it is the first line. */
+export const isFinish = (a: RecordAction) => /^Mark (Done|Not Done|Paid|Achieved|Handled)$/.test(a.label);
 export function inOrder(actions: readonly RecordAction[]): RecordAction[] {
-  return [...actions.filter(isDay), ...actions.filter((a) => !isDay(a) && !isDelete(a)), ...actions.filter(isDelete)];
+  const mid = (a: RecordAction) => !isFinish(a) && !isDay(a) && !isDelete(a);
+  return [...actions.filter(isFinish), ...actions.filter(isDay), ...actions.filter(mid), ...actions.filter(isDelete)];
 }
 
 export default function RecordSheet({ open, resolve, onClose }: {
@@ -127,6 +130,7 @@ export default function RecordSheet({ open, resolve, onClose }: {
       )}
       {(owner || view.day || (view.actions?.length ?? 0) > 0) && (
         <CoreSection title="More">
+          {inOrder(view.actions ?? []).filter(isFinish).map((a) => <CoreLine key={a.label} mark={lineMark(a.icon)} title={a.label} onOpen={() => run(a)} />)}
           {view.day && <CoreLine mark={lineMark("calendar")} title="Change the Day" onOpen={() => setDayOpen((v) => !v)} />}
           {view.day && dayOpen && (
             <div className="rec-day">
@@ -134,7 +138,7 @@ export default function RecordSheet({ open, resolve, onClose }: {
                 onChange={(iso) => { const d = view.day!; if (iso === d.value) return; onClose(); d.set(iso); }} />
             </div>
           )}
-          {inOrder(view.actions ?? []).map((a) => <CoreLine key={a.label} mark={lineMark(a.icon)} title={a.label} onOpen={() => run(a)} />)}
+          {inOrder(view.actions ?? []).filter((a) => !isFinish(a)).map((a) => <CoreLine key={a.label} mark={lineMark(a.icon)} title={a.label} onOpen={() => run(a)} />)}
           {/* T1, T3: the record on screen is named above the conversation's box, and "it" means this one. */}
           {owner && <CoreLine mark={lineMark("ai")} title="Ask HAiGEN About This" onOpen={() => { onClose(); askAbout(owner, { kind: view.kind, id: view.id, label: view.title }); }} />}
         </CoreSection>

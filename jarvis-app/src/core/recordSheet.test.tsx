@@ -137,7 +137,7 @@ describe("the sheet the conversation opens", () => {
   });
   it("puts a sheet's actions in one order: the day first, Delete last", () => {
     const a = (label: string) => ({ label, icon: "edit" as const, onRun: () => {} });
-    expect(inOrder([a("Delete Task"), a("First Step"), a("Move to Tomorrow"), a("Add to Schedule")]).map((x) => x.label)).toEqual(["Move to Tomorrow", "First Step", "Add to Schedule", "Delete Task"]);
+    expect(inOrder([a("Delete Task"), a("First Step"), a("Move to Tomorrow"), a("Mark Done"), a("Add to Schedule")]).map((x) => x.label)).toEqual(["Mark Done", "Move to Tomorrow", "First Step", "Add to Schedule", "Delete Task"]);
   });
   it("word left for one record is not taken by another", () => {
     askEditor("event", "1");
