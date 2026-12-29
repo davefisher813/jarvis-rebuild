@@ -211,7 +211,9 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
         switch (set.act) {
           case "amount": return x.amountCents === (x.amountCents < 0 ? -set.cents : set.cents) ? same : put({ amountCents: x.amountCents < 0 ? -set.cents : set.cents });
           case "category": return put({ category: set.to });
-          case "rename": return put({ merchant: set.to, name: set.to });
+          // What it was for is kept beside where it was (name), and a new name for where it was leaves it alone.
+          case "note": return put({ name: set.add });
+          case "rename": return put({ merchant: set.to, ...(x.name === x.merchant ? { name: set.to } : {}) });
           case "due": return set.due ? put({ date: set.due }) : no;
           default: return no;
         }

@@ -55,7 +55,7 @@ function plainDays(lines: readonly string[], today: string): Set<string> {
 }
 
 /** Does the line point back at something said before it: "add those", "the tasks I asked for", "the second one", "yes, do it"? */
-const POINTS = /\b(?:that|those|them|it|this|these|the (?:first|second|third|fourth|fifth|last|other|next|same)|both|all of|earlier|before|back|again|asked|said|told|mentioned|yes|yeah|yep|ok|okay|sure|do it|go ahead)\b/i;
+const POINTS = /\b(?:that|those|them|it|this|these|the (?:first|second|third|fourth|fifth|last|other|next|same)|(?:first|second|third|fourth|fifth|last|other|next) ones?|both|all of|earlier|before|back|again|asked|said|told|mentioned|yes|yeah|yep|ok|okay|sure|do it|go ahead)\b/i;
 /** Does it put right what was just done: "the due date is Friday, not tomorrow", "I meant six", "should be Thursday"? */
 const CORRECTS = /^\s*(?:no|nope|not|actually|wait|sorry|oops|scratch that|i meant)\b|\bnot\s+(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|the\s+\w+|at\s+\d|\d)|\b(?:instead|i meant|should(?:'ve| have)? (?:be|been|say)|(?:is|was|are|were) wrong)\b|\b(?:due|deadline)\b/i;
 /** Does the line name a time at all, whether or not the app's own reader can turn it into a day: "before Christmas", "end of next week"? */
@@ -103,8 +103,10 @@ export function asHis(c: ProposalContent, s: Said): ProposalContent | null {
     return plain().size === 1 && !TRICKY.test(dated) ? [...plain()][0] : d;
   };
   const near = (title: string, id = "") => back && (!!s.shown?.has(id) || !!s.near?.some((t) => t.toLowerCase() === title.toLowerCase()));
-  /** Is it the thing he named, or the one the two of them were just looking at? */
-  const about = (title: string, id = "") => names(title) || near(title, id) || ALL.test(said) || !!s.whose?.get(id)?.some((n) => names(n));
+  /** Is it the thing he named, or the one the two of them were just looking at? He may name it anywhere in the line, in a sentence that only wonders too: "I'm
+   *  thinking about the Firecracker thing. ... And Renata's driving up separate." What is done to it is still only what he tells. */
+  const line = reader({ said: [s.line, s.plain ?? "", said].join("\n"), known: s.known, ...(back ? { near: s.near } : {}) });
+  const about = (title: string, id = "") => line.names(title) || near(title, id) || ALL.test(said) || !!s.whose?.get(id)?.some((n) => line.names(n));
   switch (c.kind) {
     case "create_task": {
       if (!his(c.text)) return null;
@@ -146,7 +148,9 @@ export function asHis(c: ProposalContent, s: Said): ProposalContent | null {
         case "reopen": case "pause": case "hold": case "pin": return FOR[set.act]!.test(said) ? c : null;
         case "due": { const on = due(set.due); return !set.due ? (/\b(?:no|clear|remove|take|drop|without|any ?time|whenever|off|forget)\b/i.test(said) ? c : null) : on ? { ...c, set: { act: "due", due: on } } : null; }
         case "priority": return !set.priority || PRIORITY.test(said) ? c : null;
-        case "rename": case "place": case "category": return his(set.to) ? c : null;
+        // What kind of spending it was is filing, whoever does it, as it is when it is first logged (log_expense): the receipt says it.
+        case "category": return c.of === "expense" || his(set.to) ? c : null;
+        case "rename": case "place": return his(set.to) ? c : null;
         case "note": return his(set.add) ? c : null;
         case "steps": return set.add.every((x) => his(x)) ? c : null;
         case "tick": return his(set.line) || names(set.line) ? c : null;

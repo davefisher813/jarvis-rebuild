@@ -570,6 +570,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
       saved: amount("For a goal: dollars put toward it now."),
       area: words(60, "The name of one of their areas."),
       category: words(60, "For something they spent."),
+      what_for: words(80, "For something they spent: what it was for. The name stays where it was."),
       on_hold: yes("For a project: true puts it down for now, false picks it up again."),
       pinned: yes("For a note."),
       find: words(300, "For a note: the words in it to change or take out, exactly as they stand in it."),

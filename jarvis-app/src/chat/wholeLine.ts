@@ -15,7 +15,7 @@ import { HE_DID, THEIR_NEWS, readParts, splitParts } from "../paste/parts";
 import { nextOccurrence } from "../schedule/calendar";
 import { namePatterns } from "../people/mentions";
 import { cancelOf, moveOf, repeatMove } from "./build";
-import type { AskOption } from "./ask";
+import { askOf, isOpen, type AskOption } from "./ask";
 import type { PlanJob } from "./asks";
 import { clashesOf, eventFacts } from "./tools/changes";
 import { homeZone } from "../schedule/reality";
@@ -260,6 +260,15 @@ async function inPieces(line: string, desk: Desk, c: LineContext, own: readonly 
   return out.flatMap((o): Part[] => all ? o.parts : o.sure ? o.parts.map((p) => ({ text: p.text, read: { kind: "unsure" as const, otherwise: p.read, stands: true as const } })) : [{ text: o.text, read: { kind: "unsure" as const } }]);
 }
 
+/** "Team photos Wednesday 5:15 to 6 at Kerrigan": a place his calendar has already is where it is, and no part of what it is called. */
+function atHisPlace(parts: readonly Part[], places: readonly string[]): Part[] {
+  const known = [...new Set(places.map((x) => x.trim()).filter(Boolean))], bare = (s: string) => s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/^the\s+/, "").trim();
+  return parts.map((p): Part => (p.read.kind !== "do" || !known.length ? p : { ...p, read: { ...p.read, jobs: p.read.jobs.map((j) => (j.content.kind !== "save" ? j : { ...j, content: { ...j.content, plan: j.content.plan.map((x) => {
+    const m = x.kind === "event" && x.result && !x.result.place ? /^(.*\S)\s+at\s+(.+)$/i.exec(x.title) : null, to = m ? bare(m[2]!) : "", at = m ? known.filter((k) => bare(k) === to || bare(k).startsWith(`${to} `)) : [];
+    return at.length === 1 ? { ...x, title: m![1]!, result: { ...x.result!, title: m![1]!, place: at[0]! } } : x;
+  }) } })) } }));
+}
+
 /** What his things are called, his calendar's apart from the rest of them. */
 async function owned(desk: Desk): Promise<Owned> {
   const [all, events, tasks, people] = await Promise.all([namesOf(desk), desk.events(), desk.tasks(), desk.people()]);
@@ -269,25 +278,30 @@ async function owned(desk: Desk): Promise<Owned> {
 /** AND ASKED ONCE, AT THE END, WHETHER ALL OF IT WAS READ (accounted.ts, 28 December 2026), WHETHER ALL OF IT IS PLAIN (certain.ts: a part that is not is the
  *  AI's to read), and whether what is left to do with nobody to ask is any better. */
 export async function wholeLine(said: string, desk: Desk, c: LineContext, asked: string = said): Promise<Part[]> {
-  const read = await accountedFor(said, desk, c, asked);
+  const read = atHisPlace(await accountedFor(said, desk, c, asked), (await desk.events()).map((e) => e.data.location ?? ""));
   if (c.pin) return read;
-  const people = (await desk.people()).map((p) => p.data.name), alone = read.length === 1, all = alone ? bareWords(said, desk.today, people) : null, why = c.asks ? await doubts(read, said, people, desk, c) : [];
+  const people = (await desk.people()).map((p) => p.data.name), alone = read.length === 1, all = alone ? bareWords(said, desk.today, people) : null, why = await doubts(read, said, people, desk, c), open = stillAsked(c.history);
   const parts = read.map((p, i): Part => {
     const own = p.read.kind === "unsure" ? p.read.otherwise : p.read;
     if (p.chain || !own) return p;
-    if (misread({ ...p, read: own }, all)) return { ...p, read: { kind: "unsure" } };
-    return why[i] && p.read.kind !== "unsure" ? { ...p, read: { kind: "unsure", otherwise: p.read, stands: true } } : p;
+    if (misread({ ...p, read: own }, all, open)) return { ...p, read: { kind: "unsure" } };
+    if (!why[i] || p.read.kind === "unsure") return p;
+    // With nobody to ask, what the app makes of it is what there is, unless a number or a day he said is nowhere in what would be done.
+    return c.asks ? { ...p, read: { kind: "unsure", otherwise: p.read, stands: true } } : p.read.kind === "do" && LEFT_OUT.test(why[i]!) ? { ...p, read: { kind: "unsure" } } : p;
   });
   if (!parts.some((p) => p.read.kind === "unsure" && p.read.otherwise)) return parts;
   const own = await owned(desk);
   return parts.map((p): Part => (stands(p, said, own, parts.length === 1) ? p : { ...p, read: { kind: "unsure" } }));
 }
+const LEFT_OUT = /^a (?:number|day) left:/;
+/** He was asked which one, or for something he left out, a moment ago, and that is still up. */
+const stillAsked = (history: readonly ChatMessage[]): boolean => { const last = history.at(-1)?.data.role === "user" ? history.at(-2) : history.at(-1), up = askOf(last); return !!up && isOpen(up) && (up.kind === "choice" || up.kind === "question"); };
 /** Why each part of it is not the app's to settle (certain.ts), with what a change is made to beside it. What everything of his is called is read only where that
  *  could settle it. */
 async function doubts(read: readonly Part[], said: string, people: readonly string[], desk: Desk, c: LineContext): Promise<(string | null)[]> {
   const meant = meantWords(said, desk.today, people), rows = new Map<string, unknown>(), touched = read.some((p) => p.read.kind === "do" && p.read.jobs.some((j) => idsOf(j.content).length));
   if (touched) for (const x of [...(await desk.events()), ...(await desk.tasks())]) rows.set(x.id, x.data);
-  const ask = (names?: readonly string[]) => read.map((p) => doubt(p, meant, read.length === 1, { people, names, at: (id) => rows.get(id), first: c.history.length <= 1 }, desk.today)), first = ask();
+  const ask = (names?: readonly string[]) => read.map((p) => doubt(p, meant, read.length === 1, { people, names, at: (id) => rows.get(id), first: c.history.length <= 1, line: said }, desk.today)), first = ask();
   return first.some((w) => w === "one he may have") ? ask(await namesOf(desk)) : first;
 }
 /** One he has already picked an answer to is his. */

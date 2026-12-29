@@ -33,7 +33,7 @@ import type { Read } from "../oneThing";
 import type { AIBlock } from "../../ai/AIService";
 import { askOf, didThings } from "../ask";
 import { fateOf, linesOf, saidWith, stampOf, turnsOf } from "../saidBefore";
-import { openRecord, repeatsOf } from "./recordFields";
+import { openRecord, repeatsOf, wasFor } from "./recordFields";
 import { briefOf } from "./brief";
 import { notShared, sourcesForAI } from "./sharedDesk";
 import { ToolFailure, type RecordRef, type ToolImpl } from "./dispatcher";
@@ -87,7 +87,7 @@ const KINDS = ["task", "event", "note", "person", "project", "goal", "decision",
 const SAID_BYTES = 7600;
 
 const usd = (cents: number) => `$${(Math.abs(cents) / 100).toFixed(2)}`;
-const spentDoc = (t: TrackerTx): Doc => ({ kind: "expense", id: t.id, label: t.data.merchant || t.data.name, date: t.data.date, fields: [[t.data.amountCents < 0 ? "Came In" : "Spent", usd(t.data.amountCents)], ...(t.data.category ? [["Category", t.data.category] as [string, string]] : [])] });
+const spentDoc = (t: TrackerTx): Doc => ({ kind: "expense", id: t.id, label: t.data.merchant || t.data.name, date: t.data.date, fields: [[t.data.amountCents < 0 ? "Came In" : "Spent", usd(t.data.amountCents)], ...(t.data.category ? [["Category", t.data.category] as [string, string]] : []), ...(wasFor(t.data) ? [["For", wasFor(t.data)!] as [string, string]] : [])] });
 
 /** What the words find: whole first, and when no record holds them all, the ones that hold the most of them, said to be that. */
 function look(words: string, docs: readonly Doc[], people: Sources["people"]): { hits: Hit[]; loose?: true; ask?: { said: string; people: { id: string; name: string }[] } } {

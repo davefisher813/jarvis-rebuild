@@ -303,7 +303,7 @@ export async function applyCapture(
   // had and the first account, the same defaults the New Transaction sheet opens on.
   if (r.kind === "task" && r.expense) {
     if (!svc.tracker) return { id: null, kind: "expense", note: "Money Isn't Available Right Now" };
-    const id = await fileTrackerPayment(svc.tracker, { merchant: r.expense.merchant, amountCents: r.expense.amountCents, date: r.date ?? today, ...(r.expense.category ? { category: r.expense.category } : {}) }, ...as);
+    const id = await fileTrackerPayment(svc.tracker, { merchant: r.expense.merchant, amountCents: r.expense.amountCents, date: r.date ?? today, ...(r.expense.category ? { category: r.expense.category } : {}), ...(r.expense.what ? { what: r.expense.what } : {}) }, ...as);
     return id ? { id, kind: "expense" } : { id: null, kind: "expense", note: "That Payment Could Not Be Saved" };
   }
   // A BILL IS MONEY'S, NEVER A TASK (ledger hard rule 1). A line that read as a

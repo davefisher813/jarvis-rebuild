@@ -23,6 +23,8 @@ import type { RecordRef } from "./dispatcher";
 export interface Opened { title: string; fields: Record<string, unknown>; /** Its long words, when it has them: outside text more often than not. */ text?: string; refs: RecordRef[]; /** The pictures and documents in it. */ files?: { name: string; mime: string; path: string }[] }
 export interface Shelf { src: Sources; txs: readonly TrackerTx[]; today: string; now: string }
 
+/** What something he bought was for, when he said so beside where it was. On one the bank sent, that line is the bank's own. */
+export const wasFor = (d: TrackerTx["data"]): string | null => ((d.source ?? "manual") === "manual" && d.name && d.name.toLowerCase() !== d.merchant.toLowerCase() ? d.name : null);
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const full = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== "" && v !== false && !(Array.isArray(v) && !v.length)));
 const plain = (s: string | undefined, n = 300) => (s ? untrustedText(s).replace(/\s+/g, " ").trim().slice(0, n) : undefined);
@@ -116,7 +118,7 @@ export function openRecord(kind: string, id: string, s: Shelf): Opened | null {
     }
     case "expense": {
       const d = s.txs.find((t) => t.id === id)?.data;
-      return d ? made(d.merchant || d.name, { ...(d.amountCents < 0 ? { came_in: usd(-d.amountCents) } : { spent: usd(d.amountCents) }), date: d.date, category: d.category, account: d.account }) : null;
+      return d ? made(d.merchant || d.name, { ...(d.amountCents < 0 ? { came_in: usd(-d.amountCents) } : { spent: usd(d.amountCents) }), date: d.date, for: wasFor(d) ?? undefined, category: d.category, account: d.account }) : null;
     }
     case "waiting": {
       const d = src.waiting?.find((w) => w.id === id)?.data as WaitingData | undefined;

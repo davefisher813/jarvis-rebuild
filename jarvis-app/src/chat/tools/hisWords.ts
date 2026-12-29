@@ -2,7 +2,7 @@
 // Pitching Machine on his own list, "Karen" is Karen Whitlow, "I'm taking Junie to the eye doctor" is Take Junie to the Eye Doctor. A name is his when what
 // carries it is: a word that only says what kind of thing it is ("lesson", "call"), a small word and a day are nobody's. What came out of a note, a mail or a
 // page is not in here, so it is not his. Pure.
-import { alike, stem, wordsIn } from "../stems";
+import { alike, soundsLike, stem, wordsIn } from "../stems";
 import { everyNumber } from "./saidSo";
 
 const SMALL = new Set(`a an and the to of for in on at by with my your his her their our me i you he she they it is are be been was were do does did this that these those from up out off as or if so not no new it's i'm i've we we're us him them
@@ -35,10 +35,13 @@ const SHORT: Record<string, string> = { dr: "doctor", doc: "doctor", docs: "docu
 /** A number that a phone writes down as a word when it is said after what it numbers: "station to", "field for". For what a name may hold, never for what it cost. */
 const BY_EAR = /\b(?:station|field|court|room|gate|lane|group|team|number|level|week|game|phase|part|step|section|door|unit|page|aisle|row|table|bus|route|bay|cage|mound|hole|pod|zone|flight|track)\s+(to|too|two|for|fore|won|ate)\b/gi, EAR: Record<string, number> = { to: 2, too: 2, two: 2, for: 4, fore: 4, won: 1, ate: 8 };
 
+const POINTS_AT = /\b(?:it|this|that|these|those|them|he|she|they|him|her)\b/i;
 export function reader({ said, known = [], near = [] }: Words) {
-  const mine = [...parts(said), ...wordsIn(said).flatMap((w) => (Object.hasOwn(SHORT, w) ? parts(SHORT[w]!) : []))], numbers = everyNumber(said), heard = [...said.matchAll(BY_EAR)].map((m) => EAR[m[1]!.toLowerCase()]!), has = (w: string) => mine.some((h) => alike(h, w));
+  const mine = [...parts(said), ...wordsIn(said).flatMap((w) => (Object.hasOwn(SHORT, w) ? parts(SHORT[w]!) : []))], numbers = everyNumber(said), heard = [...said.matchAll(BY_EAR)].map((m) => EAR[m[1]!.toLowerCase()]!), has = (w: string) => mine.some((h) => alike(h, w)), all_ = new Set(wordsIn(said).map(stem));
+  /** One of his, written down by the phone the way it sounds. Only for what is his already: a new name is spelled as he said it. */
+  const byEar = (w: string) => mine.some((h) => soundsLike(h, w));
   /** Things of his that he named in part, or by their number: the whole of such a name is his. */
-  const theirs = [...near, ...known.filter((k) => carry(k).some(has) || [...everyNumber(k)].some((n) => n >= 10 && numbers.has(n)))];
+  const theirs = [...near, ...known.filter((k) => carry(k).some((w) => has(w) || byEar(w)) || [...everyNumber(k)].some((n) => n >= 10 && numbers.has(n)))];
   const more = new Set(theirs.flatMap(parts)), counts = new Set([...numbers, ...heard, ...theirs.flatMap((k) => [...everyNumber(k)])]);
   const ok = (w: string) => has(w) || [...more].some((h) => alike(h, w));
   /** Is this name, or this sentence, made of what he said? One word in `of` may be somebody else's ("the certificate" is the Insurance Certificate), and no
@@ -50,7 +53,9 @@ export function reader({ said, known = [], near = [] }: Words) {
       // "Game 1" and "Game 2" tell two of a kind apart, and nobody has to have said so.
       .replace(/\b(?:game|match|part|day|session|round)\s+[1-4]\b/gi, " ");
     if (wordsIn(bare).some((w) => /\d/.test(w) && !mine.includes(stem(w)) && !(w.match(/\d+(?:\.\d+)?/g) ?? []).every((n) => counts.has(Number(n))))) return false;
-    if (!need.length) return all.length ? all.some((w) => ok(w) || (numeric(w) && counts.has(Number(w)))) : false;
+    // "Get Up", out of "get me up at 5:30": a name with nothing in it but small words is his when he said those words.
+    if (!all.length) return !POINTS_AT.test(text) && wordsIn(text).length > 1 && wordsIn(text).every((w) => all_.has(stem(w)));
+    if (!need.length) return all.some((w) => ok(w) || (numeric(w) && counts.has(Number(w))));
     return need.filter(ok).length >= need.length - Math.floor(need.length / of);
   };
   /** A record of his named whole inside it is his too ("ask Tyler's dad about the $150 for December lessons"), as long as the rest of it is what he said. */
@@ -62,7 +67,7 @@ export function reader({ said, known = [], near = [] }: Words) {
   /** Did he name this thing of his? One word of it is enough, or its number: which of two it was is what the receipt says. */
   const names = (title: string): boolean => {
     const all = parts(title).filter((w) => !COUNTED.test(w)), tells = all.filter((w) => !DONE_WITH.has(w));
-    return (tells.length ? tells : all).some((w) => (numeric(w) ? w.length > 1 && mine.includes(w) : w.length > 2 && has(w))) || [...everyNumber(title)].some((n) => n >= 10 && numbers.has(n));
+    return (tells.length ? tells : all).some((w) => (numeric(w) ? w.length > 1 && mine.includes(w) : w.length > 2 && (has(w) || byEar(w)))) || [...everyNumber(title)].some((n) => n >= 10 && numbers.has(n));
   };
   return { his, names };
 }

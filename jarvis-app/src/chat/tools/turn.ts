@@ -36,9 +36,10 @@ export interface TurnDeps {
   maxSteps?: number;
 }
 
-/** The events these calls move to another day or hour. */
+/** The events these calls move to another day or hour, or take off. */
 const moving = (calls: readonly { name: string; input: Record<string, unknown> }[]): string[] =>
-  calls.flatMap((c) => (c.name === "update_event" && typeof c.input.ref === "string" && (c.input.date !== undefined || c.input.start !== undefined) ? [c.input.ref.slice(c.input.ref.indexOf(":") + 1)] : []));
+  calls.flatMap((c) => (c.name === "update_event" && typeof c.input.ref === "string" && (c.input.date !== undefined || c.input.start !== undefined) ? [c.input.ref.slice(c.input.ref.indexOf(":") + 1)]
+    : c.name === "delete_items" && Array.isArray(c.input.refs) ? c.input.refs.flatMap((r) => (typeof r === "string" && r.startsWith("event:") ? [r.slice(6)] : [])) : []));
 
 export interface TurnResult {
   text: string;

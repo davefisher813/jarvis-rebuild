@@ -125,7 +125,12 @@ export class Asks {
    *  the assistant has still to make. */
   private async clash(a: Ask, c: ProposalContent): Promise<string[]> {
     if (c.kind !== "move_event" && c.kind !== "save") return [];
-    const d = this.d(), after = a.plan ? jobsOf(await d.list(), a.plan.id).flatMap((j) => { const x = j.ask.state === "queued" ? actOf(j.ask.act) : null; return x?.kind === "move_event" ? [x.id] : []; }) : [];
+    // "Cancel the dentist and put the dog at the vet at nine instead": what he has told it to take off, in the same breath, is not in the way.
+    const on = c.kind === "save" ? c.plan.map((p) => p.result?.date) : [c.to.date], d = this.d(), after = a.plan ? jobsOf(await d.list(), a.plan.id).flatMap((j) => {
+      const x = j.ask.state === "queued" || j.ask.state === "open" ? actOf(j.ask.act) : null;
+      if (x?.kind === "cancel_events") return !x.on || on.includes(x.on) ? x.events.map((e) => e.id) : [];
+      return x?.kind === "move_event" && j.ask.state === "queued" ? [x.id] : [];
+    }) : [];
     return clashesOf(c, (await d.events().catch(() => [])).filter((e) => (c.kind === "move_event" && e.id === c.id) || !(this.leaving.has(e.id) || after.includes(e.id))), d.home());
   }
 

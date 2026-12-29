@@ -252,7 +252,9 @@ export async function dayAskAnswer(ask: DayAsk, on: (day: string) => Promise<{ i
   const slot = (e: { start: string; end?: string }) => (isAllDay(e) ? "All Day" : at(e.start) + (e.end ? ` to ${at(e.end)}` : ""));
   const head = `${ask.label} · ` + (all.length ? lineCase(`${all.length} ${all.length === 1 ? "event" : "events"}`) : "Nothing Scheduled") + (due ? " · " + lineCase(`${due} ${due === 1 ? "task" : "tasks"} due`) : "");
   const cap = many ? 14 : 12;
-  const lines = [...days.flatMap((d) => d.events.map((e) => (many ? `${wd(d.day)} · ` : "") + `${e.data.title} · ${slot(e.data)}`)), ...dueLines];
+  // A weekend is two days, and the one with nothing on it is half of the answer.
+  const open = (d: { day: string; events: readonly unknown[] }) => (many && days.length < 4 && all.length && !d.events.length && !owed.some((t) => t.data.due === d.day) ? [`${wd(d.day)} · Nothing Scheduled`] : []);
+  const lines = [...days.flatMap((d) => [...open(d), ...d.events.map((e) => (many ? `${wd(d.day)} · ` : "") + `${e.data.title} · ${slot(e.data)}`)]), ...dueLines];
   const refs = [...[...new Map(all.map((e) => [e.id, { kind: "event", id: e.id, label: e.data.title }])).values()], ...dueRefs].slice(0, 4);
   return { text: [head, ...lines.slice(0, cap), ...(lines.length > cap ? [`${lines.length - cap} More on the Schedule`] : [])].join("\n"), refs };
 }

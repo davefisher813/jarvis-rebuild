@@ -103,6 +103,7 @@ describe("is all of it in there", () => {
       ["push practice back an hour", change({ kind: "move_event", id: "e1", was: { title: "Practice", date: "2026-04-07", start: "17:00" }, to: { date: "2026-04-07", start: "18:00" } }), change({ kind: "move_event", id: "e1", was: { title: "Practice", date: "2026-04-07", start: "17:00" }, to: { date: "2026-04-07", start: "19:00" } })],
       ["move practice to wednesday same time", change({ kind: "move_event", id: "e1", was: { title: "Practice", date: "2026-04-07", start: "17:00" }, to: { date: "2026-04-08", start: "17:00" } }), change({ kind: "move_event", id: "e1", was: { title: "Practice", date: "2026-04-07", start: "17:00" }, to: { date: "2026-04-08", start: "12:00" } })],
       ["make practice 90 minutes", edit({ act: "length", end: "18:30" }), edit({ act: "length", end: "19:00" }), at()],
+      ["give practice an extra half hour", edit({ act: "length", end: "18:30" }), edit({ act: "length", end: "19:00" }), at({ end: undefined })],
       ["practice tuesday is in the big gym", edit({ act: "place", to: "Big Gym" }), edit({ act: "place", to: "Big Gym" }), [at(), at({ date: "2026-04-09" })]],
       ["mark the first two done", change({ kind: "edit", of: "task", items: [{ id: "a", title: "A" }, { id: "b", title: "B" }], set: { act: "done" } }), change({ kind: "edit", of: "task", items: [{ id: "a", title: "A" }], set: { act: "done" } })],
       ["don't call the plumber", change({ kind: "delete_tasks", tasks: [{ id: "a", was: { text: "Call the Plumber" } }] }), saves([an("task", "Call the Plumber")])],
@@ -131,6 +132,10 @@ describe("is all of it in there", () => {
     // What it says it looked for is what he named, and what kind of thing he asked for is what he is told.
     expect(why("what'd I spend at batters box in january", a("January \u00b7 Nothing Recorded on Batters Box"))).toBeNull(); expect(why("what'd I spend at batters box back in january it was a lot", a("January \u00b7 Nothing Recorded on Batters Box Back Lot"))).toMatch(/looked for/);
     expect(why("when was the last time Eli came in", a("This Month \u00b7 No Money In Recorded\nFrom Your Finances"))).toBe("he asked when"); expect(why("who am I still waiting on", a("1 Handled in the Last Two Weeks"))).toBe("he asked who has not");
+    expect(why("I'm bleeding money on equipment what's that up to since like april", a("Since April \u00b7 Nothing Scheduled"))).toBe("he asked about money"); expect(why("what's on since april", a("Since April \u00b7 Nothing Scheduled"))).not.toBe("he asked about money"); expect(why("what's that up to since april", a("Since April \u00b7 Nothing Scheduled"), { line: "I feel like I'm bleeding money on equipment what's that up to since like April" })).toBe("he asked about money");
+    // Whoever reads the whole conversation may find what a search of it did not.
+    expect(why("I keep telling you stuff and it comes out wrong", a("I Can\u2019t Find It \u00b7 Say it once more and I\u2019ll keep it"))).toBe("he told it already"); expect(why("i told you this already", a("I Can\u2019t Find It \u00b7 Say it once more and I\u2019ll keep it"), { first: true })).toBeNull(); expect(why("i told you this already", a("I Can\u2019t Find It \u00b7 Say it once more and I\u2019ll keep it"))).toBe("he told it already"); expect(why("I keep telling you stuff and it comes out wrong", a("I Can\u2019t Find It \u00b7 Say it once more and I\u2019ll keep it"), { first: true })).toBe("he told it already");
+    expect(why("I told you this already", a("You Said It on Tuesday \u00b7 \u201cthe gym opens at six\u201d"))).toBeNull();
     expect(why("remind me the day before that's due", a("1 Due Today"))).toBe("he wanted to be reminded"); expect(why("remind me what's due today", a("1 Due Today"))).toBeNull();
     for (const [line, text] of [["is practice still on", "Yes \u00b7 Practice \u00b7 Tuesday, Apr 7, 5:00 PM"], ["how long till practice", "Practice \u00b7 Tuesday, 5:00 PM \u00b7 In 2 Days"], ["what's the total on gas in march", "Gas in March \u00b7 $40"], ["who hasn't gotten back to me yet", "2 Owed to You"], ["anything else today", "The Rest of Today \u00b7 Nothing Scheduled"], ["first thing tomorrow?", "Nothing Scheduled Tomorrow"], ["show me my reminders with no time", "Every Reminder Has a Time"],
       ["what reminders did I never do", "3 Old Reminders"], ["why did Dot flag the van", "Dot Flagged Book the Van \u00b7 Today at 5:45 PM\n\u201cNobody has booked it\u201d"]]) expect(why(line!, a(text!)), line).toBeNull();
@@ -154,6 +159,20 @@ describe("with nobody to ask", () => {
     const d = await his();
     for (const line of ["just this week, practice starts at 6", "every weekday at 230 remind me to get the kids", "tell me to eat something at 12:30 tomorrow", "Theo has tball every thursday now, 515 at mill pond park"])
       expect(kinds(await read(line, d, false)).filter((k) => k !== "unsure"), line).toEqual([]);
+  });
+  it("a name by itself, right after he was asked something, is his answer and never a new thing", () => {
+    const asked = (text: string, r: unknown) => misread(part(text, r), text, true);
+    for (const text of ["Mateo's dad", "the tall one", "Sunday's fine"]) { expect(asked(text, saves([an("task", text)])), text).toBe(true); expect(misread(part(text, saves([an("task", text)])), text), text).toBe(false); }
+    // With a day, an hour, an amount or an order in it, it is said for itself.
+    expect(asked("buy milk", saves([an("task", "Buy Milk")]))).toBe(false); expect(asked("dentist friday", saves([an("task", "Dentist", { date: "2026-04-10" })]))).toBe(false); expect(asked("gas 40", saves([an("expense", "Gas", { expense: { amountCents: 4000, merchant: "Gas" } })]))).toBe(false);
+  });
+  it("what has happened, a change to one he has, and a piece of the line are no new thing and no name", () => {
+    const held = (text: string, r: unknown) => misread(part(text, r), text), told = (text: string) => ({ kind: "answer", text }), when = (line: string) => ({ kind: "choose", title: "What Time?", lines: [line], options: [] });
+    expect(held("Lou's proofs came in", saves([an("task", "Lou's Proofs Came In")]))).toBe(true); expect(held("get the proofs to Lou", saves([an("task", "Get the Proofs to Lou")]))).toBe(false);
+    expect(held("put it back, it just jammed again", saves([an("task", "Put Back the Machine, It Just Jammed Again")]))).toBe(true);
+    expect(held("after Kenji today say five", saves([an("event", "After Kenji Say Five")]))).toBe(true); expect(held("afternoon practice at five", saves([an("event", "Afternoon Practice")]))).toBe(false);
+    expect(held("push the lesson back half an hour friday", when("Push the Lesson Back Half an Hour \u00b7 Fri, Apr 10"))).toBe(true); expect(held("push day friday", when("Push Day \u00b7 Fri, Apr 10"))).toBe(false);
+    expect(held("is there any chance we did that already", told("I can\u2019t find Any Chance We Did That Already in your records"))).toBe(true); expect(held("where is the ladder", told("I can\u2019t find Ladder in your records"))).toBe(false); expect(held("take it off my waiting list", told("I can\u2019t find that on your waiting list \u00b7 Nothing Was Changed"))).toBe(false);
   });
   it("what is only a long way of saying it is done all the same", () => {
     for (const [text, title] of [["find out who fixes the scoreboard", "Find Out Who Fixes the Scoreboard"], ["get new tires before the tournament", "Get New Tires Before the Tournament"], ["get a notary that comes to you", "Get a Notary That Comes to You"]])

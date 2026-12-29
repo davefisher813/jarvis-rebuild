@@ -150,6 +150,17 @@ describe("one card, answered in place", () => {
     expect(textOf(id)).toBe("Left it alone · Nothing was deleted");
     expect(ran).toHaveLength(0);
   });
+  // "Cancel dinner and put the dog at the vet then instead": the one he told it to take off, in the same breath, was called a clash with what takes its place.
+  it("what he is taking off in the same breath is not in the way, and anything else still is", async () => {
+    const off = (id: string, title: string): ProposalContent => ({ kind: "cancel_events", verb: "cancel", events: [{ id, was: { title, date: day, start: "18:00", end: "19:00" } }] });
+    const vet: ProposalContent = { kind: "save", plan: [{ kind: "event", title: "Vet", result: { kind: "event", title: "Vet", date: day, start: "18:00", end: "19:00" } }] };
+    const jobs = (c: ProposalContent): PlanJob[] => [{ content: c, own: true }, { content: vet, own: true }], vetSaid = () => msgs.find((m) => { const a = askOf(m); return !!a?.act && actOf(a.act)?.kind === "save"; })!.data.text;
+    await asks.plan({ title: "Two things", n: 2 }, "2 Steps", jobs(off("ev1", "Dinner with Marco")), "l1");
+    expect(vetSaid()).toBe("Did Vet");
+    msgs = [];
+    await asks.plan({ title: "Two things", n: 2 }, "2 Steps", jobs(off("ev2", "Gym")), "l2");
+    expect(vetSaid()).toBe("Did Vet\nOverlaps Dinner with Marco at 6:00 PM");
+  });
   it("it says what it runs into before the tap, and works it out again when the time is changed on the card", async () => {
     power.eventMove = "ask";
     const id = (await asks.place(move("18:00"), { own: true, seed: "l1" }) as { id: string }).id;

@@ -34,6 +34,8 @@ export interface His {
   at?: (id: string) => unknown;
   /** Nothing was said before this in the conversation, so there is nothing "it" could be. */
   first?: boolean;
+  /** The whole of what he said, before the talk around it was taken off: "I'm bleeding money on equipment, what's that up to" is about money. */
+  line?: string;
 }
 
 const flat = (s: string) => s.toLowerCase().replace(/[\u2018\u2019]/g, "'").trim();
@@ -214,7 +216,9 @@ function shifts(c: ProposalContent, at: (id: string) => unknown): number[] {
   if (c.kind === "move_event") return by(c.was.start, c.to.start);
   if (c.kind !== "edit") return [];
   const was = at(c.items[0]?.id ?? "") as { start?: string; end?: string; reminder?: { time?: string } } | undefined;
-  return c.set.act === "length" ? [...by(was?.end, c.set.end), ...by(was?.start, c.set.end)] : c.set.act === "remind" ? by(was?.reminder?.time, c.set.time) : [];
+  // One with no end of its own is an hour long, as it is wherever it is made longer.
+  const start = mins(was?.start), end = was?.end ?? (start === null ? undefined : `${String(Math.floor((start + 60) / 60)).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}`);
+  return c.set.act === "length" ? [...by(end, c.set.end), ...by(was?.start, c.set.end)] : c.set.act === "remind" ? by(was?.reminder?.time, c.set.time) : [];
 }
 const minutesSaid = (s: string): number => { const n = /\bhalf\b/.test(s) ? 0.5 : Number(/\d+(?:\.\d+)?/.exec(s)?.[0] ?? (/couple/.test(s) ? 2 : 1)); return n * (/\bh(?:ou)?rs?\b/.test(s) ? 60 : 1); };
 
@@ -373,9 +377,12 @@ function asking(r: Extract<Read, { kind: "choose" | "question" }>, text: string,
   return null;
 }
 /** Does an answer cover what he asked? */
-function answering(r: Extract<Read, { kind: "answer" }>, text: string): string | null {
-  if (r.talk || toldAlready(text)) return null;
+function answering(r: Extract<Read, { kind: "answer" }>, text: string, told: string, first: boolean): string | null {
   const answer = flat(r.text);
+  // He has said it before, and it was not found: whoever reads the whole conversation may. With nothing said before there is nothing to find, unless what he says
+  // is that it came out wrong.
+  if (toldAlready(text)) return !r.talk && /^i can.t find (?:it|that)\b/.test(answer) && (!first || /\b(?:wrong|listen(?:ing)?)\b/.test(told)) ? "he told it already" : null;
+  if (r.talk) return null;
   // There is none of it at all, whatever else he said about it.
   if (/^no\s+purchases\s+in\s+your\s+finances\s+yet\b/.test(answer)) return null;
   if (/^(?:please\s+)?remind\s+me\b(?!\s+(?:what|who|whose|when|where|why|how|which)\b)/.test(text) && !/remind/.test(answer)) return "he wanted to be reminded";
@@ -384,6 +391,7 @@ function answering(r: Extract<Read, { kind: "answer" }>, text: string): string |
   if (topic) { const said = wordsIn(text).map(stem); if (wrongTopic(r.text, text) || wordsIn(topic).some((w) => POINTS.has(w) || SPEAKS.has(w) || TURNS.has(w) || !said.some((s) => alike(s, stem(w))))) return "it looked for what nothing is called"; }
   if (/\bfrom\s+your\s+finances\b/.test(answer) && /\bwhen\b/.test(text) && !/\b(?:paid|pay|spent|spend|bought|buy|bill|due|charged?)\b/.test(text)) return "he asked when";
   if (/\bfrom\s+your\s+finances\b/.test(answer) && /\b(?:i|we)\s+charge\b|\bmy\s+rates?\b/.test(text)) return "he asked what he charges";
+  if (/\b(?:money|spend(?:ing)?|spent|costs?|paid|owes?|charged?)\b/.test(told) && /\bnothing\s+scheduled\b|\u00b7\s+\d+\s+events?\b/.test(answer)) return "he asked about money";
   if (/^\d+\s+handled\b/.test(answer) && /\b(?:still|waiting|haven't|hasn't|havent|hasnt)\b/.test(text)) return "he asked who has not";
   let asked = text;
   const off = (re: RegExp, when = true) => { if (when) asked = asked.replace(re, " "); };
@@ -411,12 +419,15 @@ function answering(r: Extract<Read, { kind: "answer" }>, text: string): string |
 export function doubt(p: Part, said: string, alone: boolean, his: His, today: string): string | null {
   const r = p.read, whole = flat(said), text = alone ? whole : flat(p.text);
   if (r.kind === "do") return doing(r, text, whole, his, today);
-  if (r.kind === "answer") return answering(r, text);
+  if (r.kind === "answer") return answering(r, text, alone ? flat(his.line ?? said) : text, !!his.first);
   if (r.kind === "choose" || r.kind === "question") return asking(r, text, his, today);
-  // Told on the way to something else, with a day, a number or an hour in it: "and Arjun's gonna do Mondays at 4 from now on" was let go of as news. What was
-  // won 6 to 2 and who he saw today is only news.
-  if (r.kind === "talk") { const t = normalizeSpoken(text).replace(/\b(?:won|lost|beat\s+\S+|tied)\b.*?\d+\s*(?:to|-)\s*\d+/g, " "), past = /\b(?:saw|talked|ran|had|went|got|was|were|did|met)\b/.test(t) ? t.replace(/\b(?:today|tonight)\b/g, " ") : t; return !alone && (/\d/.test(past) || new RegExp(A_DAY.source).test(past) || /\b(?:today|tonight|tomorrow)\b/.test(past)) ? "there is more in it than talk" : null; }
-  return null;
+  return r.kind === "talk" && !alone && moreThanTalk(text) ? "there is more in it than talk" : null;
+}
+/** Told on the way to something else, with a day, a number or an hour in it: "and Arjun's gonna do Mondays at 4 from now on" was let go of as news. What was won
+ *  6 to 2 and who he saw today is only news. */
+function moreThanTalk(text: string): boolean {
+  const t = normalizeSpoken(text).replace(/\b(?:won|lost|beat\s+\S+|tied)\b.*?\d+\s*(?:to|-)\s*\d+/g, " "), past = /\b(?:saw|talked|ran|had|went|got|was|were|did|met)\b/.test(t) ? t.replace(/\b(?:today|tonight)\b/g, " ") : t;
+  return /\d/.test(past) || new RegExp(A_DAY.source).test(past) || /\b(?:today|tonight|tomorrow)\b/.test(past);
 }
 
 // ---- WITH NOBODY TO ASK ----
@@ -433,22 +444,33 @@ const A_TIME_THERE = /(?:^|,\s*)\d[\d:.]*(?:\s+(?:to|at|in|on|for|and)\b|\s*$)|\
 function inPieces(name: string, kind: Kind): boolean {
   const t = flat(name).replace(/[.!]+$/, ""), after = /,\s*(.+)$/.exec(t)?.[1] ?? "";
   if (A_TIME_THERE.test(t)) return true;
-  return kind === "event" ? NO_EVENT.test(t) || TOLD_THE_APP.test(t) || /^(?:and|so|but|or)\b/.test(after) || after.split(/\s+/).length > 3 : TOLD_THE_APP.test(t) || (kind !== "ring" && A_SENTENCE.test(t.replace(HANGS, "")));
+  return kind === "event" ? NO_EVENT.test(t) || /^(?:after|before|until|till|by|from)\s/.test(t) || TOLD_THE_APP.test(t) || /^(?:and|so|but|or)\b/.test(after) || after.split(/\s+/).length > 3 : TOLD_THE_APP.test(t) || /,\s*(?:it|he|she|we|they|i)\s/.test(t) || (kind !== "ring" && A_SENTENCE.test(t.replace(HANGS, "")));
 }
+/** What came, was paid or was sent has happened: "Lou's Proofs Came In" is no thing to do. */
+const HAS_HAPPENED = /^\S+(?:\s+\S+)?\s+(?:came|paid|sent|arrived|left|gave|said|told|brought|showed|dropped|finished|called|signed)\b/;
+/** Something he has, to be changed: "Push Mateo's Lesson Back Half an Hour" is not what a new one is called. */
+const CHANGED = /^(?:push|bump|shift|reschedule|cancel|skip|swap|delay|move)\s+(?!(?:days?|in|out)\b)/;
+/** What it says it could not find is a piece of what he said and no name. */
+const aPiece = (told: string): boolean => { const t = lookedFor(told), w = t && !/^(?:it|that|this|them|those|these)$/i.test(t) ? wordsIn(t) : []; return w.length > 6 || w.some((x) => POINTS.has(x) || SPEAKS.has(x) || TURNS.has(x)); };
+/** He was asked something a moment ago, and a name by itself is his answer to that: "Which One?", "Mateo's dad". It is never a new thing to do. */
+const bare = (c: ProposalContent, text: string): boolean => (c.kind === "create_task" ? !c.due : c.kind === "save" && c.plan.every((x) => (x.kind === "task" || x.kind === "note") && !x.result?.date && !x.result?.reminder && !x.result?.expense)) && text.split(/\s+/).length < 6 && !TO_DO.test(text) && !AN_ORDER.test(text) && !FOR_HIS_LIST.test(text);
 /** He let go of it as he said it. It is nothing to know. */
 const LET_GO = /^(?:never\s?mind|forget|scratch|wait|hold on|hang on)\b/;
 /** Something in it is a day and an hour, or how it is from now on: that is no talk. */
 const A_PLAN_IN_IT = /\bfrom\s+now\s+on\b|\b(?:every|each)\s+\w+day\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b.*\b(?:at|from)\s+(?:like\s+)?\d|\b\d{1,2}(?::\d\d)?\s*(?:am|pm)\b/;
 /** WITH NOBODY TO ASK, what the app makes of a line is what there is, and most of what is only doubted above is still what he meant. This is not, whatever else
- *  he meant: it is held, he is told so, and it goes by itself when there is somebody to ask. */
-export function misread(p: Part, line: string | null): boolean {
+ *  he meant: it is held, he is told so, and it goes by itself when there is somebody to ask. `open`: he was asked something a moment ago, and has not said. */
+export function misread(p: Part, line: string | null, open = false): boolean {
   const r = p.read, text = flat(line ?? p.text);
-  if (r.kind === "talk") return line === null && A_PLAN_IN_IT.test(text);
+  if (r.kind === "talk") return line === null && (A_PLAN_IN_IT.test(text) || moreThanTalk(text));
+  if (r.kind === "answer") return aPiece(r.text);
   if (r.kind === "question") return /^which one\b/i.test(r.title);
+  if (r.kind === "choose" && (aPiece(r.lines?.[0] ?? "") || (/^what (?:time|day)\b/i.test(r.title) && CHANGED.test(flat(r.lines?.[0] ?? ""))))) return true;
   if (r.kind === "choose") return /^what (?:time|day)\b/i.test(r.title) && (r.lines?.[0] ?? "").split(" \u00b7 ")[0]!.toLowerCase().split(/\s+/).every((w) => WHENS.has(w) || SAID_NUMBER.has(w) || A_NUMBER.test(w) || /^(?:an?|the|half|one|in|at|on)$/.test(w));
   if (r.kind !== "do" || r.whole) return false;
+  if (open && r.jobs.every((j) => bare(j.content, text))) return true;
   return r.jobs.some(({ content: c }) => {
-    if (c.kind === "save") return c.plan.some((x) => !x.result?.expense && ((x.kind === "event" && inPieces(x.title, "event")) || (x.kind === "task" && inPieces(x.title, x.result?.reminder ? "ring" : "task")) || (x.kind === "fact" && LET_GO.test(flat(x.title)))));
+    if (c.kind === "save") return c.plan.some((x) => !x.result?.expense && ((x.kind === "task" && HAS_HAPPENED.test(flat(x.title)) && !TO_DO.test(flat(x.title)) && !AN_ORDER.test(flat(x.title)) && !FOR_HIS_LIST.test(flat(p.text))) || (x.kind === "event" && inPieces(x.title, "event")) || (x.kind === "task" && inPieces(x.title, x.result?.reminder ? "ring" : "task")) || (x.kind === "fact" && LET_GO.test(flat(x.title)))));
     if (c.kind === "create_task") return inPieces(c.text, "task");
     if (c.kind === "remember") return LET_GO.test(flat(c.text));
     if (c.kind === "draft_message") return !c.about && /^(?:by\s+(?:text|e-?mail|phone|message)|(?:is|are|has|have)\s+(?:gotta|gonna|got to|going to|not))\b/.test(flat(c.body));

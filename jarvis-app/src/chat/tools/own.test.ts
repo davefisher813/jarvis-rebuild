@@ -136,6 +136,36 @@ describe("whose words a change is made of", () => {
     expect(ownWords(c("Owen, 12, lefty. Out for the season."), said(line))).toBe(false);
     expect(ownWords(c("Owen, 13. No curveballs till March."), said(line))).toBe(false);
   });
+  // 28 December 2026: of a hundred lines nobody here had seen, these are the shapes that came back to him on a card for what he had just said. Beside each is what
+  // has the same shape and is not his.
+  it("a name with nothing in it but small words is his when he said those words", () => {
+    const up: ProposalContent = { kind: "save", plan: [{ kind: "task", title: "Get Up", result: { kind: "task", title: "Get Up", reminder: { time: "05:30", repeat: { kind: "once" }, startDate: tomorrow } } }] };
+    expect(ownWords(up, said("he wants half up front so write that down and get me up at 5:30 tomorrow"))).toBe(true);
+    expect(ownWords(up, said("write that down, and 5:30 tomorrow is fine"))).toBe(false);
+    expect(ownWords(task("Do It"), said("do it"))).toBe(false);
+  });
+  it("\"second one's done\" is the second of what the two of them just did", () => {
+    const c: ProposalContent = { kind: "edit", of: "task", items: [{ id: "t2", title: "Get a New Ladder" }], set: { act: "done" } }, before = ["add a tarp and a new ladder to my list"], shown = new Set(["t1", "t2"]);
+    expect(ownWords(c, { ...said("second ones done, my neighbor gave me his", before, ["Get a Tarp", "Get a New Ladder"]), shown })).toBe(true);
+    expect(ownWords(c, { ...said("my neighbor gave me his", before, ["Get a Tarp", "Get a New Ladder"]), shown })).toBe(false);
+  });
+  it("a place of his that the phone wrote down by ear is that place, and one he does not have is not", () => {
+    const at = (to: string): ProposalContent => ({ kind: "edit", of: "event", items: [{ id: "e", title: "Practice" }], set: { act: "place", to } }), line = "put a practice in there at Carrigan Saturday";
+    expect(ownWords(at("Kerrigan Park"), { ...said(line), known: ["Practice", "Kerrigan Park"] })).toBe(true);
+    expect(ownWords(at("Kerrigan Park"), { ...said(line), known: ["Practice"] })).toBe(false);
+    expect(ownWords(at("Veterans Field"), { ...said(line), known: ["Practice", "Kerrigan Park", "Veterans Field"] })).toBe(false);
+  });
+  it("which one it is about may be said in a sentence that only wonders, and what is done to it may not", () => {
+    const note = (title: string, add: string): ProposalContent => ({ kind: "edit", of: "event", items: [{ id: "e", title }], set: { act: "note", add } }), line = "I'm thinking about the Harvest thing. And Pat's driving up separate with the kids.";
+    expect(ownWords(note("Harvest Tournament", "Pat's driving up separate with the kids."), said(line))).toBe(true);
+    expect(ownWords(note("Parent Meeting", "Pat's driving up separate with the kids."), said(line))).toBe(false);
+    expect(ownWords({ kind: "edit", of: "event", items: [{ id: "e", title: "Harvest Tournament" }], set: { act: "place", to: "Mill Pond" } }, said("I'm thinking about moving the Harvest thing to Mill Pond."))).toBe(false);
+  });
+  it("what kind of spending it was is filing, for one he is putting right", () => {
+    const c = (title: string): ProposalContent => ({ kind: "edit", of: "expense", items: [{ id: "x", title }], set: { act: "category", to: "Equipment" } });
+    expect(ownWords(c("Grand Slam"), said("no that was yesterday and it was for scorebooks", ["62.50 at Grand Slam today"], ["Grand Slam"]))).toBe(true);
+    expect(ownWords(c("Slice House"), said("the scorebooks are in", ["62.50 at Grand Slam today"]))).toBe(false);
+  });
   it("a delete is never called his own: it asks whatever he typed", () => {
     expect(ownWords({ kind: "delete_tasks", tasks: [{ id: "t1", was: { text: "Call the plumber", due: null, done: false } }] }, said("delete call the plumber"))).toBe(false);
   });

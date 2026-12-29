@@ -139,7 +139,7 @@ export function editReceipt(set: RecordSet, names: string[], next?: string, of: 
     case "pause": return many ? `${set.paused ? "Turned Off" : "Turned On"}: ${count}${list}` : lineCase(`${one} · ${saysOf(set)}`);
     case "due": return set.due ? (many ? `Moved ${count} to ${weekdayShortDate(set.due)}${list}` : `Moved to ${weekdayShortDate(set.due)}: ${one}`) : `Cleared the date: ${many ? count + list : one}`;
     case "rename": return `Renamed: ${plain(set.to)}\nWas ${one}`;
-    case "note": return `Added to ${one}\n${plain(set.add)}`;
+    case "note": return `Added to ${one}\n${of === "expense" ? "For " : ""}${plain(set.add)}`;
     case "reword": return set.to ? `Changed ${one}\n${plain(set.to)}${set.line ? `\nWas ${plain(set.line)}` : ""}` : `Taken Out of ${one}\n${plain(set.line)}`;
     case "repeat": return `${lineCase(`${one} · ${saysOf(set)}`)}\n${set.again ? `From ${weekdayShortDate(set.day)}${set.start ? `, ${at(set.start)}` : ""}${set.until ? ` · Through ${weekdayShortDate(set.until)}` : ""}` : `The Last One Is ${weekdayShortDate(set.day)}`}`;
     case "skip": return many ? `${saysOf(set)}: ${count}${list}` : `${lineCase(`${one} · ${saysOf(set)}`)}${set.next ? `\nNext Is ${weekdayShortDate(set.next)}` : ""}`;

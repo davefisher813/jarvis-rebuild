@@ -23,5 +23,15 @@ export function oneOff(a: string, b: string): boolean {
   }
   return off + (a.length - i) + (b.length - j) <= 1;
 }
+/** What is heard of a word, for a name the phone wrote down by ear: "Carrigan" for Kerrigan, "Decklin" for Declan. */
+const heard = (w: string): string => w.replace(/[^a-z]/g, "").replace(/^[kgp]n/, "n").replace(/^wr/, "r").replace(/ph/g, "f").replace(/ck/g, "k").replace(/c(?=[eiy])/g, "s").replace(/(?:c(?!h)|q)/g, "k").replace(/x/g, "ks").replace(/z/g, "s").replace(/([a-z])\1+/g, "$1");
+/** Two names that sound the same: every consonant is there in its order, and no more than one vowel is another. */
+export function soundsLike(a: string, b: string): boolean {
+  if (a.length < 5 || b.length < 5) return false;
+  const [x, y] = [heard(a), heard(b)], bones = (w: string) => w.replace(/[aeiouy]/g, ""), open = (w: string) => w.replace(/[^aeiouy]/g, "");
+  if (bones(x).length < 3 || bones(x) !== bones(y)) return false;
+  const [p, q] = [open(x), open(y)];
+  return [...p].filter((v, i) => v !== q[i]).length + Math.max(0, q.length - p.length) <= 1;
+}
 /** The same word, near enough: the one begins with the other ("photo", "photographer"), or they are a letter apart. */
 export const alike = (a: string, b: string): boolean => a === b || (a.length >= 4 && b.startsWith(a)) || (b.length >= 4 && a.startsWith(b)) || (a.length >= 5 && b.length >= 5 && oneOff(a, b));

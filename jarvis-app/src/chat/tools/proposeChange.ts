@@ -295,14 +295,15 @@ export function makeChanges(deps: ProposeDeps): Record<ChangeName, Proposer> {
       return parts(out, "note");
     }
     if (kind === "expense" || kind === "receipt") {
-      takes(["title", "due", "amount", "category", "on"]);
+      takes(["title", "due", "amount", "category", "on", "what_for"]);
       const x = (await desk.money()).txs.find((r) => r.id === id);
       if (!x) throw new ToolFailure("not_found", kind === "receipt" ? "That receipt is kept on Money, and what it says is changed there." : "That expense is not there any more.");
-      const set = editOf("expense", id, x.data.merchant), day = input.on ?? input.due, category = titleCase(clean(input.category));
+      const set = editOf("expense", id, x.data.merchant), day = input.on ?? input.due, category = titleCase(clean(input.category)), what = titleCase(clean(input.what_for));
       if (cents !== undefined && above(cents) !== Math.abs(x.data.amountCents)) out.push(set({ act: "amount", cents }));
       if (category && category !== x.data.category) out.push(set({ act: "category", to: category }));
       if (day !== undefined && checkPast(String(day), t) !== x.data.date) out.push(set({ act: "due", due: String(day) }));
       if (title && titleCase(title) !== x.data.merchant) out.push(set({ act: "rename", to: titleCase(title) }));
+      if (what && what !== x.data.name) out.push(set({ act: "note", add: what }));
       return parts(out, "expense");
     }
     throw new ToolFailure("bad_ref", kind === "task" ? "Use update_task for a task." : kind === "event" ? "Use update_event for an event." : kind === "person" ? "Use save_contact for a contact." : kind === "fact" ? "Use remember with replaces_ref to put a fact right." : kind === "decision" ? "Use capture_decision with replaces_ref for a decision that changed." : "That is not something this can change.");

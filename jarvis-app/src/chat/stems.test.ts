@@ -1,6 +1,6 @@
 // One word, however it ends (stems.ts).
 import { describe, expect, it } from "vitest";
-import { alike, stem, wordsIn } from "./stems";
+import { alike, soundsLike, stem, wordsIn } from "./stems";
 
 describe("one word, however it ends", () => {
   it.each([["taking", "take"], ["lessons", "lesson"], ["ordered", "order"], ["batteries", "battery"], ["planning", "plan"], ["Marco's", "marco"], ["parties", "party"]])("%s is %s", (a, b) => { expect(stem(a.toLowerCase())).toBe(stem(b)); });
@@ -12,4 +12,6 @@ describe("one word, however it ends", () => {
     expect(alike("owen", "eli")).toBe(false);
     expect(alike("kim", "tim")).toBe(false);
   });
+  it.each([["carrigan", "kerrigan"], ["decklin", "declan"], ["catherine", "katherine"], ["phillips", "fillips"]])("%s is heard as %s", (a, b) => { expect(soundsLike(a, b)).toBe(true); });
+  it.each([["tonic", "tanaka"], ["barn", "born"], ["marco", "murphy"], ["practice", "protest"], ["garden", "gordian"]])("%s is not heard as %s", (a, b) => { expect(soundsLike(a, b)).toBe(false); });
 });

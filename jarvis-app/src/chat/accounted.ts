@@ -260,7 +260,7 @@ export function short(line: string, parts: readonly Part[], own: readonly string
 // ---- WHAT STANDS WHEN NOBODY CAN BE ASKED ----
 
 /** What an answer that found nothing says it looked for. */
-const LOOKED_FOR = [/^i can['\u2019]t find (.+?) (?:in your|on your|anywhere)\b/i, /\bnothing called (.+?) (?:is|was|are|were|on|in|this|next|today|tomorrow)\b/i, /\bnothing recorded (?:on|for|at|about) (.+)$/i, /^no (?:notes?|decisions?|records?|receipts?|facts?|purchases?|e?mails?)(?: saved| recorded)? (?:about|on|for|from|with) (.+)$/i];
+const LOOKED_FOR = [/^i can['\u2019]t find (.+?) (?:in your|on your|anywhere)\b/i, /\bnothing called (.+?) (?:is|was|are|were|on|in|this|next|today|tomorrow)\b/i, /\bnothing recorded (?:on|for|at|about) (.+)$/i, /^i can['\u2019]t find a payment (?:for|to|from) (.+)$/i, /^no (?:notes?|decisions?|records?|receipts?|facts?|purchases?|e?mails?)(?: saved| recorded)? (?:about|on|for|from|with) (.+)$/i];
 export const lookedFor = (answer: string): string | undefined => LOOKED_FOR.map((re) => re.exec(answer.split("\n")[0]!)?.[1]).find(Boolean);
 /** How much of something, which one in a row, or how it is: nothing is called that. */
 const NO_TOPIC = /^(?:(?:absolutely|really|exactly|actually|totally|completely|entirely|literally|basically|honestly|probably|definitely|certainly|currently|already|finally|usually|mostly|nearly|likely|lately|recently|only|just|best|worst|cheapest|latest|earliest|soonest|closest|nearest|fastest|biggest|smallest|highest|lowest|most|least|(?:twenty|thirty)[ -]?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|(?:thir|four|fif|six|seven|eigh|nine)teenth|twentieth|thirtieth|next|last|else|more|less|any(?:thing|one|body|more|where)?|some(?:thing|one|body|where)?|every(?:thing|one|body|where)?|nothing|twenty|thirty|\d+(?:st|nd|rd|th)?|going|run|rate|what|which|still|yet|even)\s*)+$/;
@@ -284,6 +284,10 @@ const PUTS_RIGHT = /\b(?:was|were|is|are|'s|'re)\b.{1,40}\bnot\s+\S|\bnot\s+\S+(
 const NOT_YET = /\b(?:didn'?t|hasn'?t|haven'?t|won'?t|can'?t|couldn'?t|never|not|no\s+(?:answer|reply|luck))\b/;
 /** Is it news of something of his? `things`: his open tasks, what he waits on, his bills, his notes, what he spent. `dated`: what is on his calendar. */
 const ofHis = (text: string, own: Owned): boolean => { const t = flat(text), w = loaded(t).map(base), in_ = (names: readonly string[]) => names.some((n) => loaded(n).some((x) => x.length > 2 && w.some((y) => alike(base(x), y)))); return (((SETTLES_IT.test(t) && !NOT_YET.test(t)) || PUTS_RIGHT.test(t)) && in_(own.things)) || (CHANGES_IT.test(t) && in_(own.dated)); };
+/** Piece by piece as well: "the waivers are dropped off but the machine I haven't even touched" settles one of them. "I called the plumber but he didn't pick
+ *  up" settles nothing: what did not happen there is about the same one. */
+const SAME_ONE = /^(?:he|she|they|it|nobody|no)\b|\b(?:it|them|him|her|through)\b/;
+const someOfHis = (text: string, own: Owned): boolean => { const parts = flat(text).split(/\s*(?:[,;]|\.\s|\b(?:and|but|so)\b)\s*/); return ofHis(text, own) || (parts.every((s) => !NOT_YET.test(s) || !SAME_ONE.test(s) || isNamed(s, own.all)) && parts.some((s) => ofHis(s, own))); };
 /** Somebody's mother, with nobody's name on her. */
 const WHOSE_MOM = /^(?:and\s+)?(?:the\s+)?(?:mom|mum|dad|mother|father|parent|brother|sister|wife|husband|son|daughter|grandma|grandpa)(?:'?s)?\b/;
 /** One of his, by what kind of thing it is: "the 4pm reminder", "my dentist appointment task". */
@@ -292,8 +296,13 @@ const ONE_HE_HAS = /^(?:(?:oh|and|so|also|ok|hey)[,\s]+)*(?:the|my|that|this)\s+
  *  he was just talking about. */
 const SUM = String.raw`(?:\$?\d[\d,.]*|(?:an?|one|two|three|four|five)\s+hundred\b|(?:eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\b)`;
 const WORTH_KEEPING = new RegExp(String.raw`\$\s?\d|\b(?:bucks|dollars)\b|\bsize\s+\d|${SUM}\s+(?:a|per|each)\s+(?:kid|head|person|month|week|year|lesson|session|player|team|day|pop|game)\b|\b(?:dropped|paid|blew|spent)\s+(?:like\s+|about\s+)?${SUM}(?![\d,.]|\s*(?:minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|pounds|lbs)\b)|\b(?:receipt|bill|total|charge|invoice)\b.*\bwas\s+${SUM}|\b(?:every|each)\s+\w+day\b.*\b(?:at|around)\s+(?:like\s+|about\s+)?\d`);
-const HAS_SETTLED = /\bget\s+rid\s+of\b|(?:^|[,.;]\s*|\b(?:and|so|just|then)\s+)(?:add|put|keep|mark|change|move|take)\s+(?:that|it|this)\b|\b(?:we|i)(?:'re|'m|\s+are|\s+am)\s+going\s+with\b|\bfrom\s+now\s+on\b|\bmade\s+up\s+my\s+mind\b/;
-const somethingInIt = (t: string): boolean => WORTH_KEEPING.test(normalizeSpoken(t)) || HAS_SETTLED.test(t) || (SETTLES_IT.test(t) && !NOT_YET.test(t) && /\b(?:it|them)\b/.test(t));
+const HAS_SETTLED = /\bget\s+rid\s+of\b|(?:^|[,.;]\s*|\b(?:and|so|just|then)\s+)(?:add|put|keep|mark|change|move|take)\s+(?:that|it|this)\b|\b(?:we|i)(?:'re|'m|\s+are|\s+am)\s+going\s+with\b|\bfrom\s+now\s+on\b|\bmade\s+up\s+my\s+mind\b|\bgoing\s+(?!(?:home|back|out|over|up|down|there|to|away|in|on|off|through|well|good|great|bad)\b)\w+\s+(?:on|for)\s+the\b/;
+/** "Final answer": that is settled, whatever it was. */
+const A_LAST_WORD = /\bfinal\s+answer\b|\bthat's\s+final\b|\bit's\s+(?:settled|decided)\b|\bend\s+of\s+(?:story|discussion)\b/;
+/** "No that was yesterday, and it was for scorebooks" puts right what was just kept, and "I told his dad we'd do another one Monday" is a day he has given somebody. */
+const PUT_RIGHT = /^(?:(?:uh|um|oh|no|wait|actually)[,\s]+)+(?:that|it|those|they)\s+(?:was|were)\b.*\b(?:yesterday|today|tonight|tomorrow|for|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/;
+const GAVE_A_DAY = /\b(?:we|i)(?:'d|'ll|\s+would|\s+will)\s+(?!(?:be|like|love|say|bet|think)\b)\w+.*\b(?:tomorrow|tonight|next\s+week|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/;
+const somethingInIt = (t: string): boolean => WORTH_KEEPING.test(normalizeSpoken(t)) || HAS_SETTLED.test(t) || PUT_RIGHT.test(t) || GAVE_A_DAY.test(t) || (SETTLES_IT.test(t) && !NOT_YET.test(t) && /\b(?:it|them)\b/.test(t));
 /** The app looked for nothing in particular, and says it is nowhere. True only of something it could have found: a person of his is in it, and what he spent or
  *  what is next is read, never looked up. */
 const COULD_NOT_FIND = /^i can['\u2019]t find (?:that|it) in your records\b/i;
@@ -319,7 +328,7 @@ export function stands(p: Part, line: string, own: Owned, alone: boolean): boole
   if (r.kind === "choose" && r.quiet && r.title === "What Did You Mean?" && !/^i can['\u2019]t find\b/i.test(r.lines?.[0] ?? "")) return true;
   // A card about a thing that is not called that is worse than none.
   if (r.kind === "choose" || r.kind === "question") return !d;
-  if (r.kind === "answer" && r.talk && /^got it\b/i.test(r.text)) return !ofHis(p.text, own) && !somethingInIt(flat(p.text));
+  if (r.kind === "answer" && r.talk && /^got it\b/i.test(r.text)) return !someOfHis(p.text, own) && !somethingInIt(flat(p.text)) && !(alone && A_LAST_WORD.test(flat(line)));
   if (r.kind === "answer" && COULD_NOT_FIND.test(r.text) && (isNamed(flat(p.text), own.people) || ABOUT_WHEN.test(flat(p.text)))) return false;
   if (r.kind === "answer") return r.talk ? !ofHis(p.text, own) : !wrongTopic(r.text, flat(p.text)) && !((!alone || loaded(flat(line)).length > loaded(flat(p.text)).length + 1) && !loaded(flat(p.text)).length && /\b(?:it|that|they|them|those|these)\b/.test(flat(p.text)));
   return true;

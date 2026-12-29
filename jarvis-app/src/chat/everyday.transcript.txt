@@ -6608,7 +6608,7 @@
   “Yes · Nothing on Your Calendar Friday, Jan 1”
 
 > what's happening this weekend
-  “This Weekend · 2 Events Sun · Session with Kim · 10:00 AM Sun · Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+  “This Weekend · 2 Events Sat · Nothing Scheduled Sun · Session with Kim · 10:00 AM Sun · Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
 
 > what's my first thing tomorrow
   “Tomorrow Starts at 10:00 AM · Session with Kim Session with KimOpen Event”
@@ -6665,7 +6665,7 @@
   “Today · Nothing Scheduled”
 
 > what's on my calendar this week
-  “The Rest of This Week · 2 Events Sun · Session with Kim · 10:00 AM Sun · Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+  “The Rest of This Week · 2 Events Sat · Nothing Scheduled Sun · Session with Kim · 10:00 AM Sun · Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
 
 > how's my day looking
   “Today · Nothing Scheduled”
@@ -6836,7 +6836,7 @@
   “Team Practice · Monday, Dec 28, 5:00 PM · In 2 Days Team PracticeOpen Event”
 
 *> plan my week
-  “The Rest of This Week · 2 Events Sun · Session with Kim · 10:00 AM Sun · Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+  “The Rest of This Week · 2 Events Sat · Nothing Scheduled Sun · Session with Kim · 10:00 AM Sun · Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
 
 > plan out next week
   “Next Week · 1 Event Mon · Team Practice · 5:00 PM Team PracticeOpen Event”
@@ -7035,7 +7035,7 @@
   “Tomorrow · 2 Events Session with Kim · 10:00 AM Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
 
 > this weekend
-  “This Weekend · 2 Events Sun · Session with Kim · 10:00 AM Sun · Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+  “This Weekend · 2 Events Sat · Nothing Scheduled Sun · Session with Kim · 10:00 AM Sun · Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
 
 *> what's on tomorrow
   “Tomorrow · 2 Events Session with Kim · 10:00 AM Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
@@ -7062,7 +7062,7 @@
   “No Purchases in Your Finances Yet · Tell me one, like “spent 42 on gas””
 
 > what's on this week
-  “The Rest of This Week · 2 Events Sun · Session with Kim · 10:00 AM Sun · Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+  “The Rest of This Week · 2 Events Sat · Nothing Scheduled Sun · Session with Kim · 10:00 AM Sun · Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
 > and next week?
   “Dec 28 to Jan 3 · 1 Event Mon · Team Practice · 5:00 PM Team PracticeOpen Event”
 
@@ -11584,7 +11584,7 @@
   “First Free Morning · Mon, Dec 28 Then Tue, Dec 29 · Wed, Dec 30 · Thu, Dec 31”
 
 *> how's my week looking
-  “The Rest of This Week · 2 Events Sun · Session with Kim · 10:00 AM Sun · Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+  “The Rest of This Week · 2 Events Sat · Nothing Scheduled Sun · Session with Kim · 10:00 AM Sun · Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
 
 *> what does my night look like
   “Tonight · Nothing Scheduled”

@@ -69,6 +69,8 @@ const ROWS: Row[] = [
 
   // ---- 4. Money ----
   { ask: "42 on gas", tool: "log_expense", input: async () => ({ merchant: "gas", amount: 42 }), is: async (w) => at((await w.tracker.load()).txs), shows: { merchant: "Gas", amountCents: 4200, date: today } },
+  { ask: "51.20 for gas at Hilltop", tool: "log_expense", input: async () => ({ merchant: "Hilltop", amount: 51.2, what_for: "gas" }), is: async (w) => at((await w.tracker.load()).txs), shows: { merchant: "Hilltop", name: "Gas", amountCents: 5120 } },
+  { ask: "that was for scorebooks", tool: "update_record", input: async (w) => ({ ref: `expense:${await gas(w)}`, what_for: "scorebooks" }), is: async (w) => at((await w.tracker.load()).txs), shows: { merchant: "Gas", name: "Scorebooks", amountCents: 4200 } },
   { ask: "got paid 2000", tool: "log_expense", input: async () => ({ merchant: "Paycheck", amount: 2000, came_in: true }), is: async (w) => at((await w.tracker.load()).txs), shows: { amountCents: -200000 } },
   { ask: "the electric bill is 95, due the 5th, every month", tool: "add_bill", input: async () => ({ vendor: "Electric Bill", amount: 95, due: day(5), repeat: "monthly" }), is: async (w) => at(await w.ledger.listBills()), shows: { vendor: "Electric", amountCents: 9500, dueDate: day(5), recurrence: "monthly" } },
   { ask: "I paid the electric bill", tool: "update_record", input: async (w) => { await bill(w); return { ref: "bill:b1", done: true }; }, is: async (w) => !!(await w.ledger.getBill("b1"))?.data.paidAt, shows: true },

@@ -87,7 +87,8 @@ function factRows(p: PlannedSave, names: PlanNames, i: number | null): CardRow[]
   if (p.kind === "event") out.push(...seriesWords(r));
   else if (r.recurrence) out.push(only(r.recurrence === "weekdays" ? REPEATS.weekdays! : everyWords(r.interval ?? 1, r.recurrence === "daily" ? "day" : r.recurrence === "weekly" ? "week" : "month")));
   if (r.bill) out.push(only(formatMoney(r.bill.amount, { always: true })));
-  if (r.expense) out.push(only(`${formatMoney(Math.abs(r.expense.amountCents) / 100, { always: true })}${cameIn(p) && !r.date ? " Came In" : ""}${r.expense.what ? ` for ${r.expense.what}` : ""}`));
+  if (r.expense) out.push(only(`${formatMoney(Math.abs(r.expense.amountCents) / 100, { always: true })}${cameIn(p) && !r.date ? " Came In" : ""}`));
+  if (r.expense?.what) out.push(only(`For ${r.expense.what}`));
   if (r.estimateMin && p.kind === "task") out.push(only(`${r.estimateMin} Minutes`));
   if (r.priority && p.kind === "task") out.push(only(`${titleCase(r.priority)} Priority`));
   if (p.kind === "event" && r.place) out.push(only(`At ${r.place}`));

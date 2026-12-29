@@ -48,6 +48,14 @@ describe("the app knows what day it is", () => {
     expect(readDayAsk("what's on next week")?.days).toHaveLength(7);
     for (const s of ["What time is dinner tomorrow?", "what tasks are due tomorrow", "Lunch with Sam tomorrow", "Call Mom tomorrow", "am I free tomorrow at 3"]) expect(readDayAsk(s), s).toBeNull();
   });
+  it("a weekend is two days, and the one with nothing on it is half of the answer", async () => {
+    const ask = readDayAsk("what's on my schedule this weekend?", new Date(2027, 5, 16, 14))!, on = async (day: string) => (day === "2027-06-19" ? [{ id: "g", data: { title: "Game", start: "13:00", end: "15:00" } }] : []);
+    expect((await dayAskAnswer(ask, on, [])).text).toBe("This Weekend \u00b7 1 Event\nSat \u00b7 Game \u00b7 1:00 PM to 3:00 PM\nSun \u00b7 Nothing Scheduled");
+    // Something due that day is something, and a day by itself, a week, and a weekend with nothing in it at all say it once.
+    expect((await dayAskAnswer(ask, on, [{ id: "t", data: { text: "Print the roster", due: "2027-06-20", done: false } }])).text).not.toContain("Nothing Scheduled");
+    expect((await dayAskAnswer(ask, async () => [], [])).text).toBe("This Weekend \u00b7 Nothing Scheduled");
+    expect((await dayAskAnswer(readDayAsk("what's on next week", new Date(2027, 5, 9, 14))!, on, [])).text).not.toContain("Nothing Scheduled");
+  });
   it("is right one minute before midnight, over a clock change and at the year's end", () => {
     expect(readDayAsk("what's my schedule tomorrow", new Date(2026, 11, 31, 23, 59))?.days).toEqual(["2027-01-01"]);
     expect(readDayAsk("what's my schedule tomorrow", new Date(2026, 2, 7, 23, 59))?.days).toEqual(["2026-03-08"]);
