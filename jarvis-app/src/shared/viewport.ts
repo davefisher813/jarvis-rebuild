@@ -124,7 +124,8 @@ export function trackVisualViewport(): () => void {
   const vv = typeof window === "undefined" ? null : window.visualViewport;
   if (!vv) return () => {};
   const root = document.documentElement;
-  let queued = false;
+  let queued = false, stopped = false;
+  let recheck: ReturnType<typeof setTimeout> | undefined;
   // NOTHING FOCUSED MEANS NO KEYBOARD (2026-09-21, Dave on a live Push Day:
   // "The log another set and next exercise buttons are in the middle of the
   // screen"). They were, and this is why.
@@ -173,6 +174,7 @@ export function trackVisualViewport(): () => void {
     }, 300);
   };
   const write = () => {
+    if (stopped) return;
     queued = false;
     const on = typing();
     const keys = window.innerHeight - vv.height;
@@ -194,7 +196,7 @@ export function trackVisualViewport(): () => void {
   // frame. One write per frame is enough and keeps the sheet off the main
   // thread's back while it is sliding.
   const sync = () => {
-    if (queued) return;
+    if (stopped || queued) return;
     queued = true;
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(write);
     else write();
@@ -207,7 +209,7 @@ export function trackVisualViewport(): () => void {
   // are moving. pageshow covers a bfcache restore and visibilitychange covers
   // the home-screen app being resumed, which is the case that fires no
   // navigation at all (see main.tsx's note on the same problem).
-  const settle = () => { sync(); setTimeout(sync, 350); };
+  const settle = () => { sync(); clearTimeout(recheck); recheck = setTimeout(sync, 350); };
   // Coming back, or turning the phone over, is read fresh: a guess or a held band belongs to the screen as it was.
   const fresh = () => { endGuess(); endHold(); settle(); };
   // On focus and never on the press: a box that moves between finger down and finger up is a box the tap misses.
@@ -243,6 +245,7 @@ export function trackVisualViewport(): () => void {
   document.addEventListener("visibilitychange", fresh);
   write();
   return () => {
+    stopped = true; clearTimeout(recheck);
     endGuess(); endHold(); clearTimeout(measuring);
     keysUp(false);
     vv.removeEventListener("resize", sync);
