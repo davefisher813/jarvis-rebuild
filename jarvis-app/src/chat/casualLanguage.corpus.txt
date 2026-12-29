@@ -91,7 +91,8 @@ task ; todo: fix the gate ; task|Fix the Gate ; talk
 task ; remember to water the plants ; task|Water the Plants ; talk
 task ; i gotta renew my passport ; task|Renew My Passport ; talk
 task ; pay rent on the 1st every month ; task|Pay Rent
-task ; take out the trash every tuesday ; task|Take Out the Trash|tue
+# An untimed repeat starts on the first matching day, including today (paste/repeats.test.ts).
+task ; take out the trash every tuesday ; task|Take Out the Trash|this tue|weekly
 task ; submit the weekly report ; task|Submit the Weekly Report ; talk
 task ; Add a task to my inbox to call Henry ; task|Call Henry
 task ; add buy stamps to my inbox ; task|Buy Stamps
