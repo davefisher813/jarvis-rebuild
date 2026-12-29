@@ -45,6 +45,7 @@ import { lastContactFor, agoLabel, isQuiet, checkinPrompt } from "./lastContact"
 import { useOptionalAIContext } from "../ai/useAIContext";
 import { voiceToText } from "../ai/context";
 import { noDashes } from "../ai/suggestions";
+import { RecordDoor } from "../core/recordViews";
 
 type Sheet = { kind: "closed" } | { kind: "new" } | { kind: "edit"; id: string };
 
@@ -81,6 +82,9 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
     return () => { on = false; };
   }, [catsSvc]);
   const [openId, setOpenId] = useState<string | null>(initialOpenId ?? null);
+  // A CONTACT IS READ IN THE ONE SHEET FIRST (his pick, detail B: a task, an event or a person is read in one sheet, and Edit goes on to
+  // its page). The list was the last place a person opened a page of their own at a tap. A link from anywhere else still lands on the page.
+  const [peek, setPeek] = useState<string | null>(null);
   // The person whose page is open, for a return to it (shell/lastPlace.ts).
   useSaysSpot("person", openId);
   // UP-ATH-07 (2026-09-06): who Say It to Someone actually reaches, so the
@@ -895,7 +899,7 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
         pendingReview={list.filter(needsAdversarialReview)}
         onConfirmFlag={(id) => { const p = list.find((x) => x.id === id); if (p) void confirmFlag(p); }}
         onClearFlag={(id) => { const p = list.find((x) => x.id === id); if (p) void clearFlag(p); }}
-        onOpen={setOpenId}
+        onOpen={setPeek}
         onAdd={() => setSheet({ kind: "new" })}
         onImportFile={onImportFile}
         repairs={repairs}
@@ -911,6 +915,8 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
       {sheetEl}
       {importEl}{compareEl}
       {mappingEl}
+      {peek && <RecordDoor open={{ kind: "person", id: peek }} onClose={() => setPeek(null)}
+        onEdit={(r) => { setPeek(null); if (r.kind === "person") setOpenId(r.id); else onOpenItem?.(r.kind, r.id); }} />}
     </div>
   );
 }

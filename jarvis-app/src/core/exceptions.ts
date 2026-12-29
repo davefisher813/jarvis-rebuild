@@ -21,10 +21,9 @@ export const NOT_MOVED: NotMoved[] = [
     files: ["notes/screens/NoteEditor.tsx", "notes/pages/PageScreen.tsx", "messages/MessagesFlow.tsx", "messages/DemoMail.tsx"] },
   { name: "Screens in Use", short: "Timers and Live Workouts", why: "A workout, a focus timer or a sweep while it runs: the clock and the current thing are the head.",
     files: ["gym/SessionScreen.tsx", "gym/EmptyWorkoutScreen.tsx", "tasks/screens/StartScreen.tsx", "messages/DeckFlow.tsx"] },
-  { name: "Pages Other People See", short: "Booking and Cancel Links", why: "The public booking and cancel pages are for a visitor, not for him.",
-    files: ["booking/PublicBookingPage.tsx", "booking/PublicCancelPage.tsx"] },
-  { name: "Error and Admin Screens", short: "Not Everyday Pages", why: "Loading, crash, celebration and admin screens.",
-    files: ["shared/Payoff.tsx", "shared/SkeletonScreen.tsx", "monitoring/ErrorBoundary.tsx", "admin/AdminPanel.tsx"] },
+  // The booking and cancel pages a visitor sees, and the admin page, left this list on 29 December 2026: they wear the picks now.
+  { name: "Loading and Error Screens", short: "Not Everyday Pages", why: "Loading, crash and celebration screens.",
+    files: ["shared/Payoff.tsx", "shared/SkeletonScreen.tsx", "monitoring/ErrorBoundary.tsx"] },
 ];
 /** Frames that only hold a page, which brings its own head. */
 export const FRAMES = ["more/MoreFlow.tsx", "settings/kit.tsx", "health/HealthFlow.tsx"];
@@ -33,7 +32,6 @@ export const FRAMES = ["more/MoreFlow.tsx", "settings/kit.tsx", "health/HealthFl
  *  named in large plain words (D4 A). File by file, by the words as the code holds them, so a new one is refused. */
 export const IN_CARD: Record<string, string[]> = {
   "bigger/GoalDetailPage.tsx": ["{HEALTH_LABEL[health]}"],
-  "booking/PublicBookingPage.tsx": ["{m.name}","{link.durationMin}Minutes"],
   "brain/manual/TriageScreen.tsx": ["Possible Duplicate"],
   "email/ComposeScreen.tsx": ["{ATTACHMENTS_LABEL}","{CONFLICT_TITLE}"],
   "email/SendReviewScreen.tsx": ["{SIG_PICTURE_ROW}","{ATTACHMENTS_LABEL}"],
@@ -73,7 +71,6 @@ export const NOT_A_THING: Record<string, Partial<Record<keyof typeof NOT_A_THING
   "today/RemindersStrip.tsx": { part: ["{children}"] },
   "notes/screens/NotesList.tsx": { message: ["No notes match &ldquo;{q.trim()}&rdquo;"] },
   "schedule/screens/SkippedBlocks.tsx": { settled: ["{titleCase(b.label)}<span className=\"sched-sep\">&middot;</span><span c"] },
-  "admin/AdminPanel.tsx": { fact: ["{connections.healthy}of {connections.total}{connections.total === 1 ? "] },
   "brain/CategoryDetail.tsx": { action: ["Paused for Now"] },
   "brain/HealthBody.tsx": { message: ["Nothing to Read Yet","No Patterns Yet"] },
   "capture/SaySheet.tsx": { action: ["{ex}"] },

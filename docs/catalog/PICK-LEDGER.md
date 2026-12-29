@@ -52,15 +52,21 @@ Amended by Dave's redesign order, 23 December 2026: F1 A (the day as the first m
 
 ## Built, with a part that is not (23 December 2026)
 - M076: an approval says why; the alternative is not there, because no request carries one (gateway and database).
-- M096 fine:48: Pending is not on day card rows (inside the frozen guide), old task bills, set-asides or saving goals. No mail says Queued.
-- fine:52 fine:54: alerts the phone schedules follow them; pushes the server sends do not. fine:53: rings in the iPhone app only.
-- fine:37: a zone comes with a Google event; an event made by hand has no zone picker.
-- fine:88: chart bars still show their height, and a bill found in mail keeps its amount (he has to see what he approves).
+- M096 fine:48: Pending is on old task bills and saving goals since 29 December 2026. Still not on day card rows (inside the frozen guide)
+  or set-asides (they are entries inside the profile record, not rows that save by themselves). No mail says Queued.
+- fine:52: since 29 December 2026 a ping the server sends follows it too: the phone's worker swaps the words for plain ones unless he has
+  turned on Show Titles and Names (`public/sw.js` `plainWords`, `shared/alertRules.ts` `tellWorker`). A phone picks it up the first time
+  the app is opened after the update. fine:54: the server's ping has read his quiet hours since 0096. fine:53: rings in the iPhone app only.
+- fine:37: done 29 December 2026. The event sheet has a Time Zone row under Place (`schedule/zonePick.ts`), saved from every screen that
+  opens the sheet.
+- fine:88: a saving goal's bar is not drawn while amounts are hidden (29 December 2026). A bill found in mail keeps its amount (he has to
+  see what he approves).
 - fine:96: an AI action he taps on one private item still sends that item.
 - fine:92: a receipt written before this has no id, so it does not open its record.
 - M090: Missed is known only for a one week plan pinned to days.
 - M050: Restore brings a record back under its own id; links removed when it was deleted stay removed.
-- detail B: the conversation, Tasks and Schedule. Contacts and an area's page still open their own page.
+- detail B: done 29 December 2026. A contact, on Contacts and on an area's page, opens the one reading sheet first; Edit goes on to the
+  contact's own page.
 - W3, R4, C3 are working since 27 December 2026: a line that holds several jobs is a plan with a row, a receipt and an Undo for each, one Undo for all,
   and a job that depends on another waits for it. While You Were Away shows one group for each request.
 - M1: "separate conversations" is read as 30 minutes or more apart, because a correction carries no chat id.

@@ -65,10 +65,10 @@ describe("a failed AI turn names its cause, and his line is held", () => {
   });
 
   it("AI turned off says so, and that records and commands still work", async () => {
-    ai.complete.mockRejectedValue(new AIUnavailableError("AI_OFF", "AI is turned off in Settings."));
+    ai.complete.mockRejectedValue(new AIUnavailableError("AI_OFF", "AI is turned off in AI Control."));
     renderChat("u-fail-off");
     await ask(Q);
-    expect(await line(/^AI is turned off in Settings · I can still answer from your records and run commands/)).toHaveTextContent("when the AI is on");
+    expect(await line(/^AI is turned off in AI Control · I can still answer from your records and run commands/)).toHaveTextContent("when the AI is on");
   });
 
   it("a dropped connection is a connection problem, and he can send it now himself", async () => {
@@ -195,9 +195,9 @@ describe("a failure only the team can mend is handed to them", () => {
     await ask(Q);
     await screen.findByText(/^AI paused\. You reached your \$5 limit\./);
     expect(hand()).toBeNull();
-    ai.complete.mockRejectedValueOnce(new AIUnavailableError("AI_OFF", "AI is turned off in Settings."));
+    ai.complete.mockRejectedValueOnce(new AIUnavailableError("AI_OFF", "AI is turned off in AI Control."));
     await ask("What is the capital of Spain?");
-    await screen.findByText(/AI is turned off in Settings/);
+    await screen.findByText(/AI is turned off in AI Control/);
     expect(hand()).toBeNull();
     ai.complete.mockRejectedValueOnce(new AIProviderError("AI_PROVIDER_BUSY"));
     await ask("What is the capital of Italy?");

@@ -660,7 +660,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     // B1-2 (2026-09-04): "until" has to travel into the sheet too, or the
     // sheet's own default of "" reads as "forever" and onSave below writes
     // that back, silently erasing a real end date on any unrelated edit.
-    setSheet({ mode: "edit", id, occurrence, source: rowSource(e.source, e.moved), initial: { title: e.title, date: occurrence, start: e.start, end: e.end ?? "", category: e.category ?? "", location: e.location ?? "", recurrence: e.recurrence ?? "none", until: e.until ?? "", taskIds: e.taskIds ?? [], gym: !!e.gym, travelMin: e.travelMin ?? null, bufferMin: e.bufferMin ?? null, url: e.url ?? "", notes: e.notes ?? "", attendees: e.attendees ?? [], days: e.days ?? [], interval: e.interval ?? 1, nth: e.nth ?? [], projectId: e.projectId ?? "", personId: e.personId ?? "", remindMin: e.remindMin ?? null } });
+    setSheet({ mode: "edit", id, occurrence, source: rowSource(e.source, e.moved), initial: { title: e.title, date: occurrence, start: e.start, end: e.end ?? "", category: e.category ?? "", location: e.location ?? "", recurrence: e.recurrence ?? "none", until: e.until ?? "", taskIds: e.taskIds ?? [], gym: !!e.gym, travelMin: e.travelMin ?? null, bufferMin: e.bufferMin ?? null, url: e.url ?? "", notes: e.notes ?? "", attendees: e.attendees ?? [], days: e.days ?? [], interval: e.interval ?? 1, nth: e.nth ?? [], projectId: e.projectId ?? "", personId: e.personId ?? "", remindMin: e.remindMin ?? null, zone: e.zone ?? "" } });
     // UP-PLAT-26 (2026-09-06): Where You Were declared four kinds and only
     // two ever fired (restore/whereYouWere.ts:8-13). This is the third: an
     // event sheet opened is a spot, the same way a note editor opened is one
@@ -743,7 +743,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     let newEventDate: string | null = null;
     if (sheet?.mode === "new") {
       const created = await attemptWrite(async () => {
-        newEventId = await svc.createEvent(draft.title, { date: draft.date, start: draft.start, end: draft.end || undefined, category: draft.category || undefined, location: draft.location || undefined, recurrence: draft.recurrence, until: draft.until || undefined, days: draft.days, interval: draft.interval, nth: draft.nth, taskIds: draft.taskIds, travelMin: draft.travelMin ?? undefined, bufferMin: draft.bufferMin ?? undefined, url: draft.url, notes: draft.notes, projectId: draft.projectId || undefined, personId: draft.personId || undefined, remindMin: draft.remindMin ?? undefined });
+        newEventId = await svc.createEvent(draft.title, { date: draft.date, start: draft.start, end: draft.end || undefined, category: draft.category || undefined, location: draft.location || undefined, recurrence: draft.recurrence, until: draft.until || undefined, days: draft.days, interval: draft.interval, nth: draft.nth, taskIds: draft.taskIds, travelMin: draft.travelMin ?? undefined, bufferMin: draft.bufferMin ?? undefined, url: draft.url, notes: draft.notes, projectId: draft.projectId || undefined, personId: draft.personId || undefined, remindMin: draft.remindMin ?? undefined, zone: draft.zone || undefined });
         if (newEventId && draft.gym) await svc.editGymDoor(newEventId, true);
       });
       if (!created) newEventId = null;
@@ -763,7 +763,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
           // one occurrence off a recurring Zoom used to stand it up with no
           // link and no notes, so the call he was about to join lost the way
           // in at the moment he edited it.
-          const splitId = await svc.createEvent(draft.title, { date: draft.date, start: draft.start, end: draft.end || undefined, category: draft.category || undefined, location: draft.location || undefined, travelMin: draft.travelMin ?? undefined, bufferMin: draft.bufferMin ?? undefined, url: draft.url, notes: draft.notes, projectId: draft.projectId || undefined, personId: draft.personId || undefined, remindMin: draft.remindMin ?? undefined });
+          const splitId = await svc.createEvent(draft.title, { date: draft.date, start: draft.start, end: draft.end || undefined, category: draft.category || undefined, location: draft.location || undefined, travelMin: draft.travelMin ?? undefined, bufferMin: draft.bufferMin ?? undefined, url: draft.url, notes: draft.notes, projectId: draft.projectId || undefined, personId: draft.personId || undefined, remindMin: draft.remindMin ?? undefined, zone: draft.zone || undefined });
           if (splitId && draft.gym) await svc.editGymDoor(splitId, true);
         });
       } else {
@@ -798,6 +798,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
           await svc.editProject(id, draft.projectId || null);
           if (draft.personId !== undefined) await svc.editPerson(id, draft.personId || null);
           await svc.editRemind(id, draft.remindMin ?? null);
+          if (draft.zone !== undefined) await svc.editZone(id, draft.zone);
         });
       }
     }

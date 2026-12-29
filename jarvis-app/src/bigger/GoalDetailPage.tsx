@@ -1,3 +1,4 @@
+import { amountsHidden } from "../money/amountView";
 import { KindGlyph } from "../shared/anatomy";
 import { PageHero } from "../core/CorePage";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as RKeyboardEvent } from "react";
@@ -296,7 +297,7 @@ export default function GoalDetailPage({
         {target ? (
           <>
             <div className="bp-sub">{savingsLine(target, goal.data.saved)}</div>
-            {savedTotal(goal.data.saved) > 0 && (
+            {savedTotal(goal.data.saved) > 0 && !amountsHidden() && (
               <div className="bp-bar"><div className="bp-bar-fill" style={{ width: Math.max(2, savingsPct(target, goal.data.saved)) + "%" }} /></div>
             )}
           </>

@@ -523,3 +523,37 @@ it("cancelling an inline review restores the original time without a write",()=>
   expect(screen.getByLabelText("Start")).toHaveValue("09:00");
   expect(save).not.toHaveBeenCalled();
 });
+
+// THE ZONE IT HAPPENS IN, BY HAND (his pick, fine:37, "Local with event zone if different"; 29 December 2026).
+describe("EventSheet time zone", () => {
+  const cats = [{ id: "c1", name: "Work", color: "blue" as const }];
+  const base = { title: "Dinner", date: "2030-05-06", start: "19:00", end: "", category: "c1", location: "", recurrence: "none" as const };
+  const saveTwice = () => { fireEvent.click(screen.getByText("Review")); fireEvent.click(screen.getByText("Confirm")); };
+
+  it("the row stands under Place, reads Same as Yours, and an event never given a zone saves without one", () => {
+    const onSave = vi.fn();
+    render(<EventSheet mode="edit" initial={base} categories={cats} onSave={onSave} onCancel={() => {}} />);
+    expect(screen.getByRole("button", { name: /Time Zone/ })).toHaveTextContent("Same as Yours");
+    saveTwice();
+    expect(onSave).toHaveBeenCalled();
+    expect("zone" in (onSave.mock.calls[0]![0] as object)).toBe(false);
+  });
+
+  it("a picked place is saved as its zone, and taking it off saves the empty one", () => {
+    const onSave = vi.fn();
+    const { unmount } = render(<EventSheet mode="edit" initial={base} categories={cats} onSave={onSave} onCancel={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: /Time Zone/ }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Los Angeles" }));
+    saveTwice();
+    expect((onSave.mock.calls[0]![0] as { zone?: string }).zone).toBe("America/Los_Angeles");
+    unmount();
+
+    const again = vi.fn();
+    render(<EventSheet mode="edit" initial={{ ...base, zone: "America/Los_Angeles" }} categories={cats} onSave={again} onCancel={() => {}} />);
+    expect(screen.getByRole("button", { name: /Time Zone/ })).toHaveTextContent("Los Angeles");
+    fireEvent.click(screen.getByRole("button", { name: /Time Zone/ }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Same as Yours" }));
+    saveTwice();
+    expect((again.mock.calls[0]![0] as { zone?: string }).zone).toBe("");
+  });
+});

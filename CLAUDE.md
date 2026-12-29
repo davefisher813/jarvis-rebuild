@@ -47,7 +47,18 @@ the ones a future session would otherwise get wrong.
 - **Nothing real is compiled into the app** (28 December 2026). `money/trackerSeed.ts` held his own September statement, offered to every account and
   served to any visitor. It is made-up sample data now, every row named Sample and marked `sample`, with Remove on the page. A fixture, an example in
   a prompt or a placeholder is invented, never copied from his records. The old data is still in git history: rewriting that is his call.
-- Walk: `tools/speech/easy.mjs` (33 checks, an empty account and a full one). Chromium with a stand-in database, NOT his iPhone.
+- **The E-list** (29 December 2026; record `docs/catalog/EASY-LIST-2026-12-29.md`). A record's sheet leads with its finish ("Mark Done"), then the
+  day, then the rest, Delete last (`core/RecordSheet.tsx` `isFinish`, `inOrder`); its close word is Close. A page's foot that must stay in sight
+  carries `data-page-foot` or Full Day's fold hides it (`today/oneOpen.ts`). How many tasks are open is ONE function for the page and the
+  conversation (`tasks/allTasks.ts` `openTasks`). "Bring back X" is read in code (`chat/getBack.ts`). The tier offer is `suggest/ownEvents.ts`,
+  through the gate, his tap only.
+- **A contact is read in the one sheet first** (detail B, 29 December 2026; `core/recordViews.tsx` `RecordDoor` in `PeopleFlow` and
+  `CategoryDetail`). Record of that landing and of every pick that could not go in, with its reason: `docs/catalog/SELECTIONS-2026-12-29.md`.
+- **A locked screen says the kind, never his words, for a server ping too** (fine:52; `public/sw.js` `plainWords`). The page leaves his one
+  switch where the worker can read it (`shared/alertRules.ts` `tellWorker`). Unreadable is private. Nothing in there may stop the alert.
+- **An event sheet field is wired at every screen that opens the sheet** (`laws/sheetFields.test.ts`); the Time Zone row (fine:37,
+  `schedule/zonePick.ts`) is saved only when it was set or is being taken off.
+- Walk: `tools/speech/easy.mjs` (52 checks, an empty account and a full one), `sample.mjs` (11), `searchEasy.mjs` (27). Chromium with a stand-in database, NOT his iPhone.
 
 ## A door per named agent (Dave through Alfred, 27 December 2026). Record: `docs/catalog/NAMED-DOORS-2026-12-27.md`
 
@@ -565,7 +576,7 @@ the build fails. The orders live in `core/orders.ts` (his rulings, by id) and th
 things leads with `KindGlyph` or `RowMark`, note rows and the home day included, and a line that is no thing is named one by one in `NOT_A_THING`. State: `docs/catalog/CATALOG-STATE.md`. A new page writes its own true sentence. Design Picks is on the Schedule page as well as in System. Text below that calls D3 to D5 open is history. Amended the same day by Alfred's live check (build e745907, six misses the gate had passed): a check is NOT an icon, so a task line is its check, then
 its kind's icon, then its words; every settings, menu and options line has a named icon (`shared/lineIcons.tsx`, required by `OptionRow` and `DangerRow`, refused
 by the gate on any kit `Row`, `Switch` or `Menu` without one); a notice wears the 20px icon, no tile; Email's warnings and review line have theirs. Full Day (Home's "All Tasks") opens on the
-signed head with the greeting in its sentence (`today/greeting.ts`, `fullDaySentence`), which retires the 38px greeting title; its lists stand on the page. Full Day stays an exception BY NAME all the same (Alfred, 22 December, evening: "Dave's ruling stands"), first of five in `NOT_MOVED`; do not list it as moved. The demo build never draws live Email's banners: look at them in a bench of the real `EmailFlow`.
+signed head with the greeting in its sentence (`today/greeting.ts`, `fullDaySentence`), which retires the 38px greeting title; its lists stand on the page. Full Day stays an exception BY NAME all the same (Alfred, 22 December, evening: "Dave's ruling stands"), first of four in `NOT_MOVED` (the admin page and the two public booking pages moved on 29 December 2026); do not list it as moved. The demo build never draws live Email's banners: look at them in a bench of the real `EmailFlow`.
 
 "Do NOT lock in HAiGEN's current design ... Enforcing it now would freeze the wrong thing." The system is designed first and Dave
 signs it: `docs/catalog/HAiGEN-DESIGN-SYSTEM.md` (every page placed, seventeen decisions: F1 to F7 the form, D3 to D12 inside a place; F7 is the agents' conversation, the Room, as a place with a toggle on the main screen, Dave 2026-12-21) and its sign-off page, the artifact

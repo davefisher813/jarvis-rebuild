@@ -37,7 +37,9 @@ function Seeded() {
 describe("a message about the thing that is still open (BRAIN-F-24)", () => {
   it("drafts about that task, not a generic check-in", async () => {
     render(<NotesProvider userId="msg-f24"><Seeded /></NotesProvider>);
+    // A contact is read in the one sheet first (detail B); its Edit goes on to the contact's page.
     fireEvent.click(await screen.findByText("Marco Vidal"));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     await screen.findByText("Still Open");
     // A title is shown in Title Case (stored as typed); a name joined to it by a separator is dropped on the person's own page,
     // but one in the middle of a sentence stays, because without it the words stop making sense.

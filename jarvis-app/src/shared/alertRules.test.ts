@@ -62,3 +62,31 @@ describe("quiet hours (fine:54)", () => {
     expect(pending.get(9101)!.title).toBe("Event Reminder");
   });
 });
+
+// THE WORKER READS THE SAME SWITCH (29 December 2026): a ping the server sends is drawn by public/sw.js, which cannot read the page's
+// storage. The one word it needs is left where it looks, under the names the worker itself uses.
+describe("the lock screen switch reaches the worker", () => {
+  it("leaves one word, and no name or time, where the worker looks", async () => {
+    const put = new Map<string, string>();
+    vi.stubGlobal("caches", { open: async (name: string) => ({ put: async (key: string, res: Response) => { put.set(name + " " + key, await res.text()); } }) });
+    const { rememberAlertRules, WORKER_RULES } = await import("./alertRules");
+    rememberAlertRules({ overdue: true, events: true, goals: true, lockDetails: true, quietHours: true, quietFrom: "21:00", quietTo: "07:00" });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(put.get(`${WORKER_RULES.cache} ${WORKER_RULES.key}`)).toBe('{"details":true}');
+    rememberAlertRules(undefined);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(put.get(`${WORKER_RULES.cache} ${WORKER_RULES.key}`)).toBe('{"details":false}');
+    vi.unstubAllGlobals();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => shelf.get(k) ?? null, setItem: (k: string, v: string) => { shelf.set(k, v); }, removeItem: (k: string) => { shelf.delete(k); } });
+  });
+
+  it("the page and the worker call the store by the same names", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { WORKER_RULES } = await import("./alertRules");
+    const sw = readFileSync(join(process.cwd(), "public", "sw.js"), "utf8");
+    expect(sw).toContain(`"${WORKER_RULES.cache}"`);
+    expect(sw).toContain(`"${WORKER_RULES.key}"`);
+    expect(sw).toMatch(/KEEP = \[[^\]]*RULES_CACHE/);
+  });
+});
