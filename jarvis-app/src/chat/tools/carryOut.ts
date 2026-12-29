@@ -23,6 +23,7 @@ import type { Executed } from "./execute";
 import { DELETED_WORD, RESTORED_WORD, deletedNoun, eventFacts, sameEvent, sameTask, taskFacts, type AppChange, type DeletedOf, type RestoredOf } from "./changes";
 import { EDIT_NOUN, editReceipt, fieldsOf, saysOf, type EditOf, type RecordSet } from "./edits";
 import { isOther, otherSays, otherSubject, type OtherChange } from "./otherChanges";
+import { writtenLine, type Written } from "./written";
 import { fingerprint, playSteps, type StepKind, type UndoStep } from "./undoSteps";
 
 type Logged = Pick<SetLogged, "where" | "name" | "at">;
@@ -32,7 +33,7 @@ export interface OwnWrites {
   /** A record as it is now, or null. */
   read(of: StepKind, id: string): Promise<unknown>;
   /** A thing his words saved, as it is now. undefined for a kind that is not read back. */
-  readSaved(s: SavedEntity): Promise<unknown>;
+  readSaved(s: SavedEntity): Promise<Written | null | undefined>;
   save(p: PlannedSave): Promise<{ saved: SavedEntity[]; /** The Brain has no room for it. */ full?: true; /** Why Money would not take it. */ note?: string }>;
   unsave(s: SavedEntity): Promise<void>;
   drop(of: StepKind, id: string): Promise<void>;
@@ -94,12 +95,14 @@ const rings = (r: RecordRef, yes: boolean): RecordRef => (yes ? { ...r, as: "rem
 /** What several saved things of one kind are called. */
 const SEVERAL: Record<string, string> = { task: "Tasks", reminder: "Reminders", event: "Events", note: "Notes", person: "Contacts", decision: "Decisions" };
 
-type Done = { receipt: string; toast: string; refs: RecordRef[]; steps: UndoStep[]; /** The line once it is undone. */ back: string; rest?: AppChange };
+type Done = { receipt: string; toast: string; refs: RecordRef[]; steps: UndoStep[]; /** The line once it is undone. */ back: string; rest?: AppChange; written?: PlannedSave[]; unverified?: true };
 const done = (own: OwnWrites, d: Done): Executed => ({
   ok: true, receipt: d.receipt, toast: d.toast, refs: d.refs, back: d.back,
   undo: async () => { await playSteps(d.steps, own); },
   ...(d.steps.length ? { kept: { kind: "steps" as const, steps: d.steps } } : {}),
   ...(d.rest ? { rest: d.rest } : {}),
+  ...(d.written ? { written: d.written } : {}),
+  ...(d.unverified ? { unverified: true } : {}),
 });
 
 export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> {
@@ -403,26 +406,33 @@ async function editOne(c: Extract<AppChange, { kind: "edit" }>, day: string, own
 const dayCopy = (e: EventData) => ({ ...(e.category ? { category: e.category } : {}), ...(e.location ? { location: e.location } : {}), ...(typeof e.remindMin === "number" ? { remindMin: e.remindMin } : {}), ...carriedFields(e) });
 
 async function save(c: Extract<AppChange, { kind: "save" }>, own: OwnWrites): Promise<Executed> {
-  const saved: SavedEntity[] = [], missed: PlannedSave[] = [];
-  let full = false, note: string | undefined, lost = false;
+  const saved: SavedEntity[] = [], kept: PlannedSave[] = [], missed: PlannedSave[] = [], steps: UndoStep[] = [];
+  let full = false, note: string | undefined, lost = false, unverified = false;
   const ringing = new Set<string>();
   for (const p of c.plan) {
-    try {
-      const r = await own.save(p);
-      if (r.full) full = true;
-      if (r.note) note = r.note;
-      if (r.saved.length) saved.push(...r.saved); else missed.push(p);
-      if (p.kind === "task" && p.result?.reminder) for (const s of r.saved) if (s.kind === "task") ringing.add(s.id);
-    } catch { missed.push(p); lost = true; }
+    let r;
+    try { r = await own.save(p); }
+    catch { missed.push(p); lost = true; continue; }
+    if (r.full) full = true;
+    if (r.note) note = r.note;
+    if (!r.saved.length) { missed.push(p); continue; }
+    for (const entity of r.saved) {
+      const row = await own.readSaved(entity).catch(() => null);
+      if (row === null) unverified = true;
+      const line = writtenLine(p, entity, row);
+      const s = { ...entity, title: line.title };
+      if (line.result?.reminder) ringing.add(s.id);
+      saved.push(s);
+      kept.push(line);
+      const print = await fingerprint(row);
+      steps.push({ act: "unsave", entity: s, ...(print ? { v: print } : {}) });
+    }
   }
-  if (!saved.length) return failed(full ? "The Brain is full · Prune it in What HAiGEN Knows" : lost ? OFFLINE : note ?? "Nothing to save in that");
+  if (!saved.length) {
+    const why = full ? "The Brain is full · Prune it in What HAiGEN Knows" : lost ? OFFLINE : note ?? "Nothing to save in that";
+    return failed(c.plan.length === 1 ? why : [why, ...missed.map((p) => `Not Saved: ${p.title}`)].join("\n"));
+  }
   const names = { area: (id: string) => c.names?.[id], person: (id: string) => c.names?.[id] };
-  const kept = c.plan.filter((p) => !missed.includes(p));
-  const steps: UndoStep[] = [];
-  for (const s of saved) {
-    const print = await fingerprint(await own.readSaved(s).catch(() => undefined));
-    steps.push({ act: "unsave", entity: s, ...(print ? { v: print } : {}) });
-  }
   const first = saved[0]!, one = saved.length === 1 || sameThings(kept).length === 1;
   // SEVERAL AT ONCE, AND THE RECEIPT SAYS WHAT THEY ARE (Dave, 28 December 2026: a receipt says what kind of thing it made). "Saved 2 items" named no kind
   // and had no link that did. All of one kind are called that; a mix is still counted as items, with each line under it.
@@ -432,7 +442,7 @@ async function save(c: Extract<AppChange, { kind: "save" }>, own: OwnWrites): Pr
     ...missed.map((p) => `Not Saved: ${p.title}${full && p.kind === "fact" ? " · The Brain is full" : ""}`),
   ];
   return done(own, {
-    receipt: lines.join("\n"), toast: one ? "Saved" : many,
+    receipt: lines.join("\n"), toast: one ? "Saved" : many, written: kept, ...(unverified ? { unverified: true } : {}),
     refs: saved.map((s) => rings(ref(s.kind, s.id, s.title), ringing.has(s.id))), steps,
     back: "Undone · Nothing Is Saved",
     ...(missed.length ? { rest: { ...c, plan: missed } } : {}),

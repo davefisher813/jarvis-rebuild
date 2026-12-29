@@ -112,8 +112,18 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
         case "bill": return (await k.ledger?.getBill(id))?.data ?? null;
       }
     },
-    // Only what the app reads back today: the rest are taken back by their own rules (undoSaved).
-    readSaved: async (e) => (e.kind === "event" ? events().event(e.id) : e.kind === "task" && !e.bill && !e.expense ? tasks.task(e.id) : undefined),
+    // The receipt and the guard on its Undo use the same snapshot.
+    readSaved: async (e) => {
+      switch (e.kind) {
+        case "event": return events().event(e.id);
+        case "task": return !e.bill && !e.expense ? tasks.task(e.id) : undefined;
+        case "note": return s.kept.notes.note(e.id);
+        case "decision": return (await decisions.get(e.id))?.data ?? null;
+        case "expense": return expense(e.id);
+        case "bill": return (await s.kept.ledger?.getBill(e.id))?.data ?? null;
+        default: return undefined;
+      }
+    },
     save: async (p) => {
       const saved: SavedEntity[] = [];
       let full = false, note: string | undefined;

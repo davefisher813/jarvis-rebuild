@@ -532,8 +532,11 @@ export class Asks {
       return { text, provenance: { kind: "records", ask: { ...kept, state: "failed", at: now, error: ran.message, ...(look ? { look: true as const } : {}) } } };
     }
     // What it runs into is said on the receipt too: a change made with no card had no other place to say it.
-    const clash = c.kind === "move_event" || c.kind === "save" ? clashesOf(c, await this.d().events().catch(() => []), this.d().home()) : [];
-    const proof = await this.d().proof(ran).catch(() => undefined), flip = flipOf(c, ran.refs[0]);
+    const written = c.kind === "save" && ran.written ? { ...c, plan: ran.written } : c;
+    const clash = written.kind === "move_event" || written.kind === "save" ? clashesOf(written, await this.d().events().catch(() => []), this.d().home()) : [];
+    const read = await this.d().proof(ran).catch(() => ({ state: "uncertain" as const }));
+    const proof = ran.unverified && read?.state !== "queued" ? { state: "uncertain" as const } : read;
+    const flip = ran.rest || ran.unverified ? null : flipOf(written, ran.refs[0]);
     const draft = c.kind === "draft_message";
     return {
       text: [ran.receipt, ...clash].join("\n"),
