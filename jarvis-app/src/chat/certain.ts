@@ -2,7 +2,7 @@
 //
 // 592 lines that nobody who worked on this had seen, written to be said to it. What the app was sure of by itself came out right about 5 times in 10, and after a
 // round of fixes still only 6 or 7 on lines that were new again: the readers were put right for the lines in front of us, and the next hundred were different ones.
-// What the AI read came out right about 93 times in 100. A list of what is wrong with a reading is never finished. So this is a list of what is right with one:
+// What the AI read came out right about 9 times in 10, and never wrong. A list of what is wrong with a reading is never finished. So this is a list of what is right with one:
 //
 //   - what a thing would be called is words that name one: no "it", no "me", no "because", no day, no stop, and no number that counts nothing;
 //   - every number, every day, every month and every length of time he said is in what comes of the line, as he said it or as what it comes to;

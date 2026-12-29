@@ -42,6 +42,15 @@ describe("several things in one breath", () => {
     expect(made(await read("move dinner to 8, Friday", d))).toEqual(["move_event"]);
     expect(made(await read("Dentist. Friday at 2.", d))).toEqual(["event Dentist"]);
   });
+  it("a place his calendar has already is where it is, and no part of what it is called; any other stays as he said it", async () => {
+    const d = await his(); await event(d, "Team Practice", { date: day(2), start: "17:00", end: "18:00", location: "Kerrigan Park" });
+    const where = async (line: string, w = d) => (await read(line, w)).flatMap((p) => (p.read.kind === "do" ? p.read.jobs.flatMap((j) => (j.content.kind === "save" ? j.content.plan.map((x) => [x.title, x.result?.place ?? null, x.result?.title]) : [])) : []));
+    for (const line of ["team photos tomorrow 5:15 to 6 at Kerrigan", "team photos tomorrow 5:15 to 6 at kerrigan park"]) expect(await where(line)).toEqual([["Team Photos", "Kerrigan Park", "Team Photos"]]);
+    expect(await where("team photos tomorrow 5:15 to 6 at Kerrigan", await his())).toEqual([["Team Photos at Kerrigan", null, "Team Photos at Kerrigan"]]);
+    // Two places that fit are no place he can be taken to mean.
+    await event(d, "Film", { date: day(2), start: "19:00", end: "20:00", location: "Kerrigan Gym" });
+    expect((await where("team photos tomorrow 5:15 to 6 at Kerrigan"))[0]![1]).toBeNull();
+  });
   it("a list of days is one breath, and is never cut in the middle", async () => {
     const parts = await read("hitters group mon wed fri 4 to 530 next week only", await his());
     expect(kinds(parts)).toEqual(["do"]); expect(made(parts)).toEqual(["event Hitters Group", "event Hitters Group", "event Hitters Group"]);
