@@ -964,7 +964,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     atFoot.current = true;
     setBack(null);
     // The message it answers goes with it from here, so what he picks while this one waits its turn is the next line's.
-    const s = sayNext(boxKey, { ...m, reply: takeReply(thread) }, m.again?.id);
+    const reply = takeReply(thread);
+    let s: Saying;
+    try { s = sayNext(boxKey, { ...m, reply }, m.again?.id, true); }
+    catch (e) { if (reply) giveReply(thread, reply); throw e; }
     // WHAT HE SAYS IS NEVER AN ANSWER TO A CARD (26 December 2026: his next message turned down every card he had not got to). A card stays
     // where it is until he taps it, or tells it never mind. Words he sends while he is answering one belong to that one.
     if (answering) { answers.current.set(s.id, answering.id); setAnswering(null); }

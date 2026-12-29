@@ -40,6 +40,14 @@ it("the menu is pushed back to the left, and scrolling it does not close it", ()
 
 describe("a swipe in from the left edge", () => {
   const boxes = () => vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+  it("never sends an editing gesture Home, even from the first pixel", () => {
+    boxes();
+    const home = vi.fn();
+    render(<App><header className="shell-bar"><div className="shell-back"><button onClick={home}>Home</button></div></header>
+      <div className="chat-bar"><textarea aria-label="Draft" /><button>Send</button></div></App>);
+    for (const el of [screen.getByLabelText("Draft"), screen.getByText("Send")]) drag(el, [1, 300], [230, 300]);
+    expect(home).not.toHaveBeenCalled();
+  });
   const page = (nested: boolean) => {
     const home = vi.fn(), back = vi.fn();
     render(<App><header className="shell-bar"><div className="shell-back"><button onClick={home}>Conversation</button></div></header><main className="app-scroll">{nested && <button className="nav-back" onClick={back}>Settings</button>}<p>Words</p></main></App>);

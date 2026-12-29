@@ -47,6 +47,8 @@ export function useTouchMoves(edgeBack = !inBrowserTab()): void {
         if (on.closest(TOP)) sheet = { card, scrim, y: t.clientY, at: Date.now(), dy: 0 };
         return;
       }
+      // A selection drag or a swipe across the composer belongs to the editor.
+      if (on.closest(HELD + ", .chat-bar")) return;
       if (edgeBack && t.clientX <= EDGE && !document.querySelector(LAYER_SELECTOR)) { edge = { x: t.clientX, y: t.clientY }; return; }
       const scroll = on.closest<HTMLElement>(".app-scroll");
       if (!scroll || scroll.scrollTop > 0 || on.closest(HELD) || document.querySelector(".email-pull") || document.querySelector(LAYER_SELECTOR)) return;

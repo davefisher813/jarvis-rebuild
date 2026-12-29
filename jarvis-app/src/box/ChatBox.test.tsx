@@ -97,3 +97,17 @@ describe("one line above the box", () => {
     expect(act).toHaveBeenCalledOnce();
   });
 });
+
+it("an iPhone keyboard committing a candidate cannot also send it", () => {
+  const sent = vi.fn();
+  draw("chat:ime", sent);
+  type("Draft");
+  fireEvent.compositionStart(box());
+  fireEvent.keyDown(box(), { key: "Enter", ctrlKey: true });
+  fireEvent.compositionEnd(box());
+  fireEvent.keyDown(box(), { key: "Enter", keyCode: 229, ctrlKey: true });
+  expect(sent).not.toHaveBeenCalled();
+  expect(box()).toHaveValue("Draft");
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(sent).toHaveBeenCalledTimes(1);
+});

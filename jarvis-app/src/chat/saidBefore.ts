@@ -20,10 +20,18 @@ const first = (s: string) => s.trim().split("\n").filter(Boolean).slice(0, 2).jo
 export interface Turn { his: ChatMessage; after: ChatMessage[] }
 export function turnsOf(msgs: readonly ChatMessage[]): Turn[] {
   const out: Turn[] = [];
+  // The all-chats timeline interleaves threads. A delayed answer belongs only to
+  // the most recent question in its own thread, even if another chat spoke last.
+  const latest = new Map<string, Turn>();
   for (const m of msgs) {
     // One he forwarded here from another conversation was said there, and was answered there.
     if (m.data.receipt || m.data.fwd) continue;
-    if (m.data.role === "user") out.push({ his: m, after: [] }); else out.at(-1)?.after.push(m);
+    const thread = m.data.chat ?? "";
+    if (m.data.role === "user") {
+      const turn: Turn = { his: m, after: [] };
+      latest.set(thread, turn);
+      out.push(turn);
+    } else latest.get(thread)?.after.push(m);
   }
   return out;
 }
@@ -70,8 +78,12 @@ export function linesOf(msgs: readonly ChatMessage[], o: Span & { around?: strin
   if (o.around) {
     const at = all.findIndex((m) => m.id === o.around);
     if (at < 0) return { lines: [], more: 0 };
-    const from = Math.max(0, at - Math.floor(limit / 2)), lines = all.slice(from, from + limit);
-    return { lines, more: all.length - lines.length };
+    const thread = all[at]!.data.chat ?? "";
+    const same = all.filter((m) => (m.data.chat ?? "") === thread);
+    const index = same.indexOf(all[at]!);
+    const from = Math.max(0, Math.min(index - Math.floor(limit / 2), same.length - limit));
+    const lines = same.slice(from, from + limit);
+    return { lines, more: same.length - lines.length };
   }
   const rows = all.filter((m) => inside(m, o));
   return { lines: rows.slice(-limit), more: Math.max(0, rows.length - limit) };

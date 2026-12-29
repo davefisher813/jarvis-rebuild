@@ -12,7 +12,7 @@ import BoxNote, { VoiceLine, type Note } from "./BoxNote";
 import { MAX_PICKED } from "./picture";
 import { ALLOWED_UPLOAD_TYPES, UPLOAD_TOO_BIG_MESSAGE, MAX_UPLOAD_BYTES } from "../shared/fileStorage";
 import { usePicture } from "./usePicture";
-import { dropFile, hearBox, keepBox, keepFile, lateWords, readBox, sameAgain, type BoxDraft, type BoxFile, type CameBack } from "./keep";
+import { BoxStorageError, dropFile, hearBox, keepBox, keepFile, lateWords, readBox, sameAgain, type BoxDraft, type BoxFile, type CameBack } from "./keep";
 
 // THE CHAT BOX, ONE FOR BOTH CONVERSATIONS (Dave, 23 December 2026: "I want this chat box full audited and improved to the max. It should have all of the
 // specs that muse has."). What he can count on, held by box/*.test.tsx and laws/chatBox.test.ts:
@@ -85,6 +85,7 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
   const now = useRef(draft); now.current = draft;
   const [why, setWhy] = useState<string | null>(null);
   const [micAsk, setMicAsk] = useState(false);
+  const composing = useRef(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const base = useRef<string | null>(null);
@@ -150,7 +151,9 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
     draft: () => ({ ...now.current, text: settled() }),
     give: (d, force = false) => {
       const empty = !settled().trim() && now.current.files.length === 0;
-      if (!empty && !force) return false;
+      if (!force && (!empty || hearing || hearingNow.current || composing.current)) return false;
+      // Do not release the failed queue entry until its replacement is safe on disk.
+      if (!force && d.was && !keepBox(boxKey, { text: d.text ?? "", files: d.files ?? [], ...d, to: d.to ?? to })) return false;
       base.current = null;
       hearingNow.current = "";
       change({ text: d.text ?? "", files: d.files ?? [], pasted: d.pasted ?? null, was: d.was ?? null });
@@ -192,7 +195,13 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
     const d = now.current, text = settled().trim();
     if (hearing) { setSendAfter(true); if (dictation.status === "listening") dictation.stop(); return; }
     if (!text && d.files.length === 0) return;
-    if (onSend({ text, files: d.files, pasted: d.pasted && text.includes(d.pasted) ? d.pasted : null, again: sameAgain(d.was, text, d.files) }) === false) return;
+    try {
+      if (onSend({ text, files: d.files, pasted: d.pasted && text.includes(d.pasted) ? d.pasted : null, again: sameAgain(d.was, text, d.files) }) === false) return;
+    } catch (e) {
+      if (!(e instanceof BoxStorageError)) throw e;
+      setWhy("Not Sent · Free Up Storage and Tap Send Again");
+      return;
+    }
     base.current = null;
     hearingNow.current = "";
     setWhy(null);
@@ -237,7 +246,8 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
             else change({ ...now.current, text: whole, pasted: cleanPaste(text) });
             requestAnimationFrame(() => { b.setSelectionRange(at, at); if (at === whole.length) b.scrollTop = b.scrollHeight; });
           }}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (e.metaKey || e.ctrlKey || !onPhone())) { e.preventDefault(); send(); } }} />
+          onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
+          onKeyDown={(e) => { if (!composing.current && e.nativeEvent.keyCode !== 229 && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (e.metaKey || e.ctrlKey || !onPhone())) { e.preventDefault(); send(); } }} />
       </div>
       {!filled && !hearing && aside}
       {!filled && !hearing && onStop ? <button type="button" key="stop" className="chat-send chat-stop" aria-label="Stop" onClick={onStop}><span className="chat-stop-mark" /></button>
