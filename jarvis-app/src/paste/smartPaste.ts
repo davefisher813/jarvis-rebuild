@@ -505,7 +505,7 @@ function asPlanned(e: ParsedEntity, reading: Reading, unsure = reading.unsure): 
   const r = reading.result, inferred = reading.ruleRead ? e.inferred : reading.kept;
   return {
     kind: r.bill ? "bill" : r.expense ? "expense" : r.kind, title: r.title, result: r, ...(unsure ? { unsure: true } : {}), ...(reading.alt ? { alt: reading.alt } : {}),
-    write: { raw: e.raw, ...(inferred.length ? { inferred: [...inferred] } : {}), ...(e.personChoices ? { personChoices: e.personChoices } : {}) },
+    write: { raw: e.raw, ...(e.heading ? { details: e.heading } : {}), ...(inferred.length ? { inferred: [...inferred] } : {}), ...(e.personChoices ? { personChoices: e.personChoices } : {}) },
   };
 }
 

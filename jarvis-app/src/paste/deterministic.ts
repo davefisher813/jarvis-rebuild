@@ -106,6 +106,8 @@ export interface ParsedEntity {
   raw: string;
   /** One part of a line, with what the first part said for it put back: "buy milk" after "remind me to call Kim and" (parts.ts). */
   words?: string;
+  /** The list this item came from, to keep in its own task details. */
+  heading?: string;
 }
 
 import { selfFact } from "./selfFact";
@@ -121,6 +123,7 @@ import { isWhenOnly, remindMe as remindMeLine } from "./remindWords";
 import { EVENT_WORD, clocksOf, endAfter, firstDay, firstOf, matchDue, matchSoon, matchStretch, nextDate, readWhen, reminderRule, sameNight, settle, type TimeHit, matchBegins } from "./when";
 import { eventTitle } from "./eventTitle";
 import { readParts } from "./parts";
+import { listRows, noteBody } from "./listRows";
 export { resolveDay, resolveRepeat, resolveTime } from "./when";
 
 // Title Case is one implementation for the whole app; the number rule lives
@@ -148,7 +151,7 @@ export interface CaptureContext {
   people?: { id: string; name: string; aliases?: string[] }[];
   /** The names of the people he knows, for telling somebody he pays from a company that bills him. Nobody is attached to anything by them. */
   knows?: readonly string[];
-  projects?: { id: string; title: string }[];
+  projects?: { id: string; title: string; category?: string }[];
   // Phase 0.5 (PHASE05-DESIGN.md): the unanchored follow up opener named in
   // Phase 0 D11. Passed by smartPaste behind memory_v1; absent, the anchored
   // openers alone decide, byte for byte as before.
@@ -840,11 +843,38 @@ export function eachDay(e: ParsedEntity): ParsedEntity[] {
   return [first, ...(also ?? []).map((x) => ({ ...first, ...x }))].flatMap((x) => [x, ...(alsoOn ?? []).map((date) => ({ ...x, date }))]);
 }
 
+/** A structured list supplies the intent even for short labels without a verb.
+ * Its headings are context. Explicit dates and tags on an item take priority. */
+export function parseList(text: string, today: string, ctx: CaptureContext = {}): { entities: ParsedEntity[]; day?: string } | null {
+  if (!/[\r\n\v\f\u0085\u2028\u2029]/.test(text.trim())) return null;
+  const body = noteBody(text);
+  if (body) return { entities: [{ kind: "note", title: titleCase(headline(body, 6)), raw: text.trim(), body, confident: true, inferred: [] }] };
+  const rows = listRows(text, today, ctx, sureTask);
+  if (!rows) return null;
+  const entities = rows.flatMap(({ words, day, heading, category, projectId }) => {
+    const e = classifyLine(words, today, { ...ctx, day: day ?? ctx.day });
+    if (e.kind === "note" && !noteBody(words) && !/^note\b/i.test(words)) {
+      // A URL or a long action in a checklist is still an action.
+      return [{ kind: "task" as const, title: titleCase(words), raw: words, confident: true, inferred: [], date: day ?? ctx.day, heading, category, projectId }];
+    }
+    if (e.kind === "task" && !e.bill && !e.expense) {
+      if (!e.often && !e.dayClash) e.confident = true;
+      if (projectId && (!e.category || e.category === category)) e.projectId = projectId;
+      if (heading) e.heading = heading;
+    }
+    if (category && !e.category && !e.bill && !e.expense) e.category = category;
+    return eachDay(e);
+  });
+  return { entities, day: rows.at(-1)?.day };
+}
+
 // The whole paste. Multi-entity ONLY on the unambiguous split: two or more
 // non-empty lines, each read on its own. Anything single-line is one entity.
 // A paste of many long lines that all read as notes collapses to ONE note
 // holding the paste verbatim (splitting an article into 14 notes helps nobody).
 export function parsePaste(text: string, today: string, ctx: CaptureContext = {}): ParseOutcome {
+  const list = parseList(text, today, ctx);
+  if (list) return { entities: list.entities, confident: list.entities.every((e) => e.confident) };
   const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
   if (lines.length === 0) return { entities: [], confident: true };
   if (lines.length === 1) {
