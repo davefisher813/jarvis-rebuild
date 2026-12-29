@@ -79,7 +79,7 @@ function said(w: W): string | null {
     return "start" in d || "date" in d ? `move|${name}|${"start" in d ? d.start : ""}` : null;
   }
   if (w.type === "task") {
-    if (w.op === "create") return d.reminder ? `remind|${d.text}|${(d.reminder as { time?: string }).time ?? ""}` : `task|${d.text}|${d.due ?? ""}`;
+    if (w.op === "create") return d.reminder ? `remind|${d.text}|${(d.reminder as { time?: string }).time ?? ""}` : `task|${d.text}|${d.due ?? ""}${d.recurrence ? `|${d.recurrence}` : ""}`;
     if (w.op === "del") return `deltask|${name}`;
     if (d.done === true) return `done|${name}`;
     return "due" in d ? `due|${name}|${d.due ?? ""}` : null;
@@ -112,7 +112,7 @@ function fits(alt: string, wrote: string[], answered: boolean, asked: boolean): 
   if (k === "note" || k === "fact" || k === "decision" || k === "bill" || k === "set" || k === "health") return true;
   if (!same(wt, title)) return false;
   if (k === "event") return wx === labelDay(x) && wy === y;
-  if (k === "task") return x ? wx === labelDay(x) : true;
+  if (k === "task") return (!x || wx === labelDay(x)) && (!y || wy === y);
   if (k === "due") return wx === labelDay(x);
   if (k === "remind") return x === "any" ? true : x === "morning" ? wx >= "05:00" && wx <= "11:00" : wx === x;
   if (k === "move") return wx === x;

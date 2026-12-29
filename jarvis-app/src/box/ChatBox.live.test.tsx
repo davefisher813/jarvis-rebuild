@@ -235,6 +235,38 @@ describe("words being heard are shown, and are not his draft yet", () => {
     expect(box().value).toBe("Call the school Half a day Friday.");
   });
 
+  it("keeps only the handed-in draft through changing previews and cancellation", () => {
+    const h: { current: import("./ChatBox").ChatBoxHandle | null } = { current: null };
+    mic.state = { ...mic.state, status: "listening", startedAt: Date.now() };
+    render(<ChatBox ref={h} boxKey={KEY} label="Message" placeholder="Say It" onSend={vi.fn()} />);
+    hear("on Mon");
+    act(() => { expect(h.current!.give({ text: "Call", pasted: "Call" })).toBe(true); });
+    expect(box()).toHaveValue("Call on Mon");
+    hear("on Monday");
+    expect(box()).toHaveValue("Call on Monday");
+    expect(readBox(KEY)).toMatchObject({ text: "Call", pasted: "Call" });
+    expect(h.current!.give({ text: "Second draft" })).toBe(false);
+    hear("", true);
+    expect(box()).toHaveValue("Call");
+  });
+
+  it("never mixes a failed send or a draft arriving after Send into the recording", () => {
+    const h: { current: import("./ChatBox").ChatBoxHandle | null } = { current: null };
+    const sent = vi.fn();
+    mic.state = { ...mic.state, status: "listening", startedAt: Date.now() };
+    const ui = () => <ChatBox ref={h} boxKey={KEY} label="Message" placeholder="Say It" onSend={(s) => sent(s)} />;
+    const r = render(ui());
+    hear("Bring");
+    expect(h.current!.give({ text: "Earlier", was: { id: "one", text: "Earlier", files: [], to: null } })).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(h.current!.give({ text: "Later" })).toBe(false);
+    expect(readBox(KEY).text).toBe("");
+    hear("Bring water", true);
+    mic.state = { ...mic.state, status: "idle" };
+    r.rerender(ui());
+    expect(sent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: "Bring water" }));
+  });
+
   it("thrown away takes the preview out and leaves what he typed", () => {
     const m = mount();
     fireEvent.change(box(), { target: { value: "Note" } });

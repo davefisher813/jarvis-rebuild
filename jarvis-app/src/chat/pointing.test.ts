@@ -8,6 +8,8 @@ describe("words that point", () => {
     ["the first two", "1,2"], ["the first one", "1"], ["the second task", "2"], ["the last one", "4"], ["the last two", "3,4"], ["the third", "3"], ["first and third", "1,3"], ["the first, second and fourth", "1,2,4"],
     ["number 2", "2"], ["#3", "3"], ["numbers 2 and 3", "2,3"], ["1 and 3", "1,3"], ["all of them", "1,2,3,4"], ["those", "1,2,3,4"], ["all four", "1,2,3,4"], ["both", "nothing"], ["the 2nd one", "2"], ["the top one", "1"],
     ["the fifth one", "nothing"], ["it", "nothing"], ["the first couple", "1,2"], ["the second to last one", "3"],
+    ["that second one", "2"], ["this third task", "3"], ["that last one", "4"], ["the one at #2", "2"],
+    ["that 9th one", "nothing"], ["the other one", "nothing"], ["that second opinion", "name"],
     ["milk", "name"], ["the plumber", "name"], ["two", "name"], ["5", "name"], ["the first aid kit", "name"], ["the last invoice from Kim", "name"], ["all my tasks", "name"],
   ])("%s", (words, want) => { expect(at(words)).toBe(want); });
   it("reads one thing for it, and two for both", () => { expect(at("it", 1)).toBe("1"); expect(at("that one", 1)).toBe("1"); expect(at("both", 2)).toBe("1,2"); });

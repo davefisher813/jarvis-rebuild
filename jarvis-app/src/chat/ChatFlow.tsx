@@ -964,7 +964,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     atFoot.current = true;
     setBack(null);
     // The message it answers goes with it from here, so what he picks while this one waits its turn is the next line's.
-    const s = sayNext(boxKey, { ...m, reply: takeReply(thread) }, m.again?.id);
+    const reply = takeReply(thread);
+    let s: Saying;
+    try { s = sayNext(boxKey, { ...m, reply }, m.again?.id, true); }
+    catch (e) { if (reply) giveReply(thread, reply); throw e; }
     // WHAT HE SAYS IS NEVER AN ANSWER TO A CARD (26 December 2026: his next message turned down every card he had not got to). A card stays
     // where it is until he taps it, or tells it never mind. Words he sends while he is answering one belong to that one.
     if (answering) { answers.current.set(s.id, answering.id); setAnswering(null); }
@@ -1091,7 +1094,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           logAnswered("records");
           await say("jarvis", r.text, { kind: "records", ...(r.refs?.length ? { refs: r.refs } : {}), ...(r.shown?.length ? { shown: r.shown } : {}), ...(r.flags?.length ? { flags: r.flags.map((f) => ({ key: f.key, rev: f.rev })) } : {}), ...(r.card ? { card: r.card } : {}), ...(r.who ? { who: r.who } : {}) });
           // "Open my calendar" opens it. A line that waited for something and went by itself moves nothing under him.
-          if (r.open && !l.held && !l.pasted) onOpen?.(r.open.kind, r.open.id);
+          if (r.open && !l.held && !l.pasted && box.current && !box.current.draft().text.trim() && !box.current.draft().files.length) onOpen?.(r.open.kind, r.open.id);
           return;
         case "choose": {
           // Nothing it offers is allowed by his own settings, so there is nothing to pick between.

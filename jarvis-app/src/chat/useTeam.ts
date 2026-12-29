@@ -109,13 +109,13 @@ export function useTeam(client: RpcClient | null, chat: ChatService, reload: () 
       if (!now.reached) { if (!h.tried && !h.alone) await write(m, { ...bare, tried: true }); continue; }
       if (!now.members.length) { if (!h.alone && h.why !== "asked") await write(m, { ...bare, alone: true }); continue; }
       const to = h.to ? now.members.find((x) => x.name === h.to!.name) : undefined;
-      if (notConnected(to)) { if (!h.off) await write(m, { ...bare, off: true }); continue; }
+      if (h.to && (!to?.connection || (h.to.connection && h.to.connection !== to.connection) || notConnected(to))) { if (!h.off) await write(m, { ...bare, off: true }); continue; }
       const same = mine.filter((x) => (x.data.chat ?? null) === (m.data.chat ?? null)), said = same.slice(0, same.findIndex((x) => x.id === m.id)), talk = h.why === "asked" ? "" : transcript(await (opts.current.shareable?.(said) ?? Promise.resolve(said)).catch(() => []), HAND_ROOM);
       // A picture still on its way up is waited for a little: without it the job is half a job.
       const his = h.line ? mine.find((x) => x.id === h.line)?.data.files ?? [] : [];
       if (his.some((f) => !f.path) && Date.now() - Date.parse(m.data.ts) < FILE_WAIT_MS) continue;
       const files = await Promise.all(his.map(async (f) => { const url = f.path ? await opts.current.link?.(f.path, LINK_S).catch(() => null) : null; return url ? fileLine(f, url) : HAND_JOB.noFile(f.name); }));
-      const sent = await postWhole(client, handBody(h, talk, files), to?.connection ?? h.to?.connection ?? null, h.key).catch(() => null);
+      const sent = await postWhole(client, handBody(h, talk, files), to?.connection ?? null, h.key, to?.seat ? to.name : null).catch(() => null);
       if (!sent) { if (!h.tried) await write(m, { ...bare, tried: true }); continue; }
       const asked: Asked = { id: sent.id, at: sent.at, to: to?.connection ?? null, name: h.to?.name ?? null };
       // What he said to one of them himself reads the way it always has.
@@ -250,6 +250,7 @@ export function useTeam(client: RpcClient | null, chat: ChatService, reload: () 
     let who = to;
     // Known by name while the register was out of reach: it has to answer now, or the words stay here.
     if (to && !to.connection) { const now = await read(); who = now.reached ? now.members.find((m) => m.name === to.name) ?? null : null; if (!who) return null; }
+    if (to && (!who?.connection || notConnected(who))) return null;
     // A named agent on a shared connection is sent to by name (0107), so its own door is the one knocked.
     const sent = await postWhole(client, body, who?.connection ?? null, key, who?.seat ? who.name : null).catch(() => null);
     return sent ? { id: sent.id, at: sent.at, to: who?.connection ?? null, name: who?.name ?? null } : null;
