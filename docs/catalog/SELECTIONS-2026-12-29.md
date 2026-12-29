@@ -76,6 +76,8 @@ catalog's C1 to C9 and R7. A build approved with no tap. Keep the Mic Ready on b
 
 ## How it was checked
 
-Unit tests for each change, the full suite, the build, and the walks at 430 in Chromium with a stand-in database. The live check is
+Unit tests for each change, the full suite, the build, and the walks at 430 in Chromium with a stand-in database: `tools/speech/selections.mjs`
+(8 checks, light and dark: a contact's sheet, Edit on to its page, the Time Zone row, the zone saved on the event), beside `easy.mjs`,
+`sample.mjs` and `searchEasy.mjs`. The live check is
 signed out only: the live site cannot be signed into from a code seat. Not his iPhone. The lock screen change was proven by loading the
 worker's own file with a fake phone around it, not on a locked iPhone.
