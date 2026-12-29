@@ -77,10 +77,18 @@ describe("a line, and what came of it", () => {
 
 // WITH NOBODY TO ASK (28 December 2026). The app's own reading is what he gets, so it is looked at the same way.
 describe("what stands when there is no AI to ask", () => {
-  const own = { all: ["New Ice Packs", "Send Valerie the Invoice", "$300 spring deposit", "Groceries", "Team Practice", "Practice Call"], things: ["New Ice Packs", "Send Valerie the Invoice", "$300 spring deposit", "Groceries"], dated: ["Team Practice", "Board Meeting"] };
+  const own = { all: ["New Ice Packs", "Send Valerie the Invoice", "$300 spring deposit", "Groceries", "Team Practice", "Practice Call"], things: ["New Ice Packs", "Send Valerie the Invoice", "$300 spring deposit", "Groceries"], dated: ["Team Practice", "Board Meeting"], people: ["Owen Hart"] };
   const or = (text: string, otherwise: Read): Part => part(text, { kind: "unsure", otherwise }), talk: Read = { kind: "answer", text: "Got it \u00b7 Nothing was saved", talk: true };
   const ok = (text: string, otherwise: Read, line = text, alone = true): boolean => stands(or(text, otherwise), line, own, alone);
   it.each(["the ice packs are in", "I did the ice packs last night", "Boyle paid the spring deposit", "the groceries were yesterday not today", "practice got moved", "I told the parents practice is cancelled", "the board meeting got bumped a week"])("news that settles or changes a thing of his is not waved off: %s", (t) => { expect(ok(t, talk)).toBe(false); });
+  it.each(["just dropped a hundred and twelve at batters box on a couple of tees", "camp went up, its 235 a kid now", "theo is a size 7 shoe now", "I was at the depot and that was what a hundred and eighty five bucks for baseballs", "we're going with the blue helmets they had enough in stock",
+    "the cleats thing he's growing into them just get rid of that one", "no wait, I'm looking at the receipt, it was fifty four", "you know what would help is if something went off every Sunday night like around 8", "the ice packs went back this morning"])("something in it to save is not waved off: %s", (t) => { expect(ok(t, talk)).toBe(false); });
+  it.each(["we won 6 to 2", "I lost 5 pounds", "we had 12 kids today", "read chapter 4 last night", "spent 30 minutes on the report", "I won't be home until 8", "camp sold out"])("a number in it is still only talk: %s", (t) => { expect(ok(t, talk)).toBe(true); });
+  it("it is nowhere in his records only when it could have been found", () => {
+    const none: Read = { kind: "answer", text: "I Can\u2019t Find That in Your Records\nLooked in Your Notes, Tasks and Calendar" };
+    for (const t of ["who runs the camp", "what did we settle on for snacks"]) expect(ok(t, none), t).toBe(true);
+    for (const t of ["whos my next kid and what time", "what did groceries run me in March", "what'd I write down about Owen's swing"]) expect(ok(t, none), t).toBe(false);
+  });
   it.each(["practice was great", "I'm excited for practice", "I'm working on the invoice", "I can't stop thinking about the ice packs", "the groceries were insane this week", "I just got off the phone with the board", "I talked to Josh and he can't make it", "so tired today"])("talk about it is only talk: %s", (t) => { expect(ok(t, talk)).toBe(true); });
   it("an answer never says two words of his that never stood together are nowhere in his records", () => {
     const no = (text: string): Read => ({ kind: "answer", text });

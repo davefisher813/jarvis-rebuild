@@ -6937,7 +6937,7 @@
   “No · Nothing Called Holiday Is on Your Calendar Monday, Dec 28 Team Practice · 5:00 PM Team PracticeOpen Event”
 
 > what's the latest I can leave for practice
-  “I Can’t Find That in Your Records Looked in Your Notes, Tasks, Calendar, Contacts, Decisions, Mail and What You’ve Told Me”
+  “Holding this · It goes through by itself when the AI is on Try Now”
 
 *> notes about camp
   “Camp ideas, a Note Camp ideasOpen Note”
@@ -10175,7 +10175,7 @@
   + strand I hate being late
   “HAiGEN will remember that: I hate being late Done Undo Open Fact”
 
-*> We're out of milk so throw milk on the list there was something else too but I can't think of it right now
+> We're out of milk so throw milk on the list there was something else too but I can't think of it right now
   + task Get Milk
   “Saved: Get Milk Done Undo Open Task”
 
@@ -11621,7 +11621,7 @@
   + event Kim Coming Over
   “Saved: Kim Coming Over Fri, Jan 1, 6:00 PM Done Undo Make It 6:00 AM Open Event”
 
-*> need a notary that comes to me, this week if possible
+> need a notary that comes to me, this week if possible
   + task Get a Notary That Comes to Me
   “Saved: Get a Notary That Comes to Me Due Sun, Dec 27 Done Undo Open Task”
 

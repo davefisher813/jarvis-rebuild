@@ -10,19 +10,23 @@
 // words are never put through this. Pure.
 import { bornOn } from "./alsoHeard";
 import { finalMeaning, namesBig, plainly } from "./finalMeaning";
-import { otherWay } from "./otherWay";
+import { otherWay, rather } from "./otherWay";
 import { paused } from "./pauses";
 import { unmarked } from "./phoneMarks";
 import { toldAlready } from "./records/sameAsk";
 import { spelled } from "./spelled";
 import { noStops } from "./stops";
-import { tailOff, toThePoint } from "./toThePoint";
+import { noReason, tailOff, toThePoint } from "./toThePoint";
 
 /** His line as he said it, spelled out, with his people's names as names: nothing left out of it yet (accounted.ts holds what is made of a line against this). */
 export const spokenWords = (said: string, names: readonly string[] = []): string => noStops(namesBig(spelled(tailOff(unmarked(said, names))), names));
 
 /** Spelled out, with the talk around it gone: what every early reader is given (a yes, an undo, a set, a line for his team). */
 export const bareWords = (said: string, today: string, names: readonly string[] = []): string => toThePoint(spokenWords(said, names), today);
+
+/** With what he took back gone, and nothing of it put another way: "dinner at six no wait seven" is dinner at seven. What is made of a line is held against this
+ *  (certain.ts). */
+export const meantWords = (said: string, today: string, names: readonly string[] = []): string => finalMeaning(rather(paused(noReason(bareWords(said, today, names)))), today, names);
 
 /** What is left of his line, in the letters he typed it in: for putting his own words in front of somebody. */
 export const asTyped = (said: string, words: string): string => { const at = said.toLowerCase().indexOf(words.toLowerCase()); return at < 0 ? words : said.slice(at, at + words.length); };

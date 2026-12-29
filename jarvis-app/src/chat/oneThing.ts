@@ -119,6 +119,8 @@ export interface LineContext {
   from: string;
   /** This is one part of a line that holds several. */
   part?: true;
+  /** There is an AI to read what is not plain (certain.ts). Without one, the app's own reading is all there is. */
+  asks?: boolean;
   /** What it stands for could not be placed, so his words are kept as he said them (itThat.ts). */
   asSaid?: true;
   entity?: ParsedEntity;

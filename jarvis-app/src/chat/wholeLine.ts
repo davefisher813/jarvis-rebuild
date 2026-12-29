@@ -35,9 +35,10 @@ import { manyNamed } from "./manyNamed";
 import { finalMeaning, plainly } from "./finalMeaning";
 import { paused } from "./pauses";
 import { rather, otherWay } from "./otherWay";
-import { plainWords, spokenWords } from "./plainWords";
+import { bareWords, meantWords, plainWords, spokenWords } from "./plainWords";
 import { noReason, toThePoint } from "./toThePoint";
 import { short, stands, type Owned } from "./accounted";
+import { doubt, idsOf, misread } from "./certain";
 import { namesOf } from "./desk";
 import { BEFORE, bringAlong, minutesAhead, remindBefore } from "./remindBefore";
 import { readPlan, scoped, tellWords, type PlanStep } from "./plan";
@@ -263,14 +264,31 @@ async function inPieces(line: string, desk: Desk, c: LineContext, own: readonly 
 async function owned(desk: Desk): Promise<Owned> {
   const [all, events, tasks, people] = await Promise.all([namesOf(desk), desk.events(), desk.tasks(), desk.people()]);
   const dated = events.flatMap((e) => [e.data.title, e.data.location ?? ""]).filter(Boolean), not = new Set([...dated, ...tasks.filter((t) => t.data.done).map((t) => t.data.text), ...people.flatMap((p) => [p.data.name, ...(p.data.aliases ?? [])])]);
-  return { all, things: all.filter((n) => !not.has(n)), dated };
+  return { all, things: all.filter((n) => !not.has(n)), dated, people: people.flatMap((p) => [p.data.name, ...(p.data.aliases ?? [])]) };
 }
-/** AND ASKED ONCE, AT THE END, WHETHER ALL OF IT WAS READ (accounted.ts, 28 December 2026), and whether what is left to do with nobody to ask is any better. */
+/** AND ASKED ONCE, AT THE END, WHETHER ALL OF IT WAS READ (accounted.ts, 28 December 2026), WHETHER ALL OF IT IS PLAIN (certain.ts: a part that is not is the
+ *  AI's to read), and whether what is left to do with nobody to ask is any better. */
 export async function wholeLine(said: string, desk: Desk, c: LineContext, asked: string = said): Promise<Part[]> {
-  const parts = await accountedFor(said, desk, c, asked);
-  if (c.pin || !parts.some((p) => p.read.kind === "unsure" && p.read.otherwise)) return parts;
+  const read = await accountedFor(said, desk, c, asked);
+  if (c.pin) return read;
+  const people = (await desk.people()).map((p) => p.data.name), alone = read.length === 1, all = alone ? bareWords(said, desk.today, people) : null, why = c.asks ? await doubts(read, said, people, desk, c) : [];
+  const parts = read.map((p, i): Part => {
+    const own = p.read.kind === "unsure" ? p.read.otherwise : p.read;
+    if (p.chain || !own) return p;
+    if (misread({ ...p, read: own }, all)) return { ...p, read: { kind: "unsure" } };
+    return why[i] && p.read.kind !== "unsure" ? { ...p, read: { kind: "unsure", otherwise: p.read, stands: true } } : p;
+  });
+  if (!parts.some((p) => p.read.kind === "unsure" && p.read.otherwise)) return parts;
   const own = await owned(desk);
   return parts.map((p): Part => (stands(p, said, own, parts.length === 1) ? p : { ...p, read: { kind: "unsure" } }));
+}
+/** Why each part of it is not the app's to settle (certain.ts), with what a change is made to beside it. What everything of his is called is read only where that
+ *  could settle it. */
+async function doubts(read: readonly Part[], said: string, people: readonly string[], desk: Desk, c: LineContext): Promise<(string | null)[]> {
+  const meant = meantWords(said, desk.today, people), rows = new Map<string, unknown>(), touched = read.some((p) => p.read.kind === "do" && p.read.jobs.some((j) => idsOf(j.content).length));
+  if (touched) for (const x of [...(await desk.events()), ...(await desk.tasks())]) rows.set(x.id, x.data);
+  const ask = (names?: readonly string[]) => read.map((p) => doubt(p, meant, read.length === 1, { people, names, at: (id) => rows.get(id), first: c.history.length <= 1 }, desk.today)), first = ask();
+  return first.some((w) => w === "one he may have") ? ask(await namesOf(desk)) : first;
 }
 /** One he has already picked an answer to is his. */
 async function accountedFor(said: string, desk: Desk, c: LineContext, asked: string): Promise<Part[]> {

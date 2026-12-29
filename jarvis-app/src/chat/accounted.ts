@@ -7,6 +7,7 @@
 // `some`: that part may well be right and something he said is not in it, so the AI reads that part, and the app's own reading stands only when there is no AI to
 // ask. `lost`: a piece of the line was taken for talk and it was an order, a decision or money, so it is read by itself. It looks at shapes and at words that
 // are left, never at one phrase. Pure.
+import { normalizeSpoken } from "../paste/spoken";
 import type { Part } from "./wholeLine";
 import type { Read } from "./oneThing";
 import type { ProposalContent } from "./tools/proposals";
@@ -54,7 +55,7 @@ export const says = (r: Read): string => r.kind === "do" ? said(r.jobs.map((j) =
 
 const SPEAKS = /(?:^|\s)(?:i|i'm|i've|i'll|i'd|we|we're|we've|we'll|they|they're|they've|they'll|he|he's|he'll|she|she's|she'll|you|you're|you'll|it's|that's|that'll|there's|this\s+is|it\s+(?:is|was|has))(?=\s|$)/;
 /** Something he is to do. What follows is what it is done to, and may be a whole sentence of its own ("ask Marco if he's coming"). */
-const TO_DO = /^(?:ask|tell|text|email|message|call|phone|ring|fax|let|remind|find|see|check|figure|know|learn|look|decide|show|explain|write|note|remember|make|send|talk|research|read|watch|google|confirm|work|get|grab|buy|bring|pick|pay|help|give|print|order|return|use|go|take|think|plan|try|keep|set|review|update|follow|do|book|clean|fix|finish|don't|stop|start|put|invite|thank|have|wash|pack|load|order|renew|drop|meet|run|finish|schedule|cancel|sign|submit|prep|prepare|register|apply|clear|charge|fill|hang|hold|look|cook|bake|mow|wrap|mail|ship|visit|text|reply|respond|reschedule|return|sell|donate|trade|teach|coach|train|stretch|ice|eat|drink|lock|unlock|open|close|turn|test|try|move|carry|haul|unload|build|paint|install|replace|change|swap|measure|count|collect|gather|post|share|upload|download|scan|copy|save|add|log)\b/;
+export const TO_DO = /^(?:ask|tell|text|email|message|call|phone|ring|fax|let|remind|find|see|check|figure|know|learn|look|decide|show|explain|write|note|remember|make|send|talk|research|read|watch|google|confirm|work|get|grab|buy|bring|pick|pay|help|give|print|order|return|use|go|take|think|plan|try|keep|set|review|update|follow|do|book|clean|fix|finish|don't|stop|start|put|invite|thank|have|wash|pack|load|order|renew|drop|meet|run|finish|schedule|cancel|sign|submit|prep|prepare|register|apply|clear|charge|fill|hang|hold|look|cook|bake|mow|wrap|mail|ship|visit|text|reply|respond|reschedule|return|sell|donate|trade|teach|coach|train|stretch|ice|eat|drink|lock|unlock|open|close|turn|test|try|move|carry|haul|unload|build|paint|install|replace|change|swap|measure|count|collect|gather|post|share|upload|download|scan|copy|save|add|log)\b/;
 const TALK_IN = /(?:^|\s)(?:so|but|scratch|wait|sorry|actually|yeah|yep|ok|okay|please|thanks|thx|anyway|anyways|honestly|basically|literally|gotta|gonna|wanna|kinda|sorta|probably|idk|lol|hey|hello|oh|uh|um|hmm|dude|bro|instead|btw|fyi)(?=[\s,.!?]|$)/;
 const BECAUSE = /(?:^|\s)(?:because|cause|cuz)(?=\s|$)/;
 /** Said to the app about the thing, and so no part of what it is called: "put it on my list", "move that", "remind me". "And put it in the fridge" is his to do. */
@@ -174,7 +175,8 @@ function whensIn(v: unknown, key = "", out: { hours: Set<string>; days: Set<numb
 const A_CLOCK = /(?<![\d$/:.-])(\d{1,2})(?::([0-5]\d))?\s*(?:am|pm)\b|\b(?:at|@)\s+(?:like\s+|about\s+|around\s+)?(\d{1,2})(?::([0-5]\d))?(?![\d/:%.]|\s*(?:am|pm|percent|bucks|dollars|people|kids|miles|percent|each|a\s))/g, WEEK = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 /** Said against, and not for: "move it from Tuesday", "not Friday", "the day before Friday". */
 const NOT_THAT_DAY = /\b(?:from|before|after|not|no\s+more|drop|dropping|cut|cutting|lose|losing|skip|skipping|take|taking|without|instead\s+of|than|until|til|till|through|thru|since|except|last|every\s+other)\s+(?:(?:the|on|this|next|like)\s+)*$/;
-const NEVER = /\b(?:not|never|without|don't|doesn't|won't|can't|isn't|aren't|wasn't|weren't|shouldn't|nothing|nobody|none|no)\b/, NO_MATTER = /\b(?:don't\s+(?:let\s+me\s+)?(?:forget|miss|worry|care)|not\s+sure|can't\s+wait|no\s+(?:rush|problem|worries|big\s+deal|need|idea|wait|hurry|more|make\s+(?:it|that))|why\s+(?:don't|not)|if\s+not|or\s+not|(?:i|we)\s+(?:don't|can't)\s+(?:know|remember|think)|not\s+(?:yet|now|bad|too)|no$|^no[,\s]|(?:no|without(?:\s+(?:an?|any))?|don't\s+(?:need|want|set|put|give\s+me)(?:\s+(?:an?|any))?)\s+(?:reminders?|alerts?|alarms?|notifications?|pings?|buzz(?:es)?)|don't\s+(?:remind|alert|ping|buzz|notify|bug)\s+me(?:\s+(?:about|of|for)\s+(?:it|that|this))?|(?<=(?:day|today|tomorrow|tonight|am|pm|noon|\d)[,\s]+)not\s+(?:at\s+|on\s+)?(?:\d[\d:]*(?:\s*[ap]m)?|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b)/g;
+const NEVER = /\b(?:not|never|without|don't|doesn't|won't|can't|isn't|aren't|wasn't|weren't|shouldn't|nothing|nobody|none|no)\b/;
+export const NO_MATTER = /\b(?:don't\s+(?:let\s+me\s+)?(?:forget|miss|worry|care)|not\s+sure|can't\s+wait|no\s+(?:rush|problem|worries|big\s+deal|need|idea|wait|hurry|more|make\s+(?:it|that))|why\s+(?:don't|not)|if\s+not|or\s+not|(?:i|we)\s+(?:don't|can't)\s+(?:know|remember|think)|not\s+(?:yet|now|bad|too)|no$|^no[,\s]|(?:no|without(?:\s+(?:an?|any))?|don't\s+(?:need|want|set|put|give\s+me)(?:\s+(?:an?|any))?)\s+(?:reminders?|alerts?|alarms?|notifications?|pings?|buzz(?:es)?)|don't\s+(?:remind|alert|ping|buzz|notify|bug)\s+me(?:\s+(?:about|of|for)\s+(?:it|that|this))?|(?<=(?:day|today|tomorrow|tonight|am|pm|noon|\d)[,\s]+)not\s+(?:at\s+|on\s+)?(?:\d[\d:]*(?:\s*[ap]m)?|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b)/g;
 /** Told, and he never asked for a note of it: "Hector told me he'd have the counts to me by Saturday so hold him to that" was put away as one. */
 const NOTE_ASKED = /\b(?:notes?|write|writing|wrote|jot|journal|log|keep\s+(?:track|that|this)|idea|thoughts?|save|remember|down|add|put|list|ha?ng\s+on\s*to|hold\s+on\s*to|don't\s+lose)\b/i;
 /** News that has a day, an hour, a change or something owed in it is for his calendar or his list. "Coach said practice is moving indoors for January" is only news, and
@@ -258,14 +260,15 @@ export function short(line: string, parts: readonly Part[], own: readonly string
 // ---- WHAT STANDS WHEN NOBODY CAN BE ASKED ----
 
 /** What an answer that found nothing says it looked for. */
-const LOOKED_FOR = [/^i can['\u2019]t find (.+?) (?:in your|on your|anywhere)\b/i, /\bnothing called (.+?) (?:is|was|are|were|on|in|this|next|today|tomorrow)\b/i, /\bnothing recorded (?:on|for|at|about) (.+)$/i, /^no (?:notes?|decisions?|records?|receipts?|facts?|purchases?|e?mails?) (?:about|on|for|from|with) (.+)$/i];
+const LOOKED_FOR = [/^i can['\u2019]t find (.+?) (?:in your|on your|anywhere)\b/i, /\bnothing called (.+?) (?:is|was|are|were|on|in|this|next|today|tomorrow)\b/i, /\bnothing recorded (?:on|for|at|about) (.+)$/i, /^no (?:notes?|decisions?|records?|receipts?|facts?|purchases?|e?mails?)(?: saved| recorded)? (?:about|on|for|from|with) (.+)$/i];
+export const lookedFor = (answer: string): string | undefined => LOOKED_FOR.map((re) => re.exec(answer.split("\n")[0]!)?.[1]).find(Boolean);
 /** How much of something, which one in a row, or how it is: nothing is called that. */
 const NO_TOPIC = /^(?:(?:absolutely|really|exactly|actually|totally|completely|entirely|literally|basically|honestly|probably|definitely|certainly|currently|already|finally|usually|mostly|nearly|likely|lately|recently|only|just|best|worst|cheapest|latest|earliest|soonest|closest|nearest|fastest|biggest|smallest|highest|lowest|most|least|(?:twenty|thirty)[ -]?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|(?:thir|four|fif|six|seven|eigh|nine)teenth|twentieth|thirtieth|next|last|else|more|less|any(?:thing|one|body|more|where)?|some(?:thing|one|body|where)?|every(?:thing|one|body|where)?|nothing|twenty|thirty|\d+(?:st|nd|rd|th)?|going|run|rate|what|which|still|yet|even)\s*)+$/;
 const LINKS = new Set("a an the my our your his her their of for on in at to with from about and".split(" ")), POINTS_AT = /^(?:that|it|this|them|those|these)$/i, HAS = /^(?:have|has|had|having|got|do|does|did)$/;
 /** "Practice Call" is nowhere in "is practice still on Thursday or did I already call that off": two words of his that never stood together, and no name of
  *  anything. Neither is "Absolutely". To say that is nowhere in his records tells him something untrue about them. */
-function wrongTopic(answer: string, text: string): boolean {
-  const topic = LOOKED_FOR.map((re) => re.exec(answer.split("\n")[0]!)?.[1]).find(Boolean);
+export function wrongTopic(answer: string, text: string): boolean {
+  const topic = lookedFor(answer);
   // "I can't find that": nothing is claimed to be called anything.
   if (!topic || POINTS_AT.test(topic)) return false;
   const t = wordsIn(topic).filter((w) => !LINKS.has(w)), all = wordsIn(text).filter((w) => !LINKS.has(w) && !HAS.test(w)).map(stem), said = t.map(stem).filter((x) => all.some((y) => alike(y, x))), want = said.length ? said : t.map(stem);
@@ -275,7 +278,7 @@ function wrongTopic(answer: string, text: string): boolean {
 const CHANGES_IT = /\b(?:bumped|moved|pushed|switched|changed|cancel+ed|postponed|rescheduled|called\s+off|clear|off(?!\s+(?:(?:the|a)\s+(?:phone|call|field|bus|plane|train|couch|top)|work|to)\b)|instead|later|earlier|same\s+time|not|leave|shorter|longer|back\s+on)\b/;
 /** What settles a thing he has to do or is waiting for: "new wipers are on", "Boyle paid the deposit", "the plumber came". That camp was great settles nothing,
  *  and neither does being busy with it. */
-const SETTLES_IT = /\bdid\s+(?:the|my|that|those|these|both|all|it|them|our)\b|\b(?:knocked\s+(?:it|them|that|those)?\s*out|took\s+care\s+of|got\s+.{1,40}\s+done|paid|sent|came(?!\s+(?:out|up|across))|arrived|delivered|shipped|dropped\s+(?:it|them|that)?\s*off|signed|mailed|e-?mailed|texted|fixed|repaired|replaced|installed|cleaned|washed|got\s+(?:back|it|them|the|my|a|new)|gave|handed|returned|answered|replied|responded|called|wrote|approved|confirmed|finished|completed|submitted|turned\s+in|bought|ordered|booked|picked\s+up|renewed|filed|printed|hung|done|handled|sorted|settled|taken\s+care\s+of|over\s+with)\b|\b(?:is|are|'s|'re|was|were)\s+(?:\w+\s+)?(?:on|in|up|ready|here|back|there|set|good\s+to\s+go|in\s+place)\s*[.!]*$/;
+const SETTLES_IT = /\bdid\s+(?:the|my|that|those|these|both|all|it|them|our)\b|\b(?:knocked\s+(?:it|them|that|those)?\s*out|took\s+care\s+of|got\s+.{1,40}\s+done|paid|sent|came(?!\s+(?:out|up|across))|arrived|delivered|shipped|dropped\s+(?:it|them|that)?\s*off|signed|mailed|e-?mailed|texted|fixed|repaired|replaced|installed|cleaned|washed|got\s+(?:back|it|them|the|my|a|new)|gave|handed|returned|answered|replied|responded|called|wrote|approved|confirmed|finished|completed|submitted|turned\s+in|bought|ordered|booked|picked\s+up|renewed|filed|printed|hung|done|handled|sorted|settled|taken\s+care\s+of|over\s+with|went\s+(?:to|back|out|in|through|over)|up\s+and\s+running)\b|\b(?:is|are|'s|'re|was|were)\s+(?:\w+\s+)?(?:on|in|up|ready|here|back|there|set|good\s+to\s+go|in\s+place)\s*[.!]*$/;
 /** What puts right a thing the app has: "the groceries were yesterday not today", "that's supposed to be 14". */
 const PUTS_RIGHT = /\b(?:was|were|is|are|'s|'re)\b.{1,40}\bnot\s+\S|\bnot\s+\S+(?:\s+\S+)?,?\s+(?:it|they|that)(?:'s|'re|\s+(?:was|were|is|are))\b|\bsupposed\s+to\s+(?:be|say)\b|\bwrong\b/;
 const NOT_YET = /\b(?:didn'?t|hasn'?t|haven'?t|won'?t|can'?t|couldn'?t|never|not|no\s+(?:answer|reply|luck))\b/;
@@ -285,7 +288,18 @@ const ofHis = (text: string, own: Owned): boolean => { const t = flat(text), w =
 const WHOSE_MOM = /^(?:and\s+)?(?:the\s+)?(?:mom|mum|dad|mother|father|parent|brother|sister|wife|husband|son|daughter|grandma|grandpa)(?:'?s)?\b/;
 /** One of his, by what kind of thing it is: "the 4pm reminder", "my dentist appointment task". */
 const ONE_HE_HAS = /^(?:(?:oh|and|so|also|ok|hey)[,\s]+)*(?:the|my|that|this)\s+(?:(?:\d{1,2}(?::\d\d)?\s*(?:am|pm)?|noon|[\w'-]+)\s+){0,3}(?:reminder|alarm|task|event|note)(?=\s*(?:$|[,:;.]|(?:is|was|needs?|should|has|have|had|for|to|at|on|about|that|i|you|can|could|goes|went|gets?|got|moves?|rings?|says?|didn'?t|never|and)\b))/;
-export interface Owned { all: readonly string[]; things: readonly string[]; dated: readonly string[] }
+/** "Got it \u00b7 Nothing was saved" with something in it to save: what he paid or what one costs, a size, an order, what he has settled on, or news of the thing
+ *  he was just talking about. */
+const SUM = String.raw`(?:\$?\d[\d,.]*|(?:an?|one|two|three|four|five)\s+hundred\b|(?:eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\b)`;
+const WORTH_KEEPING = new RegExp(String.raw`\$\s?\d|\b(?:bucks|dollars)\b|\bsize\s+\d|${SUM}\s+(?:a|per|each)\s+(?:kid|head|person|month|week|year|lesson|session|player|team|day|pop|game)\b|\b(?:dropped|paid|blew|spent)\s+(?:like\s+|about\s+)?${SUM}(?![\d,.]|\s*(?:minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|pounds|lbs)\b)|\b(?:receipt|bill|total|charge|invoice)\b.*\bwas\s+${SUM}|\b(?:every|each)\s+\w+day\b.*\b(?:at|around)\s+(?:like\s+|about\s+)?\d`);
+const HAS_SETTLED = /\bget\s+rid\s+of\b|(?:^|[,.;]\s*|\b(?:and|so|just|then)\s+)(?:add|put|keep|mark|change|move|take)\s+(?:that|it|this)\b|\b(?:we|i)(?:'re|'m|\s+are|\s+am)\s+going\s+with\b|\bfrom\s+now\s+on\b|\bmade\s+up\s+my\s+mind\b/;
+const somethingInIt = (t: string): boolean => WORTH_KEEPING.test(normalizeSpoken(t)) || HAS_SETTLED.test(t) || (SETTLES_IT.test(t) && !NOT_YET.test(t) && /\b(?:it|them)\b/.test(t));
+/** The app looked for nothing in particular, and says it is nowhere. True only of something it could have found: a person of his is in it, and what he spent or
+ *  what is next is read, never looked up. */
+const COULD_NOT_FIND = /^i can['\u2019]t find (?:that|it) in your records\b/i;
+const ABOUT_WHEN = /\b(?:when|what\s+time|how\s+(?:much|many|long|often)|next|latest|earliest|today|tonight|tomorrow|tmrw|(?:this|last)\s+(?:week|month|year)|january|february|march|april|june|july|august|september|october|november|december|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|spend|spent|costs?|run\s+me|pay|paid|owes?)\b/;
+const isNamed = (t: string, names: readonly string[]): boolean => { const w = loaded(t).map(base); return names.some((n) => loaded(n).some((x) => x.length > 2 && w.some((y) => alike(base(x), y)))); };
+export interface Owned { all: readonly string[]; things: readonly string[]; dated: readonly string[]; people: readonly string[] }
 
 /** What the app would do by itself, with no AI to ask, is looked at the same way as what it is sure of (28 December 2026: with the AI off, "Get Rid of That
  *  Batting Tunnel Thing Hank's Guys Are Handling It" went on his list, and "new wipers are on" was waved off with the wipers on it). False: it is held, and
@@ -305,6 +319,8 @@ export function stands(p: Part, line: string, own: Owned, alone: boolean): boole
   if (r.kind === "choose" && r.quiet && r.title === "What Did You Mean?" && !/^i can['\u2019]t find\b/i.test(r.lines?.[0] ?? "")) return true;
   // A card about a thing that is not called that is worse than none.
   if (r.kind === "choose" || r.kind === "question") return !d;
+  if (r.kind === "answer" && r.talk && /^got it\b/i.test(r.text)) return !ofHis(p.text, own) && !somethingInIt(flat(p.text));
+  if (r.kind === "answer" && COULD_NOT_FIND.test(r.text) && (isNamed(flat(p.text), own.people) || ABOUT_WHEN.test(flat(p.text)))) return false;
   if (r.kind === "answer") return r.talk ? !ofHis(p.text, own) : !wrongTopic(r.text, flat(p.text)) && !((!alone || loaded(flat(line)).length > loaded(flat(p.text)).length + 1) && !loaded(flat(p.text)).length && /\b(?:it|that|they|them|those|these)\b/.test(flat(p.text)));
   return true;
 }
