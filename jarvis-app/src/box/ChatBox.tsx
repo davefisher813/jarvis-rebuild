@@ -85,13 +85,15 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
   const now = useRef(draft); now.current = draft;
   const [why, setWhy] = useState<string | null>(null);
   const [micAsk, setMicAsk] = useState(false);
+  const [sendAfter, setSendAfter] = useState(false);
   const composing = useRef(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const base = useRef<string | null>(null);
-  const change = (next: BoxDraft) => { now.current = next; setDraft(next); keepBox(boxKey, { ...next, to }); };
+  const keep = (next: BoxDraft) => keepBox(boxKey, { ...next, text: base.current ?? next.text, to });
+  const change = (next: BoxDraft) => { now.current = next; setDraft(next); keep(next); };
   const words = (text: string) => change({ ...now.current, text, pasted: now.current.pasted && text.includes(now.current.pasted) ? now.current.pasted : null });
-  useEffect(() => { keepBox(boxKey, { ...now.current, to }); }, [boxKey, to?.id, to?.seat]);
+  useEffect(() => { keep(now.current); }, [boxKey, to?.id, to?.seat]);
 
   // WORDS BEING HEARD ARE SHOWN, NOT YET HIS DRAFT (26 December 2026). While he talks the words come into the box as a preview and are replaced
   // as they change; what the recording says replaces them for good. Until then they are not the draft: the kept draft, Send and the arrow all go
@@ -99,7 +101,7 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
   // app that closes mid-sentence does not keep preview words that the recording would then write a second time.
   const hearingNow = useRef("");
   const settled = () => (hearingNow.current && base.current !== null ? base.current : now.current.text);
-  const show = (text: string, more: Partial<BoxDraft> = {}) => { const next = { ...now.current, ...more, text }; now.current = next; setDraft(next); keepBox(boxKey, { ...next, text: base.current ?? text, to }); };
+  const show = (text: string, more: Partial<BoxDraft> = {}) => change({ ...now.current, ...more, text });
   /** The box's words were changed by him (a key, a paste) while words were still being heard. What is his is kept as settled; the heard words go
    *  on being replaced where they stand. False when nothing is being heard, or he changed the heard words themselves: then all of it is his. */
   const keepHeard = (v: string): boolean => {
@@ -151,12 +153,21 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
     draft: () => ({ ...now.current, text: settled() }),
     give: (d, force = false) => {
       const empty = !settled().trim() && now.current.files.length === 0;
-      if (!force && (!empty || hearing || hearingNow.current || composing.current)) return false;
+      if (!force && (!empty || composing.current || sendAfter)) return false;
+      const next = { text: d.text ?? "", files: d.files ?? [], pasted: d.pasted ?? null, was: d.was ?? null };
+      if (!force && (hearing || hearingNow.current)) {
+        // A returned send must wait for its own turn. An ordinary draft can go
+        // before a preview, just like a paste. Only the draft is kept.
+        if (d.was || !hearingNow.current) return false;
+        base.current = next.text;
+        show(joinSpoken(next.text, hearingNow.current), next);
+        return true;
+      }
       // Do not release the failed queue entry until its replacement is safe on disk.
       if (!force && d.was && !keepBox(boxKey, { text: d.text ?? "", files: d.files ?? [], ...d, to: d.to ?? to })) return false;
       base.current = null;
       hearingNow.current = "";
-      change({ text: d.text ?? "", files: d.files ?? [], pasted: d.pasted ?? null, was: d.was ?? null });
+      change(next);
       return true;
     },
     focus: () => area.current?.focus(),
@@ -190,7 +201,6 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
   // TALK, THEN ONE TAP (Dave, 26 December 2026: "I shouldn't have to hit a lot of buttons. It should just be easy."). It was mic, stop, wait for
   // the words, Send. Now the arrow is there while he talks: a tap on it ends the recording and the message goes the moment its words are in,
   // all of it together. Nothing is sent that he did not tap Send for, and nothing goes if the words did not come: they wait with Try Again.
-  const [sendAfter, setSendAfter] = useState(false);
   const send = () => {
     const d = now.current, text = settled().trim();
     if (hearing) { setSendAfter(true); if (dictation.status === "listening") dictation.stop(); return; }
