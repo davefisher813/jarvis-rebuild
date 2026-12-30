@@ -1,3 +1,4 @@
+import { toggleWithUndo } from "../tasks/toggleWithUndo";
 import { readsStamp } from "../ai/levelStore";
 import DesignPicksPage from "../picks/DesignPicksPage";
 import SettingsGuest from "../more/SettingsGuest";
@@ -963,7 +964,6 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   const attachableTasks = taskItems
     .filter((t) => !t.data.done || dayEvents.some((e) => holdsTasks(e) && e.data.taskIds?.includes(t.id)))
     .map((t) => ({ id: t.id, text: t.data.text, category: t.data.category ?? "", done: t.data.done, due: t.data.due ?? null, projectId: t.data.projectId }));
-  const onToggleAttached = async (id: string) => { await attemptWrite(() => tasksSvc.toggleDone(id)); await reloadTasks(); };
 
   // BLENDING (Dave, 2026-08-21). Attaching a task to a block already worked;
   // it was just buried six fields deep in an editor. The offer now comes to
@@ -1103,7 +1103,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     return { id: made as string, text, category: "", suggested: false, overdue: false, due: selected };
   };
 
-  const onToggleTask = async (id: string) => { await attemptWrite(() => tasksSvc.toggleDone(id)); await reloadTasks(); };
+  const onToggleTask = (id: string) => toggleWithUndo(tasksSvc, id, reloadTasks);
 
   // THE WHOLE ROW IS THE DOOR (Dave 2026-09-15: "I want all rows clickable.
   // How is the first thing that renders on the app not clickable?"). An
@@ -1703,7 +1703,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
       const t = taskItems.find((x) => x.id === ref.id);
       return t ? taskView(t, recordData, {
         edit: (id) => void editTask(id),
-        toggle: (id) => void tickFromRecord(id),
+        toggle: (id) => void onToggleTask(id),
         toggleStep: (id, i, done) => void (async () => { await attemptWrite(() => tasksSvc.setStepDone(id, i, t.data.steps?.[i]?.text ?? "", done)); await reloadTasks(); })(),
         openSource: openSourceFor,
         setDay: (id, iso) => void onTaskDay(id, iso),
@@ -1741,18 +1741,6 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
       doors: () => ref.id === record?.ref.id ? noteDoors() : [],
     }, occurrence);
   };
-  const tickFromRecord = async (id: string) => {
-    const before = await tasksSvc.task(id);
-    if (!before) return;
-    const ok = await attemptWrite(async () => { if (!(await tasksSvc.toggleDone(id))) throw new Error("not written"); });
-    await reloadTasks();
-    if (ok) showToast({
-      message: before.done ? "Task Reopened" : "Task Completed",
-      actionLabel: "Undo",
-      onAction: async () => { await attemptWrite(() => tasksSvc.restoreCompletion(id, before)); await reloadTasks(); },
-    });
-  };
-
   // Walking through the door mounts the gym whole, as an overlay -- same
   // pattern Brain uses. Coming back re-reads events so a fresh stamp shows.
   if (gymDoor.opened) {
@@ -2003,7 +1991,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
           suggestTitles={(typed) => suggestTitles(allEvents, typed)}
           suggestLocations={(t) => suggestLocations(allEvents, t)}
           attachTasks={attachableTasks}
-          onToggleTask={onToggleAttached}
+          onToggleTask={onToggleTask}
           onBlend={(kind, categoryId) => recordBlend(kind, categoryId)}
           source={sheet.mode === "edit" ? sheet.source : undefined}
           openSourceFor={openSourceFor}

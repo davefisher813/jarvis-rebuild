@@ -1,3 +1,4 @@
+import { toggleWithUndo } from "../tasks/toggleWithUndo";
 import { amountsHidden } from "./amountView";
 import { kindMark, RowMark, KindGlyph } from "../shared/anatomy";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -608,7 +609,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
       onAction: async () => {
         // createTask will not make a bill any more (a new bill is a ledger
         // bill); Undo puts the stored task back whole, as it was.
-        await attemptWrite(() => tasksSvc.recreateFrom(gone));
+        await attemptWrite(() => tasksSvc.recreateFrom(gone, b.id));
         await reload();
       },
     });
@@ -652,7 +653,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
         message: "Task Deleted",
         actionLabel: "Undo",
         onAction: async () => {
-          await attemptWrite(() => tasksSvc.recreateFrom(t));
+          await attemptWrite(() => tasksSvc.recreateFrom(t, id));
           await reload();
         },
       });
@@ -1080,10 +1081,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
                     key={t.id}
                     item={t}
                     today={today}
-                    onToggle={(id) => void (async () => {
-                      if (!(await attemptWrite(async () => { if (!(await tasksSvc.toggleDone(id))) throw new Error("not written"); }))) return;
-                      await reload();
-                    })()}
+                    onToggle={(id) => void toggleWithUndo(tasksSvc, id, reload)}
                     onOpen={onOpenTask}
                     onDelete={(id) => void deleteTagged(id)}
                     dueFact
