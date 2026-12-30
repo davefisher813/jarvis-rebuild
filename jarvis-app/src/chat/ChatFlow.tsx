@@ -104,6 +104,7 @@ import { clashWords, homeZone, repairFor, trueClashes } from "../schedule/realit
 import type { HoldVerdict } from "../core/picks";
 import { canShow, FILES_ROOM, goesByLink, lately, show, type SentFile } from "./pictures";
 import { takePasted } from "./pastedWords";
+import { changedSince } from "./heldSince";
 import ChatBox, { type ChatBoxHandle, type Sent } from "../box/ChatBox";
 import { chatBegun, fileOf, dropFile, type BoxFile } from "../box/keep";
 import { useCapturing } from "../box/capturing";
@@ -372,6 +373,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const spoke = useRef(false);
   // The words last pasted into the box. A line that holds them is not taken as his own command to save or move.
   const pastedWords = useRef<string | null>(null);
+  /** When he said the line that is going now, if it had been held. Null: he is saying it now. */
+  const heldAt = useRef<number | null>(null);
   /** The line that was being held and is going again: the first thing said now is its answer, and is said where it stands. */
   const inPlace = useRef<{ id: string; used: boolean } | null>(null);
   /** THE ANSWER AS IT IS WRITTEN (line 19 of his list of 26 December 2026; LiveAnswer.tsx): the judged sentences of the one on its way. Not a message. `wrote` is
@@ -676,11 +679,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     putComposeDraft({ to: c.email, subject: c.subject, body: c.body });
     onCompose?.();
   };
+  /** The line going now was held, and what it would change was written after he said it (heldSince.ts): it is put to him, not done. */
+  const stale = (c: ProposalContent): Promise<boolean> => (heldAt.current === null ? Promise.resolve(false) : changedSince(c, heldAt.current, async (id) => (waitingStore && owner ? (await waitingStore.read(owner, id))?.serverTime : undefined)));
   /** A change from his line: done at once or put up as a card, by his own settings (ownRule.ts). Pasted words are never his own. */
   const put = async (c: ProposalContent, o: { own: boolean; tool?: ProposalTool; why?: string; over?: string }): Promise<Placed> => {
     making.current++;
     try {
-      const p = await asks.place(c, { ...o, own: o.own && !pastedWords.current, seed: seed() });
+      const p = await asks.place(c, { ...o, own: o.own && !pastedWords.current && !(await stale(c)), seed: seed() });
       spoke.current = true;
       if (p.state === "never") await say("jarvis", p.text, { kind: "records" });
       return p;
@@ -690,7 +695,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   /** Several jobs from one line of his: the outcome in his words, and a line of its own for each job (asks.ts, plan). */
   const planOf = async (text: string, jobs: PlanJob[], refs?: { kind: string; id: string; label: string }[]): Promise<void> => {
     making.current++;
-    try { spoke.current = true; await asks.plan({ title: outcomeOf(text), n: jobs.length }, outcomeOf(text), jobs, lineNow.current.id, refs); } finally { made_(); }
+    try { spoke.current = true; await asks.plan({ title: outcomeOf(text), n: jobs.length }, outcomeOf(text), await Promise.all(jobs.map(async (j) => (j.own && await stale(j.content) ? { ...j, own: false } : j))), lineNow.current.id, refs); } finally { made_(); }
   };
   /** Is this tool on? He can turn any of them off (Chat Tools). */
 
@@ -1478,6 +1483,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (!text || busy) return "held";
     if (say_) pastedWords.current = say_.pasted;
     if (o.held) pastedWords.current = o.held.l.pasted ? text : null;
+    heldAt.current = o.held ? Date.parse(o.held.l.saidAt) : null;
     if (o.doc) pastedWords.current = text;
     const pasted = !!pastedWords.current && text.includes(pastedWords.current);
     if (!pasted) pastedWords.current = null;

@@ -71,10 +71,13 @@ export const GOING_MS = 3 * 60_000;
 /** After this it is put to him instead of done: what he said yesterday may not be what he wants today. */
 export const HELD_FOR_MS = 24 * 3_600_000;
 
+/** Is it the AI it waits for? A line held because his records or the network could not be reached goes with the AI off too: it said it would, and it
+ *  never went (30 December 2026, Duet's stress test). One that turns out to need the AI is held again for that, and says so. */
+export const forAI = (l: Later): boolean => l.why === "down" || l.why === "off";
 /** Does it go now, by itself? `ai`: the AI can be asked. `back`: when he last came back online, or back to the app, or switched the AI on: every line
  *  that has not been tried since then goes once for it, and never round and round. */
 export function goesNow(l: Later, o: { now: number; online: boolean; ai: boolean; me: string; back?: number }): boolean {
-  if (!l.why || l.aside || !o.online || !o.ai) return false;
+  if (!l.why || l.aside || !o.online || (!o.ai && forAI(l))) return false;
   if (o.now - Date.parse(l.saidAt) > HELD_FOR_MS) return false;
   if (l.going && l.going.by !== o.me && o.now - l.going.at < GOING_MS) return false;
   return (o.back ?? 0) > (l.tried ?? 0) || o.now >= (l.next ?? 0);

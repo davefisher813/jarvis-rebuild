@@ -14,7 +14,7 @@
 // The cache is per entity type; untyped (whole-account) lists bypass the
 // cache entirely, so backup always reads the truth.
 
-import { mergePatch, type DataAdapter, type Item, type ItemData, type ServerTime } from "@core";
+import { isNetworkError, mergePatch, type DataAdapter, type Item, type ItemData, type ServerTime } from "@core";
 import { listSignature, readPreload, writePreload } from "./preloadCache";
 import { refreshStarted } from "./refreshing";
 import { ALL_ENTITY_TYPES } from "../backup/entityRegistry";
@@ -91,8 +91,16 @@ export class CachedAdapter implements DataAdapter {
     return ids;
   }
 
+  // NO SIGNAL IS NOT GONE (30 December 2026, Duet's stress test: "I called the plumber", said with no signal, was answered "That task is gone").
+  // The lists answer from the phone's own copy with no network, and one record did not: it threw, and every change to it stopped there. It answers
+  // from the same copy now, so the change is made here and rides the queue, dated, as an edit from a list always has (a newer one elsewhere still
+  // wins). A record this phone holds no copy of is still an error, never null: null means the server said there is no such record.
   async read(ownerId: string, id: string): Promise<Item | null> {
-    return this.inner.read(ownerId, id);
+    try { return await this.inner.read(ownerId, id); } catch (e) {
+      if (!isNetworkError(e)) throw e;
+      for (const t of KNOWN_TYPES) { const at = readPreload(ownerId, t)?.find((i) => i.id === id); if (at) return structuredClone(at); }
+      throw e;
+    }
   }
 
   async apply(ownerId: string, id: string, patch: ItemData, serverTime?: ServerTime, clientAt?: number): Promise<boolean> {
