@@ -56,7 +56,7 @@ let user = 0;
 const mount = (client: RpcClient, room: boolean) => {
   user += 1;
   return render(<NotesProvider userId={`exact-${user}-${Date.now()}`}>
-    {room ? <HubFlow front={{ onConnect: () => {} }} initialScreen="room" onBack={() => {}} client={client} roomPollMs={3_600_000} /> : <HubFlow onBack={() => {}} client={client} />}
+    {room ? <HubFlow front={{ onConnect: () => {} }} initialScreen="room" onBack={() => {}} client={client} /> : <HubFlow onBack={() => {}} client={client} />}
   </NotesProvider>);
 };
 const marked = () => [...document.querySelectorAll(".chat-row-found")].map((e) => e.getAttribute("data-mid"));

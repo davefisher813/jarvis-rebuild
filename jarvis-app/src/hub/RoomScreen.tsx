@@ -152,7 +152,8 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   const target = useRef({ to, name, toGone, seat, orphan }); target.current = { to, name, toGone, seat, orphan };
   // WHO CAN DO THIS (hub/roomCan.ts): his words go to the Room as always, and the app answers beside them from his tiers as read here.
   const [answers, setAnswers] = useState(() => roomAnswers(owner));
-  const known = useRef({ agents, room, state: state ?? null, behind: !!fresh?.behind }); known.current = { agents, room, state: state ?? null, behind: !!fresh?.behind };
+  const stale = offline || behind || fresh?.live === false;
+  const known = useRef({ agents, room, state, behind: stale }); known.current = { agents, room, state, behind: stale };
   const send = useCallback((m: Sent) => {
     const t = target.current;
     if (t.toGone || t.orphan) { setAskTo(true); if (t.toGone || !front) setPicking(true); return false; }
