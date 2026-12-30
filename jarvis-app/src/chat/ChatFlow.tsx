@@ -6,6 +6,7 @@ import { fitForAI, FIT_PLAIN, FIT_STEPS, FIT_TOOLS, readNeverMind, readOffIt, re
 import { wholeLine, jobsIn, type Part } from "./wholeLine";
 import { spelled } from "./spelled";
 import { otherWay } from "./otherWay";
+import { datedFrom } from "../paste/when";
 import { toThePoint } from "./toThePoint";
 import { wantsDone } from "./alsoHeard";
 import { HEARD, type LineContext, type Refs } from "./oneThing";
@@ -1548,7 +1549,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           await asks.words(to_.id, said_to, text);
           // One of his agents asked it: the answer is theirs.
           if (said_to.by) { spoke.current = true; await team.tell(said_to, { key: "", label: text, say: text }, to_.id); return "went"; }
-          if (said_to.fill !== undefined) return (await send(filledIn(said_to.fill, bare ?? text), undefined, { line: from })) === "held" ? "held" : "went";
+          if (said_to.fill !== undefined) return (await send(filledIn(todayISO(new Date(said_to.at)) === todayISO() ? said_to.fill : datedFrom(said_to.fill, todayISO(new Date(said_to.at))), bare ?? text), undefined, { line: from })) === "held" ? "held" : "went";
         }
         const whole = !o.held?.l.left && !o.doc, there = () => (inPlace.current?.used ? "there" as const : "went" as const);
         if (say_?.files.length) { const done = await withFiles(say_, { ...line, history }); if (done) { ended = done; return done; } }

@@ -77,6 +77,8 @@ export interface ParsedEntity {
   also?: Partial<ParsedEntity>[];
   /** The weekday and the date he said are two different days ("Friday the 3rd", a Saturday). Both, for him to pick; neither is chosen. */
   dayClash?: readonly [string, string];
+  /** He named a day and it is not one anything here can put a date to ("February 29", "next month at noon"). Nothing is dated, and the day is asked for. */
+  noDay?: NoDay;
   // AM OR PM WAS NOT SAID, and the words around it do not settle it ("gym tomorrow at 6:30"). What stands above is the likelier reading;
   // these are the two, whole, so a surface that can ask puts both to him and takes his pick (Duet's find, 22 December 2026: "haircut
   // tomorrow at 3:45" was saved for the middle of the night). Absent, the time was said or its words settle it.
@@ -120,6 +122,7 @@ import { addDays, minToHHMM, todayISO } from "../schedule/calendar";
 import { isWhenOnly, remindMe as remindMeLine } from "./remindWords";
 import { EVENT_WORD, clocksOf, endAfter, firstDay, firstOf, matchDue, matchSoon, matchStretch, nextDate, readWhen, reminderRule, sameNight, settle, type TimeHit, matchBegins } from "./when";
 import { eventTitle } from "./eventTitle";
+import { noDayIn, type NoDay } from "./noDay";
 import { readParts } from "./parts";
 export { resolveDay, resolveRepeat, resolveTime } from "./when";
 
@@ -477,9 +480,15 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // filed as "Email Josh About", due Friday. With a clock beside it the day is a time again ("call Kim about the trip Friday at 5").
   const dayHit = anyDay && !heard && new RegExp(`\\b(?:about|regarding|re:?)\\s+(?:this\\s+|next\\s+)?${anyDay.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[.!?]*$`).test(lower) ? null : anyDay;
   // "Call the plumber next week": a stretch, and for a thing to do it is a day. A meeting next week has no day yet, and "I'm off next week" is all of it.
-  const due = !heard && !anyDay && !repeat && (remindLead || sureOpener(t) || SAID_TODO.test(t) || !(AWAY.test(t) || OUT.test(t) || EVENT_WORD.test(lower) || /\?\s*$/.test(t))) ? matchDue(lower, today) : null;
+  // "Remind me next week at 11 to send the clips": the stretch is when he is told, and the day it begins is the day, the same as with no clock said.
+  const apart = (d: { text: string; at: number }) => { const c = heard ? asks.indexOf(heard.text) : -1, job = asks.search(/\bto\s+(?!\d|noon\b|midnight\b)[a-z]/); return !(c >= 0 && /^\s*,?\s*$/.test(c > d.at ? asks.slice(d.at + d.text.length, c) : asks.slice(c + heard!.text.length, d.at))) && !(remindLead && job > d.at); };
+  const told_ = remindLead && heard && !anyDay && !repeat && !soon ? matchDue(asks, today) : null;
+  const due = told_ && !apart(told_) ? told_ : !heard && !anyDay && !repeat && (remindLead || sureOpener(t) || SAID_TODO.test(t) || !(AWAY.test(t) || OUT.test(t) || EVENT_WORD.test(lower) || /\?\s*$/.test(t))) ? matchDue(lower, today) : null;
   const begins = repeat && !soon?.date && !dayHit ? matchBegins(lower, today) : null;
   const named = soon?.date ?? dayHit?.iso ?? due?.iso ?? begins?.iso ?? null;
+  // A CLOCK WITH NO DAY IS TODAY'S OR TOMORROW'S ONLY WHEN HE SAID NO DAY (30 December 2026; noDay.ts). What he did say goes back to him as a question.
+  const lost = named || repeat || soon ? null : noDayIn(asks, today);
+  const doing_ = remindLead || sureOpener(t), noDay = lost && (lost.why === "never" || (when.time && !(doing_ && (lost.why === "past" || apart(lost))))) ? lost : when.time && !named && !repeat && !soon && !doing_ && when.day?.past ? { text: when.day.text, at: when.day.at, why: "past" as const } : null;
   // AM OR PM NOBODY SAID is settled from the sentence, the clock now and his own calendar before it is ever called open (when.ts).
   const timeHit = heard ? settle(heard, lower, { today, date: named ?? ctx.day, ...(repeat ? {} : { now: ctx.now, after: ctx.after, before: ctx.before }), habit: ctx.habit }) : null;
   const time = timeHit?.hhmm ?? null;
@@ -616,6 +625,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   if (THEY_SAID.test(t) && !ABOUT_US.test(t) && !/\?\s*$/.test(t) && t.length <= 400) {
     return { kind: "note", title: titleCase(headline(t, 8)), body: orig.trim(), confident: !THEIR_WORD.test(t), raw: orig, inferred: [] };
   }
+  if (noDay && !FREE.test(t)) return { kind: "task", title: titleCase(t.replace(/[.!]+$/, "")), noDay, confident: false, raw: orig, ...who };
   // "REMIND ME" ON A DAY IS A REMINDER THAT RUNS ONCE (the speech box, 2026-10-31). "Remind me to email the landlord tomorrow
   // morning" was filed for today, repeating every day: a reminder could not run once when this lane was written, so a dated
   // "remind me" was sent to the event branch instead and the model filled the gap. A reminder runs once on its start date now

@@ -24,25 +24,30 @@
 import type { Recurrence, RepeatRule } from "../notes/types";
 import { addDays, addMinutes } from "../schedule/calendar";
 import { firstNth } from "../shared/rhythm";
+import { holidaysIn, nthWeekday } from "../shared/holidays";
 
 // ---- days ------------------------------------------------------------------
 
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-const FULL = WEEKDAYS.join("|");
+export const FULL = WEEKDAYS.join("|");
+/** The short names that are no other word of English, so they are a day with or without a clock. */
+const SAFE = `${FULL}|tues|weds|thurs?|fri`;
 /** "sat", "sun", "mon" and "wed" are ordinary English words, so the short names are a day only beside a clock. */
 const SHORT = `${FULL}|sun|mon|tues?|weds?|thu(?:rs?)?|fri|sat`;
 const MONTHS: string[][] = [
   ["january", "jan"], ["february", "feb"], ["march", "mar"], ["april", "apr"], ["may"], ["june", "jun"], ["july", "jul"], ["august", "aug"],
   ["september", "sept", "sep"], ["october", "oct"], ["november", "nov"], ["december", "dec"],
 ];
-const MONTH = MONTHS.flat().join("|");
+export const MONTH = MONTHS.flat().join("|");
+/** The month a name or its short form is, 0 to 11. */
+export const monthOf = (word: string) => MONTHS.findIndex((n) => n.includes(word));
 const PART = "(?:\\s+(?:morning|afternoon|evening|night)(?:['\\u2019]s)?)?";
 
 const dow = (day: string) => new Date(day + "T00:00:00").getDay();
 const weekdayOf = (word: string) => WEEKDAYS.findIndex((d) => d.startsWith(word.slice(0, 3)));
 const pad = (n: number) => String(n).padStart(2, "0");
 /** A real date or nothing: February the 30th is refused, never rolled into March. */
-function dateOf(y: number, month: number, day: number): string | null {
+export function dateOf(y: number, month: number, day: number): string | null {
   const d = new Date(y, month, day);
   return month >= 0 && month < 12 && d.getMonth() === month && d.getDate() === day ? `${y}-${pad(month + 1)}-${pad(day)}` : null;
 }
@@ -50,7 +55,7 @@ function dateOf(y: number, month: number, day: number): string | null {
 // PLUMB-F-05: "email Jan 4 times" is a count, not January the 4th, and Jan is
 // a person. A number that is doing the work of a quantity cannot also be a
 // day of the month.
-const COUNTED = /^\s*(?:times?|more|people|others|items?|things?|weeks?|days?|hours?|minutes?|months?|years?|miles?|laps?|reps?|sets?|am|pm)\b/;
+export const COUNTED = /^\s*(?:times?|more|people|others|items?|things?|weeks?|days?|hours?|minutes?|months?|years?|miles?|laps?|reps?|sets?|am|pm)\b/;
 /** "On the 2nd floor", "the 5th grade": an ordinal that is part of a thing's name. */
 const ORDINAL_THING = /^\s*(?:floor|grade|graders?|street|st\b|ave|avenue|inning|half|quarter|period|hole|round|set|rep|time|try|place|game|practice|session|lesson|meeting|week|day|one|team|court|field|row|seat|birthday|anniversary|person|kid|group|line|page|chapter)\b/;
 
@@ -74,7 +79,7 @@ export interface DayHit {
   clash?: readonly [string, string];
 }
 
-interface Raw { iso: string; at: number; end: number; kind: "near" | "weekday" | "date"; wd?: number; how?: string; past?: true; through?: string }
+interface Raw { iso: string; at: number; end: number; kind: "near" | "weekday" | "date"; wd?: number; how?: string; past?: true; through?: string; /** The other day the same words are said of. */ or?: string }
 
 function weekdayDate(today: string, i: number, how: string): string {
   // "Next Friday" is the Friday of next week everywhere in the app (messages/meetingRead.ts reads it the same way); a bare Friday is
@@ -91,8 +96,12 @@ const weekdayAfter = (from: string, i: number) => addDays(from, ((i - dow(from) 
 function comingDate(today: string, month: number, day: number, year?: number): string | null {
   const y = Number(today.slice(0, 4));
   const d = dateOf(year ?? y, month, day);
+  // February 29, once this February has gone, is next year's when next year has one.
+  if (!d && !year && month < Number(today.slice(5, 7)) - 1) return dateOf(y + 1, month, day);
   return !d || year || d >= addDays(today, -1) ? d : dateOf(y + 1, month, day);
 }
+/** "Dentist December 20 at 3", said on the 26th: the one just gone, or a year from now. Not worth a guess either way. */
+const justGone = (today: string, on: string, year?: string): { or?: string } => { const was = `${Number(on.slice(0, 4)) - 1}${on.slice(4)}`; return !year && was < today && was >= addDays(today, -45) ? { or: was } : {}; };
 function comingMonthDay(today: string, day: number, ahead = 0): string | null {
   const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)) - 1;
   const at = (k: number) => dateOf(y + Math.floor((m + k) / 12), (m + k) % 12, day);
@@ -100,12 +109,26 @@ function comingMonthDay(today: string, day: number, ahead = 0): string | null {
   return ahead || (first && first >= today) ? first : at(1);
 }
 
+/** "5 January", the way much of the world writes it. Never a clock before a month that is also a word or a name ("at 5 may be late"). */
+const DAY_FIRST = `(?<!(?:\\b(?:at|from|to|till|until|for|around|by)\\s|[:$#/.\\d-]))\\b(\\d{1,2})\\s+(${MONTH})\\b\\.?(?:,?\\s+(20\\d{2})\\b)?(?=\\s*(?:$|[,.;!?)]|(?:at|from|with|to|for|and|then|around|by)\\b|\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)\\b|\\d{1,2}:\\d{2}\\b))`;
+/** The same said month first, for the readers that split a line on its clock before its day is read: "remind me 5 January at 11" was read as 5 o'clock. */
+export const monthFirst = (line: string): string => line.replace(new RegExp(DAY_FIRST, "gi"), (all, d: string, m: string, y?: string) => (Number(d) >= 1 && Number(d) <= 31 ? `${m} ${d}${y ? `, ${y}` : ""}` : all));
+
+/** A named day standing as when: led to by a word that leads to a day, or with nothing after it but a clock, a person or the end. */
+const isDay = (before: string, after: string): boolean => {
+  // "Gifts for Christmas" says what they are for; "dinner for Christmas at 5" says when.
+  if (/\bfor\s+$/.test(before) && !/^\s*(?:at\s+)?\d/.test(after)) return false;
+  if (/\b(?:happy|merry|about|regarding|after|since|of|like|than|the)\s+$/.test(before) && !/\bday\s+(?:after|before)\s+$|(?:day|weeks?)\s+after\s+$/.test(before)) return false;
+  if (/^\s*(?:$|[,.;!?)]|\d|(?:at|from|around|noon|midnight|until|till)\b)/.test(after)) return true;
+  return /\b(?:on|by|before|until|till|through|this|next|coming)\s+$/.test(before) ? !/^['\u2019]s\b/.test(after) && !/^\s*(?:break|week|weekend|party|parties|shopping|presents?|gifts?|cards?|tree|lights|cookies)\b/.test(after) : /^\s*(?:with|and|then|in\s+the)\b/.test(after) && /\S\s+$/.test(before);
+};
+
 // "Ran 40 miles in 3 days" says how long, "call Kim back in 3 days" says when.
 const WAS = /\b(?:ran|lost|gained|did|took|made|finished|won|played|drove|read|wrote|walked|was|were|had|been|spent|paid)\b/;
 
 function rawDays(lower: string, today: string, hasTime: boolean): Raw[] {
   const raw: Raw[] = [];
-  const names = hasTime ? SHORT : FULL;
+  const names = hasTime ? SHORT : SAFE;
   const each = (src: string, read: (m: RegExpMatchArray) => Omit<Raw, "at" | "end"> | null) => {
     for (const m of lower.matchAll(new RegExp(src, "g"))) {
       const hit = read(m);
@@ -141,17 +164,37 @@ function rawDays(lower: string, today: string, hasTime: boolean): Raw[] {
   each(`\\b(${MONTH})\\.?\\s+(?:the\\s+)?(\\d{1,2})(st|nd|rd|th)?(?:,?\\s+(20\\d{2}))?\\b(?!:)`, (m) => {
     if (!m[3] && !m[4] && COUNTED.test(lower.slice(m.index! + m[0].length))) return null;
     const on = comingDate(today, MONTHS.findIndex((n) => n.includes(m[1]!)), Number(m[2]), m[4] ? Number(m[4]) : undefined);
-    return on ? { iso: on, kind: "date" } : null;
+    return on ? { iso: on, kind: "date", ...justGone(today, on, m[4]) } : null;
   });
   each(`\\b(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)\\s+(?:of\\s+)?(${MONTH})\\b(?:,?\\s+(20\\d{2})\\b)?`, (m) => {
     const on = comingDate(today, MONTHS.findIndex((n) => n.includes(m[2]!)), Number(m[1]), m[3] ? Number(m[3]) : undefined);
+    return on ? { iso: on, kind: "date", ...justGone(today, on, m[3]) } : null;
+  });
+  each(DAY_FIRST, (m) => {
+    const on = comingDate(today, monthOf(m[2]!), Number(m[1]), m[3] ? Number(m[3]) : undefined);
+    return on ? { iso: on, kind: "date", ...justGone(today, on, m[3]) } : null;
+  });
+  // "The first Monday in February", "the last Friday of next month", "the last day of June".
+  each(`\\b(?:the\\s+)?(${NTHS}|fifth|5th)\\s+(${FULL}|day)\\s+(?:of|in)\\s+(${MONTH}|(?:this|next)\\s+month)\\b(?:,?\\s+(20\\d{2})\\b)?`, (m) => {
+    if (m[2] === "day" && m[1] !== "last" && nthOf(m[1]!) !== 1) return null;
+    const n = /^(?:fifth|5th)$/.test(m[1]!) ? 5 : nthOf(m[1]!), y = Number(today.slice(0, 4)), rel = /month$/.test(m[3]!), month = rel ? Number(today.slice(5, 7)) - 1 + (m[3]!.startsWith("next") ? 1 : 0) : monthOf(m[3]!);
+    const at = (year: number) => { const yy = year + Math.floor(month / 12), mm = month % 12; return m[2] === "day" ? (n < 0 ? dateOf(yy, mm, new Date(yy, mm + 1, 0).getDate()) : dateOf(yy, mm, 1)) : nthWeekday(yy, mm, weekdayOf(m[2]!), n); };
+    const here = at(m[4] ? Number(m[4]) : y), on = here && (m[4] || rel || here >= today) ? here : m[4] || rel ? null : at(y + 1);
     return on ? { iso: on, kind: "date" } : null;
   });
+  // "Dinner with Kim New Year's Day at 6pm": a day with a name (shared/holidays.ts). "Buy Christmas presents" and "Halloween party" are what a thing is.
+  for (const h of holidaysIn(lower, today)) {
+    const after = lower.slice(h.end), part = /^\s+(?:morning|afternoon|evening|night)\b/.exec(after)?.[0] ?? "", before = lower.slice(0, h.at);
+    if (!isDay(before, after.slice(part.length))) continue;
+    // "New Year's" by itself is said of the night and of the day, and which one is his to say.
+    const both = h.name === "New Year\u2019s Day" && !/day$/.test(lower.slice(h.at, h.end));
+    raw.push({ iso: h.iso, at: h.at, end: h.end + part.length, kind: "date", ...(both && !part ? { or: addDays(h.iso, -1) } : {}) });
+  }
   // "8/20" and "8/20/27". "24/7" and "1/2 an hour" are not days.
   each("(?<![\\d/])(\\d{1,2})\\/(\\d{1,2})(?:\\/(\\d{4}|\\d{2}))?(?![\\d/])(?!\\s*(?:an?\\s+)?(?:hours?|hrs?|minutes?|mins?|miles?|cups?|off|of|price)\\b)", (m) => {
     const year = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : undefined;
     const on = comingDate(today, Number(m[1]) - 1, Number(m[2]), year);
-    return on ? { iso: on, kind: "date" } : null;
+    return on ? { iso: on, kind: "date", ...justGone(today, on, m[3]) } : null;
   });
   each("\\b(20\\d{2})-(\\d{2})-(\\d{2})\\b", (m) => { const on = dateOf(Number(m[1]), Number(m[2]) - 1, Number(m[3])); return on ? { iso: on, kind: "date" } : null; });
   // "On the 1st", "the 30th at 2": a day of the month, the next time it comes round. Rent is written this way.
@@ -162,6 +205,14 @@ function rawDays(lower: string, today: string, hasTime: boolean): Raw[] {
     const on = comingMonthDay(today, Number(m[1]), m[2] === "next" ? 1 : 0);
     return on ? { iso: on, kind: "date" } : null;
   });
+  // "The day after Christmas", "the Friday before the 5th", "two weeks before January 30": counted from the day beside it, and not that day.
+  for (const h of raw) {
+    const m = new RegExp(`(?:\\b(?:the\\s+)?(day|${FULL})|\\b(${HOW_MANY})\\s+(days?|weeks?))\\s+(after|before)\\s+(?:the\\s+)?$`).exec(lower.slice(0, h.at));
+    if (!m || h.kind === "near" || /^['\u2019]s\s+[a-z]/.test(lower.slice(h.end))) continue;
+    const way = m[4] === "after" ? 1 : -1, wd = m[1] && m[1] !== "day" ? weekdayOf(m[1]) : null;
+    const by = wd !== null ? way * ((((wd - dow(h.iso)) * way + 7) % 7) || 7) : way * (m[1] ? 1 : Math.round(countOf(m[2]!) * (m[3]!.startsWith("w") ? 7 : 1)));
+    h.iso = addDays(h.iso, by); h.at = m.index; h.kind = "date"; delete h.or; delete h.wd;
+  }
   raw.sort((a, b) => a.at - b.at || b.end - a.end);
   const out: Raw[] = [];
   for (const h of raw) if (!out.length || h.at >= out[out.length - 1]!.end) out.push(h);
@@ -185,7 +236,7 @@ const REST_OF_LIST = /^\s*(?:,\s*(?:and\s+)?|and\s+|&\s*)(?:the\s+)?(\d{1,2})(?:
 
 /** Every day the line names, in the order he said them. `hasTime` licenses the three-letter names. */
 export function daysIn(lower: string, today: string, hasTime = false): DayHit[] {
-  const out: (DayHit & { wd?: number; how?: string; kind: Raw["kind"] })[] = [];
+  const out: (DayHit & { wd?: number; how?: string; or?: string; kind: Raw["kind"] })[] = [];
   for (const h of rawDays(lower, today, hasTime)) {
     const prev = out[out.length - 1];
     const gap = prev ? lower.slice(prev.end, h.at) : "";
@@ -215,12 +266,20 @@ export function daysIn(lower: string, today: string, hasTime = false): DayHit[] 
     if (r) last.through = on; else (last.more ??= []).push(on);
     last.end += (r ?? l)![0].length; last.text = lower.slice(last.at, last.end);
   }
-  return out.map(({ wd: _w, how: _h, kind: _k, ...day }) => day);
+  return out.map(({ wd: _w, how: _h, kind: _k, or, ...day }) => (or && !day.clash ? { ...day, clash: [or, day.iso] as const } : day));
 }
 
 /** The day a line is on: the first it names that is not gone by. */
 export function matchDay(lower: string, today: string, hasTime: boolean): DayHit | null {
   return daysIn(lower, today, hasTime).find((d) => !d.past) ?? null;
+}
+
+/** His words from another day with "tomorrow", "tonight" and "Friday" as the dates they were when he said them. "Lunch with Kim tomorrow", asked at
+ *  11:58 PM what time, and "1pm" said at 12:03: the lunch is still on the day he meant. */
+export function datedFrom(words: string, said: string): string {
+  const long = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  return daysIn(words.toLowerCase(), said, true).filter((d) => !d.through && !d.more && !new RegExp(`\\b(?:${MONTH})\\b|\\d/\\d|\\b\\d{4}-`).test(d.text))
+    .reduceRight((s, d) => s.slice(0, d.at) + s.slice(d.at, d.end).replace(/^((?:on\s+)?)[\s\S]*?((?:\s+(?:morning|afternoon|evening|night))?)$/i, (_a, _on, part: string) => long(d.iso) + part) + s.slice(d.end), words);
 }
 
 /** Resolve a day mention against today. Named weekdays mean the NEXT such day. */
@@ -678,7 +737,7 @@ export function readWhen(lower: string, today: string): WhenRead {
 // day yet, and is asked which.
 const monthEnd = (today: string, ahead: number) => { const d = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) + ahead, 0, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const nextMonday = (today: string) => addDays(today, ((8 - dow(today)) % 7) || 7);
-const DUE_BY: readonly [RegExp, (today: string) => string][] = [
+const DUE_BY: readonly [RegExp, (today: string, m?: RegExpExecArray) => string][] = [
   [/\b(?:by|before)\s+(?:the\s+)?end\s+of\s+(?:the\s+|my\s+)?day\b|\bby\s+(?:eod|cob|close\s+of\s+business)\b/, (t) => t],
   [/\b(?:(?:by|before)\s+)?(?:the\s+)?end\s+of\s+next\s+week\b|\blater?\s+next\s+week\b/, (t) => addDays(nextMonday(t), 4)],
   [/\b(?:(?:some\s?time|at\s+some\s+point|early|by|before|during|in)\s+)*next\s+week\b/, nextMonday],
@@ -686,6 +745,7 @@ const DUE_BY: readonly [RegExp, (today: string) => string][] = [
   [/\b(?:(?:by|before)\s+)?(?:the\s+)?end\s+of\s+next\s+month\b/, (t) => monthEnd(t, 1)],
   [/\b(?:(?:some\s?time|at\s+some\s+point|early|by|before|during|in)\s+)*next\s+month\b/, (t) => addDays(monthEnd(t, 0), 1)],
   [/\b(?:(?:by|before|at)\s+)?(?:the\s+)?end\s+of\s+(?:the\s+|this\s+)?month\b|\bby\s+eom\b|\b(?:(?:some\s?time|at\s+some\s+point|later|by|before|during)\s+)*this\s+month\b/, (t) => monthEnd(t, 0)],
+  [new RegExp(`\\b(?:(?:by|before)\\s+)?(?:the\\s+)?end\\s+of\\s+(${MONTH})\\b(?!\\s*\\d)`), (t, m) => { const first = comingDate(t, monthOf(m![1]!), 1)!, now = monthEnd(first, 0); return m![1]!.slice(0, 3) === MONTHS[Number(t.slice(5, 7)) - 1]![0]!.slice(0, 3) ? monthEnd(t, 0) : now; }],
   [/\b(?:by|before)\s+(?:the\s+)?end\s+of\s+(?:the\s+|this\s+)?year\b|\bby\s+(?:year[\s-]end|eoy)\b/, (t) => `${t.slice(0, 4)}-12-31`],
 ];
 /** When something that comes round begins, said as a stretch: "every Saturday at 11 starting next week", "starting in March". */
@@ -698,10 +758,10 @@ export function matchBegins(lower: string, today: string): { iso: string; text: 
 }
 
 /** The day a stretch of time means for a thing to do, with the words that said it. "Next week's roster" and "the plan for next week" are what it is about. */
-export function matchDue(lower: string, today: string): { iso: string; text: string } | null {
+export function matchDue(lower: string, today: string): { iso: string; text: string; at: number } | null {
   for (const [re, day] of DUE_BY) {
     const m = re.exec(lower);
-    if (m && !/^['\u2019]s\b/.test(lower.slice(m.index + m[0].length)) && !/\b(?:for|about|of|from|on|regarding|is|are)\s+(?:the\s+)?$/.test(lower.slice(0, m.index))) return { iso: day(today), text: m[0] };
+    if (m && !/^['\u2019]s\b/.test(lower.slice(m.index + m[0].length)) && !/\b(?:for|about|of|from|on|regarding|is|are)\s+(?:the\s+)?$/.test(lower.slice(0, m.index))) return { iso: day(today, m), text: m[0], at: m.index };
   }
   return null;
 }

@@ -35,6 +35,7 @@ import type { CaptureContext, ParsedEntity } from "../paste/deterministic";
 import { classifyLine, didIt, eachDay, sureTask } from "../paste/deterministic";
 import type { PlannedSave } from "../paste/smartPaste";
 import { eventTitle } from "../paste/eventTitle";
+import type { NoDay } from "../paste/noDay";
 import { EVENT_WORD, endAfter, matchDue, matchRepeat, onlyWhen, readWhen, sameNight } from "../paste/when";
 import { HE_DID, NEWS, THEIR_NEWS } from "../paste/parts";
 import { normalizeSpoken } from "../paste/spoken";
@@ -1100,6 +1101,9 @@ const DEADLINE = /\b(?:due(?:\s+(?:on|by))?|by|before|no later than)\s+(?:(?:the
 
 async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
   const e = c.entity ?? classifyLine(text, desk.today, c.ctx), people = await desk.people(), today = desk.today;
+  // A DAY HE NAMED THAT NO DATE CAN BE PUT TO is asked for, and nothing is saved until he has said (30 December 2026; paste/noDay.ts).
+  if (e.noDay) return whatDay(text, e.noDay, today);
+  if (e.dayClash && (e.start || e.date)) return whichDay(text, e.dayClash, today);
   // "Call her tomorrow", "pick it up Friday": what he will read on his list has to say who and what. It is put back from what was just said or shown, or the
   // AI reads it with the conversation in front of it. Nothing is ever saved by the name of "It" (itThat.ts).
   const loose_ = c.asSaid || (e.kind === "fact" || e.kind === "decision") ? null : vague(e.title, people);
@@ -1221,6 +1225,23 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
   if (e.kind === "task" && e.date && !e.start && !EVENT_WORD.test(lower(e.title)) && shortThing(e.title, people) && !looksLikeQuestion(text)) return keep({ ...e, confident: true });
   if (e.kind === "task" && !e.date && shortThing(text, people) && !readNonsense(text, people.map((p) => p.data.name))) return keep({ ...e, confident: true });
   return null;
+}
+/** What he said, with the day left open. One that has gone by is news, unless he asked for it to be put down. */
+function whatDay(text: string, no: NoDay, today: string): Read {
+  const said = oneShot(text), i = said.toLowerCase().indexOf(no.text);
+  if (no.why === "past") return /^(?:(?:please|can\s+you|could\s+you)\s+)*(?:add|put|log|schedule|book|create|save)\b|\b(?:calendar|schedule)\b/i.test(said) ? { kind: "unsure" } : { kind: "unsure", otherwise: { kind: "answer", text: HEARD, talk: true } };
+  // The words stay whole around the gap, so his answer finishes his own sentence: "Dentist on … at 3pm".
+  const head = (i < 0 ? said : said.slice(0, i)).replace(/\s*\b(?:on|by|in|for)\s*$/i, "").trimEnd(), rest = i < 0 ? "" : said.slice(i + no.text.length).trim();
+  const year = /\b(20\d\d)\b/.exec(no.text)?.[1] ?? String(Number(today.slice(0, 4)) + (/^(?:the\s+)?(?:feb|2\/|\S+\s+(?:of\s+)?feb)/.test(no.text) && today.slice(5) > "02-28" ? 1 : 0));
+  const why = no.why === "never" ? [lineCase(`There Is No ${titleCase(no.text.trim().replace(/,?\s*20\d\d$/, ""))}${/feb|^2\//.test(no.text) ? ` in ${year}` : ""}`)] : [];
+  return { kind: "question", title: "What Day?", fill: rest ? `${head} on \u2026 ${rest}` : `${head} on `, lines: [lineCase(titleCase(said)), ...why, "Nothing saved yet"] };
+}
+/** Two days his words fit: "Friday the 3rd" when the 3rd is a Saturday, "New Year's" for the night and the day, "December 20" said on the 26th. One tap says which. */
+function whichDay(text: string, days: readonly [string, string], today: string): Read {
+  const said = oneShot(text), hit = readWhen(lower(said), today).day, i = hit ? said.toLowerCase().indexOf(hit.text) : -1;
+  if (i < 0) return { kind: "unsure" };
+  const long = (d: string, o: Intl.DateTimeFormatOptions) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", ...o });
+  return { kind: "choose", title: "Which Day?", lines: [lineCase(titleCase(said)), "Nothing saved yet"], options: [...days].sort().map((d) => ({ key: d, label: long(d, { weekday: "long" }), say: said.slice(0, i) + long(d, {}) + said.slice(i + hit!.text.length) })) };
 }
 async function whatTime(text: string, e: ParsedEntity, desk: Desk): Promise<Read> {
   const events = await desk.events(), name = eventTitle(e.title) || e.title, date = e.date!;
