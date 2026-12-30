@@ -71,21 +71,21 @@ describe("Tracker: the first load failing", () => {
 });
 
 describe("Tracker transactions: added by hand, no bank", () => {
-  it("says Add Manually, never offers a bank connection", async () => {
+  it("says Add Transaction, never offers a bank connection", async () => {
     mount("tr-copy");
     await tab("Activity");
-    expect(await screen.findByText("Add Manually")).toBeInTheDocument();
+    expect(await screen.findByText("Add Transaction")).toBeInTheDocument();
     // No placeholder row under the head: its 0 says it (2026-10-05, the visual catalog gate).
     expect(screen.queryByText("Nothing Tracked Yet")).toBeNull();
     expect(document.body.textContent).not.toMatch(/connect (a )?bank|link (a )?bank|sync/i);
     expect(screen.queryByText("Add a Transaction")).toBeNull();
   });
 
-  // The live audit of 2026-10-19: Add Manually opened on 10/15. In the month on screen that is this one, a new payment is today's.
-  it("Add Manually opens on today's date when the month on screen is this month", async () => {
+  // The live audit of 2026-10-19: the new-transaction sheet opened on 10/15. In the month on screen that is this one, a new payment is today's.
+  it("Add Transaction opens on today's date when the month on screen is this month", async () => {
     mount("tr-date-today", async (s) => { await s.tracker.saveTx(null, tx({ date: day(1) })); });
     await tab("Activity");
-    fireEvent.click(await screen.findByText("Add Manually"));
+    fireEvent.click(await screen.findByText("Add Transaction"));
     await screen.findByText("New Transaction");
     expect((screen.getByLabelText("Date") as HTMLInputElement).value).toBe(todayISO());
   });
@@ -95,7 +95,7 @@ describe("Tracker transactions: added by hand, no bank", () => {
   it("saving a new transaction raises Undo, and Undo removes it", async () => {
     const h = mount("tr-undo-new", async (s) => { await s.tracker.saveTx(null, tx({ date: day(1) })); });
     await tab("Activity");
-    fireEvent.click(await screen.findByText("Add Manually"));
+    fireEvent.click(await screen.findByText("Add Transaction"));
     await screen.findByText("New Transaction");
     fireEvent.change(screen.getByLabelText("Merchant"), { target: { value: "Bodega" } });
     fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "9.00" } });
@@ -111,7 +111,7 @@ describe("Tracker transactions: added by hand, no bank", () => {
   it("a new transaction opens on the category its merchant usually gets", async () => {
     const h = mount("tr-cat", async (s) => { await s.tracker.saveTx(null, tx({ date: day(1), category: "Household" })); });
     await tab("Activity");
-    fireEvent.click(await screen.findByText("Add Manually"));
+    fireEvent.click(await screen.findByText("Add Transaction"));
     await screen.findByText("New Transaction");
     fireEvent.change(screen.getByLabelText("Merchant"), { target: { value: "stop & shop" } });
     fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "20.00" } });
@@ -464,7 +464,7 @@ describe("Tracker: a new transaction is one tap from the last one, and Return sa
       await s.tracker.saveTx(null, tx({ date: day(9), merchant: "Trader Joe's", amountCents: 3150, category: "Groceries" }));
     });
     await tab("Activity");
-    fireEvent.click(await screen.findByText("Add Manually"));
+    fireEvent.click(await screen.findByText("Add Transaction"));
     await screen.findByText("New Transaction");
     expect(document.activeElement, "opens on the merchant").toBe(screen.getByLabelText("Merchant"));
     const row = screen.getByText("Same as Last Time").closest(".row") as HTMLElement;
@@ -483,7 +483,7 @@ describe("Tracker: a new transaction is one tap from the last one, and Return sa
   it("Return on the merchant moves to the amount, Return on the amount saves; an edit offers no Same as Last Time", async () => {
     const h = mount("tr-enter", async (s) => { await s.tracker.saveTx(null, tx({})); });
     await tab("Activity");
-    fireEvent.click(await screen.findByText("Add Manually"));
+    fireEvent.click(await screen.findByText("Add Transaction"));
     await screen.findByText("New Transaction");
     const merchant = screen.getByLabelText("Merchant");
     fireEvent.change(merchant, { target: { value: "Bodega" } });
@@ -507,7 +507,7 @@ describe("Tracker: a new transaction is one tap from the last one, and Return sa
 describe("Tracker: a new transaction's merchant survives a remount", () => {
   const openNew = async () => {
     await tab("Activity");
-    fireEvent.click(await screen.findByText("Add Manually"));
+    fireEvent.click(await screen.findByText("Add Transaction"));
     await screen.findByText("New Transaction");
     return screen.getByLabelText("Merchant") as HTMLInputElement;
   };
@@ -547,7 +547,7 @@ describe("Tracker: a new transaction's merchant survives a remount", () => {
     expect(localStorage.getItem("jarvis.tracker.tx.draft.v1::tr-draft-4")).toBe("Bodega");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByText("Edit Transaction")).toBeNull());
-    fireEvent.click(await screen.findByText("Add Manually"));
+    fireEvent.click(await screen.findByText("Add Transaction"));
     await screen.findByText("New Transaction");
     expect(screen.getByLabelText("Merchant")).toHaveValue("Bodega");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));

@@ -1,12 +1,50 @@
 import { useCallback, useRef } from "react";
-import { useCategories, useOptionalDecisions, useOptionalFiles, useOptionalGoals, useOptionalLedger, useOptionalMoney, useOptionalNotes, useOptionalPeople, useOptionalProjects, useOptionalStrands, useOptionalBrainMemory, useSchedule, useStore, useTasks, useUserId } from "../data/NotesProvider";
+import { useCategories, useOptionalDecisions, useOptionalFiles, useOptionalGoals, useOptionalLedger, useOptionalMoney, useOptionalNotes, useOptionalPeople, useOptionalProjects, useOptionalStrands, useOptionalBrainMemory, useOptionalTrash, useSchedule, useStore, useTasks, useUserId } from "../data/NotesProvider";
 import { WaitingService } from "../substrate/waiting/WaitingService";
-import { withoutPrivate } from "../categories/privateAreas";
-import { docsOf, find, type Sources } from "./find";
+import { inPrivateArea, withoutPrivate } from "../categories/privateAreas";
+import { todayISO } from "../tasks/grouping";
+import { coverageOf } from "./coverage";
+import { docsOf, find, readAsk, type Doc, type Sources, type TrashLike } from "./find";
+import { openedLately } from "./opened";
+import { ENTITY_TASK } from "../notes/types";
+import { ENTITY_EVENT } from "../schedule/types";
+import { ENTITY_PROJECT } from "../projects/types";
+import { ENTITY_GOAL } from "../life/types";
+import { ENTITY_PERSON } from "../people/types";
+import { ENTITY_DECISION } from "../decisions/types";
+import { ENTITY_MONEY_BILL, ENTITY_MONEY_RECEIPT } from "../money/ledger/types";
+import { ENTITY_WAITING } from "../substrate/waiting/types";
+import { ENTITY_FILE } from "../files/types";
 
-export interface Found { kind: string; id: string; label: string }
+// WHEN EACH RECORD WAS ADDED AND LAST CHANGED. The lists the services hand over are a record's id and its words; the day it was made and
+// the day of its last write are on the stored row (jarvis-core `Item`), which the search needs for "last week" and for Just Added. The
+// rows are asked of the same store in the same breath as the lists, and the store answers both from one read (its three-second copy), so
+// this costs no second trip. A stamp that could not be read leaves a record with no day of its own; its list is still the list.
+const STAMPED = [ENTITY_TASK, ENTITY_EVENT, ENTITY_PERSON, ENTITY_PROJECT, ENTITY_GOAL, ENTITY_DECISION, ENTITY_MONEY_BILL, ENTITY_MONEY_RECEIPT, ENTITY_WAITING, ENTITY_FILE];
+type Stamp = { createdAt?: number; serverTime?: number };
+const stamped = <T extends { id: string }>(rows: T[], when: ReadonlyMap<string, Stamp>): T[] => (when.size ? rows.map((r) => { const w = when.get(r.id); return w ? { ...r, ...w } : r; }) : rows);
+
+/** One thing found, as the menu draws it: its name, the exact line that matched, and its day. */
+export interface Found { kind: string; id: string; label: string;
+  line?: string;
+  /** Its day: the one that answers a time or a state asked for, or else its own. */
+  day?: string;
+  state?: "done" | "deleted";
+  reminder?: true }
+/** What one search in the menu found. */
+export interface Looked {
+  hits: Found[];
+  /** What was read as a time or a state ("Done Last Week"), and how many of the hits, from the first, it found (search/find.ts). */
+  read?: { label: string; n: number };
+  /** A name two contacts fit: they are the hits, and nothing of either is joined until one is opened. */
+  ask?: string;
+  /** What the search could not cover (search/coverage.ts). `notes` are said beside any answer; `onMiss` only when nothing was found. */
+  notes: string[]; onMiss: string[];
+}
 /** Every list one search reads, and the names of the ones that could not be read. A list that failed is never an empty list. */
-export interface Everything { src: Sources; unread: string[] }
+export interface Everything { src: Sources; unread: string[];
+  /** The ids private areas took out of the lists, so what hung off them stays out wherever else it is kept (the Trash). */
+  hidden?: ReadonlySet<string> }
 
 /** ONE READ FOR ONE SEARCH (10/10 item 17): the conversation's "search X" and the sidebar's as-you-type list read the same lists through
  *  here and are ranked by the same finder, so they cannot disagree. As he types, a read is held for 20 seconds so a word typed letter by
@@ -22,24 +60,78 @@ export function useEverything(): (fresh?: boolean) => Promise<Everything> {
     if (fresh || !h || Date.now() - h.at > 20_000) h = held.current = { at: Date.now(), all: (async () => {
       const unread: string[] = [];
       const read = <T,>(what: string, p: Promise<T[]> | undefined): Promise<T[]> => (p ? p.catch(() => { unread.push(what); return [] as T[]; }) : Promise.resolve([]));
-      const [t, e, n, p, pr, a, g, c, d, f, st, facts, bills, receipts, waiting] = await Promise.all([read("Tasks", tasks.listTasks()), read("Your Schedule", schedule.listEvents()), read("Notes", notes?.listNotes()),
+      const stamps: Promise<Map<string, Stamp>> = store && uid
+        ? Promise.all(STAMPED.map((type) => store.listForUser(uid, type).catch(() => []))).then((lists) => new Map(lists.flat().map((i): [string, Stamp] => [i.id, { ...(i.createdAt !== undefined ? { createdAt: i.createdAt } : {}), serverTime: i.serverTime }])))
+        : Promise.resolve(new Map<string, Stamp>());
+      const [t0, e0, n, p0, pr0, a, g0, c, d0, f0, st, facts, bills0, receipts0, waiting0, when] = await Promise.all([read("Tasks", tasks.listTasks()), read("Your Schedule", schedule.listEvents()), read("Notes", notes?.listNotes()),
         read("Contacts", people?.list()), read("Projects", projects?.list()), read("Accounts", money?.list()), read("Goals", goals?.list()), read("Areas", cats.list()), read("Decisions", decisions?.list()),
         read("Files", files?.list("money")), read("What HAiGEN Knows", strands?.list()), read("What HAiGEN Knows", told?.list()), read("Bills", ledger?.listBills()), read("Receipts", ledger?.listReceipts()),
-        read("Waiting", store && uid ? new WaitingService(store, uid).list() : undefined)]);
+        read("Waiting", store && uid ? new WaitingService(store, uid).list() : undefined), stamps]);
+      const t = stamped(t0, when), e = stamped(e0, when), p = stamped(p0, when), pr = stamped(pr0, when), g = stamped(g0, when), d = stamped(d0, when), f = stamped(f0, when);
+      const bills = stamped(bills0, when), receipts = stamped(receipts0, when), waiting = stamped(waiting0, when);
       // Private areas stay out of search, as they always have.
-      const open = withoutPrivate({ tasks: t, events: e, notes: n, people: p, projects: pr, accounts: a, goals: g, categories: c, decisions: d, files: f, strands: st });
-      return { src: { ...open, facts, bills, receipts, waiting }, unread: [...new Set(unread)] };
+      const all = { tasks: t, events: e, notes: n, people: p, projects: pr, accounts: a, goals: g, categories: c, decisions: d, files: f, strands: st };
+      const open = withoutPrivate(all);
+      const kept = new Set([open.tasks, open.events, open.notes, open.people, open.projects, open.goals, open.categories, open.decisions].flatMap((l) => l.map((x) => x.id)));
+      const hidden = new Set([all.tasks, all.events, all.notes, all.people, all.projects, all.goals, all.categories, all.decisions].flatMap((l) => l.map((x) => x.id)).filter((id) => !kept.has(id)));
+      return { src: { ...open, facts, bills, receipts, waiting }, unread: [...new Set(unread)], hidden };
     })() };
     return h.all;
   }, [tasks, schedule, cats, notes, people, projects, goals, decisions, strands, told, files, money, ledger, store, uid]);
 }
 
-/** Everything of his the words find, best first, as he types: read once when he starts, then matched here with no wait and no AI. */
-export function useFindEverything(): (words: string) => Promise<Found[]> {
-  const everything = useEverything();
-  return useCallback(async (words: string) => {
-    if (words.trim().length < 2) return [];
-    const { src } = await everything();
-    return find(words, docsOf(src), src.people).hits.map((h) => ({ kind: h.kind, id: h.id, label: h.label }));
-  }, [everything]);
+/** A copy in the Trash stays out when the record was in a private area, or hung off something that is. */
+function openTrash(rows: readonly TrashLike[], hidden: ReadonlySet<string>): TrashLike[] {
+  const off = (v: unknown): boolean => typeof v === "string" && hidden.has(v);
+  return rows.filter((r) => !inPrivateArea(r.data) && !off(r.data.projectId) && !off(r.data.eventId) && !off(r.data.goalId) && !off(r.data.personId) && !off(r.data.linkedId)
+    && !(Array.isArray(r.data.links) && (r.data.links as { id?: unknown }[]).some((l) => off(l?.id))));
+}
+
+const asFound = (h: { kind: string; id: string; label: string; line?: string; date?: string; on?: string; state?: "done" | "deleted"; reminder?: true }): Found =>
+  ({ kind: h.kind, id: h.id, label: h.label, ...(h.line ? { line: h.line } : {}), ...(h.on ?? h.date ? { day: (h.on ?? h.date)! } : {}), ...(h.state ? { state: h.state } : {}), ...(h.reminder ? { reminder: true as const } : {}) });
+
+/** Everything of his the words find, best first, as he types: read once when he starts, then matched here with no wait and no AI. A time
+ *  or a state in the words is read as one ("invoice last week", "done", "deleted"); the Trash is read only when he asks for what was
+ *  deleted, and held like the rest. What could not be read is said, never drawn as nothing. */
+export function useFindEverything(): (words: string, fresh?: boolean) => Promise<Looked> {
+  const everything = useEverything(), trash = useOptionalTrash();
+  const bin = useRef<{ at: number; all: Promise<TrashLike[] | null> } | null>(null);
+  return useCallback(async (words: string, fresh?: boolean) => {
+    if (words.trim().length < 2) return { hits: [], notes: [], onMiss: [] };
+    const today = todayISO();
+    // `fresh`: he tapped Try Again on a list that could not be read, so every list is read now, the Trash with them.
+    if (fresh) bin.current = null;
+    const { src, unread, hidden } = await everything(fresh);
+    let deleted: TrashLike[] = [];
+    const missed = [...unread];
+    if (readAsk(words, today).state === "deleted") {
+      let b = bin.current;
+      if (!b || Date.now() - b.at > 20_000) b = bin.current = { at: Date.now(), all: trash ? trash.list().then((l) => l as TrashLike[], () => null) : Promise.resolve(null) };
+      const got = await b.all;
+      if (got) deleted = openTrash(got, hidden ?? new Set()); else { missed.push("the Trash"); bin.current = null; }
+    }
+    const found = find(words, docsOf({ ...src, trash: deleted }), src.people, { today });
+    // The menu's search reads his records on this phone; mail is asked in the conversation, and a miss says so.
+    const cover = coverageOf(missed, null, false, today);
+    if (found.ask) return { hits: found.ask.people.map((p) => ({ kind: "person", id: p.id, label: p.name })), ask: found.ask.said, notes: cover.always, onMiss: cover.onMiss };
+    return { hits: found.hits.map(asFound), ...(found.read ? { read: found.read } : {}), notes: cover.always, onMiss: cover.onMiss };
+  }, [everything, trash]);
+}
+
+/** WHAT IS RECENT, BEFORE A LETTER IS TYPED (Dave, 28 December 2026: "Everything should be EASY for users."; E4). The last five things added and
+ *  the last five opened, each as a hit's own line. They live in the search and nowhere else: a Recents line in the menu was dropped on
+ *  purpose. Both are read from the same lists a search reads, so a private area's things are in neither, and a thing he has since
+ *  deleted is not offered. */
+const ADDED_KINDS = new Set(["task", "event", "note", "person", "project", "goal", "decision", "waiting", "bill", "receipt", "file"]);
+export const RECENT_SHOWN = 5;
+export function recentOf(docs: readonly Doc[], opened: readonly { kind: string; id: string }[]): { added: Found[]; opened: Found[] } {
+  const live = docs.filter((d) => d.state !== "deleted");
+  const added = live.filter((d) => ADDED_KINDS.has(d.kind) && d.made !== undefined).sort((a, b) => b.made! - a.made!).slice(0, RECENT_SHOWN);
+  const by = new Map(live.map((d) => [d.kind + ":" + d.id, d]));
+  const seen = opened.flatMap((o) => { const d = by.get(o.kind + ":" + o.id); return d ? [d] : []; }).slice(0, RECENT_SHOWN);
+  return { added: added.map(asFound), opened: seen.map(asFound) };
+}
+export function useRecentThings(): () => Promise<{ added: Found[]; opened: Found[] }> {
+  const everything = useEverything(), owner = useUserId() ?? "";
+  return useCallback(async () => recentOf(docsOf((await everything()).src), openedLately(owner)), [everything, owner]);
 }

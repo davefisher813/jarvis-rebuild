@@ -22,6 +22,8 @@ export type RecordSet =
   | { act: "note"; add: string }
   /** When a reminder rings. `date`: only that day of one that repeats, `from` the day it leaves. */
   | { act: "remind"; time: string; date?: string; from?: string }
+  /** A reminder made into a plain task: nothing rings for it any more, and it is due the day it would have rung (the receipt's Make It a Task). */
+  | { act: "unring"; due: string | null }
   | { act: "snooze"; to: string }
   | { act: "pause"; paused: boolean }
   | { act: "area"; area: string; name: string }
@@ -70,6 +72,7 @@ export function fieldsOf(of: EditOf, set: RecordSet, reminder: boolean): string[
     case "hold": case "amount": case "category": case "saved": return [];
     case "note": return ["notes"];
     case "remind": return ["reminder", "due", "done", "slips", "moved"];
+    case "unring": return ["reminder", "due", "done"];
     case "snooze": case "pause": return ["reminder", "done"];
     case "area": return of === "task" ? ["category", "extraCategories"] : ["category"];
     case "place": return ["location"];
@@ -95,6 +98,7 @@ export function saysOf(set: RecordSet): string {
     case "rename": return `Named ${plain(set.to)}`;
     case "note": return `Adds ${plain(set.add)}`;
     case "remind": return `Reminds You ${set.date ? weekdayShortDate(set.date) + ", " : "at "}${at(set.time)}`;
+    case "unring": return set.due ? `Now a Task, Due ${weekdayShortDate(set.due)}` : "Now a Task";
     case "snooze": return `Snoozed Until ${at(set.to)}`;
     case "pause": return set.paused ? "Reminder Off" : "Reminder On";
     case "area": return `In ${set.name}`;

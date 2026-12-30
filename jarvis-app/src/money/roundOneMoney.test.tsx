@@ -269,7 +269,7 @@ describe("the tab strip scrolls and says so", () => {
     // Four tabs, in order, none renamed or dropped.
     expect([...strip.querySelectorAll("[role=tab]")].map((t) => t.textContent)).toEqual(["Overview", "Activity", "Budgets", "Subscriptions"]);
     // The import offer sits in its own spacing wrapper, so it never butts the title's underline.
-    expect(screen.getByText("Import September Data").closest(".mt-notice")).not.toBeNull();
+    expect(screen.getByText("Try It With Sample Data").closest(".mt-notice")).not.toBeNull();
   });
 });
 
@@ -280,7 +280,7 @@ describe("a Tracker with no accounts is a crafted empty state", () => {
     const box = title.closest(".empty-state") as HTMLElement;
     expect(box).not.toBeNull();
     expect(box.querySelector(".empty-icon svg")).not.toBeNull();
-    expect(box.querySelector(".empty-sub")).toHaveTextContent("The Accounts in Money Are Kept Apart from These");
+    expect(box.querySelector(".empty-sub")).toHaveTextContent("The Accounts in Finances Are Kept Apart from These");
     // The one action is the head's capsule, never a button inside the empty box.
     expect(box.querySelector("button")).toBeNull();
     expect(screen.getByRole("button", { name: "Add Account" })).toHaveClass("pill-action");
@@ -289,33 +289,32 @@ describe("a Tracker with no accounts is a crafted empty state", () => {
 
 describe("accountParts reads a stored account name apart, for display only", () => {
   it("splits the label from the masked digits", () => {
-    expect(accountParts("BUSINESS CHECKING ...3305")).toEqual({ label: "BUSINESS CHECKING", mask: "3305" });
-    expect(accountParts("Platinum Card …4975")).toEqual({ label: "Platinum Card", mask: "4975" });
+    expect(accountParts("BUSINESS CHECKING ...1002")).toEqual({ label: "BUSINESS CHECKING", mask: "1002" });
+    expect(accountParts("Platinum Card …1004")).toEqual({ label: "Platinum Card", mask: "1004" });
     expect(accountParts("Savings")).toEqual({ label: "Savings", mask: null });
-    expect(accountParts("...3305")).toEqual({ label: "...3305", mask: null });
+    expect(accountParts("...1002")).toEqual({ label: "...1002", mask: null });
   });
 });
 
-describe("after the September import the screen lands on September, with even account tiles", () => {
-  it("moves to the imported month, labels the sums with it, reads name and digits apart, and says how many came in", async () => {
+describe("after the sample is added the screen shows it, says it is a sample, and takes it back out", () => {
+  it("draws one even tile per account, and Remove leaves nothing of it", async () => {
     mountTracker("r1-import");
-    fireEvent.click(await screen.findByRole("button", { name: "Import" }));
-    // The toast says how much arrived, and the screen is on the month the data is in.
-    await waitFor(() => expect(screen.getByText("September 2026")).toBeInTheDocument(), { timeout: 4000 });
-    // The sums head names the month the figures are for (not "This Month" over September's numbers).
-    const heads = [...document.querySelectorAll(".sh2 .t")].map((e) => e.textContent);
-    if (MONTH !== "2026-09") { expect(heads).toContain("September"); expect(heads).not.toContain("This Month"); }
-    // The tiles: one per account, equal grid, the name apart from its digits, no typed ellipsis.
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+    // The tiles: one per account, each named Sample.
+    await waitFor(() => expect(document.querySelectorAll(".mt-acct")).toHaveLength(3), { timeout: 4000 });
     const tiles = [...document.querySelectorAll(".mt-acct")] as HTMLElement[];
-    expect(tiles).toHaveLength(4);
-    const business = tiles.find((t) => /business checking/i.test(t.textContent ?? ""))!;
-    expect(business.querySelector(".mt-acct-name")?.textContent).toBe("Business Checking");
-    expect(business.querySelector(".mt-acct-mask")?.textContent).toBe("3305");
-    expect(business.textContent).not.toMatch(/\.\.\./);
+    for (const t of tiles) expect(t.querySelector(".mt-acct-name")?.textContent).toMatch(/^Sample /);
     // The credit card's available credit is a kicker over its amount, a pair like the tile's own kicker.
-    const card = tiles.find((t) => /platinum/i.test(t.textContent ?? ""))!;
+    const card = tiles.find((t) => /sample card/i.test(t.textContent ?? ""))!;
     expect(card.querySelector(".mt-acct-kick")).toHaveTextContent("Available Credit");
-    expect(card.querySelector(".mt-acct-avail")).toHaveTextContent("$9,144.00");
+    expect(card.querySelector(".mt-acct-avail")).toHaveTextContent("$1,700.00");
     expect(card.querySelector(".fact")).toBeNull();
+    // While any of it is left, the page says so and offers the way out.
+    const note = screen.getByText("This Is Sample Data").closest(".notice-card") as HTMLElement;
+    fireEvent.click(within(note).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(document.querySelectorAll(".mt-acct")).toHaveLength(0), { timeout: 4000 });
+    expect(screen.queryByText("This Is Sample Data")).toBeNull();
+    // An empty Tracker again, so the offer is back.
+    expect(await screen.findByText("Try It With Sample Data")).toBeInTheDocument();
   });
 });

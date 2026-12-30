@@ -31,7 +31,7 @@ const focusUp = () => screen.queryByText("Not This One") !== null;
 beforeEach(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ doors: ["hub", "myday", "wellness", "yourlife", "memory", "about", "knows"] })));
 
 describe("Today after a Focus visit", () => {
-  it("Focus stays closed once dismissed, and the first tap on See All asks the talk bar", async () => {
+  it("Focus stays closed once dismissed, and the first tap on See All opens All Tasks", async () => {
     // Evening, so Today shows the Still Open list and its See All.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(new Date().setHours(21, 0, 0, 0)));
@@ -58,11 +58,14 @@ describe("Today after a Focus visit", () => {
     expect(screen.queryByLabelText("What should I do now")).toBeNull();
     expect(focusUp()).toBe(false);
 
-    // The first tap on See All (Still Open) asks the question the list answered (remodel stage 2b, Alfred's audit 2026-12-19,
-    // item 10: Tasks FOLDS IN, "anything else is a question for the talk bar"). The Tasks page is gone; Chat answers from the records.
+    // The first tap on See All (Still Open) opens the page that holds every task (Dave, 28 December 2026, on his phone: "And where is
+    // the full task list"). From 19 December it asked the talk bar "What's open?" (remodel stage 2b, Alfred's audit item 10), because
+    // no page held the list; one does again, and a door that says See All opens it.
     const seeAll = screen.getAllByText("See All").pop()!;
     expect(seeAll.closest(".sh2")).toHaveTextContent("Still Open");
     fireEvent.click(seeAll);
-    expect(await screen.findByText("What's open?", undefined, { timeout: 8000 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "All Tasks" }, { timeout: 8000 })).toBeInTheDocument();
+    for (const name of ["Alpha", "Beta"]) expect(await screen.findByText(name, { selector: ".task-title, .task-title *" }, { timeout: 8000 })).toBeInTheDocument();
+    expect(screen.queryByText("What's open?")).toBeNull();
   }, 40_000);
 });

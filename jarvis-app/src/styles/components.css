@@ -743,6 +743,8 @@ html.ios-top .sheet-scrim > .card { max-height: min(calc(0.9 * var(--vv-h, 100dv
 .rec-notes { margin: var(--s-3) 0 0; font-size: var(--t-body); line-height: 1.5; color: var(--tx-1); white-space: pre-wrap; overflow-wrap: anywhere; }
 .rec-scroll > .core-sect { padding-inline: 0; }
 .rec-acts { padding-inline: 0; margin-top: var(--s-3); }
+/* Change the Day, opened in place under its own line: the chips start where the line's words do. */
+.rec-day { padding: var(--s-1) 0 var(--s-3) 32px; }
 .core-line.rec-check { align-items: center; padding-block: 0; }
 .rec-check .task-check-tap { border: 0; background: none; }
 .unfin-row { padding-bottom: var(--s-3); border-bottom: 1px solid var(--divider); }
@@ -1564,11 +1566,9 @@ a.row.person-reach { color: inherit; text-decoration: none; }
 .msg-textarea { min-height: 160px; resize: vertical; }
 
 /* RULE-9: Admin / master-account panel. */
-.adm-banner { background: var(--surface-2); border: 0.5px solid var(--field-bd); border-radius: var(--r-md); padding: var(--s-2) var(--s-3); color: var(--tx-2); font-size: var(--t-meta); margin-bottom: var(--s-2); }
-.adm-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-2); }
-.adm-tile { background: var(--surface-2); border: 0.5px solid var(--field-bd); border-radius: var(--r-md); padding: var(--s-3); }
-.adm-num { font-size: var(--t-h2); font-weight: var(--w-bold); }
-.adm-label { font-size: var(--t-meta); color: var(--tx-3); margin-top: var(--s-1); }
+/* The sample notice is a plain line on the page margin, not a box (the signed look, 29 December 2026). The tiles that stood here are
+   lines now, drawn by the settings kit (admin/AdminPanel.tsx, Stat). */
+.adm-banner { color: var(--tx-2); font-size: var(--t-meta); }
 /* The role tag is information, so the one grey; its caps set it apart
    (§AM, 2026-09-25). It wore a brand-red token in light. */
 .adm-role { margin-left: var(--s-2); font-size: var(--t-eyebrow); color: var(--tx-3); text-transform: uppercase; letter-spacing: var(--track-caps); }
@@ -7233,6 +7233,9 @@ span.row-star { cursor: default; }
 .bk-form { display: flex; flex-direction: column; gap: var(--s-2); }
 .bk-form .input-label { margin-bottom: 0; }
 .bk-form .btn { margin-top: var(--s-2); }
+/* The times of a day start on the page margin, under the day's own name (D4 A, D5 B, 29 December 2026): the section holds the margin,
+   so the row of chips adds none of its own. */
+.bk-page .core-lines > .chip-row { padding-left: 0; padding-right: 0; }
 
 /* THE ONE BACK CAPSULE (Dave 2026-10-18: "The labeled one should take place of the regular one everywhere"). Every back control in the
    app is this: a bar's own back (.nav-back) and the shell's way home (.return-pill) wear the same capsule, because there is one

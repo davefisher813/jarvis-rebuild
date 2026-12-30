@@ -18,6 +18,8 @@ export const RETURN_WINDOW_MS = 30 * 60_000;
 /** How long the boot asks whether a kept record is still there before it opens the place without it. */
 export const RECORD_CHECK_MS = 1_200;
 
+/** A whole list the menu opens as a page of its own: every goal, every project, every task (All Tasks, 28 December 2026). */
+export type LifeList = "goals" | "projects" | "tasks";
 /** A place, named the way the menu opens it (shell/Sidebar.tsx's doors), so returning to it is the same walk. */
 export type Place =
   | { at: "room" }
@@ -25,7 +27,7 @@ export type Place =
   | { at: "needs" }
   | { at: "reminders" }
   | { at: "place"; key: string }
-  | { at: "list"; key: "goals" | "projects" }
+  | { at: "list"; key: LifeList }
   | { at: "brain"; key: string }
   | { at: "area"; id: string }
   | { at: "training"; id: string }
@@ -58,7 +60,7 @@ function placeOf(v: unknown): Place | null {
     case "reminders": return { at: "reminders" };
     case "chat": return text(p.id) ? { at: "chat", id: p.id } : null;
     case "place": return text(p.key) && PLACES.includes(p.key) ? { at: "place", key: p.key } : null;
-    case "list": return p.key === "goals" || p.key === "projects" ? { at: "list", key: p.key } : null;
+    case "list": return p.key === "goals" || p.key === "projects" || p.key === "tasks" ? { at: "list", key: p.key } : null;
     case "brain": return text(p.key) && BRAIN_PAGES.includes(p.key) ? { at: "brain", key: p.key } : null;
     case "area": return text(p.id) ? { at: "area", id: p.id } : null;
     case "training": return text(p.id) ? { at: "training", id: p.id } : null;

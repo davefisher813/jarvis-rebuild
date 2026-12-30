@@ -143,7 +143,12 @@ export default function TaskSheet({
   onAddNote,
   slidingNote: slidingText,
   completed = false,
+  onReopen,
 }: {
+  /** A FINISHED TASK CAN BE TAKEN BACK FROM ITS OWN SHEET (28 December 2026, "Everything should be EASY for users."). Issue 102 took the
+   *  Quick Actions off a finished task because Mark Done there reopened it under the wrong word. The right word was never put in its
+   *  place, so the sheet of a task ticked by mistake held no way to untick it. One row, in plain words, and only for a finished task. */
+  onReopen?: () => void;
   mode: "new" | "edit";
   /** A FINISHED TASK OFFERS NO QUICK ACTIONS (issue 102). Start, First Step,
    *  Move to Tomorrow and Mark Done are all verbs for work still to do, and on
@@ -578,6 +583,15 @@ export default function TaskSheet({
               </div>
             </div></div>
           )}
+          </>}
+          {completed && mode === "edit" && onReopen && <>
+            <div className="grp xs-grp"><div className="eyebrow">Quick Actions</div></div>
+            <div className="pad-x"><div className="card xs-group xs-do">
+              <div className="row xs-row" {...rowDoor(onReopen)}>
+                <Tile tone="green"><Check className="ic" /></Tile>
+                <div className="row-grow"><div className="conn-name">Mark Not Done</div></div>
+              </div>
+            </div></div>
           </>}
           {/* SHARED-F-17 (2026-09-05): the sheet's provenance line opens its
               source too, when the flow has a route to it. */}

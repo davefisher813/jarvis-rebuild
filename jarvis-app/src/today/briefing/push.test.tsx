@@ -37,6 +37,16 @@ describe("how a project is read", () => {
     expect(p2).toMatchObject({ state: "steady", why: "Everything Is Done", done: 1, total: 1 });
   });
 
+  it("a goal names its next step too: the soonest open task filed under its projects, and none when nothing is open", () => {
+    const goal = (id: string, title: string) => ({ id, data: { title, status: "active" }, createdAt: new Date(now).toISOString(), updatedAt: new Date(now).toISOString() }) as never;
+    const under = (p: Project, goalId: string): Project => ({ ...p, data: { ...p.data, goalId } }) as Project;
+    const projects = [under(project("p1", "rebuild the app"), "g1"), under(project("p2", "golf event"), "g2")];
+    const tasks = [task("t1", "draft the email", "p1", false), task("t2", "pick a date", "p1", true), task("t3", "book the course", "p2", true), task("t4", "a loose task", "p9", false)];
+    const read = readPush({ tasks, projects, goals: [goal("g1", "ship it"), goal("g2", "host the outing")], samples: [], today, now });
+    expect(read.find((t) => t.id === "g1")).toMatchObject({ kind: "goal", next: "Draft the Email" });
+    expect(read.find((t) => t.id === "g2")!.next).toBeUndefined();
+  });
+
   it("a project with no tasks is steady and says so, never stuck", () => {
     const read = readPush({ tasks: [], projects: [project("p3", "someday")], goals: [], samples: [], today, now });
     expect(read).toHaveLength(1);

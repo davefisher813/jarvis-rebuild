@@ -300,6 +300,7 @@ export default function TodayFlow({
   reminderOpenId,
   reminderNonce,
   remindersOpen,
+  remindersFrom,
   remindersNonce,
   onRemindersOpened,
   onReminderOpened,
@@ -322,6 +323,8 @@ export default function TodayFlow({
   reminderNonce?: number;
   /** The sidebar's Reminders: open the whole list. */
   remindersOpen?: boolean;
+  /** Reminders opened from another page (All Tasks): its Back wears that page's name and goes there, not to Full Day. */
+  remindersFrom?: { label: string; onBack: () => void };
   remindersNonce?: number;
   onRemindersOpened?: () => void;
   onReminderOpened?: () => void;
@@ -989,8 +992,11 @@ export default function TodayFlow({
       setMomentum(next ? { task: next, afterCategory: before.category ?? "" } : null);
     }
     const advanced = before && !before.done ? movedByTask(before, id) : null;
+    // EVERY TICK HAS ITS UNDO (28 December 2026, "Everything should be EASY for users."). A tick that came back from a slide, or that moved
+    // a project along, said something kinder than the stock line and dropped the Undo with it.
+    const undoTick = async () => { if (!before) return; await attemptWrite(() => tasks.restoreCompletion(id, before)); await reload(); };
     if (comeback) {
-      showToast({ message: comeback });
+      showToast({ message: comeback, actionLabel: "Undo", onAction: undoTick });
     } else if (advanced?.moved.cleared) {
       // The moment, offered at the moment. Delayed rewards are the ones ADHD
       // discounts hardest, so finishing the project is one tap from here
@@ -1013,14 +1019,14 @@ export default function TodayFlow({
         },
       });
     } else if (advanced) {
-      showToast({ message: advanced.moved.projectTitle + " · " + advanced.moved.line });
+      showToast({ message: advanced.moved.projectTitle + " · " + advanced.moved.line, actionLabel: "Undo", onAction: undoTick });
     } else if (before && !before.done) {
       // SHARED-F-03 (2026-09-05): Undo used to be a second toggleDone, which
       // flips whatever the row is NOW. Tick a task, un-tick it by hand, then
       // tap the Undo still on screen and it went back to done: Undo re-did.
       // It restores the state read before the tick instead, so it lands on
       // the same answer however many times it is tapped.
-      showToast({ message: celebrationLine("task", id), actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasks.restoreCompletion(id, before)); await reload(); } });
+      showToast({ message: celebrationLine("task", id), actionLabel: "Undo", onAction: undoTick });
     }
   };
 
@@ -1062,7 +1068,7 @@ export default function TodayFlow({
     // section of the sheet was unusable from the tab today's events live on.
     // Travel, the weekday set and the guest list were missing for the same
     // reason and told the same lie. One literal now, matching openEdit's.
-    setEventSheet({ id, occurrence, initial: { title: e.title, date: occurrence, start: e.start, end: e.end ?? "", category: e.category ?? "", location: e.location ?? "", recurrence: e.recurrence ?? "none", until: e.until ?? "", taskIds: e.taskIds ?? [], gym: !!e.gym, travelMin: e.travelMin ?? null, bufferMin: e.bufferMin ?? null, url: e.url ?? "", notes: e.notes ?? "", attendees: e.attendees ?? [], days: e.days ?? [], interval: e.interval ?? 1, nth: e.nth ?? [], projectId: e.projectId ?? "", personId: e.personId ?? "", remindMin: e.remindMin ?? null } });
+    setEventSheet({ id, occurrence, initial: { title: e.title, date: occurrence, start: e.start, end: e.end ?? "", category: e.category ?? "", location: e.location ?? "", recurrence: e.recurrence ?? "none", until: e.until ?? "", taskIds: e.taskIds ?? [], gym: !!e.gym, travelMin: e.travelMin ?? null, bufferMin: e.bufferMin ?? null, url: e.url ?? "", notes: e.notes ?? "", attendees: e.attendees ?? [], days: e.days ?? [], interval: e.interval ?? 1, nth: e.nth ?? [], projectId: e.projectId ?? "", personId: e.personId ?? "", remindMin: e.remindMin ?? null, zone: e.zone ?? "" } });
   };
   // EVENTS ARE FIRST-CLASS (Dave, on the list since 2026-09-07; built
   // 2026-09-09). Tapping an event opens its PAGE, here as well as on Schedule.
@@ -1377,7 +1383,7 @@ export default function TodayFlow({
         // The split copy carries the meeting and the travel too: "This
         // Event" on a recurring Zoom used to stand the occurrence up without
         // its link, which is the same disappearance by another route.
-        const splitId = await schedule.createEvent(draft.title, { date: draft.date, start: draft.start, end: draft.end || undefined, category: draft.category || undefined, location: draft.location || undefined, travelMin: draft.travelMin ?? undefined, bufferMin: draft.bufferMin ?? undefined, url: draft.url, notes: draft.notes, projectId: draft.projectId || undefined, personId: draft.personId || undefined, remindMin: draft.remindMin ?? undefined });
+        const splitId = await schedule.createEvent(draft.title, { date: draft.date, start: draft.start, end: draft.end || undefined, category: draft.category || undefined, location: draft.location || undefined, travelMin: draft.travelMin ?? undefined, bufferMin: draft.bufferMin ?? undefined, url: draft.url, notes: draft.notes, projectId: draft.projectId || undefined, personId: draft.personId || undefined, remindMin: draft.remindMin ?? undefined, zone: draft.zone || undefined });
         if (splitId && draft.gym) await schedule.editGymDoor(splitId, true);
       });
     } else {
@@ -1409,6 +1415,7 @@ export default function TodayFlow({
         await schedule.editProject(id, draft.projectId || null);
         if (draft.personId !== undefined) await schedule.editPerson(id, draft.personId || null);
         await schedule.editRemind(id, draft.remindMin ?? null);
+        if (draft.zone !== undefined) await schedule.editZone(id, draft.zone);
       });
     }
     setEventSheet(null);
@@ -1600,6 +1607,10 @@ export default function TodayFlow({
     });
   };
 
+  // A NEW TASK FROM FULL DAY (E9, 28 December 2026): the page's last line. The same sheet every list adds with, opened on today, written
+  // with the same fields the Tasks page writes (tasks/TasksFlow.tsx onSave), so a task added here lacks nothing one added there has.
+  const [adding, setAdding] = useState(false);
+  // One handler for the sheet in both its modes, as on the Tasks page.
   const onSaveTask = async (draft: TaskDraft): Promise<boolean> => {
     if (sheet?.mode === "edit") {
       // One chain for every screen that opens this sheet (saveTaskEdit.ts). A
@@ -1608,6 +1619,16 @@ export default function TodayFlow({
       // sets the task done, never flips it, and says what it did.
       const saved = await saveTaskEdit(tasks, sheet.id, draft, { closeNow: draft.closeNow, reload });
       if (!saved) return false;
+    } else if (adding) {
+      const rec = (draft.repeat || "") as "" | Recurrence;
+      const ok = await attemptWrite(() => tasks.createTask(titleCase(draft.text), { category: draft.category || undefined, extraCategories: draft.extraCategories, due: draft.due || null, recurrence: rec || undefined,
+        projectId: draft.projectId, goalId: draft.goalId, eventId: draft.eventId, plan: draft.plan, steps: draft.steps, notes: draft.notes, estimateMin: draft.estimateMin, priority: draft.priority, personId: draft.personId,
+        reminder: draft.reminder }));
+      if (!ok) return false;
+      // Save and Add Another keeps the sheet up for the next one.
+      if (!draft.another) setAdding(false);
+      await reload();
+      return true;
     }
     setSheet(null);
     await reload();
@@ -4485,7 +4506,7 @@ export default function TodayFlow({
   if (remHome) {
     return (
       <RemindersFlow
-        chrome={{ back: "Full Day", onBack: () => { setRemHome(false); setRemOpenId(null); } }}
+        chrome={{ back: remindersFrom?.label ?? "Full Day", onBack: () => { setRemHome(false); setRemOpenId(null); remindersFrom?.onBack(); } }}
         onOpenEntity={onOpenEntity}
         openId={remOpenId ?? undefined}
         onOpened={() => setRemOpenId(null)}
@@ -4581,12 +4602,14 @@ export default function TodayFlow({
     <>
     {watch}
     <RowChipWordsContext.Provider value={rowChipWords}>
-    {home && reading && <RecordDoor open={reading} onClose={() => { setReading(null); void reload(); }}
+    {/* ON FULL DAY TOO (E2, the easy-for-users list of 28 December 2026: "A line on Full Day opens the sheet like every other line"). A
+        task line there opened the whole Edit Task form, the one list in the app where a tap did not read first. */}
+    {reading && <RecordDoor open={reading} onClose={() => { setReading(null); void reload(); }}
       onEdit={(r) => { takeEditor(r.kind, r.id); if (r.kind === "task") void onOpenTask(r.id); else if (r.kind === "event") onOpenEvent(r.id); else onOpenEntity?.(r.kind, r.id); }} />}
     {home ? <QuietHome key={userId} note={onOpenEntity ? (id) => onOpenEntity("note", id) : undefined} first={first ? { title: first.data.text, open: () => readTask(first.id) } : null} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
       parked={parked.length === 0 ? null : <>{parked.map((p) => <button key={p.notice} className="hg-line" onClick={() => void p.action.run()}><KindGlyph kind={p.key === "connection" ? "mail" : "task"} /><span className="hg-line-words">{p.parts[0]}<span className="detail">{p.parts[1]}</span></span><span className="hg-line-act">{p.action.label}</span></button>)}</>}
       mail={conn.answer?.accounts ?? null}
-      needs={(limit,x)=><Needs asks={waitingInChat} owner={userId} limit={limit} also={parked.length} clash={handClash} {...(x ? {above:x.above,onLead:x.onLead,onUnread:x.onUnread,...(x.countOnly ? {countOnly:true} : {})} : {})} {...namesForNeeds} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full}
+      needs={(limit,x)=><Needs asks={waitingInChat} owner={userId} limit={limit} also={parked.length} clash={handClash} {...(x ? {above:x.above,onLead:x.onLead,onUnread:x.onUnread,...(x.countOnly ? {countOnly:true} : {})} : {})} {...namesForNeeds} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full} {...(home.tasks ? {allTasks:home.tasks} : {})}
         waiting={waitingSvc} today={today} openWaiting={(id)=>setReading({kind:"waiting",id})} addressesOf={(id)=>emailsOf(peopleList.find(p=>p.id===id)?.data ?? {}).map(m=>m.value)}/>}
       briefSays={pushSays(pushed)}
       briefing={<>
@@ -4629,7 +4652,9 @@ export default function TodayFlow({
       plan={plan}
       ring={ring}
       onToggleTask={onToggleTask}
-      onOpenTask={onOpenTask}
+      onOpenTask={readTask}
+      canSwipe={reminders.length > 0 || remPick.missed.length > 0}
+      onAddTask={() => setAdding(true)}
       onPlanDay={dayOver ? undefined : () => void openPlan("today")}
       onPlanTomorrow={evening ? () => void openPlan("tomorrow") : undefined}
       onRunningLate={onRunningLate}
@@ -4857,11 +4882,26 @@ export default function TodayFlow({
         categories={categories}
         categoryMinutes={estimates}
         completed={taskItems.find((x) => x.id === sheet.id)?.data.done === true}
+        onReopen={() => { const id = sheet.id; setSheet(null); void onToggleTask(id); }}
         onSave={onSaveTask}
         onDelete={onDeleteTask}
         onSchedule={onScheduleFromToday}
         onBreakDown={ai.available && sheet ? () => void breakDownTask(sheet.id) : undefined}
         onCancel={() => setSheet(null)}
+      />
+    )}
+    {adding && (
+      <TaskSheet
+        events={sheetEvents(allEvents, today)}
+        projects={sheetProjects(projList, goalList)}
+        people={sheetPeople(peopleList)}
+        goals={sheetGoals(goalList, undefined)}
+        mode="new"
+        initial={{ due: today }}
+        categories={categories}
+        categoryMinutes={estimates}
+        onSave={onSaveTask}
+        onCancel={() => setAdding(false)}
       />
     )}
     {conflictSheet}

@@ -31,6 +31,35 @@ the ones a future session would otherwise get wrong.
   Walk: `tools/speech/chatRebuild.mjs` (32 checks at 430). Proven in Chromium with a stand-in account, Room and model: NOT on his iPhone and NOT against the live model until the record says so.
 - It supersedes, below: "Still a card" for facts, decisions, money and changes to older tasks; `ProposalCards.tsx`; six reads and three proposals (`CHAT-TOOLS.md` has the thirty-two); the plan as one line.
 
+## Everything should be easy (Dave, 28 December 2026). A standing law for every screen. Record: `docs/catalog/EASY-2026-12-28.md`
+
+"I told you. Everything should be EASY for users." HAiGEN is for users, not only for him.
+- **A basic action never waits on other content, and is never only behind a swipe, a hold or an unsigned menu.** Find the full list, add one, finish one,
+  change it or take it back: each is in sight, in plain words, on an empty account too. The goal bug was this: Mark Achieved left the page when nothing
+  was filed under the goal. A swipe is a second way, never the only way. A new finish or delete ships with its Undo or its way back on the page.
+- **All Tasks is the one full list** (`tasks/screens/AllTasksPage.tsx`, `tasks/allTasks.ts`; the menu, My Day): Overdue, Today, Later, No Date, Waiting, Done,
+  nothing filtered, each head's number the rows under it. It is `TasksFlow` with `all`: do not build a second list. A blocked task is under Waiting only.
+  Waiting records are added and edited there (`tasks/WaitingSheet.tsx`). A door that says "all tasks" or "waiting" opens this page, never the chat.
+  Its foot opens Reminders and the Trash, each with a Back that says All Tasks.
+- **The seven doors did not move.** A new page is a line inside one. The doors that hold his things stand open the first time (`Sidebar` `OPEN_FIRST`);
+  a line added later unfolds its door once on a phone with folds (`NEW_LINES`), and what he folds stays folded.
+- Where a fix would change a signed pick, it is listed in the record for him and not made.
+- **Nothing real is compiled into the app** (28 December 2026). `money/trackerSeed.ts` held his own September statement, offered to every account and
+  served to any visitor. It is made-up sample data now, every row named Sample and marked `sample`, with Remove on the page. A fixture, an example in
+  a prompt or a placeholder is invented, never copied from his records. The old data is still in git history: rewriting that is his call.
+- **The E-list** (29 December 2026; record `docs/catalog/EASY-LIST-2026-12-29.md`). A record's sheet leads with its finish ("Mark Done"), then the
+  day, then the rest, Delete last (`core/RecordSheet.tsx` `isFinish`, `inOrder`); its close word is Close. A page's foot that must stay in sight
+  carries `data-page-foot` or Full Day's fold hides it (`today/oneOpen.ts`). How many tasks are open is ONE function for the page and the
+  conversation (`tasks/allTasks.ts` `openTasks`). "Bring back X" is read in code (`chat/getBack.ts`). The tier offer is `suggest/ownEvents.ts`,
+  through the gate, his tap only.
+- **A contact is read in the one sheet first** (detail B, 29 December 2026; `core/recordViews.tsx` `RecordDoor` in `PeopleFlow` and
+  `CategoryDetail`). Record of that landing and of every pick that could not go in, with its reason: `docs/catalog/SELECTIONS-2026-12-29.md`.
+- **A locked screen says the kind, never his words, for a server ping too** (fine:52; `public/sw.js` `plainWords`). The page leaves his one
+  switch where the worker can read it (`shared/alertRules.ts` `tellWorker`). Unreadable is private. Nothing in there may stop the alert.
+- **An event sheet field is wired at every screen that opens the sheet** (`laws/sheetFields.test.ts`); the Time Zone row (fine:37,
+  `schedule/zonePick.ts`) is saved only when it was set or is being taken off.
+- Walk: `tools/speech/easy.mjs` (52 checks, an empty account and a full one), `sample.mjs` (11), `searchEasy.mjs` (27), `selections.mjs` (8). Chromium with a stand-in database, NOT his iPhone.
+
 ## A door per named agent (Dave through Alfred, 27 December 2026). Record: `docs/catalog/NAMED-DOORS-2026-12-27.md`
 
 "Each named agent has its own door in the app, Dave can pick who he is talking to, and a ping to a named agent wakes that agent."
@@ -547,7 +576,7 @@ the build fails. The orders live in `core/orders.ts` (his rulings, by id) and th
 things leads with `KindGlyph` or `RowMark`, note rows and the home day included, and a line that is no thing is named one by one in `NOT_A_THING`. State: `docs/catalog/CATALOG-STATE.md`. A new page writes its own true sentence. Design Picks is on the Schedule page as well as in System. Text below that calls D3 to D5 open is history. Amended the same day by Alfred's live check (build e745907, six misses the gate had passed): a check is NOT an icon, so a task line is its check, then
 its kind's icon, then its words; every settings, menu and options line has a named icon (`shared/lineIcons.tsx`, required by `OptionRow` and `DangerRow`, refused
 by the gate on any kit `Row`, `Switch` or `Menu` without one); a notice wears the 20px icon, no tile; Email's warnings and review line have theirs. Full Day (Home's "All Tasks") opens on the
-signed head with the greeting in its sentence (`today/greeting.ts`, `fullDaySentence`), which retires the 38px greeting title; its lists stand on the page. Full Day stays an exception BY NAME all the same (Alfred, 22 December, evening: "Dave's ruling stands"), first of five in `NOT_MOVED`; do not list it as moved. The demo build never draws live Email's banners: look at them in a bench of the real `EmailFlow`.
+signed head with the greeting in its sentence (`today/greeting.ts`, `fullDaySentence`), which retires the 38px greeting title; its lists stand on the page. Full Day stays an exception BY NAME all the same (Alfred, 22 December, evening: "Dave's ruling stands"), first of four in `NOT_MOVED` (the admin page and the two public booking pages moved on 29 December 2026); do not list it as moved. The demo build never draws live Email's banners: look at them in a bench of the real `EmailFlow`.
 
 "Do NOT lock in HAiGEN's current design ... Enforcing it now would freeze the wrong thing." The system is designed first and Dave
 signs it: `docs/catalog/HAiGEN-DESIGN-SYSTEM.md` (every page placed, seventeen decisions: F1 to F7 the form, D3 to D12 inside a place; F7 is the agents' conversation, the Room, as a place with a toggle on the main screen, Dave 2026-12-21) and its sign-off page, the artifact
@@ -1000,11 +1029,12 @@ the most sense", "Whatever is standard") and Alfred ruled. Do not reopen.
 - **A program exercise keeps its rep range explicitly** (`Exercise.repRange`)
   while every planned rep sits inside it; deriving the range from the reps
   made it creep down after each accepted step.
-- **Money's overdraft fees are six distinct bank transactions** (Alfred's
-  Plaid evidence, 2026-10-17), each labelled with its purchase and carrying
-  a `ref` that enters the transaction fingerprint. Never dedupe or delete a
-  fee by vendor, amount and date; the Aug 26 fee for the Ally payment has
-  no posted day because the bank gave none.
+- **Fees of one amount on one day are distinct bank transactions** (Alfred's
+  bank evidence, 2026-10-17), each labelled with its purchase (`about`) and
+  carrying a `ref` that enters the transaction fingerprint. Never dedupe or
+  delete a fee by vendor, amount and date. The rows themselves live in his
+  account only: the code that once wrote them was taken out with the seed on
+  28 December 2026, because it carried his real fees inside the app.
 - **A workout note never reaches the AI** (traced 2026-12-22): not the session's, a lift's or a program's. The AI gets the day's name, dates,
   minutes and counts. `laws/workoutNotes.test.tsx` runs marked notes through every path and holds the roster of files that read workouts. The
   two ways his words do go are ones he chooses: a program he uploads or pastes, and what he types or says to Chat.

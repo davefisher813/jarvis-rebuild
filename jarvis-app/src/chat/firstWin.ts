@@ -43,7 +43,8 @@ function askDay(iso: string, today: string): string | null {
 export function firstWinLine(s: FirstSaved, today: string): string | null {
   if (s.kind === "task") {
     const day = s.due ? askDay(s.due, today) : null;
-    const where = s.due ? `It’s in your tasks, due ${day === "today" ? day : weekday(s.due)}` : "It’s in your tasks";
+    // A real place, by the name on its door (Dave, 28 December 2026: "Everything should be EASY for users"): "your tasks" named nothing he could tap.
+    const where = s.due ? `It’s in All Tasks, in the menu, due ${day === "today" ? day : weekday(s.due)}` : "It’s in All Tasks, in the menu";
     const find = day === "today" ? "what’s due today?" : day ? `what’s due ${day}?` : "what’s open?";
     return `${where} · Say “change it to …” to fix it · Ask “${find}” to find it again`;
   }

@@ -15,7 +15,7 @@ import type { Json } from "../../substrate/contracts";
 import type { SavedEntity } from "../../paste/smartPaste";
 import type { SetLogged } from "../../capture/logSpokenSet";
 import type { OwnWrites } from "./carryOut";
-import type { DeletedOf } from "./changes";
+import type { DeletedOf, RestoredOf } from "./changes";
 import type { EditOf } from "./edits";
 import type { OtherChange } from "./otherChanges";
 
@@ -28,6 +28,8 @@ export type UndoStep =
   | { act: "put"; of: "task" | "event"; id: string; name: string; data: Record<string, unknown> }
   /** One thing deleted by its name, back under its own id, with what was filed under it. */
   | { act: "restore"; of: DeletedOf; id: string; name: string; data: Record<string, unknown>; links?: string[] }
+  /** One thing put back from the Trash, deleted again: the copy is kept as it was, so it can still come back. */
+  | { act: "trash"; of: RestoredOf; id: string; name: string }
   /** Lines this put on the end of a note, taken off again. */
   | { act: "cut"; id: string; name: string; lines: string[] }
   /** Fields put back as they were; null is a field it did not have. */
@@ -71,6 +73,7 @@ export async function playSteps(steps: readonly UndoStep[], own: OwnWrites): Pro
           if (!await touched(s.name, s.v, () => own.read(s.of, s.id)) && !await own.fields(s.of, s.id, s.data)) missed = true;
           break;
         case "restore": if (!await own.restore(s.of, s.id, s.data, s.links ?? [])) missed = true; break;
+        case "trash": if (!await own.reTrash(s.of, s.id)) missed = true; break;
         case "cut": if (!await own.cut(s.id, s.lines)) left.push(s.name); break;
         case "fact": {
           const now = await own.fact(s.of, s.id);

@@ -1,12 +1,17 @@
 import { usePlaceOpen } from "./whereOpen";
+import type { LifeList } from "./lastPlace";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { bus } from "../events";
 import { CoreGlyph, type CoreMark } from "../core/CorePage";
 import { EdgeMark } from "../core/picks";
-import { kindMark, kindOf } from "../shared/anatomy";
-import { useFindEverything, type Found } from "../search/everything";
+import { kindMark } from "../shared/anatomy";
+import { useFindEverything, useRecentThings, type Found, type Looked } from "../search/everything";
 import { clearSearches, keepSearch, recentSearches } from "../search/recent";
+import { FoundLines, KindChips } from "../search/MenuFound";
+import { FIRST_SHOWN, KIND_CHIPS, ofKind, type KindChip } from "../search/kinds";
+import { noteOpened } from "../search/opened";
+import SkeletonRows from "../shared/SkeletonRows";
 import { lineMark } from "../shared/lineIcons";
 import { filledIcon, filledSettingsIcon, Gear, MagnifyingGlass } from "../shared/filledIcons";
 import { useChat, useOptionalLedger, useOptionalNotes, useProfile, useSchedule, useTasks, useCategories, useUserId } from "../data/NotesProvider";
@@ -36,14 +41,24 @@ import { useUnread } from "../chat/chatTools";
 // HIS OWN SIDEBAR (fine:3, "Hide unused optional modules"; fine:7, "One editable shortcut"), on this device. A hidden line is out of the list
 // and still found by the search box, so nothing can be lost behind it.
 const PREFS = "jarvis.sidebar.v1";
-/** Before he has folded anything: the AI Hub stands open, so The Room is one tap away. */
-const OPEN_FIRST = ["hub"];
-interface SidePrefs { hidden: string[]; shortcut: string | null; doors: string[] }
+/** Before he has folded anything, the doors that hold his own things stand open, so each list is one tap away (Dave, 28 December 2026:
+ *  "Everything should be EASY for users."; it was the AI Hub alone, and his tasks, goals, notes and contacts each stood behind a fold a new
+ *  person had to guess at). What he folds stays folded: this is only where a phone that has folded nothing begins. */
+const OPEN_FIRST = ["hub", "myday", "yourlife", "memory"];
+/** A LINE THAT IS NEW STANDS IN VIEW ONCE. All Tasks is under My Day; on a phone where he had folded My Day it would have arrived unseen.
+ *  The first open after it lands unfolds its door, once, and the phone remembers it was shown. He can fold it again and it stays folded. */
+const NEW_LINES: Record<string, string> = { tasks: "myday" };
+interface SidePrefs { hidden: string[]; shortcut: string | null; doors: string[]; /** The new lines this phone has already been shown. */ met?: string[] }
 function readPrefs(): SidePrefs {
   try {
     const v = JSON.parse(localStorage.getItem(PREFS) ?? "{}") as Partial<SidePrefs>;
     const keys = (l: unknown) => (Array.isArray(l) ? l.filter((k): k is string => typeof k === "string") : []);
-    return { hidden: keys(v.hidden), shortcut: typeof v.shortcut === "string" ? v.shortcut : null, doors: Array.isArray(v.doors) ? keys(v.doors) : OPEN_FIRST };
+    const met = keys(v.met), fresh = Object.keys(NEW_LINES).filter((k) => !met.includes(k));
+    const doors = Array.isArray(v.doors) ? [...new Set([...keys(v.doors), ...fresh.map((k) => NEW_LINES[k]!)])] : OPEN_FIRST;
+    const prefs = { hidden: keys(v.hidden), shortcut: typeof v.shortcut === "string" ? v.shortcut : null, doors, met: [...met, ...fresh] };
+    // Kept at once, and only on a phone that had folds of its own: one that has folded nothing keeps reading the first-run doors.
+    if (fresh.length && Array.isArray(v.doors)) localStorage.setItem(PREFS, JSON.stringify(prefs));
+    return prefs;
   } catch { return { hidden: [], shortcut: null, doors: OPEN_FIRST }; }
 }
 /** Never hidden: the conversation, what needs him, and the settings that undo a mistake. */
@@ -61,7 +76,8 @@ export interface SideDoors {
   training: (healthId: string) => void;
   coach: () => void;
   reminders: () => void;
-  list: (key: "goals" | "projects") => void;
+  /** A whole list as a page. `at` opens All Tasks at one of its groups (the Waiting On line). */
+  list: (key: LifeList, at?: "waiting") => void;
   ask: (question: string) => void;
   capture: () => void;
   setting: (route: MoreRoute) => void;
@@ -77,7 +93,9 @@ interface Line { key: string; label: string; mark?: CoreMark; edge?: string; fac
   head?: boolean;
   /** Other words the search box finds it by. */
   also?: string }
-interface Section { title?: string; places?: boolean; lines: Line[] }
+interface Section { title?: string; places?: boolean; lines: Line[];
+  /** What the search drew itself (search/MenuFound.tsx): it stands under the head, above the section's lines. */
+  body?: ReactNode }
 /** Every line that opens something, folded or not, each once. */
 const flat = (lines: Line[]): Line[] => lines.flatMap((l) => (l.kids ? [...(l.head ? [] : [l]), ...flat(l.kids)] : [l]));
 
@@ -205,11 +223,20 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
       fold("myday", "My Day", lineMark("morning"), [
         { key: "needs", label: "Needs You", mark: kindMark("decision"), fact: waiting ? String(waiting) : undefined, on: at("needs"), open: go(doors.needs) },
         { key: "today", label: "Full Day and Tasks", also: "today", mark: place("tasks", "fam-work"), fact: facts.due, on: at("today"), open: go(() => doors.place("today")) },
+        // EVERY TASK, ONE LIST (Dave, 28 December 2026: "And where is the full task list"). Named for what a person looks for, under the
+        // door that holds his day. The line above it is the day; this is all of them.
+        { key: "tasks", label: "All Tasks", also: "task list to-do todos everything", mark: kindMark("task"), open: go(() => doors.list("tasks")) },
         { key: "schedule", label: "Schedule", also: "calendar", mark: place("schedule", "fam-time"), fact: facts.events, on: at("schedule"), open: go(() => doors.place("schedule")) },
         { key: "reminders", label: "Reminders", mark: lineMark("bell"), open: go(doors.reminders) },
-        { key: "waiting", label: "Waiting On", mark: lineMark("clock"), open: go(() => doors.ask("What am I waiting on?")) },
+        // It asked the conversation and no page held the list (28 December 2026: a list he can find, add to and change). It is All Tasks,
+        // opened at its Waiting group, where the things somebody owes him stand with the tasks that cannot move yet.
+        { key: "waiting", label: "Waiting On", mark: lineMark("clock"), open: go(() => doors.list("tasks", "waiting")) },
       ], waiting ? String(waiting) : undefined),
       ...(health ? [fold("wellness", "Health & Wellness", lineMark("motion"), [
+        // THE DOOR OPENS ON HIS HEALTH (E14, the easy-for-users list of 28 December 2026: "Its first line is the Health area page"). The door
+        // named for his health held his training and the coach and nothing else; the page with his health on it was under Your Life.
+        // It is that page, by its own name, and it stays under Your Life with the other areas as well.
+        { key: "wellness-" + health.id, label: health.name, edge: health.id, open: go(() => doors.area(health.id)) },
         { key: "training", label: "Training", also: "gym workout", mark: kindMark("gym"), open: go(() => doors.training(health.id)) },
         { key: "coach", label: "AI Coach Chat", also: "ask", mark: lineMark("words"), on: thread === COACH_THREAD, open: go(doors.coach) },
       ])] : []),
@@ -256,15 +283,24 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   const movable = sections.flatMap((s) => (s.title !== "Your Chats" && s.title !== "Pinned" ? flat(s.lines) : [])).filter((l) => !FIXED.has(l.key));
   const quick = movable.find((l) => l.key === prefs.shortcut);
   const words = q.trim().toLowerCase();
-  // WHAT HE HAS, AS HE TYPES (the standard audit): his own things under the places, eight at most, and the full answer one tap away.
-  const find = useFindEverything();
-  const [things, setThings] = useState<{ of: string; hits: Found[] }>({ of: "", hits: [] });
+  // WHAT HE HAS, AS HE TYPES (the standard audit; widened 28 December 2026, "Everything should be EASY for users."): his own things under the
+  // places, ALL of them here in the menu, narrowed by kind where they stand. A time or a state in the words is read as one ("invoice last
+  // week", "done", "deleted": search/find.ts). It stopped at eight and See All sent the words into the conversation; a list is never handed
+  // off now. What could not be read is said on a line with Try Again, never drawn as nothing.
+  const find = useFindEverything(), lately = useRecentThings();
+  const [things, setThings] = useState<{ of: string; looked: Looked | null }>({ of: "", looked: null });
+  const [kind, setKind] = useState<KindChip>("all");
+  const [whole, setWhole] = useState(false);
+  // Try Again reads every list now, once: the next letter typed reuses that read like any other.
+  const [asked, setAsked] = useState(0), readNow = useRef(false);
+  const [fresh, setFresh] = useState<{ added: Found[]; opened: Found[] } | null>(null);
   useEffect(() => {
-    if (words.length < 2) { setThings({ of: "", hits: [] }); return; }
+    setWhole(false);
+    if (words.length < 2) { setThings({ of: "", looked: null }); setKind("all"); return; }
     let on = true;
-    const t = setTimeout(() => { void find(words).then((hits) => { if (on) setThings({ of: words, hits }); }); }, 120);
+    const t = setTimeout(() => { const now = readNow.current; readNow.current = false; void find(words, now).then((looked) => { if (on) setThings({ of: words, looked }); }, () => { if (on) setThings({ of: words, looked: { hits: [], notes: ["Couldn’t Read Your Things"], onMiss: [] } }); }); }, 120);
     return () => { on = false; clearTimeout(t); };
-  }, [words, find]);
+  }, [words, find, asked]);
   // Lines whose name has a word starting so, then lines known by such a word, then the letters anywhere: "ai" leads with AI, not Email.
   const every = words ? [...sections.flatMap((s) => flat(s.lines)), ...unlisted] : [];
   const starts = (text: string | undefined) => !!text && (" " + text.toLowerCase()).includes(" " + words);
@@ -274,7 +310,15 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   const owner = useUserId() ?? "";
   const [recent, setRecent] = useState<string[] | null>(null);
   const led = (f: () => void) => () => { keepSearch(owner, q); f(); };
-  const search = () => { if (q.trim()) led(go(() => doors.ask("Search for " + q.trim())))(); };
+  // Return lists every hit where it stands and puts the keyboard away. It never leaves the menu for the conversation.
+  const search = () => { if (q.trim()) { keepSearch(owner, q); setWhole(true); (document.activeElement as HTMLElement | null)?.blur?.(); } };
+  /** A hit opens its own record, and is remembered as opened (search/opened.ts). What is in the Trash opens the Trash, where it is put back. */
+  const openHit = (h: Found) => led(go(() => { if (h.state === "deleted") doors.setting("trash"); else { noteOpened(owner, h.kind, h.id); doors.record(h.kind, h.id); } }))();
+  const today = todayISO();
+  const looked = things.of === words ? things.looked : null;
+  const lead = looked?.read?.n ?? 0, fit = (looked?.hits ?? []).filter((h) => ofKind(h, kind));
+  const first = (looked?.hits ?? []).slice(0, lead).filter((h) => ofKind(h, kind)), shown = whole ? fit : fit.slice(0, FIRST_SHOWN);
+  const hitLines = (hits: Found[]) => <FoundLines hits={hits} today={today} onOpen={openHit} />;
   /** The lines he has not hidden. A page he hid does not take the ones inside it along: they stand in its place. */
   const keep = (lines: Line[]): Line[] => lines.flatMap((l): Line[] => {
     const seen = !prefs.hidden.includes(l.key);
@@ -283,12 +327,30 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
     return !l.head && !seen ? kids : kids.length ? [{ ...l, kids }] : l.head ? [] : [{ ...l, kids: undefined }];
   });
   const drawn: Section[] = words
-    ? [...(found.length ? [{ lines: found.slice(0, 5) }] : []),
-      ...(things.hits.length ? [{ title: "Your Things", lines: things.hits.slice(0, 8).map((h) => ({ key: h.kind + h.id, label: h.label, mark: kindMark(kindOf(h.kind)), open: led(go(() => doors.record(h.kind, h.id))) })) }] : []),
-      ...(things.of === words && !things.hits.length && !found.length ? [{ title: "No Match in Your Things", lines: [] }] : []),
-      { lines: [{ key: "search", label: things.hits.length > 8 ? `See All ${things.hits.length}` : `Ask HAiGEN About “${q.trim()}”`, mark: lineMark(things.hits.length > 8 ? "search" : "chat"), open: things.hits.length > 8 ? search : led(go(() => doors.ask(`What do you know about ${q.trim()}?`))) }] }]
+    ? [...(looked && (looked.hits.length || kind !== "all") ? [{ lines: [], body: <KindChips picked={kind} has={(k) => looked.hits.some((h) => ofKind(h, k))} onPick={(k) => { setKind(k); setWhole(false); }} /> }] : []),
+      // A kind picked is only that kind: the pages named so stand under All.
+      ...(found.length && kind === "all" ? [{ lines: found.slice(0, 5) }] : []),
+      ...(words.length >= 2 && !looked ? [{ lines: [], body: <SkeletonRows rows={3} /> }] : []),
+      // What a time or a state in the words found, under what was read; then what holds the same words as plain words.
+      ...(first.length ? [{ title: looked!.read!.label, lines: [], body: hitLines(shown.slice(0, first.length)) }] : []),
+      ...(shown.length > first.length ? [{ title: first.length ? "Also in Your Things" : looked?.ask ? `Which ${looked.ask.replace(/^./, (c) => c.toUpperCase())}?` : "Your Things", lines: [], body: hitLines(shown.slice(first.length)) }] : []),
+      // The rest are listed here, in the menu: a list is never handed to the conversation.
+      ...(fit.length > shown.length ? [{ lines: [{ key: "see-all", label: `See All ${fit.length}`, mark: lineMark("search"), open: () => setWhole(true) }] }] : []),
+      ...(looked && !fit.length && (kind !== "all" || !found.length) ? [{ title: kind === "all" ? "No Match in Your Things" : `No ${KIND_CHIPS.find(([k]) => k === kind)![1]} Match`, lines: [] }] : []),
+      // WHAT THE SEARCH DID NOT COVER (search/coverage.ts), each with what mends it: a list that could not be read is read again; mail,
+      // which the menu does not read, is searched in the conversation.
+      ...(looked && (looked.notes.length || (!looked.hits.length && looked.onMiss.length)) ? [{ lines: [
+        ...looked.notes.map((n) => ({ key: "note-" + n, label: n, mark: lineMark("warning"), fact: "Try Again", open: () => { readNow.current = true; setThings({ of: "", looked: null }); setAsked((a) => a + 1); } })),
+        ...(looked.hits.length ? [] : looked.onMiss.map((n) => ({ key: "miss-" + n, label: n, mark: lineMark("mail"), fact: "Search Mail", open: led(go(() => doors.ask("Search for " + q.trim()))) }))),
+      ] }] : []),
+      { lines: [{ key: "search", label: `Ask HAiGEN About “${q.trim()}”`, mark: lineMark("chat"), open: led(go(() => doors.ask(`What do you know about ${q.trim()}?`))) }] }]
     : [...(recent?.length ? [{ title: "Recent Searches", lines: [...recent.map((w) => ({ key: "recent-" + w, label: w, mark: lineMark("clock"), open: () => setQ(w) })),
-      { key: "recent-clear", label: "Clear These", mark: lineMark("cancel"), open: () => { clearSearches(); setRecent([]); } }] }] : []), ...sections.map((s) => {
+      { key: "recent-clear", label: "Clear These", mark: lineMark("cancel"), open: () => { clearSearches(); setRecent([]); } }] }] : []),
+      // WHAT IS RECENT, BEFORE A LETTER IS TYPED (E4): only once he reaches for the box, each head only when it has something. Never a line
+      // of the menu's own: recents live in the search (the brainstorm's dropped list).
+      ...(recent !== null && fresh?.added.length ? [{ title: "Just Added", lines: [], body: hitLines(fresh.added) }] : []),
+      ...(recent !== null && fresh?.opened.length ? [{ title: "Just Opened", lines: [], body: hitLines(fresh.opened) }] : []),
+      ...sections.map((s) => {
       const shown = keep(s.lines);
       return { ...s, lines: s.places && quick ? [...shown, { ...quick, kids: undefined, key: "quick", on: false, fact: "Shortcut" }] : shown };
     }).filter((s) => s.lines.length > 0)];
@@ -327,7 +389,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   const inside = <>
         <form className="side-search" role="search" onSubmit={(e) => { e.preventDefault(); search(); }}>
           <MagnifyingGlass className="ic" />
-          <input aria-label="Search Everything" placeholder="Search Everything" enterKeyHint="search" value={q} onFocus={() => setRecent(recentSearches(owner))} onChange={(e) => setQ(e.target.value)} />
+          <input aria-label="Search Everything" placeholder="Search Everything" enterKeyHint="search" value={q} onFocus={() => { setRecent(recentSearches(owner)); void lately().then(setFresh, () => { /* nothing recent is drawn, and the menu is as it was */ }); }} onChange={(e) => setQ(e.target.value)} />
         </form>
         <div className="side-scroll">
           {arranging && <section className="side-sect" aria-label="Arrange the Sidebar">
@@ -346,6 +408,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
           {inPane && <section className="side-sect" aria-label={inPane.label}><div className="side-head">{inPane.label}</div>{inPane.kids!.map((k) => line(k))}</section>}
           {!arranging && drawn.map((s, i) => <section key={s.title ?? i} className={"side-sect" + (s.places ? " side-places" : "")} {...(s.title || s.places ? { "aria-label": s.title ?? "Your Doors" } : {})}>
             {s.title && <div className="side-head">{s.title}</div>}
+            {s.body}
             {s.places && rail ? s.lines.map(railed) : s.lines.map((l) => line(l))}
           </section>)}
         </div>

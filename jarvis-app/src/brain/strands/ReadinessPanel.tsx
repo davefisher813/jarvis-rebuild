@@ -213,7 +213,7 @@ export default function ReadinessPanel({ read, today, variant = "words", focusKe
               this page has no door into More. The line says where, which
               is the receipt's whole job. Title Case, and no arrows typed into it (Dave 2026-10-05, the review): the path is
               the one name the person will look for, so it is the one name it carries. */}
-          <div className="receipt-line rdy-receipt"><span className="rl-t">The Numbers Behind These Live in Settings Under Learning Lab</span></div>
+          <div className="receipt-line rdy-receipt"><span className="rl-t">The Numbers Behind These Live in Learning Lab</span></div>
         </div></div>
       </>
     );

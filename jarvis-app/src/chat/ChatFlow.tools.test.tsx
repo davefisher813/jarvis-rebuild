@@ -530,6 +530,10 @@ describe("the routing", () => {
   it.each([["on", true, true], ["on, and the tools off", true, false], ["unavailable", false, true]] as const)("with the AI %s, a sentence that changes a task he has changes that task, once, and files no new one", async (_how, on, tools) => {
     ai.available = on; flags.tools = tools;
     const id = await setUpPlumber(`u-w-route-${on}-${tools}`);
+    // On a Tuesday the task's own day, three days out, IS Friday, and a move to the day a thing is already on is no move: these three failed
+    // every Tuesday (found 29 December 2026). It starts a day later then, so there is always a move to make.
+    const from = D0 === friday() ? D1 : D0;
+    if (from !== D0) await tasksRef!.setDue(id, from);
     await ask(MOVE);
     const to = new Date().getDay() === 5 ? [todayISO(new Date()), friday()] : [friday()];
     await waitFor(async () => expect(to).toContain((await tasksRef!.task(id))!.due));
@@ -538,7 +542,7 @@ describe("the routing", () => {
     expect((await tasksRef!.listTasks()).map((t) => t.data.text)).toEqual(["Call the plumber"]);
     expect(ai.completeTurn).not.toHaveBeenCalled(); expect(ai.complete).not.toHaveBeenCalled();
     await undoIt();
-    await waitFor(async () => expect((await tasksRef!.task(id))!.due).toBe(D0));
+    await waitFor(async () => expect((await tasksRef!.task(id))!.due).toBe(from));
   });
 
   it("an exact inbox command moves once without calling the model, and says the day it went to", async () => {

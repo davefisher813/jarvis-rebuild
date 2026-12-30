@@ -24,7 +24,22 @@ export function rulesOf(notify: ProfileData["notify"] | undefined): AlertRules {
 
 const KEY = "jarvis.alertrules.v1";
 export function rememberAlertRules(notify: ProfileData["notify"] | undefined): void {
-  try { localStorage.setItem(KEY, JSON.stringify(rulesOf(notify))); } catch { /* the defaults are the private ones */ }
+  const rules = rulesOf(notify);
+  try { localStorage.setItem(KEY, JSON.stringify(rules)); } catch { /* the defaults are the private ones */ }
+  tellWorker(rules.details);
+}
+
+// THE WORKER READS THE SAME SWITCH (fine:52, 29 December 2026). A ping the server sends is drawn by the worker (public/sw.js), which
+// cannot read this page's storage, so the one thing it needs, whether a locked screen may name things, is left where it can look. One
+// word, never a name or a time. A phone with no such store keeps the private words.
+export const WORKER_RULES = { cache: "haigen-rules-v1", key: "/__alert-rules" } as const;
+function tellWorker(details: boolean): void {
+  try {
+    if (typeof caches === "undefined") return;
+    void caches.open(WORKER_RULES.cache)
+      .then((c) => c.put(WORKER_RULES.key, new Response(JSON.stringify({ details }), { headers: { "Content-Type": "application/json" } })))
+      .catch(() => undefined);
+  } catch { /* private words, as before */ }
 }
 export function alertRules(): AlertRules {
   try {

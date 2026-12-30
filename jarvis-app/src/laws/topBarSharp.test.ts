@@ -134,7 +134,7 @@ describe("the real app on an iPhone's screen, 430 wide", () => {
     await side.waitFor();
     const first = await side.locator("button, input").evaluateAll((all) => Math.min(...all.map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.bottom > 0).map((r) => r.top)));
     expect(first).toBeGreaterThanOrEqual(CLOCK + BAND);
-    await side.getByRole("button", { name: /^My Day/ }).click();
+    // My Day stands open the first time since 28 December 2026 ("Everything should be EASY for users."), so its lines need no press.
     await side.locator("button", { hasText: "Schedule" }).first().click();
     await page.locator(".shell-bar .shell-back").waitFor();
     const v = await look();

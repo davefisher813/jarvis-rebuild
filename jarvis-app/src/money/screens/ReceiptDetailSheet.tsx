@@ -96,7 +96,7 @@ export default function ReceiptDetailSheet({ receipt, linked, categories, attach
         )}
       </Group>
       {/* UNMATCH IS AN ACTION ROW OF ITS OWN, not a capsule inside the match row (Dave 2026-10-05, locked: no pill on a
-          row; the sheet holds every action). The same shape as Remove Paid State on a bill's page. */}
+          row; the sheet holds every action). The same shape as Mark Unpaid on a bill's page. */}
       {d.linkedTransactionId && <Group className="xs-actions"><Row onClick={onUnmatch} label="Unmatch" /></Group>}
       <HistoryList history={d.history} />
       <Group className="xs-actions"><DeleteRow label="Delete Receipt" onClick={onDelete} /></Group>

@@ -22,6 +22,7 @@ import { dedupeEvents } from "../schedule/eventTwins";
 import { EMPTY_TRACKER } from "../money/tracker";
 import { nowHHMM } from "../tasks/rightNow";
 import type { Power } from "./power";
+import type { TrashEntry } from "../data/trash";
 
 export interface DeskServices {
   tasks: Pick<TasksService, "listTasks">; schedule: Pick<ScheduleService, "listEvents">; notes: Pick<NotesService, "listNotes">; people: Pick<PeopleService, "list">;
@@ -32,6 +33,8 @@ export interface DeskServices {
   metrics?: boolean;
   /** What he told it to know: about himself, and everything else (chat/memory.ts). */
   strands?: Pick<StrandsService, "list"> | null; memory?: Pick<BrainMemoryService, "list"> | null;
+  /** What he deleted and can still take back (data/trash.ts). A note keeps its own deleted day and is read with the notes. */
+  trash?: { list(): Promise<TrashEntry[]> } | null;
 }
 export type NoteRow = { id: string; serverTime?: number; data: NoteData };
 
@@ -53,6 +56,8 @@ export function makeDesk(s: DeskServices, o: { power: Power; ai: boolean; at?: D
     /** One day as he sees it: a twin an importer made is one event, as on the Schedule page. */
     eventsOn: async (day: string) => eventsForDate(dedupeEvents(await events()), day),
     notes: once("notes", async () => (await s.notes.listNotes()) as unknown as NoteRow[], []),
+    /** The notes in Recently Deleted: a note is never in the Trash, it carries the day it was deleted (NotesService.trashNote). */
+    goneNotes: once("goneNotes", async () => ((await s.notes.listNotes({ includeDeleted: true })) as unknown as NoteRow[]).filter((n) => !!n.data.deletedAt), []),
     people: once("contacts", () => s.people.list(), []),
     areas: once("areas", () => s.areas.list(), []),
     decisions: once("decisions", () => s.decisions?.listAll(), []),
@@ -62,6 +67,8 @@ export function makeDesk(s: DeskServices, o: { power: Power; ai: boolean; at?: D
     bills: once("bills", () => s.ledger?.listBills(), []),
     money: once("money", () => s.tracker?.load(), EMPTY_TRACKER),
     accounts: once("accounts", () => s.accounts?.list(), []),
+    /** Newest first. Read only by a line that asks for something back, or names a thing that is nowhere else. */
+    trash: once<TrashEntry[]>("trash", () => s.trash?.list(), []),
     /** One list of what he told it, wherever it is kept. What the app worked out for itself is not his word, and is not here. */
     facts: once<Kept[]>("facts", async () => {
       const [a, b] = await Promise.all([s.strands?.list() ?? [], s.memory?.list() ?? []]);

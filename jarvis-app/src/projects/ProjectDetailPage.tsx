@@ -52,7 +52,7 @@ export interface ProjectStep {
 }
 
 export default function ProjectDetailPage({
-  backTo = "Life", project, onBack, onEdit, linkedNotes = [], onOpenNote, onOpenDecision, onChanged, onFinish,
+  backTo = "All Areas", project, onBack, onEdit, linkedNotes = [], onOpenNote, onOpenDecision, onChanged, onFinish, onReopen,
   steps = [], onToggleStep, onDeleteStep, onAddStep, onOpenStep, estimateFor, today, firstStep, onAddNote,
   linkedThreads = [], onOpenThread,
 }: {
@@ -66,6 +66,8 @@ export default function ProjectDetailPage({
   onOpenDecision?: (id: string) => void;
   onChanged?: () => void;
   onFinish?: () => void;
+  /** A finished project opened again (Dave, 28 December 2026: "Everything should be EASY for users."). The flow owns the write and its Undo. */
+  onReopen?: () => void;
   // THE PROJECT'S OWN WORK (Dave, 2026-08-21: "improve how tasks, projects
   // and goals are tied together", and "some projects don't have all the
   // features"). A project page that does not show the project's tasks is a
@@ -196,6 +198,13 @@ export default function ProjectDetailPage({
     void decisions.getByLink("project", project.id).then((d) => { if (on) setDecision(d); });
     return () => { on = false; };
   }, [decisions, project.id]);
+
+  // One button, drawn in one of two places by whether the hold has run out (see the finish block below).
+  const pickUp = data.status === "on_hold" && projectsSvc ? (
+    <div className="pad-x conn-action">
+      <button className={"btn btn-block" + (expired ? " btn-primary" : "")} onClick={() => saveField({ status: "active", holdUntil: undefined })}>Pick It Back Up</button>
+    </div>
+  ) : null;
 
   return (
     <div className="screen ruled proj-ruled">
@@ -484,11 +493,11 @@ export default function ProjectDetailPage({
           and Save: four taps through a form for the best moment the app has.
           Goals already had this button on their own page; projects had
           nothing. Hidden once done, because finishing is not a toggle. */}
-      {expired && projectsSvc && (
-        <div className="pad-x conn-action">
-          <button className="btn btn-primary btn-block" onClick={() => saveField({ status: "active", holdUntil: undefined })}>Pick It Back Up</button>
-        </div>
-      )}
+      {/* ANY HOLD CAN BE ENDED FROM HERE (Dave, 28 December 2026: "Everything should be EASY for users."). Pick It Back Up was drawn
+          only once the hold's date had passed, so a project parked with no date, or one he wanted back early, could be resumed
+          only through the edit sheet's status control. It is on every held project now: the filled move when the hold has run
+          out, above Mark Done, and the quiet block under Mark Done while the hold still has time. */}
+      {expired && pickUp}
       {onFinish && data.status !== "done" && (
         <div className="pad-x conn-action">
           {/* ONE FILLED PRIMARY PER SCREEN (capsule law X). An expired hold
@@ -507,6 +516,15 @@ export default function ProjectDetailPage({
               {lineCase(openSteps.length === 1 ? "1 task is still open" : `${openSteps.length} tasks are still open`)}
             </div>
           )}
+        </div>
+      )}
+      {!expired && pickUp}
+      {/* A FINISHED PROJECT CAN BE OPENED AGAIN (Dave, 28 December 2026: "Everything should be EASY for users."). Finishing is not
+          a toggle, and the finish block above leaves the page once it is done; nothing took its place, so the only way back was
+          the edit sheet's status control. One quiet block, the page's only one. */}
+      {onReopen && data.status === "done" && (
+        <div className="pad-x conn-action">
+          <button className="btn btn-block" onClick={onReopen}>Reopen Project</button>
         </div>
       )}
       <div className="screen-foot" />

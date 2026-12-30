@@ -18,7 +18,7 @@
 // One that cannot be posted is his to try again, and the line stands as it was until it is (hub/roomEdits.ts draws that).
 import { agentHub, roomPostKeyed, roomPostOnce, roomSay, type RoomMessage, type RpcClient } from "../hub/hubClient";
 import { retireOperation } from "../shared/toast";
-import { dropFile, fileOf, newId, type BoxFile } from "./keep";
+import { BoxStorageError, dropFile, fileOf, newId, type BoxFile } from "./keep";
 import { code, mark, serverId } from "./trace";
 import { UploadError, type FileStore } from "../files/FileStore";
 
@@ -66,9 +66,9 @@ let list: Outgoing[] = [];
 const ears = new Set<() => void>();
 export const hearOutbox = (f: () => void) => { ears.add(f); return () => { ears.delete(f); }; };
 export const outbox = (): Outgoing[] => list;
-const save = (next: Outgoing[]) => {
+const save = (next: Outgoing[], required = false) => {
+  try { if (who) { const keep = next.filter((o) => o.state !== "sent"); if (keep.length) localStorage.setItem(KEY + who, JSON.stringify(keep)); else localStorage.removeItem(KEY + who); } } catch { if (required) throw new BoxStorageError(); }
   list = next;
-  try { if (who) { const keep = next.filter((o) => o.state !== "sent"); if (keep.length) localStorage.setItem(KEY + who, JSON.stringify(keep)); else localStorage.removeItem(KEY + who); } } catch { /* still in memory */ }
   ears.forEach((f) => f());
 };
 const patch = (id: string, p: Partial<Outgoing>) => save(list.map((o) => (o.id === id ? { ...o, ...p } : o)));
@@ -101,7 +101,7 @@ export function post(m: { text: string; files: BoxFile[]; to: string | null; toN
   const id = again && !list.some((o) => o.id === again) ? again : newId();
   // Its trail (box/trace.ts): times and codes under this id, never a word of it.
   mark(id, "tap", { kind: "room" });
-  save([...list, { id, ...m, at: Date.now(), since: Date.now(), state: "waiting", tries: 0 }]);
+  save([...list, { id, ...m, at: Date.now(), since: Date.now(), state: "waiting", tries: 0 }], true);
   mark(id, "local");
   watch(id);
   void work();
@@ -179,18 +179,24 @@ async function there(o: Outgoing, body: string): Promise<RoomMessage | null | "u
 
 /** One message to the Room from anywhere else in the app: under its own key, and whole. */
 export async function postWhole(client: RpcClient, body: string, to: string | null, key: string, seat: string | null = null): Promise<RoomMessage | null> {
-  // To a named agent on a shared connection (0107). Where the server cannot be told a name, it goes to that agent's connection as it always has.
-  const said = seat && to ? await inTime(roomSay(client, { body, to, key, seat }), TRY_MS) : null;
-  if (said?.ok) return said.value;
-  if (said && said.code !== "NOT_FOUND" && said.code !== "MODULE_UNAVAILABLE" && (said.code !== "INVALID_PAYLOAD" || body.length <= ROOM_MAX)) return null;
-  if (said?.code === "MODULE_UNAVAILABLE" && seat) body = named(seat, body);
-  const r = await inTime(roomPostOnce(client, body, to, key), TRY_MS);
+  if (seat && !to) return null;
+  const byName = (body: string, key: string) => inTime(roomSay(client, { body, to, key, seat }), TRY_MS);
+  const byConnection = (body: string, key: string) => inTime(roomPostOnce(client, body, to, key), TRY_MS);
+  let send = seat ? byName : byConnection;
+  let r = await send(body, key);
+  // Only a Room without room_say (before 0107) needs the name in the text.
+  // Keep the same destination and key. Never switch routes after a timeout or a refusal.
+  if (seat && r && !r.ok && r.code === "MODULE_UNAVAILABLE") {
+    send = byConnection;
+    body = named(seat, body);
+    r = await send(body, key);
+  }
   if (r?.ok) return r.value;
   if (r?.code !== "INVALID_PAYLOAD" || body.length <= ROOM_MAX) return null;
   const cut = pieces(body);
   let last: RoomMessage | null = null;
   for (const [i, piece] of cut.entries()) {
-    const p = await inTime(roomPostOnce(client, `${partHead(i + 1, cut.length)}\n${piece}`, to, `${key}:${i}`), TRY_MS);
+    const p = await send(`${partHead(i + 1, cut.length)}\n${piece}`, `${key}:${i}`);
     if (!p?.ok) return null;
     last = p.value;
   }

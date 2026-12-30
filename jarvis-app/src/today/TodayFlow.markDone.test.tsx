@@ -50,8 +50,10 @@ async function mountWithTask(text: string, opts: { recurrence?: "daily" } = {}) 
 // row to tap is the heads-up row's own title, not a text match.
 const rowFor = (text: string) =>
   Array.from(document.querySelectorAll<HTMLElement>(".hl-title")).find((e) => e.textContent === text);
+// A LINE ON FULL DAY OPENS THE RECORD'S SHEET LIKE EVERY OTHER LINE (E2, 28 December 2026): the form is one tap on, behind Edit.
 const openSheet = async (text: string) => {
   fireEvent.click(rowFor(text)!);
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
   await screen.findByText("Edit Task");
 };
 const sheetGone = () => waitFor(() => expect(screen.queryByText("Edit Task")).not.toBeInTheDocument());

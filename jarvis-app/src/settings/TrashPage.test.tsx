@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import { NotesProvider, useChat, useFileStore, useGoals, useTrash } from "../data/NotesProvider";
+import { NotesProvider, useChat, useFileStore, useGoals, useNotes, useTasks, useTrash } from "../data/NotesProvider";
 import TrashPage from "./TrashPage";
 
 describe("TrashPage", () => {
@@ -46,5 +46,36 @@ describe("TrashPage", () => {
     await waitFor(async () => expect(await files!.url(dropped)).toBeNull());
     expect(await files!.url(kept)).not.toBeNull();
     expect(await screen.findByText("Nothing in the Trash")).toBeInTheDocument();
+  });
+
+  // ONE TRASH (E6, 28 December 2026): a deleted note keeps its own deleted date and shows here with everything else.
+  it("a deleted note is listed with the rest, and Restore puts it back in Notes", async () => {
+    let notes!: ReturnType<typeof useNotes>;
+    const Grab = () => { notes = useNotes(); return null; };
+    const { rerender } = render(<NotesProvider userId="u-tp3"><Grab /></NotesProvider>);
+    const id = (await notes.createNote("Camp Packing List", ""))!;
+    await notes.trashNote(id);
+    rerender(<NotesProvider userId="u-tp3"><Grab /><TrashPage onBack={() => {}} /></NotesProvider>);
+    fireEvent.click(await screen.findByText("Camp Packing List"));
+    expect(screen.queryByText(/Deleted notes wait in Notes/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    await waitFor(async () => expect((await notes.listNotes()).map((n) => n.id)).toEqual([id]));
+    expect(await screen.findByText("Nothing in the Trash")).toBeInTheDocument();
+  });
+
+  // OPENED FROM ONE LIST (E1): it stands on that list's kind, and the rest is one tap away.
+  it("opened on tasks it lists the deleted tasks only, and Show Everything brings the rest", async () => {
+    let goals!: ReturnType<typeof useGoals>, tasks!: ReturnType<typeof useTasks>;
+    const Grab = () => { goals = useGoals(); tasks = useTasks(); return null; };
+    const { rerender } = render(<NotesProvider userId="u-tp4"><Grab /></NotesProvider>);
+    await goals.remove((await goals.create({ title: "Run a 10K", state: "steady" }))!);
+    await tasks.deleteTask((await tasks.createTask("Buy the Paint"))!);
+    rerender(<NotesProvider userId="u-tp4"><Grab /><TrashPage onBack={() => {}} kind="task" /></NotesProvider>);
+    expect(await screen.findByText("Buy the Paint")).toBeInTheDocument();
+    expect(screen.getByText("Deleted Tasks")).toBeInTheDocument();
+    expect(screen.queryByText("Run a 10K")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show Everything in the Trash" }));
+    expect(await screen.findByText("Run a 10K")).toBeInTheDocument();
+    expect(screen.getByText("Buy the Paint")).toBeInTheDocument();
   });
 });

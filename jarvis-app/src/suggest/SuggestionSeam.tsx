@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useBrainDocs, useOptionalStrands, useProfile, useSettings, useUserId } from "../data/NotesProvider";
+import { useBrainDocs, useOptionalChat, useOptionalStrands, useProfile, useSettings, useUserId } from "../data/NotesProvider";
+import { usePower } from "../chat/power";
+import { OWN_EVENTS_ID, ownEventsSeen } from "./ownEvents";
 import { todayISO } from "../tasks/grouping";
 import { readDurationCorrections } from "../today/planningPatterns";
 import { appendHabit, dismissPattern } from "../today/patterns";
@@ -20,25 +22,38 @@ export default function SuggestionSeam({ wrap }: {
   wrap: (line: ReactNode) => ReactNode;
 }) {
   const owner = useUserId() ?? "local", profile = useProfile(), strands = useOptionalStrands(), docs = useBrainDocs(), settings = useSettings();
+  const chat = useOptionalChat(), { now: powerNow, set: setPower } = usePower();
   const [seen, setSeen] = useState<Seen | null>(null);
   const [open, setOpen] = useState(false);
   const today = todayISO();
   useEffect(() => {
     let on = true;
-    void Promise.all([profile.get(), pullMemory(owner, settings).catch(() => {})]).then(([p]) => {
+    // His own conversation's lines, for the one offer counted from them (suggest/ownEvents.ts). Unread is nothing counted, never a guess.
+    void Promise.all([profile.get(), chat ? chat.list().catch(() => []) : Promise.resolve([]), pullMemory(owner, settings).catch(() => {})]).then(([p, lines]) => {
       // Keep Learning off (Settings, You, what HAiGEN noticed) stops new suggestions as it stops everything else it learns.
       if (!on || p?.learning === false) return;
-      setSeen(pickOne(seenNow({ checkin: p?.checkin, corrections: readDurationCorrections(), now: Date.now(), today }), readMemory(owner), today));
+      const own = ownEventsSeen(lines, powerNow().eventAdd);
+      // What was noticed about how he works leads; the offer about his own events stands behind it, and only one is ever drawn.
+      setSeen(pickOne([...seenNow({ checkin: p?.checkin, corrections: readDurationCorrections(), now: Date.now(), today }), ...(own ? [own] : [])], readMemory(owner), today));
     }, () => {});
     return () => { on = false; };
-  }, [profile, owner, today, settings]);
+  }, [profile, owner, today, settings, chat, powerNow]);
   if (!seen) return null;
 
   const done = (next: ReturnType<typeof readMemory>) => { writeMemory(owner, next, settings); setOpen(false); setSeen(null); };
   // CONFIRM: it becomes his own preference, in the same store and the same words, scoped as it was observed (one area's tasks, one weekday).
   // He finds it, fixes it or forgets it behind Settings, You, "Here's What I've Noticed About How You Work".
+  // THE ONE OFFER THAT CHANGES A SETTING OF HIS (E8b). His tap here is the only thing that ever moves the tier, it moves that one tier and
+  // no other, and the receipt carries the way back and says where it lives.
+  const freeOwnEvents = () => {
+    const s = seen;
+    setPower("eventAdd", "free");
+    done(confirmed(readMemory(owner), s, today));
+    showToast({ message: "Your Own Events Save at Once \u00b7 Change It in AI Permissions", actionLabel: "Undo", onAction: () => setPower("eventAdd", "ask") });
+  };
   const confirm = async () => {
     const s = seen;
+    if (s.id === OWN_EVENTS_ID) { freeOwnEvents(); return; }
     const ok = await attemptWrite(async () => {
       const area = /^plan-dur-(?:long|short)-(.+)$/.exec(s.id)?.[1];
       if (area && strands) {
@@ -62,7 +77,8 @@ export default function SuggestionSeam({ wrap }: {
       { key: "saw", icon: "idea", label: seen.saw, value: countWords(seen.count) },
       // THE EVIDENCE GATE (suggest/gate.ts): where it was counted, and what it adds up to. One without both is never drawn at all.
       { key: "source", icon: "read", label: seen.source, ...(seen.impact ? { value: seen.impact } : {}) },
-      { key: "confirm", icon: "check", label: "Confirm", value: "Remember It", onClick: () => void confirm() },
+      seen.action ? { key: "confirm", icon: "check", label: seen.action, onClick: () => void confirm() }
+        : { key: "confirm", icon: "check", label: "Confirm", value: "Remember It", onClick: () => void confirm() },
       { key: "dismiss", icon: "cancel", label: "Dismiss", onClick: dismiss },
       { key: "stop", icon: "off", label: "Stop Suggesting This Kind", onClick: stop },
     ]} />}

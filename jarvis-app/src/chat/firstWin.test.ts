@@ -16,7 +16,7 @@ beforeEach(() => localStorage.clear());
 describe("the first thing a new person saves", () => {
   it("says where it is, how to change it and the words that find it, and those words are read in code", () => {
     const due = firstWinLine({ kind: "task", title: "Call the dentist", due: plus(2) }, today)!;
-    expect(due).toMatch(/^It’s in your tasks, due \w+day · Say “change it to …” to fix it · Ask “what’s due \w+day\?” to find it again$/);
+    expect(due).toMatch(/^It’s in All Tasks, in the menu, due \w+day · Say “change it to …” to fix it · Ask “what’s due \w+day\?” to find it again$/);
     expect(readDueAsk(asked(due)[0]!)?.days).toEqual([plus(2)]);
 
     const tomorrow = firstWinLine({ kind: "task", title: "x", due: plus(1) }, today)!;
@@ -27,7 +27,7 @@ describe("the first thing a new person saves", () => {
     expect(readTaskList(asked(now)[0]!)).toBe("due");
 
     const bare = firstWinLine({ kind: "task", title: "x" }, today)!;
-    expect(bare).toBe("It’s in your tasks · Say “change it to …” to fix it · Ask “what’s open?” to find it again");
+    expect(bare).toBe("It’s in All Tasks, in the menu · Say “change it to …” to fix it · Ask “what’s open?” to find it again");
     expect(readTaskList(asked(bare)[0]!)).toBe("open");
 
     const ev = firstWinLine({ kind: "event", title: "Dinner", date: plus(3), start: "19:00" }, today)!;

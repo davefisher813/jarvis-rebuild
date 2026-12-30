@@ -43,6 +43,9 @@ const OWE = /\b(?:(?:do|did|have|am) i (?:still )?(?:owe|owing|promised?)|i (?:o
 const HANDLED = /\b(?:got handled|been handled|is handled|did i (?:handle|close out|get back)|got (?:answered|resolved)|who got back to me|who (?:answered|replied))\b/;
 const OWES_WORDS = new RegExp(`${OWED.source}|${OWE.source}|${HANDLED.source}|\\b(?:waiting|follow|chase|supposed|need|reply|answer|still|back|list|person|people|response|responses|should|who|hook|promise[d]?|owe[sd]?|handled|owing)\\b`);
 
+/** The door a "waiting" always opens: the All Tasks page at Waiting (chat/doors.ts, `waiting`), never the chat. */
+const TRACK = { kind: "door", id: "waiting", label: "Track Something You\u2019re Waiting On" };
+
 async function owes(w: World, side: Side, ask: OwesAsk | null): Promise<Read | null> {
   const { desk } = w, { q, raw } = w.ask, today = desk.today, people = await desk.people(), who = peopleSaid(q, people), waiting = await desk.waiting(), tasks = await desk.tasks();
   if (desk.missed.has("waiting") && side !== "owe") return answered(["Couldn’t read your Waiting list · Nothing is worked out from it"]);
@@ -58,9 +61,11 @@ async function owes(w: World, side: Side, ask: OwesAsk | null): Promise<Read | n
     const on = side === "owed" && !/\?\s*$/.test(w.ask.raw) && /^(?:(?:so|and|still|ok|okay)[,\s]+)*(?:i['\u2019]?m|i am|we['\u2019]?re|we are)?\s*(?:still\s+)?waiting (?:on|for)\s+(.+?)[.!]*$/i.exec(w.ask.raw.trim());
     if (!on && words.length && !aTopic(words.join(" "))) return null;
     if (on) return { kind: "question", title: `Waiting on ${titleCase(on[1]!)} for What?`, fill: `waiting on ${on[1]} for `, lines: ["Nothing saved yet"] };
-    return answered([side === "owe" ? `Nothing You Owe${about.replace(/^ to/, "")}` : side === "handled" ? `Nothing Handled${about}` : `You’re Not Waiting on Anything${about}`, side === "owed" ? "From Your Waiting List" : null]);
+    const none = answered([side === "owe" ? `Nothing You Owe${about.replace(/^ to/, "")}` : side === "handled" ? `Nothing Handled${about}` : `You’re Not Waiting on Anything${about}`, side === "owed" ? "From Your Waiting List" : null]);
+    return side === "owed" ? { ...none, refs: [TRACK] } : none;
   }
-  return { kind: "answer", text: a.text, ...(a.card ? { card: a.card, refs: a.card.rows.map((r) => ({ kind: r.kind, id: r.id, label: r.label })) } : {}) };
+  // Nothing waiting is never a dead end (Dave, 28 December 2026: "Everything should be EASY for users"): the one button opens All Tasks at Waiting, where one is added.
+  return { kind: "answer", text: a.text, ...(a.card ? { card: a.card, refs: a.card.rows.map((r) => ({ kind: r.kind, id: r.id, label: r.label })) } : side === "owed" ? { refs: [TRACK] } : {}) };
 }
 
 // ---- DID ANYONE ANSWER ----

@@ -119,7 +119,7 @@ describe("AI that is not available at all says why, in the same words as ever", 
     const e = await s.complete(MSG, undefined, { kind: "chat" }).catch((x) => x);
     expect(isUnavailableError(e)).toBe(true);
     expect((e as AIUnavailableError).code).toBe("AI_OFF");
-    expect((e as Error).message).toBe("AI is turned off in Settings.");
+    expect((e as Error).message).toBe("AI is turned off in AI Control.");
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -147,15 +147,15 @@ describe("AI that is not available at all says why, in the same words as ever", 
   });
 
   it("the proxy's own refusal (this device's copy of the level was stale) lands as the same typed error", async () => {
-    const { s } = svc([new Response(JSON.stringify({ error: "AI is turned off in Settings.", code: "AI_OFF" }), { status: 403 })]);
+    const { s } = svc([new Response(JSON.stringify({ error: "AI is turned off in AI Control.", code: "AI_OFF" }), { status: 403 })]);
     const e = await s.complete(MSG, undefined, { kind: "chat" }).catch((x) => x);
     expect(isUnavailableError(e)).toBe(true);
     expect((e as AIUnavailableError).code).toBe("AI_OFF");
-    expect(aiFailureLine(e, "Couldn't sort")).toBe("AI is turned off in Settings.");
+    expect(aiFailureLine(e, "Couldn't sort")).toBe("AI is turned off in AI Control.");
   });
 
   it("a 403 with no code (an older proxy) is still the generic failure it was", async () => {
-    const { s } = svc([new Response(JSON.stringify({ error: "AI is turned off in Settings." }), { status: 403 })]);
+    const { s } = svc([new Response(JSON.stringify({ error: "AI is turned off in AI Control." }), { status: 403 })]);
     const e = (await s.complete(MSG, undefined, { kind: "chat" }).catch((x) => x)) as Error;
     expect(isUnavailableError(e)).toBe(false);
     expect(e.message).toMatch(/^AI request failed \(403\)/);

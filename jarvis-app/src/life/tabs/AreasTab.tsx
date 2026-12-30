@@ -174,11 +174,11 @@ export default function AreasTab({ onOpenCategory, onManage, onOpenTask }: {
         <span className="said-name" {...pressable(() => onOpenCategory(a.id))}>{a.name}</span>{i < quietAreas.length - 2 ? "," : ""}{" "}</span>)}
         {quietAreas.length === 1 ? "has nothing open." : "have nothing open."}</p>}
       {unfiled.length > 0 && (
-        <CoreSection title="Without an Area">
+        <CoreSection title="No Area">
           <CoreLine mark={kindMark("task")} title={unfiled.length === 1 ? "One Item" : `${unfiled.length} Items`} facts={["Choose Their Areas"]} onOpen={() => { setBrowsing(true); setMessage(""); }} />
         </CoreSection>
       )}
-      {browsing && <CoreSheet title="Without an Area" onClose={() => setBrowsing(false)}>
+      {browsing && <CoreSheet title="No Area" onClose={() => setBrowsing(false)}>
         {message && <p role="status">{message}</p>}
         {!unfiled.length && <p>All items have an area.</p>}
         {unfiled.map(item => <label key={item.kind+item.id} className="row">

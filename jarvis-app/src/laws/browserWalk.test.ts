@@ -1158,7 +1158,7 @@ describe("DYNAMIC-TYPE-1.4: the app's own words survive the largest text size", 
     // `conn-name truncate` title; it is now an offer NoticeCard (its own words and its one action), and the notice
     // card draws its title as `.conn-name`, clamped at two lines by `.notice-card .conn-name`. Same property: a long
     // title wraps to a second line and ends in an ellipsis, never a single clipped line.
-    expect(read("money/screens/TrackerScreen.tsx")).toMatch(/<NoticeCard[\s\S]{0,160}\boffer\b[\s\S]{0,60}title="Import September Data"/);
+    expect(read("money/screens/TrackerScreen.tsx")).toMatch(/<NoticeCard[\s\S]{0,160}\boffer\b[\s\S]{0,60}title="Try It With Sample Data"/);
     expect(read("today/NoticeCard.tsx"), "the card draws its title as .conn-name").toMatch(/className="conn-name[^"]*"[\s\S]{0,120}>\{title\}</);
     expect(ruleBody(css(), ".notice-card .conn-name")).toMatch(/-webkit-line-clamp:\s*2/);
   });

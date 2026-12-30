@@ -45,6 +45,7 @@ describe("the one door", () => {
 });
 
 import { readTaskList, taskListAnswer, readBigger, biggerAnswer } from "./oneDoor";
+import { allTasks, openCount, openTasks } from "../tasks/allTasks";
 
 describe("the task lists and the bigger picture fold into the talk bar (remodel stage 2b, audit items 7 to 10)", () => {
   const today = "2030-03-10";
@@ -76,6 +77,22 @@ describe("the task lists and the bigger picture fold into the talk bar (remodel 
     // Thirteen late are thirteen links: the list says the count and opens in full.
     expect(taskListAnswer("late", Array.from({ length: 13 }, (_, i) => task("x" + i, "Old " + i, "2020-01-01")), today).refs).toHaveLength(13);
     expect(taskListAnswer("late", [], today)).toEqual({ text: "Nothing Late", refs: [] });
+  });
+  // ONE COUNT (Dave's walk of 28 December 2026: the conversation said 17 open and the All Tasks page said 14). The number is the page's, and a reminder is
+  // said as its own number: the page has never called one a task.
+  it("says the All Tasks page's own number for what is open, and his reminders beside it", () => {
+    const rem = (id: string) => ({ id, data: { text: "Ring " + id, done: false, reminder: { time: "08:00", repeat: { kind: "daily" } } } }) as never;
+    const held = { id: "held", data: { text: "Task held", due: null, done: false, blockedBy: { what: "the permit", since: "2030-03-01" } } } as never;
+    const tasks = [tk("late", "2030-03-01"), tk("due", today), tk("later", "2030-04-01"), tk("none", null), held, tk("done", "2030-03-01", true), rem("a"), rem("b"), rem("c")];
+    const page = openCount(allTasks(tasks, today)), a = taskListAnswer("open", tasks, today);
+    expect(openTasks(tasks, today)).toHaveLength(page);
+    expect(a.text).toBe(`${page} Open \u00b7 3 Reminders`);
+    expect(a.refs.filter((r) => !r.as)).toHaveLength(page);
+    expect(a.refs.filter((r) => r.as === "reminder").map((r) => r.id)).toEqual(["a", "b", "c"]);
+    expect(taskListAnswer("open", [tk("one", null), rem("a")], today).text).toBe("1 Open \u00b7 1 Reminder");
+    expect(taskListAnswer("open", [rem("a")], today).text).toBe("Nothing Open \u00b7 1 Reminder");
+    expect(taskListAnswer("open", [tk("one", null)], today).text).toBe("1 Open");
+    expect(taskListAnswer("open", [tk("done", null, true)], today)).toEqual({ text: "Nothing Open", refs: [] });
   });
   it("names goals and projects as refs to open", () => {
     expect(biggerAnswer("goals", [{ id: "g", title: "Run", facts: ["No Tasks Yet"] }])).toEqual({ text: "1 Goal", refs: [{ kind: "goal", id: "g", label: "Run" }] });

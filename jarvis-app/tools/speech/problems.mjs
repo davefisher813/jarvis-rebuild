@@ -64,7 +64,8 @@ for (const pass of ["mends", "still-down"]) {
   try {
     await page.getByRole("button", { name: /menu/i }).first().click();
     res.menuMark = await page.getByRole("button", { name: /^My Day/ }).first().innerText().then((t) => t.replace(/\s+/g, " ").trim());
-    await page.getByRole("button", { name: /^My Day/ }).first().click();
+    // My Day stands open the first time since 28 December 2026; press it only when its lines are folded away.
+    if (!(await page.getByRole("button", { name: /^Needs You/ }).count())) await page.getByRole("button", { name: /^My Day/ }).first().click();
     await page.getByRole("button", { name: /^Needs You/ }).first().click();
     await page.getByText("Mail Not Updating").first().waitFor({ timeout: 20000 });
     await page.getByText(/Your Assistants Flagged \d+ Things?/).first().waitFor({ timeout: 20000 });

@@ -56,6 +56,9 @@ export type AppChange =
   | { kind: "add_to_note"; id?: string; title: string; lines: string[]; make?: true }
   /** One thing of his by its name. Always a card. */
   | { kind: "delete_record"; of: DeletedOf; id: string; title: string }
+  /** One thing he deleted, put back under its own id: out of the Trash (data/trash.ts), or a note out of its own Recently Deleted. His own words
+   *  put it back at once, with its Undo: a restore is not on the list of what asks (chat/ownRule.ts). */
+  | { kind: "restore"; of: RestoredOf; id: string; title: string }
   /** What he told it to know (chat/memory.ts). `self`: it is about him, so it belongs with what the app knows of him. `was`: the one it takes the
    *  place of, in the words it was kept in, so there is never an old answer beside the new one. */
   | { kind: "remember"; id?: string; text: string; self?: StrandCategory; type?: StrandType; rule?: true; was?: FactRef }
@@ -74,9 +77,12 @@ export interface FactRef { of: "strand" | "memory"; id: string; text: string }
 export type DeletedOf = "note" | "project" | "goal" | "person" | "bill" | "expense" | "waiting" | "strand" | "memory";
 export const DELETED_WORD: Record<DeletedOf, string> = { note: "Note", project: "Project", goal: "Goal", person: "Contact", bill: "Bill", expense: "Expense", waiting: "Follow-Up", strand: "Memory", memory: "Memory" };
 const isFact = (of: DeletedOf) => of === "strand" || of === "memory";
+/** What can come back: everything the Trash keeps a copy of, and a note. */
+export type RestoredOf = "task" | "reminder" | "event" | "note" | "project" | "goal" | "person" | "bill" | "decision";
+export const RESTORED_WORD: Record<RestoredOf, string> = { task: "Task", reminder: "Reminder", event: "Event", note: "Note", project: "Project", goal: "Goal", person: "Contact", bill: "Bill", decision: "Decision" };
 
 export type AppChangeKind = AppChange["kind"];
-const APP_KINDS: readonly string[] = ["save", "delete_tasks", "move_event", "cancel_events", "track", "revoke_decision", "log_set", "amend_set", "correct", "draft_message", "edit", "add_to_note", "delete_record", "remember"] satisfies AppChangeKind[];
+const APP_KINDS: readonly string[] = ["save", "delete_tasks", "move_event", "cancel_events", "track", "revoke_decision", "log_set", "amend_set", "correct", "draft_message", "edit", "add_to_note", "delete_record", "restore", "remember"] satisfies AppChangeKind[];
 export const isAppChange = (c: { kind: string }): c is AppChange => APP_KINDS.includes(c.kind) || OTHER_KINDS.includes(c.kind);
 
 export const eventFacts = (e: Pick<EventData, "title" | "date" | "start" | "end" | "recurrence">): EventFacts =>
@@ -112,6 +118,7 @@ export function slotOfChange(c: AppChange): string {
     case "edit": return c.items.length === 1 ? `${c.of === "event" ? "event" : "update"}:${c.items[0]!.id}` : `edit:${c.set.act}:${c.items.map((i) => i.id).join(",")}`;
     case "add_to_note": return `note:${(c.make ? c.title : c.id ?? c.title).toLowerCase()}`;
     case "delete_record": return `delete:${c.of}:${c.id}`;
+    case "restore": return `restore:${c.id}`;
     case "remember": return `fact:${c.was?.id ?? c.text.toLowerCase()}`;
   }
 }
@@ -171,6 +178,7 @@ export function faceOf(c: AppChange): Face {
     case "remember": return { title: c.was ? "Change What I Know?" : "Remember This?", rows: [said(c.text), ...(c.was ? [said(`Was ${c.was.text}`)] : [])], yes: "Remember It" };
     case "delete_record": if (isFact(c.of)) return { title: "Forget This?", rows: [only(c.title)], yes: "Forget It", danger: true };
       return { title: lineCase(`Delete ${c.title}?`), rows: [only(DELETED_WORD[c.of])], yes: `Delete ${DELETED_WORD[c.of]}`, danger: true };
+    case "restore": return { title: lineCase(`Put ${c.title} Back?`), rows: [only(`${RESTORED_WORD[c.of]} · Deleted`)], yes: "Put Back" };
     case "draft_message": {
       if (!c.medium) return { title: lineCase(`Draft a Message to ${c.name}?`), rows: [only(c.subject)], yes: "Write Draft" };
       // Who it goes to is said by where it goes, before the tap: a name can be on two cards, an address cannot.
@@ -195,7 +203,7 @@ export function subjectOfChange(c: AppChange): string {
     case "correct": return c.title;
     case "draft_message": return lineCase(`${c.medium === "text" ? "Text" : c.medium === "email" ? "Email" : "Message"} to ${c.name}`);
     case "edit": return c.items.length === 1 ? plain(c.items[0]!.title) : n(c.items.length, c.reminders ? "Reminder" : EDIT_NOUN[c.of]);
-    case "add_to_note": case "delete_record": return c.title;
+    case "add_to_note": case "delete_record": case "restore": return c.title;
     case "remember": return c.text;
   }
 }
@@ -214,7 +222,7 @@ export function leftAlone(c: AppChange): string {
     case "amend_set": return "Nothing Changed";
     case "correct": return "Left it alone · Nothing was changed";
     case "draft_message": return "No Draft Written";
-    case "edit": case "add_to_note": return "Left it alone · Nothing was changed";
+    case "edit": case "add_to_note": case "restore": return "Left it alone · Nothing was changed";
     case "delete_record": return isFact(c.of) ? "Left it alone · Nothing was forgotten" : "Left it alone · Nothing was deleted";
     case "remember": return "Left It Alone · Nothing Was Saved";
   }

@@ -323,7 +323,7 @@ describe("the bill's page", () => {
     expect((await ledgerRef!.listBills())[0]!.data.paidNeedsReconfirm).toBeUndefined();
   });
 
-  it("Remove Paid State takes it back, and Undo puts the person's confirmation back", async () => {
+  it("Mark Unpaid takes it back, and Undo puts the person's confirmation back", async () => {
     let undo: (() => void) | undefined;
     const stop = subscribeToast((t) => { if (t?.actionLabel === "Undo") undo = t.onAction; });
     mount("mb-unpay", async (l) => {
@@ -331,7 +331,7 @@ describe("the bill's page", () => {
       await l.markBillPaidByUser(id, day(-1));
     });
     fireEvent.click(await screen.findByText("Water"));
-    fireEvent.click(await screen.findByText("Remove Paid State"));
+    fireEvent.click(await screen.findByText("Mark Unpaid"));
     await waitFor(async () => expect((await ledgerRef!.listBills())[0]!.data.paidAt).toBeUndefined());
     await waitFor(() => expect(undo).toBeDefined());
     undo!();

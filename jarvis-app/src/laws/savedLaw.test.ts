@@ -191,6 +191,7 @@ const STORE_PENDING_RULING: Record<string, string> = {
   "messages/MessagesFlow.tsx · Filed to How You Write · Voice Sample ${coun": "already branches on brain.pending() (Dave 2026-09-28) and carries its own count form; routing it through heldText(place, count) is Phase 0.5 housekeeping, not a word change",
   "messages/MessagesFlow.tsx · Added to Your Tasks · ": RULING + " (tasks.createTask from an invite)",
   "money/screens/ReceiptsSection.tsx · Receipt Saved": RULING + " (ledger.addReceipt is a Store write; the upload before it is answered)",
+  "money/screens/TrackerScreen.tsx · ${d.txs.length} Sample Transactions Added": RULING + " (svc.seedIfEmpty; made-up rows, and the toast exists to carry Undo)",
   "money/screens/TrackerScreen.tsx · Budget Saved": RULING + " (svc.saveBudget)",
   "money/screens/TrackerScreen.tsx · Transaction Added": RULING + " (svc.saveTx; the toast exists to carry Undo)",
   "notes/NotesFlow.tsx · Added to ": RULING + " (svc.appendToDoc)",

@@ -304,6 +304,11 @@ export class ScheduleService {
 
   // WHO IT IS WITH (2026-10-27): the person, set, changed or taken off from
   // the sheet. Undefined clears, so None really removes the link.
+  /** The zone the event happens in, by hand (fine:37). Empty is his own clock: the name is taken off. */
+  async editZone(id: string, zone: string): Promise<boolean> {
+    return this.patch(id, { zone: zone || undefined });
+  }
+
   async editPerson(id: string, personId: string | null): Promise<boolean> {
     return this.patch(id, { personId: personId ?? undefined });
   }

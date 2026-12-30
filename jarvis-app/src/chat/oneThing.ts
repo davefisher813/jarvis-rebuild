@@ -79,6 +79,7 @@ import { lastRuleIn, readRevoke, readRule, revokePreview, ruleAnswer } from "./r
 import { tellWords } from "./plan";
 import { exactTask } from "./understand";
 import type { RaisedRef } from "../intake/ownerSide";
+import { goneNamed, goneSays, goneThings, readGetBack, restoreOf, type Gone } from "./getBack";
 
 export type Refs = { kind: string; id: string; label: string; area?: string; sub?: string; when?: string; as?: "reminder" }[];
 export type Read =
@@ -365,8 +366,55 @@ async function deleteNamed(query: string, desk: Desk, pin: string | undefined, t
   // "Delete practice tomorrow", and there is none tomorrow: the next one is said.
   const next = readWhen(lower(query), today).day ? await nextFor(query, desk) : null;
   if (next) return tell(lineCase(`${next.said} · Next Is ${next.when}`) + "\nNothing Was Deleted", [next.ref]);
+  // Deleted already: said, with the way back. He may have asked twice.
+  const went = pin ? null : goneNamed(query, undefined, await goneThings(desk));
+  if (went?.length === 1) return { kind: "choose", title: lineCase(`${went[0]!.title} Is Deleted Already`), lines: [`${goneSays(went[0]!)} · In the Trash`, "Nothing Was Changed"], options: [{ key: went[0]!.id, label: "Put Back", act: keepAct(restoreOf(went[0]!)) }, TRASH_DOOR], quiet: true };
   // It may be a chore ("delete old photos"). It is his to say so.
   return { kind: "choose", title: "What Did You Mean?", options: keepAs(text), lines: [`I can't find ${titleCase(query)} in your tasks, events or notes`, "Nothing was deleted"], quiet: true };
+}
+
+// ---- A THING HE DELETED, BACK AGAIN (getBack.ts; Dave, 28 December 2026: "Everything should be EASY for users") ----
+
+const TRASH_DOOR: AskOption = { key: "trash", label: "Open the Trash", say: "open the trash", pin: "" }, TASKS_DOOR: AskOption = { key: "tasks", label: "Open All Tasks", say: "open all tasks", pin: "" };
+const called = (query: string) => titleCase(query.replace(/^(?:an?|the|my)\s+/i, ""));
+/** One that fits is put back at once, with its receipt and its Undo. Two are asked about. */
+const putBack = (hits: readonly Gone[]): Read => (hits.length === 1 ? doing(restoreOf(hits[0]!))
+  : { kind: "choose", title: "Which One?", lines: ["Nothing Is Put Back Yet"], options: hits.slice(0, CHOOSE).map((g) => ({ key: g.id, label: g.title, sub: goneSays(g), act: keepAct(restoreOf(g)) })) });
+const reopenOf = (t: TaskItem): ProposalContent => ({ kind: "edit", of: "task", items: [{ id: t.id, title: t.data.text }], set: { act: "reopen" } });
+/** "Bring back buy milk", "restore the camp ideas note", "I didn't mean to delete the dentist": what he deleted, by its name, out of the Trash. */
+async function gettingBack(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
+  if (c.pin || c.part) return null;
+  const want = readGetBack(text);
+  if (!want) return null;
+  const hits = goneNamed(want.query, want.of, await goneThings(desk));
+  if (!hits.length) {
+    // "Restore the deck" is a thing to do, and "bring back the plants reminder" a reminder that is turned off: read as they always were.
+    if (!want.must) return null;
+    if (desk.missed.has("trash")) return { kind: "unread", lists: ["trash"] };
+    const tasks = await desk.tasks(), live = whichNamed(want.query, open(tasks), (t) => t.data.text).filter((h) => h.sure)[0]?.row, past = live ? undefined : whichNamed(want.query, tasks.filter((t) => t.data.done), (t) => t.data.text).filter((h) => h.sure)[0]?.row;
+    // It was never deleted, or it was finished and not deleted: said, with the way on.
+    if (live) return tell(lineCase(`${live.data.text} Is Still on Your List`) + "\nIt Was Not Deleted", [{ kind: "task", id: live.id, label: live.data.text, ...(live.data.reminder ? { as: "reminder" as const } : {}) }]);
+    if (past) return { kind: "choose", title: lineCase(`${past.data.text} Is Finished, Not Deleted`), lines: [NOTHING], options: [{ key: past.id, label: "Mark Not Done", act: keepAct(reopenOf(past)) }, TASKS_DOOR], quiet: true };
+    return tell(lineCase(`${called(want.query)} Is Not in the Trash`) + `\nWhat You Delete Is Kept There for 30 Days · ${NOTHING}`, [{ kind: "door", id: "set-trash", label: "Open Trash" }]);
+  }
+  if (want.reopens) {
+    // A reminder of his by that name, turned off or gone by: that is the one "bring back" has always meant (onRecord).
+    if (whichNamed(want.query, open(await desk.tasks()).filter((t) => !!t.data.reminder), (t) => t.data.text).some((h) => h.sure)) return null;
+    // A finished one by the same name: which he means is his to say.
+    const done = whichNamed(want.query, (await desk.tasks()).filter((t) => t.data.done), (t) => t.data.text).filter((h) => h.sure).slice(0, 2);
+    if (done.length) return { kind: "choose", title: "Which One?", lines: ["Nothing Is Changed Yet"], options: [...done.map((h): AskOption => ({ key: h.row.id, label: h.row.data.text, sub: "Finished · Mark Not Done", act: keepAct(reopenOf(h.row)) })), ...hits.slice(0, CHOOSE - done.length).map((g): AskOption => ({ key: g.id, label: g.title, sub: goneSays(g), act: keepAct(restoreOf(g)) }))] };
+  }
+  return putBack(hits);
+}
+/** A NAME THAT IS NOT AMONG HIS LIVE THINGS IS LOOKED FOR WHERE IT WENT before he is told it cannot be found: deleted (the Trash), or finished. The answer
+ *  says which, and carries the way back and the door. Null: it is in neither, and the caller says so as it always has. */
+async function whereItWent(query: string, desk: Desk, o: { finished?: boolean; exactly?: boolean } = {}): Promise<Read | null> {
+  const hits = goneNamed(query, undefined, await goneThings(desk), o);
+  if (hits.length === 1) return { kind: "choose", title: lineCase(`${hits[0]!.title} Is in the Trash`), lines: [goneSays(hits[0]!), NOTHING], options: [{ key: hits[0]!.id, label: "Put Back", act: keepAct(restoreOf(hits[0]!)) }, TRASH_DOOR], quiet: true };
+  if (hits.length) return { kind: "choose", title: lineCase(`${called(query)} Is in the Trash`), lines: ["Which One Should I Put Back?", NOTHING], options: hits.slice(0, CHOOSE).map((g) => ({ key: g.id, label: g.title, sub: goneSays(g), act: keepAct(restoreOf(g)) })), quiet: true };
+  if (o.finished === false) return null;
+  const past = whichNamed(query, (await desk.tasks()).filter((t) => t.data.done), (t) => t.data.text).filter((h) => h.sure)[0]?.row;
+  return past ? { kind: "choose", title: lineCase(`${past.data.text} Is Finished`), lines: [NOTHING], options: [{ key: past.id, label: "Mark Not Done", act: keepAct(reopenOf(past)) }, TASKS_DOOR], quiet: true } : null;
 }
 
 /** A whole day called off is one card with every name on it. What repeats is left where it is, and said. */
@@ -517,6 +565,9 @@ async function notThere(e: EventChange, text: string, desk: Desk, c: LineContext
   // Looked for where his word for it says it is: "the dentist task" is on his list, not on his calendar.
   const TASK = /\s*\b(?:task|to-?do|reminder)s?\b/i, listed = TASK.test(e.query), name = titleCase(e.query.replace(/^(?:my|the)\s+/i, "").replace(TASK, "").trim() || e.query);
   const none = lineCase(`I can't find ${name} ${listed ? "in your tasks" : "on your calendar"}`);
+  // Deleted, or finished: said, with the way back, before it is called not found.
+  const went = c.pin || c.part || e.stated ? null : await whereItWent(e.query.replace(TASK, "").trim() || e.query, desk);
+  if (went) return went;
   // "Set the dentist reminder for 9", and there is none by that name: one tap makes it, at the hour he said.
   const rings = listed && /\breminders?\b/i.test(e.query);
   // "Delayed to 8", said at a quarter to six in the evening, is not eight this morning.
@@ -699,6 +750,12 @@ async function onRecord(e: RecordEdit, text: string, desk: Desk, c: LineContext,
     if (exact.length) rows = exact;
     if (e.stated) rows = rows.filter((r) => r.sure);
     if (larger && (!rows.length || e.of === "project" || e.of === "goal")) rows = (await larger()).filter((r) => !e.stated || r.sure);
+    // A NAME THAT FITS A TASK AND A GOAL IS ASKED ABOUT, NEVER GUESSED (Dave, 28 December 2026): "Buy milk is done", with a goal called Buy Milk, ticked the
+    // task and never said there was a goal. The goal is put beside the task only when it fits as well as the task does: its own name against the task's own name.
+    else if (larger && e.act === "done" && !e.of && !e.todo && rows.length && rows.every((r) => r.row.of === "task")) {
+      const tight = rows.some((r) => r.exact), goals = (await larger()).filter((r) => r.row.of === "goal" && (tight ? r.exact : r.sure && !e.stated));
+      if (goals.length) rows = goals.some((g) => g.exact) && !tight ? goals.filter((g) => g.exact) : [...rows, ...goals];
+    }
   }
   // "Finish the report" is how a new thing to do is said too. The whole line being a task of his, or its own name, ticks it off; a name that
   // only fits is put to him; and nothing of his is a new thing to do.
@@ -712,11 +769,15 @@ async function onRecord(e: RecordEdit, text: string, desk: Desk, c: LineContext,
   if (!rows.length) {
     // "Practice tomorrow is in the big gym", and there is none tomorrow: the next one is said, and nothing is made up.
     if (e.stated && e.act === "place" && readWhen(lower(e.query), today).day) { const next = await nextFor(e.query, desk); if (next) return tell(lineCase(`${next.said} · Next Is ${next.when}`) + `\n${NOTHING}`, [next.ref]); }
-    if (e.stated) return null;
+    // Told as news it has to be the thing's own name, and then it is said where that thing went: "buy milk is done", and buy milk is in the Trash.
+    if (e.stated) return (e.act === "done" || e.act === "reopen") && !c.pin && !c.part ? whereItWent(e.query, desk, { finished: false, exactly: true }) : null;
     if (e.act === "done") {
       const past = whichNamed(e.query, tasks.filter((t) => t.data.done), (t) => t.data.text)[0]?.row;
       if (past) return tell(lineCase(`${past.data.text} Is Done Already`), [{ kind: "task", id: past.id, label: past.data.text }]);
     }
+    // Deleted, or finished: said, with the way back, before "I can't find it" (never a dead end).
+    const went = c.pin ? null : await whereItWent(e.query, desk, { finished: e.act !== "reopen" && e.act !== "done" });
+    if (went && !(e.act === "reopen" && whichNamed(e.query, open(tasks).filter((t) => !!t.data.reminder), (t) => t.data.text).length === 1)) return went;
     if (e.act === "rename" || e.act === "note" || e.act === "place" || e.act === "length") return { kind: "unsure", otherwise: { kind: "choose", title: "What Did You Mean?", options: keepAs(text), lines: [`I can't find ${titleCase(e.query.replace(/^(?:an?|the|my)\s+/i, ""))}`, NOTHING], quiet: true } };
     // "Bring back the plants reminder": it is still there, turned off, or its day has gone.
     const still = e.act === "reopen" ? whichNamed(e.query, open(tasks).filter((t) => !!t.data.reminder), (t) => t.data.text) : [];
@@ -1243,7 +1304,15 @@ export async function oneThing(text: string, desk: Desk, c: LineContext, asked: 
   const r = await reading(text, desk, c, asked);
   // "We're out of milk so throw milk on the list" is never answered "Got it · Nothing was saved": something in it was asked for.
   if (r.kind === "unsure" && r.otherwise?.kind === "answer" && r.otherwise.talk && r.otherwise.text === HEARD && (wantsDone(text) || wantsDone(asked))) return { kind: "unsure" };
-  return landed(r) ? r : blind(text, asked, desk) ?? r;
+  return calledRight(landed(r) ? r : blind(text, asked, desk) ?? r, desk);
+}
+/** A REMINDER IS KEPT AS A TASK AND IS NEVER CALLED ONE (Dave's walk of 28 December 2026: the link under a reminder said Open Task). An answer that names one
+ *  of his reminders says so, in the one place every answer leaves by: the link reads Open Reminder and its line wears a reminder's mark. */
+async function calledRight(r: Read, desk: Desk): Promise<Read> {
+  if (r.kind === "unsure") return r.otherwise ? { ...r, otherwise: await calledRight(r.otherwise, desk) } : r;
+  if (r.kind !== "answer" || !r.refs?.some((x) => x.kind === "task" && !x.as)) return r;
+  const rings = new Set((await desk.tasks()).filter((t) => !!t.data.reminder).map((t) => t.id)), name = (x: Refs[number]): Refs[number] => (x.kind === "task" && !x.as && rings.has(x.id) ? { ...x, as: "reminder" } : x);
+  return r.refs.some((x) => name(x) !== x) ? { ...r, refs: r.refs.map(name), ...(r.shown ? { shown: r.shown.map(name) } : {}) } : r;
 }
 async function reading(text: string, desk: Desk, c: LineContext, asked: string): Promise<Read> {
   // "Put it on my list", "remind me about that tomorrow", "save that": the thing is what was just said or shown (keepThat.ts).
@@ -1282,7 +1351,7 @@ async function reading(text: string, desk: Desk, c: LineContext, asked: string):
     return put ?? reading(left, desk, c, left);
   }
   const people = await desk.people(), names = people.map((p) => p.data.name);
-  const again = (await sameThingAgain(text, desk, c)) ?? (await puttingRight(text, desk, c)) ?? (await factPutRight(text, desk, c)) ?? (await revoking(asked, desk, c)) ?? (await spentRight(tidyAsk(asked), text, desk, c)) ?? (await c.theirs?.(text)) ?? (await clearing(text, desk, c.answer)) ?? (await deleting(text, desk, c)) ?? (await owing(text, desk));
+  const again = (await sameThingAgain(text, desk, c)) ?? (await puttingRight(text, desk, c)) ?? (await factPutRight(text, desk, c)) ?? (await revoking(asked, desk, c)) ?? (await spentRight(tidyAsk(asked), text, desk, c)) ?? (await c.theirs?.(text)) ?? (await clearing(text, desk, c.answer)) ?? (await deleting(text, desk, c)) ?? (await gettingBack(text, desk, c)) ?? (await owing(text, desk));
   if (again) return again;
   const also = await alsoDoes(text, asked, desk, c);
   if (also) return also;

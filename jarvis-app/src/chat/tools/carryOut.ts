@@ -20,7 +20,7 @@ import { planLines, sameThings } from "../capturePlan";
 import { slotWords, type Slot } from "../eventChange";
 import type { RecordRef } from "./dispatcher";
 import type { Executed } from "./execute";
-import { DELETED_WORD, deletedNoun, eventFacts, sameEvent, sameTask, taskFacts, type AppChange, type DeletedOf } from "./changes";
+import { DELETED_WORD, RESTORED_WORD, deletedNoun, eventFacts, sameEvent, sameTask, taskFacts, type AppChange, type DeletedOf, type RestoredOf } from "./changes";
 import { EDIT_NOUN, editReceipt, fieldsOf, saysOf, type EditOf, type RecordSet } from "./edits";
 import { isOther, otherSays, otherSubject, type OtherChange } from "./otherChanges";
 import { fingerprint, playSteps, type StepKind, type UndoStep } from "./undoSteps";
@@ -52,6 +52,10 @@ export interface OwnWrites {
   /** Deletes one thing by its id. What it was and what was filed under it, or null when it is gone already. */
   remove(of: DeletedOf, id: string): Promise<{ data: Record<string, unknown>; links: string[] } | null>;
   restore(of: DeletedOf, id: string, data: Record<string, unknown>, links: string[]): Promise<boolean>;
+  /** One thing he deleted, out of the Trash (a note: out of its own Recently Deleted) and back where it was, under its own id. False: it is not there. */
+  unTrash(of: RestoredOf, id: string): Promise<boolean>;
+  /** The same thing deleted again, as its own page would delete it, so it is back in the Trash. */
+  reTrash(of: RestoredOf, id: string): Promise<boolean>;
   moveEvent(id: string, was: Slot, to: Slot): Promise<boolean>;
   /** One day of a repeat on its own: the day comes off the series and a copy stands where it was moved to. Its id, or null with nothing changed. */
   moveOneDay(id: string, day: string, copy: { title: string; opts: Parameters<import("../../schedule/ScheduleService").ScheduleService["createEvent"]>[1] }, copyId?: string): Promise<string | null>;
@@ -85,6 +89,10 @@ const at = (hhmm: string) => { const t = fmtTime(hhmm); return `${t.time} ${t.ap
 const dayOf = (s: { date: string; start: string }) => slotWords(s).split(",").slice(0, 2).join(",");
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : one + "s"}`;
 const ref = (kind: string, id: string, label: string): RecordRef => ({ kind, id, label });
+/** A reminder is kept as a task and is never called one: the link under its receipt said Open Task (Dave's walk of 28 December 2026). */
+const rings = (r: RecordRef, yes: boolean): RecordRef => (yes ? { ...r, as: "reminder" } : r);
+/** What several saved things of one kind are called. */
+const SEVERAL: Record<string, string> = { task: "Tasks", reminder: "Reminders", event: "Events", note: "Notes", person: "Contacts", decision: "Decisions" };
 
 type Done = { receipt: string; toast: string; refs: RecordRef[]; steps: UndoStep[]; /** The line once it is undone. */ back: string; rest?: AppChange };
 const done = (own: OwnWrites, d: Done): Executed => ({
@@ -265,6 +273,15 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
       return done(own, { receipt: `Deleted: ${c.title}`, toast: `Deleted: ${c.title}`, refs: [], steps: [{ act: "restore", of: c.of, id: c.id, name: c.title, data: was.data, ...(was.links.length ? { links: was.links } : {}) }], back: `Undone · ${c.title} Is Back` });
     }
 
+    case "restore": {
+      const kind = c.of === "reminder" ? "task" : c.of;
+      // Back already (his other phone, or a second tap): that is what was asked for.
+      const here = kind === "person" || kind === "decision" ? null : await own.read(kind, c.id).catch(() => null) as { deletedAt?: unknown } | null;
+      if (!(here && !here.deletedAt) && !await own.unTrash(c.of, c.id).catch(() => false)) return failed(`That ${RESTORED_WORD[c.of]} Is Not in the Trash Now · Nothing Was Changed`);
+      return done(own, { receipt: `Put Back: ${c.title}`, toast: `Put Back: ${c.title}`, refs: [rings(ref(kind, c.id, c.title), c.of === "reminder")],
+        steps: [{ act: "trash", of: c.of, id: c.id, name: c.title }], back: `Undone · ${c.title} Is Deleted Again` });
+    }
+
     case "draft_message": {
       if (c.about) {
         // The message is about the event as it stands NOW: one moved again since is not written about from memory.
@@ -337,7 +354,7 @@ async function edit(c: Extract<AppChange, { kind: "edit" }>, own: OwnWrites): Pr
   const names = made.map((m) => m.name), lost = c.items.length - made.length - already.length;
   const words = editReceipt(c.set, names, next, c.of, made.every((m) => m.rings)), set = c.set;
   return done(own, {
-    receipt: words + (lost ? `\n${lost} Not Changed · ${why}` : ""), toast: words.split("\n")[0]!, refs: made.map((m) => ref(c.of, m.id, c.set.act === "rename" ? c.set.to : m.name)),
+    receipt: words + (lost ? `\n${lost} Not Changed · ${why}` : ""), toast: words.split("\n")[0]!, refs: made.map((m) => rings(ref(c.of, m.id, c.set.act === "rename" ? c.set.to : m.name), c.set.act !== "unring" && (m.rings || (c.of === "task" && c.set.act === "remind")))),
     steps: await Promise.all(made.map(async (m): Promise<UndoStep> => (set.act === "tick" && c.of === "note" ? { act: "tick", id: m.id, name: m.name, line: set.line, done: !set.done } : { act: "fields", of: c.of, id: m.id, name: m.name, data: m.was, ...(await v(own, c.of, m.id)) }))),
     back: names.length === 1 ? `Undone · ${names[0]} Is as It Was` : `Undone · ${names.length} Put Back`,
     ...(missed.length ? { rest: { ...c, items: missed } } : {}),
@@ -388,12 +405,14 @@ const dayCopy = (e: EventData) => ({ ...(e.category ? { category: e.category } :
 async function save(c: Extract<AppChange, { kind: "save" }>, own: OwnWrites): Promise<Executed> {
   const saved: SavedEntity[] = [], missed: PlannedSave[] = [];
   let full = false, note: string | undefined, lost = false;
+  const ringing = new Set<string>();
   for (const p of c.plan) {
     try {
       const r = await own.save(p);
       if (r.full) full = true;
       if (r.note) note = r.note;
       if (r.saved.length) saved.push(...r.saved); else missed.push(p);
+      if (p.kind === "task" && p.result?.reminder) for (const s of r.saved) if (s.kind === "task") ringing.add(s.id);
     } catch { missed.push(p); lost = true; }
   }
   if (!saved.length) return failed(full ? "The Brain is full · Prune it in What HAiGEN Knows" : lost ? OFFLINE : note ?? "Nothing to save in that");
@@ -405,13 +424,16 @@ async function save(c: Extract<AppChange, { kind: "save" }>, own: OwnWrites): Pr
     steps.push({ act: "unsave", entity: s, ...(print ? { v: print } : {}) });
   }
   const first = saved[0]!, one = saved.length === 1 || sameThings(kept).length === 1;
+  // SEVERAL AT ONCE, AND THE RECEIPT SAYS WHAT THEY ARE (Dave, 28 December 2026: a receipt says what kind of thing it made). "Saved 2 items" named no kind
+  // and had no link that did. All of one kind are called that; a mix is still counted as items, with each line under it.
+  const kinds = new Set(saved.map((x) => (ringing.has(x.id) ? "reminder" : x.kind))), many = `Saved ${saved.length} ${(kinds.size === 1 ? SEVERAL[[...kinds][0]!] : undefined) ?? "items"}`;
   const lines = [
-    one ? (first.kind === "fact" ? `HAiGEN will remember that: ${first.title}` : first.kind === "person" ? first.title : `Saved: ${planLines(kept, names)}`) : `Saved ${saved.length} items\n\n${planLines(kept, names)}`,
+    one ? (first.kind === "fact" ? `HAiGEN will remember that: ${first.title}` : first.kind === "person" ? first.title : `Saved: ${planLines(kept, names)}`) : `${many}\n\n${planLines(kept, names)}`,
     ...missed.map((p) => `Not Saved: ${p.title}${full && p.kind === "fact" ? " · The Brain is full" : ""}`),
   ];
   return done(own, {
-    receipt: lines.join("\n"), toast: one ? "Saved" : `Saved ${saved.length} items`,
-    refs: saved.map((s) => ref(s.kind, s.id, s.title)), steps,
+    receipt: lines.join("\n"), toast: one ? "Saved" : many,
+    refs: saved.map((s) => rings(ref(s.kind, s.id, s.title), ringing.has(s.id))), steps,
     back: "Undone · Nothing Is Saved",
     ...(missed.length ? { rest: { ...c, plan: missed } } : {}),
   });

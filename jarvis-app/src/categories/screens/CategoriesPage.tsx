@@ -18,7 +18,7 @@ export default function CategoriesPage({
   onAdd,
   onBack,
   onReorder,
-  back = "Life",
+  back = "All Areas",
 }: {
   back?: string;
   categories: Category[];

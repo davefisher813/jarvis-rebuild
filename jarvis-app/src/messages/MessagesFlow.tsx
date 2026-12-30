@@ -4370,7 +4370,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
             {sweepCount(lastMsg(thread).fromEmail) > 1 && (
               <button className="quiet-action" onClick={() => void sweepSender(lastMsg(thread).fromEmail)}>
                 {/* The sender's name used to sit INSIDE this button, so
-                    "Archive all 2 from Resolve Psychiatric Services Client
+                    "Archive all 2 from Northside Clinic Client
                     Portal" ran to two lines (2026-08-25). The name is on
                     every message above; the button only has to say which
                     sender it means. */}

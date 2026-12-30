@@ -32,6 +32,21 @@ describe("PeopleFlow", () => {
   // B10 (2026-08-23): this was the worst case in the button audit. Deleting a
   // person removed the contact and every fact recorded about them with no
   // guard, no toast, and no undo. The row simply stopped existing.
+  it("a contact opens the one reading sheet first, with Close, and Edit goes on to the contact's own page", async () => {
+    render(<NotesProvider userId="u-sheet"><PeopleFlow onBack={() => {}} /></NotesProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Add Person" }));
+    fireEvent.change(screen.getByPlaceholderText("Full Name"), { target: { value: "Ada Stone" } });
+    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(await screen.findByText("Ada Stone"));
+    const sheet = await screen.findByRole("dialog");
+    expect(sheet).toHaveTextContent("Ada Stone");
+    expect(sheet).toHaveTextContent("Close");
+    expect(sheet).toHaveTextContent("Ask HAiGEN About This");
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await screen.findByLabelText("Edit")).toBeInTheDocument();
+  });
+
   it("deleting a person says so and hands back the way to undo it", async () => {
     render(
       <NotesProvider userId="u2">
@@ -43,7 +58,9 @@ describe("PeopleFlow", () => {
     fireEvent.click(screen.getByText("Save"));
     await waitFor(() => expect(screen.getByText("Sam Rivera")).toBeInTheDocument());
 
+    // A contact is read in the one sheet first (detail B); its Edit goes on to the contact's page.
     fireEvent.click(screen.getByText("Sam Rivera"));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     fireEvent.click(await screen.findByLabelText("Edit"));
     fireEvent.click(await screen.findByText("Delete Person"));
 
@@ -128,6 +145,7 @@ describe("PeopleFlow delete undo (BRAIN-F-13)", () => {
     expect(await notesRef!.notesLinkedTo(personId)).toHaveLength(1);
 
     fireEvent.click(screen.getByText("Marco Vidal"));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     fireEvent.click(await screen.findByLabelText("Edit"));
     fireEvent.click(await screen.findByText("Delete Person"));
     await waitFor(() => expect(screen.queryByText("Marco Vidal")).not.toBeInTheDocument());

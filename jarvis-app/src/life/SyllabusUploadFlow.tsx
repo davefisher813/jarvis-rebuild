@@ -196,7 +196,7 @@ export default function SyllabusUploadFlow({
     return (
       <div className="screen ruled">
         <div className="nav-bar">
-          <BackPill label="Life" onClick={onCancel} />
+          <BackPill label="All Areas" onClick={onCancel} />
           <div className="nav-title" />
         </div>
         <PageHero className="hero-under-bar" title="Review the Syllabus" lead="What was read from your syllabus, ready to check." />

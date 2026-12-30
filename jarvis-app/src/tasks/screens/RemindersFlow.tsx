@@ -1,3 +1,5 @@
+import { useRecentlyDeleted } from "../../shared/RecentlyDeleted";
+import { KIND_REMINDER } from "../../data/useDeleted";
 import { useNamesPlace } from "../../shell/whereOpen";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
@@ -5,7 +7,7 @@ import { useTasks, useProfile, useNotes, useDecisions, usePeople, useSchedule, u
 import type { TaskItem } from "../TasksService";
 import type { ReminderInfo, LinkedItem } from "../../notes/types";
 import type { ProfileData } from "../../profile/types";
-import { pageSections, nextOccurrence, runsOn, isDone, scheduleKindOf, type PageTab } from "../reminders";
+import { pageSections, pageCounts, nextOccurrence, runsOn, isDone, scheduleKindOf, type PageTab } from "../reminders";
 import { catName } from "../../shared/categories";
 import { todayISO } from "../grouping";
 import { nowHHMM } from "../../today/todayData";
@@ -61,6 +63,9 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
   const now = nowHHMM();
 
   const [items, setItems] = useState<TaskItem[]>([]);
+  const reloadRef = useRef<() => unknown>(() => undefined);
+  // The list's last line and the Trash it opens, standing on reminders (E1, E6).
+  const deleted = useRecentlyDeleted(pageless ? null : KIND_REMINDER, "Reminders", items, () => void reloadRef.current());
   const [cats, setCats] = useState<{ id: string; name: string; color: string }[]>([]);
   const [tab, setTab] = useState<PageTab>("today");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -88,6 +93,7 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
       if (!loadedRef.current) setLoadFailed(true);
     }
   }, [tasks]);
+  reloadRef.current = reload;
   useEffect(() => {
     void reload();
     void profile.get().then((p) => setNotify(p?.notify)).catch(() => {});
@@ -242,10 +248,12 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
   const snoozeFrom = snoozing?.data.reminder ? occurrenceDate(snoozing.data.reminder, today, now) : today;
   const editing = sheet?.mode === "edit" ? itemOf(sheet.id) : null;
 
+  if (deleted.page) return deleted.page;
   return (
     <>
       {!pageless && (
       <RemindersPage
+        foot={deleted.line}
         chrome={chrome ?? {}}
         sections={sections}
         tab={tab}
@@ -264,6 +272,7 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
         onOpenLinked={onOpenEntity ? openLinked : undefined}
         onResume={(id) => void pause(id, false)}
         onRestore={(id, date) => void restore(id, date)}
+        elsewhere={pageCounts(items, today, now)}
         onDelete={setConfirmDelete}
         loadFailed={loadFailed}
         onRetryLoad={() => { setLoadFailed(false); void reload(); }}

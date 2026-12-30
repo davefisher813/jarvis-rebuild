@@ -10,6 +10,10 @@ const MoreFlow = lazyWithRecovery(() => import("./MoreFlow"));
 // Nothing was deleted: AI Control and its three neighbours open from the AI Hub, When It Interrupts You from Needs You, Booking from Schedule,
 // Training Settings from Training (settings/homes.ts is the list). The page is the same page, drawn by the same flow, so the pages one tap inside
 // it still work; only its way back changed, to the page he came from. The host stays mounted behind it, so he lands where he was.
-export default function SettingsGuest({ route, back, onLeave }: { route: MoreRoute; /** The host's name, on the back. */ back: string; onLeave: () => void }) {
-  return <Suspense fallback={<SkeletonScreen />}><MoreFlow guest={{ route, back, onLeave }} /></Suspense>;
+export default function SettingsGuest({ route, back, onLeave, kind }: {
+  route: MoreRoute; /** The host's name, on the back. */ back: string; onLeave: () => void;
+  /** The Trash, opened from one list (E1, 28 December 2026): it stands on that list's kind of thing, with the rest one tap away. */
+  kind?: string;
+}) {
+  return <Suspense fallback={<SkeletonScreen />}><MoreFlow guest={{ route, back, onLeave, ...(kind ? { kind } : {}) }} /></Suspense>;
 }

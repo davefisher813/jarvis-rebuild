@@ -102,7 +102,7 @@ export function readOffMessage(key: SeeKey): string {
 
 // The refusal message for each blocked case. Sentence case: the app talks.
 export function refusalMessage(level: AILevel, background: boolean): string {
-  if (level === "off") return "AI is turned off in Settings.";
+  if (level === "off") return "AI is turned off in AI Control.";
   if (background) return "Background drafting is off at this AI level.";
   return "This call is not allowed at the current AI level.";
 }

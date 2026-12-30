@@ -40,6 +40,8 @@ export interface TrackerAccountData {
   balanceUnknown?: boolean;
   /** The same, for a card's available credit. */
   availableUnknown?: boolean;
+  /** Made-up sample data he asked to try (trackerSeed.ts). Remove Sample Data takes exactly these. */
+  sample?: boolean;
 }
 
 /** An account's balance as it is drawn: the amount, or that none was given. Never "$0.00" for a blank. */
@@ -72,25 +74,24 @@ export interface TrackerTxData {
   paysBillId?: string;
   fingerprint?: string;
   history?: HistoryEntry[];
-  // THE BANK'S OWN LABEL ON A FEE (Dave, via Alfred, 2026-10-17). Wells Fargo
-  // charged separate $35 overdraft fees, each for its own purchase, and the
-  // app labelled them identically. Both optional, so every row stored before
-  // this reads exactly as it did.
+  // THE BANK'S OWN LABEL ON A FEE (Dave, via Alfred, 2026-10-17). A bank can
+  // charge several fees of one amount on one day, each for its own purchase.
+  // Both optional, so every row stored before this reads exactly as it did.
   /** The transaction a fee was charged for, the way the statement names it
    *  ("for a transaction posted on 08/31, $19.00 purchase, MTA"). */
   about?: TxAbout;
   /** A bank-side reference that tells this row from every other, including one
-   *  with the same merchant, amount and day. We have no Plaid ids, so an import
-   *  mints a stable synthetic one (trackerSeed.ts, feeRef). */
+   *  with the same merchant, amount and day. */
   ref?: string;
+  /** Made-up sample data he asked to try (trackerSeed.ts). */
+  sample?: boolean;
 }
 /** The underlying transaction a fee belongs to. */
 export interface TxAbout {
   merchant: string;
   amountCents: number;
-  /** ISO day the purchase posted. Absent when the bank's record gives none
-   *  (the Aug 26 fee for the Ally payment): a day is never invented, and a
-   *  date fact is drawn only when there is one. */
+  /** ISO day the purchase posted. Absent when the bank's record gives none:
+   *  a day is never invented, and a date fact is drawn only when there is one. */
   date?: string;
 }
 export interface TrackerBudgetData {
@@ -108,6 +109,8 @@ export interface TrackerSubData {
   amountCents: number;
   frequency: SubFrequency;
   status: SubStatus;
+  /** Made-up sample data he asked to try (trackerSeed.ts). */
+  sample?: boolean;
 }
 
 export interface TrackerAccount { id: string; data: TrackerAccountData }
@@ -160,7 +163,7 @@ export function fmtDay(iso: string): string {
 }
 
 /** "2026-09" to "September 2026", the month's own full name. */
-/** A stored account name ("BUSINESS CHECKING ...3305") read apart: what it is called, and its last digits when it ends in
+/** A stored account name ("BUSINESS CHECKING ...1002") read apart: what it is called, and its last digits when it ends in
  *  a masked number. Display only: the stored name is what transactions are matched on and never changes. */
 export function accountParts(name: string): { label: string; mask: string | null } {
   const m = /^(.*?)\s*(?:\.{2,}|\u2026)\s*(\d{2,6})\s*$/.exec(name.trim());

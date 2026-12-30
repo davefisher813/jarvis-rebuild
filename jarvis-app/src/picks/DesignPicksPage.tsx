@@ -50,7 +50,7 @@ const nothing = () => {};
 /** A design choice wears Appearance's own mark, as Settings draws it. */
 const LOOK_MARK = { hue: "purple", glyph: filledSettingsIcon("appearance") };
 // Each kind of screen that has not moved wears its own icon (Alfred's live check, 22 December 2026: "They get icons too").
-const EXCEPTION_ICON: Record<string, LineIcon> = { "Full Day": "calendar", "Writing Screens": "edit", "Screens in Use": "timer", "Pages Other People See": "globe", "Error and Admin Screens": "wrench" };
+const EXCEPTION_ICON: Record<string, LineIcon> = { "Full Day": "calendar", "Writing Screens": "edit", "Screens in Use": "timer", "Loading and Error Screens": "wrench" };
 const COUNT: Record<number, string> = { 2: "Two", 3: "Three" };
 
 export default function DesignPicksPage({ onBack, back = "System", client: given }: { onBack: () => void; back?: string; client?: RpcClient | null }) {
