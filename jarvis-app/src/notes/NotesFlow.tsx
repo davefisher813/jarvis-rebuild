@@ -20,7 +20,7 @@ import Templates from "./screens/Templates";
 import { usePushDepth } from "../shared/pushNav";
 import Connections from "./screens/Connections";
 import LinkPicker from "./screens/LinkPicker";
-import { showToast } from "../shared/toast";
+import { SAID_UNDO_MS, showToast } from "../shared/toast";
 import { lineCase, titleCase } from "../shared/casing";
 import { fileMemory, showFilingConfirm } from "../ai/filingIntake";
 import type { BrainMemoryCategory } from "../ai/brainMemory";
@@ -886,10 +886,10 @@ export default function NotesFlow({
   // grew a pile nobody could see or reach. The note delete has had this sweep
   // since the day it shipped; the block delete never got one. Same beat, same
   // reason: the editor's Undo brings the block back WITH its picture, so the
-  // bytes cannot go the instant the block does.
+  // bytes must outlive both the visible button and the longer spoken Undo.
   const sweepPathAfter = (path: string): { cancel: () => void } => {
     let undone = false;
-    const t = setTimeout(() => { if (!undone) void fileStore?.remove([path]); }, 6000);
+    const t = setTimeout(() => { if (!undone) void fileStore?.remove([path]); }, SAID_UNDO_MS + 1000);
     return { cancel: () => { undone = true; clearTimeout(t); } };
   };
 
@@ -1064,12 +1064,15 @@ export default function NotesFlow({
     showToast({
       message: block.type === "photo" ? "Photo Removed" : "File Removed",
       actionLabel: "Undo",
-      onAction: () => void enqueue(async () => {
+      onAction: () => {
+        // Cancel immediately, before a slow save ahead of this Undo can run out its clock.
         sweep?.cancel();
-        const { id: _id, ...rest } = block;
-        await attemptWrite(() => svc.addBlock(noteId, rest));
-        await loadCurrent(noteId);
-      }),
+        void enqueue(async () => {
+          const { id: _id, ...rest } = block;
+          await attemptWrite(() => svc.addBlock(noteId, rest));
+          await loadCurrent(noteId);
+        });
+      },
     });
   });
 
