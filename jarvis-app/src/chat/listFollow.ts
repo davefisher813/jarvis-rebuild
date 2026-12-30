@@ -35,7 +35,8 @@ export async function listPreview(text: string, today: string, c: LineContext, p
   return { save, over: prev?.id };
 }
 
-const START = /^(?:(?:ok(?:ay)?|please|yes|just|now|go ahead(?: and)?|(?:can|could|would|will) you)[, ]+)*(?:(did you|have you|have you already) )?(?:add(?:ed)?|sav(?:e|ed)|put|make|create|keep|schedule|turn) (.+)$/;
+export const multiline = (text: string) => /[\r\n\v\f\u0085\u2028\u2029]/.test(text);
+const START = /^(?:(?:ok(?:ay)?|please|yes|just|now|go ahead(?: and)?|(?:can|could|would|will) you)[, ]+)*(?:(did you|have you)(?: already)? )?(add(?:ed)?|sav(?:e|ed)|put|make|create|keep|turn) (.+)$/;
 const DEST = /\s+(?:(?:on|onto|in|into|to|as|for) )?(?:(?:the|my|our) )?(?:task list|to[ -]?do list|tasks?|to[ -]?dos?|list)$/;
 
 /** A status question never authorizes a write. Both the question and the instruction use the
@@ -43,16 +44,46 @@ const DEST = /\s+(?:(?:on|onto|in|into|to|as|for) )?(?:(?:the|my|our) )?(?:task 
 export function listRequest(line: string, today: string, n: number) {
   if (line.length > 220 || /[\r\n]/.test(line)) return null;
   const words = line.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/[.!?]+$/, "").replace(/,? (?:please|thanks|for me)$/, "").replace(/\s+/g, " ");
-  const match = START.exec(words);
+  const passive = /^(?:are|were|have) (?!you )(.+?) (?:been )?(?:added|saved)(.*)$/.exec(words);
+  const match = START.exec(passive ? `did you add ${passive[1]}${passive[2]}` : words);
   if (!match) return null;
-  let what = match[2]!;
+  const check = !!match[1] || /ed$/.test(match[2]!);
+  let what = match[3]!.replace(/ (?:yet|already)$/, "");
+  if (/\b(?:bills?|notes?|events?|reminders?|decisions?|people|calendar)\b/.test(what)) return null;
   const { day, time, repeat } = readWhen(what, today);
   if (time || repeat || day?.past || day?.through || day?.more || day?.clash) return null;
   if (day) what = what.replace(day.text, " ").replace(/\s+/g, " ").trim().replace(/ (?:due|for|by|on|to)$/, "");
-  what = what.replace(DEST, "").replace(/\s+(?:on|to|for|as|in|into)$/, "")
+  what = what.replace(/^(?:the )?(?:whole|entire) list$/, "all").replace(DEST, "").replace(/\s+(?:on|to|for|as|in|into)$/, "")
     .replace(/^(them|those|these|that|it|this|they) (all|both)$/, "$2")
     .replace(/^(?:all of (?:it|that|this)|everything|the (?:whole|entire) list|the rest|the remaining ones)$/, "all")
     .replace(/^(?:all (?:of )?)?(these|those|them) (?:items|ones|tasks|things)$/, "$1");
   const indices = pointsAt(what, n);
-  return indices === null ? null : { check: !!match[1], indices, day: day?.iso, what };
+  return indices === null ? null : { check, indices, day: day?.iso, what };
+}
+
+/** Follow the immediately preceding answer, or a specific quoted one. A status reply
+ * narrows the view by id. A changed list must never give those positions new meanings. */
+export function listTarget(text: string, today: string, before: ChatMessage[], quoted?: ChatMessage[]) {
+  const turn = quoted ?? before.slice(before.map((m) => m.data.role).lastIndexOf("user") + 1);
+  const last = turn.at(-1), view = last?.data.provenance?.listView;
+  const source = (id: string) => before.find((m) => m.id === id);
+  const message = view ? source(view.id) : last;
+  let shown = displayed(message);
+  if (shown?.ask.state === "done" && shown.save.remaining && !quoted && !view) {
+    const more = listRequest(text, today, shown.save.plan.length);
+    if (more && !more.check && /^(?:all|all of (?:them|these|those))$/.test(more.what)) shown = displayed(source(shown.save.remaining));
+  }
+  const p = message?.data.provenance;
+  const refs = p?.shown ?? p?.refs ?? [];
+  const saved = refs.length && refs.every((r) => r.kind === "task") && !p?.ask?.rest && (!p?.ask || p.ask.state === "done") ? refs : [];
+  const rows = shown ? shown.save.plan.map((r) => ({ id: r.write?.id, title: r.title })) : saved.map((r) => ({ id: r.id, title: r.label }));
+  const order = view ? view.ids.map((id) => rows.findIndex((r) => r.id === id)) : rows.map((_, i) => i);
+  const request = listRequest(text, today, order.length);
+  if (!request) return null;
+  // Single saved records already have dedicated readers for "save that", reminders and edits.
+  if (!shown && !view && !request.check && /^(?:that|it|this)(?: one)?$/.test(request.what)) return null;
+  const indices = request.indices.map((i) => order[i]!);
+  const selected = indices.flatMap((i) => rows[i] ? [rows[i]!] : []);
+  const ids = selected.flatMap((r) => r.id ? [r.id] : []);
+  return { shown, message, request, indices, selected, ids, day: request.day ?? view?.day, hasRows: !!rows.length };
 }

@@ -8,6 +8,7 @@ import "@testing-library/jest-dom";
 import { InMemoryAdapter, Store } from "@core";
 import { NotesProvider, useDecisions, useLedger, useNotes, usePeople, useSchedule, useStore, useStrands, useTasks, useTracker } from "../data/NotesProvider";
 import ChatFlow from "./ChatFlow";
+import { ENTITY_CHAT, type ChatMessageData } from "./types";
 import { WaitingService } from "../substrate/waiting/WaitingService";
 import type { AIService, AITurn } from "../ai/AIService";
 import { forgetCapture } from "../box/capturing";
@@ -53,13 +54,21 @@ afterEach(() => { cleanup(); localStorage.clear(); forgetCapture(); });
 export type Way = "on" | "off" | "unreachable";
 export const WAYS: Way[] = ["on", "off", "unreachable"];
 let wrote: string[] = [], watching = false;
+// Declining a card changes the existing message in place. Waiting for an extra bubble
+// in that case consumed four seconds of the five-second test and leaked into the next turn.
+let declines = 0;
 /** A clean page for what is written next. */
 export const fresh = () => { wrote = []; };
 const kinds = new Map<string, string>(), names = new Map<string, string>();
 const own = (t: string) => !/^chat_|setting/.test(t);
 export class Watched extends InMemoryAdapter {
   override async create(...a: Parameters<InMemoryAdapter["create"]>) { const id = String(await super.create(...a)), d = a[2] as Record<string, unknown>; kinds.set(id, a[1]); names.set(id, String(d.title ?? d.text ?? d.name ?? d.merchant ?? "")); if (watching && own(a[1])) wrote.push(`+ ${a[1]} ${names.get(id)}`); return id; }
-  override async apply(...a: Parameters<InMemoryAdapter["apply"]>) { const r = await super.apply(...a), t = kinds.get(String(a[1])) ?? "?"; if (watching && own(t)) wrote.push(`~ ${t} ${names.get(String(a[1]))}`); return r; }
+  override async apply(...a: Parameters<InMemoryAdapter["apply"]>) {
+    const r = await super.apply(...a), t = kinds.get(String(a[1])) ?? "?";
+    if (t === ENTITY_CHAT && (a[2] as Partial<ChatMessageData>).provenance?.ask?.state === "declined") declines++;
+    if (watching && own(t)) wrote.push(`~ ${t} ${names.get(String(a[1]))}`);
+    return r;
+  }
   override async del(...a: Parameters<InMemoryAdapter["del"]>) { const t = kinds.get(String(a[1])) ?? "?"; if (watching && own(t)) wrote.push(`- ${t} ${names.get(String(a[1]))}`); return super.del(...a); }
 }
 /** Each record written once, whatever number of steps it took. */
@@ -126,10 +135,10 @@ export const words = (e: Element) => { const c = e.cloneNode(true) as Element; c
 export const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 /** Say it, let it finish, and hand back everything that was said after it. */
 export async function say(line: string): Promise<string> {
-  const before = drawn().length, had = wrote.length;
+  const before = drawn().length, had = wrote.length, declined = declines;
   fireEvent.change(await screen.findByRole("textbox"), { target: { value: line } });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
-  for (let w = 0; w < 4000 && drawn().length <= before && wrote.length === had; w += 20) await wait(20);
+  for (let w = 0; w < 4000 && drawn().length <= before && wrote.length === had && declines === declined; w += 20) await wait(20);
   await wait(60);
   const got = drawn().slice(before).map(words).join(" | ");
   // BATTERY_OUT=<path>: every line said and exactly what came of it, one JSON object a line, for the record a person reads and grades.

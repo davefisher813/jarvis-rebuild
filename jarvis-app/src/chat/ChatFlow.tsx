@@ -3,7 +3,8 @@ import { isProviderError } from "../ai/providerFailure";
 import { KindGlyph, kindOf } from "../shared/anatomy";
 import { LEAVE_IT } from "./smallTalk";
 import { fitForAI, FIT_PLAIN, FIT_STEPS, FIT_TOOLS, readNeverMind, readOffIt, readTakeBack, readUndo } from "./readLine";
-import { displayed, listPreview, listRequest } from "./listFollow";
+import { weekdayShortDate } from "../shared/dateFormat";
+import { displayed, listPreview, listTarget, multiline } from "./listFollow";
 import { wholeLine, jobsIn, type Part } from "./wholeLine";
 import { spelled } from "./spelled";
 import { otherWay } from "./otherWay";
@@ -1007,24 +1008,17 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // A status check is read-only. Its reply points back to the displayed ids, so a later
   // instruction can use exactly those rows and that day without parsing the answer as a title.
   const followList = async (text: string, before: ChatMessage[], of: Quoted | null): Promise<boolean> => {
-    const last = (of?.turn ?? before).at(-1), view = last?.data.provenance?.listView;
-    const source = (id: string) => before.find((m) => m.id === id);
-    let shown = displayed(view ? source(view.id) : last);
-    if (shown?.ask.state === "done" && shown.save.remaining && !of) shown = displayed(source(shown.save.remaining));
-    const rows = shown?.save.plan ?? [];
-    const order = view ? view.ids.map((id) => rows.findIndex((p) => p.write?.id === id)) : rows.map((_, i) => i);
-    const request = listRequest(text, todayISO(), order.length);
-    if (!request) return false;
-    if (!shown) {
-      if (!/^(?:all|both|them|these|those|they)$/.test(request.what)) return false;
-      await records("Which items should I add? Paste the list or reply to it.");
+    const target = listTarget(text, todayISO(), before, of?.turn);
+    if (!target) return false;
+    const { shown, message, request, indices, selected, ids, day, hasRows } = target;
+    if (!hasRows) {
+      if (!/^(?:all|both|them|these|those|they|all of (?:them|these|those))$/.test(request.what)) return false;
+      if (message && readKeepThat(text, todayISO()) && !request.check && !/\b(?:them|these|those) (?:both|all)\b/i.test(text)) return false;
+      await records("Paste a List or Reply to One");
       return true;
     }
-    const indices = request.indices.map((i) => order[i]!);
-    if (!indices.length || indices.some((i) => i < 0)) { await records("Which items? Choose from the list or give their numbers."); return true; }
-    const day = request.day ?? view?.day, selected = indices.map((i) => rows[i]!);
-    const ids = selected.map((p) => p.write!.id!);
-    if (shown.ask.state === "done") {
+    if (!indices.length || ids.length !== indices.length) { await records("Which Items? · Choose by Number"); return true; }
+    if (!shown || shown.ask.state === "done") {
       const tasks = await tasksSvc.listTasks(), found = ids.map((id) => tasks.find((t) => t.id === id));
       const present = found.flatMap((t) => t ? [{ id: t.id, title: t.data.text, due: t.data.due }] : []);
       const move = present.filter((t) => day && t.due !== day);
@@ -1032,18 +1026,18 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         await put({ kind: "edit", of: "task", items: move.map(({ id, title }) => ({ id, title })), set: { act: "due", due: day } }, { own: true });
         return true;
       }
-      await say("jarvis", found.map((t, i) => t ? `Already Saved: ${t.data.text}${t.data.due ? " · Due " + t.data.due : " · No Date"}` : `Not Found: ${selected[i]!.title}`).join("\n"),
-        { kind: "records", listView: { id: shown.id, ids, day }, refs: present.map((t) => ({ kind: "task", id: t.id, label: t.title })) });
+      await say("jarvis", found.map((t, i) => t ? `Already Saved: ${t.data.text}${t.data.due ? " · Due " + weekdayShortDate(t.data.due) : " · No Date"}` : `Not Found: ${selected[i]!.title}`).join("\n"),
+        { kind: "records", listView: { id: message!.id, ids, day }, refs: present.map((t) => ({ kind: "task", id: t.id, label: t.title })) });
       return true;
     }
-    if (shown.ask.state !== "open") { await records("That list is no longer open. Nothing changed."); return true; }
+    if (shown.ask.state !== "open") { await records("List Closed · Nothing Changed"); return true; }
     if (request.check) {
-      await say("jarvis", ["Not Saved Yet", ...selected.map((p) => p.title), day ? `Say “Add them all” to add these for ${day}.` : "Say “Add them all” to save these tasks."].join("\n"),
+      await say("jarvis", ["Not Saved Yet", ...selected.map((p) => p.title), day ? `Say “Add them all” to add these for ${weekdayShortDate(day)}.` : "Say “Add them all” to save these tasks."].join("\n"),
         { kind: "records", listView: { id: shown.id, ids, day } });
       return true;
     }
     const result = await asks.selectList(shown, indices, day, seed());
-    if (!result) await records("Check the latest list before adding it. Nothing changed.");
+    if (!result) await records("Check the Latest List · Nothing Changed");
     return true;
   };
 
@@ -1100,7 +1094,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const readied = async (text: string, o: Omit<Line, "text" | "asked" | "desk" | "off" | "c">, /** A line from before: what was last asked now is not what it was about. */ earlier = false): Promise<Line> => {
     const of = readFrom(o.history, o.from, o.at.getTime()), history = of?.history ?? o.history, before = of ? of.prior : earlier ? null : prior;
     const desk = deskAt(o.at);
-    const [people, areas, projects] = await Promise.all([desk.people(), desk.areas(), text.includes("\n") ? desk.projects() : []]);
+    const [people, areas, projects] = await Promise.all([desk.people(), desk.areas(), multiline(text) ? desk.projects() : []]);
     const active = projects.filter((p) => p.data.status === "active").map(({ id, data }) => ({ id, title: data.title, category: data.category }));
     // His shorthand is spelled out before anything reads it (spelled.ts). The line itself stays as he typed it.
     const plain = o.pasted ? text : spelled(text), asked = o.pasted ? text : o.about ? readAbout(plain, o.about) : meant(plain, { prior: before, history, people, now: o.at.getTime() });
@@ -1621,11 +1615,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         if (long) { await asks.choose(long.title, long.options, { seed: seed(), lines: long.lines }); return "went"; }
         const l = await readied(text, { ...line, history });
         if (o.doc) { ended = await theRest(l, [{ text, read: { kind: "unsure" } }], []); return ended === "held" ? ended : there(); }
-        if (whole && !line.about && text.includes("\n")) {
+        if (whole && !line.about && multiline(text)) {
           const list = await listPreview(text, l.desk.today, l.c, displayed(before.at(-1)));
           if (list) {
             if (list.save.plan.length) await put(list.save, { own: false, pasted: true, over: list.over });
-            else await records("Everything on that list is checked off. Nothing added.");
+            else await records("All Items Checked Off · Nothing Added");
             return there();
           }
         }
