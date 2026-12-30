@@ -1,3 +1,4 @@
+import { forgetPlaces } from "../shell/lastPlace";
 import { clearPreload } from "../data/preloadCache";
 import { clearUnownedDrafts } from "../shared/draftStore";
 import { forgetSet } from "../capture/lastSet";
@@ -200,6 +201,8 @@ export function clearSignedOutData(storage: Pick<Storage, "removeItem"> = localS
   // What was typed and never saved, under no account's name, and the set a correction would reach (10/10 item 29).
   clearUnownedDrafts();
   forgetSet();
+  // And where anyone was standing (shell/lastPlace.ts): after a sign-out the next open is a fresh one, on the conversation.
+  forgetPlaces();
   for (const key of IDENTITY_KEYS) {
     try { storage.removeItem(key); } catch { /* ignore */ }
   }

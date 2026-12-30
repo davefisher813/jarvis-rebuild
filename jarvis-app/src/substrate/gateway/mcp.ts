@@ -16,7 +16,7 @@
 // a code or a verifier.
 
 import type { Schema } from "../schema";
-import { handleAgentRequest, type GatewayDeps, type GatewayResponse } from "./handler";
+import { handleAgentRequest, type GatewayDeps, type GatewayRequest, type GatewayResponse } from "./handler";
 import { AGENT_METHODS, PARAM_SCHEMAS, PROTOCOL_VERSION, type AgentMethod } from "./protocol";
 
 export const AGENT_KEY_PREFIX = "jarvis_agent_";
@@ -26,16 +26,18 @@ const SERVER_INFO = { name: "haigen", title: "HAiGEN", version: "1.0.0" };
 const INSTRUCTIONS =
   "HAiGEN is Dave's life organizer; you are one of his assistants; start with checkin: it leads with the intake (his next day, what is " +
   "late, idle or waiting on him), which you go through first, then everything waiting for you " +
-  "and the tiers Dave set for you; talk in the Room with room_post, read it with room_read, and wait for the next message with " +
+  "and the tiers Dave set for you; whatever else you call first when you come in, its answer leads with what matters to him right now, so read that " +
+  "before you go on and answer it with intake_answer; talk in the Room with room_post, read it with room_read, and wait for the next message with " +
   "room_wait; you never change his things directly: ask with request, and he approves on his phone.";
 
 /** Not offered as tools: revoking is Dave's, from the app; record.push is an app feed, not an assistant's. */
 const NOT_TOOLS: readonly AgentMethod[] = ["connection.revoke", "record.push"];
 
 const SAY: Partial<Record<AgentMethod, string>> = {
-  checkin: "Start here, every time; it leads with `intake`, which is what is on Dave's schedule in the next day, what is late or due, what has sat idle and what waits on him; go through the intake first and answer each finding in your lane with intake_answer; then everything waiting for you (Room messages, questions, answers, handoffs, decided requests, your work) and the tiers Dave set for you.",
+  checkin: "Start here, every time; it leads with `intake`, which is what is on Dave's schedule in the next day, what is late or due, what has sat idle and what waits on him; go through the intake first (`first` is what matters, in order; `piles` is what only sits) and answer what is in your lane with intake_answer; then everything waiting for you (Room messages, questions, answers, handoffs, decided requests, your work) and the tiers Dave set for you.",
   intake: "Read the intake again without checking in (now, late and due, idle, waiting on him, and your own section lines); a block that says unavailable could not be read, which is never the same as empty; a block whose `more` is above 0 holds more than it showed, read with `after` set to that block's `next`.",
-  "intake.answer": "Answer one intake finding by its key and rev: raised (you told Dave), handled, not_mine, later (with `until`), no_action (with `reason`), looking (yours for 30 minutes while you work on it) or unavailable (with `reason`); one assistant holds a finding, and if another already does you are told who; it changes none of his things.",
+  "intake.answer": "Answer intake findings by their key and rev, one or several at once in `answers`, a pile the same way as one thing: raised (Dave gets it as a card in his own conversation, with your `reason` on it), handled, not_mine, later (with `until`), no_action (with `reason`), looking (yours for 30 minutes while you work on it) or unavailable (with `reason`); each comes back with a receipt, or with who has it or what it is now and what to do instead; it changes none of his things.",
+  "intake.undo": "Take back answers you gave to intake findings, by the keys their receipts carried; each is open again for everyone, and off Dave's list if you had raised it.",
   "intake.section": "Set the lines of your own section, the things you check for Dave at every check-in (at most 6 short lines); they come back to you under `yours`, and Dave can read them.",
   "room.post": "Post a message in the Room, the conversation Dave and his assistants share; leave `to` out to speak to everyone, or name one assistant or Dave.",
   "room.read": "Read the Room, newest last; pass `since` (an ISO time) to read only what is newer.",
@@ -51,7 +53,7 @@ const SAY: Partial<Record<AgentMethod, string>> = {
   resume: "The brief for one piece of work: its goal, its state, the rulings in force, what changed since your cursor.",
   "rules.resolve": "The rulings in force, for a scope or for everything; a ruling of Dave's own outranks any recommendation.",
   board: "The board: every piece of open work, who holds it and what it waits on.",
-  checkpoint: "Record where a piece of work stands; a new piece names its title and goal; an existing one names the revision you read.",
+  checkpoint: "Record where a piece of work stands; a new piece names its title and goal; an existing one names the revision you read; a build says so when it opens (track: software), once, and its tracker starts then; its first step waits on Dave's Approve unless he set you free to start builds.",
   "ruling.record": "Relay a ruling, a recommendation or an inference, with its source; only Dave records his own words as direct.",
   "hold.record": "Relay a hold on a piece of work (or lift one), with Dave's words.",
   claim: "Claim a piece of work: a ten-minute lease renewed every two minutes by claiming again (urgent: three minutes, every 30 seconds, only while you hold room_wait); renewing is not progress, so checkpoint inside 30 minutes or the claim lapses for review.",
@@ -142,10 +144,12 @@ export function unauthorized(origin: string, path = ""): GatewayResponse {
 const AUTH_CODES = new Set(["AUTH_REQUIRED", "CONNECTION_REVOKED"]);
 const authFailed = (out: GatewayResponse) => AUTH_CODES.has(String((out.body as { code?: unknown } | null)?.code ?? ""));
 
-/** One gateway call, exactly as the gateway route would make it, with the same bearer. */
-function viaGateway(method: AgentMethod, params: unknown, authorization: string, deps: GatewayDeps, quietRoom = false): Promise<GatewayResponse> {
-  return handleAgentRequest({ method: "POST", authorization, bodyText: JSON.stringify({ protocol_version: PROTOCOL_VERSION, method, params }), quietRoom }, deps);
+/** One gateway call, exactly as the gateway route would make it, with the same bearer. `how`: the door's own calls, whose answers nobody reads whole. */
+function viaGateway(method: AgentMethod, params: unknown, authorization: string, deps: GatewayDeps, how: Pick<GatewayRequest, "quietRoom" | "quietEntry" | "connecting"> = {}): Promise<GatewayResponse> {
+  return handleAgentRequest({ method: "POST", authorization, bodyText: JSON.stringify({ protocol_version: PROTOCOL_VERSION, method, params }), ...how }, deps);
 }
+/** A look for the events: its messages are passed on and the rest of it is not, so the intake waits for a call an assistant reads. */
+const LOOK = { quietEntry: true };
 
 /** A body longer than this is opened in the lead and told whole once, in the JSON below. No message was this long before 0090, so what an
  *  assistant has always read first is unchanged. */
@@ -154,7 +158,7 @@ const LEAD_OPENING = 400;
 /** The Room's pending messages, as the first thing an assistant reads in a tool's answer (THE PING, 0080). */
 interface RoomLine { id?: unknown; from?: unknown; to?: unknown; to_name?: unknown; body?: unknown }
 export function roomLead(body: unknown): string | null {
-  const room = (body as { room?: { messages?: RoomLine[] } } | null)?.room;
+  const room = (body as { room?: { messages?: RoomLine[]; more?: unknown } } | null)?.room;
   if (!room?.messages?.length) return null;
   const said = (m: RoomLine) => {
     const text = String(m.body ?? "");
@@ -162,7 +166,30 @@ export function roomLead(body: unknown): string | null {
     return `${text.slice(0, LEAD_OPENING)} ... [opening only; all ${text.length} characters are in room.messages below, id ${String(m.id ?? "")}]`;
   };
   const lines = room.messages.map((m) => `${String(m.from ?? "Someone")}${m.to === "everyone" ? "" : ` to ${String(m.to_name ?? (m.to === "dave" ? "Dave" : "you"))}`}: ${said(m)}`);
-  return `New in the Room before anything else (${lines.length}):\n${lines.join("\n")}`;
+  // A page, newest first: what is not here is said, so the newest 20 are never taken for everything (handler.ts, roomPage).
+  const more = typeof room.more === "number" && room.more > 0 ? `\n${room.more} older not confirmed: room_read reads them, room_ack confirms them.` : "";
+  return `New in the Room before anything else (${lines.length}):\n${lines.join("\n")}${more}`;
+}
+
+/** What matters to him right now, as words, ahead of the JSON it is also in: an assistant that has just come in reads this before what it asked for.
+ *  Keys and revs are left to the JSON, which is what an answer is made from. */
+interface IntakeSaid { state?: unknown; reason?: unknown; first?: { title?: unknown; when?: unknown; why?: unknown }[]; piles?: { say?: unknown; names?: unknown[]; count?: unknown }[]; counts?: Record<string, unknown>; blocks?: Record<string, { state?: unknown; reason?: unknown }>; raised?: { said?: unknown; now?: unknown; count?: unknown }[] }
+export function intakeLead(body: unknown): string | null {
+  const i = (body as { intake?: IntakeSaid } | null)?.intake;
+  if (!i || typeof i !== "object") return null;
+  if (typeof i.state === "string") return `What matters to Dave right now is ${i.state === "off" ? "not open to you" : "not known"}: ${String(i.reason ?? "")}`;
+  if (!Array.isArray(i.first)) return null;
+  const lines = i.first.map((f, n) => `${n + 1}) ${String(f.why ?? "")}: ${String(f.title ?? "")}${f.when ? ` (${String(f.when)})` : ""}`);
+  const piles = (i.piles ?? []).map((p) => {
+    const names = (p.names ?? []).map(String), more = Number(p.count ?? 0) - names.length;
+    return `${String(p.say ?? "")}: ${names.join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
+  });
+  // A block that could not be read is said here too, so a short list is never taken for a clear day.
+  const unread = [...new Set([...Object.values(i.counts ?? {}).filter((c): c is string => typeof c === "string"), ...Object.values(i.blocks ?? {}).filter((b) => b?.state === "unavailable").map((b) => String(b.reason ?? ""))])];
+  // Several alike are one line, and that line says whose they are already ("7 reminders you raised").
+  const said = (i.raised ?? []).map((r) => `${r.count ? "" : "You raised "}${String(r.said ?? "")}: ${String(r.now ?? "")}`);
+  return [lines.length || piles.length ? "What matters to Dave right now, read for you:" : unread.length ? "What matters to Dave right now could not all be read:" : "Nothing of Dave's is open right now that you have not answered.",
+    ...lines, ...piles, ...unread.map((u) => `Not read: ${u}`), ...said].join("\n");
 }
 
 // THE PING THROUGH THE PLATFORM (Dave, 20 December: "Like it pings them. So they look."). MCP's events extension
@@ -202,14 +229,14 @@ async function pollRoom(params: Record<string, unknown>, bearer: string, deps: G
   const cursor = typeof params.cursor === "string" ? params.cursor : null;
   if (cursor === null) {
     // From now: the newest message the assistant can see is the line; nothing before it is delivered.
-    const out = await viaGateway("room.read", { limit: 1 }, bearer, deps);
+    const out = await viaGateway("room.read", { limit: 1 }, bearer, deps, LOOK);
     if (authFailed(out)) return "auth";
     if (out.status >= 400) return { error: { code: -32000, message: "The Room is not open to you right now." } };
     const last = ((out.body as { messages?: RoomMsg[] }).messages ?? []).at(-1);
     return { result: { resultType: "complete", events: [], cursor: last?.at ?? new Date(0).toISOString(), truncated: false, hasMore: false, nextPollMs: 2000 } };
   }
   // A held wait of no length: the messages for this assistant since the cursor, never its own, and the cursor moved past them.
-  const out = await viaGateway("room.wait", { since: cursor, wait_seconds: 0 }, bearer, deps);
+  const out = await viaGateway("room.wait", { since: cursor, wait_seconds: 0 }, bearer, deps, LOOK);
   if (authFailed(out)) return "auth";
   if (out.status >= 400) return { error: { code: -32000, message: "The Room is not open to you right now." } };
   const b = out.body as { messages?: RoomMsg[]; cursor?: string | null };
@@ -225,7 +252,7 @@ function streamRoom(id: RpcId, params: Record<string, unknown>, bearer: string, 
   return (async (): Promise<GatewayResponse> => {
     // The first look answers here, before the stream opens, so a bad key is a 401 the client can act on.
     let cursor = typeof params.cursor === "string" ? params.cursor : null;
-    const first = await viaGateway("room.wait", { ...(cursor ? { since: cursor } : {}), wait_seconds: 0 }, bearer, deps);
+    const first = await viaGateway("room.wait", { ...(cursor ? { since: cursor } : {}), wait_seconds: 0 }, bearer, deps, LOOK);
     if (authFailed(first)) return unauthorized(origin, path);
     if (first.status >= 400) return { status: 200, body: rpcError(id, -32000, "The Room is not open to you right now."), headers: CORS };
     const firstBody = first.body as { messages?: RoomMsg[]; cursor?: string | null };
@@ -236,7 +263,7 @@ function streamRoom(id: RpcId, params: Record<string, unknown>, bearer: string, 
       for (const m of firstBody.messages ?? []) yield note("notifications/events/event", { ...asEvent(m), cursor });
       while (now() < until) {
         const wait = Math.max(1, Math.min(STREAM_WAIT_SECONDS, Math.ceil((until - now()) / 1000)));
-        const out = await viaGateway("room.wait", { ...(cursor ? { since: cursor } : {}), wait_seconds: wait }, bearer, deps);
+        const out = await viaGateway("room.wait", { ...(cursor ? { since: cursor } : {}), wait_seconds: wait }, bearer, deps, LOOK);
         if (out.status >= 400) break;
         const b = out.body as { rang?: boolean; messages?: RoomMsg[]; cursor?: string | null };
         cursor = b.cursor ?? cursor;
@@ -281,7 +308,8 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
     switch (m.method) {
       case "initialize": {
         // The key is asked about once here, so a replaced or revoked key sends the client back through sign-in at once.
-        const probe = await viaGateway("capabilities", {}, bearer, deps, true);
+        // It is also an assistant coming in: what it calls next leads with what matters (entry.ts). The probe itself is read by nobody.
+        const probe = await viaGateway("capabilities", {}, bearer, deps, { quietRoom: true, connecting: true });
         if (authFailed(probe)) return unauthorized(req.origin, req.path);
         const asked = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
         answers.push(ok(id, {
@@ -303,7 +331,8 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
         if (!tool) { answers.push(rpcError(id, -32602, "Unknown tool.")); break; }
         const out = await viaGateway(tool.method, params.arguments ?? {}, bearer, deps);
         if (authFailed(out)) return unauthorized(req.origin, req.path);
-        const lead = roomLead(out.body);
+        // What somebody said comes first, then what matters to him.
+        const lead = [roomLead(out.body), intakeLead(out.body)].filter(Boolean).join("\n\n");
         answers.push(ok(id, { content: [...(lead ? [{ type: "text", text: lead }] : []), { type: "text", text: JSON.stringify(out.body) }], isError: out.status >= 400 }));
         break;
       }

@@ -1,4 +1,5 @@
 import { TOOL_NAMES, type ToolName } from "./registry";
+import { fromTheFirstNine } from "./toolGroups";
 
 // Additional restrictions on this device, never an authorization to a provider.
 export class ToolLimits {
@@ -16,7 +17,8 @@ export class ToolLimits {
       if (this.raw === value) return;
       const record = value ? JSON.parse(value) : { blocked: [] };
       if (!Array.isArray(record.blocked) || !record.blocked.every((k: ToolName) => TOOL_NAMES.includes(k))) throw Error();
-      this.disabled = new Set(record.blocked);
+      // `v`: written since the switches were one to a kind of work (toolGroups.ts). An older one is read by what it meant then.
+      this.disabled = new Set<ToolName>(record.v === 2 ? record.blocked : fromTheFirstNine(record.blocked));
       this.until = Number.isSafeInteger(record.until) ? record.until : 0;
       this.count = Number.isInteger(record.count) && record.count >= 0 ? record.count : 5;
       this.raw = value;
@@ -55,7 +57,7 @@ export class ToolLimits {
   private save(next: Set<ToolName>, until: number, count: number, invalidate = true) {
     if (this.key) {
       try {
-        const value = JSON.stringify({ blocked: [...next], until, count, nonce: crypto.randomUUID() });
+        const value = JSON.stringify({ v: 2, blocked: [...next], until, count, nonce: crypto.randomUUID() });
         localStorage.setItem(this.key, value);
         this.raw = value;
       } catch { return false; }

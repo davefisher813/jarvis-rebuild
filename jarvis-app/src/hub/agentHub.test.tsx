@@ -93,6 +93,7 @@ const waiting: AgentWaiting = { room: [room[0]!], questions_for_me: [], answers:
 
 /** The intake's own answers (0093). Left out, the database "has no such function" and the page draws no day row, as before 0093. */
 let intake: { grants: { connection: string; name: string; day: "free" | "never" }[]; sections: { connection: string; name: string; lines: string[] }[] } | null = null;
+let build: { connection: string; name: string; build: "ask" | "free" | "never" }[] | null = null;
 function rig(withHub = true) {
   const calls: Array<{ fn: string; args: Record<string, unknown> }> = [];
   const table: Record<string, (a: Record<string, unknown>) => unknown> = {
@@ -104,6 +105,7 @@ function rig(withHub = true) {
       room_post_once: (a) => ({ ...room[0]!, id: "m9", body: a.p_body }),
       agent_hub_set: (a) => ({ connection_id: a.p_connection, rhythm: a.p_rhythm, timezone: a.p_timezone, policy: a.p_policy, last_checkin_at: null, next_due_at: null, late: false }),
       ...(intake ? { intake_digest: () => ({ raised: [], ...intake }), intake_grant_set: (a: Record<string, unknown>) => ({ ok: true, day: a.p_day }) } : {}),
+      ...(build ? { build_grants: () => ({ grants: build }), build_grant_set: (a: Record<string, unknown>) => ({ ok: true, build: a.p_build }) } : {}),
     } : {}),
   };
   const client: RpcClient = { rpc: async (fn, args) => { calls.push({ fn, args: args ?? {} }); const f = table[fn]; return f ? { data: f(args ?? {}), error: null } : { data: null, error: { message: "no such function" } }; } };
@@ -228,7 +230,7 @@ describe("an assistant's check-in, tiers and inbox", () => {
     mount(client);
     fireEvent.click(await screen.findByText("Astra"));
     fireEvent.click(await screen.findByRole("button", { name: /Never/ }));
-    fireEvent.click(await screen.findByText("See Your Day at Check-In"));
+    fireEvent.click(await screen.findByText("See Your Day"));
     const sheet = document.querySelector(".sheet-scrim")!;
     expect(sheet.textContent).not.toContain("Ask Me");
     fireEvent.click([...sheet.querySelectorAll(".row")].find((r) => r.textContent?.startsWith("You’re Free"))!);
@@ -249,8 +251,42 @@ describe("an assistant's check-in, tiers and inbox", () => {
     mount(client);
     fireEvent.click(await screen.findByText("Astra"));
     await screen.findByText("Waiting for Astra");
-    expect(screen.queryByText("See Your Day at Check-In")).toBeNull();
+    expect(screen.queryByText("See Your Day")).toBeNull();
     expect(screen.queryByText("What It Checks for You")).toBeNull();
+  });
+
+  // 0102. "We should make it so users automatically get progress trackers for builds", inside his settings frame: whether an assistant's
+  // build starts itself or waits on his Approve is his switch per assistant, Ask Me until he moves it.
+  it("starting a build is his switch for this assistant: it stands under Ask Me, offers all three, and his tap sets it free", async () => {
+    build = [{ connection: "c1", name: "Astra", build: "ask" }];
+    const { client, calls } = rig();
+    mount(client);
+    fireEvent.click(await screen.findByText("Astra"));
+    fireEvent.click(await screen.findByRole("button", { name: /Ask Me/ }));
+    fireEvent.click(await screen.findByText("Start a Build"));
+    const sheet = document.querySelector(".sheet-scrim")!;
+    expect([...sheet.querySelectorAll(".row")].map((r) => r.textContent?.replace("Chosen", ""))).toEqual(["You’re Free", "Ask Me", "Never"]);
+    expect([...sheet.querySelectorAll(".row")].find((r) => r.textContent?.includes("Chosen"))!.textContent).toContain("Ask Me");
+    fireEvent.click([...sheet.querySelectorAll(".row")].find((r) => r.textContent?.startsWith("You’re Free"))!);
+    await waitFor(() => expect(calls.find((c) => c.fn === "build_grant_set")?.args).toEqual({ p_connection: "c1", p_build: "free" }));
+    build = null;
+  });
+  it("an assistant the database has no word for asks, and a database without 0102 draws no build row", async () => {
+    build = [];
+    let r = rig();
+    mount(r.client);
+    fireEvent.click(await screen.findByText("Astra"));
+    fireEvent.click(await screen.findByRole("button", { name: /Ask Me/ }));
+    expect(await screen.findByText("Start a Build")).toBeInTheDocument();
+    cleanup();
+    build = null;
+    r = rig();
+    mount(r.client);
+    fireEvent.click(await screen.findByText("Astra"));
+    await screen.findByText("Waiting for Astra");
+    expect(r.calls.some((c) => c.fn === "build_grants"), "it is asked").toBe(true);
+    for (const b of screen.queryAllByRole("button", { name: /Ask Me|You’re Free|Never/ })) fireEvent.click(b);
+    expect(screen.queryByText("Start a Build")).toBeNull();
   });
 
   it("what is not offered to an assistant at all is listed under Never, and its inbox shows what waits", async () => {

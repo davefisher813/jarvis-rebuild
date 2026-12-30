@@ -57,6 +57,9 @@ export function draftSystemPrompt(
 
 // sms: deep link with the drafted body. iOS accepts "&body=", and the number
 // keeps only digits and +. An empty number still opens the composer.
+/** The words of a nudge about something he is waiting on (chat/ideas.ts). A letter keeps its greeting on a line of its own. */
+export const checkIn = (first: string, on: string, medium: "text" | "email"): string => `Hi ${first},${medium === "text" ? " c" : "\n\nC"}hecking in on ${on}. Is there any update?`;
+
 export function smsLink(phone: string | undefined, body: string): string {
   const num = (phone ?? "").replace(/[^+\d]/g, "");
   return `sms:${num}${body ? `&body=${encodeURIComponent(body)}` : ""}`;

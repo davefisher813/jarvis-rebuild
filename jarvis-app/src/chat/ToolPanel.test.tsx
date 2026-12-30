@@ -12,7 +12,7 @@ afterEach(cleanup);
 describe("the permissions card's calendar row", () => {
   it("is a proposal right that waits for his approval, never a freedom", () => {
     render(<ToolPanel store={new ProposalStore()} history={() => {}} close={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: /Ask Me/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Ask Me/ })); // the tier; My Task Inbox says Ask Me at its right too
     expect(screen.getByText(/Propose Calendar Changes/).closest(".hg-freedom-grp")?.className).toContain("hg-freedom-ask");
     const row = screen.getByText("Propose Calendar Changes");
     expect(row.closest(".hg-freedom-acct")?.textContent).toContain("Always the approval card");

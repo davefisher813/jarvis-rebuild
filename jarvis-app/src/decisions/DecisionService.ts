@@ -85,7 +85,7 @@ export class DecisionService {
       .sort((a, b) => (a.data.revisitOn ?? "").localeCompare(b.data.revisitOn ?? ""));
   }
 
-  async create(data: Omit<DecisionRecordData, "createdAt" | "updatedAt">): Promise<string | null> {
+  async create(data: Omit<DecisionRecordData, "createdAt" | "updatedAt">, given?: string): Promise<string | null> {
     const decision = data.decision.trim();
     if (!decision) return null;
     const now = new Date().toISOString();
@@ -102,7 +102,7 @@ export class DecisionService {
       createdAt: now,
       updatedAt: now,
     };
-    const id = await this.store.create(this.ownerId, ENTITY_DECISION, full as unknown as ItemData);
+    const id = await this.store.create(this.ownerId, ENTITY_DECISION, full as unknown as ItemData, given);
     this.onEvent({ type: "entity.created", entityType: ENTITY_DECISION, entityId: id });
     // UP-MIND-05: a supersede reaches here through create() with the back
     // pointer already set, so the kind is read off the record rather than

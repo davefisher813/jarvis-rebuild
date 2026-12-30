@@ -153,7 +153,7 @@ export default function OnboardingFlow({ onFinish, full = false, only, onCancel 
     if (ai.available) {
       await runSentSweep({
         apis: () => google.apis("mail"),
-        complete: (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system),
+        complete: (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system, { reads: ["email"] }),
         query: "in:sent -in:chats newer_than:30d",
         force: true,
       });
@@ -702,7 +702,7 @@ export default function OnboardingFlow({ onFinish, full = false, only, onCancel 
         </div></div>
         <div className="convo-foot">
           {canConnect && (google?.accounts.length ?? 0) === 0 ? (
-            <button className="btn btn-primary btn-block" disabled={connecting} onClick={() => void connectGoogle()}>{connecting ? "Connecting..." : "Connect Google"}</button>
+            <button className="btn btn-primary btn-block" disabled={connecting} onClick={() => void connectGoogle()}>{connecting ? "Connecting…" : "Connect Google"}</button>
           ) : (
             <button className="btn btn-primary btn-block" onClick={() => setIdx(idx + 1)}>Continue</button>
           )}

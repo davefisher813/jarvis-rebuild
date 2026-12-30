@@ -16,7 +16,7 @@ import AppearancePage from "./AppearancePage";
 import BookingPage from "./BookingPage";
 import BrainSettingsPage from "./BrainSettingsPage";
 import AIControlPage from "./AIControlPage";
-import LearnedRulesPage from "./LearnedRulesPage";
+import WhatItRemembersPage from "./WhatItRemembersPage";
 import NotificationsPage, { emailFoot, webNote } from "./NotificationsPage";
 import { Head, DangerRow } from "./kit";
 import ConnectionsPage from "../connections/ConnectionsPage";
@@ -51,7 +51,7 @@ describe("Settings hub: every row wears its own type's colour, one glyph style, 
   it("each line has its kind’s small icon (D5 B, signed 22 December 2026), and no words wear a colour: the one ink, the facts the one grey", () => {
     const { container } = view();
     const rows = [...container.querySelectorAll(".core-line")];
-    expect(rows.length).toBe(12); // thirteen with Arrange Needs You, which is drawn when the page behind it is there
+    expect(rows.length).toBe(5); // the closed five (Dave's W18 ruling, adopted 26 December 2026); it was 14 under Settings B
     for (const r of rows) {
       expect(r.querySelectorAll(".core-line-glyph").length, norm(r.querySelector(".core-line-title"))).toBe(1);
       expect(r.querySelector(".core-line-title[class*='cat-fg-'], .core-line-title [class*='cat-fg-'], .core-line-facts [class*='cat-fg-'], .lib-ico-brand"), norm(r.querySelector(".core-line-title"))).toBeNull();
@@ -66,10 +66,12 @@ describe("Settings hub: every row wears its own type's colour, one glyph style, 
     }
   });
 
-  // AMENDED 24 December 2026, Dave's order relayed by Alfred: twelve things in four groups, and the gear is the only door.
-  it("the list is four sections, so the groups read apart", () => {
+  // AMENDED 26 December 2026 (Dave's W18 ruling, adopted that day): a closed list of five has no groups, so it is one run of lines with no head.
+  // It was twelve things in four groups by his 24 December order.
+  it("the list is one run of five with no group head", () => {
     const { container } = view();
-    expect([...container.querySelectorAll(".core-sect")].map((c) => c.querySelectorAll(".core-line").length)).toEqual([2, 3, 3, 4]);
+    expect([...container.querySelectorAll(".core-sect")].map((c) => c.querySelectorAll(".core-line").length)).toEqual([5]);
+    expect(container.querySelector(".core-sect .core-h2, .core-secthead")).toBeNull();
   });
 });
 
@@ -274,16 +276,16 @@ describe("Empty states are crafted (D9): a glyph in its type's colour, a title, 
   };
 
   it("What JARVIS Learned", async () => {
-    const { container } = render(<NotesProvider userId="u-sweep-learned"><LearnedRulesPage onBack={() => {}} /></NotesProvider>);
+    const { container } = render(<NotesProvider userId="u-sweep-learned"><WhatItRemembersPage onBack={() => {}} /></NotesProvider>);
     await waitFor(() => expect(container.querySelector(".empty-state")).not.toBeNull());
     glyphed(container.querySelector(".empty-state"));
     expect(norm(container.querySelector(".empty-title"))).toBe("Nothing Learned Yet");
-    expect(norm(container.querySelector(".empty-sub"))).toBe("A Rule Lands Here After You Correct HAiGEN in Two Separate Conversations");
+    expect(norm(container.querySelector(".empty-sub"))).toBe("It Learns When You Correct It Twice or Tell It Something");
   });
 
   it("What JARVIS Learned: the long page name breaks evenly when it wraps", () => {
-    const { container } = render(<NotesProvider userId="u-sweep-learned2"><LearnedRulesPage onBack={() => {}} /></NotesProvider>);
-    expect(container.querySelector(".core-title")).toHaveTextContent("What HAiGEN Learned");
+    const { container } = render(<NotesProvider userId="u-sweep-learned2"><WhatItRemembersPage onBack={() => {}} /></NotesProvider>);
+    expect(container.querySelector(".core-title")).toHaveTextContent("What It Remembers");
     expect(readFileSync("src/styles/corePage.css", "utf8").match(/^\.core-title \{[^}]*\}/m)![0]).toMatch(/text-wrap:\s*balance/);
   });
 
@@ -316,7 +318,8 @@ describe("Empty states are crafted (D9): a glyph in its type's colour, a title, 
       <NotesProvider userId="u-sweep-conn2"><GoogleSessionProvider requestToken={async () => "tok"} makeApi={() => ({}) as never}><ConnectionsPage configured={false} /></GoogleSessionProvider></NotesProvider>,
     );
     expect(container.querySelector(".pagebar")).not.toBeNull();
-    expect(container.querySelector(".core-title")!.textContent).toBe("Connections");
+    // Its name is the Settings line's own since 26 December 2026 (the sidebar's word for a page is the page's own name).
+    expect(container.querySelector(".core-title")!.textContent).toBe("Where Your Information Comes From");
     expect(container.querySelector(".nav-bar, .nav-large"), "the page's own header is gone").toBeNull();
   });
 });
@@ -356,22 +359,24 @@ describe("Feedback Style: one note per card, no typed dots, and Accountability s
   });
 });
 
-describe("Areas: the tile is inside the row's own padding, the sheet says Area, and the picked colour is ringed in ink with a check", () => {
+describe("Areas: the icon and the area's mark are inside the tap, the sheet says Area, and the picked colour is ringed in ink with a check", () => {
   const cats = [
     { id: "a", data: { name: "Work", color: "blue", icon: "briefcase" } },
     { id: "b", data: { name: "Family", color: "pink", icon: "heart" } },
   ] as never;
 
-  it("each reorder row holds its tile, its name and a chevron in the press wrapper, which carries the padding", () => {
+  // The coloured tile went on 26 December 2026: "one icon set, regular weight, in ink. Colour is for ... an area's dot" (Dave, 23 December).
+  it("each reorder row holds its icon in ink, its area's mark, its name and a chevron, all inside the tap", () => {
     const { container } = render(<CategoriesPage categories={cats} onEdit={() => {}} onAdd={() => {}} onBack={() => {}} onReorder={() => {}} />);
     const rows = [...container.querySelectorAll(".reorder-row")];
     expect(rows.length).toBe(2);
     for (const r of rows) {
       const press = r.querySelector(":scope > .row-press")!;
       expect(press, "the wrapper").not.toBeNull();
-      expect(press.querySelector(".sec-ico"), "the tile is inside the padded wrapper, not beside it").not.toBeNull();
+      expect(press.firstElementChild, "the icon leads").toHaveClass("core-line-glyph");
+      expect(press.querySelector(".hg-edge"), "the area's own colour, as its mark").not.toBeNull();
       expect(press.querySelector(".chev"), "a tap cue before the handle").not.toBeNull();
-      expect(r.querySelector(":scope > .sec-ico"), "no tile left outside the padding").toBeNull();
+      expect(r.querySelector(".sec-ico"), "no coloured tile").toBeNull();
     }
     expect(norm(container.querySelector(".sh2 .n"))).toBe("2");
     expect(container.querySelector(".sh2 .n")).toHaveClass("set-n");

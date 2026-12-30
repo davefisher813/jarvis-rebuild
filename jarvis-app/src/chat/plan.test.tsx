@@ -74,26 +74,30 @@ describe("a line read into ordered steps", () => {
   });
 });
 
+// THE TEAM'S DECEMBER 22 AGREEMENT, BUILT ON DAVE'S ORDER (26 December 2026): "a parent card for the outcome Dave wants, one child record per job,
+// each with its own permission, order and receipt ... if the first fails, the dependent one is blocked and says so ... retry retries only the failed
+// step". What stood here was one line that said where the plan stood ("Moved · Message unsent · Reply not watched"); every step has its own now.
+/** The plan as he reads it: how far it is, then every step's own line. */
+const plan = () => screen.findByRole("group", { name: "Plan" });
 describe("Astra's pass test, in the conversation", () => {
-  it("shows one summary, then each protected step asks on its own card with its exact change", async () => {
+  it("shows one plan, then each protected step asks on its own card with its exact change", async () => {
     const { id } = await open({ eventMove: "ask" });
     await type(LINE);
     const first = await card();
     expect(first).toHaveTextContent("Move Session with Kim?");
     expect(first).toHaveTextContent("10:00 AM to");
     expect(first).toHaveTextContent("11:00 AM");
-    expect(screen.getByText(/^3 Steps · Each Waits on the One Before/)).toHaveTextContent("1. Move Session with Kim to");
-    expect(screen.getByText(/^3 Steps/)).toHaveTextContent("2. Draft a message to Kim Lee · You send it");
-    expect(screen.getByText(/^3 Steps/)).toHaveTextContent("3. Watch for Kim’s reply");
+    // What waits says what it is and that it is next, in his order.
+    expect(await plan()).toHaveTextContent(/0 of 3 Done.*Move Session with Kim\?.*Message to Kim Lee\s*Next.*Reply from Kim Lee\s*Next/);
     // Nothing has happened yet: one approval is for one step.
     expect(await start(id)).toBe("10:00");
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
-    const second = await card();
-    await waitFor(() => expect(second).toHaveTextContent("Watch for a Reply?"));
+    // One yes was for one step. He said to watch for the reply in the same line, so that is his own word and is kept as it stands; the message is only
+    // ever written for him to send.
+    await waitFor(async () => expect(await plan()).toHaveTextContent("2 Done"));
+    expect(await plan()).toHaveTextContent("Message Ready, Not Sent");
+    expect(await plan()).toHaveTextContent("Draft for Kim Lee · Not sent");
     expect(await start(id)).toBe("11:00");
-    expect(await waiting()).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: "Watch" }));
-    await screen.findByText("Moved · Message drafted, not sent · Watching for the reply");
     const draft = takeComposeDraft();
     expect(draft).toMatchObject({ to: "kim@example.com", subject: "Session with Kim is moving" });
     expect(draft!.body).toContain("Hi Kim,");
@@ -105,7 +109,8 @@ describe("Astra's pass test, in the conversation", () => {
     await type(LINE);
     await card();
     fireEvent.click(screen.getByRole("button", { name: "Not Now" }));
-    await screen.findByText(/^Not moved · Message unsent · Reply not watched/);
+    await waitFor(async () => expect(await plan()).toHaveTextContent("2 Not Done"));
+    expect(await plan()).toHaveTextContent(/Not Moved · Nothing Changed.*Message to Kim Lee · Not Done\s*Waits on Step 1 · Session with Kim.*Reply from Kim Lee · Not Done/);
     expect(await start(id)).toBe("10:00");
     expect(takeComposeDraft()).toBeNull();
     expect(await waiting()).toHaveLength(0);
@@ -122,7 +127,8 @@ describe("Astra's pass test, in the conversation", () => {
       return real.call(this, k, v);
     });
     await type(LINE);
-    await screen.findByText(/^Moved · Message unsent · Reply not watched/);
+    await waitFor(async () => expect(await plan()).toHaveTextContent("1 of 3 Done"));
+    expect(await plan()).toHaveTextContent(/Moved Session with Kim, Now.*Message to Kim Lee\s*The draft could not be saved on this phone.*Reply from Kim Lee · Not Done/);
     expect(await start(id)).toBe("11:00");
     expect(takeComposeDraft()).toBeNull();
     expect(await waiting()).toHaveLength(0);
@@ -131,8 +137,9 @@ describe("Astra's pass test, in the conversation", () => {
     broke.mockRestore();
     const moves = vi.spyOn(sched!, "editTime");
     fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Watch" }));
-    await screen.findByText("Moved · Message drafted, not sent · Watching for the reply");
+    // The step that failed goes again, and the one that was waiting on it follows. What stands is left alone.
+    await waitFor(async () => expect(await plan()).toHaveTextContent("Message Ready, Not Sent"));
+    await waitFor(async () => expect(await plan()).toHaveTextContent("2 Done"));
     expect(moves).not.toHaveBeenCalled();
     expect(await start(id)).toBe("11:00");
     expect(screen.getAllByText(/^Draft for Kim Lee · Not sent/)).toHaveLength(1);
@@ -143,7 +150,8 @@ describe("Astra's pass test, in the conversation", () => {
   it("a contact with no email holds the message and the watch, and says why", async () => {
     const { id } = await open({ eventMove: "free" }, null);
     await type(LINE);
-    expect(await screen.findByText(/^Moved · Message unsent · Reply not watched/)).toHaveTextContent("Kim Lee has no email on file · Add one and try again");
+    await waitFor(async () => expect(await plan()).toHaveTextContent("Kim Lee has no email on file · Add one and try again"));
+    expect(await plan()).toHaveTextContent("Reply from Kim Lee · Not Done");
     expect(await start(id)).toBe("11:00");
     expect(await waiting()).toHaveLength(0);
   });
@@ -151,7 +159,7 @@ describe("Astra's pass test, in the conversation", () => {
   it("an event moved again before the retry is not written about from memory", async () => {
     const { id } = await open({ eventMove: "free" }, null);
     await type(LINE);
-    await screen.findByText(/^Moved · Message unsent/);
+    await waitFor(async () => expect(await plan()).toHaveTextContent("Kim Lee has no email on file"));
     await act(async () => { await sched!.editTime(id, "14:00"); });
     fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
     await screen.findByText(/The event changed since · Check it first/);
@@ -162,25 +170,30 @@ describe("Astra's pass test, in the conversation", () => {
   it("set to Never, the move is refused and every step after it is held", async () => {
     const { id } = await open({ eventMove: "never" });
     await type(LINE);
-    await screen.findByText(/^Not moved · Message unsent · Reply not watched/);
+    await waitFor(async () => expect(await plan()).toHaveTextContent("3 Not Done"));
+    expect(await plan()).toHaveTextContent("Moving Events From Chat Is Set to Never · Change It in AI Permissions");
     expect(await start(id)).toBe("10:00");
     expect(takeComposeDraft()).toBeNull();
+    // It names the setting, and the way to it is on the line ("Just don't give me problems without solutions").
+    fireEvent.click(screen.getByRole("button", { name: "Open AI Permissions" }));
+    expect(await screen.findByRole("button", { name: /^Never/ })).toBeInTheDocument();
   });
 
   it("nobody to tell is asked about before anything moves", async () => {
     const { id } = await open({ eventMove: "free" });
     await type("Move my session with Kim to 11 and tell Zed");
-    await screen.findByText("Who should hear about it? · Nothing changed");
+    expect(await screen.findByRole("group", { name: "Question" })).toHaveTextContent("Who Should Hear About It?");
     expect(await start(id)).toBe("10:00");
   });
 
   it("undoing a move he already wrote to her about offers a correction draft, and sends nothing", async () => {
     const { id } = await open({ eventMove: "free" });
     await type("Move my session with Kim to 11 and let her know");
-    await screen.findByText("Moved · Message drafted, not sent");
+    await waitFor(async () => expect(await plan()).toHaveTextContent("Message Ready, Not Sent"));
     takeComposeDraft();
-    const undo = toast.show.mock.calls.map((c) => c[0] as { actionLabel?: string; onAction?: () => unknown }).filter((t) => t.actionLabel === "Undo").at(-1)!;
-    await act(async () => { await undo.onAction!(); await new Promise((r) => setTimeout(r, 300)); });
+    // A finished step is one line; a tap opens it, with its own Undo.
+    fireEvent.click(screen.getByRole("button", { name: /^Moved Session with Kim/ }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Undo" })); await new Promise((r) => setTimeout(r, 300)); });
     await screen.findByText(/^If you sent Kim the first message, a correction is ready · You send it/);
     expect(await start(id)).toBe("10:00");
     expect(takeComposeDraft()).toMatchObject({ to: "kim@example.com", subject: "Session with Kim, no change after all" });
@@ -190,16 +203,17 @@ describe("Astra's pass test, in the conversation", () => {
   // takes it away from him.
   const WITH = LINE.replace(" and watch for a reply", " and remind me tomorrow at 9am to bring the contract");
   const reminders = async () => (await tasks!.listTasks()).filter((t) => t.data.reminder);
-  const approve = async () => fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+  // HIS OWN WORDS SAVE AT ONCE (Dave, 26 December 2026: "It was asking me to sign off and approve ... but I was still speaking"). Until that
+  // day each of these waited on the reminder's own card, and Not Now on it left the move alone. A reminder he types has no card now.
+  const noCard = () => expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
 
   it("the move fails and the reminder is still his: held steps are the ones that hang on it", async () => {
     const { id } = await open({ eventMove: "free" });
     vi.spyOn(sched!, "editTime").mockRejectedValue(new Error("server"));
     await type(WITH);
-    await screen.findByText(/^3 Steps · The Reminder Waits on Nothing/);
-    await screen.findByText(/^Not moved · Message unsent/);
-    await approve();
-    await screen.findByText(/^Reminder saved: Bring the Contract/);
+    await waitFor(async () => expect(await plan()).toHaveTextContent("1 of 3 Done"));
+    expect(await plan()).toHaveTextContent(/Message to Kim Lee · Not Done.*Saved: Bring the Contract/);
+    noCard();
     expect(await start(id)).toBe("10:00");
     expect(takeComposeDraft()).toBeNull();
     expect(await reminders()).toHaveLength(1);
@@ -208,37 +222,38 @@ describe("Astra's pass test, in the conversation", () => {
   it("the move refused, and the event not found, each leave the reminder standing", async () => {
     await open({ eventMove: "never" });
     await type(WITH);
-    await screen.findByText(/^Not moved/);
-    await approve();
-    await screen.findByText(/^Reminder saved/);
+    await waitFor(async () => expect(await plan()).toHaveTextContent("1 of 3 Done"));
+    expect(await plan()).toHaveTextContent("Saved: Bring the Contract");
+    noCard();
     expect(await reminders()).toHaveLength(1);
     cleanup(); sched = null;
     await open({ eventMove: "free" });
     await type("Move my yoga class to 11 and remind me tomorrow at 9am to bring the contract");
     await screen.findByText("I can’t find that on your calendar · Nothing changed");
-    await approve();
-    await screen.findByText(/^Reminder saved/);
+    await screen.findByText(/^Saved: Bring the Contract/);
+    noCard();
     expect(await reminders()).toHaveLength(1);
   });
 
-  it("a retry of the message never saves the reminder twice, and Not Now on the reminder leaves the move alone", async () => {
+  it("a retry of the message never saves the reminder twice, and the reminder is saved with no card beside a move that stands", async () => {
     const { id } = await open({ eventMove: "free" }, null);
     await type(WITH);
-    await screen.findByText(/^Moved · Message unsent/);
-    await approve();
-    await screen.findByText(/^Reminder saved/);
+    await waitFor(async () => expect(await plan()).toHaveTextContent("2 of 3 Done"));
+    expect(await plan()).toHaveTextContent("Saved: Bring the Contract");
+    noCard();
     fireEvent.click(await screen.findByRole("button", { name: "Try Again" }));
-    await waitFor(() => expect(screen.getAllByText(/^Moved · Message unsent/)).toHaveLength(2));
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    expect(await plan()).toHaveTextContent("2 of 3 Done");
     expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
     expect(await reminders()).toHaveLength(1);
     cleanup(); sched = null;
     const two = await open({ eventMove: "free" });
     await type(WITH);
-    await screen.findByText("Moved · Message drafted, not sent");
-    fireEvent.click(await screen.findByRole("button", { name: "Not Now" }));
-    await screen.findByText("Reminder not saved");
+    await waitFor(async () => expect(await plan()).toHaveTextContent("Message Ready, Not Sent"));
+    await waitFor(async () => expect(await plan()).toHaveTextContent("Saved: Bring the Contract"));
+    noCard();
     expect(await start(two.id)).toBe("11:00");
-    expect(await reminders()).toHaveLength(0);
+    expect(await reminders()).toHaveLength(1);
     expect(id).not.toBe("");
   });
 
@@ -248,9 +263,9 @@ describe("Astra's pass test, in the conversation", () => {
     ai.available = true;
     const { id } = await open({ eventMove: "free" });
     await type("Move my session with Kim to 11 and let her know");
-    await screen.findByText("Moved · Message drafted, not sent");
-    // The draft never wears the green Done of a finished action: nothing has been sent.
-    expect((await screen.findByText(/^Draft for Kim Lee · Not sent/)).closest(".chat-row")!.querySelector(".fact.good")).toBeNull();
+    // The draft is never counted as done: nothing has been sent.
+    await waitFor(async () => expect(await plan()).toHaveTextContent("Message Ready, Not Sent"));
+    expect(await plan()).not.toHaveTextContent(/Both Done|All 2 Done/);
     expect(ai.complete).not.toHaveBeenCalled();
     expect(ai.completeTurn).not.toHaveBeenCalled();
     expect(await start(id)).toBe("11:00");

@@ -4,7 +4,7 @@ import { parseCents } from "./cents";
 import { isRealDate } from "./dates";
 import { normalizeVendor } from "./fingerprint";
 import { isPaid } from "./status";
-import type { Bill, EmailSource } from "./types";
+import type { Bill, BillRecurrence, EmailSource } from "./types";
 
 // A BILL THAT ARRIVES BY EMAIL, AND THE LATER CHANGES TO IT (spec section 6).
 //
@@ -146,9 +146,10 @@ function amountWords(c: BillCandidate): string {
  *  An exact repeat is reported, never doubled. */
 export async function fileManualBill(
   ledger: Pick<LedgerService, "addBill">,
-  c: BillCandidate & { recurrence?: "weekly" | "monthly" | "yearly" | null },
+  c: BillCandidate & { recurrence?: BillRecurrence | null },
+  given?: string,
 ): Promise<FiledBill> {
-  const r = await ledger.addBill({ vendor: c.vendor, amount: c.amount, dueDate: c.dueDate ?? null, notes: c.notes ?? null, recurrence: c.recurrence ?? null }, "manual", "user");
+  const r = await ledger.addBill({ vendor: c.vendor, amount: c.amount, dueDate: c.dueDate ?? null, notes: c.notes ?? null, recurrence: c.recurrence ?? null }, "manual", "user", ...(given ? [given] as const : []));
   return settled(r, c);
 }
 

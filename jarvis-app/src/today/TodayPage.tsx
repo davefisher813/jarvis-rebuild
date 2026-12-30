@@ -1,3 +1,5 @@
+import { CoreDoor } from "../core/CorePage";
+import { lineMark } from "../shared/lineIcons";
 import { KindGlyph, type RowKind } from "../shared/anatomy";
 import type { ReactNode } from "react";
 import { highFirst, isHigh, PriorityFlag } from "../tasks/priority";
@@ -43,6 +45,8 @@ import { LineGlyph } from "../shared/lineIcons";
 import { fullDaySentence } from "./greeting";
 import type { ParentLine } from "../life/parent";
 import { originLabel } from "../tasks/origin";
+import { foldSays, useOneOpen } from "./oneOpen";
+import { daySays } from "./daySays";
 
 const localISODate = () => {
   const d = new Date();
@@ -231,6 +235,8 @@ export default function TodayPage({
   today,
   onToggleTask,
   onOpenTask,
+  canSwipe,
+  onAddTask,
   onSeeAllSchedule,
   onNewEvent,
   onPlanDay,
@@ -346,6 +352,10 @@ export default function TodayPage({
   today: string;
   onToggleTask?: (id: string) => void;
   onOpenTask?: (id: string) => void;
+  /** A reminder is on the page today: with the headliner, the only lines here a swipe acts on. */
+  canSwipe?: boolean;
+  /** The page's last line: a new task, due today. */
+  onAddTask?: () => void;
   // TODAY-F-18 (2026-09-05): this defaulted to "DF", one account's initials,
   // on a screen built for anybody. The flow passes the real initials, or ""
   // when the profile has no name (2026-10-05): "" draws Account's neutral
@@ -543,7 +553,8 @@ export default function TodayPage({
       )}
       {/* It names its own scope: "0/4 Done" stood over seven tasks finished today, because it counts only what was due today (25 December 2026). */}
       {/* How far along he is, and the door to the day's sheet. It was a ring; it is words on the same line (Dave, 23 December 2026: "plain lines"). */}
-      {ring && (
+      {/* Nothing due today is not "0/0 Due Done" (the walk of 28 December 2026, an empty Full Day): a count of nothing is not drawn. */}
+      {ring && ring.total > 0 && (
         <span className="stat-tile st-quiet day-done" role="button" tabIndex={0} aria-label={`${ring.done} of ${ring.total} Due Today Done, Open Today’s Tasks`} onClick={onOpenRing}>
           <span className="st-n">{ring.done}/{ring.total}</span>
           <span className="st-w">due done</span>
@@ -566,7 +577,7 @@ export default function TodayPage({
   const [birthdaySheet, setBirthdaySheet] = useState<string | null>(null);
   const birthdaySection = birthdays && birthdays.length > 0 && (
     <>
-      <div className="sh2 sh2-quiet"><span className="t">{birthdays.length === 1 ? "Birthday" : "Birthdays"}</span></div>
+      <div className="sh2 sh2-quiet" {...foldSays(...daySays.birthdays(birthdays.map((b) => b.name)))}><span className="t">{birthdays.length === 1 ? "Birthday" : "Birthdays"}</span></div>
       <div className="heads-up-stream stream-grouped">
         <div className="card stream-card">
           {birthdays.map((b) => {
@@ -726,7 +737,7 @@ export default function TodayPage({
           excludes overdue: "3 More still open" promised eight and delivered
           three or four. The due tile keeps onSeeAllTasks, because that tile
           really does count only what is due today. */}
-      <div className="sh2 sh2-quiet"><span className="t">{evening ? "Still Open" : "Today’s Tasks"}</span>
+      <div className="sh2 sh2-quiet" {...foldSays(...daySays.tasks(orderedTasks.map((t) => t.data.text), !!evening))}><span className="t">{evening ? "Still Open" : "Today’s Tasks"}</span>
         {/* In the day the list is every task due, so there is nothing behind a See All (remodel stage 2, audit item 10). */}
         {evening && foldedTasks <= 0 && <button className="see-all pill-action" onClick={openDoor}>See All</button>}</div>
       <div className="heads-up-stream stream-grouped needs-tasks">
@@ -772,7 +783,7 @@ export default function TodayPage({
             <div className="row" {...(onOpenTask ? rowDoor(() => onOpenTask(d.id)) : {})}>
               <div className="task-check done" aria-hidden="true" />
               <KindGlyph kind="task" />
-              <div className="row-grow"><div className="conn-name truncate">{titleCase(d.text)}</div>{d.next && <div className="sub">Done{(d.count ?? 0)>1 ? " × "+d.count : ""} · Next {d.next}</div>}</div>
+              <div className="row-grow"><div className="conn-name truncate">{titleCase(d.text)}</div>{d.next && <div className="conn-meta"><span className="fact">Done{(d.count ?? 0)>1 ? " × "+d.count : ""}</span><span className="fact">Next {d.next}</span></div>}</div>
             </div>
           </div>
         ))}
@@ -803,7 +814,7 @@ export default function TodayPage({
     ? <button className="see-all pill-action" onClick={onPlanTomorrow}>Plan Tomorrow</button>
     : null;
   const tomorrowEmpty = tomorrowEvents.length === 0 && tomorrowTasks.length === 0 && onPlanTomorrow && (
-    <div className="sh2 sh2-quiet"><span className="t">Tomorrow</span><span className="n">{tomorrowDate}</span>{planTomorrowCapsule}</div>
+    <div className="sh2 sh2-quiet" {...foldSays(...daySays.tomorrow(tomorrowEvents, tomorrowTasks.length))}><span className="t">Tomorrow</span><span className="n">{tomorrowDate}</span>{planTomorrowCapsule}</div>
   );
 
   const tomorrowSection = (tomorrowEvents.length > 0 || tomorrowTasks.length > 0) && (
@@ -811,7 +822,7 @@ export default function TodayPage({
       {/* The date was styled as a tappable action but only opened Schedule,
           which the head already offers elsewhere. It reads as the fact it is
           now, and the action is the one that helps: set tomorrow up. */}
-      <div className="sh2 sh2-quiet"><span className="t">Tomorrow</span><span className="n">{tomorrowDate}</span>{planTomorrowCapsule}</div>
+      <div className="sh2 sh2-quiet" {...foldSays(...daySays.tomorrow(tomorrowEvents, tomorrowTasks.length))}><span className="t">Tomorrow</span><span className="n">{tomorrowDate}</span>{planTomorrowCapsule}</div>
       {/* ONE CARD, LIKE EVERY OTHER BAND (Dave 2026-10-05, the review: the hairlines under these rows ran to the screen's
           edge because the rows sat on the page, outside any card). In the card a hairline ends at the card's edge, the same
           place Your Move's and Reminders' do, in both themes. */}
@@ -895,9 +906,15 @@ export default function TodayPage({
   const foldable = ranked.rows.length > STREAM_SHOWN;
   const shownRows = streamOpen ? ranked.rows : ranked.rows.slice(0, STREAM_SHOWN);
 
+  // ONE SECTION OPEN AT A TIME (26 December 2026, today/oneOpen.ts): the page folds as it is, and each head says what it holds.
+  const foldRoot = useRef<HTMLDivElement>(null);
+  useOneOpen(foldRoot);
+  const says = daySays({ summary, evening: !!evening, tasks: [], events: dayEvents, now, tomorrowEvents, tomorrowTasks: tomorrowTasks.length,
+    done: doneList.length + proofList.length + ranked.receipts.length, birthdays: [], rows: ranked.rows.length + (headliner ? 1 : 0) });
+
   return (
     <TodayPeek.Provider value={true}>
-    <div className="screen ruled">
+    <div className="screen ruled" ref={foldRoot}>
       {/* FULL DAY OPENS LIKE EVERY OTHER PAGE (D3 A, signed by Dave 22 December 2026; Alfred's live check the same day: "That view comes under the
           signed design like every other page"): the date, the page's name large, one true sentence. The greeting is in the sentence, because
           Home already opens on it. The counts, the weather and the ring stand under it as they were; in the evening the facts line is the door
@@ -920,7 +937,9 @@ export default function TodayPage({
 
       {/* TEACHING THE SWIPE (Dave 2026-10-05, locked). One line at the top of the list on first run; gone for good after
           the first swipe or the first dismiss. It shows only when there is a row to swipe. Nothing permanent anywhere. */}
-      {(headliner || notices.length > 0 || reminders || (evening && tasks.length > 0)) && <SwipeTip />}
+      {/* 28 December 2026 (E9: "No swipe tip until there is a task to swipe"). It was drawn for a notice and for the reminders slot, which is
+          always handed in, so an empty Full Day opened on a tip about swiping a task with no task on the page. */}
+      {(headliner || canSwipe || (evening && tasks.length > 0)) && <SwipeTip />}
 
       {/* THE DAY'S OWN ORDER (Dave 2026-08-19: "the order should have the
           same flow as the day", amended by Your Move 2026-08-26): Your Move
@@ -945,7 +964,7 @@ export default function TodayPage({
           expands IN PLACE (what folds here is mostly notices, and notices live nowhere else), the rows are the uniform task row,
           and the stream is one grouped card. A band with nothing in it says "Nothing Needs You" once, from the stylesheet's
           :empty rule, because the mail and the reminders only know they are empty after they mount. */}
-      <div className="sh2 sh2-quiet">
+      <div className="sh2 sh2-quiet" {...foldSays(...says.first)}>
         {/* NOT "NEEDS YOU" (25 December 2026): that is the ranked list on its own page, and this band holds the day's notices, mail,
             reminders and tasks. Two lists under one name read as the app disagreeing with itself. */}
         <span className="t">First Up</span>
@@ -993,7 +1012,7 @@ export default function TodayPage({
           conditional. Gating both on the same flag would mean it could never
           report itself non-empty. */}
       {mail && !mailEmpty && (
-        <div className="sh2 sh2-quiet">
+        <div className="sh2 sh2-quiet" {...foldSays(...says.mail)}>
           {/* C-26 (Astra, 2026-09-12): the band is named for what it wants
               from him, not for the app it came out of. Open Inbox stays, and
               the rows under it are untouched. */}
@@ -1072,7 +1091,7 @@ export default function TodayPage({
       {/* WHILE YOU WERE AWAY, THE STACK'S LAST BAND (Dave 2026-12-18). What JARVIS handled and what changed that needs nothing from
           him: the stream's receipts, which used to trail under Your Move's card. They are one quiet line each, so the band is the
           only place the app reports what it did without being asked. Nothing handled, nothing reported: it says so in one line. */}
-      {(ranked.receipts.length > 0 || doneSection || proofSection) && <div className="sh2 sh2-quiet"><span className="t">While You Were Away</span></div>}
+      {(ranked.receipts.length > 0 || doneSection || proofSection) && <div className="sh2 sh2-quiet" {...foldSays(...says.away)}><span className="t">While You Were Away</span></div>}
       {ranked.receipts.length > 0 && <div className="heads-up-stream stream-grouped">{ranked.receipts}</div>}
       {doneSection}
       {proofSection}
@@ -1092,7 +1111,7 @@ export default function TodayPage({
           committed plan. */}
       {plan && (
         <>
-          <div className="sh2 sh2-quiet"><span className="t">How Today Went</span></div>
+          <div className="sh2 sh2-quiet" {...foldSays(todayPlanLine(plan) + ".", `${plan.done} of ${plan.total}`)}><span className="t">How Today Went</span></div>
           <div className="pad-x"><div className="card list-card-ruled">
             <div className="row">
               <LineGlyph name="calendar" />
@@ -1113,7 +1132,7 @@ export default function TodayPage({
       {/* Sunday evening only: the weekly close-out card. Two lines, no charts; this is what the Insights page folds into (roadmap v2). */}
       {evening && weekly && (
         <>
-          <div className="sh2 sh2-quiet"><span className="t">Your Week</span></div>
+          <div className="sh2 sh2-quiet" {...foldSays(weekly.things > 0 ? `${weekly.things} ${weekly.things === 1 ? "thing" : "things"} done this week.` : "A quiet week.", weekly.things || null)}><span className="t">Your Week</span></div>
           <div className="pad-x"><div className="card list-card-ruled">
             <div className="week-recap row">
               <LineGlyph name="chart" />
@@ -1131,6 +1150,11 @@ export default function TodayPage({
 
       {/* Evening keeps the softened Still Open recap under the Stack; the daytime task list is Up Next, at the head of Needs You. */}
       {evening && tasksSection}
+
+      {/* THE PAGE ENDS IN ITS ONE NEXT STEP (E9, the easy-for-users list of 28 December 2026: "An empty Full Day gives the one next step ...
+          The page ends in 'Add a Task'"). On an empty day the only thing to tap was an offer about the weather. A plain line at the foot, as
+          an area page ends in its "Add to ..." line; never a button in a box. */}
+      {onAddTask && <div className="core-tools core-tools-under" data-page-foot=""><CoreDoor mark={lineMark("add")} onClick={onAddTask}>Add a Task</CoreDoor></div>}
 
       <div className="screen-foot" />
     </div>

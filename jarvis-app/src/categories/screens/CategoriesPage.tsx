@@ -18,7 +18,7 @@ export default function CategoriesPage({
   onAdd,
   onBack,
   onReorder,
-  back = "Life",
+  back = "All Areas",
 }: {
   back?: string;
   categories: Category[];
@@ -59,12 +59,10 @@ export default function CategoriesPage({
               if (!c) return null;
               return (
                 <>
-                  {/* THE TILE LIVES INSIDE THE PRESS WRAPPER (2026-10-05, the review: "jammed against the card's left edge"). A row that
-                      holds a .row-press gives it ALL the row's padding (the :has rule at components.css), so a tile outside it sat at
-                      0px from the card's rounded border. Inside, it is 20px from the edge and 12px from the name, the same as every
-                      other row, and the whole row (tile, name, chevron) is the tap to open Edit Area. */}
+                  {/* Icon, area mark, name and chevron are one tap (Edit Area). The icon is ink and stands on the page margin; the mark is
+                      the area's colour (Dave, 23 December 2026: colour is for an area's dot). It was a filled, coloured tile. */}
                   <div className="row-grow row-press" role="button" tabIndex={0} onClick={() => onEdit(c.id)}>
-                    <div className={"sec-ico cat-bg-" + c.data.color}>{catIcon(c.data.icon)}</div>
+                    <span className="core-line-glyph" aria-hidden="true">{catIcon(c.data.icon)}</span><span className={"hg-edge cat-bg-" + c.data.color} aria-hidden="true" />
                     <div className="row-grow"><div className="conn-name">{titleCase(c.data.name)}</div></div>
                     {!reordering && CHEV}
                   </div>
@@ -76,7 +74,7 @@ export default function CategoriesPage({
         <div className="card list-card-ruled">
           {categories.map((c) => (
             <div className="row" role="button" tabIndex={0} key={c.id} onClick={() => onEdit(c.id)}>
-              <div className={"sec-ico cat-bg-" + c.data.color}>{catIcon(c.data.icon)}</div>
+              <span className="core-line-glyph" aria-hidden="true">{catIcon(c.data.icon)}</span><span className={"hg-edge cat-bg-" + c.data.color} aria-hidden="true" />
               <div className="row-grow"><div className="conn-name">{titleCase(c.data.name)}</div></div>
               {CHEV}
             </div>

@@ -2,10 +2,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import { NotesProvider, useOptionalStrands, useTasks, useChat, usePeople } from "../data/NotesProvider";
+import { NotesProvider, useBrainMemory, useOptionalStrands, useTasks, useChat, usePeople } from "../data/NotesProvider";
 import { WRITE_FAILED_MESSAGE } from "../shared/guard";
-import { flagOn } from "../substrate/flags";
-import ChatFlow, { recentTurns } from "./ChatFlow";
+import { weekdayShortDate } from "../shared/dateFormat";
+import ChatFlow from "./ChatFlow";
 import type { AIService } from "../ai/AIService";
 
 // jsdom has no scrollIntoView; ChatFlow's own autoscroll effect calls it on
@@ -37,10 +37,12 @@ vi.mock("../shared/toast", () => ({ showToast: (...a: unknown[]) => showToast(..
 let strandsRef: ReturnType<typeof useOptionalStrands> | null = null;
 let tasksRef: ReturnType<typeof useTasks> | null = null;
 let chatRef: ReturnType<typeof useChat> | null = null;
+let brainRef: ReturnType<typeof useBrainMemory> | null = null;
 function Capture() {
   strandsRef = useOptionalStrands();
   tasksRef = useTasks();
   chatRef = useChat();
+  brainRef = useBrainMemory();
   return null;
 }
 
@@ -57,71 +59,55 @@ const sendText = (text: string) => {
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
 
-// With Chat Tools enabled, capture waits for the user. Check that the
-// data is still untouched before approving, then run the same Undo checks.
-async function approveCaptureIfEnabled(facts: number) {
-  if (!flagOn("chat_tools_v1")) return;
-  const card = await screen.findByRole("group", { name: "Approval Required" });
-  expect(card).toHaveTextContent(/Remember This\?|Add Task\?/);
-  expect(await tasksRef!.listTasks()).toHaveLength(0);
-  expect(await strandsRef!.list()).toHaveLength(facts);
-  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
-}
-
 beforeEach(() => { ai.available = false; showToast.mockReset(); strandsRef = null; tasksRef = null; chatRef = null; });
 afterEach(() => { vi.restoreAllMocks(); });
 
+// WHAT HE SAYS TO KEEP IS KEPT AT ONCE, AND ITS UNDO IS ON ITS OWN LINE (Dave, 26 December 2026: "His own words save at once with a receipt and
+// Undo."). A fact asked first, and the Undo was a toast that lived five seconds.
 describe("ChatFlow capture undo (S4-Q23)", () => {
-  it("a fact typed into chat gets a real Undo toast, and Undo forgets it", async () => {
+  const undo = async () => { fireEvent.click(await screen.findByRole("button", { name: "Undo" })); await screen.findByText(/^Undone/); };
+  const noCard = () => expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
+
+  it("a fact typed into chat is kept with a real Undo on its line, and Undo forgets it", async () => {
     renderChat("u-chat-fact");
     sendText("I never work out on Sundays");
-    await approveCaptureIfEnabled(0);
-    await waitFor(() => expect(screen.getByText(/^HAiGEN will remember that:/)).toBeInTheDocument());
-    // The reply's own provenance line claims this.
-    // SHELL-F-26 (2026-09-05): the bubble used to promise "Undo on the
-    // toast" under every stored action, including yesterday's, and a toast
-    // lives five seconds. The Undo below is real; the bubble no longer says
-    // where it is long after it is gone.
+    await screen.findByText(/^HAiGEN will remember that:/);
+    noCard();
     expect(screen.getByText("Done")).toBeInTheDocument();
-    expect(screen.queryByText("Done · Undo on the toast")).not.toBeInTheDocument();
-
-    await waitFor(() => expect(showToast).toHaveBeenCalledTimes(1));
-    const call = showToast.mock.calls[0]![0] as { message: string; actionLabel: string; onAction: () => Promise<void> };
-    expect(call.message).toBe("Saved");
-    expect(call.actionLabel).toBe("Undo");
-
-    await waitFor(() => expect(strandsRef).toBeTruthy());
     expect(await strandsRef!.list()).toHaveLength(1);
-    await act(async () => { await call.onAction(); });
+    expect(showToast).not.toHaveBeenCalled();
+    await undo();
     expect(await strandsRef!.list()).toHaveLength(0);
   });
 
   it("an ordinary task typed into chat gets the same real Undo, not just facts", async () => {
     renderChat("u-chat-task");
     sendText("call the plumber back");
-    await approveCaptureIfEnabled(0);
-    await waitFor(() => expect(screen.getByText(/^Saved: /)).toBeInTheDocument());
-
-    await waitFor(() => expect(showToast).toHaveBeenCalledTimes(1));
-    const call = showToast.mock.calls[0]![0] as { message: string; actionLabel: string; onAction: () => Promise<void> };
-    expect(call.message).toBe("Saved");
-    expect(call.actionLabel).toBe("Undo");
-
-    await waitFor(async () => expect(await tasksRef!.listTasks()).toHaveLength(1));
-    await act(async () => { await call.onAction(); });
+    await screen.findByText(/^Saved: /);
+    noCard();
+    expect(await tasksRef!.listTasks()).toHaveLength(1);
+    expect(showToast).not.toHaveBeenCalled();
+    await undo();
     expect(await tasksRef!.listTasks()).toHaveLength(0);
   });
 
-  it("a refused fact (Brain full) raises no toast at all, since nothing was saved", async () => {
+  // The list of what he tells it about himself holds twelve of a kind. It used to refuse the thirteenth and tell him to go and prune ("The Brain is full"),
+  // which is a dead end and loses what he said (26 December 2026: "It never dead-ends", "with his words never lost"). It is kept beside the rest instead.
+  it("a fact is kept when that list is full too, with its Undo, and nothing on the list is pushed off it", async () => {
     renderChat("u-chat-full");
     await waitFor(() => expect(strandsRef).toBeTruthy());
     await act(async () => {
       for (let i = 0; i < 12; i++) await strandsRef!.add("v " + i, "routine", "2026-01-01");
     });
     sendText("I never work out on Sundays");
-    await approveCaptureIfEnabled(12);
-    await waitFor(() => expect(screen.getByText("The Brain is full · Prune it in What HAiGEN Knows")).toBeInTheDocument());
+    await screen.findByText(/^HAiGEN will remember that:/);
+    noCard();
+    expect(await strandsRef!.list()).toHaveLength(12);
+    expect((await brainRef!.list()).map((f) => f.data.text)).toEqual(["I never work out on Sundays"]);
     expect(showToast).not.toHaveBeenCalled();
+    await undo();
+    expect(await brainRef!.list()).toHaveLength(0);
+    expect(await strandsRef!.list()).toHaveLength(12);
   });
 });
 
@@ -145,10 +131,8 @@ describe("ChatFlow reschedule (SHELL-F-07)", () => {
       const want = iso(t);
       expect(want).not.toBe(today);
       sendText("move dentist to tomorrow");
-      const move = await screen.findByRole("button", { name: "Move Task" });
-      expect((await tasksRef!.task(id))?.due).toBeFalsy();
-      fireEvent.click(move);
-      await waitFor(() => expect(screen.getByText("Moved to tomorrow: Dentist")).toBeInTheDocument());
+      // At once, and by its date: a receipt that says "tomorrow" is wrong the day after.
+      await screen.findByText(`Moved to ${weekdayShortDate(want)}: Dentist`);
       expect((await tasksRef!.task(id))?.due).toBe(want);
     } finally {
       process.env.TZ = prevTz;
@@ -175,17 +159,20 @@ describe("ChatFlow keeps the message when the store rejects (SHELL-F-17)", () =>
 
     // The store is back: the same words go through on the next tap.
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    await approveCaptureIfEnabled(0);
     await waitFor(() => expect(screen.getByText(/^Saved: /)).toBeInTheDocument());
     expect(box.value).toBe("");
   });
 
-  it("a command whose task read throws still shows the bubble and says the records could not be reached", async () => {
+  // It was filed as a new task called "Complete the plumber" (26 December 2026): a list that cannot be read is not an empty one. And there is no "Try
+  // again" to be told ("No dead ends"): the line is held, goes by itself, and Try Now is there for when he does not want to wait.
+  it("a command whose task read throws still shows the bubble, says the list could not be read, saves nothing and holds the line", async () => {
     renderChat("u-chat-listfail");
     await waitFor(() => expect(tasksRef).toBeTruthy());
     vi.spyOn(tasksRef!, "listTasks").mockRejectedValueOnce(new Error("rls"));
     sendText("Complete the plumber");
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ error: true, message: "Couldn't reach your records · Try again" }));
+    await screen.findByText(/^I couldn’t read your tasks/);
+    expect(screen.getByRole("button", { name: "Try Now" })).toBeInTheDocument();
+    expect(await tasksRef!.listTasks()).toHaveLength(0);
     expect(screen.getByText("Complete the plumber", { selector: ".chat-text" })).toBeInTheDocument();
     // Busy is released: the box takes the next message. Asserted by typing
     // one, because BROWSER-F-12 (2026-09-05) also disables Send on an EMPTY
@@ -224,10 +211,9 @@ describe("UP-MIND-02: tap what Chat cites", () => {
     await waitFor(() => expect(tasksRef).toBeTruthy());
     const t = await tasksRef!.createTask("Call the plumber");
     sendText("Complete call the plumber");
-    fireEvent.click(await screen.findByRole("button", { name: "Mark Done" }));
     await waitFor(() => expect(screen.getByText("Done: Call the plumber")).toBeInTheDocument());
-    const chip = await screen.findByRole("button", { name: "Call the plumber" });
-    fireEvent.click(chip);
+    // The door is the receipt's second act, beside its Undo; it was a grey chip under it that said the name again (27 December 2026).
+    fireEvent.click(await screen.findByRole("button", { name: "Open Task" }));
     // Detail B (Dave, 22 December 2026, all of his picks): it opens in the reading sheet over the conversation, and Edit goes on to it.
     fireEvent.click(await screen.findByText("Edit"));
     expect(opened).toEqual(["task:" + t]);
@@ -238,43 +224,9 @@ describe("UP-MIND-02: tap what Chat cites", () => {
     await waitFor(() => expect(tasksRef).toBeTruthy());
     await tasksRef!.createTask("Call the plumber");
     sendText("Complete call the plumber");
-    fireEvent.click(await screen.findByRole("button", { name: "Mark Done" }));
     await waitFor(() => expect(screen.getByText("Done: Call the plumber")).toBeInTheDocument());
     expect(screen.queryByRole("button", { name: "Call the plumber" })).toBeNull();
-  });
-});
-
-// UP-MIND-04 (2026-09-05): the AI path used to send exactly one message, so
-// "and what about the week after" arrived as a fragment with no conversation
-// behind it.
-describe("UP-MIND-04: the AI path carries the conversation", () => {
-  const turn = (role: "user" | "jarvis", text: string) => ({ data: { role, text } });
-
-  it("sends the last turns, alternating, ending with what was just typed", () => {
-    const out = recentTurns([
-      turn("user", "what's on today"),
-      turn("jarvis", "2 Events"),
-      turn("user", "and the week after"),
-    ], "and the week after");
-    expect(out).toEqual([
-      { role: "user", content: "what's on today" },
-      { role: "assistant", content: "2 Events" },
-      { role: "user", content: "and the week after" },
-    ]);
-  });
-
-  it("starts on a user turn, whatever the history begins with", () => {
-    const out = recentTurns([turn("jarvis", "Saved"), turn("user", "hello")], "hello");
-    expect(out[0]).toEqual({ role: "user", content: "hello" });
-    expect(out).toHaveLength(1);
-  });
-
-  it("caps the history so a long conversation cannot blow the input limit", () => {
-    const many = [];
-    for (let i = 0; i < 40; i++) many.push(turn(i % 2 === 0 ? "user" : "jarvis", "x".repeat(2000)));
-    many.push(turn("user", "latest"));
-    const out = recentTurns(many, "latest");
-    expect(out.reduce((n, t) => n + t.content.length, 0)).toBeLessThan(8000);
+    expect(screen.queryByRole("button", { name: "Open Task" })).toBeNull();
   });
 });
 

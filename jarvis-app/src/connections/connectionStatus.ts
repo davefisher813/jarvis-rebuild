@@ -235,3 +235,20 @@ export function viewOf(a: AccountStatus, now: Date, online: boolean): ClientView
   }
   return { state: "connected", headline: "Connected", detail: null, offerReconnect: false };
 }
+
+// EVERY PROBLEM CARRIES ITS FIX (Dave, 26 December 2026: "Just don't give me problems without solutions all day."). What mends each state,
+// in one place, so no screen draws a state with nothing to tap. "Mail Not Updating" stood on his Needs You page with a warning mark and no
+// button; his order names its fix: Reconnect, started right there.
+//   reconnect    the Gmail reconnect for that address (Google's window only if the sign-in is really gone), then the mailbox is read now
+//   read_now     the mailbox is read now, without waiting for the next retry
+//   check_again  the status itself is asked again (the phone was offline, or the last answer is too old to trust)
+// `offerReconnect` keeps its old meaning (a confirmed auth loss) for the readers that rank by it; this is what the button does.
+export type ConnectionFix = "reconnect" | "read_now" | "check_again";
+export const FIX_LABEL: Record<ConnectionFix, string> = { reconnect: "Reconnect", read_now: "Try Now", check_again: "Check Again" };
+/** The fix for a state, or null only when nothing is wrong. */
+export function fixFor(v: Pick<ClientView, "state" | "headline">): ConnectionFix | null {
+  if (v.state === "connected") return null;
+  if (v.state === "offline" || v.state === "stale") return "check_again";
+  if (v.state === "warning" && v.headline !== "Mail Not Updating") return "read_now";
+  return "reconnect";
+}

@@ -16,7 +16,7 @@ export const DEFAULT_LIMIT_MICROUSD = 5_000_000;
  * Bump when PRICES changes. It is stored on every reservation so a later
  * reader can tell which table priced a call.
  */
-export const PRICE_VERSION = "2026-09-29";
+export const PRICE_VERSION = "2026-12-27";
 
 /** Stable machine codes. The server sends them, the client maps them to words. */
 export type BudgetErrorCode =
@@ -98,7 +98,7 @@ export function budgetMessage(r: BudgetRefusal): string {
         ? `This could cost more than the ${formatMicro(r.remainingMicrousd)} left of your ${limit} limit.`
         : "This could cost more than what is left of your spending limit.";
     case "AI_BUDGET_PAUSED":
-      return "AI paused. A call cost more than expected. Save your limit again in AI Control to resume.";
+      return "AI paused. A call cost more than expected. Save your limit again in Settings, Your Subscription, to resume.";
     case "AI_BUDGET_OFF":
       return "AI is off. Your spending limit is $0.";
     case "AI_BUDGET_UNAVAILABLE":
@@ -141,6 +141,10 @@ function price(input: number, w5: number, w1: number, read: number, output: numb
 }
 
 const PRICES: Readonly<Record<string, NanoPrice>> = {
+  // The chat's own (chatModel.ts), and their kin, read 2026-12-27.
+  "claude-fable-5-2": price(8, 10, 16, 0.2, 40),
+  "claude-opus-5-6": price(4, 5, 8, 0.2, 20),
+  "claude-sonnet-5-6": price(2, 2.5, 4, 0.1, 10),
   "claude-fable-5-1": price(10, 12.5, 20, 0.25, 50),
   "claude-fable-5": price(10, 12.5, 20, 1, 50),
   "claude-opus-5-5": price(4, 5, 8, 0.2, 20),

@@ -18,7 +18,7 @@ const MoreFlow = lazyWithRecovery(() => import("../more/MoreFlow"));
 const LifeFlow = lazyWithRecovery(() => import("../life/LifeFlow"));
 const ScheduleFlow = lazyWithRecovery(() => import("../schedule/ScheduleFlow"));
 const BrainFlow = lazyWithRecovery(() => import("../brain/BrainFlow"));
-import { dismissSplash } from "../shared/splash";
+import { dismissSplashAfter } from "../shared/splash";
 import SkeletonScreen from "../shared/SkeletonScreen";
 import { DESTINATIONS } from "./destinations";
 import type { MoreRoute } from "../more/routes";
@@ -30,6 +30,7 @@ import { answerSearchAll } from "../shared/searchAll";
 import { askThread, useAboutAsks } from "../chat/aboutRecord";
 import { COACH_THREAD } from "../chat/coachThread";
 import { effectiveKind } from "../categories/kinds";
+import { doorBy } from "../chat/doors";
 import Sidebar, { type SideDoors } from "./Sidebar";
 import FrontSwitch from "./FrontSwitch";
 import { useAgentsUnread } from "../hub/useAgentsUnread";
@@ -39,10 +40,11 @@ import { usePhonePings } from "../push/usePhonePings";
 import { saveOwnerClock } from "../intake/ownerSide";
 import { openTrace } from "../box/trace";
 import { newChatId } from "../box/keep";
-import type { RpcClient } from "../hub/hubClient";
+import { roomPostOnce, type RpcClient } from "../hub/hubClient";
 import { askDayPanel } from "../today/dayPanels";
+import { SettingsDoorsContext, type SettingsDoors } from "../more/doors";
 import { useWaiting } from "./useWaiting";
-import { useChat, useTasks, useSchedule, useCategories, useProfile, useAreas, useGoals, useProjects, useMoney, usePeople, useDecisions, useOptionalSeal, useOptionalLedger, useGym, useSettings, useFileStore, useUserId } from "../data/NotesProvider";
+import { useChat, useTasks, useSchedule, useCategories, useProfile, useAreas, useGoals, useProjects, useMoney, usePeople, useDecisions, useOptionalSeal, useOptionalLedger, useGym, useSettings, useFileStore, useUserId, useStore } from "../data/NotesProvider";
 import { useAuth, useOptionalSession } from "../auth/AuthProvider";
 import { useAdminAiGate } from "../ai/useAdminAiGate";
 import { onNotificationTap, registerNotificationActions, ACTION_DONE, ACTION_TOMORROW, ACTION_SNOOZE, BANNER_SNOOZE_MIN } from "../shared/notifications";
@@ -93,8 +95,11 @@ import { ENTITY_CATEGORY } from "../categories/types";
 import { todayISO } from "../tasks/grouping";
 import { setOverwhelmed } from "../tasks/overwhelmed";
 import { showToast } from "../shared/toast";
+import { setHandOffDoor } from "../shared/handOff";
 import { noteScreenChange } from "../shared/screenChange";
 import { useOneShot } from "./intents";
+import { usePlaceOpen, placesOpen } from "./whereOpen";
+import { RECORD_CHECK_MS, destinationAsked, explicitDestinationAtBoot, keepPlace, returnPlace, useSpotOpen, type Kept, type LifeList, type OpenRecord, type Place } from "./lastPlace";
 import { useSessionOpen } from "../gym/sessionChrome";
 import { attemptWrite } from "../shared/guard";
 import { useAppearance, type Appearance } from "../appearance/AppearanceProvider";
@@ -107,6 +112,43 @@ import { onAppUrl } from "../native/appUrl";
 // Hosts the app. THE TAB BAR IS GONE (remodel stage 7, Alfred's audit item 26: "Edit Tabs goes (the tab bar goes)"): the stack
 // is home, the menu sheet on it is the small map, the talk bar is the one door, and every other page carries the way home (the
 // return pill, or Home where nothing jumped there).
+/** How long the boot may take before the shell opens on what the phone holds. The splash lifts itself at ten seconds; this is well inside it. */
+export const BOOT_LIMIT_MS = 4_000;
+/** How long a phone that holds neither waits for the account's appearance and feedback style. A phone that holds one does not wait. They are still taken when they land. */
+export const SETTINGS_WAIT_MS = 1_500;
+/** How long a page he is put back in is held at the place he was reading while it arrives (shell/lastPlace.ts). His touch ends it sooner. */
+const RETURN_SETTLE_MS = 6_000;
+/** A promise, or the limit, whichever is first. It never rejects and leaves no timer behind. */
+function within(p: Promise<unknown>, ms: number): Promise<void> {
+  return new Promise((done) => {
+    const t = setTimeout(done, ms);
+    void p.then(() => { clearTimeout(t); done(); }, () => { clearTimeout(t); done(); });
+  });
+}
+
+/** An answer inside the limit, or null for a read that did not answer or failed: asked, never waited on. */
+function answered<T>(p: Promise<T>, ms: number): Promise<{ is: T } | null> {
+  return new Promise((done) => {
+    const t = setTimeout(() => done(null), ms);
+    void p.then((is) => { clearTimeout(t); done({ is }); }, () => { clearTimeout(t); done(null); });
+  });
+}
+/** The code of the first screen when he is put back in a place (shell/lastPlace.ts): the launch screen lifts on that page, drawn. Never rejects. */
+function firstScreenCode(back: Kept): Promise<void> {
+  const r = back.record, p = back.place;
+  if (r) return r.kind === "note" ? NotesFlow.preload() : r.kind === "project" || r.kind === "goal" ? LifeFlow.preload() : BrainFlow.preload();
+  switch (p.at) {
+    case "room": return HubFlow.preload();
+    case "chat": return ChatFlow.preload();
+    case "list": return LifeFlow.preload();
+    case "brain": case "area": case "training": return BrainFlow.preload();
+    case "setting": return MoreFlow.preload();
+    case "place": return ({ life: LifeFlow, schedule: ScheduleFlow, brain: BrainFlow, notes: NotesFlow, money: MoneyFlow, messages: flagOn("email_intake_v1") ? EmailFlow : MessagesFlow } as Record<string, { preload: () => Promise<void> } | undefined>)[p.key]?.preload() ?? Promise.resolve();
+    // Needs You, Full Day and Reminders are the day's flow, which is already here.
+    default: return Promise.resolve();
+  }
+}
+
 export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const tasks = useTasks();
   const schedule = useSchedule();
@@ -129,7 +171,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // The admin switch for this account (Dave 2026-09-30): asked of the server on
   // mount and on every return to the foreground. See ai/useAdminAiGate.ts.
   const session = useOptionalSession();
-  const userId = useUserId(), fileStore = useFileStore();
+  const userId = useUserId(), fileStore = useFileStore(), store = useStore();
   useAdminAiGate(session?.access_token);
   // THE LOUD CONNECTION ANNOUNCEMENT (Foundation Fix Spec 3). The shell outlives every screen, so it is the one place that reads the
   // proven status for the life of the session: it posts the one incident notification, takes it down on recovery, and marks the
@@ -178,6 +220,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // an app-wide history stack. `jump` is the one door every CROSS-TAB
   // navigation goes through; a tab tap is a new root and clears it.
   const [origin, setOrigin] = useState<NavOrigin | null>(null);
+  // Reminders opened from the foot of All Tasks: its Back says All Tasks and goes there ("Back is where you came from"). Any root move forgets it.
+  const [remFromTasks, setRemFromTasks] = useState(false);
   const placeRef = useRef<{ key: string; seg: LifeSegment | undefined }>({ key: "chat", seg: undefined });
   const jump = (run: () => void) => {
     const { key } = placeRef.current;
@@ -190,6 +234,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // December 2026: "talking is the app itself"), so "Conversation" at the top left always does.
   const goHome = () => {
     clearAllRef.current();
+    setRemFromTasks(false);
     setOrigin(null);
     setThread(null);
     setWithAgents(false);
@@ -267,8 +312,10 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // SHELL-F-12 (2026-09-05): every plain trip to the Life tab drops a filter
   // nobody asked for on this trip. The two doors that DO want one (Today's
   // See All and Overdue) fire it straight after this.
-  const [lifeList, setLifeList] = useState<"projects" | "goals" | null>(null);
-  const goLife = (seg: LifeSegment, list: "projects" | "goals" | null = null) => { setLifeList(list); setLifeSegment(seg); setLifeNav((n) => n + 1); setActive("life"); };
+  const [lifeList, setLifeList] = useState<LifeList | null>(null);
+  /** All Tasks opened at one of its groups (the menu's Waiting On). */
+  const [lifeAt, setLifeAt] = useState<"waiting" | null>(null);
+  const goLife = (seg: LifeSegment, list: LifeList | null = null, at: "waiting" | null = null) => { setLifeList(list); setLifeAt(at); setLifeSegment(seg); setLifeNav((n) => n + 1); setActive("life"); };
   // Person deep-link: BrainFlow opens Contacts, PeopleFlow opens the person.
   // The group came out with it (2026-09-05): there is one people list, so the
   // key never said anything the id did not.
@@ -333,7 +380,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     else if (kind === "event") { eventIntent.fire(targetId); setActive("schedule"); }
     // The way to the page an answer came from (F5 A).
     else if (kind === "place") {
-      if (targetId === "task") setActive("today");
+      // The link under an answer about his tasks says All Tasks. It opened Full Day, which is today alone, until 28 December 2026.
+      if (targetId === "task") goLife("tasks", "tasks");
       else if (targetId === "event") setActive("schedule");
       else if (targetId === "note") setActive("notes");
       else if (targetId === "waiting" || targetId === "thread") setActive("messages");
@@ -380,6 +428,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   });
   const [notesChrome, setNotesChrome] = useState(true);
   const [ready, setReady] = useState(false);
+  const [bootLate, setBootLate] = useState(false);
   const [, bumpCatVer] = useState(0);
 
   // ONE DOOR, AND IT IS FOCUS (2026-09-18, Dave: "why don't we combine focus
@@ -407,6 +456,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       const mode = readCaptureLink(url);
       if (!mode) return false;
       try { window.history.replaceState(window.history.state, "", withoutCaptureLink(url)); } catch { /* a sandboxed frame: the box still opens */ }
+      destinationAsked();
       openCapture(mode);
       return true;
     };
@@ -425,7 +475,13 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // shortly after boot (best effort; the real mount still runs the full
   // recovery ladder), so the tap finds them already in the module cache.
   useEffect(() => {
-    const t = setTimeout(() => { QuickCapture.preload(); }, 1500);
+    // THE FIRST SCREEN'S CODE IS ASKED FOR AS THE SHELL MOUNTS (27 December 2026). The app opens on the conversation, which is a file of its
+    // own, and it was only asked for when the boot ended: the boot's reads and that download ran one after the other. Now they run together.
+    void ChatFlow.preload();
+    // And the page he is about to be put back in, when this open is a return (shell/lastPlace.ts): asked for with the boot, not after it.
+    const back = explicitDestinationAtBoot() ? null : returnPlace(userId);
+    if (back) void firstScreenCode(back);
+    const t = setTimeout(() => { void QuickCapture.preload(); }, 1500);
     const w = import.meta.env.PROD ? setTimeout(() => void warmPages(), 8000) : undefined;
     return () => { clearTimeout(t); clearTimeout(w); };
   }, []);
@@ -457,15 +513,33 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const feedbackRef = useRef(feedback);
   feedbackRef.current = feedback;
 
+  // A RETURN IS NOT A FRESH OPEN (shell/lastPlace.ts). What the boot asks and does when this open is him coming back: both are set further
+  // down, where the doors they walk through are, and are read here when the boot ends.
+  const comeBackRef = useRef<(areasNow: { id: string }[] | null) => Promise<Kept | null>>(async () => null);
+  const walkBackRef = useRef<(back: Kept) => void>(() => {});
+  /** The code of the page he is put back in, for the launch screen. Null on a fresh open: the conversation's. */
+  const firstCode = useRef<Promise<void> | null>(null);
+  /** How far down that page he was, until it has been put back or he has gone somewhere else. */
+  const returning = useRef<{ top: number; spot: string | null } | null>(null);
   const firstBoot = useRef(true);
   useEffect(() => {
     let on = true;
+    // THE SHELL OPENS WHETHER OR NOT THE SERVER ANSWERS (27 December 2026, live, signed in as Dave: "only the Loading HAiGEN splash, then a
+    // completely blank white page", for thirty seconds and more). The server had stopped answering. Everything this boot reads was already
+    // on the phone except the two account settings below, which were asked of the server one after the other with fifteen seconds each,
+    // and nothing was drawn until both gave up: the splash lifts itself at ten. So the settings get a moment and are taken late if they
+    // come late, and the whole boot has a limit after which the shell opens on what the phone holds while the rest goes on behind it.
+    // Past the limit the shell is opened by the effect under this one (bootLate), and this boot goes on to its end as before.
+    let late = false;
+    const limit = setTimeout(() => { late = true; if (on) setBootLate(true); }, BOOT_LIMIT_MS);
     (async () => {
       // Audit 2026-09-11 item 6 (fixed 2026-09-13): the whole boot in one
       // guard. Any read here throwing used to skip setReady, which is a
       // blank screen until relaunch. The shell now opens on whatever loaded,
       // says so, and the tab bar falls back to the stored or default keys.
       let prof: Awaited<ReturnType<typeof profile.get>> | null = null;
+      // His areas as the boot read them, for a return to one of them: null when they could not be read.
+      let areasNow: { id: string }[] | null = null;
       try {
       prof = await profile.get();
       // SHELL-F-15 (2026-09-05): seeding used to run on every boot with "no
@@ -482,8 +556,11 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
         }
       }
       const cats = await categories.list();
+      areasNow = cats;
       if (!on) return;
       setCategoryRegistry(cats.map((c) => ({ id: c.id, name: c.data.name, color: c.data.color })));
+      // The shell is already up: the lines on it are told the names have arrived.
+      if (late) bumpCatVer((v) => v + 1);
       // Dynamic, and behind the build constant, so the real bundle never
       // contains the seed module at all (see vite.config.ts).
       if (__DEMO_SEED__ && seedDemo) {
@@ -498,10 +575,19 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       // reconciles the two by the server's own monotonic stamp and returns
       // the winner, so an offline change made here is not thrown away by a
       // launch that reaches the network.
-      const storedAppearance = await settings?.pull<Partial<Appearance>>(SETTING_APPEARANCE);
-      if (storedAppearance) appearanceRef.current.applyAppearance(storedAppearance);
-      const storedFeedback = await settings?.pull<unknown>(SETTING_FEEDBACK);
-      if (storedFeedback) feedbackRef.current.adopt(storedFeedback);
+      // Both at once, a moment's wait, and taken whenever they land: what this phone holds is already on the screen, so a server that
+      // is slow or silent costs him nothing but the account's copy arriving late.
+      const account = <T,>(key: string, take: (v: T) => void): Promise<void> =>
+        Promise.resolve(settings?.pull<T>(key)).then((v) => { if (on && v) take(v); }, () => { /* the phone's copy stands */ });
+      // A PHONE THAT HOLDS HIS SETTINGS DOES NOT WAIT FOR THEM (27 December 2026; Dave: "loading, processing, ect still are subpar", and
+      // the builder seat's measure: every open waited on this round trip before the first screen). The wait is only for a phone that
+      // holds neither, a new device, so it does not open in a look that is not his and then change. Either way both are taken when they land.
+      const held = settings?.local(SETTING_APPEARANCE) !== undefined || settings?.local(SETTING_FEEDBACK) !== undefined;
+      const both = Promise.all([
+        account<Partial<Appearance>>(SETTING_APPEARANCE, (v) => appearanceRef.current.applyAppearance(v)),
+        account<unknown>(SETTING_FEEDBACK, (v) => feedbackRef.current.adopt(v)),
+      ]);
+      if (!held) await within(both, SETTINGS_WAIT_MS);
       // 2026-09-12: and the same for whether a finished thing closes itself
       // (bigger/doneClearing.ts). Pulled for the mirror's sake only: every
       // reader takes it synchronously off the mirror, so there is nothing to
@@ -516,14 +602,32 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
         showToast({ error: true, message: "Couldn't Load Everything · Try Again in a Moment" });
       }
       if (!on) return;
+      // A RETURN IS NOT A FRESH OPEN (shell/lastPlace.ts). Read from the phone; a record is asked after for a moment and no longer, and the
+      // boot's own limit still stands over it: past it the shell is opened by the effect under this one.
+      const back = firstBoot.current ? await comeBackRef.current(areasNow) : null;
+      if (!on) return;
+      clearTimeout(limit);
       if (firstBoot.current) {
         setActive("chat");
         firstBoot.current = false;
+        if (back) walkBackRef.current(back);
       }
       setReady(true);
     })();
-    return () => { on = false; };
+    return () => { on = false; clearTimeout(limit); };
   }, [seedDemo, tasks, schedule, categories, profile, areas, goals, projects, money, people, decisions, sealSvc, ledgerSvc, gym, settings]);
+  // The boot ran past its limit: the shell opens on what the phone holds, on the conversation, while the boot goes on behind it.
+  useEffect(() => {
+    if (!bootLate || ready) return;
+    if (firstBoot.current) {
+      setActive("chat");
+      firstBoot.current = false;
+      // A return on a boot that ran late: the place the phone holds, and nothing is asked of a server that is not answering.
+      const back = comeBackLate();
+      if (back) walkBackRef.current(back);
+    }
+    setReady(true);
+  }, [bootLate, ready]);
 
   // Keep the category name/color resolver in sync when a category is created,
   // renamed, recolored, or deleted, so edits reflect live everywhere (schedule,
@@ -623,6 +727,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       if (tap.actionId === ACTION_DONE && tap.taskId) { void doneFromBanner(tap.taskId); return; }
       if (tap.actionId === ACTION_TOMORROW && tap.taskId) { void tomorrowFromBanner(tap.taskId); return; }
       if (tap.actionId === ACTION_SNOOZE && tap.taskId) { void snoozeFromBanner(tap.taskId); return; }
+      // A tap that opens something is him saying where he wants to be: a return stands down (shell/lastPlace.ts).
+      destinationAsked();
       if (tap.kind === "reminder") {
         if (tap.taskId) void openFromBanner(tap.taskId);
         else setActive("chat");
@@ -712,32 +818,58 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const agentsUnread = useAgentsUnread(supabase as unknown as RpcClient | null, agents);
   // What he sent his agents goes on sending whatever page he is on, and from where it was when the app was closed.
   useEffect(() => { if (supabase) { openTrace(userId, supabase as unknown as RpcClient); openOutbox(userId, supabase as unknown as RpcClient, fileStore); } }, [userId, fileStore]);
+  // A PROBLEM NEVER JUST SITS THERE (Dave, 26 December 2026; shared/handOff.ts). The one way a problem line or a failure toast anywhere
+  // hands itself to his agents: a post to his own Room, under a key, so the same problem handed twice in a day is one message.
+  useEffect(() => {
+    if (!supabase || !session || !userId) { setHandOffDoor(null); return; }
+    const client = supabase as unknown as RpcClient;
+    setHandOffDoor(async (body, key) => (await roomPostOnce(client, body, null, key)).ok, typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "");
+    return () => setHandOffDoor(null);
+  }, [userId, !!session]);
   // His own clock, for the intake his assistants read at check-in (0093): "today" is his, never a server's guess.
   useEffect(() => { if (supabase && session && userId) void saveOwnerClock(supabase as unknown as RpcClient, userId); }, [userId, session]);
   // A tap on a ping lands where it pointed (24 December 2026): the Room for a message, the Hub for a question, a request or trouble.
   // Every sheet says it is a dialog (10/10 item 22; shared/sheetDialog.ts).
   useEffect(() => watchSheets(), []);
-  usePhonePings(session?.access_token, (where) => {
-    if (where === "room") { goHome(); setWithAgents(true); } else jump(() => { brainIntent.fire("aihub"); setActive("brain"); });
+  // And on the exact thing (27 December 2026): the page that opens takes what the alert named (push/pingOwed.ts). Trouble is a line on
+  // Needs You, so an alert that names one opens that page; one that names nothing opens the Hub, as before.
+  usePhonePings(session?.access_token, (where, thing) => {
+    destinationAsked();
+    closeSide();
+    if (where === "room") { goHome(); setWithAgents(true); }
+    else if (thing?.kind === "trouble") sideDoors.needs();
+    else jump(() => { brainIntent.fire("aihub"); setActive("brain"); });
   });
   const spot = active + ":" + (agents ? "agents" : thread ?? "");
   // Before paint: the old page's place has to be let go of before the shorter new page drags the scroll to its top and that is taken for him.
   useLayoutEffect(() => {
     const box = scroller.current;
     if (!box) return;
-    const want = active === "chat" ? kept.current[spot] ?? 0 : 0;
+    // A RETURN (shell/lastPlace.ts): the page he is put back in opens as far down as he was. It belongs to the first place drawn after
+    // the boot and to no other, and it is let go of once it has held or he has touched the page.
+    let back = returning.current;
+    if (back && back.spot === null) back.spot = spot;
+    if (back && back.spot !== spot) back = returning.current = null;
+    const want = back ? back.top : active === "chat" ? kept.current[spot] ?? 0 : 0;
     box.scrollTo?.({ top: want, behavior: "instant" as ScrollBehavior });
     const keep = () => { kept.current[spot] = box.scrollTop; };
     let settling = want > 0 && typeof ResizeObserver !== "undefined";
-    const stop = () => { settling = false; keep(); };
-    const ro = settling ? new ResizeObserver(() => { if (settling && box.scrollTop < want) box.scrollTop = want; }) : null;
+    const hold = () => { if (settling && box.scrollTop < want) box.scrollTop = want; };
+    const ro = settling ? new ResizeObserver(hold) : null;
     if (ro && box.firstElementChild) ro.observe(box.firstElementChild);
-    const t = setTimeout(stop, settling ? 2500 : 0);
+    // The page come back to is still arriving, its code and then its lines, and what stands in the scroller is replaced under it: each
+    // thing that takes its place is watched as well, or the place is lost with the skeleton that was measured.
+    const mo = back && settling && typeof MutationObserver !== "undefined" ? new MutationObserver(() => { for (const c of Array.from(box.children)) ro?.observe(c); hold(); }) : null;
+    mo?.observe(box, { childList: true, subtree: true });
+    const stop = () => { settling = false; mo?.disconnect(); if (back && returning.current === back) returning.current = null; keep(); };
+    const t = setTimeout(stop, !settling ? 0 : back ? RETURN_SETTLE_MS : 2500);
     const onScroll = () => { if (!settling) keep(); };
     box.addEventListener("scroll", onScroll, { passive: true });
     box.addEventListener("touchstart", stop, { passive: true });
     box.addEventListener("wheel", stop, { passive: true });
-    return () => { clearTimeout(t); ro?.disconnect(); box.removeEventListener("scroll", onScroll); box.removeEventListener("touchstart", stop); box.removeEventListener("wheel", stop); };
+    // A return is held longer, so any press on the page ends it as well: a scroll bar dragged with a mouse is him too.
+    if (back) box.addEventListener("pointerdown", stop, { passive: true });
+    return () => { clearTimeout(t); ro?.disconnect(); mo?.disconnect(); box.removeEventListener("scroll", onScroll); box.removeEventListener("touchstart", stop); box.removeEventListener("wheel", stop); box.removeEventListener("pointerdown", stop); };
   }, [active, spot, sessionOpen, rootNonce]);
   // THE FIRST OPEN (Dave 2026-10-11, visual catalog, Motion): the first time a screen opens in a launch its cards rise
   // and fade in; never again on a visit. See shared/screenEntrance.ts.
@@ -750,9 +882,10 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const showChrome = active === "notes" ? notesChrome : !sessionOpen;
   const main = active === "chat" && thread === null;
 
-  // The boot splash (index.html) stays up until the shell is actually ready,
-  // then fades. This is the first real UI of a signed-in launch.
-  useEffect(() => { if (ready) dismissSplash(); }, [ready]);
+  // The boot splash (index.html) stays up until the shell is ready AND the first screen's own code has arrived and drawn, then fades: it
+  // used to lift on an empty page (shared/splash.ts, dismissSplashAfter). The wait has its own limit, so a file that never comes holds nothing.
+  // On a return the first screen is the page he is put back in, so it is that page's code the launch screen waits for, under the same limit.
+  useEffect(() => { if (ready) return dismissSplashAfter(firstCode.current ?? ChatFlow.preload()); }, [ready]);
 
   // THE MONTHLY SEAL (2026-08-25): once the shell is up, check whether the
   // previous month still needs its record and write it silently. Fire and
@@ -775,39 +908,17 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       .catch(() => { /* a missed boundary retries on the next open */ });
   }, [ready, sealSvc, gym, goals, tasks, decisions, people, categories, schedule]);
 
-  if (!ready) return <div className="app-shell"><div className="app-scroll" /></div>;
-
-  // The place a jump would return TO is the place you are standing in now.
-  placeRef.current = { key: originPlace(active, areaFromLife), seg: lifeSegment };
-
-  // THE DAY'S FLOW, NEVER TWICE AT ONCE. As Needs You and as Full Day it is a page; on the opening screen only its once-a-day jobs run (the sweep,
-  // autopay, the draft), because the chat stands alone there (Dave, 23 December 2026, 12:41 AM: "Nothing stacked on top of it").
-  const dayFlow = (home: HomeDoors | undefined, jobsOnly = false) => <TodayFlow home={home} jobsOnly={jobsOnly} remindersOpen={remindersIntent.value} remindersNonce={remindersIntent.nonce} onRemindersOpened={remindersIntent.clear} onOpenAgents={() => jump(() => { brainIntent.fire("aihub"); setActive("brain"); })} onReviewChat={() => jump(() => { setThread(null); setActive("chat"); })} key={dayKey} focusOpen={focusIntent.value === true} focusNonce={focusIntent.nonce} onFocusOpened={focusIntent.clear} onStartNow={(id) => jump(() => { startIntent.fire(id); goLife("tasks"); })} reminderOpenId={reminderIntent.value} reminderNonce={reminderIntent.nonce} onReminderOpened={reminderIntent.clear} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onGoSchedule={() => jump(() => setActive("schedule"))} onGoTasks={() => askTalkBar("What's due today?")} onGoTasksAll={() => askTalkBar("What's open?")} onGoTasksOverdue={() => askTalkBar("What's late?")} onProfile={() => { setMoreRoute("account"); setActive("more"); }} onEditRoutine={goToRoutine} onGoEmail={(threadId?: string, draftId?: string) => jump(() => { if (threadId) mailIntent.fire(threadId); else mailIntent.clear(); if (draftId) draftIntent.fire(draftId); else draftIntent.clear(); setActive("messages"); })} onGoEmailFocus={(focus) => jump(() => { emailFocusIntent.fire(focus); setActive("messages"); })} onGoConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenNote={navigateToNote} onOpenProject={(id) => void navigateToEntity("project", id)} onRestoreSpot={(kind, id) => { if (kind === "note") navigateToNote(id); else if (kind === "gym") { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); } else void navigateToEntity(kind, id); }}
-          /* UP-MIND-24 (2026-09-05): the meeting line's two taps. Both go to
-             screens that already answer the question: the person's own card
-             for what is open, and Chat for what you told them. */
-          onOpenPerson={(personId) => void navigateToEntity("person", personId)}
-          onAskSaid={(personId) => jump(() => { setThread(null); chatAskIntent.fire(personId); setActive("chat"); })} onGoBigger={(goalId?: string) => { if (goalId) jump(() => { goalIntent.fire(goalId); goLife("goals"); }); else askTalkBar("How are my goals?"); }} />;
-  const dayDoors: HomeDoors = {
-    full: () => jump(() => setActive("today")),
-    focus: openFocus,
-    visit: (k) => {
-      // A decision is reviewed in the conversation, where its card is.
-      if (k === "chat") { goHome(); return; }
-      jump(() => { if (k === "aihub") { brainIntent.fire("aihub"); setActive("brain"); return; } if (k === "more") setMoreRoute(null); setActive(k); });
-    },
-  };
   const newChat = () => { setOrigin(null); setWithAgents(false); setThread(newChatId(userId)); setActive("chat"); };
   // A line of the sidebar is a fresh start: the place opens at its own root with the way back to the conversation, never to the last place.
   // `hub` is the place the page lives inside (Contacts in Brain): its back leads to the conversation too, never to a place he was not in.
-  const open = (run: () => void, hub?: string) => { clearAllRef.current(); setOrigin(hub ? { key: "chat", label: "Conversation", hub } : null); setMoreRoute(null); setRootNonce((n) => n + 1); run(); };
+  const open = (run: () => void, hub?: string) => { clearAllRef.current(); setOrigin(hub ? { key: "chat", label: "Conversation", hub } : null); setRemFromTasks(false); setMoreRoute(null); setRootNonce((n) => n + 1); run(); };
   const sideDoors: SideDoors = {
     main: goHome,
     needs: () => open(() => setActive("needs")),
     newChat,
     chat: (id) => { setOrigin(null); setWithAgents(false); setThread(id); setActive("chat"); },
     place: (k) => open(() => { if (k === "life") setLifeList(null); setActive(k); }),
-    list: (k) => open(() => goLife(k, k)),
+    list: (k, at) => open(() => goLife(k, k, at ?? null)),
     brain: (k) => k === "room" ? open(() => { setThread(null); setWithAgents(true); setActive("chat"); }) : open(() => { brainIntent.fire(k); setActive("brain"); }, "Brain"),
     area: (id) => open(() => { brainIntent.fire(id); setActive("brain"); }, "Brain"),
     training: (id) => open(() => { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); }, "Brain"),
@@ -820,8 +931,124 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     record: (kind, id) => { if (kind === "category") open(() => { brainIntent.fire(id); setActive("brain"); }, "Brain"); else void navigateToEntity(kind, id); },
   };
 
+  /** A page he asked the conversation for by name (chat/doors.ts), opened the way its line in the sidebar opens it. */
+  const openDoor = (key: string) => {
+    const door = doorBy(key), go = (health?: string) => door?.open(sideDoors, health);
+    void categories.list().then((l) => go(l.find((c) => effectiveKind(c.data) === "health")?.id), () => go());
+  };
+
+  // A RETURN IS NOT A FRESH OPEN (Dave's list of 26 December 2026, line 25; shell/lastPlace.ts). His redesign stands: a fresh open is the
+  // conversation with nothing stacked on it. But a page iOS threw away while he was in another app loads from nothing when he is back, and
+  // to him he never left. So where he stands is kept on the phone as he moves and as the page is hidden, and a load that finds a place
+  // newer than the window walks back into it through the menu's own doors: the back, the lit line and the page are what a tap would have made.
+  const lineOpen = usePlaceOpen(), spotOpen = useSpotOpen();
+  const here: Place | null = (() => {
+    // The main conversation is where every fresh open lands: nothing is kept, so nothing is returned to.
+    if (active === "chat") return agents ? { at: "room" } : thread === null ? null : { at: "chat", id: thread };
+    if (active === "needs") return { at: "needs" };
+    if (active === "more") return { at: "setting", route: spotOpen && "route" in spotOpen ? spotOpen.route : "settings" };
+    if (active === "today") return lineOpen === "reminders" ? { at: "reminders" } : { at: "place", key: "today" };
+    if (active === "life") return lineOpen === "goals" || lineOpen === "projects" ? { at: "list", key: lineOpen } : lineOpen === "tasks" || lineOpen === "waiting" ? { at: "list", key: "tasks" } : { at: "place", key: "life" };
+    if (active !== "brain") return { at: "place", key: active };
+    // A page inside the Brain names its own line (shell/whereOpen.ts). Training stands inside its area, and its door needs the area.
+    const area = placesOpen().find((k) => k.startsWith("area-"))?.slice(5);
+    if (area) return lineOpen === "training" ? { at: "training", id: area } : { at: "area", id: area };
+    if (lineOpen === "room") return { at: "room" };
+    return lineOpen ? { at: "brain", key: lineOpen === "triage" ? "contacts" : lineOpen } : { at: "place", key: "brain" };
+  })();
+  const hereRef = useRef<{ place: Place | null; record: OpenRecord | null }>({ place: null, record: null });
+  hereRef.current = { place: here, record: here && here.at !== "room" && here.at !== "chat" && spotOpen && "record" in spotOpen ? spotOpen.record : null };
+  const hereKey = JSON.stringify(hereRef.current);
+  // Written when the place changes and when the page is hidden, never as he scrolls. Not before the boot has read it: until the shell is
+  // up, what the phone holds is the place he is coming back to.
+  useEffect(() => {
+    if (!ready) return;
+    const keep = () => keepPlace(userId, hereRef.current.place, hereRef.current.record, returning.current?.top ?? scroller.current?.scrollTop ?? 0);
+    keep();
+    const hidden = () => { if (document.visibilityState === "hidden") keep(); };
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", keep);
+    return () => { document.removeEventListener("visibilitychange", hidden); window.removeEventListener("pagehide", keep); };
+  }, [ready, userId, hereKey]);
+  /** The place to put him back in on a boot that ran late: what the phone holds, with nothing asked of a server that is not answering. */
+  const comeBackLate = (): Kept | null => {
+    if (explicitDestinationAtBoot()) return null;
+    const back = returnPlace(userId);
+    return back?.record ? { place: back.place, scroll: 0, when: back.when } : back;
+  };
+  comeBackRef.current = async (areasNow) => {
+    // AN EXPLICIT DESTINATION WINS: a link or a notification's tap that named where to go is where he is going (lastPlace's one check).
+    if (explicitDestinationAtBoot()) return null;
+    const back = returnPlace(userId);
+    if (!back) return null;
+    const p = back.place;
+    // An area that is gone is no place any more: the conversation, and nothing said.
+    if ((p.at === "area" || p.at === "training") && areasNow && !areasNow.some((c) => c.id === p.id)) return null;
+    if (!back.record) return back;
+    const there = store && userId ? await answered(store.read(userId, back.record.id), RECORD_CHECK_MS) : null;
+    // No answer in the moment: the place the record was in, without it. An answer of nothing: it was deleted, so the conversation.
+    if (!there) return { place: p, scroll: 0, when: back.when };
+    return there.is ? back : null;
+  };
+  walkBackRef.current = (back) => {
+    const r = back.record;
+    // A record's own page stands over its list, whichever page he reached it from: the menu's door to that list, then the record on it.
+    // So its own back leads to its list and that list's leads to the conversation, as if he had walked there.
+    const p: Place = !r ? back.place : r.kind === "note" ? { at: "place", key: "notes" } : r.kind === "person" ? { at: "brain", key: "contacts" }
+      : r.kind === "decision" ? { at: "brain", key: "decisions" } : { at: "list", key: r.kind === "goal" ? "goals" : "projects" };
+    if (p.at === "room") sideDoors.brain("room");
+    else if (p.at === "chat") { if (p.id === COACH_THREAD) sideDoors.coach(); else sideDoors.chat(p.id); }
+    else if (p.at === "needs") sideDoors.needs();
+    else if (p.at === "reminders") sideDoors.reminders();
+    else if (p.at === "place") sideDoors.place(p.key);
+    else if (p.at === "list") sideDoors.list(p.key);
+    else if (p.at === "brain") sideDoors.brain(p.key);
+    else if (p.at === "area") sideDoors.area(p.id);
+    else if (p.at === "training") sideDoors.training(p.id);
+    else sideDoors.setting(p.route as MoreRoute);
+    if (r) ({ note: noteIntent, person: personIntent, decision: decisionIntent, project: projectIntent, goal: goalIntent })[r.kind].fire(r.id);
+    // A conversation stands on its newest line by its own rule (chat/ChatFlow.tsx); a page is put back as far down as he was.
+    returning.current = back.scroll > 0 && p.at !== "room" && p.at !== "chat" ? { top: back.scroll, spot: null } : null;
+    firstCode.current = firstScreenCode(back);
+  };
+
+  if (!ready) return <div className="app-shell"><div className="app-scroll" /></div>;
+
+  // The place a jump would return TO is the place you are standing in now.
+  placeRef.current = { key: originPlace(active, areaFromLife), seg: lifeSegment };
+
+  // THE DAY'S FLOW, NEVER TWICE AT ONCE. As Needs You and as Full Day it is a page; on the opening screen only its once-a-day jobs run (the sweep,
+  // autopay, the draft), because the chat stands alone there (Dave, 23 December 2026, 12:41 AM: "Nothing stacked on top of it").
+  const dayFlow = (home: HomeDoors | undefined, jobsOnly = false) => <TodayFlow home={home} jobsOnly={jobsOnly}{...(remFromTasks ? { remindersFrom: { label: "All Tasks", onBack: () => { setRemFromTasks(false); setActive("life"); } } } : {})} remindersOpen={remindersIntent.value} remindersNonce={remindersIntent.nonce} onRemindersOpened={remindersIntent.clear} onOpenAgents={() => jump(() => { brainIntent.fire("aihub"); setActive("brain"); })} key={dayKey} focusOpen={focusIntent.value === true} focusNonce={focusIntent.nonce} onFocusOpened={focusIntent.clear} onStartNow={(id) => jump(() => { startIntent.fire(id); goLife("tasks"); })} reminderOpenId={reminderIntent.value} reminderNonce={reminderIntent.nonce} onReminderOpened={reminderIntent.clear} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onGoSchedule={() => jump(() => setActive("schedule"))} onGoTasks={() => askTalkBar("What's due today?")} onGoTasksAll={() => jump(() => goLife("tasks", "tasks"))} onGoTasksOverdue={() => askTalkBar("What's late?")} onProfile={() => { setMoreRoute("account"); setActive("more"); }} onEditRoutine={goToRoutine} onGoEmail={(threadId?: string, draftId?: string) => jump(() => { if (threadId) mailIntent.fire(threadId); else mailIntent.clear(); if (draftId) draftIntent.fire(draftId); else draftIntent.clear(); setActive("messages"); })} onGoEmailFocus={(focus) => jump(() => { emailFocusIntent.fire(focus); setActive("messages"); })} onGoConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenNote={navigateToNote} onOpenProject={(id) => void navigateToEntity("project", id)} onRestoreSpot={(kind, id) => { if (kind === "note") navigateToNote(id); else if (kind === "gym") { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); } else void navigateToEntity(kind, id); }}
+          /* UP-MIND-24 (2026-09-05): the meeting line's two taps. Both go to
+             screens that already answer the question: the person's own card
+             for what is open, and Chat for what you told them. */
+          onOpenPerson={(personId) => void navigateToEntity("person", personId)}
+          onAskSaid={(personId) => jump(() => { setThread(null); chatAskIntent.fire(personId); setActive("chat"); })} onGoBigger={(goalId?: string) => { if (goalId) jump(() => { goalIntent.fire(goalId); goLife("goals"); }); else askTalkBar("How are my goals?"); }} />;
+  const dayDoors: HomeDoors = {
+    full: () => jump(() => setActive("today")),
+    tasks: (at) => jump(() => goLife("tasks", "tasks", at ?? null)),
+    focus: openFocus,
+    visit: (k) => {
+      // A decision is reviewed in the conversation, where its card is.
+      if (k === "chat") { goHome(); return; }
+      jump(() => { if (k === "aihub") { brainIntent.fire("aihub"); setActive("brain"); return; } if (k === "more") setMoreRoute(null); setActive(k); });
+    },
+  };
+  // The shell's own doors a settings page asks for, wherever that page is opened from (more/doors.tsx): Settings itself, or the page of its
+  // subject since Settings became a closed list of five (26 December 2026).
+  const settingsDoors: SettingsDoors = {
+    onSignOut: backendConfigured ? signOut : undefined,
+    onArrangeSidebar: () => { setArrange((n) => n + 1); setSide(true); },
+    onArrange: () => jump(() => { setActive("needs"); askDayPanel("arrange"); }),
+    onPermissions: () => jump(() => { setActive("needs"); askDayPanel("tools"); }),
+    onAssistants: () => jump(() => { brainIntent.fire("aihub"); setActive("brain"); }),
+    onSubscription: () => sideDoors.setting("subscription"),
+  };
+
   return (
     <NavOriginProvider value={{ origin, back: navBack, claim, claimed: claims > 0, clear: clearOrigin }}>
+    <SettingsDoorsContext.Provider value={settingsDoors}>
     <GoogleSessionProvider>
     <GoogleAutoImport />
     {/* TRACK 3 (2026-09-19): a stranger books an hour through the public link
@@ -858,7 +1085,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     <div className={"app-shell" + (active === "chat" ? " quiet-shell" : "") + (wide && showChrome ? " shell-split" : "")}>
       {/* The one bar of the app (shell/TopBar.tsx). A live workout and an open note own the whole screen, as they always have. */}
       {showChrome && <TopBar waiting={waiting} onMenu={() => setSide(true)} onCapture={() => openCapture("type")}
-        {...(active === "chat" && !agents && thread !== null ? { back: <ReturnPill home={goHome} />, title: thread === COACH_THREAD ? "AI Coach Chat" : "" } : active === "chat" ? { onNew: newChat, front: <FrontSwitch agents={agents} unread={agentsUnread} onPick={setWithAgents} /> } : { back: <ReturnPill home={goHome} />, title: active === "more" ? "Settings" : active === "life" && lifeList ? (lifeList === "goals" ? "Goals" : "Projects") : DESTINATIONS.find((d) => d.key === active)?.label ?? "" })} />}
+        {...(active === "chat" && !agents && thread !== null ? { back: <ReturnPill home={goHome} />, title: thread === COACH_THREAD ? "AI Coach Chat" : "" } : active === "chat" ? { onNew: newChat, front: <FrontSwitch agents={agents} unread={agentsUnread} onPick={setWithAgents} /> } : { back: <ReturnPill home={goHome} />, title: active === "more" ? "Settings" : active === "life" && lifeList ? (lifeList === "goals" ? "Goals" : lifeList === "tasks" ? "All Tasks" : "Projects") : DESTINATIONS.find((d) => d.key === active)?.label ?? "" })} />}
       <div className="app-scroll" ref={scroller}>
         {/* key remounts the flow per tab; no transition class: tab switches
             are instant, like native iOS (RDB, Dave 2026-07-29) */}
@@ -870,7 +1097,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
             tripped instance). The root boundary in main.tsx stays as the
             outermost fallback for pre-shell crashes (Sign In, onboarding),
             where no tab bar exists yet. */}
-        <Suspense fallback={<SkeletonScreen hero={false} />}>
+        <Suspense fallback={<SkeletonScreen />}>
         <ErrorBoundary key={active + ":" + rootNonce}>
         <div key={active + ":" + rootNonce}>
         {/* TODAY-F-02 (2026-09-05): keyed on the local date as well as the
@@ -881,7 +1108,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
         {active === "today" && dayFlow(undefined)}
         {active === "needs" && dayFlow(dayDoors)}
         {active === "chat" && dayFlow(undefined, true)}
-        {active === "life" && <LifeFlow list={lifeList} segment={lifeSegment} segmentNav={lifeNav} taskOpenId={taskIntent.value} taskNonce={taskIntent.nonce} onTaskOpened={taskIntent.clear} startOpenId={startIntent.value} startNonce={startIntent.nonce} onStartConsumed={startIntent.clear} projectOpenId={projectIntent.value} projectNonce={projectIntent.nonce} onProjectOpened={projectIntent.clear} goalOpenId={goalIntent.value} goalNonce={goalIntent.nonce} onGoalOpened={goalIntent.clear} onOpenNote={navigateToNote} onWhatNow={openFocus} onOpenDecision={(id) => void navigateToEntity("decision", id)} onGoEmail={(threadId) => jump(() => { mailIntent.fire(threadId); setActive("messages"); })} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenCategory={(id) => { setAreaFromLife(true); void navigateToEntity("category", id); }} />}
+        {active === "life" && <LifeFlow list={lifeList} listAt={lifeAt} segment={lifeSegment} segmentNav={lifeNav} taskOpenId={taskIntent.value} taskNonce={taskIntent.nonce} onTaskOpened={taskIntent.clear} startOpenId={startIntent.value} startNonce={startIntent.nonce} onStartConsumed={startIntent.clear} projectOpenId={projectIntent.value} projectNonce={projectIntent.nonce} onProjectOpened={projectIntent.clear} goalOpenId={goalIntent.value} goalNonce={goalIntent.nonce} onGoalOpened={goalIntent.clear} onOpenNote={navigateToNote} onWhatNow={openFocus} onOpenDecision={(id) => void navigateToEntity("decision", id)} onGoEmail={(threadId) => jump(() => { mailIntent.fire(threadId); setActive("messages"); })} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenCategory={(id) => { setAreaFromLife(true); void navigateToEntity("category", id); }} onOpenPlace={() => { setRemFromTasks(true); remindersIntent.fire(true); setActive("today"); }} />}
         {active === "schedule" && <ScheduleFlow core onEditRoutine={goToRoutine} openId={eventIntent.value} openNonce={eventIntent.nonce} onOpenConsumed={eventIntent.clear} onNavigate={(kind, id) => void navigateToEntity(kind, id)} onFocus={openFocus} />}
         {active === "brain" && <BrainFlow openKey={brainIntent.value} openNonce={brainIntent.nonce} onKeyConsumed={brainIntent.clear} routineBlockId={routineBlockIntent.value} onRoutineBlockConsumed={routineBlockIntent.clear} personOpenId={personIntent.value} personNonce={personIntent.nonce} onPersonConsumed={personIntent.clear} decisionOpenId={decisionIntent.value} decisionNonce={decisionIntent.nonce} onDecisionConsumed={decisionIntent.clear} factOpenId={factIntent.value} factNonce={factIntent.nonce} onFactConsumed={factIntent.clear} onOpenNote={navigateToNote} onOpenNotes={() => jump(() => setActive("notes"))} onOpenProject={(id) => void navigateToEntity("project", id)} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenMoney={() => jump(() => setActive("money"))} autoOpenGym={gymIntent.value === true} gymNonce={gymIntent.nonce} onGymConsumed={gymIntent.clear} openWorkoutId={workoutIntent.value} workoutNonce={workoutIntent.nonce} onWorkoutConsumed={workoutIntent.clear} healthLogKey={healthLogIntent.value} healthLogNonce={healthLogIntent.nonce} onHealthLogConsumed={healthLogIntent.clear} />}
         {active === "notes" && <NotesFlow seed={seedDemo} onChrome={(c) => setNotesChrome(c.tabBar)} onNavigate={navigateToEntity} openId={noteIntent.value} openNonce={noteIntent.nonce} onOpenConsumed={noteIntent.clear} />}
@@ -900,7 +1127,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
           askText={chatQuestionIntent.value}
           askTextNonce={chatQuestionIntent.nonce}
           onAskTextConsumed={chatQuestionIntent.clear}
-          onOpen={(kind, id) => { if (kind === "room") setWithAgents(true); else void navigateToEntity(kind, id); }}
+          onOpen={(kind, id) => { if (kind === "room") setWithAgents(true); else if (kind === "door") openDoor(id); else if (kind === "needs") sideDoors.needs(); else void navigateToEntity(kind, id); }}
           // UP-MIND-22: the draft is already written and stored; this opens
           // the composer on it. Nothing sends without the user's tap there.
           onCompose={() => jump(() => { composeIntent.fire("chat"); setActive("messages"); })}
@@ -908,12 +1135,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
 
         {active === "more" && (
           <MoreFlow
-            onSignOut={backendConfigured ? signOut : undefined}
             openRoute={moreRoute}
             onRouteConsumed={() => setMoreRoute(null)}
-            onArrangeSidebar={() => { setArrange((n) => n + 1); setSide(true); }}
-            onArrange={() => jump(() => { setActive("needs"); askDayPanel("arrange"); })}
-            onPermissions={() => jump(() => { setActive("needs"); askDayPanel("tools"); })}
           />
         )}
         </div>
@@ -940,6 +1163,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       {captureOpen && <ErrorBoundary fallback={null} onFail={() => { setCaptureOpen(false); showToast({ error: true, message: "Couldn't Open Quick Capture · Try Again" }); }}><Suspense fallback={null}><QuickCapture ai={ai} screen={active} listen={captureListen} onClose={() => { setCaptureOpen(false); setCaptureListen(false); }} onOpen={(kind, id) => void navigateToEntity(kind, id)} onAsk={(q) => { setCaptureOpen(false); askTalkBar(q); }} /></Suspense></ErrorBoundary>}
     </div>
     </GoogleSessionProvider>
+    </SettingsDoorsContext.Provider>
     </NavOriginProvider>
   );
 }

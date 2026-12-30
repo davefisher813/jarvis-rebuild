@@ -63,6 +63,14 @@ WebKit here is the Linux build, not iOS: the same engine family, without the iPh
 - Fix: hold both reloads while there are words in the box, a field has focus, an answer or a send is on the way, or a workout is running (Duet). Do it at the next quiet moment. When a reload can't be avoided, the draft, the logged sets, the elapsed time and the rest timer come back with it (Dot). The build already on his phone will still reload once for the next deploy.
 - To answer the next one: keep a one line reason for each start (deploy reload, worker reload, fresh start, error). No message text.
 
+**26 December 2026: where this ended.**
+
+- Both reloads now wait while he is typing, sending or in a workout. Live since `a5e5389` or earlier.
+- What threw him out that night is **still not known**. Seven days of the server's error log hold no crash that fits. This is not claimed as found.
+- The next one will say. The phone keeps one line for each start: when, why (opened, an update, he asked, a page that would not load) and how the one
+  before it ended (left, stopped, an error). Settings, System, Advanced, This Device: "Last Start". No words he typed are kept (`src/shared/startNote.ts`).
+- "Stopped" means the app never got to say goodbye, which is what a crash or iOS closing it looks like. It cannot tell those two apart.
+
 ## Checked and ruled out
 
 - Duplicate messages: `ChatService.list()` already matches a sent message to its saved copy by id.
@@ -85,6 +93,9 @@ WebKit here is the Linux build, not iOS: the same engine family, without the iPh
 Chat, shared, shell and laws, in four parts: 2,379 passed. Three test files failed in that run, all from this machine: two needed `CHROMIUM_PATH`, one timed out with four parts running at once. Run again on the trial, all three passed (55 tests). Types are clean and `tools/bar-gate.mjs` passes. The full suite was not run.
 
 ## On his iPhone
+
+26 December 2026: still not confirmed on his phone. No seat can do it; every run here is Chromium. In those runs typing moves nothing. The grey bar
+directly over the keyboard is iPhone's own and only the native app can hide it.
 
 1. Type a long sentence. Nothing above the box moves unless the box grows.
 2. The top bar stays put with the keyboard up, and nothing smears under the clock.

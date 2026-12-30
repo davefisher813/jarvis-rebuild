@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import { readWhatNow, whatNowAnswer, readFind, findAnswer } from "./oneDoor";
 import { runSearch } from "../search/search";
 import type { TaskItem } from "../tasks/TasksService";
+import { daysBetween } from "../schedule/calendar";
+import { weekdayShortDate } from "../shared/dateFormat";
 
 // The remodel, stage 1 (Alfred's audit on Dave's order, 2026-12-19): "What should I do now is the Briefing's job and the talk
 // bar's job." "Asking is searching now. The talk bar does it." Both answer from the records, with no model.
@@ -43,6 +45,7 @@ describe("the one door", () => {
 });
 
 import { readTaskList, taskListAnswer, readBigger, biggerAnswer } from "./oneDoor";
+import { allTasks, openCount, openTasks } from "../tasks/allTasks";
 
 describe("the task lists and the bigger picture fold into the talk bar (remodel stage 2b, audit items 7 to 10)", () => {
   const today = "2030-03-10";
@@ -64,12 +67,32 @@ describe("the task lists and the bigger picture fold into the talk bar (remodel 
   });
   it("answers each list from the records, every task a ref, done ones left out", () => {
     const tasks = [tk("late", "2030-03-01"), tk("due", today), tk("later", "2030-04-01"), tk("none", null), tk("done", "2030-03-01", true)];
-    expect(taskListAnswer("late", tasks, today)).toEqual({ text: "1 Late", refs: [{ kind: "task", id: "late", label: "Task late" }] });
+    // Each says when it is due or how late it is: "2 Due Today" with nothing under it is a count, and he asked what they are (27 December 2026).
+    expect(taskListAnswer("late", tasks, today)).toEqual({ text: "1 Late", refs: [{ kind: "task", id: "late", label: "Task late", when: `${daysBetween("2030-03-01", today)} Days Late` }] });
+    expect(taskListAnswer("due", tasks, today).refs.find((r) => r.id === "due")).toMatchObject({ when: "Due Today" });
+    expect(taskListAnswer("open", tasks, today).refs.find((r) => r.id === "later")).toMatchObject({ when: `Due ${weekdayShortDate("2030-04-01")}` });
+    expect(taskListAnswer("open", tasks, today).refs.find((r) => r.id === "none")).not.toHaveProperty("when");
     expect(taskListAnswer("due", tasks, today).refs.map((r) => r.id).sort()).toEqual(["due", "late"]);
     expect(taskListAnswer("open", tasks, today).refs).toHaveLength(4);
     // Thirteen late are thirteen links: the list says the count and opens in full.
     expect(taskListAnswer("late", Array.from({ length: 13 }, (_, i) => task("x" + i, "Old " + i, "2020-01-01")), today).refs).toHaveLength(13);
     expect(taskListAnswer("late", [], today)).toEqual({ text: "Nothing Late", refs: [] });
+  });
+  // ONE COUNT (Dave's walk of 28 December 2026: the conversation said 17 open and the All Tasks page said 14). The number is the page's, and a reminder is
+  // said as its own number: the page has never called one a task.
+  it("says the All Tasks page's own number for what is open, and his reminders beside it", () => {
+    const rem = (id: string) => ({ id, data: { text: "Ring " + id, done: false, reminder: { time: "08:00", repeat: { kind: "daily" } } } }) as never;
+    const held = { id: "held", data: { text: "Task held", due: null, done: false, blockedBy: { what: "the permit", since: "2030-03-01" } } } as never;
+    const tasks = [tk("late", "2030-03-01"), tk("due", today), tk("later", "2030-04-01"), tk("none", null), held, tk("done", "2030-03-01", true), rem("a"), rem("b"), rem("c")];
+    const page = openCount(allTasks(tasks, today)), a = taskListAnswer("open", tasks, today);
+    expect(openTasks(tasks, today)).toHaveLength(page);
+    expect(a.text).toBe(`${page} Open \u00b7 3 Reminders`);
+    expect(a.refs.filter((r) => !r.as)).toHaveLength(page);
+    expect(a.refs.filter((r) => r.as === "reminder").map((r) => r.id)).toEqual(["a", "b", "c"]);
+    expect(taskListAnswer("open", [tk("one", null), rem("a")], today).text).toBe("1 Open \u00b7 1 Reminder");
+    expect(taskListAnswer("open", [rem("a")], today).text).toBe("Nothing Open \u00b7 1 Reminder");
+    expect(taskListAnswer("open", [tk("one", null)], today).text).toBe("1 Open");
+    expect(taskListAnswer("open", [tk("done", null, true)], today)).toEqual({ text: "Nothing Open", refs: [] });
   });
   it("names goals and projects as refs to open", () => {
     expect(biggerAnswer("goals", [{ id: "g", title: "Run", facts: ["No Tasks Yet"] }])).toEqual({ text: "1 Goal", refs: [{ kind: "goal", id: "g", label: "Run" }] });

@@ -198,27 +198,23 @@ describe("ChatService", () => {
 });
 
 describe("law: chat pipeline is deterministic before AI", () => {
-  // The source order in ChatFlow is the law: commands run first, deterministic
-  // Q&A second, and only a null from both reaches ai.complete. Pinned here
-  // structurally so a refactor cannot quietly put the billed call first.
-  it("ChatFlow places parseCommand and answerQuestion before ai.complete", async () => {
+  // The law is the ORDER, unchanged since it was written: what he said is read by the app's own code first, against his own records, and only what
+  // that is not sure of reaches the billed call. Pinned here structurally so a refactor cannot quietly put the billed call first.
+  // 26 December 2026: commands, questions and captures are read in one place now (wholeLine.ts), so that is what has to come first. What is left
+  // of the line goes to `theRest`, the only caller of `askModel`, which holds the chat's only calls to the model.
+  it("ChatFlow reads the whole line in code before the model is asked, and only what is left of it reaches the model", async () => {
     const fs = await import("node:fs");
     const src = fs.readFileSync(new URL("./ChatFlow.tsx", import.meta.url), "utf8");
-    // UP-MIND-04 (2026-09-05): both now read `asked`, the follow-up rewrite
-    // of what was typed. The law is the ORDER, which is unchanged: commands
-    // first, deterministic Q&A second, the billed call only after both.
-    const cmdAt = src.indexOf("parseCommand(asked)");
-    const qaAt = src.indexOf("answerQuestion(asked");
-    // UP-MIND-22 (2026-09-05): the CHAT call specifically. A draft command
-    // is a command, so it resolves before the Q&A layer by design, and it
-    // spends a model call of its own inside that handler; a bare
-    // "ai.complete(" probe found that one and read the pipeline backwards.
-    // The law is unchanged: the billed answer call comes after both
-    // deterministic layers. Its marker is the same one the next test pins.
-    const aiAt = src.indexOf('{ kind: "chat", background: false,');
-    expect(cmdAt).toBeGreaterThan(-1);
-    expect(qaAt).toBeGreaterThan(cmdAt);
-    expect(aiAt).toBeGreaterThan(qaAt);
+    const send = src.slice(src.indexOf("const send = async ("));
+    const code = send.indexOf("await wholeLine(text, l.desk, l.c, l.asked);\n"), done = send.indexOf("await carry(l, parts)"), rest = send.indexOf("await theRest(l, left,");
+    expect(code).toBeGreaterThan(-1);
+    expect(done).toBeGreaterThan(code);
+    expect(rest).toBeGreaterThan(done);
+    // One way to the model, from what is left over.
+    expect(src.match(/\baskModel\(/g)).toHaveLength(1);
+    const model = src.slice(src.indexOf("const askModel = async ("), src.indexOf("const send = async ("));
+    expect(model).toContain('{ kind: "chat", background: false,');
+    expect(src.replace(model, "")).not.toContain('kind: "chat", background: false');
   });
 
   it("the chat AI call is foreground kind chat", async () => {

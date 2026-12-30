@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FIT_PLAIN, FIT_STEPS, FIT_TOOLS, dayAskAnswer, deleteCard, fitForAI, neverFiled, readClock, readDayAsk, readDelete, readErrand, readNeverMind, readNextAsk, readNonsense, readUndo, tasksToDelete } from "./readLine";
 import { clockForModel, dayPlus, isoOf } from "../ai/clock";
 import { chatSystemPrompt } from "./chatPrompt";
-import { chatToolPrompt } from "./tools/toolPrompt";
+import { beforeHisLine, chatToolPrompt } from "./tools/toolPrompt";
 
 // Dave's own phone, 22 December 2026, 10:37 PM: a question, a command, nonsense and a real thing to do were all answered "Saved:".
 const now = new Date();
@@ -63,10 +63,18 @@ describe("the app knows what day it is", () => {
     const at = new Date(2026, 11, 22, 22, 37);
     expect(clockForModel(at)).toContain("Today is 2026-12-22");
     expect(clockForModel(at)).toContain("Wednesday 2026-12-23");
-    for (const p of [chatSystemPrompt("ctx"), chatToolPrompt("ctx")]) {
-      expect(p.instructions).toContain(`Today is ${isoOf(new Date())}`);
-      expect(p.context).toBe("ctx");
-    }
+    const plain = chatSystemPrompt("ctx");
+    expect(plain.instructions).toContain(`Today is ${isoOf(new Date())}`);
+    expect(plain.context).toBe("ctx");
+    // With tools (26 December 2026), what never changes stands first and is the same letters every time; his records and the clock stand in front of his line.
+    const [one, two] = [chatToolPrompt(), chatToolPrompt()];
+    expect(one).toEqual(two);
+    expect(JSON.stringify(one)).not.toMatch(/\b20\d\d-\d\d-\d\d\b/);
+    const before = beforeHisLine("ctx", "CITE", true, at);
+    expect(before).toContain("Today is 2026-12-22");
+    expect(before.indexOf("ctx")).toBeLessThan(before.indexOf("CITE"));
+    expect(before).toContain("From the app, not the person");
+    expect(before.trimEnd().endsWith("What follows is what the person sent.)")).toBe(true);
   });
   it("answers with what is on it, and says so when nothing is", async () => {
     const ask = readDayAsk("What's my schedule tomorrow.")!;
@@ -143,7 +151,8 @@ it("after midnight, tomorrow says which day it means", () => {
 it("the short words for next and undo do not swallow real lines", () => {
   for (const t of ["what's next", "Whats next?", "when is my next meeting", "First thing tomorrow?", "how much time until my next event"]) expect(readNextAsk(t), t).not.toBeNull();
   for (const t of ["next week buy eggs", "what's next for the roof project", "first thing to fix"]) expect(readNextAsk(t), t).toBeNull();
-  expect(readUndo("undo that")).toBe(true);
+  for (const t of ["undo that", "that last thing put it back", "What you just changed a second ago take it back", "reverse what just happened", "can you make it go back to how it was"]) expect(readUndo(t), t).toBe(true);
+  for (const t of ["what you just did was great", "the last thing I need is another meeting", "put it back on the shelf by Friday"]) expect(readUndo(t), t).toBe(false);
   for (const t of ["undo the bolts on the gate", "put back the ladder"]) expect(readUndo(t), t).toBe(false);
 });
 

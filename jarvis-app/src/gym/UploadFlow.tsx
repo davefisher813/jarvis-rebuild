@@ -3,14 +3,13 @@ import { PageHero } from "../core/CorePage";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { AIService } from "../ai/AIService";
-import { buildVisionMessage } from "../ai/AIService";
 import { JARVIS_VOICE } from "../ai/voice";
 import { EXTRACT_PROMPT, parseProgramExtract, cleanPastedText } from "./extract";
 import { targetLine } from "./measures";
 import { MEASURE_LABEL, type ProgramData, type Exercise } from "./types";
 import ExerciseSheet from "./ExerciseSheet";
 import { showToast } from "../shared/toast";
-import { encodeImageForVision } from "../shared/imageEncode";
+import { readWhole } from "../files/readWhole";
 import BackPill from "../shared/BackPill";
 
 const CHEV = (
@@ -35,7 +34,7 @@ export default function UploadFlow({ ai, initialFile, onSave, onCancel }: {
   const [draft, setDraft] = useState<ProgramData | null>(null);
   const [fix, setFix] = useState<{ dayIdx: number; exIdx: number } | null>(null);
 
-  const extract = async (message: Parameters<AIService["complete"]>[0][number]) => {
+  const extract = async (message: Parameters<AIService["complete"]>[0][number], tier?: "chat") => {
     setBusy(true);
     try {
       // JARVIS_VOICE as the system prompt, same as every other AI surface
@@ -43,7 +42,7 @@ export default function UploadFlow({ ai, initialFile, onSave, onCancel }: {
       // without one entirely, caught by the 2026-08-07 audit. Extraction
       // output is parsed, not prose, but the voice rules still bound whatever
       // the model writes into note fields.
-      const out = await ai.complete([message], JARVIS_VOICE);
+      const out = await ai.complete([message], JARVIS_VOICE, { reads: [], ...(tier ? { tier } : {}) });
       const parsed = parseProgramExtract(out);
       if (!parsed) {
         showToast({ error: true, message: "Couldn't Read That · Try a Clearer Photo" });
@@ -59,10 +58,10 @@ export default function UploadFlow({ ai, initialFile, onSave, onCancel }: {
 
   const onFile = async (file: File) => {
     try {
-      const img = await encodeImageForVision(file);
-      await extract(buildVisionMessage(EXTRACT_PROMPT, img.data, img.mediaType));
+      const read = await readWhole(EXTRACT_PROMPT, file);
+      await extract(read.message, read.tier);
     } catch {
-      showToast({ error: true, message: "Couldn't Open That Image \u00b7 Try Another File" });
+      showToast({ error: true, message: /^image\//.test(file.type) ? "Couldn't Open That Image \u00b7 Try Another File" : "Couldn't Open That File \u00b7 Try Another One" });
     }
   };
 
@@ -169,7 +168,7 @@ export default function UploadFlow({ ai, initialFile, onSave, onCancel }: {
           <input ref={fileRef} className="visually-hidden-input" type="file" accept="image/*"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
           <button className="btn btn-primary btn-launch btn-block" disabled={busy} onClick={() => fileRef.current?.click()}>
-            {busy ? "Reading..." : "Photo or Screenshot"}
+            {busy ? "Reading…" : "Photo or Screenshot"}
           </button>
           <div className="field">
             <div className="input-label">Or Paste It</div>
@@ -177,7 +176,7 @@ export default function UploadFlow({ ai, initialFile, onSave, onCancel }: {
           </div>
           <button className="btn btn-secondary btn-block" disabled={busy || !text.trim()}
             onClick={() => void extract({ role: "user", content: EXTRACT_PROMPT + "\n\nCONTENT:\n" + cleanPastedText(text.trim()).slice(0, 12000) })}>
-            {busy ? "Reading..." : "Read the Pasted Text"}
+            {busy ? "Reading…" : "Read the Pasted Text"}
           </button>
         </div>
         <div className="pad-x sheet-actions">

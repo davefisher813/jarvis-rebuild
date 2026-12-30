@@ -3,6 +3,7 @@ import { useOptionalGoals, useOptionalProjects } from "../../data/NotesProvider"
 import { CoreSheet } from "../../core/picks";
 import { useCallback, useEffect, useState } from "react";
 import { useCategories, useTasks } from "../../data/NotesProvider";
+import { pressable } from "../../shared/pressable";
 import { areaWords, type AreaWords } from "../areaWords";
 import { readSamples } from "../../shared/timeSense";
 import { todayISO } from "../../tasks/grouping";
@@ -145,15 +146,22 @@ export default function AreasTab({ onOpenCategory, onManage, onOpenTask }: {
   // (pick b) with what is late, due and done there and the one task HAiGEN would deal next, a tap away. The area's own page is one
   // tap in (Open). No tiles.
   const all = health ? [health, ...areas] : areas;
+  // AN AREA WITH NOTHING OPEN STEPS BACK (26 December 2026, the hierarchy sweep: "An area with nothing in it takes as much room as one with work
+  // due"). While any area holds open work, the ones that hold none are one sentence at the foot, each name still its door. With nothing open
+  // anywhere the page is the map of his areas, every one a section, as it was. The order is untouched: Health first, as the approved visual leads.
+  const isQuiet = (a: AreaRow) => a.words.open === 0 && !a.words.next;
+  const someWork = all.some((a) => !isQuiet(a));
+  const busyAreas = someWork ? all.filter((a) => !isQuiet(a)) : all;
+  const quietAreas = someWork ? all.filter(isQuiet) : [];
   const lateAll = overall.late, dueAll = overall.due;
   const lead = !loaded ? undefined : total === 0 ? "Add an area and HAiGEN files your work into it."
     : lateAll === 0 && dueAll === 0 ? "Across your areas, nothing is late or due today."
       : `Across your areas, ${lateAll === 0 ? "nothing is late" : lateAll === 1 ? "one thing is late" : `${lateAll} things are late`}${dueAll > 0 ? ` and ${dueAll === 1 ? "one is" : `${dueAll} are`} due today` : ""}.`;
   return (
-    <CorePage kicker="Your Areas" title="Life" lead={lead}
+    <CorePage kicker="Your Life" title="All Areas" lead={lead}
       tools={loaded ? <><CoreDoor onClick={() => setAdding(true)}>Add Area</CoreDoor>{onManage && <CoreDoor onClick={onManage}>Edit Areas</CoreDoor>}</> : undefined}>
       {failed && !loaded && <LoadFailed what="Your Areas" onRetry={() => { setFailed(false); void reload(); }} />}
-      {loaded && all.map((a) => {
+      {loaded && busyAreas.map((a) => {
         const [first, ...rest] = a.words.facts;
         return (
           <CoreSection key={a.id} title={a.name} area={a.id} action={<CoreDoor onClick={() => onOpenCategory(a.id)}>Open</CoreDoor>}>
@@ -162,17 +170,20 @@ export default function AreasTab({ onOpenCategory, onManage, onOpenTask }: {
           </CoreSection>
         );
       })}
+      {loaded && quietAreas.length > 0 && <p className="core-said">{quietAreas.map((a, i) => <span key={a.id}>{i > 0 && i === quietAreas.length - 1 && "and "}
+        <span className="said-name" {...pressable(() => onOpenCategory(a.id))}>{a.name}</span>{i < quietAreas.length - 2 ? "," : ""}{" "}</span>)}
+        {quietAreas.length === 1 ? "has nothing open." : "have nothing open."}</p>}
       {unfiled.length > 0 && (
-        <CoreSection title="Without an Area">
+        <CoreSection title="No Area">
           <CoreLine mark={kindMark("task")} title={unfiled.length === 1 ? "One Item" : `${unfiled.length} Items`} facts={["Choose Their Areas"]} onOpen={() => { setBrowsing(true); setMessage(""); }} />
         </CoreSection>
       )}
-      {browsing && <CoreSheet title="Without an Area" onClose={() => setBrowsing(false)}>
+      {browsing && <CoreSheet title="No Area" onClose={() => setBrowsing(false)}>
         {message && <p role="status">{message}</p>}
         {!unfiled.length && <p>All items have an area.</p>}
         {unfiled.map(item => <label key={item.kind+item.id} className="row">
           <KindGlyph kind={kindOf(item.kind)} />
-          <span className="row-grow">{item.label}<span className="sub"> · {item.kind}</span></span>
+          <span className="row-grow">{item.label}<span className="conn-meta">{item.kind}</span></span>
           <select className="chip" value="" disabled={busy} onChange={e=>void assign(item,e.target.value)}>
             <option value="">Assign area</option>
             {all.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}

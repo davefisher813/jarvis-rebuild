@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { setDraftOwner } from "../shared/draftStore";
 import { NotesService } from "../notes/NotesService";
 import { TasksService } from "../tasks/TasksService";
@@ -14,6 +14,7 @@ import { MoneyService } from "../money/MoneyService";
 import { TrackerService } from "../money/TrackerService";
 import { LedgerService } from "../money/ledger/LedgerService";
 import { BackupService } from "../backup/BackupService";
+import { deleteRecordFor } from "../backup/deleteRecord";
 import { RoutineService } from "../routine/RoutineService";
 import { GymService } from "../gym/GymService";
 import { MetricsService } from "../gym/MetricsService";
@@ -28,14 +29,15 @@ import { FilesService } from "../files/FilesService";
 import { MemoryFileStore, SupabaseFileStore, type FileStore } from "../files/FileStore";
 import { supabase } from "../auth/supabaseClient";
 import { rememberedSession } from "../auth/keepSession";
-import { makeStore } from "./store";
+import { makeStore, tellFresh } from "./store";
 import type { Store } from "@core";
 import { wireOfflineSync } from "./offlineSync";
 import KeptVersions from "./KeptVersions";
 import { wireResumeRefresh } from "./resumeRefresh";
+import { useZoneWatch } from "../travel/useZoneWatch";
 import { wireRealtime } from "./realtimeSync";
 import { SettingsService } from "./SettingsService";
-import { withTrash, type TrashService } from "./trash";
+import { TRASH_TIDY_MS, withTrash, type TrashService } from "./trash";
 import { emit } from "../events";
 
 // One store per session, shared by Notes, Tasks, and Schedule, so cross-feature
@@ -134,10 +136,13 @@ export function NotesProvider({
     const store = givenStore ?? makeStore(accessToken, userId, accessToken ? () => freshToken(userId, accessToken) : undefined);
     // The bytes: Supabase Storage when signed in, the demo's shelf otherwise.
     const fileStore = supabase && accessToken ? new SupabaseFileStore(supabase, userId) : new MemoryFileStore(userId);
+    // Before any service holds the store: what they delete leaves a copy (M050). What a message carried is removed from his storage once
+    // the message is gone from the Trash for good, and never while he can still take it back.
+    const trash = withTrash(store, accessToken ? supabase : null, userId);
+    trash.dropsFiles((id) => fileStore.clear(id));
     return {
       store,
-      // Before any service holds the store: what they delete leaves a copy (M050).
-      trash: withTrash(store, accessToken ? supabase : null, userId),
+      trash,
       files: new FilesService(store, userId, (e) => emit(e)),
       fileStore,
       rules: new LearnedRulesService(store, userId),
@@ -154,7 +159,8 @@ export function NotesProvider({
       money: new MoneyService(store, userId, (e) => emit(e)),
       tracker: new TrackerService(store, userId, (e) => emit(e)),
       ledger: new LedgerService(store, userId, (e) => emit(e)),
-      backup: new BackupService(store, userId, async () => new Set((await withTrash(store, accessToken ? supabase : null, userId).list()).map((e) => e.id))),
+      backup: new BackupService(store, userId, async () => new Set((await withTrash(store, accessToken ? supabase : null, userId).list()).map((e) => e.id)),
+        accessToken && supabase ? deleteRecordFor(supabase, userId) : undefined),
       routine: new RoutineService(store, userId),
       gym: new GymService(store, userId, (e) => emit(e)),
       metrics: new MetricsService(store, userId, (e) => emit(e)),
@@ -184,7 +190,15 @@ export function NotesProvider({
   // to `store` for the same reason wireOfflineSync is: a token refresh builds
   // a new Store, and a listener left on the old one is a leak.
   useEffect(() => wireResumeRefresh(store), [store]);
-  useEffect(() => wireRealtime(supabase, userId), [userId]);
+  // A message in the Trash ages out whether or not he deletes anything else: once a visit, well after the first screen, what is past its
+  // thirty days is cleared and its files with it. It waits on nothing and nothing waits on it.
+  useEffect(() => { const t = setTimeout(() => { void trash.tidy(); }, TRASH_TIDY_MS); return () => clearTimeout(t); }, [trash]);
+  // Where the phone is, noted on every open and every return to the front (the travel pass; travel/useZoneWatch.ts).
+  useZoneWatch(userId, !!accessToken);
+  // The store of the moment, not the one the channel was opened with: a token refresh builds a new one and the channel stays.
+  const storeNow = useRef(store);
+  storeNow.current = store;
+  useEffect(() => wireRealtime(supabase, userId, tellFresh(() => storeNow.current)), [userId]);
   return (
     <UserIdContext.Provider value={userId}>
     <TokenContext.Provider value={accessToken}>
@@ -420,6 +434,9 @@ export function useBackup(): BackupService {
   return s;
 }
 
+/** Outside the provider (a component test, the bench): a message is read, and its menu offers nothing that writes. */
+export function useOptionalChat(): ChatService | null { return useContext(ChatContext) ?? null; }
+
 export function useChat(): ChatService {
   const s = useContext(ChatContext);
   if (!s) throw new Error("useChat must be used inside NotesProvider");
@@ -488,6 +505,9 @@ export function useTrash(): TrashService {
   if (!s) throw new Error("useTrash must be used inside NotesProvider");
   return s;
 }
+
+/** Outside the provider (a component test, the bench): no trash, so the caller offers no delete. */
+export function useOptionalTrash(): TrashService | null { return useContext(TrashContext) ?? null; }
 
 export function useSettings(): SettingsService | null {
   return useContext(SettingsContext);

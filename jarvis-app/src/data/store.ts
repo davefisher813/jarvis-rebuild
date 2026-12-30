@@ -34,6 +34,13 @@ export function notifyFreshLists(entityType: string): void {
   for (const fn of freshSubs) fn(entityType);
 }
 
+/** A fresher list has landed: the short copy the store is still holding goes first, then the pages are told. The other way round, a page that lists again the
+ *  moment it is told is answered from the copy it was told is old (found 27 December 2026, a card answered on one screen and still open on the other). */
+export const tellFresh = (store: () => Store | null | undefined) => (entityType: string): void => {
+  if (entityType === ALL_LISTS) store()?.invalidateAll(); else store()?.invalidateType(entityType);
+  notifyFreshLists(entityType);
+};
+
 // S3-Q14 (2026-09-04): "Nothing is held when the signal drops." The offline
 // queue itself lives in localStorage (same convention as every other
 // persisted store in this app: JSON in, JSON out, a corrupt or missing value
@@ -73,8 +80,10 @@ export function queuePersistence(
 export function makeStore(accessToken?: string, userId?: string, fresh?: () => Promise<string | null>): Store {
   if (url && anonKey) {
     const real = createSupabaseAdapter(url, anonKey, accessToken, fresh);
-    const cached = new CachedAdapter(real, notifyFreshLists, keepVersion);
-    return new Store(cached, userId ? queuePersistence(userId) : undefined);
+    let store: Store | null = null;
+    const cached = new CachedAdapter(real, tellFresh(() => store), keepVersion);
+    store = new Store(cached, userId ? queuePersistence(userId) : undefined);
+    return store;
   }
   return new Store(new InMemoryAdapter(), { load: () => [], save: publishHeld });
 }

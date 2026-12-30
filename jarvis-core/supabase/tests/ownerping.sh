@@ -35,7 +35,7 @@ stops() { q -f "$1" 2>&1 | grep -o "$2" | head -1 || true; }
 
 echo "-- the database: stub, every migration through 0086, fixtures"
 q -f "$here/stub_supabase.sql" >/dev/null
-for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 008[7-9]*|009*) continue;; esac; q -f "$f" >/dev/null; done
+for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 008[7-9]*|009*|01*) continue;; esac; q -f "$f" >/dev/null; done
 q -f "$here/fixtures/substrate_fixtures.sql" >/dev/null
 A=00000000-0000-0000-0000-00000000000a; B=00000000-0000-0000-0000-00000000000b
 CL=50000000-0000-0000-0000-00000000000a
@@ -356,6 +356,13 @@ for fn in "owner_ping_due()" "owner_ping_take(0)" "owner_ping_sweep()" "owner_pi
   check "the worker can call $fn" "ok" "$(as_user_state $A service_role "select $fn")"
 done
 check "the worker reads the tables" "ok|ok" "$(as_user_state $A service_role "select * from owner_ping")|$(as_user_state $A service_role "select * from push_device")"
+# A tap opens the exact thing (27 December 2026): the take hands the worker a ping's id and not what it is about, so the worker reads
+# that from the ledger by that id (api/_pingWorker.ts, `ledgerSources`). An id, never a word; and nobody else can read it.
+XM=$(say "The exact one"); XT=$(take 100)
+XP=$(python3 -c "import json,sys; print([x['id'] for x in json.loads(sys.argv[1]) if x['kind']=='message' and x['body'].startswith('The exact one')][0])" "$XT")
+check "the take hands the worker the ping's id, and not which thing it is about" "$(pid $XM)|" "$XP|$(python3 -c "import json,sys; print([x.get('source_id','') for x in json.loads(sys.argv[1]) if x['id']==sys.argv[2]][0])" "$XT" "$XP")"
+check "the worker reads which thing that ping is about, by that id" "message|$XM" "$(as_user $A service_role "select kind || '|' || source_id from owner_ping where id = '$XP'")"
+check "and he, signed in, cannot read that of any ping" "42501" "$(as_user_state $A authenticated "select source_id from owner_ping where id = '$XP'")"
 check "row level security is on, with no policy" "true|true|0" "$(q -c "select (select relrowsecurity from pg_class where relname='owner_ping') || '|' || (select relrowsecurity from pg_class where relname='push_device') || '|' || (select count(*) from pg_policies where tablename in ('owner_ping','push_device'))")"
 
 echo "-- the ops script, against stand-ins for pg_net, pg_cron and vault"

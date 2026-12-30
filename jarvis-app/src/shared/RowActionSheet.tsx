@@ -30,6 +30,8 @@ export interface RowAction {
   // message). Absent means the plain centred label every other menu draws, so
   // no existing caller changes. The caller owns the glyph's colour class.
   icon?: ReactNode;
+  // The pick goes on inside the same sheet (a language picked, and the answer shown where the list was): the sheet is not closed first.
+  stay?: boolean;
 }
 
 export default function RowActionSheet({
@@ -37,7 +39,10 @@ export default function RowActionSheet({
   actions,
   onCancel,
   cancelFirst = false,
+  head,
 }: {
+  // Something of the row's own above its actions (a message's reactions). Only a menu of two or more draws it.
+  head?: ReactNode;
   // What the sheet is about, so a menu that opened over a list says which row
   // it belongs to.
   title?: string;
@@ -71,13 +76,14 @@ export default function RowActionSheet({
     <div className="sheet-scrim" onClick={onCancel}>
       <div className="card" onClick={(e) => e.stopPropagation()}>
         {title && <div className="grp"><div className="eyebrow">{title}</div></div>}
+        {head}
         <div className="action-sheet">
           {actions.map((a) => (
             <button
               key={a.label}
               className={[a.destructive ? "destructive" : "", a.icon ? "has-icon" : ""].filter(Boolean).join(" ") || undefined}
               disabled={a.disabled}
-              onClick={() => { if (a.disabled) return; onCancel(); a.onPick(); }}
+              onClick={() => { if (a.disabled) return; if (!a.stay) onCancel(); a.onPick(); }}
             >
               {a.icon}{a.label}
             </button>

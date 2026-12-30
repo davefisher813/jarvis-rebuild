@@ -28,6 +28,6 @@ export function evidenceText(ev: Evidence): string {
 }
 
 export async function explainEvidence(ai: AIService, ev: Evidence): Promise<string> {
-  const out = await ai.complete([{ role: "user", content: evidenceText(ev) }], EXPLAIN_SYSTEM, { tier: "write", kind: "insight" });
+  const out = await ai.complete([{ role: "user", content: evidenceText(ev) }], EXPLAIN_SYSTEM, { tier: "write", kind: "insight", reads: ["health"] });
   return noDashes(out.trim());
 }

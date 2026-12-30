@@ -19,8 +19,10 @@ const fmtDay = (iso: string) =>
  * with nothing filed this renders nothing at all, and a filed row wears the
  * host page's own ruled row. A row opens the memory detail (Edit / Forget).
  */
-export default function FiledRows({ categories, rowClass = "row", onCount }: {
+export default function FiledRows({ categories, rowClass = "row", onCount, open: asked, openNonce }: {
   categories: BrainMemoryCategory[];
+  /** The one a link outside this page asked for (a fact the chat kept or found). Not one of these rows: nothing opens. */
+  open?: string; openNonce?: number;
   // How many filed rows are showing, so a host whose own list is empty can
   // stand its empty state down while filed rows fill the page.
   onCount?: (n: number) => void;
@@ -29,7 +31,8 @@ export default function FiledRows({ categories, rowClass = "row", onCount }: {
 }) {
   const svc = useOptionalBrainMemory();
   const [rows, setRows] = useState<BrainMemoryRow[]>([]);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(asked ?? null);
+  useEffect(() => { if (asked) setOpenId(asked); }, [asked, openNonce]);
   const key = categories.join(",");
 
   const reload = useCallback(async () => {

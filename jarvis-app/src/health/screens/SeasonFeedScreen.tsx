@@ -33,7 +33,7 @@ export default function SeasonFeedScreen({ ai, onCommit, onBack, backLabel = "He
   const extract = async (message: Parameters<AIService["complete"]>[0][number]) => {
     setBusy(true);
     try {
-      const out = await ai.complete([message], JARVIS_VOICE);
+      const out = await ai.complete([message], JARVIS_VOICE, { reads: [] });
       const parsed = parseSeasonExtract(out);
       if (!parsed) {
         showToast({ error: true, message: "Couldn't Read That · Try a Clearer Photo" });
@@ -109,7 +109,7 @@ export default function SeasonFeedScreen({ ai, onCommit, onBack, backLabel = "He
         <input ref={fileRef} className="visually-hidden-input" type="file" accept="image/*"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
         <button className="btn btn-primary btn-block" disabled={busy} onClick={() => fileRef.current?.click()}>
-          {busy ? "Reading..." : "Photo or Screenshot"}
+          {busy ? "Reading…" : "Photo or Screenshot"}
         </button>
         <div className="field">
           <div className="input-label">Or Paste It</div>
@@ -122,7 +122,7 @@ export default function SeasonFeedScreen({ ai, onCommit, onBack, backLabel = "He
         </div>
         <button className="btn btn-secondary btn-block" disabled={busy || !text.trim()}
           onClick={() => void extract({ role: "user", content: SEASON_EXTRACT_PROMPT + "\n\nCONTENT:\n" + text.trim().slice(0, 12000) })}>
-          {busy ? "Reading..." : "Read the Pasted Text"}
+          {busy ? "Reading…" : "Read the Pasted Text"}
         </button>
       </div>
       <div className="screen-foot" />

@@ -31,7 +31,7 @@ Amended by Dave's redesign order, 23 December 2026: F1 A (the day as the first m
 - [x] M061 proposed times on the opening screen (comes with the guide); fine:77 pinned first; M066 choose a new date instead of a silent move
 - [x] M035 speak icon in the chat box; T1 T3 the open record as the chat's target; M074 what it will see
 - [x] C1 before and after on the card; C3 order lock; M076 why and alternative; search-overflow C remaining count, best first; M095 fine:31 area filter
-- [x] R1 receipts survive clearing or deleting a chat; W1 W3 kept until reviewed, grouped by request; R4 reversal plan
+- [x] R1 receipts survive clearing or deleting a chat; W1 W3 kept until reviewed, grouped by request; R4 reversal plan (all of it real since 27 December 2026: `CHAT-REBUILD-2026-12-26.md`)
 - [x] resume A, brief B, conflict B read real records; G4 24-hour warning; toast B every error stays; M4 list before clearing
 - [x] fine:2 fine:3 fine:7 pin, reorder, hide in the sidebar
 
@@ -52,22 +52,30 @@ Amended by Dave's redesign order, 23 December 2026: F1 A (the day as the first m
 
 ## Built, with a part that is not (23 December 2026)
 - M076: an approval says why; the alternative is not there, because no request carries one (gateway and database).
-- M096 fine:48: Pending is not on day card rows (inside the frozen guide), old task bills, set-asides or saving goals. No mail says Queued.
-- fine:52 fine:54: alerts the phone schedules follow them; pushes the server sends do not. fine:53: rings in the iPhone app only.
-- fine:37: a zone comes with a Google event; an event made by hand has no zone picker.
-- fine:88: chart bars still show their height, and a bill found in mail keeps its amount (he has to see what he approves).
+- M096 fine:48: Pending is on old task bills and saving goals since 29 December 2026. Still not on day card rows (inside the frozen guide)
+  or set-asides (they are entries inside the profile record, not rows that save by themselves). No mail says Queued.
+- fine:52: since 29 December 2026 a ping the server sends follows it too: the phone's worker swaps the words for plain ones unless he has
+  turned on Show Titles and Names (`public/sw.js` `plainWords`, `shared/alertRules.ts` `tellWorker`). A phone picks it up the first time
+  the app is opened after the update. fine:54: the server's ping has read his quiet hours since 0096. fine:53: rings in the iPhone app only.
+- fine:37: done 29 December 2026. The event sheet has a Time Zone row under Place (`schedule/zonePick.ts`), saved from every screen that
+  opens the sheet.
+- fine:88: a saving goal's bar is not drawn while amounts are hidden (29 December 2026). A bill found in mail keeps its amount (he has to
+  see what he approves).
 - fine:96: an AI action he taps on one private item still sends that item.
 - fine:92: a receipt written before this has no id, so it does not open its record.
 - M090: Missed is known only for a one week plan pinned to days.
 - M050: Restore brings a record back under its own id; links removed when it was deleted stay removed.
-- detail B: the conversation, Tasks and Schedule. Contacts and an area's page still open their own page.
-- W3, R4, C3 have nothing to act on: a request here is one change with its own Undo, and no card depends on another.
+- detail B: done 29 December 2026. A contact, on Contacts and on an area's page, opens the one reading sheet first; Edit goes on to the
+  contact's own page.
+- W3, R4, C3 are working since 27 December 2026: a line that holds several jobs is a plan with a row, a receipt and an Undo for each, one Undo for all,
+  and a job that depends on another waits for it. While You Were Away shows one group for each request.
 - M1: "separate conversations" is read as 30 minutes or more apart, because a correction carries no chat id.
 
 ## Not finishable from the app alone
 - [~] K1 to K5 the 07:00 digest, alert digest: a server clock and a migration (Alfred applies), push to reach a closed app
 - [~] Coach and client live sharing, floor A across devices, fine:75, fine:95, M081 with a real other person: server and migration
-- [~] G2, W1 and mail receipts across devices; M5 and R2 timed purge: server
+- [~] G2, W1 and mail receipts across devices; M5 and R2 timed purge: server. (The conversation's own receipts are the same on every device since
+  27 December 2026; which of them he has marked reviewed is still kept on the phone.)
 - [~] fine:49 passkeys: auth configuration. fine:81 guest reschedule and policy: server route
 - [~] fine:4 device text size, fine:51 Face ID: the native build
 - [~] lesson B: needs his demo videos
@@ -99,3 +107,24 @@ The names and the order: worked out between Dave and Alfred, relayed by Alfred i
 - [x] Finances was Money and Assistants was AI Hub, on the menu, on the page and on the way back to it.
 - [x] Arrange the Sidebar is in Settings, under App, and in the search.
 - Duet's own calls inside it, each his to change with a word: "Conversation" at the top left is the way back from every page, a separate chat and the AI Coach Chat included, and the page's own back when it was opened from inside another; a door with one page opens it and a door with several shows them; AI Hub stands open the first time, so The Room is one tap away; Your Chats and Pinned stand under the doors when he has any; the switch at the top says The Room, not Agents; Money the area is in All Areas and the search, because Finances is the money door.
+
+## The doors that unfold stand above the doors that do not (26 December 2026)
+Dave sent a picture of his menu on 26 December: Communications and Finances, which open one page each and show no arrow, still stood third and fourth, above Health & Wellness and Your Life, which unfold. His rule of 25 December, 8:47 PM, relayed by Alfred in the Room: "Doors with a dropdown go up top as a group: AI Hub, My Day, Health and Wellness, Your Life. Doors with no dropdown go to the bottom: Communications and Finances." The order to P1 on 26 December: "Land the settled order with the dropdown rule applied."
+- [x] Top to bottom now: AI Hub, My Day (the Needs You count on the door), Health & Wellness, Your Life, then Communications and Finances, and the gear. All seven doors are still there under their names; only the order moved. `shell/form.test.tsx` holds the order and the rule itself (no door of one page above a door that unfolds).
+- [x] Under Your Life, the area named Work leads his areas ("Your Life, Work first"); the rest keep the order he saved. Nothing is written to his areas, and the All Areas page lists them his way. This sits over "Saved order wins" (Alfred, 25 December) for that one line only.
+- NOT built on 26 December (built on 30 December, the section below), and why: the team's answer to his second question (Email inside My Day, Finances inside Your Life, four doors) takes two named doors off the menu. Duet put that to Dave for his yes on 26 December; it is his to say. If he says yes, it is a small change on top of this one.
+- If Communications gains a second kind of message it becomes a door that unfolds, and by the rule it moves up with the other four.
+
+## The menu is four doors (30 December 2026)
+The team's answer from 26 December, the question above: Email inside My Day, Finances inside Your Life. Dave named no picture for it. His words on 29 December, 11:40 PM: "Stop asking me for permission for the pending items. I already said to do it", "Get it all done.", "We are behind on schedule. No more asking and waiting".
+- [x] Top to bottom: AI Hub, My Day, Health & Wellness, Your Life, and the gear. Communications and Finances are no longer doors of their own.
+- [x] Email is the last line of My Day. The menu's search still finds it by "communications".
+- [x] Finances is the second line of Your Life, under All Areas, with the bills count on it. With Your Life folded the count is on the door.
+- [x] A phone with its own folds opens My Day and Your Life once, so he sees where the two went; what he folds after that stays folded.
+- Duet's own calls, each his to change with a word: the two lines' places inside their doors, and the bills count on the folded door.
+- Pictures: `sidebar-2026-12-30/`.
+
+## Settings: the four pages (25 December 2026)
+Dave was shown pictures of today's pages (A) and the redesigned ones (B) and answered "Build B" at 12:08 PM Eastern.
+- [x] Settings B: What HAiGEN May Do, When It Interrupts You, What It Sees, What It Remembers. The four groups on the front page stay.
+- Duet's own calls inside it, each his to change with a word: "Your Email" in place of "Email You Open"; Buzz or Quiet, with no Off; Catch-Up left out; his own account keeps every reading switch on, and only a new account starts with Money and Health off.

@@ -345,6 +345,60 @@ describe("BiggerPictureFlow Mark Achieved (LIFE-F-16)", () => {
   });
 });
 
+// Dave, 28 December 2026, on his "Get a New Job" goal: he had the job, and the page of a goal with nothing filed under it offered
+// Add a Project and Drop This Goal and no way to say it was done. This is his exact goal: no project, no task, no measure.
+let bareRef: { svc: GoalService; id: string } | null = null;
+
+function SeedBareGoal() {
+  const goals = useGoals();
+  const [id, setId] = useState("");
+  useEffect(() => {
+    (async () => {
+      const gid = (await goals.create({ title: "Get a New Job", state: "on_track" }))!;
+      bareRef = { svc: goals, id: gid };
+      setId(gid);
+    })();
+  }, [goals]);
+  return id ? <BiggerPictureFlow openGoalId={id} /> : null;
+}
+
+describe("a goal with nothing filed under it can still be finished", () => {
+  it("keeps Add a Project first, offers Mark Achieved under it, writes the change and gives the Undo", async () => {
+    let undo: (() => void) | undefined;
+    const stop = subscribeToast((t) => { if (t?.message === "Goal Achieved") undo = t.onAction; });
+    try {
+      render(<NotesProvider userId="u-achieve-bare"><SeedBareGoal /></NotesProvider>);
+      const add = await screen.findByRole("button", { name: "Add a Project" });
+      const finish = screen.getByRole("button", { name: "Mark Achieved" });
+      expect(add).toHaveClass("btn-primary");
+      expect(finish).not.toHaveClass("btn-primary");
+      // Add a Project stands above it, and Drop This Goal under both.
+      expect(add.compareDocumentPosition(finish) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(finish.compareDocumentPosition(screen.getByRole("button", { name: "Drop This Goal" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      fireEvent.click(finish);
+      await waitFor(async () => expect((await bareRef!.svc.get(bareRef!.id))?.data.state).toBe("achieved"));
+      expect((await bareRef!.svc.get(bareRef!.id))?.data.achievedOn).toBeTruthy();
+      // HE STAYS ON THE GOAL'S PAGE (the walk of 28 December 2026): it once dropped him back on the list, where the goal he had just
+      // finished was folded away. Under the payoff the page says what it is now and carries the way back.
+      fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+      expect(await screen.findByRole("button", { name: "Reopen This Goal" })).toBeInTheDocument();
+      expect(screen.getAllByText("Get a New Job").length).toBeGreaterThan(0);
+      expect(screen.queryByRole("button", { name: "Mark Achieved" })).not.toBeInTheDocument();
+      expect(undo).toBeTruthy();
+      undo!();
+      await waitFor(async () => {
+        const g = await bareRef!.svc.get(bareRef!.id);
+        expect(g?.data.state).toBe("on_track");
+        expect(g?.data.achievedOn ?? null).toBeNull();
+      });
+      // And Undo leaves him on the same page, with the goal live again.
+      expect(await screen.findByRole("button", { name: "Mark Achieved" })).toBeInTheDocument();
+    } finally {
+      stop();
+    }
+  });
+});
+
 // 2026-09-11: unpicking a goal's last area saved nothing, because the sheet
 // left the tags key out and the service merge kept the old ones.
 

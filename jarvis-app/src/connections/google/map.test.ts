@@ -2,10 +2,18 @@ import { describe, it, expect } from "vitest";
 import { mapGoogleEvent, mapGmailMessage } from "./map";
 
 describe("google mappers", () => {
-  it("maps a timed event to its local wall-clock date/time", () => {
-    const m = mapGoogleEvent({ id: "g1", summary: "Standup", location: "Room 4",
-      start: { dateTime: "2026-06-01T09:30:00-07:00" }, end: { dateTime: "2026-06-01T10:00:00-07:00" } })!;
-    expect(m).toEqual({ title: "Standup", date: "2026-06-01", start: "09:30", end: "10:00", location: "Room 4", gcalId: "g1" });
+  // The travel pass (27 December 2026): a timed event is the moment Google gives, read on the phone's own clock. With the phone where
+  // the Google calendar is, that is the same day and time Google wrote; this once kept Google's digits wherever the phone was.
+  it("maps a timed event to the phone's own wall-clock date/time", () => {
+    const g = { id: "g1", summary: "Standup", location: "Room 4",
+      start: { dateTime: "2026-06-01T09:30:00-07:00" }, end: { dateTime: "2026-06-01T10:00:00-07:00" } };
+    const was = process.env.TZ;
+    try {
+      process.env.TZ = "America/Los_Angeles";
+      expect(mapGoogleEvent(g)).toEqual({ title: "Standup", date: "2026-06-01", start: "09:30", end: "10:00", location: "Room 4", gcalId: "g1" });
+      process.env.TZ = "America/New_York";
+      expect(mapGoogleEvent(g)).toEqual({ title: "Standup", date: "2026-06-01", start: "12:30", end: "13:00", location: "Room 4", gcalId: "g1" });
+    } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
   });
   it("maps an all-day event to 00:00", () => {
     const m = mapGoogleEvent({ id: "g2", summary: "Holiday", start: { date: "2026-07-04" } })!;

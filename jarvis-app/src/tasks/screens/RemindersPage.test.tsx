@@ -153,14 +153,16 @@ describe("RemindersPage", () => {
 
   it("Routines offers Resume; Done offers Reopen and Restore", () => {
     const onResume = vi.fn(); const onTick = vi.fn(); const onRestore = vi.fn();
+    // THE WAY BACK IS ON THE ROW (28 December 2026, "Everything should be EASY for users."): each was behind a swipe or a hold only.
+    const onRow = (label: string) => { const b = screen.getAllByLabelText(label).find((x) => x.classList.contains("row-ctx")); expect(b, label + " is drawn on the row").toBeTruthy(); return b!; };
     const r = page("routines", { onResume });
-    fireEvent.click(screen.getByLabelText("Resume Stretch"));
+    fireEvent.click(onRow("Resume Stretch"));
     expect(onResume).toHaveBeenCalledWith("p1");
     r.unmount();
     page("done", { onTick, onRestore });
-    fireEvent.click(screen.getByLabelText("Reopen Send Practice Details"));
+    fireEvent.click(onRow("Reopen Send Practice Details"));
     expect(onTick).toHaveBeenCalledWith("done1", false);
-    fireEvent.click(screen.getByLabelText("Restore Log Effort"));
+    fireEvent.click(onRow("Restore Log Effort"));
     expect(onRestore).toHaveBeenCalledWith("sk1", TUE);
     // AMENDED 2026-09-26 (§AM): "Skipped" is the state word, not a prefix
     // baked into the phrase with its own middot.

@@ -8,6 +8,14 @@
 // This file is read by both sides (api/_transcribe.ts and the app), so it holds only constants and words.
 
 export const TRANSCRIBE_HEADER = "x-jarvis-transcribe";
+/** The header's value that asks for a live session instead of sending a recording (api/_transcribe.ts, liveRequest). */
+export const TRANSCRIBE_LIVE = "live";
+/** The one live protocol the app speaks. A server that names another is not spoken to, and the recording alone writes the words. */
+export const LIVE_ENGINE = "openai-realtime";
+/** Samples a second the live engine is sent. */
+export const LIVE_RATE = 24_000;
+/** What the server hands the phone for one live session. The secret is good for a minute and for transcription only. */
+export interface LiveGrant { engine: string; url: string; secret: string; model: string; rate: number; expiresAt: number; session: unknown }
 
 /** Longest recording, in seconds. The recorder stops itself here; the server's byte cap is the second fence. */
 export const MAX_RECORD_SECONDS = 300;
@@ -78,5 +86,7 @@ export function transcribeLine(code: string): string {
 /** Would a second try, a moment later, plausibly work? Only then is a retry offered. */
 export function transcribeRetryable(code: string): boolean {
   // A sign-in the server could not check (it was not answering, or the sign-in was being renewed) reads as AUTH, and the clip must not go with it.
-  return code === "TRANSCRIBE_BUSY" || code === "TRANSCRIBE_AUTH" || code === "TRANSCRIBE_BAD_AUDIO" || code === "TRANSCRIBE_RATE";
+  // A code this build does not know reads "Voice Stopped · Try Again": the line promises a second try, so the recording is kept for one
+  // (26 December 2026). Only the four that a second try cannot change give the recording up.
+  return code !== "TRANSCRIBE_NOT_CONFIGURED" && code !== "TRANSCRIBE_TOO_LARGE" && code !== "TRANSCRIBE_REJECTED" && code !== "TRANSCRIBE_OFF";
 }

@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
 import type { TaskData } from "../../notes/types";
+import { nextOccurrence } from "../../tasks/reminders";
 import { ToolFailure } from "./dispatcher";
 import { makeProposers, type ProposeDeps } from "./propose";
+import type { ProposalContent } from "./proposals";
+import { day, today as realToday, world } from "./world.test.kit";
 
 // THE TIER 1 TOOLS AS PROPOSALS (chat box order, 2026-10-24): a request for a write is judged against the record as it is NOW and becomes
 // the content of a card. It changes nothing; it is handed two reads.
@@ -106,12 +109,26 @@ describe("update_task", () => {
     expect((await failure(p.update_task({ ref: "task:ghost", due: "2026-11-02" }))).code).toBe("not_found");
   });
 
-  it("leaves a bill to Money and a reminder to its list: each has writes of its own that an edit would go around", async () => {
-    const bill = task({ bill: { amount: 120, autopay: false } as never });
-    const reminder = task({ reminder: { time: "09:00" } as never });
-    const { p } = setup({ b1: bill, r1: reminder });
-    expect((await failure(p.update_task({ ref: "task:b1", mark_done: true }))).code).toBe("is_bill");
-    expect((await failure(p.update_task({ ref: "task:r1", due: "2026-11-02" }))).code).toBe("is_reminder");
+  // Both were refused until 26 December 2026 ("give it all the ability to do everything now"). Each still goes through writes of its own, as an edit
+  // that is made by the service that keeps it, and never as a plain task's change.
+  it("a bill and a reminder are changed the way each is kept, never as a plain task is", async () => {
+    // A bill that is still a task is one from before Money kept them; no door makes a new one.
+    const w = world(), old = { ...task({ text: "Pay the water bill" }), bill: { amount: 120, autopay: false } } as TaskData, vitamins = { id: (await w.tasks.createReminder("Take vitamins", { time: "09:00" } as never))! };
+    const p = makeProposers({ task: async (id) => (id === "b1" ? old : (await w.tasks.task(id)) ?? null), person: async () => null, today: () => realToday, desk: () => w.desk() });
+    expect(await p.update_task({ ref: "task:b1", mark_done: true })).toMatchObject({ kind: "edit", of: "task", items: [{ id: "b1" }], set: { act: "done" } });
+    expect(await p.update_task({ ref: `task:${vitamins.id}`, due: day(3) })).toMatchObject({ kind: "edit", of: "task", items: [{ id: vitamins.id }], set: { act: "remind", date: day(3), time: "09:00" } });
+    expect(await p.update_task({ ref: `task:${vitamins.id}`, time: "10:00" })).toMatchObject({ kind: "edit", of: "task", set: { act: "remind", time: "10:00" } });
+  });
+
+  // An hour with no day, for one that has none to keep: saved as it stood, it was called done and never went off.
+  it.each([["one with no time set", { time: "", scheduleKind: "unscheduled", repeat: { kind: "once" } }], ["one whose day has gone", { time: "08:00", repeat: { kind: "once" }, startDate: day(-9) }]])("%s goes off the next time that hour comes", async (_, reminder) => {
+    for (const [hour, on] of [["09:00", day(1)], ["15:00", realToday]] as const) {
+      const w = world(), id = (await w.tasks.createReminder("Book the bus", reminder as never))!;
+      const p = makeProposers({ task: async (x) => (await w.tasks.task(x)) ?? null, person: async () => null, today: () => realToday, desk: () => w.desk(new Date(`${realToday}T10:00:00`)) }), c = await p.update_task({ ref: `task:${id}`, time: hour });
+      expect(c).toMatchObject({ kind: "edit", of: "task", set: { act: "remind", time: hour, date: on } });
+      expect((await w.run(c as ProposalContent)).ok).toBe(true);
+      expect(nextOccurrence((await w.tasks.task(id))!.reminder!, realToday, "10:00")).toEqual({ date: on, time: hour });
+    }
   });
 
   it("refuses requests that contradict themselves or are not real", async () => {

@@ -1,4 +1,5 @@
 import { wallIn } from "../../schedule/eventZone";
+import { phoneZone } from "../../travel/zones";
 import { decodeWords, decodeEntities, encodeWord } from "./decode";
 // Pure mappers from Google API shapes to JARVIS shapes. Deterministic: we read
 // the wall-clock straight out of the ISO string rather than converting through
@@ -84,15 +85,29 @@ function parseWall(iso: string): { date: string; time: string } {
   return { date, time: /^\d\d:\d\d$/.test(t) ? t : "00:00" };
 }
 
+// A TIMED GOOGLE EVENT IS AN INSTANT (the travel pass, 27 December 2026). Google writes it on the clock of the calendar it lives in
+// ("09:30:00-07:00"), and this used to keep those digits whatever clock the phone was on: a 9:30 Pacific meeting read 9:30 on a phone in
+// New York. The instant is read off the string and written on the phone's own clock, which is the clock every other event here is on.
+// With the phone where the Google calendar is, the digits are the same as before. A time Google gives with no offset names no instant,
+// so its digits are kept; an all-day event is a day, never an instant, and is kept as its day.
+const HAS_OFFSET = /(Z|[+-]\d\d:?\d\d)$/i;
+function phoneWall(iso: string): { date: string; time: string } {
+  const literal = parseWall(iso);
+  if (iso.length <= 10 || !HAS_OFFSET.test(iso)) return literal;
+  const at = new Date(iso), zone = phoneZone();
+  const wall = zone && !Number.isNaN(at.getTime()) ? wallIn(at, zone) : null;
+  return wall ? { date: wall.slice(0, 10), time: wall.slice(11) } : literal;
+}
+
 export function mapGoogleEvent(g: GCalEvent): MappedEvent | null {
   const startStr = g.start?.dateTime || g.start?.date;
   if (!g.id || !startStr) return null;
-  const sd = parseWall(startStr);
+  const sd = g.start?.dateTime ? phoneWall(startStr) : parseWall(startStr);
   const m: MappedEvent = { title: g.summary?.trim() || "(no title)", date: sd.date, start: sd.time, gcalId: g.id };
   const endStr = g.end?.dateTime;
-  if (endStr) m.end = parseWall(endStr).time;
+  if (endStr) m.end = phoneWall(endStr).time;
   const zone = g.start?.dateTime ? g.start.timeZone : undefined;
-  if (zone) { const wall = wallIn(new Date(startStr), zone); if (wall && wall !== startStr.slice(0, 16)) m.zone = zone; }
+  if (zone) { const wall = wallIn(new Date(startStr), zone); if (wall && wall !== `${sd.date}T${sd.time}`) m.zone = zone; }
   if (g.location?.trim()) m.location = g.location.trim();
   const url = joinLink(g);
   if (url) m.url = url;

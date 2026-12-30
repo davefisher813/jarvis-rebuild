@@ -38,7 +38,13 @@
 const HTML_CACHE = "jarvis-html-v4";
 const ASSET_CACHE = "jarvis-assets-v5";
 const STABLE_CACHE = "jarvis-shell-v6";
-const KEEP = [HTML_CACHE, ASSET_CACHE, STABLE_CACHE];
+// The last alert he tapped, for the app to pick up (see notificationclick, below). Kept through an activate: a tap may be what woke this worker.
+const TAP_CACHE = "jarvis-tap-v1";
+const TAP_KEY = "/__tapped";
+// What a locked screen may say (fine:52): the page leaves his one switch here, because a worker cannot read the page's own storage.
+const RULES_CACHE = "haigen-rules-v1";
+const RULES_KEY = "/__alert-rules";
+const KEEP = [HTML_CACHE, ASSET_CACHE, STABLE_CACHE, TAP_CACHE, RULES_CACHE];
 const STABLE = ["/manifest.webmanifest", "/haigen-icon-192.png", "/haigen-icon-512.png"];
 const ASSET_LIMIT = 480; // ~3 deploys of bundles (one is about 150 files; at 60 a deploy evicted its own pages); trimmed oldest-first
 
@@ -165,8 +171,35 @@ self.addEventListener("push", (e) => {
   };
   // The receipt (24 December 2026, "The ping system has to be flawless"): once the alert is on the screen this phone says so, and the server
   // stamps the time. A push service saying yes is only "sent"; this is arrival. It never holds up or replaces the alert itself.
-  e.waitUntil(self.registration.showNotification(title, opts).then(() => receipt(opts.data, false)));
+  //
+  // WHAT A LOCKED SCREEN MAY SAY (his pick, fine:52, "Generic lock screen text"; 29 December 2026). The alerts this phone schedules for
+  // itself have kept to it since 22 December; a ping the server sends carried an assistant's name and the message's own words whatever he
+  // had chosen. Unless he has turned on names and titles for a locked screen (Needs You, When It Interrupts You), the words are swapped
+  // here for ones that say what kind of thing it is and nothing of his. The alert is ALWAYS shown, with the same tag and the same place
+  // to land: a switch that cannot be read is read as private, and nothing in here can stop the alert.
+  e.waitUntil(mayNameThings().then((named) => {
+    const say = named ? { title, body } : plainWords(title, body, opts.tag);
+    return self.registration.showNotification(say.title, Object.assign({}, opts, { body: say.body }));
+  }).then(() => receipt(opts.data, false)));
 });
+
+function mayNameThings() {
+  try {
+    return caches.open(RULES_CACHE).then((c) => c.match(RULES_KEY)).then((r) => (r ? r.json() : null))
+      .then((j) => !!(j && j.details === true)).catch(() => false);
+  } catch (_) { return Promise.resolve(false); }
+}
+
+/** The words for a locked screen. The server's own title for a question, a request or trouble already says only the kind, and its
+ *  words for trouble and for the test alert are fixed ones, none of his; a message's title is who sent it and its body is what they said. */
+function plainWords(title, body, tag) {
+  const kind = String(tag || "").split(":")[0];
+  const open = "Open HAiGEN to See It";
+  if (kind === "trouble" || kind === "test") return { title, body };
+  if (kind === "question" || kind === "request") return { title, body: open };
+  if (kind === "message") return { title: "New Message", body: open };
+  return { title: "HAiGEN", body: body ? open : "" };
+}
 
 function receipt(d, opened) {
   if (!d || !d.ping || !d.k) return Promise.resolve();
@@ -175,15 +208,30 @@ function receipt(d, opened) {
 
 // A tap lands somewhere: the open app, told where to go, or a new window at
 // the url the payload named. Never nowhere.
+//
+// AND IT LANDS ON THE EXACT THING (27 December 2026, line 27 of his list). The url a ping carries names what it is about by id
+// (src/push/pingTarget.ts: the message, the question, the request, the flag), and it reaches the app three ways, because no one of them
+// holds on every phone: the message to a window that is open; the address of a window opened new; and a note of the tap left where the
+// app looks when it starts and when it comes back to the front (an installed iPhone app has been seen to open at its start page whatever
+// address it was handed, and a window asleep in the background may hear nothing). The note is an address and a time, never a word, and
+// the app reads it once and deletes it.
+function keepTap(url, at) {
+  return caches.open(TAP_CACHE)
+    .then((c) => c.put(TAP_KEY, new Response(JSON.stringify({ url, at }), { headers: { "Content-Type": "application/json" } })))
+    .catch(() => undefined);
+}
+
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const url = (e.notification.data && e.notification.data.url) || "/";
+  const at = Date.now();
   e.waitUntil(receipt(e.notification.data, true));
+  e.waitUntil(keepTap(url, at));
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const c of list) {
         if ("focus" in c) {
-          c.postMessage({ type: "jarvis:open", url });
+          c.postMessage({ type: "jarvis:open", url, at });
           return c.focus();
         }
       }

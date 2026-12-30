@@ -13,6 +13,8 @@ import type { NoteData } from "../notes/types";
 import { emailsOf } from "../people/contactMethods";
 import { linksOf } from "../decisions/types";
 import { effectiveDay } from "../decisions/scope";
+import { readSpan } from "../chat/askSpan";
+import { addDays } from "../schedule/calendar";
 
 export interface Doc {
   kind: string; id: string; label: string;
@@ -23,10 +25,22 @@ export interface Doc {
   people?: string[];
   /** Already matched where it lives (mail, searched on the server): it is a hit even when the words here do not show why. */
   matched?: boolean;
+  /** When it was added and when it last changed, in milliseconds, where the record says. */
+  made?: number; changed?: number;
+  /** Finished (a ticked task, an achieved goal, a closed project) or in the Trash, and the day that happened. A deleted one is only
+   *  ever found by asking for what was deleted. */
+  state?: "done" | "deleted"; on?: string;
+  /** A task that is a reminder: its own kind on the menu's chips. */
+  reminder?: true;
 }
-export interface Hit { kind: string; id: string; label: string; area?: string; line?: string; date?: string; score: number }
+export interface Hit { kind: string; id: string; label: string; area?: string; line?: string; date?: string; score: number;
+  /** The day that answers a time or a state asked for: the day it was finished, deleted, added or changed. */
+  on?: string; state?: "done" | "deleted"; reminder?: true }
 export interface Found {
   hits: Hit[];
+  /** What was read as a time or a state rather than as words ("Done Last Week"), and how many of the hits, from the first, it found.
+   *  The hits after those hold the same words as plain words: a task named "Get It Done" is never hidden by the reading. */
+  read?: { label: string; n: number };
   /** The contact the query is about, when it names exactly one. */
   who?: { id: string; name: string };
   /** A name two or more contacts fit, with more asked than the name: nothing is joined until he says which. */
@@ -38,7 +52,13 @@ interface BillLike { id: string; data: { vendor: string; amountCents: number; du
 interface ReceiptLike { id: string; data: { vendor: string; amountCents: number; transactionDate: string; category?: string } }
 interface MailLike { thread_id: string; subject: string; from_name: string; from_address: string; snippet: string; internal_date: string }
 interface SaidLike { id: string; data: { role: string; text: string; ts: string } }
-export interface Sources extends SearchInput { waiting?: readonly WaitingLike[]; bills?: readonly BillLike[]; receipts?: readonly ReceiptLike[]; mail?: readonly MailLike[]; said?: readonly SaidLike[] }
+/** Something he told it that is about neither him nor one of his records ("the gate code is 4471"). */
+interface FactLike { id: string; data: { text: string; category?: string; status?: string; supersededBy?: string } }
+/** A copy kept in the Trash (data/trash.ts): the record as it was, and when it was deleted. */
+export interface TrashLike { id: string; entityType: string; data: Record<string, unknown>; deletedAt: string }
+export interface Sources extends SearchInput { facts?: readonly FactLike[]; waiting?: readonly WaitingLike[]; bills?: readonly BillLike[]; receipts?: readonly ReceiptLike[]; mail?: readonly MailLike[]; said?: readonly SaidLike[];
+  /** Given only by a search that asked for what was deleted. The caller has taken private areas out of it too. */
+  trash?: readonly TrashLike[] }
 
 const money = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
 const day = (s: string | undefined | null): string | undefined => (s && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : undefined);
@@ -46,35 +66,53 @@ const day = (s: string | undefined | null): string | undefined => (s && /^\d{4}-
 const some = (pairs: [string, unknown][]): [string, string][] => pairs.filter((p): p is [string, string] => typeof p[1] === "string" && !!p[1].trim());
 const ids = (...x: (string | undefined | null)[]): string[] | undefined => { const l = x.filter((v): v is string => !!v); return l.length ? l : undefined; };
 const opt = <K extends string, V>(k: K, v: V | undefined): { [P in K]?: V } => (v === undefined ? {} : { [k]: v } as { [P in K]?: V });
+const pad = (n: number): string => String(n).padStart(2, "0");
+/** A moment as his own day. A store that counts instead of keeping time (a test's) says nothing. */
+export const dayOfMs = (ms: number | undefined): string | undefined => { if (!ms || ms < 1e11) return undefined; const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+/** When a record was added and last changed, as the store says (jarvis-core `Item`: `createdAt`, and `serverTime`, the row's last write). */
+const times = (x: object): { made?: number; changed?: number } => {
+  const r = x as { createdAt?: unknown; serverTime?: unknown }, real = (v: unknown): number | undefined => (typeof v === "number" && v > 1e11 ? v : undefined);
+  return { ...opt("made", real(r.createdAt)), ...opt("changed", real(r.serverTime)) };
+};
+/** What a copy in the Trash was, and the field that held its name (settings/TrashPage.tsx reads the same fields). */
+const TRASHED: Record<string, [kind: string, name: string]> = { task: ["task", "text"], event: ["event", "title"], project: ["project", "title"], goal: ["goal", "title"], money_bill: ["bill", "vendor"], person: ["person", "name"], decision_record: ["decision", "decision"], chat_message: ["said", "text"] };
 
 /** Every record as one shape. The caller has already taken private areas out. */
 export function docsOf(s: Sources): Doc[] {
   const byMail = new Map<string, string>();
   for (const p of s.people) for (const m of emailsOf(p.data)) byMail.set(m.value.trim().toLowerCase(), p.id);
   const docs: Doc[] = [];
-  for (const t of s.tasks) docs.push({ kind: "task", id: t.id, label: t.data.text, fields: some([["Notes", t.data.notes], ...(t.data.steps ?? []).map((x): [string, string] => ["Checklist", x.text])]),
-    ...opt("date", day(t.data.due)), ...opt("area", t.data.category || undefined), ...opt("people", ids(t.data.personId)) });
+  for (const t of s.tasks) {
+    const at = times(t);
+    docs.push({ kind: "task", id: t.id, label: t.data.text, fields: some([["Notes", t.data.notes], ...(t.data.steps ?? []).map((x): [string, string] => ["Checklist", x.text])]),
+      ...opt("date", day(t.data.due)), ...opt("area", t.data.category || undefined), ...opt("people", ids(t.data.personId)), ...at, ...(t.data.reminder ? { reminder: true as const } : {}),
+      // Ticked: the day it says it was finished, or the day of its last write, which for a finished task is the tick.
+      ...(t.data.done === true ? { state: "done" as const, ...opt("on", day(t.data.lastDone) ?? day((t.data as { completedAt?: string }).completedAt) ?? dayOfMs(at.changed)) } : {}) });
+  }
   for (const e of s.events) docs.push({ kind: "event", id: e.id, label: e.data.title, fields: some([["Location", e.data.location], ["Notes", (e.data as { notes?: string }).notes]]),
-    ...opt("date", day(e.data.date)), ...opt("area", e.data.category || undefined), ...opt("people", ids((e.data as { personId?: string }).personId)) });
+    ...opt("date", day(e.data.date)), ...opt("area", e.data.category || undefined), ...opt("people", ids((e.data as { personId?: string }).personId)), ...times(e) });
   for (const n of s.notes) {
     const d = n.data as unknown as NoteData;
     docs.push({ kind: "note", id: n.id, label: d.title || "Untitled", fields: noteBlockText(d).split(" ␟ ").filter((x) => x.trim()).map((x): [string, string] => ["Note", x]),
-      ...opt("date", day((d as { updatedAt?: string }).updatedAt)), ...opt("area", d.category || undefined), ...opt("people", ids(...(d.connections ?? []).filter((c) => c.kind === "person").map((c) => c.targetId))) });
+      ...opt("date", day((d as { updatedAt?: string }).updatedAt)), ...opt("area", d.category || undefined), ...opt("people", ids(...(d.connections ?? []).filter((c) => c.kind === "person").map((c) => c.targetId))), ...times(n) });
   }
-  for (const p of s.people) docs.push({ kind: "person", id: p.id, label: p.data.name, people: [p.id], ...opt("area", p.data.categoryIds?.[0]),
+  for (const p of s.people) docs.push({ kind: "person", id: p.id, label: p.data.name, people: [p.id], ...opt("area", p.data.categoryIds?.[0]), ...times(p),
     fields: some([...(p.data.aliases ?? []).map((a): [string, string] => ["Also Called", a]), ["Phone", p.data.phone], ["Email", p.data.email], ["Relationship", p.data.relationship], ["Notes", p.data.notes]]) });
-  for (const p of s.projects) docs.push({ kind: "project", id: p.id, label: p.data.title, fields: [], ...opt("area", p.data.category || undefined) });
-  for (const g of s.goals) docs.push({ kind: "goal", id: g.id, label: g.data.title, fields: [], ...opt("area", g.data.tags?.[0]) });
+  for (const p of s.projects) { const at = times(p); docs.push({ kind: "project", id: p.id, label: p.data.title, fields: [], ...opt("area", p.data.category || undefined), ...at,
+    ...(p.data.status === "done" ? { state: "done" as const, ...opt("on", day(p.data.closedOn) ?? dayOfMs(at.changed)) } : {}) }); }
+  for (const g of s.goals) { const at = times(g); docs.push({ kind: "goal", id: g.id, label: g.data.title, fields: [], ...opt("area", g.data.tags?.[0]), ...at,
+    ...(g.data.state === "achieved" ? { state: "done" as const, ...opt("on", day(g.data.achievedOn) ?? dayOfMs(at.changed)) } : {}) }); }
   for (const c of s.categories) docs.push({ kind: "category", id: c.id, label: c.data.name, fields: [], area: c.id });
   for (const a of s.accounts) docs.push({ kind: "account", id: a.id, label: a.data.name, fields: [] });
   for (const d of s.decisions ?? []) docs.push({ kind: "decision", id: d.id, label: d.data.decision, fields: some([["Why", d.data.why], ...(d.data.ruledOut ?? []).map((x): [string, string] => ["Ruled Out", x])]),
-    date: effectiveDay(d.data), ...opt("area", linksOf(d.data).find((l) => l.type === "org")?.id), ...opt("people", ids(...linksOf(d.data).filter((l) => l.type === "person").map((l) => l.id))) });
+    date: effectiveDay(d.data), ...opt("area", linksOf(d.data).find((l) => l.type === "org")?.id), ...opt("people", ids(...linksOf(d.data).filter((l) => l.type === "person").map((l) => l.id))), ...times(d) });
   for (const f of s.files ?? []) docs.push({ kind: "file", id: f.id, label: f.data.name, fields: [], ...opt("date", day((f.data as { createdAt?: string }).createdAt)) });
-  for (const x of s.strands ?? []) docs.push({ kind: "fact", id: x.id, label: x.data.text, fields: [] });
+  for (const x of s.strands ?? []) docs.push({ kind: "fact", id: x.id, label: x.data.text, fields: [], ...opt("date", day((x.data as { lastConfirmed?: string; createdAt?: string }).lastConfirmed ?? (x.data as { createdAt?: string }).createdAt)) });
+  for (const x of s.facts ?? []) if (x.data.category === "fact" && !x.data.supersededBy && x.data.status !== "archived") docs.push({ kind: "fact", id: x.id, label: x.data.text, fields: [], ...opt("date", day((x.data as { date?: string }).date)) });
   for (const w of s.waiting ?? []) docs.push({ kind: "waiting", id: w.id, label: w.data.title, fields: some([["Waiting For", w.data.waitingFor], ["From", w.data.counterpartyDisplay], ["What You Said", w.data.said]]),
-    ...opt("date", day(w.data.followUpOn ?? w.data.dueOn ?? w.data.startedAt)), ...opt("people", ids(w.data.contactId)) });
-  for (const b of s.bills ?? []) docs.push({ kind: "bill", id: b.id, label: b.data.vendor, fields: [["Amount", money(b.data.amountCents)]], ...opt("date", day(b.data.dueDate)) });
-  for (const r of s.receipts ?? []) docs.push({ kind: "receipt", id: r.id, label: r.data.vendor, fields: some([["Amount", money(r.data.amountCents)], ["Category", r.data.category]]), ...opt("date", day(r.data.transactionDate)) });
+    ...opt("date", day(w.data.followUpOn ?? w.data.dueOn ?? w.data.startedAt)), ...opt("people", ids(w.data.contactId)), ...times(w) });
+  for (const b of s.bills ?? []) docs.push({ kind: "bill", id: b.id, label: b.data.vendor, fields: [["Amount", money(b.data.amountCents)]], ...opt("date", day(b.data.dueDate)), ...times(b) });
+  for (const r of s.receipts ?? []) docs.push({ kind: "receipt", id: r.id, label: r.data.vendor, fields: some([["Amount", money(r.data.amountCents)], ["Category", r.data.category]]), ...opt("date", day(r.data.transactionDate)), ...times(r) });
   const threads = new Set<string>();
   for (const m of s.mail ?? []) {
     if (threads.has(m.thread_id)) continue;
@@ -83,6 +121,11 @@ export function docsOf(s: Sources): Doc[] {
       ...opt("date", day(m.internal_date)), ...opt("people", ids(byMail.get(m.from_address.trim().toLowerCase()))) });
   }
   for (const m of s.said ?? []) if (m.data.role === "user" && m.data.text.trim()) docs.push({ kind: "said", id: m.id, label: m.data.text.trim().split("\n")[0]!.slice(0, 90), fields: m.data.text.length > 90 || m.data.text.includes("\n") ? [["You Said", m.data.text]] : [], ...opt("date", day(m.data.ts)) });
+  // What is in the Trash, each under the name it had. They are found only by a search that asks for what was deleted (`find`).
+  for (const x of s.trash ?? []) {
+    const [kind, name] = TRASHED[x.entityType] ?? ["", ""], said = kind ? x.data[name] : undefined, label = typeof said === "string" ? said.trim().split("\n")[0]!.slice(0, 90) : "";
+    if (label) docs.push({ kind, id: x.id, label, fields: [], state: "deleted", ...opt("on", dayOfMs(Date.parse(x.deletedAt))), ...opt("area", typeof x.data.category === "string" && x.data.category ? x.data.category : undefined) });
+  }
   return docs;
 }
 
@@ -177,8 +220,96 @@ function isOf(doc: Doc, person: PersonLike, used: readonly string[]): boolean {
   return used.every((w) => text.includes(w));
 }
 
-/** Everything the words find, best first. */
-export function find(query: string, docs: readonly Doc[], people: readonly PersonLike[]): Found {
+// ---- A TIME OR A STATE SAID AS PART OF WHAT IS LOOKED FOR (Dave, 28 December 2026: "Everything should be EASY for users."; the walk's step 19:
+// "last week" and "done" found nothing). "Invoice last week" is the invoice things added, changed or dated last week; "done" alone is what
+// he finished, newest first; "deleted" alone is what is in the Trash. The days are worked out by the reader that answers his questions
+// about a day (chat/askSpan.ts), so a search and an answer can never mean two different weeks. It is read only when the caller says what
+// day it is: the finder holds no clock.
+
+export interface Asked {
+  /** What is left to look for as words. */
+  words: string;
+  state?: "done" | "deleted";
+  /** The days asked about. A month said with no year is the last one gone by and the next one coming: a search looks both ways. */
+  spans?: { from: string; to: string }[];
+  /** What was read, as he would say it: "Done Last Week". */
+  label?: string;
+}
+const DONE = /\b(?:done|finished|completed)\b/, DELETED = /\bdeleted\b/;
+const TIME = new RegExp(`\\b(?:(?:in|from|during)\\s+)?(?:last week|this week|last month|this month|yesterday|today)\\b|\\b(?:in|during|from|last|this)\\s+(?:${["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"].join("|")})(?:\\s+20\\d{2})?\\b`);
+
+/** The time and the state in a search, and the words left. `today` is his own day, YYYY-MM-DD. */
+export function readAsk(query: string, today: string): Asked {
+  let q = " " + query.trim().toLowerCase().replace(/\s+/g, " ") + " ";
+  let state: Asked["state"], spans: Asked["spans"], when = "";
+  const cut = (m: RegExpExecArray) => { q = q.slice(0, m.index) + " " + q.slice(m.index + m[0].length); };
+  const t = TIME.exec(q);
+  if (t) {
+    const back = readSpan(t[0], today, { past: true });
+    if (back) {
+      cut(t);
+      when = back.label;
+      // This week is the whole of it, the days still to come included: a search is not only about what has been.
+      if (/\bthis week\b/.test(t[0])) spans = [{ from: back.from, to: addDays(back.from, 6) }];
+      else {
+        const ahead = /\d{4}|last|week|month|yesterday|today/.test(t[0]) ? null : readSpan(t[0], today);
+        spans = [{ from: back.from, to: back.to }, ...(ahead && ahead.from !== back.from ? [{ from: ahead.from, to: ahead.to }] : [])];
+        if (ahead && ahead.from !== back.from) when = back.label.replace(/ 20\d{2}$/, "");
+      }
+    }
+  }
+  const gone = DELETED.exec(q);
+  if (gone) { cut(gone); state = "deleted"; }
+  else { const d = DONE.exec(q); if (d) { cut(d); state = "done"; } }
+  const words = q.replace(/\s+/g, " ").trim();
+  if (!state && !spans) return { words };
+  const label = [state === "done" ? "Done" : state === "deleted" ? (when ? "Deleted" : "In the Trash") : "", when].filter(Boolean).join(" ");
+  return { words, ...(state ? { state } : {}), ...(spans ? { spans } : {}), label };
+}
+
+/** Does a record answer the time and the state asked? The day that says so, and the word for why when its own day does not. */
+function answers(doc: Doc, ask: Asked): { on?: string; why?: string } | null {
+  const within = (d: string | undefined): d is string => !!d && (!ask.spans || ask.spans.some((s) => d >= s.from && d <= s.to));
+  if (ask.state) {
+    if (doc.state !== ask.state) return null;
+    if (ask.spans && !within(doc.on)) return null;
+    return { ...opt("on", doc.on), why: ask.state === "done" ? "Done" : "In the Trash" };
+  }
+  if (doc.state === "deleted") return null;
+  if (within(doc.date)) return { on: doc.date };
+  if (doc.state === "done" && within(doc.on)) return { on: doc.on, why: "Done" };
+  const made = dayOfMs(doc.made), changed = dayOfMs(doc.changed);
+  if (within(made)) return { on: made, why: "Added" };
+  if (within(changed)) return { on: changed, why: "Changed" };
+  return null;
+}
+
+/** Everything the words find, best first. With `today` given, a time or a state in them is read as one (`readAsk`); without it, and for
+ *  every caller that does not hand it over, the words are only words, as they always were. */
+export function find(query: string, docs: readonly Doc[], people: readonly PersonLike[], o: { today?: string } = {}): Found {
+  // What is in the Trash is deleted: only asking for what was deleted finds it.
+  const live = docs.some((d) => d.state === "deleted") ? docs.filter((d) => d.state !== "deleted") : docs;
+  const plain = findWords(query, live, people);
+  const ask = o.today ? readAsk(query, o.today) : null;
+  if (!ask?.label) return plain;
+  const fit = new Map<Doc, { on?: string; why?: string }>();
+  for (const d of docs) { const a = answers(d, ask); if (a) fit.set(d, a); }
+  const key = (h: { kind: string; id: string; state?: string }) => h.kind + ":" + h.id + ":" + (h.state ?? "");
+  const said = new Map([...fit].map(([d, a]) => [key(d), a]));
+  const dress = (h: Hit): Hit => { const a = said.get(key(h)); return { ...h, ...opt("on", a?.on), ...(a?.why && !h.line ? { line: a.why } : {}) }; };
+  let read: Found;
+  if (ask.words) read = findWords(ask.words, [...fit.keys()], people);
+  // Nothing but the time or the state: everything that answers it, newest first.
+  else read = { hits: [...fit.keys()]
+    .sort((a, b) => (fit.get(b)?.on ?? "").localeCompare(fit.get(a)?.on ?? "") || (b.changed ?? b.made ?? 0) - (a.changed ?? a.made ?? 0) || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.label.localeCompare(b.label))
+    .map((d): Hit => ({ kind: d.kind, id: d.id, label: d.label, score: 1, ...opt("area", d.area), ...opt("date", d.date), ...opt("state", d.state), ...opt("reminder", d.reminder) })) };
+  if (read.ask) return read;
+  const first = read.hits.map(dress), seen = new Set(first.map(key));
+  return { ...read, hits: [...first, ...plain.hits.filter((h) => !seen.has(key(h)))], read: { label: ask.label, n: first.length } };
+}
+
+/** The words, as words. */
+function findWords(query: string, docs: readonly Doc[], people: readonly PersonLike[]): Found {
   const q = query.trim().toLowerCase().replace(/\s+/g, " ");
   if (!q) return { hits: [] };
   const named = namedIn(q, people);
@@ -197,7 +328,7 @@ export function find(query: string, docs: readonly Doc[], people: readonly Perso
       if (solo && doc.kind !== "person" && doc.people?.includes(solo.id) && !s) s = { score: 3, line: `About: ${solo.data.name}` };
       if (!s || s.score <= 0) continue;
       out.push({ kind: doc.kind, id: doc.id, label: doc.label, score: s.score + (who && doc.people?.includes(who.id) ? 2 : 0),
-        ...opt("area", doc.area), ...opt("line", s.line), ...opt("date", doc.date) });
+        ...opt("area", doc.area), ...opt("line", s.line), ...opt("date", doc.date), ...opt("state", doc.state), ...opt("reminder", doc.reminder) });
     }
     // A line he typed that BECAME a record is that record, not a second hit: a chat line is dropped when it holds every word of
     // something else found. A line that made nothing (a code he only said) stays, and says where it is.

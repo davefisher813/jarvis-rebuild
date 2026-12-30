@@ -593,7 +593,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
         const address = pending[i]!;
         if (!r.ok) { issues[address] = lineFor(r); return; }
         cleared.push(address);
-        if (r.value.coverage_complete !== false) return;
+        if (r.value.coverage_complete !== false || r.value.rest) return;
         idle[address] = r.value.synced + r.value.removed > 0 ? 0 : (idle[address] ?? 0) + 1;
         if (idle[address]! < CRAWL_MAX_IDLE) still.push(address);
       });
@@ -629,6 +629,9 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
     if (!acc.ok) { setError(acc); setPending(false); setRefreshing(false); return; }
     let accountsNow = acc.value;
     setAccounts(accountsNow);
+    // WHAT THE SERVER ALREADY HOLDS COMES FIRST (26 December 2026). Mail comes in while HAiGEN is closed, but an open showed this device's own copy
+    // until every mailbox had been asked again: ten seconds and more of whatever day he last looked. A miss here is nothing; the read below follows.
+    await showFirstPage(accountsNow, mode === "refresh");
     const crawling: string[] = [];
     if (token) {
       const live = accountsNow.filter((a) => a.state !== "disconnected");
@@ -640,7 +643,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
         if (!r.ok) issues[a.address] = lineFor(r);
         else {
           next[a.address] = r.value.next_page;
-          if (r.value.coverage_complete === false) crawling.push(a.address);
+          if (r.value.coverage_complete === false && !r.value.rest) crawling.push(a.address);
         }
       });
       setSyncIssues(issues);
@@ -1135,7 +1138,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
     const ai = briefAI;
     return async () => {
       const prompt = cardReplyPrompt(senderOf(m), m.subject, m.snippet, textOf(m));
-      return parseCardDraft(await ai.complete([{ role: "user", content: prompt.user }], prompt.system));
+      return parseCardDraft(await ai.complete([{ role: "user", content: prompt.user }], prompt.system, { reads: ["email"] }));
     };
   };
   const startReply = (m: MessageDetail, all: boolean, from: Screen) => {
@@ -1507,7 +1510,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
 
       <div className={"email-pull" + (armed || refreshing ? " on" : "")} aria-hidden="true">{refreshing ? REFRESHING : PULL_HINT}</div>
       {offline && <SwipeAway id="offline" label={OFFLINE_LINE} className="email-note quiet"><LineGlyph name="cloud" /><AlertWords text={OFFLINE_LINE} /></SwipeAway>}
-      <ConnectionBanner models={banners} notes={recovery} onReconnect={(email) => void reconnect.start(email)} busyEmail={reconnect.busy} outcome={reconnect.outcome} checking={reconnect.checking} onOutcomeAction={reconnect.act} {...(client && somethingPaused ? { onViewPaused: openPaused } : {})} onAcknowledge={incidents.acknowledge} onSeen={incidents.seen} />
+      <ConnectionBanner models={banners} notes={recovery} onReconnect={(email) => void reconnect.start(email)} onTryNow={() => void load("refresh")} busyEmail={reconnect.busy} outcome={reconnect.outcome} checking={reconnect.checking} onOutcomeAction={reconnect.act} {...(client && somethingPaused ? { onViewPaused: openPaused } : {})} onAcknowledge={incidents.acknowledge} onSeen={incidents.seen} />
       {/* Reconnect is one tap, the same path as the banner's (useReconnect), never a detour through Connections. */}
       {headlineShown && headline.tier === "auth" && headline.action?.kind === "reconnect" ? (
         <SwipeAway id="mail.headline" sign="auth" label={REAUTH_LINE} className="email-note" data-headline="auth"><LineGlyph name="warning" /><AlertWords text={REAUTH_LINE} /><button className="quiet-action" onClick={() => runHeadline(headline.action!)} disabled={reconnect.busy !== null}>{RECONNECT}</button></SwipeAway>
@@ -1518,7 +1521,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
           {headline.action && <button className="quiet-action" onClick={() => runHeadline(headline.action!)}>{headlineLabel(headline.action)}</button>}
         </SwipeAway>
       )}
-      {issueLines.map((l) => <SwipeAway id={"mail.sync:" + l.address} sign={l.line} label={l.text} className="email-note" key={l.address}><LineGlyph name="warning" /><AlertWords text={l.text} /></SwipeAway>)}
+      {issueLines.map((l) => <SwipeAway id={"mail.sync:" + l.address} sign={l.line} label={l.text} className="email-note" key={l.address}><LineGlyph name="warning" /><AlertWords text={l.text} /><button className="quiet-action" onClick={() => void load("refresh")}>{RETRY}</button></SwipeAway>)}
       {error && rows.length > 0 && <SwipeAway id="mail.refresh" label={REFRESH_FAILED} className="email-note"><LineGlyph name="warning" /><AlertWords text={REFRESH_FAILED} /><button className="quiet-action" onClick={() => void load("refresh")}>{RETRY}</button></SwipeAway>}
 
       {!client && (

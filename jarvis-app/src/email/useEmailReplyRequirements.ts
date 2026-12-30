@@ -10,8 +10,8 @@
 // The AI gate is the whole condition. AI Off, or the admin's switch, shows nothing at all: no line, no error, no
 // call, not even a cached reading. On Request reads a cached reading only: the reply was not a request for AI.
 import { useEffect, useMemo, useState } from "react";
-import { aiCallAllowed, effectiveLevel } from "../ai/aiGate";
-import { getAIControl, isAdminAiBlocked } from "../ai/levelStore";
+import { aiCallAllowed, effectiveLevel, mayRead } from "../ai/aiGate";
+import { getAIControl, getAIReads, isAdminAiBlocked } from "../ai/levelStore";
 import type { SourceInput } from "../messages/briefSource";
 import type { ReplyRequirements } from "../messages/mailContracts";
 import { cachedReplyNeeds, ensureReplyNeeds, type ThreadBriefAI } from "../messages/threadBrief";
@@ -34,7 +34,7 @@ export function replyThreadOf(f: Pick<DraftFields, "thread_id" | "reply_headers"
 export function coverageGate(ai: ThreadBriefAI | null | undefined): { show: boolean; read: boolean } {
   if (!ai?.available || isAdminAiBlocked()) return { show: false, read: false };
   const level = effectiveLevel(getAIControl());
-  if (level === "off") return { show: false, read: false };
+  if (level === "off" || !mayRead(getAIReads(), "email")) return { show: false, read: false };
   return { show: true, read: aiCallAllowed(level, true) };
 }
 

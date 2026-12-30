@@ -27,16 +27,24 @@ import { clock12 } from "../shared/clock";
 import { STATE_WORDS, flagLines, whoLines } from "./agentState";
 import type { RoomFreshness } from "./useRoomRefresh";
 import ChatBox, { type ChatBoxHandle } from "../box/ChatBox";
+import { MessageMarks, useMessageMenu } from "../chat/MessageMenu";
+import { quoteOf } from "../chat/types";
+import { useLongPress } from "../shared/useLongPress";
+import { picks, pickKey, roomDoors, REACH_WORDS, type Door } from "./doors";
+import RowMenuButton from "../shared/RowMenuButton";
 import { usePicture } from "../box/usePicture";
 import { readBox, type BoxFile } from "../box/keep";
 import type { Sent } from "../box/ChatBox";
 import type { Note } from "../box/BoxNote";
 import { heldAlready, hearOutbox, openOutbox, outbox, post, take, tryAgain, tryNow, type Outgoing } from "../box/outbox";
 import { mark } from "../box/trace";
-import { joinParts, splitBody, type RoomFile } from "../box/roomBody";
+import { splitBody, type RoomFile } from "../box/roomBody";
 import { useFileStore, useUserId } from "../data/NotesProvider";
 import { useFileUrl } from "../files/useFileUrl";
 import { keepRoomAnswer, roomAnswers, roomCan } from "./roomCan";
+import { roomView, type RoomLineMsg } from "./roomEdits";
+import { useRoomLine } from "./roomLine";
+import RoomTools from "./RoomTools";
 
 /** What the Room's job cards act through: the Hub's own request handlers, so a card here and the card on the Hub are one path. */
 export interface RoomJobActions {
@@ -78,15 +86,34 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   const boxKey = `room:${owner}`;
   // Who it is for is kept with the words (box/keep.ts): a private line never comes back addressed to everyone.
   const [picked, setPicked] = useState(() => readBox(boxKey).to ?? null);
-  const to = picked?.id ?? null;
-  const setTo = (id: string | null, name = live.find((a) => a.connection_id === id)?.display_name ?? "One Assistant") => setPicked(id === null ? null : { id, name });
+  const to = picked?.id ?? null, seat = picked?.seat ?? null;
+  const setTo = (id: string | null, name = live.find((a) => a.connection_id === id)?.display_name ?? "One Assistant", named: string | null = null) =>
+    setPicked(id === null ? null : { id, name, ...(named ? { seat: named } : {}) });
+  // WHO HE IS TALKING TO (27 December 2026, hub/doors.ts): each named agent is one he can pick, and a connection several of them share is
+  // shown as them. The names and what his message does on the way to each are the server's own (its doors, and who is here), read when the
+  // Room opens and when his assistants change. A server that has no doors to tell draws his assistants as it did.
+  const [doors, setDoors] = useState<Door[] | null>(null);
+  useEffect(() => { let on = true; void roomDoors(client).then((d) => { if (on) setDoors(d); }, () => {}); return () => { on = false; }; }, [client, live.length]);
+  const choices = useMemo(() => picks(live, doors, state), [agents, doors, state]);
+  const toKey = to === null ? null : pickKey(to, seat);
+  const chosen = choices.find((c) => c.key === toKey) ?? null;
   const [picking, setPicking] = useState(false);
   const [askTo, setAskTo] = useState(false);
   const box = useRef<ChatBoxHandle>(null);
+  // A reply in the Room is a quote at the head of his own box: he reads it, writes under it and sends it himself.
+  const reply = useCallback((who: string, text: string) => {
+    const had = box.current?.draft();
+    if (!had) return;
+    box.current?.give({ ...had, text: `> ${who}: ${quoteOf(text)}\n${had.text}` }, true);
+    box.current?.focus();
+  }, []);
   const end = useRef<HTMLDivElement>(null);
   const toAgent = live.find((a) => a.connection_id === to) ?? null;
   // A private message never falls back to Everyone (Astra, blocker 6): whoever it was for is gone, so it is not sent, and his words stay.
   const toGone = to !== null && !toAgent && !closed;
+  // Addressed to a connection that is shown as its named agents (a name the server would not take, or a draft from before there were names):
+  // nobody is picked, and it is not sent until he picks, the same as an assistant that is gone.
+  const orphan = to !== null && !!toAgent && seat === null && !chosen;
 
   // WHAT HE SENT, UNTIL IT IS THERE (box/outbox.ts). The list does the sending; this draws it. A message the Room now holds is the Room's to draw.
   const sent = useSyncExternalStore(hearOutbox, outbox);
@@ -99,15 +126,18 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   const readAt = fresh?.readAt ?? null, behind = !!fresh?.behind;
   useEffect(() => { if (readAt && !behind) tryNow(); }, [readAt, behind, room]);
   const landed = useMemo(() => heldAlready(sent, room), [sent, room]);
-  const mine = sent.filter((o) => !(o.msg && held.has(o.msg)) && !landed.has(o.id));
+  // His edit of a message, or his taking one back, is never a line of its own: it is read into the line it is about (hub/roomEdits.ts).
+  const mine = sent.filter((o) => !o.about && !(o.msg && held.has(o.msg)) && !landed.has(o.id));
   // A send that failed goes back in the box, and the arrow is the retry. If he has started on something else it waits in the thread with its own.
   // It keeps its id: sent again as it was, it is the same message, and the Room can never hold it twice.
   const [back, setBack] = useState<string | null>(null);
   useEffect(() => {
-    const o = sent.find((x) => x.state === "failed");
-    if (!o || o.parts || !box.current?.give({ text: o.text, files: o.files, was: { id: o.id, text: o.text, files: o.files.map((f) => f.id), to: o.to } })) return;
-    setTo(o.to, o.toName ?? undefined); take(o.id);
-    setBack(o.why === "FILE_GONE" ? ROOM_WORDS.fileGone : o.why === "FILE_REFUSED" ? ROOM_WORDS.fileRefused : ROOM_WORDS.back);
+    const o = sent.find((x) => x.state === "failed" && !x.about);
+    if (!o || o.parts || !box.current?.give({ text: o.text, files: o.files, was: { id: o.id, text: o.text, files: o.files.map((f) => f.id), to: o.to, ...(o.seat && o.why !== "SEAT_GONE" ? { seat: o.seat } : {}) } })) return;
+    // A named agent the server would not take: his words are back, addressed to that agent's assistant, and the line says why.
+    if (o.why === "SEAT_GONE") setTo(o.to); else setTo(o.to, o.toName ?? undefined, o.seat ?? null);
+    take(o.id);
+    setBack(o.why === "FILE_GONE" ? ROOM_WORDS.fileGone : o.why === "FILE_REFUSED" ? ROOM_WORDS.fileRefused : o.why === "SEAT_GONE" ? ROOM_WORDS.seatGone : ROOM_WORDS.back);
   }, [sent]);
 
   // At the front a new message never pulls him down while he reads (useKeepFoot); his own always shows.
@@ -116,27 +146,33 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   const newest = mine.at(-1)?.id;
   useLayoutEffect(() => { end.current?.scrollIntoView?.({ block: "end" }); }, [room.length > 0, newest]);
 
-  const name = toAgent?.display_name ?? (closed ? picked?.name : null) ?? null;
+  const name = orphan ? null : (toAgent ? (seat ? picked?.name : null) ?? toAgent.display_name : null) ?? (closed ? picked?.name : null) ?? null;
   // Still opening, or out of reach: the box is there all the same, and what he sends waits its turn.
-  const people = live.length > 0 || !picked ? live.map((a) => ({ id: a.connection_id, name: a.display_name })) : [picked];
-  const target = useRef({ to, name, toGone }); target.current = { to, name, toGone };
+  const people = live.length > 0 || !picked ? choices.map((c) => ({ key: c.key, id: c.id, name: c.name, seat: c.seat })) : [{ key: pickKey(picked.id, seat), id: picked.id, name: picked.name, seat }];
+  const target = useRef({ to, name, toGone, seat, orphan }); target.current = { to, name, toGone, seat, orphan };
   // WHO CAN DO THIS (hub/roomCan.ts): his words go to the Room as always, and the app answers beside them from his tiers as read here.
   const [answers, setAnswers] = useState(() => roomAnswers(owner));
   const known = useRef({ agents, room, state: state ?? null, behind: !!fresh?.behind }); known.current = { agents, room, state: state ?? null, behind: !!fresh?.behind };
   const send = useCallback((m: Sent) => {
     const t = target.current;
-    if (t.toGone) { setAskTo(true); setPicking(true); return false; }
+    if (t.toGone || t.orphan) { setAskTo(true); if (t.toGone || !front) setPicking(true); return false; }
     setBack(null); setAskTo(false);
-    post({ text: m.text, files: m.files, to: t.to, toName: t.name }, m.again && m.again.to === t.to ? m.again.id : undefined);
+    post({ text: m.text, files: m.files, to: t.to, toName: t.name, ...(t.seat ? { seat: t.seat } : {}) }, m.again && m.again.to === t.to && (m.again.seat ?? null) === t.seat ? m.again.id : undefined);
     const k = known.current, can = m.text.trim() ? roomCan(m.text, k.agents, k.room, k.state, !k.behind) : null;
     if (can) setAnswers(keepRoomAnswer(owner, can));
     return true;
   }, [owner]);
 
-  const note: Note | null = askTo && toGone ? { id: "gone", text: ROOM_WORDS.gone, onAway: () => setAskTo(false) } : back ? { id: "back", text: back, onAway: () => setBack(null) } : null;
-  const days = useMemo(() => byDay([...joinParts(room), ...answers].sort((x, y) => x.at.localeCompare(y.at))), [room, answers]);
+  const note: Note | null = askTo && (toGone || orphan) ? { id: "gone", text: ROOM_WORDS.gone, onAway: () => setAskTo(false) } : back ? { id: "back", text: back, onAway: () => setBack(null) } : null;
+  const lines = useMemo(() => roomView(room, sent), [room, sent]);
+  const days = useMemo(() => byDay([...lines, ...answers].sort((x, y) => x.at.localeCompare(y.at))), [lines, answers]);
   const now = new Date();
-  const who = whoLines(live, state, now);
+  // A connection several named agents share is shown as them here too, each by whether its own session is holding the line.
+  const who = whoLines(live, state, now).flatMap((w) => {
+    const named = choices.filter((c) => c.id === w.id && c.seat);
+    if (named.length === 0) return [w];
+    return named.map((c) => ({ ...w, id: c.key, name: c.name, ...(c.reach === "here" ? (w.state.text.startsWith("Here") ? {} : { state: { text: "Here Now" }, at: "" }) : w.state.text.startsWith("Here") ? { state: { text: "Away" }, at: "" } : {}) }));
+  });
   const flags = flagLines(state, now);
   const waiting = (jobs?.waiting ?? []).map((r) => waitingCard(r, now));
   // Tyrion's follow-up (Dec 21): when something needs him, the decision comes first and the roster follows the jobs.
@@ -157,6 +193,7 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   return (
     <div className="screen ruled chat-ruled hub-room">
       {!front && <PageHeader title={ROOM_WORDS.title} lead="You and your assistants, all in one conversation." back={HUB_TITLE} onBack={onBack} />}
+      <RoomTools client={client} lines={lines} />
       <div className="chat-thread">
         {flags.length > 0 && (
           <div className="hub-room-day hub-jobs">
@@ -230,7 +267,7 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
             <div className="empty-sub">{ROOM_WORDS.emptySub}</div>
           </div>
         ))}
-        {days.map((d) => <RoomDay key={d.day} day={d.day} msgs={d.msgs} />)}
+        {days.map((d) => <RoomDay key={d.day} day={d.day} msgs={d.msgs} onReply={reply} />)}
         {mine.map((o) => <Going key={o.id} o={o} offline={offline} />)}
         <div ref={end} />
       </div>
@@ -241,38 +278,54 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
             : [{ text: STATE_WORDS.slow }]} /></div>
         )}
         <ChatBox ref={box} boxKey={boxKey} to={picked} label={ROOM_WORDS.placeholder} placeholder={name ? ROOM_WORDS.message(name) : ROOM_WORDS.placeholder} onSend={send} note={note}
-          above={front && !toGone ? <div className="chip-row hub-room-who" role="group" aria-label={ROOM_WORDS.pickTo}>
-          {[{ id: null as string | null, name: ROOM_WORDS.everyone as string }, ...people].map((a) =>
-            <button key={a.id ?? "everyone"} type="button" className={"chip" + (to === a.id ? " active" : "")} aria-pressed={to === a.id} onMouseDown={(e) => e.preventDefault()} onClick={() => setTo(a.id)}>{a.name}</button>)}
-        </div> : <button type="button" className="hub-room-to" aria-label={ROOM_WORDS.pickTo} onClick={() => setPicking(true)} disabled={live.length === 0 && !toGone}>
-          {toAgent ? ROOM_WORDS.to(toAgent.display_name) : toGone ? ROOM_WORDS.chooseTo : ROOM_WORDS.toEveryone}
+          above={front && !toGone ? <><div className="chip-row hub-room-who" role="group" aria-label={ROOM_WORDS.pickTo}>
+          {[{ key: "everyone", id: null as string | null, name: ROOM_WORDS.everyone as string, seat: null as string | null }, ...people].map((a) => {
+            const on = a.id === null ? to === null : toKey === a.key;
+            return <button key={a.key} type="button" className={"chip" + (on ? " active" : "")} aria-pressed={on} onMouseDown={(e) => e.preventDefault()} onClick={() => setTo(a.id, a.id === null ? undefined : a.name, a.seat)}>{a.name}</button>;
+          })}
+        </div>{chosen?.reach && <div className="hub-room-reach" data-reach={chosen.reach}><HubFacts wrap={false} facts={[{ text: REACH_WORDS[chosen.reach] }]} /></div>}</> : <button type="button" className="hub-room-to" aria-label={ROOM_WORDS.pickTo} onClick={() => setPicking(true)} disabled={live.length === 0 && !toGone}>
+          {toGone || orphan ? ROOM_WORDS.chooseTo : toAgent ? ROOM_WORDS.to(name ?? toAgent.display_name) : ROOM_WORDS.toEveryone}
         </button>} />
       </div>)}
       {picking && <OptionsSheet title={ROOM_WORDS.pickTo} onClose={() => setPicking(false)} rows={[
         { key: "everyone", icon: "everyone", label: ROOM_WORDS.everyone, value: to === null ? "Chosen" : undefined, onClick: () => { setTo(null); setPicking(false); } },
-        ...live.map((a) => ({ key: a.connection_id, icon: "ai" as const, label: a.display_name, value: to === a.connection_id ? "Chosen" : undefined, onClick: () => { setTo(a.connection_id); setPicking(false); } })),
+        ...choices.map((c) => ({ key: c.key, icon: "ai" as const, label: c.name, value: toKey === c.key ? "Chosen" : c.reach ? REACH_WORDS[c.reach] : undefined, onClick: () => { setTo(c.id, c.name, c.seat); setPicking(false); } })),
       ]} />}
     </div>
   );
 }
 
 /** One day of the thread. It is drawn again only when its messages change, never because of the box. */
-const RoomDay = memo(function RoomDay({ day, msgs }: { day: string; msgs: RoomMessage[] }) {
+const RoomDay = memo(function RoomDay({ day, msgs, onReply }: { day: string; msgs: RoomLineMsg[]; onReply: (who: string, text: string) => void }) {
   return <div className="hub-room-day">
     <div className="day-divide">{day}</div>
-    {msgs.map((m) => {
-      const mine = m.from_kind === "user", { text, files } = splitBody(m.body);
-      return <div key={m.id} className={"hub-room-msg " + (mine ? "mine" : "theirs")}>
-        <div className={"chat-bubble " + (mine ? "chat-user" : "chat-jarvis")}>
-          {text && <div className="chat-text">{text}</div>}
-          {files.map((f) => <SentFile key={f.url} f={f} />)}
-        </div>
-        {/* Who and when sit under the bubble, never on its fill: the grey on his Mono bubble would not read. */}
-        <HubFacts facts={[{ text: bubbleWho(m) ?? "" }, { text: clock12(new Date(m.at)), tone: "date" }]} />
-      </div>;
-    })}
+    {msgs.map((m) => <RoomLine key={m.id} m={m} onReply={onReply} />)}
   </div>;
-}, (a, b) => a.day === b.day && a.msgs.length === b.msgs.length && a.msgs.every((m, i) => m.id === b.msgs[i]!.id && m.body === b.msgs[i]!.body));
+}, (a, b) => a.day === b.day && a.msgs.length === b.msgs.length && a.msgs.every((m, i) => m.id === b.msgs[i]!.id && m.body === b.msgs[i]!.body && m.edited === b.msgs[i]!.edited && m.trouble?.id === b.msgs[i]!.trouble?.id));
+
+/** One message. A hold on it (or its button, for a keyboard and VoiceOver) opens what he can do with it: the same menu as a message in
+ *  his own conversation (chat/MessageMenu.tsx). How each thing is done in the Room, whose record is append-only, is hub/roomLine.tsx. */
+function RoomLine({ m, onReply }: { m: RoomLineMsg; onReply: (who: string, text: string) => void }) {
+  const mine = m.from_kind === "user", { text, files } = splitBody(m.body);
+  const who = mine ? "You" : bubbleWho(m) ?? "An Assistant";
+  const bubble = useRef<HTMLDivElement>(null);
+  const line = useRoomLine(m, who, text, () => onReply(who, text));
+  const acts = useMessageMenu(line.as, { el: () => bubble.current, room: line.room });
+  const press = useLongPress({ enabled: !!text, onLongPress: acts.open });
+  return <div className={"hub-room-msg " + (mine ? "mine" : "theirs")} data-mid={m.id}>
+    <div ref={bubble} className={"chat-bubble " + (mine ? "chat-user" : "chat-jarvis")}
+      {...(text ? { onTouchStart: press.onTouchStart, onTouchMove: press.onTouchMove, onTouchEnd: press.onTouchEnd, onTouchCancel: press.onTouchCancel, onClickCapture: press.onClickCapture, onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); acts.open(); } } : {})}>
+      {text && <div className="chat-text">{text}</div>}
+      {files.map((f) => <SentFile key={f.url} f={f} />)}
+      <MessageMarks m={line.as} onMark={line.onMark} />
+    </div>
+    {/* Who and when sit under the bubble, never on its fill: the grey on his Mono bubble would not read. */}
+    <HubFacts facts={[{ text: bubbleWho(m) ?? "" }, { text: clock12(new Date(m.at)), tone: "date" }]} />
+    {line.under}
+    {text && <span className="chat-row-menu hub-room-menu"><RowMenuButton what={mine ? "Your Message" : `${who}'s Message`} onMenu={acts.open} /></span>}
+    {acts.sheets}
+  </div>;
+}
 
 function SentFile({ f }: { f: RoomFile }) {
   const src = useFileUrl(useFileStore(), f.path ?? undefined) ?? f.url;

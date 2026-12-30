@@ -294,6 +294,7 @@ export function draftFromEvent(e: EventData): EventDraft {
     ...(e.taskIds ? { taskIds: e.taskIds } : {}),
     ...(e.days ? { days: e.days } : {}),
     ...(e.interval ? { interval: e.interval } : {}),
+    ...(e.nth ? { nth: e.nth } : {}),
     ...(e.attendees ? { attendees: e.attendees } : {}),
     ...(e.travelMin !== undefined ? { travelMin: e.travelMin } : {}),
     ...(e.bufferMin !== undefined ? { bufferMin: e.bufferMin } : {}),
@@ -301,10 +302,12 @@ export function draftFromEvent(e: EventData): EventDraft {
     ...(e.notes ? { notes: e.notes } : {}),
     ...(e.projectId ? { projectId: e.projectId } : {}),
     ...(e.gym ? { gym: true } : {}),
+    ...(e.remindMin !== undefined ? { remindMin: e.remindMin } : {}),
+    zone: e.zone ?? "",
   };
 }
 
-type DraftSvc = Pick<ScheduleService, "event" | "editCategory" | "editLocation" | "editRecurrence" | "editWeekdays" | "editUntil" | "editTravel" | "editMeeting" | "editTaskIds" | "editGymDoor" | "editProject">;
+type DraftSvc = Pick<ScheduleService, "event" | "editCategory" | "editLocation" | "editRecurrence" | "editWeekdays" | "editEvery" | "editUntil" | "editTravel" | "editMeeting" | "editTaskIds" | "editGymDoor" | "editProject" | "editRemind" | "editZone">;
 
 /**
  * Everything on the event sheet EXCEPT the four the door owns (title, day,
@@ -323,12 +326,16 @@ export async function applyEventDraft(svc: DraftSvc, eventId: string, d: EventDr
     if ((d.location ?? "") !== (cur.location ?? "")) await svc.editLocation(eventId, d.location ?? "");
     if ((d.recurrence ?? "none") !== (cur.recurrence ?? "none")) await svc.editRecurrence(eventId, d.recurrence ?? "none");
     if (d.recurrence === "weekly") await svc.editWeekdays(eventId, d.days ?? [], d.interval ?? 1);
+    else if (d.interval || d.nth) await svc.editEvery(eventId, { interval: d.interval, nth: d.nth });
     if ((d.until ?? "") !== (cur.until ?? "")) await svc.editUntil(eventId, d.until || null);
     if ((d.travelMin ?? null) !== (cur.travelMin ?? null) || (d.bufferMin ?? null) !== (cur.bufferMin ?? null)) await svc.editTravel(eventId, d.travelMin ?? null, d.bufferMin ?? null);
     if ((d.url ?? "") !== (cur.url ?? "") || (d.notes ?? "") !== (cur.notes ?? "")) await svc.editMeeting(eventId, { url: d.url ?? "", notes: d.notes ?? "" });
     if (d.taskIds !== undefined && JSON.stringify(d.taskIds) !== JSON.stringify(cur.taskIds ?? [])) await svc.editTaskIds(eventId, d.taskIds);
     if (!!d.gym !== !!cur.gym) await svc.editGymDoor(eventId, !!d.gym);
     if (d.projectId !== undefined && (d.projectId || "") !== (cur.projectId ?? "")) await svc.editProject(eventId, d.projectId || null);
+    // The reminder and the zone it happens in (29 December 2026): both rows are on the sheet, and neither was written from here.
+    if ((d.remindMin ?? null) !== (cur.remindMin ?? null)) await svc.editRemind(eventId, d.remindMin ?? null);
+    if (d.zone !== undefined && d.zone !== (cur.zone ?? "")) await svc.editZone(eventId, d.zone);
     return true;
   } catch {
     return false;

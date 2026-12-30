@@ -7,6 +7,7 @@ import { useTasks, useSchedule, useNotes, useCategories, useOptionalRules, useOp
 import FilingSheet from "../ai/FilingSheet";
 import { STRAND_CATEGORY_LABEL, STRAND_TYPE_LABEL, type StrandCategory } from "../brain/strands/types";
 import { aliasTrigger } from "../rules/triggers";
+import { isAllDay } from "../schedule/calendar";
 import { useAIContext, todayISO } from "../ai/useAIContext";
 import type { AIService } from "../ai/AIService";
 import type { Category } from "../categories/types";
@@ -23,6 +24,7 @@ import { forgetSet, recallSet, rememberSet, repeatedSet } from "./lastSet";
 import { understand } from "../chat/understand";
 import { readQuestion } from "./intent";
 import { neverFiled } from "../chat/readLine";
+import { readPile } from "../chat/reminderPile";
 import { useDictation, spokenInto } from "../shared/useDictation";
 import { DICTATION_HINT } from "../shared/Dictate";
 import RecordingCard from "./RecordingCard";
@@ -97,7 +99,7 @@ function whenParts(s: SavedEntity): { text: string; tone: ReturnType<typeof dayT
   // A bill's date is its due date, so it wears the due window a task's does.
   // A payment made today says nothing of the day: the date is only drawn when he named one.
   if (s.date && !(s.expense && s.inferred?.includes("date"))) parts.push({ text: weekdayLongDate(s.date), tone: s.kind === "task" || s.kind === "bill" ? dayTone(s.date, todayISO()) : "date" });
-  if (s.start) parts.push({ text: fmtClock(s.start), tone: "date" });
+  if (s.start) parts.push({ text: isAllDay({ start: s.start, end: s.end }) ? "All Day" : fmtClock(s.start), tone: "date" });
   return parts;
 }
 
@@ -163,7 +165,7 @@ function receiptFacts(s: SavedEntity, names: { person?: string; project?: string
   // A ONE-TIME REMINDER SAYS ITS DAY (the speech box, 2026-10-31): "Once" and the date, never "Daily".
   const once = s.reminder?.repeat?.kind === "once";
   if (once && s.reminder?.startDate) out.push(<span className="fact date" key="onday">{weekdayLongDate(s.reminder.startDate)}</span>);
-  const repeat = s.recurrence ? (REPEAT_WORD[s.recurrence] ?? s.recurrence) : s.reminder ? (once ? "Once" : reminderDays(s.reminder.days)) : "";
+  const repeat = s.recurrence === "weekly" && s.days?.length ? reminderDays(s.days) : s.recurrence ? (REPEAT_WORD[s.recurrence] ?? s.recurrence) : s.reminder ? (once ? "Once" : reminderDays(s.reminder.days)) : "";
   if (repeat) out.push(<span className="fact date" key="repeat">{repeat}</span>);
   if (s.bill) out.push(<span className="fact" key="bill">Bill <b>{formatMoney(s.bill.amount)}</b>{who ? " for " + who : ""}</span>);
   else if (s.expense) out.push(<span className="fact" key="expense">Expense <b>{formatMoney(s.expense.amountCents / 100)}</b></span>);
@@ -213,7 +215,7 @@ function fmtRecent(ts: number): string {
 // specified workout log retains its dedicated Log Set confirmation.
 function toConversation(text: string, set: SpokenSet | null) {
   // A delete, nonsense, a request it cannot do, the clock and the schedule are talked about, never filed (22 December 2026).
-  if (readQuestion(text) || (!set && neverFiled(text))) return true;
+  if (readQuestion(text) || (!set && (neverFiled(text) || !!readPile(text, todayISO())))) return true;
   if (!flagOn("chat_tools_v1")) return false;
   return !set || understand(text).handoff || (!reportedLift(text, set) && !/^log (?:a |one )?set[.,: ]/i.test(text));
 }
@@ -246,7 +248,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
   // land ONCE in the editable draft; nothing here saves (Logging Standard rule 10).
   // True while the draft holds words that came from the microphone. A spoken line can arrive twice (a retried clip); a typed one cannot.
   const heard = useRef(false);
-  const dict = useDictation({ onText: (words, final) => { heard.current = true; setText((cur) => spokenInto(spokenBase, cur, words, final)); setDupAge(null); } });
+  const dict = useDictation({ live: true, onText: (words, final) => { heard.current = true; setText((cur) => spokenInto(spokenBase, cur, words, final)); setDupAge(null); } });
   const listened = useRef(false);
   useEffect(() => {
     if (!listen || listened.current) return;
@@ -833,6 +835,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
                 type="button"
                 className="quiet-action"
                 aria-pressed={dict.supported ? dict.status === "listening" : undefined}
+                onPointerDown={() => { if (dict.status === "idle" || dict.status === "error") dict.ready(); }}
                 onClick={() => {
                   haptics.selection();
                   boxRef.current?.focus();
@@ -1039,12 +1042,12 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
               {text.trim() || dupAge !== null || saved.length === 0 ? (
                 dupAge === null ? (
                   <button className="btn btn-primary btn-block" onClick={() => void capture()} disabled={!text.trim() || phase === "saving"}>
-                    {phase === "saving" ? "Saving..." : workout ? "Log Sets" : intent?.kind === "question" ? "Ask HAiGEN" : intent?.kind === "set" ? "Log Set" : intent?.kind === "fix" ? "Fix Set" : "Capture"}
+                    {phase === "saving" ? "Saving…" : workout ? "Log Sets" : intent?.kind === "question" ? "Ask HAiGEN" : intent?.kind === "set" ? "Log Set" : intent?.kind === "fix" ? "Fix Set" : "Capture"}
                   </button>
                 ) : (
                   // B12: the sibling Capture button already disables while
                   // saving; this branch could still double-fire.
-                  <button className="btn btn-primary btn-block" disabled={phase === "saving"} onClick={() => void capture(true)}>{phase === "saving" ? "Saving..." : "Save Anyway"}</button>
+                  <button className="btn btn-primary btn-block" disabled={phase === "saving"} onClick={() => void capture(true)}>{phase === "saving" ? "Saving…" : "Save Anyway"}</button>
                 )
               ) : (
                 <button className="btn btn-primary btn-block" onClick={() => {

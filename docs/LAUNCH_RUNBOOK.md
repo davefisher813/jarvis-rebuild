@@ -73,6 +73,11 @@ connecting something:
 - `VITE_ERROR_SINK=1`: crash reports go to `api/client-error.ts`.
 - `AI_MODEL` and `AI_MODEL_WRITE`: both `claude-sonnet-4-6` today. One model,
   deliberately, so a change in output has one cause.
+- The chat asks the strongest model first and falls back to `AI_MODEL` (since
+  27 December 2026). Nothing has to be set. `AI_MODEL_CHAT` takes the list's
+  place (one name, or several with commas); set to the value of `AI_MODEL` it
+  puts the chat back on the one model. `AI_CHAT_EFFORT` is how hard it thinks
+  (`medium`). What it costs: `docs/catalog/CHAT-REBUILD-2026-12-26.md`.
 - `ANTHROPIC_API_KEY`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_KEY`: secrets.
   `GOOGLE_TOKEN_KEY` in particular cannot be rotated casually: it encrypts
   every stored Google refresh token, so a new value disconnects everyone.

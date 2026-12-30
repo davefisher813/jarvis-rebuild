@@ -31,6 +31,9 @@ function RecentWork({client,refresh,open}:{client:RpcClient;refresh:number;open:
     <button key={r.action_id} className="hg-line" onClick={()=>open(r.action_id)}><KindGlyph kind="assistant" />{r.exact_verb} · {r.actor_display} · {new Date(r.occurred_at).toLocaleDateString()}</button>)}</div></>:null;
 }
 import PageHeader from "../shared/PageHeader";
+import SettingsGuest from "../more/SettingsGuest";
+import { AI_RULES } from "../settings/homes";
+import { Head, Card as SetCard, Row as SetRow } from "../settings/kit";
 import SkeletonRows from "../shared/SkeletonRows";
 import { usePushDepth } from "../shared/pushNav";
 import { showToast } from "../shared/toast";
@@ -41,6 +44,7 @@ import { getAIControl, setAIControl } from "../ai/levelStore";
 import { useAdminAiBlocked } from "../ai/useAdminAiGate";
 import { DEFAULT_AI_LEVEL, type AIControlState } from "../ai/aiGate";
 import { overTryAgain, COMMAND_LINES, failure, type CommandFailure } from "../substrate/commands/errors";
+import { useSlow } from "../shared/useSlow";
 import { ADMIN_OFF, HUB_TITLE, NOTE_NOT_FOUND, TABS, sweepLine, type ActivityFilter, type HubTab } from "./copy";
 import { checkDependencies, continuityOverview, questionSeen, answerQuestion, decideRequest, settleRequest, undoRequest, recordStage, type WorkRequest, type WorkItem, type TrackState, hubOverview, addManualAssistant, sweepExpiredShares, type ContinuityOverview, type WorkQuestion, type HubOverview, type ProposalSegment, type RpcClient } from "./hubClient";
 import AgentsTab from "./AgentsTab";
@@ -54,6 +58,7 @@ import { AddAssistantSheet } from "./sheets";
 import QuestionSheet from "./QuestionSheet";
 import RequestSheet from "./RequestSheet";
 import StageSheet from "./StageSheet";
+import { isYours } from "./WorkSection";
 import RoomScreen from "./RoomScreen";
 import { ROOM_POLL_MS, useRoomRefresh, type RoomFreshness } from "./useRoomRefresh";
 import { ackFlag, agentHub, cancelWork, roomJobs, roomState, settleFlag, type AgentHub, type RoomJobs, type RoomState } from "./hubClient";
@@ -66,6 +71,9 @@ import type { CommandErrorCode } from "../substrate/commands/errors";
 import { shownOverview } from "./format";
 import { Foot } from "../settings/kit";
 import type { DependencyOption } from "./DecisionSheet";
+import { oweThing, owedThing, takeThing, useOwedThing, type Owed } from "../push/pingOwed";
+import { PING_WORDS } from "../push/pingTarget";
+import { messageLine, showFound } from "../chat/foundLine";
 
 type Screen =
   | { kind: "root" }
@@ -80,6 +88,8 @@ export const REFRESH_FAILED = "Couldn't Refresh · Showing Saved Data";
 
 const NO_ROOM: AgentHub["room"] = [], NO_AGENTS: AgentHub["agents"] = [];
 let lastHub: { owner: string; hub: AgentHub } | null = null;
+/** How long the Room's first read may stand as grey bars before the Room says it cannot be reached. The read is not stopped by it. */
+const ROOM_WAIT_MS = 6_000;
 
 export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, client: given, initialTab = "agents", initialScreen = "root", front, roomPollMs = ROOM_POLL_MS }: {
   /** The page that opened it, named by that page. */
@@ -103,6 +113,9 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   const [overview, setOverview] = useState<HubOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<CommandFailure | null>(null);
+  // The Room's own read, apart from the Hub's: it failed (roomError), or it has taken longer than a person waits (roomSlow, below).
+  const [roomError, setRoomError] = useState<CommandFailure | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [offline, setOffline] = useState(typeof navigator !== "undefined" && navigator.onLine === false);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [segment, setSegment] = useState<ProposalSegment>("decided");
@@ -127,31 +140,41 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   const [reqError, setReqError] = useState<string | null>(null);
   const [proof, setProof] = useState<{ work: WorkItem; tracks: TrackState[] } | null>(null);
   const [proofError, setProofError] = useState<string | null>(null);
-  const pushCls = usePushDepth(screen.kind === "root" ? 0 : 1);
+  // The AI's own rules left Settings (Dave's W18 ruling, adopted 26 December 2026: "Never in Settings: per-AI freedom rows") and open from here.
+  const [rule, setRule] = useState<(typeof AI_RULES)[number]["route"] | null>(null);
+  const pushCls = usePushDepth(screen.kind === "root" && !rule ? 0 : 1);
 
   const load = useCallback(async (check = false) => {
     if (!client) { setLoading(false); setError(failure("UNAVAILABLE")); return; }
     setLoading(true);
+    setRoomError(null);
+    setAttempt((n) => n + 1);
     // The Room waits for nothing but its own read.
     // A read that fails keeps what is shown: throwing it away took the box, his words and the keyboard off the screen.
-    const room = agentHub(client).then((h) => { if (h.ok) setHub(h.value); return h; });
+    // AND IT SAYS SO WHEN THAT READ DOES NOT COME (27 December 2026, live, signed in as Dave: "grey skeleton bars for over 13 seconds and
+    // never loaded"). The server had stopped answering. The bars stood for as long as EVERY read of the Hub took, one of them waited for
+    // before the others began: fifteen seconds, then fifteen more. The Room's reads start at once now, its own failure is its own, and
+    // past ROOM_WAIT_MS it says it cannot be reached with Try Again while the read goes on (roomSlow); an answer that lands late is still drawn.
+    const room = agentHub(client).then((h) => { if (h.ok) { setHub(h.value); setRoomError(null); } else setRoomError(h); return h; });
+    const cards = roomJobs(client).then((j) => { if (j.ok) setJobs(j.value); });
+    const who = roomState(client).then((st) => { if (st.ok) setState(st.value); });
     if (check) await checkDependencies(client);
     // The agent layer's scoreboard (0074) beside the overview. A deploy without the migration answers an error: the section is
     // simply not drawn, and nothing else on the Hub depends on it.
     // The hub (0078): the room, each assistant's check-in and tiers. Without it the Room says it opens once assistants are connected.
-    const [r, w, , j, s] = await Promise.all([hubOverview(client), continuityOverview(client), room, roomJobs(client), roomState(client)]);
-    if (s.ok) setState(s.value);
-    if (j.ok) setJobs(j.value);
+    const [r, w] = await Promise.all([hubOverview(client), continuityOverview(client), room, cards, who]);
     setWork(w.ok ? w.value : null);
-    if (r.ok) {
+    // An answer with nothing in it is no overview: reading it threw, and the page stayed on its bars for good.
+    if (r.ok && r.value) {
       setOverview(shownOverview(r.value));
       setError(null);
       setProjectId((p) => p && r.value.projects.some((x) => x.id === p) ? p : r.value.projects[0]?.id ?? null);
-    } else setError(r);
+    } else setError(r.ok ? failure("UNAVAILABLE") : r);
     setLoading(false);
     setRefreshKey((k) => k + 1);
   }, [client]);
   useEffect(() => { void load(true); }, [load]);
+  const roomSlow = useSlow(loading && !hub, ROOM_WAIT_MS, attempt);
 
   // The open Room stays current (useRoomRefresh): only while it is on screen, visible and online.
   useRoomRefresh(client, screen.kind === "room", offline, setHub, roomPollMs, setJobs, setState, setFresh);
@@ -365,6 +388,51 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   const connectionOf = (id: string) => overview?.connections.find((c) => c.id === id) ?? null;
   const projectTitle = (id: string) => overview?.projects.find((p) => p.id === id)?.title ?? "Project";
 
+  // A TAPPED ALERT OPENS THE EXACT THING (27 December 2026, line 27 of his list; push/pingOwed.ts). The shell opened this place; what the
+  // alert named is taken here. A message: the Room goes to its line and marks it, the way the conversation's search does. A question or a
+  // request: its own sheet opens over the Hub. What is on the screen may be older than the alert, so a thing that is not there is read
+  // for once before anything is said: gone is said in one line with the place open behind it, and a read that failed says so with Try
+  // Again. Trouble is Needs You's (today/Remodel.tsx). Nothing here answers, approves or confirms anything: it opens what he tapped.
+  const owed = useOwedThing();
+  const sought = useRef<Owed | null>(null);
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  const doors = useRef({ openQuestion, openRequest });
+  doors.current = { openQuestion, openRequest };
+  useEffect(() => {
+    if (!owed || !client || owed.kind === "trouble") return;
+    const missed = (t: Owed) => { takeThing(t); showToast({ error: true, message: PING_WORDS.unread[t.kind], actionLabel: PING_WORDS.again, onAction: () => oweThing(t) }); };
+    const still = (t: Owed) => here.current && owedThing() === t;
+    if (owed.kind === "message") {
+      if (screen.kind !== "room") return;
+      if (hub?.room.some((m) => m.id === owed.id)) { takeThing(owed); showFound(messageLine(owed.id)); return; }
+      if (sought.current === owed) return;
+      sought.current = owed;
+      void agentHub(client).then((h) => {
+        if (!still(owed)) return;
+        if (!h.ok) { missed(owed); return; }
+        // There now: the Room is drawn with it, and this runs again and goes to it.
+        setHub(h.value); setRoomError(null);
+        if (!h.value.room.some((m) => m.id === owed.id)) { takeThing(owed); showToast({ message: PING_WORDS.gone.message }); }
+      }, () => { if (still(owed)) missed(owed); });
+      return;
+    }
+    // The Room beside the conversation is not the Hub: the shell opens the Hub for these.
+    if (front || sought.current === owed) return;
+    sought.current = owed;
+    void continuityOverview(client).then((w) => {
+      if (!still(owed)) return;
+      if (!w.ok) { missed(owed); return; }
+      takeThing(owed);
+      setWork(w.value);
+      const q = owed.kind === "question" ? w.value.questions?.find((x) => x.id === owed.id) : undefined;
+      const r = owed.kind === "request" ? w.value.requests?.find((x) => x.id === owed.id) : undefined;
+      if (!q && !r) { showToast({ message: PING_WORDS.gone[owed.kind] }); return; }
+      setRule(null); setTab("agents"); setScreen({ kind: "root" });
+      if (q) doors.current.openQuestion(q); else if (r) doors.current.openRequest(r);
+    }, () => { if (still(owed)) missed(owed); });
+  }, [owed, hub, screen.kind, client, !!front]);
+
   if (client && overview && screen.kind === "agent") {
     const c = connectionOf(screen.id);
     if (c) return <div className={pushCls}><AgentDetail client={client} connection={c} projects={overview.projects} aiAllowed={aiOn} adminOff={adminOff} offline={offline}
@@ -383,7 +451,7 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   // One place on the page whether it is open yet or not, so the box he is typing in is never taken down and put back.
   if (client && (hub || front) && screen.kind === "room") {
     return <div className={pushCls}><RoomScreen {...(front ? { front } : {})} client={client} room={hub?.room ?? NO_ROOM} agents={hub?.agents ?? NO_AGENTS} offline={offline} onBack={() => setScreen({ kind: "root" })} onChanged={changed}
-      closed={hub ? null : loading ? "loading" : { line: offline ? OFFLINE_LINE : COMMAND_LINES[error?.code ?? "UNAVAILABLE"], retry: () => void load(true) }}
+      closed={hub ? null : loading && !roomError && !roomSlow ? "loading" : { line: offline ? OFFLINE_LINE : COMMAND_LINES[(roomError ?? error)?.code ?? "UNAVAILABLE"], retry: () => void load(true) }}
       state={state} fresh={fresh} onFlag={(id, act) => void flagAct(id, act)}
       jobs={{ waiting: jobs?.waiting ?? work?.requests ?? [], settled: jobs?.settled ?? [], busy,
         onApprove: (r) => void roomApprove(r), onDecline: (r) => void declineRequest(r), onOpen: openRequest, onUndo: (r, u) => void roomUndo(r, u) }} />
@@ -396,6 +464,7 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
 
   // Nobody is signed in to anything: the Room says what it is for.
   if (front) return <RoomScreen front={front} client={client as unknown as RpcClient} room={NO_ROOM} agents={NO_AGENTS} offline={offline} onBack={onBack} onChanged={changed} />;
+  if (rule) return <div className={pushCls}><SettingsGuest route={rule} back={HUB_TITLE} onLeave={() => setRule(null)} /></div>;
 
   return (
     <div className={"screen ruled hub " + pushCls}>
@@ -442,11 +511,22 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
         <ActivityTab client={client} overview={overview} refreshKey={refreshKey} filter={filter} onFilter={setFilter}
           onOpenReceipt={(actionId) => setScreen({ kind: "receipt", actionId })} onOpenDecision={(itemId) => setScreen({ kind: "decision", itemId })} onOpenEmail={onOpenEmail} onOpenReview={() => setTab("review")} />
       )}
+      {/* WHAT THE AI MAY DO, WHERE THE AI IS. These four stood in Settings until 26 December 2026; his ruling keeps freedom rows out of it, and
+          the hub's own order ends on the permissions, so they close the Assistants tab. Drawn whether or not the hub could be read. */}
+      {tab === "agents" && (
+        <>
+          <Head label="What the AI May Do" />
+          <SetCard>
+            {AI_RULES.map((r) => <SetRow key={r.route} icon={r.icon} label={r.label} meta={r.says} onClick={() => setRule(r.route)} chev />)}
+          </SetCard>
+        </>
+      )}
       <div className="screen-foot" />
       {asking && <QuestionSheet question={asking} busy={busy === "answer"} error={askError} onAnswer={(k, w) => void answer(k, w)} onCancel={() => setAsking(null)} />}
       {req && <RequestSheet request={req} card={reqCard} busy={busy === "request"} error={reqError}
         onApprove={(c) => void approveRequest(c)} onDecline={() => void declineRequest()} onCancel={() => setReq(null)} />}
       {proof && <StageSheet work={proof.work} tracks={proof.tracks} busy={busy === "stage" || busy === "stop"} error={proofError} onStop={() => void stopWork()}
+        startsHere={work != null && work.tracks === undefined && isYours(proof.work)}
         onGive={(t, st, w) => void giveStage(t, st, w)} onCancel={() => setProof(null)} />}
       {adding && <AddAssistantSheet busy={busy === "add"} onSave={(n) => void add(n)} onCancel={() => setAdding(false)} />}
     </div>

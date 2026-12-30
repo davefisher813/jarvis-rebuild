@@ -26,10 +26,22 @@ revoke all on function public.knock_cron_ok(text) from public, anon, authenticat
 grant execute on function public.knock_cron_ok(text) to service_role;
 
 -- Claude's door: the scheduled task "HAiGEN Room knock (Claude on call)". Its address is not a secret; it opens nothing without its key.
-insert into public.agent_knock_door (connection_id, owner_id, kind, address, seat)
-select c.id, c.owner_id, 'claude_task', 'trig_01GpdtkE77UbHfk8ra4q4rE1', 'Duet on call'
-  from public.agent_connection c where c.id = '4e37d387-3676-4886-9cc8-35ebbfcdb5ac' and c.status = 'connected'
-on conflict (connection_id) do update set address = excluded.address, seat = excluded.seat, enabled = true;
+-- Since 0107 a connection can have several doors, so this no longer leans on the one-door key: it makes the first door only where the
+-- connection has none, and turns the one it finds back on. It never renames a door and never makes a second.
+do $$
+begin
+  if exists (select 1 from public.agent_knock_door where connection_id = '4e37d387-3676-4886-9cc8-35ebbfcdb5ac') then
+    update public.agent_knock_door set enabled = true
+     where connection_id = '4e37d387-3676-4886-9cc8-35ebbfcdb5ac' and seat = 'Duet on call';
+  else
+    insert into public.agent_knock_door (connection_id, owner_id, kind, address, seat)
+    select c.id, c.owner_id, 'claude_task', 'trig_01GpdtkE77UbHfk8ra4q4rE1', 'Duet on call'
+      from public.agent_connection c where c.id = '4e37d387-3676-4886-9cc8-35ebbfcdb5ac' and c.status = 'connected';
+    if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'agent_knock_door' and column_name = 'leads') then
+      execute 'update public.agent_knock_door set leads = true where connection_id = ''4e37d387-3676-4886-9cc8-35ebbfcdb5ac'' and seat = ''Duet on call''';
+    end if;
+  end if;
+end $$;
 
 select cron.unschedule(jobid) from cron.job where jobname = 'jarvis-knock';
 select cron.schedule('jarvis-knock', '5 seconds', $job$

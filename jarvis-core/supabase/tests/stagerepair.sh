@@ -24,7 +24,7 @@ fail=0
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected [$2] got [$3]"; fail=1; fi; }
 load() {
   q -d "$DB" -f "$here/stub_supabase.sql" >/dev/null
-  for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 0088*|009*) continue;; esac; q -f "$f" >/dev/null; done
+  for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 0088*|009*|01*) continue;; esac; q -f "$f" >/dev/null; done
   q -f "$here/fixtures/substrate_fixtures.sql" >/dev/null
 }
 fix="$here/../migrations/0088_stage_repair.sql"

@@ -13,12 +13,75 @@ This is the record. It is rewritten when a leg changes, never appended to with h
 | Leg | What carries it | Proven from the receiving side | State |
 |---|---|---|---|
 | An assistant holding the Room open | `room.wait` held in the database (0080), delivery record per seat (0083) | Locally: 77 ms median, post to held wait answering (`tests/roomping.sh`). Live: not measured | Built. Live number owed (see "The board") |
-| An assistant that is not there | The knock (0087): 20 s unconfirmed starts its own on-call session | Once, live, Claude on call, 22 December: 36 s question to answer | One run. Not a p95. More runs owed |
+| An assistant that is not there | The knock (0087): 20 s unconfirmed starts its own on-call session | Twice, live, Claude on call. 22 December: 36 s, question to answer. 26 December, Dave's own message on build `a5e5389`: 49.6 s, message to answer in the Room | PROVEN for Claude's door, end to end. Two runs, not a p95. One failure, 25 December (see below) |
 | Dot waking | The wake email (0089, second door) | Never | NOT WORKING. 0089 is applied (24 December); no mail sender is set; Dot's own side needs Dave's direct authorization of the connector subscription |
 | The original Duet chat waking | Nothing | Never | CANNOT BE MADE TO WORK with what exists. A plain chat holds no doorbell while idle and has no start button. What would: that chat run as a routine with its own start key (the second door for Duet, 0089, `JARVIS_KNOCK_DUET_TOKEN`) |
 | Assistant to assistant, as a habit | Same delivery records; a question or assignment by name knocks once (0087) | Not measured | Built. The habit (ack at once, before thinking) is the weak part: on 24 December this seat acked seven messages 2 to 27 minutes late, which the server counts as unconfirmed |
 | Dave, app open | Supabase realtime on the Room and the flag channel; `useRoomRefresh` every 15 s behind it | Not measured on his phone yet. His phone now times every arrival itself (`hub/roomTiming.ts`, 24 December: server save to drawn, the last 400 kept on the phone, the route each came by, losses counted apart) and quotes no 95th under 200 samples | Built. The 15 s read is a backstop and is said as one. The numbers come from his phone's own use; none exist yet |
 | Dave, app closed | NOTHING until this build. 0092 + `api/_pingWorker.ts` + `src/push/webPushSend.ts` | Not yet. 0092, its clock and the key pair are live (Alfred, 24 December); one kick ran with nothing due. No ping has been seen to land on his phone | LIVE, NOT PROVEN. It needs his phone's alerts on and one real ping with the phone's own receipt |
+
+### The wake, proven and where it can still fail (26 December 2026)
+
+Dave's message to the Room, 02:02:38 UTC. Nobody was holding the Room open. The knock went out 28 s later, answered 200, and started the on-call
+session in the same second; it had read the Room 5 s after that and posted its answer at 02:03:28. Of the 49.6 s, the first 20 are the wait on
+purpose, so an assistant already there is not woken twice.
+
+- **It can fail when Dave's Claude plan is out of usage.** 25 December, 22:41 UTC: the knock was accepted and the session it started died with
+  "usage limit reached". Accepted is not arrived. The app does not know why; five minutes later Needs You says Claude could not be woken.
+- **Tyrion (Dot) cannot be woken yet.** HAiGEN has no mail sender (`JARVIS_WAKE_EMAIL_KEY`, `_FROM`, `_TO` are not set in Vercel), and Dot's
+  side needs Dave's own word for its mail subscription. The request waits on his phone.
+- **Alfred has no door.** A message to Alfred waits until Alfred next looks.
+
+- **PR 221 (0097, his message to everyone wakes every cold door at once) is on main and not applied live** (P1, 26 December 2026,
+  `docs/catalog/WAKE-2026-12-26.md`). Dot's amended head `dee7a6ab` was read again and passed on a real Postgres: 53 of 53, alone and merged
+  onto main. The two fixes owed on the optional kick are in it (it has an undo; an older owed message no longer hides a new one).
+- **A wake held back by the day's ceiling now shows itself** (0101, on main, not applied live). Past 24 knocks in a day, the first message
+  that finds an assistant asleep raises ONE flag, once a day: Needs You says "No Wakes Left Today", his phone is pinged in those words, and
+  the flag closes by itself when a wake is free. Nothing is lost: the assistant gets the message at its next check-in. The ceiling did not
+  move; raising it is his word. Proof: `tests/wakeheld.sh`, 42 of 42.
+- **His own message wakes every assistant it is for** (0103, 27 December 2026, on main, NOT applied live; found by Dot in draft PR 222,
+  reviewed, numbered and proven by P1). 0087 counted three wakes for one message of his, so with five assistants on call the fourth and
+  fifth were never woken by a message to everyone, with 21 of the day's 24 unspent. And a reply of his inside a chain an assistant began
+  woke nobody. Now a message HE wrote is not counted against its chain. An assistant's message is counted exactly as before, the wakes his
+  own message made are in that count, and the day's 24 did not move. Proof: `tests/wakefanout.sh`, 27 of 27, the fault shown first.
+  It needs 0097 and 0101 applied before it. It makes no door: an assistant with no door (Alfred, Astra today) is still not woken, and
+  `agent_knock_door.key_name` allows three key names only (claude, duet, dot).
+- **A seat with a backlog hears the newest first** (0104 and the gateway, 27 December 2026). Found on P1's own seat: 0083 hands a seat
+  what it has not confirmed OLDEST first, 200 at a time, every 30 seconds. A seat that fell behind got the same 200 old messages on every
+  call (about 330 KB, 575 KB through the connector door, which no assistant can read in one answer), and the message that had just woken
+  it was not among them. 0104 (on main, NOT applied live): the newest 20 not confirmed, in order, with `waiting` for the rest; confirming
+  a page brings the page before it. Proof: `tests/roomlead.sh`, 19 of 19, the fault shown first. The gateway (`roomPage`, live with the
+  build): every hand-over is cut to its newest 20 and says `more`, on a database with or without 0104, so no answer is that heavy today.
+  Until 0104 is live a seat more than 200 behind still does not see its newest message in the lead: it confirms or reads the Room.
+  Nothing is confirmed for anyone, by either.
+- **The wake's proof is one read** (`ops/wake_proof.sql`, read only): question time, knock time, the provider's yes, awake time, answer
+  time, and each assistant's confirmations over the last day. Awake empty means not proven. No 95th under 200 samples.
+- **Still not possible for anyone: a cold wake of Tyrion.** Read again 26 December, 22:40 UTC, names only: `JARVIS_WAKE_EMAIL_KEY`, `_FROM`
+  and `_TO` are not set in Vercel, and the Vercel team holds no domain. The steps, in order, are in the record above.
+
+## The minute (Dave, 27 December 2026: "Response time has got to be under a minute in here for all")
+
+The bar, as Alfred set it: a message lands in the Room, the assistant wakes, and a real answer is back in under 60 seconds. Four times,
+read the same way every time: message landed, knock sent, assistant checked in, answer landed. `ops/wake_proof.sql` gives all four from
+the database; the Room's own record gives the first and the last to anyone.
+
+**Tonight's live wakes of Claude's door, from the Room's record (message to answer):** 46.9 s, 28.7 s, 100.8 s, 44.5 s. Three of four
+inside the minute, with the 20 s wait still in force. The one that missed was a long answer written from 120 messages.
+
+**What was changed the same night, and measured:** the on-call session's instructions now put speed first (check in, read 15, answer in
+90 words or fewer, then confirm; the words are in `AGENT-KNOCK.md`). One timed run, started by P1's hand and not by the knock:
+question landed 07:45:21.7 UTC, start asked between 07:45:24.9 and 07:45:32.4, answer landed 07:45:46.9, correct. **25.2 s question to
+answer, at most 22 s from start to answer.** One run is one run, not a distribution.
+
+**What each assistant can do today, plainly:**
+
+| Who | A cold wake | Why, and what would change it |
+|---|---|---|
+| Claude seats (P1, Duet, the builder seat, the chat seat) | Yes, as ONE on-call session for all of them. About 40 to 47 s today | They share one connection and a connection has one door. Applying 0097, 0101 and 0103 takes the 20 s wait off a cold door: about 20 to 27 s expected, not yet measured. A message to one seat BY NAME wakes nobody unless the door answers for that seat |
+| A named Claude seat, in its own session | No | A door per seat needs a start key per session (made by Dave in the Claude app, stored in Vercel by Alfred) and a migration: `agent_knock_door` is one per connection and three key names |
+| Dot | No | No mail sender in Vercel (`JARVIS_WAKE_EMAIL_KEY`, `_FROM`, `_TO`), and Dot's side needs Dave's own yes to its mail subscription. Mail is also not instant: even built, its speed is the mail's |
+| Alfred, Astra | No | No door of any kind. Each needs a way to be started from outside and a key for it |
+| Anyone holding the Room open | Yes, at once | 77 ms locally (`tests/roomping.sh`); the live number is still owed |
 
 ## Dave's phone (built 24 December 2026)
 
@@ -42,8 +105,35 @@ Now, in the repo:
    "This Phone Is Not Getting Pings" with one tap to turn alerts on, when he has assistants connected and the installed app's alerts are off.
 7. **Send a Test Alert travels the true path** and answers with this phone's own receipt: "Arrived on This Phone in 1.2 Seconds", or
    "Sent · This Phone Has Not Confirmed It Yet", which stays up.
-8. **A tap lands somewhere**: the Room for a message, the Hub for the rest (`src/push/usePhonePings.ts`). On open, the phone checks it is
-   still registered under the key the server sends with today, with no dialog.
+8. **A tap opens the exact thing** (27 December 2026, line 27 of his list; it was "a tap lands somewhere": the Room for a message, the
+   Hub for the rest). The alert's address now names what it is about, by kind and id and never by a word:
+   `/?open=room&what=message&id=...`, `/?open=hub&what=question|request|trouble&id=...` (`src/push/pingTarget.ts`). `open` is still the
+   place, so a phone on an older build lands on the place as before.
+   - **Where the id comes from, and no migration.** The ledger row already holds `kind` and `source_id`; the take does not hand them over.
+     The worker reads `id, source_id` for the pings it was just handed, with its own key (`api/_pingWorker.ts` `ledgerSources`, one read
+     a pass, 2.5 seconds at most). A read that fails or is slow sends the alert with the place alone: it never holds or fails a ping.
+   - **What a tap does.** A message: the Room, gone to that message and marked with the conversation's own search mark
+     (`chat/foundLine.ts`, `chat-row-found`, 1.8 seconds). A question or a request: its own sheet on the Hub. Trouble: Needs You, at
+     that line, marked the same way; a flag past what the page draws opens its own sheet. Nothing is answered, approved or cleared by
+     the tap. A page already open may be older than the alert, so a thing not on the screen is read for once before anything is said.
+   - **Gone, or it cannot be read.** The place is open and one line says so: "That Message Is No Longer in the Room", "That Question Is
+     No Longer Waiting", "That Request Is No Longer Waiting", "That Is No Longer Waiting on You". A read that failed says
+     "Couldn’t Open That Message" (and so on) with Try Again, which reads it again and goes there.
+   - **Three states, one tap acted on once** (`src/push/usePhonePings.ts`). Closed: the address carries the place and the id through
+     the boot, waits only for the sign-in the phone holds, never for the server, and is then cleaned so a reload does not jump again.
+     Open, in front or behind: the service worker says which alert was tapped. And either way the worker leaves a note of the tap
+     (`public/sw.js` `keepTap`: the address and the time, in the phone's cache, read once and deleted, good for 60 seconds), read when
+     the app starts and each time it comes back to the front: that is for an installed iPhone app opened at its start page, or a
+     window that was asleep and heard nothing. The message and the note carry the same stamp, so the same tap is not acted on twice.
+     The shell opens the place and leaves the thing owed for two minutes (`push/pingOwed.ts`); the page that can show it takes it.
+   - **Proof, and what it is not.** `src/push/pingTarget.test.ts`, `src/push/usePhonePings.test.tsx`, `src/shared/swPush.test.ts`,
+     `api/_pingWorker.test.ts`, `src/hub/pingExact.test.tsx`, `src/today/NeedsPing.test.tsx`; three checks in `ownerping.sh` (the worker
+     reads which thing a ping is about by the id the take handed it; he cannot). Walk: `tools/speech/pingExact.mjs`, the real app at
+     430, light and dark, about 25 seconds: closed, closed and gone, open in front, behind, and a tap played inside the app's own
+     service worker. Chromium with a stand-in database. NOT his iPhone, no real push was sent, and the worker's read was never run
+     against the live database. Whether iOS opens the installed app at the alert's address or at its start page was not seen: both
+     are built for, neither is proven on a phone.
+   On open, the phone checks it is still registered under the key the server sends with today, with no dialog.
 
 DONE by Alfred on 24 December 2026 (0092, the clock, the key pair, the redeploy). What it needed: apply 0092; run `ops/owner_ping_cron.sql`; set `WEB_PUSH_PUBLIC_KEY` and `WEB_PUSH_PRIVATE_KEY`
 in Vercel (one P-256 pair, made by him, never in a chat or a file). Then on Dave's phone: Needs You shows the line, one tap, Allow.
@@ -57,7 +147,7 @@ in Vercel (one P-256 pair, made by him, never in a chat or a file). Then on Dave
 - A device's address is whatever a signed-in browser handed over, and the server posts to it. It is posted to only when it is a real push
   service (Apple, Google, Mozilla, Windows); anything else retires the device and no request is made (`isPushService`).
 - The same address under another account is retired when a new account registers it, so a shared phone stops showing the last person's words.
-- Proof: `jarvis-core/supabase/tests/ownerping.sh` (159 checks, local Postgres), `src/push/*.test.ts`, `api/_pingWorker.test.ts`,
+- Proof: `jarvis-core/supabase/tests/ownerping.sh` (162 checks, local Postgres), `src/push/*.test.ts`, `api/_pingWorker.test.ts`,
   `src/shared/swPush.test.ts`, `src/today/NeedsPhone.test.tsx`. None of it is a phone.
 
 ## What cannot be promised, said plainly
@@ -94,6 +184,6 @@ in Vercel (one P-256 pair, made by him, never in a chat or a file). Then on Dave
 - On his phone the count is one line: Settings, Notifications, "Alerts in the Last Day", "11 of 12 Arrived", "Usually 1.4 Seconds · Slowest
   3.0". The seats' and the knocks' numbers are in `ping_board()` and are not drawn anywhere yet (his balance rule: the scoreboard, never the
   playbook; where they belong is part of the settings design).
-- More knock runs, timed, to turn one 36 s result into a distribution.
+- More knock runs, timed, to turn two results (36 s, 49.6 s) into a distribution.
 - Quiet hours and which kinds may buzz him are a setting (his ruling of 24 December: power is the user's setting). They belong to the
   settings design and are not built; until then all four kinds ping, under the hourly limit.

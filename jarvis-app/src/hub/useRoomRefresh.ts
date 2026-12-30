@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { commitOf, endVisit, noteAnnounced, noteClock, noteRead, recordArrival, type ArrivalKind } from "./roomTiming";
 import { liveClosed, liveDown, liveUp } from "../box/trace";
 import { agentHub, roomJobs, roomState, type AgentHub, type RoomJobs, type RoomState, type RpcClient } from "./hubClient";
+import { PULLED } from "../shared/useTouchMoves";
 
 export const ROOM_POLL_MS = 15_000;
 /** After a read that failed the next one is due this soon, not a whole poll later. A read still out is given a whole poll
@@ -117,8 +118,11 @@ export function useRoomRefresh(client: RpcClient | null, open: boolean, offline:
     })() : null;
     const seen = () => { if (document.visibilityState === "visible") refresh(); };
     document.addEventListener("visibilitychange", seen);
+    // A page pulled down from its top (shared/useTouchMoves.ts) reads the Room again now, as every other list does.
+    const pulled = () => refresh();
+    window.addEventListener(PULLED, pulled);
     return () => {
-      on = false; liveClosed(); endVisit(); clearInterval(id); document.removeEventListener("visibilitychange", seen);
+      on = false; liveClosed(); endVisit(); clearInterval(id); document.removeEventListener("visibilitychange", seen); window.removeEventListener(PULLED, pulled);
       for (const ch of [live, flags]) if (ch && canListen(client)) { try { void client.removeChannel(ch); } catch { /* closing is best effort */ } }
     };
   }, [client, open, offline, onHub, everyMs, onJobs, onState, onFresh]);

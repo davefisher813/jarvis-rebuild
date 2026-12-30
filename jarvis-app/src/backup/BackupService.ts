@@ -2,6 +2,7 @@ import { withoutTrash } from "../data/trash";
 import type { Store, ItemData } from "@core";
 import { ALL_ENTITY_TYPES } from "./entityRegistry";
 import { remapReferences } from "./references";
+import type { DeleteRecord } from "./deleteRecord";
 
 // A portable snapshot of everything this user owns.
 //
@@ -72,12 +73,19 @@ export interface ImportResult {
   // Records in the file that he deleted since and that are still in the Trash (10/10 item 29). They are left where he put them:
   // a restore never undoes a delete behind his back. He brings one back from the Trash himself.
   leftInTrash: number;
+  // Records he deleted for good, which no Trash holds: notes past their thirty days, health logs and the rest (26 December 2026).
+  // They stay deleted. `bringBack` on a second import is his own word that he wants them.
+  leftDeleted: number;
+  // Records written that the delete record cannot speak for: no id in the file, or a file older than the record itself.
+  unchecked: number;
 }
 
 export class BackupService {
   /** `trashed`: the ids he has deleted and the Trash still holds. It throws when the Trash cannot be read, and the import then
    *  changes nothing: an unread Trash is never taken for an empty one. Absent (a local build), nothing is held back. */
-  constructor(private store: Store, private ownerId: string, private trashed?: () => Promise<ReadonlySet<string>>) {}
+  constructor(private store: Store, private ownerId: string, private trashed?: () => Promise<ReadonlySet<string>>,
+    /** The database's own record of every delete. It throws when it cannot be read, and the import then changes nothing. */
+    private record?: DeleteRecord) {}
 
   async exportBundle(): Promise<BackupBundle> {
     // Deliberately untyped: export means EVERY record in the account. This is
@@ -102,24 +110,51 @@ export class BackupService {
   // account can't happen. Unsupported entity types are still skipped, never
   // written -- this build genuinely cannot render them -- but their names are
   // collected instead of vanishing.
-  async importBundle(bundle: BackupBundle): Promise<ImportResult> {
+  async importBundle(bundle: BackupBundle, opts: { bringBack?: boolean } = {}): Promise<ImportResult> {
     if (!bundle || bundle.app !== "jarvis" || !Array.isArray(bundle.items)) {
       throw new Error("This file is not a HAiGEN backup.");
     }
     // A RESTORE NEVER BRINGS BACK WHAT HE DELETED (10/10 item 29, Astra: "Restore a test backup and reconcile newer records without
     // resurrecting deleted private data"). The file is older than the account. A record in it that he has deleted since would have
     // come back as new, links and all. What the Trash holds stays in the Trash, and the page says how many.
+    // A delete still waiting on this phone is on no record yet, so it goes up first.
+    if (this.record && this.store.pending()) {
+      try { await this.store.reconnect(); } catch { /* said below */ }
+      if (this.store.pending()) throw new Error("Import Paused · Changes Still Waiting to Sync · Nothing Changed");
+    }
+    // The rows are read BEFORE the deletes: something deleted on another device in between is then either still a row here, and left
+    // alone, or already on the record. The other order has a gap a delete could fall through.
+    const rows = await this.store.listForUser(this.ownerId);
     let gone: ReadonlySet<string> = new Set();
     if (this.trashed) {
       try { gone = await this.trashed(); } catch { throw new Error("Import Failed · The Trash Could Not Be Read · Nothing Changed"); }
     }
+    let deleted: ReadonlySet<string> = new Set();
+    let landed: ReadonlyMap<string, readonly string[]> = new Map();
+    let since: string | null = null;
+    if (this.record) {
+      try {
+        landed = await this.record.landed();
+        const ids = bundle.items.flatMap((it) => (isImportable(it) && typeof it.id === "string" && it.id ? [it.id, ...(landed.get(it.id) ?? [])] : []));
+        [deleted, since] = [await this.record.deleted(ids), await this.record.since()];
+      } catch { throw new Error("Import Failed · What You Deleted Could Not Be Read · Nothing Changed"); }
+    }
     let leftInTrash = 0;
-    const rows = await this.store.listForUser(this.ownerId);
+    let leftDeleted = 0;
+    let unchecked = 0;
     // Skip exact duplicates (2026-08-09): running the same import twice used
     // to double every task, note, and event. An item identical in type and
     // content to one already present has nothing to restore.
     const existing = new Set(rows.map((i) => i.entityType + ":" + JSON.stringify(i.data)));
     const existingIds = new Set(rows.map((i) => i.id));
+    // A record is known by the id in the file and by any id an earlier restore gave it here.
+    const known = (id: string) => [id, ...(landed.get(id) ?? [])];
+    const here = (id: string) => known(id).find((x) => existingIds.has(x));
+    const inTrash = (id: string) => known(id).find((x) => gone.has(x));
+    const wasDeleted = (id: string) => known(id).find((x) => deleted.has(x));
+    // Nothing in the file was ever in this account: it is another account's backup, and nobody deleted any of it here.
+    const sameAccount = bundle.items.some((it) => isImportable(it) && !!it.id && (!!here(it.id) || !!inTrash(it.id) || !!wasDeleted(it.id)));
+    const olderThanRecord = !!since && !(Date.parse(bundle.exportedAt) >= Date.parse(since));
 
     // PLUMB-F-12 pass one: decide the id every record will land under BEFORE
     // writing anything, so a reference can be rewritten whichever direction
@@ -154,8 +189,8 @@ export class BackupService {
       if (!oldId || idMap.has(oldId)) continue;
       // A deleted record keeps its own id in the map: it is not written below, and anything that pointed at it points at the id
       // the Trash restores it under, so bringing it back later mends the link.
-      if (gone.has(oldId) && !existingIds.has(oldId)) { idMap.set(oldId, oldId); continue; }
-      if (existingIds.has(oldId)) { idMap.set(oldId, oldId); continue; }
+      const at = here(oldId) ?? inTrash(oldId) ?? wasDeleted(oldId);
+      if (at) { idMap.set(oldId, at); continue; }
       const shape = it.entityType + ":" + JSON.stringify(it.data);
       let assigned = idByShape.get(shape);
       if (!assigned) { assigned = freshId(); idByShape.set(shape, assigned); }
@@ -175,7 +210,7 @@ export class BackupService {
       for (const it of bundle.items) {
         if (!isImportable(it) || !KNOWN_TYPES.has(it.entityType)) continue;
         const oldId = typeof it.id === "string" && it.id ? it.id : null;
-        if (!oldId) continue;
+        if (!oldId || inTrash(oldId) || wasDeleted(oldId)) continue;
         const mapped = idMap.get(oldId);
         if (mapped && existingIds.has(mapped)) continue; // already a row here
         const data = remapReferences(it.entityType, it.data, idMap);
@@ -203,8 +238,9 @@ export class BackupService {
         // The account already holds this exact record under this exact id.
         // Import adds, it never overwrites, so the copy in the file (which
         // may be older than what is here) is left in the file.
-        if (oldId && existingIds.has(oldId)) continue;
-        if (oldId && gone.has(oldId)) { leftInTrash++; continue; }
+        if (oldId && here(oldId)) continue;
+        if (oldId && inTrash(oldId)) { leftInTrash++; continue; }
+        if (oldId && wasDeleted(oldId) && !opts.bringBack) { leftDeleted++; continue; }
         const data = remapReferences(it.entityType, it.data, idMap);
         const key = it.entityType + ":" + JSON.stringify(data);
         if (existing.has(key)) continue;
@@ -212,7 +248,11 @@ export class BackupService {
         existing.add(key);
         created.push(id);
         n++;
+        if (this.record && (!oldId || (sameAccount && olderThanRecord && !wasDeleted(oldId)))) unchecked++;
       }
+      // Inside the all-or-nothing: a restore that cannot be remembered would bring the same record back a second time.
+      const had = new Set([...existingIds, ...created]);
+      await this.record?.keepLanded([...idMap].filter(([from, to]) => from !== to && had.has(to) && !known(from).includes(to)));
     } catch (err) {
       await withoutTrash(async () => {
         for (const id of created.reverse()) {
@@ -221,6 +261,6 @@ export class BackupService {
       });
       throw new Error("Import Failed · Rolled Back · Nothing Changed");
     }
-    return { imported: n, unsupportedTypes, leftInTrash };
+    return { imported: n, unsupportedTypes, leftInTrash, leftDeleted, unchecked };
   }
 }

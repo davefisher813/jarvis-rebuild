@@ -1,7 +1,10 @@
 import { forwardRef, memo, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from "react";
 import { Mic, X as XClose } from "../shared/icons";
 import OptionsSheet from "../shared/OptionsSheet";
-import { spokenInto, useDictation } from "../shared/useDictation";
+import { endCapture, noteCapture } from "./capturing";
+import { joinSpoken, spokenInto, useDictation } from "../shared/useDictation";
+import { useOptionalSession } from "../auth/AuthProvider";
+import { offerMicReady } from "../speech/micOffer";
 import { overTryAgain } from "../substrate/commands/errors";
 import { cleanPaste, plainBreaks } from "../chat/pastedWords";
 import { stopSpeaking } from "../messages/readAloud";
@@ -9,7 +12,7 @@ import BoxNote, { VoiceLine, type Note } from "./BoxNote";
 import { MAX_PICKED } from "./picture";
 import { ALLOWED_UPLOAD_TYPES, UPLOAD_TOO_BIG_MESSAGE, MAX_UPLOAD_BYTES } from "../shared/fileStorage";
 import { usePicture } from "./usePicture";
-import { dropFile, hearBox, keepBox, keepFile, lateWords, readBox, sameAgain, type BoxDraft, type BoxFile, type CameBack } from "./keep";
+import { BoxStorageError, dropFile, hearBox, keepBox, keepFile, lateWords, readBox, sameAgain, type BoxDraft, type BoxFile, type CameBack } from "./keep";
 
 // THE CHAT BOX, ONE FOR BOTH CONVERSATIONS (Dave, 23 December 2026: "I want this chat box full audited and improved to the max. It should have all of the
 // specs that muse has."). What he can count on, held by box/*.test.tsx and laws/chatBox.test.ts:
@@ -82,27 +85,89 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
   const now = useRef(draft); now.current = draft;
   const [why, setWhy] = useState<string | null>(null);
   const [micAsk, setMicAsk] = useState(false);
+  const [sendAfter, setSendAfter] = useState(false);
+  const composing = useRef(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const base = useRef<string | null>(null);
-  const change = (next: BoxDraft) => { now.current = next; setDraft(next); keepBox(boxKey, { ...next, to }); };
+  const keep = (next: BoxDraft) => keepBox(boxKey, { ...next, text: base.current ?? next.text, to });
+  const change = (next: BoxDraft) => { now.current = next; setDraft(next); keep(next); };
   const words = (text: string) => change({ ...now.current, text, pasted: now.current.pasted && text.includes(now.current.pasted) ? now.current.pasted : null });
-  useEffect(() => { keepBox(boxKey, { ...now.current, to }); }, [boxKey, to?.id]);
+  useEffect(() => { keep(now.current); }, [boxKey, to?.id, to?.seat]);
 
-  const dictation = useDictation({ onText: (said, final) => words(spokenInto(base, now.current.text, said, final)), onLate: (said) => lateWords(boxKey, said), patience: VOICE_PATIENCE_MS });
+  // WORDS BEING HEARD ARE SHOWN, NOT YET HIS DRAFT (26 December 2026). While he talks the words come into the box as a preview and are replaced
+  // as they change; what the recording says replaces them for good. Until then they are not the draft: the kept draft, Send and the arrow all go
+  // by what is settled (`settled`), exactly as they did when the box stayed empty until he stopped. So a tap on Send never sends a preview, and an
+  // app that closes mid-sentence does not keep preview words that the recording would then write a second time.
+  const hearingNow = useRef("");
+  const settled = () => (hearingNow.current && base.current !== null ? base.current : now.current.text);
+  const show = (text: string, more: Partial<BoxDraft> = {}) => change({ ...now.current, ...more, text });
+  /** The box's words were changed by him (a key, a paste) while words were still being heard. What is his is kept as settled; the heard words go
+   *  on being replaced where they stand. False when nothing is being heard, or he changed the heard words themselves: then all of it is his. */
+  const keepHeard = (v: string): boolean => {
+    const heard = hearingNow.current;
+    const at = base.current !== null && heard ? v.lastIndexOf(heard) : -1;
+    if (at < 0) { hearingNow.current = ""; base.current = null; return false; }
+    const before = v.slice(0, at), after = v.slice(at + heard.length);
+    base.current = after ? before + after.replace(/^ /, "") : before.replace(/ $/, "");
+    return true;
+  };
+  const micOwner = useOptionalSession()?.user?.id ?? null;
+  const [seen, setSeen] = useState(false);
+  const dictation = useDictation({
+    onText: (said, final) => {
+      hearingNow.current = final ? "" : said;
+      const text = spokenInto(base, now.current.text, said, final);
+      if (final) words(text); else show(text);
+    },
+    onLate: (said) => lateWords(boxKey, said), patience: VOICE_PATIENCE_MS, live: true, keep: boxKey, warm: seen,
+    onClipped: () => { clipped.current = true; },
+  });
+  // THE SWITCH IS OFFERED WHERE IT IS NEEDED, ONCE (speech/micReady.ts). A recording that began with a voice already there lost the start of a
+  // word, and the only cure is a microphone that is open before the tap, which is this person's own switch. So when that has just happened, and
+  // the words are in, it is offered one time on this phone for this account. Their tap turns it on; what it means is said at once, with Undo.
+  const clipped = useRef(false);
+  useEffect(() => {
+    if (dictation.status !== "idle" || !clipped.current) return;
+    clipped.current = false;
+    offerMicReady(micOwner);
+  }, [dictation.status, micOwner]);
+  // Is this box the one on the screen? Only then may a microphone the person chose to keep ready be open for it.
+  useEffect(() => {
+    const el = area.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((e) => setSeen(e.some((x) => x.isIntersecting)));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   useEffect(() => (boxKey ? hearBox(boxKey, (said) => words(spokenInto(base, now.current.text, said, true))) : undefined), [boxKey]);
   const hearing = dictation.status === "listening" || dictation.status === "transcribing";
-  const filled = draft.text.trim() !== "" || draft.files.length > 0;
+  const filled = (hearingNow.current && base.current !== null ? base.current : draft.text).trim() !== "" || draft.files.length > 0;
   const tell = useRef(onFilled); tell.current = onFilled;
   useEffect(() => { tell.current?.(filled); }, [filled]);
+  // He is talking or typing here: the conversation holds its cards until he stops (box/capturing.ts).
+  useEffect(() => { noteCapture(boxKey, { hearing, words: draft.text.trim() !== "" }); }, [boxKey, hearing, draft.text]);
+  useEffect(() => () => endCapture(boxKey), [boxKey]);
 
   useImperativeHandle(handle, () => ({
-    draft: () => now.current,
+    draft: () => ({ ...now.current, text: settled() }),
     give: (d, force = false) => {
-      const empty = !now.current.text.trim() && now.current.files.length === 0;
-      if (!empty && !force) return false;
+      const empty = !settled().trim() && now.current.files.length === 0;
+      if (!force && (!empty || composing.current || sendAfter)) return false;
+      const next = { text: d.text ?? "", files: d.files ?? [], pasted: d.pasted ?? null, was: d.was ?? null };
+      if (!force && (hearing || hearingNow.current)) {
+        // A returned send must wait for its own turn. An ordinary draft can go
+        // before a preview, just like a paste. Only the draft is kept.
+        if (d.was || !hearingNow.current) return false;
+        base.current = next.text;
+        show(joinSpoken(next.text, hearingNow.current), next);
+        return true;
+      }
+      // Do not release the failed queue entry until its replacement is safe on disk.
+      if (!force && d.was && !keepBox(boxKey, { text: d.text ?? "", files: d.files ?? [], ...d, to: d.to ?? to })) return false;
       base.current = null;
-      change({ text: d.text ?? "", files: d.files ?? [], pasted: d.pasted ?? null, was: d.was ?? null });
+      hearingNow.current = "";
+      change(next);
       return true;
     },
     focus: () => area.current?.focus(),
@@ -114,7 +179,10 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
       const mime = f.type || (/\.(heic|heif)$/i.test(f.name) ? "image/heic" : /\.pdf$/i.test(f.name) ? "application/pdf" : "");
       if (/^text\//.test(mime) || mime === "application/json" || TEXTY.test(f.name)) {
         // A text file is words: they go in the box, where he can see and change them.
-        void f.text().then((t) => { const add = `${f.name}\n${plainBreaks(t).trim()}`; const was = now.current.text; change({ ...now.current, text: was.trim() ? `${was}\n\n${add}` : add, pasted: add }); }, () => setWhy(`Couldn’t Read ${f.name}`));
+        void f.text().then((t) => { const add = `${f.name}\n${plainBreaks(t).trim()}`; const was = settled(), text = was.trim() ? `${was}\n\n${add}` : add;
+          // A file's words are his at once, heard words or not: they join what is settled, and what is being heard goes on after them.
+          if (hearingNow.current && base.current !== null) { base.current = text; show(joinSpoken(text, hearingNow.current), { pasted: add }); }
+          else change({ ...now.current, text, pasted: add }); }, () => setWhy(`Couldn’t Read ${f.name}`));
         continue;
       }
       // A photo is made light before it goes up (box/picture.ts), so a big one is no reason to turn it away.
@@ -130,24 +198,41 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
   // first time, opened the microphone's explainer over the thread). For a beat after a send the mic does not take a tap. Send itself is
   // never held: it is off only when the box is empty.
   const sentAt = useRef(0);
+  // TALK, THEN ONE TAP (Dave, 26 December 2026: "I shouldn't have to hit a lot of buttons. It should just be easy."). It was mic, stop, wait for
+  // the words, Send. Now the arrow is there while he talks: a tap on it ends the recording and the message goes the moment its words are in,
+  // all of it together. Nothing is sent that he did not tap Send for, and nothing goes if the words did not come: they wait with Try Again.
   const send = () => {
-    const d = now.current, text = d.text.trim();
+    const d = now.current, text = settled().trim();
+    if (hearing) { setSendAfter(true); if (dictation.status === "listening") dictation.stop(); return; }
     if (!text && d.files.length === 0) return;
-    if (dictation.status === "listening") dictation.stop();
-    if (onSend({ text, files: d.files, pasted: d.pasted && text.includes(d.pasted) ? d.pasted : null, again: sameAgain(d.was, text, d.files) }) === false) return;
+    try {
+      if (onSend({ text, files: d.files, pasted: d.pasted && text.includes(d.pasted) ? d.pasted : null, again: sameAgain(d.was, text, d.files) }) === false) return;
+    } catch (e) {
+      if (!(e instanceof BoxStorageError)) throw e;
+      setWhy("Not Sent · Free Up Storage and Tap Send Again");
+      return;
+    }
     base.current = null;
+    hearingNow.current = "";
     setWhy(null);
     change({ text: "", files: [] });
     sentAt.current = Date.now();
   };
 
+  const sendNow = useRef(send); sendNow.current = send;
+  useEffect(() => {
+    if (!sendAfter || dictation.status === "listening" || dictation.status === "transcribing") return;
+    setSendAfter(false);
+    if (dictation.status === "idle") sendNow.current();
+  }, [sendAfter, dictation.status]);
+
   const speak = () => { stopSpeaking(); dictation.start(); };
   const own: Note | null = why ? { id: "file", text: why, onAway: () => setWhy(null) }
-    : dictation.status === "error" && dictation.error ? { id: "voice", text: dictation.canRetry ? overTryAgain(dictation.error) : dictation.error, onAway: dictation.cancel,
+    : dictation.status === "error" && dictation.error ? { id: "voice", text: dictation.canRetry ? overTryAgain(dictation.error) : dictation.error, onAway: dictation.aside,
       ...(dictation.canRetry ? { act: { label: "Try Again", onClick: dictation.retry } } : {}) } : null;
   const said = own ?? note;
   return <>
-    {hearing ? <VoiceLine writing={dictation.status === "transcribing"} again={dictation.again} startedAt={dictation.startedAt} onCancel={dictation.cancel} /> : said && <BoxNote key={said.id} note={said} />}
+    {hearing ? <VoiceLine writing={dictation.status === "transcribing"} again={dictation.again} sending={sendAfter} startedAt={dictation.startedAt} onCancel={() => { setSendAfter(false); dictation.cancel(); }} /> : said && <BoxNote key={said.id} note={said} />}
     {above}
     {draft.files.length > 0 && <div className="box-files">{draft.files.map((f) => <FileChip key={f.id} f={f} onDrop={() => drop(f.id)} />)}</div>}
     <div className="quietHome inputbar chat-bar"><div className="compose">
@@ -157,7 +242,7 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
       <div className="chat-grow" data-words={draft.text + " "}>
         <textarea ref={area} rows={1} className="chat-box" aria-label={label} enterKeyHint={onPhone() ? "enter" : "send"} value={draft.text}
           placeholder={shortHint && window.innerWidth < SMALL ? shortHint : placeholder}
-          onChange={(e) => { base.current = null; words(e.target.value); }}
+          onChange={(e) => { const v = e.target.value; if (keepHeard(v)) show(v); else words(v); }}
           onPaste={(e) => {
             const files = [...(e.clipboardData.files ?? [])];
             const raw = e.clipboardData.getData("text");
@@ -167,20 +252,22 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
             const b = e.currentTarget, whole = b.value.slice(0, b.selectionStart) + text + b.value.slice(b.selectionEnd), at = b.selectionStart + text.length;
             if (!text) return;
             e.preventDefault();
-            base.current = null;
-            change({ ...now.current, text: whole, pasted: cleanPaste(text) });
+            if (keepHeard(whole)) show(whole, { pasted: cleanPaste(text) });
+            else change({ ...now.current, text: whole, pasted: cleanPaste(text) });
             requestAnimationFrame(() => { b.setSelectionRange(at, at); if (at === whole.length) b.scrollTop = b.scrollHeight; });
           }}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (e.metaKey || e.ctrlKey || !onPhone())) { e.preventDefault(); send(); } }} />
+          onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
+          onKeyDown={(e) => { if (!composing.current && e.nativeEvent.keyCode !== 229 && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (e.metaKey || e.ctrlKey || !onPhone())) { e.preventDefault(); send(); } }} />
       </div>
       {!filled && !hearing && aside}
       {!filled && !hearing && onStop ? <button type="button" key="stop" className="chat-send chat-stop" aria-label="Stop" onClick={onStop}><span className="chat-stop-mark" /></button>
-        : dictation.supported ? <button type="button" key="mic" disabled={dictation.status === "transcribing"} aria-pressed={dictation.status === "listening"}
-          {...(filled && !hearing ? { className: "chat-attach" } : dictation.status === "listening" ? { className: "chat-stop" } : {})} onMouseDown={(e) => e.preventDefault()} aria-label={dictation.status === "listening" ? "Stop Listening" : dictation.status === "transcribing" ? "Writing It Down" : "Speak"}
+        : dictation.supported ? <button type="button" key="mic" aria-pressed={dictation.status === "listening"}
+          {...(dictation.status === "listening" ? { className: "chat-stop" } : filled || hearing ? { className: "chat-attach" } : {})} onMouseDown={(e) => e.preventDefault()} aria-label={dictation.status === "listening" ? "Stop Listening" : "Speak"}
+          onPointerDown={() => { if (dictation.status !== "listening" && Date.now() - sentAt.current >= SEND_BEAT_MS && micKnown()) dictation.ready(); }}
           onClick={() => { if (dictation.status === "listening") dictation.stop(); else if (Date.now() - sentAt.current < SEND_BEAT_MS) return; else if (micKnown()) speak(); else setMicAsk(true); }}>{dictation.status === "listening" ? <span className="chat-stop-mark" /> : <Mic size={18} />}</button>
         : null}
       {/* The arrow keeps the keyboard up: the press never takes the focus off the words. */}
-      {(filled || (!dictation.supported && !onStop)) && <button type="button" key="send" className="chat-send" aria-label="Send" disabled={!filled} onMouseDown={(e) => e.preventDefault()} onClick={send}>↑</button>}
+      {(filled || hearing || (!dictation.supported && !onStop)) && <button type="button" key="send" className="chat-send" aria-label="Send" aria-pressed={sendAfter || undefined} disabled={!filled && !hearing} onMouseDown={(e) => e.preventDefault()} onClick={send}>↑</button>}
     </div></div>
     {micAsk && <OptionsSheet title="Talk Instead of Typing" onClose={() => setMicAsk(false)} rows={[
       { key: "why", icon: "sound", label: "Your Phone Will Ask to Use the Microphone" },

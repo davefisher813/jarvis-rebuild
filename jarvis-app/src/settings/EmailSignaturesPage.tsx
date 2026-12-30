@@ -35,7 +35,8 @@ export const OPEN_CONNECTIONS = "Open Connections";
 export const LOAD_FAILED_TITLE = "Couldn't Load Your Mailboxes";
 export const TRY_AGAIN = "Try Again";
 
-export default function EmailSignaturesPage({ onBack, onOpenConnections, client: given, userId: givenUser, fileStore: givenStore }: {
+export default function EmailSignaturesPage({ onBack, onOpenConnections, back = "Settings", client: given, userId: givenUser, fileStore: givenStore }: {
+  back?: string;
   onBack: () => void;
   /** Settings, Connections: the empty state's door. */
   onOpenConnections?: () => void;
@@ -73,7 +74,7 @@ export default function EmailSignaturesPage({ onBack, onOpenConnections, client:
 
   return (
     <div className="screen ruled">
-      <LargeTitleNav title={SIGNATURES_TITLE} lead="How your messages sign off." back="Settings" onBack={onBack} />
+      <LargeTitleNav title={SIGNATURES_TITLE} lead="How your messages sign off." back={back} onBack={onBack} />
       {accounts && accounts.length > 0 && (
         <>
           <Head label={MAILBOXES} count={accounts.length} />

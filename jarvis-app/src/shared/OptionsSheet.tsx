@@ -22,6 +22,9 @@ export interface OptionRow {
   label: string;
   /** The line's small icon (D5 B), and there is always one: a name from shared/lineIcons, or a kind's own mark (kindMark). */
   icon: LineIcon | CoreMark;
+  /** Somebody's own words about it, under its name, whole: what an assistant said when it flagged this. A row's name is never made to carry them, because the one
+   *  line it has cut them off ("Nobody has t…", 27 December 2026). */
+  words?: string;
   /** The current answer, on the right: "All areas", "Last edited". Absent on
    *  a row that opens a screen rather than holding a setting. */
   value?: string;
@@ -60,7 +63,7 @@ export default function OptionsSheet({ title, rows, onClose }: {
               onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); r.onClick!(); } },
             } : {})}>
               <CoreGlyph mark={typeof r.icon === "string" ? lineMark(r.icon) : r.icon} />
-              <div className="row-grow"><div className="conn-name">{r.label}</div></div>
+              <div className="row-grow"><div className="conn-name">{r.label}</div>{r.words && <div className="conn-meta"><span className="fact" data-user-text="">{"\u201c"}{r.words}{"\u201d"}</span></div>}</div>
               {r.value && <span className="opt-val">{r.value}</span>}
               {/* A count is a number with no state, so it is white (§AM) on
                   every row, not only when a value sits before it. */}

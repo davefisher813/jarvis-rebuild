@@ -52,28 +52,53 @@ describe("LAW: the workout colour code", () => {
         expect(block, `${theme} ${t}`).toContain(t);
       }
       expect(block, "best is the palette's achievement tone (M091)").toMatch(/--hl-best:\s*var\(--tone-achievement, #\w{6}\);/);
-      expect(block).toMatch(/--hl-best-ink:\s*var\(--tone-achievement-ink, #\w{6}\);/);
+      // In dark the ink is the palette's own gold. In light it is ONE gold, set here and nowhere else (Dave, 26 December 2026, on his live
+      // workout: "This should be more gold. That's brown."): the palette's tone had been darkened to pass 4.5:1, and that made it brown.
+      if (theme === "dark") expect(block).toMatch(/--hl-best-ink:\s*var\(--tone-achievement-ink, #\w{6}\);/);
+      else expect(block).toMatch(/--hl-best-ink:\s*#\w{6};/);
+      expect(block, "a PR's words and a new best are one gold").toMatch(/--hl-gold-ink:\s*var\(--hl-best-ink\);/);
       expect(block, "a wash of it drops the ink under 4.5:1, so there is none").toMatch(/--hl-best-tint:\s*transparent;/);
     }
   });
 
-  it("the best's gold is readable: 4.5:1 on canvas, card and quiet, in every palette, accent set and mode", () => {
+  it("the best's gold: 4.5:1 in dark on every palette's grounds; in light it is gold before it is dark, and never brown or orange", () => {
     const css = read("styles/palettes.css");
     const lum = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
       .reduce((n, x, i) => n + x * [0.2126, 0.7152, 0.0722][i]!, 0);
     const ratio = (a: string, b: string) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi! + 0.05) / (lo! + 0.05); };
-    let n = 0;
-    for (const m of css.matchAll(/html\[data-theme="(\w+)"\]\[data-palette="(\w+)"\]\[data-accents="(\w+)"\] \{([^}]*)\}/g)) {
-      const ink = /--tone-achievement-ink:\s*(#\w{6})/.exec(m[4]!)![1]!;
-      const at = css.indexOf(`html[data-theme="${m[1]}"][data-palette="${m[2]}"] {`);
+    const grounds = (theme: string, palette: string) => {
+      const at = css.indexOf(`html[data-theme="${theme}"][data-palette="${palette}"] {`);
       const base = css.slice(at, css.indexOf("}", at));
-      for (const ground of ["canvas", "card", "quiet"]) {
-        const bg = new RegExp(`--hg-${ground}:\\s*(#\\w{6})`).exec(base)![1]!;
-        expect(ratio(ink, bg), `${m[1]} ${m[2]} ${m[3]} on ${ground}`).toBeGreaterThanOrEqual(4.5);
-        n++;
-      }
+      return ["canvas", "card", "quiet"].map((g) => [g, new RegExp(`--hg-${g}:\\s*(#\\w{6})`).exec(base)![1]!] as const);
+    };
+    // DARK: the palette's achievement ink, readable as any words are.
+    let n = 0;
+    for (const m of css.matchAll(/html\[data-theme="dark"\]\[data-palette="(\w+)"\]\[data-accents="(\w+)"\] \{([^}]*)\}/g)) {
+      const ink = /--tone-achievement-ink:\s*(#\w{6})/.exec(m[3]!)![1]!;
+      for (const [ground, bg] of grounds("dark", m[1]!)) { expect(ratio(ink, bg), `dark ${m[1]} ${m[2]} on ${ground}`).toBeGreaterThanOrEqual(4.5); n++; }
     }
-    expect(n, "4 palettes, 4 accent sets, 2 modes, 3 grounds").toBe(96);
+    expect(n, "4 palettes, 4 accent sets, 3 grounds, in dark").toBe(48);
+    // LIGHT (Dave, 26 December 2026: "This should be more gold. That's brown."). A gold dark enough for 4.5:1 on a light page is brown:
+    // #895A0B was. So the light ink is held to BEING GOLD: its hue between 42 and 50 (below is orange, above is green-yellow), fully
+    // saturated, and light enough that it cannot drift back to brown. And it is held to a floor on every light ground, so it cannot
+    // be brightened until it is gone either. The floor is under 4.5:1 on purpose; the words "New Best" stand beside the number.
+    const at = TOKENS.indexOf('[data-theme="light"] {');
+    const gold = /--hl-best-ink:\s*(#\w{6});/.exec(TOKENS.slice(at, TOKENS.indexOf("\n}", at)))![1]!;
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(gold.slice(i, i + 2), 16) / 255) as [number, number, number];
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), light = (max + min) / 2, sat = (max - min) / (1 - Math.abs(2 * light - 1));
+    const hue = 60 * (max === r ? ((g - b) / (max - min)) % 6 : max === g ? (b - r) / (max - min) + 2 : (r - g) / (max - min) + 4);
+    expect(hue, "gold, not orange and not brown's orange hue").toBeGreaterThanOrEqual(42);
+    expect(hue, "gold, not a green yellow").toBeLessThanOrEqual(50);
+    expect(sat, "a clear gold, not a muddy one").toBeGreaterThanOrEqual(0.85);
+    expect(light, "bright enough to be gold: the brown he sent back was 0.29").toBeGreaterThanOrEqual(0.34);
+    expect(light, "and never so light it stops being words").toBeLessThanOrEqual(0.4);
+    let m = 0;
+    for (const palette of ["champagne", "sage", "carbon", "glacier"]) for (const [ground, bg] of grounds("light", palette)) {
+      expect(ratio(gold, bg), `light ${palette} on ${ground}`).toBeGreaterThanOrEqual(2.6); m++;
+    }
+    expect(m, "4 palettes, 3 grounds, in light").toBe(12);
+    // Every record marker on the training pages reads that one ink, by one of its two names.
+    expect(read("styles/selection.css"), "Coach and Client's Best").toMatch(/\.training-best \{color:var\(--hl-best-ink\)\}/);
   });
 
   it("BEST is gold (M091): the standing best chip and fact", () => {

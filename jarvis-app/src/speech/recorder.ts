@@ -29,19 +29,23 @@ export function pickMimeType(): string {
 
 /** Asks for the microphone and starts recording. Rejects with the browser's own error name ("NotAllowedError", "NotFoundError"). */
 export async function startRecording(opts: { maxSeconds?: number; onAutoStop?: () => void } = {}): Promise<Recording> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  return recordStream(await navigator.mediaDevices.getUserMedia({ audio: true }), opts);
+}
+
+/** Records a microphone that is already open. `keepOpen` leaves the microphone on when the clip ends: it belongs to whoever opened it (speech/mic.ts). */
+export function recordStream(stream: MediaStream, opts: { maxSeconds?: number; onAutoStop?: () => void; keepOpen?: boolean } = {}): Recording {
   const mime = pickMimeType();
   let rec: MediaRecorder;
   try {
     rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: AUDIO_BITS_PER_SECOND });
   } catch (e) {
-    stream.getTracks().forEach((t) => t.stop());
+    if (!opts.keepOpen) stream.getTracks().forEach((t) => t.stop());
     throw e;
   }
   const chunks: Blob[] = [];
   let finished: Promise<Blob | null> | null = null;
   let discarded = false;
-  const release = () => stream.getTracks().forEach((t) => t.stop());
+  const release = () => { if (!opts.keepOpen) stream.getTracks().forEach((t) => t.stop()); };
   rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
   const done = new Promise<Blob | null>((resolve) => {
     rec.onstop = () => {
@@ -56,7 +60,7 @@ export async function startRecording(opts: { maxSeconds?: number; onAutoStop?: (
   const timer: ReturnType<typeof setTimeout> | null = setTimeout(() => { halt(); opts.onAutoStop?.(); }, clipSeconds(rec.audioBitsPerSecond, opts.maxSeconds) * 1000);
   rec.start();
   // A phone call or another app took the microphone: the same as his own tap to stop.
-  for (const t of stream.getTracks()) t.onended = () => { halt(); opts.onAutoStop?.(); };
+  if (!opts.keepOpen) for (const t of stream.getTracks()) t.onended = () => { halt(); opts.onAutoStop?.(); };
   return {
     stop: () => { finished ??= (halt(), done); return finished; },
     cancel: () => { discarded = true; halt(); },

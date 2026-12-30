@@ -1,11 +1,14 @@
 // WHAT HE SAID TO HAiGEN, UNTIL IT IS SAVED (Dave, 23 December 2026: "I can't even send messages"). Send is live while an answer is on the way, so a line
 // can wait its turn; and a line whose save is refused, or is still going when iOS closes the app, is not lost. Each one is on this phone from the tap until
 // the conversation holds it. One list per conversation, outside the page, so leaving the page stops nothing.
-import { newId, readBox, keepBox, type BoxFile } from "./keep";
+import { BoxStorageError, newId, readBox, keepBox, type BoxFile } from "./keep";
 import { code, mark } from "./trace";
+import type { ChatQuote } from "../chat/types";
 
 export interface Saying {
   id: string; text: string; files: BoxFile[]; pasted: string | null; at: number;
+  /** The earlier message it answers, as it was when he sent it: what he picks after that is the next line's. */
+  reply?: ChatQuote;
   /** next: waiting its turn. saving: said, and the save has not answered. again: the app closed on that save. failed: his to send again. */
   state: "next" | "saving" | "again" | "failed";
 }
@@ -29,17 +32,17 @@ export function saying(key: string | null): Saying[] {
   }
   return list;
 }
-const put = (key: string, list: Saying[]) => {
+const put = (key: string, list: Saying[], required = false) => {
+  try { if (list.length) localStorage.setItem(KEY + key, JSON.stringify(list)); else localStorage.removeItem(KEY + key); } catch { if (required) throw new BoxStorageError(); }
   lists.set(key, list);
-  try { if (list.length) localStorage.setItem(KEY + key, JSON.stringify(list)); else localStorage.removeItem(KEY + key); } catch { /* still in memory */ }
   ears.forEach((f) => f());
 };
-export function sayNext(key: string, m: { text: string; files?: BoxFile[]; pasted?: string | null }, again?: string): Saying {
+export function sayNext(key: string, m: { text: string; files?: BoxFile[]; pasted?: string | null; reply?: ChatQuote | null }, again?: string, required = false): Saying {
   // `again`: a line that came back and is sent again as it was. Its save may have landed after all, so it goes under the same id and is never there twice.
-  const s: Saying = { id: again && !saying(key).some((x) => x.id === again) ? again : newId(), text: m.text, files: m.files ?? [], pasted: m.pasted ?? null, at: Date.now(), state: "next" };
+  const s: Saying = { id: again && !saying(key).some((x) => x.id === again) ? again : newId(), text: m.text, files: m.files ?? [], pasted: m.pasted ?? null, at: Date.now(), state: "next", ...(m.reply ? { reply: m.reply } : {}) };
   // Its trail (box/trace.ts): times and codes under this id, never a word of it.
   mark(s.id, "tap", { kind: "chat" });
-  put(key, [...saying(key), s]);
+  put(key, [...saying(key), s], required);
   mark(s.id, "local");
   return s;
 }
@@ -64,7 +67,7 @@ export function bringOver(owner: string | null | undefined, key: string | null):
   const old = "jarvis.chat.parked.v1:" + owner;
   try {
     const v = JSON.parse(localStorage.getItem(old) ?? "null") as { text?: string } | null;
-    if (v?.text?.trim() && !readBox(key).text.trim()) keepBox(key, { text: v.text, files: [] });
+    if (v?.text?.trim() && (readBox(key).text.trim() || readBox(key).files.length || !keepBox(key, { text: v.text, files: [] }))) return;
     localStorage.removeItem(old);
   } catch { /* nothing to bring */ }
 }

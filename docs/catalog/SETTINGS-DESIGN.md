@@ -4,7 +4,8 @@ Dave, 24 December 2026, through Alfred: "I don't think you guys have thought abo
 this. What would be the absolute best settings we can fucking have?" And his ruling the same night: "the amount of power the user allows
 the app and the AI agents to have, that's what it should boil down to. I don't want to fucking decide that for people."
 
-**State: designed and rendered, NOT signed, NOT built.** No live settings page is replaced until he signs the shape. The sign-off page
+**State: picked by Dave and built, 25 December 2026.** He was shown today's four pages (A) beside these (B) and answered "Build B" at
+12:08 PM Eastern. What was built, and what was left out, is in "What was built" at the end of this file. The sign-off page
 is the artifact "HAiGEN Settings, for Sign-Off" (seven pages at 390, light and dark, the app's own parts, sample data). The pages' source
 is kept beside this file (`settings-next/pages.tsx.txt`, with its bench) and goes back under `jarvis-app/src/settings/next/` to be built.
 
@@ -68,3 +69,26 @@ sources are in the session record; items there marked unverified were not used a
 
 F7's remaining details and D6 to D12 stay his. Whether "How It Talks" grows past tone and length. The exact words on every line: the
 renders use sample data and the short-copy law governs the final strings.
+
+## What was built (25 December 2026, by Duet)
+
+Built: What HAiGEN May Do, When It Interrupts You, What It Sees and What It Remembers, on Settings' four groups as they stood. The front
+page keeps You, The AI, App and Connected Things; an old name (AI Permissions, Notifications, What HAiGEN Learned) still finds its page in
+the search.
+
+- **A switch on What It Sees really stops the reading.** Off is refused on the phone before anything is gathered, and again at the server
+  (`api/ai.ts`), so an old copy of the app cannot read past it. Every call to the AI names what it carries; `src/laws/aiReads.test.ts` holds that.
+- What he types or attaches himself still goes. The page says so.
+- The phone also tells the server which switches it built a call by. If he closed one on another phone that this one has not heard about, the
+  call is refused and nothing is sent. Once anything is closed, what the AI said before that moment is not sent back with the conversation.
+- Plan My Day still gives a closed thing its slot, as "Private Task" or "Busy", without its name.
+- Everything is on for an account that already exists, so nothing changed for him by itself. A new account starts with Money and Health off.
+- Keep Learning off keeps what it has and adds nothing. Forget Everything It Learned shows the list first, keeps what he turns on, and can be undone.
+- The assistants' rows say what each one is really given today (his day, or not), from the server.
+
+Different from the drawing, on purpose:
+
+- "Email You Open" is "Your Email": the AI also sorts mail he has not opened, so the drawn name was not true.
+- What Buzzes offers Buzz and Quiet, not Off. It needs `0099_owner_ping_kinds.sql`; until the server answers for it, the section is not drawn.
+- Catch-Up is not built: nothing on the server can bundle alerts yet.
+- What HAiGEN May Do lists only what the app can do itself today. A task it proposes still asks, unless he allowed plain inbox ones.

@@ -55,7 +55,8 @@ describe("NotesService.list (UP-MIND-23 class)", () => {
     const id = (await svc.createNote("Kickoff notes", "work"))!;
     await svc.addConnection(id, "project", "Website Redesign", "prj_1");
     const list = await svc.list();
-    expect(list).toEqual([{ title: "Kickoff notes", connections: [{ type: "project", id: "prj_1" }] }]);
+    // Its area rides along, so a note in a private or a closed one is left out by it (Settings B, 25 December 2026).
+    expect(list).toEqual([{ title: "Kickoff notes", category: "work", connections: [{ type: "project", id: "prj_1" }] }]);
   });
 
   it("drops connections with no targetId rather than passing an undefined id along", async () => {

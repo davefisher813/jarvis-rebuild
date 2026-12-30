@@ -105,7 +105,7 @@ const NO_ACTION_EXISTS: Record<string, string> = {
   // now. The talk bar does it."). Its two empty states left with it.
   // M050, a trash beyond notes. "Dave, 22 December 2026: where a pick and the current app disagree, the pick wins."
   "settings/TrashPage.tsx · Nothing in the Trash": "a trash fills by deleting something; there is nothing here to tap",
-  "settings/LearnedRulesPage.tsx · Nothing Learned Yet": "a rule lands by correcting JARVIS twice in normal use; there is no button for it",
+  "settings/WhatItRemembersPage.tsx · Nothing Learned Yet": "a rule lands by correcting JARVIS twice in normal use; there is no button for it",
   "brain/strands/StrandsPage.tsx · Nothing Under This One": "a filter with no members; the chips that change it are on screen",
 };
 

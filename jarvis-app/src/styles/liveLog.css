@@ -28,7 +28,7 @@
 
 /* The sets that are in. */
 .wl-sets { margin-top: var(--s-2); }
-.wl-set { display: flex; align-items: center; gap: var(--s-3); min-height: 46px; border-bottom: 1px solid var(--hg-border); font-size: calc(17px * var(--type-scale)); }
+.wl-set { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s-3); row-gap: 0; min-height: 46px; border-bottom: 1px solid var(--hg-border); font-size: calc(17px * var(--type-scale)); }
 .wl-set.lit { border: 2px solid var(--hg-signal); background: var(--wl-wash); border-radius: var(--r-card); margin: var(--s-1h) -10px 0; padding: var(--s-1h) var(--s-2); }
 .wl-ok { width: 22px; height: 22px; flex: none; color: var(--good); stroke-width: 2.4; }
 .wl-blank { visibility: hidden; }
@@ -38,6 +38,10 @@ button.wl-v { min-height: 44px; cursor: pointer; }
 .wl-warm { display: flex; flex-wrap: wrap; column-gap: var(--s-3); }
 .wl-warm button.wl-v { font-weight: var(--w-regular); font-size: calc(16px * var(--type-scale)); }
 .wl-set > .wl-link { margin-left: auto; }
+/* The numbers are never squeezed: "190 × 3" ran under "New Best" when a set was a best and moved the plan too (screen audit, 25 December 2026).
+   What does not fit goes under them, and what the set did to the plan always has the line below, starting where the set's name does. */
+.wl-set > .wl-v { flex: none; max-width: 100%; }
+.wl-set > .wl-note { order: 1; flex: 1 0 100%; padding: 0 0 var(--s-1h) calc(22px + var(--s-3)); }
 .wl-best { white-space: nowrap; }
 .wl-note, .wl-best { font-size: calc(14px * var(--type-scale)); color: var(--hg-secondary); min-width: 0; }
 .wl-v.best, .wl-best { color: var(--hl-best-ink); font-weight: var(--w-bold); }
@@ -157,7 +161,8 @@ html .wl-lift.done .core-line-glyph.core-line-glyph.core-line-glyph.core-line-gl
   .wl-n, .wl-rest-t > span { min-width: 54px; }
   .wl-rest-t { gap: var(--s-2); }
   .wl-rest-t > .wl-clock { font-size: 30px; }
-  .wl-set { gap: var(--s-2); }
+  .wl-set { column-gap: var(--s-2); }
+  .wl-set > .wl-note { padding-left: calc(22px + var(--s-2)); }
   .wl-row > .wl-btn { font-size: calc(16px * var(--type-scale)); padding-inline: var(--s-1h); }
   .wl-pair { gap: var(--s-2); }
   .wl-btn { font-size: calc(15px * var(--type-scale)); padding: var(--s-2); }

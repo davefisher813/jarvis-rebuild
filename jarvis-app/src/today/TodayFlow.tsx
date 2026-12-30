@@ -1,4 +1,6 @@
+import { useAskNeeds } from "../chat/askNeeds";
 import QuietHome, { type HomeDoors } from "./QuietHome";
+import ZoneNotice from "../travel/ZoneNotice";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { focusStarted } from "../events/focus";
 import { useUserId, useSchedule, useTasks, useProfile, useCategories, useRoutine, usePeople, useProjects, useGoals, useDecisions, useNotes, useOptionalRules, useBrainDocs, useOptionalStrands, useStore } from "../data/NotesProvider";
@@ -31,13 +33,15 @@ import ReportFlow, { reportSeen, markReportSeen } from "../review/ReportPage";
 import { monthName as monthTitle } from "../review/report";
 import { useOptionalSeal, useOptionalLedger, useOptionalGym, useOptionalMetrics, useOptionalTracker } from "../data/NotesProvider";
 import { healthBrief } from "./healthBrief";
+import { readPush, pushSays } from "./briefing/push";
+import StuckOrMoving from "./briefing/StuckOrMoving";
 import { moneyBrief } from "./moneyBrief";
 import type { TrackerData } from "../money/tracker";
 import type { ReceiptData } from "../money/ledger/types";
 import type { Workout } from "../gym/types";
 import type { MetricDef, MetricLog } from "../gym/metrics";
 import { ENTITY_MONEY_BILL, type Bill } from "../money/ledger/types";
-import { imminentClash } from "./imminent";
+import { clashWords, imminentClash } from "./imminent";
 import { Needs, Group, Away, timing } from "./Remodel";
 import { fileEmailBill, type FiledBill } from "../money/ledger/emailBill";
 import NoticeCard from "./NoticeCard";
@@ -51,6 +55,8 @@ import { rowDoor, own } from "../shared/rowDoor";
 import { FAILING, WAITING, NEW, RESUME, LIVE, spotIsDuplicate } from "./stream";
 import { useOptionalSession } from "../auth/AuthProvider";
 import { useConnectionStatus } from "../connections/useConnectionStatus";
+import { FIX_LABEL, fixFor, type ConnectionFix } from "../connections/connectionStatus";
+import { useConnectionFix, useWarmReconnect } from "../connections/useConnectionFix";
 import { useIncidentLedger } from "../connections/useConnectionAnnouncements";
 import { bannerModels, incidentNotice } from "../connections/incidentView";
 import { chainQuietToday, dismissChain, nextBest, chainReason } from "../tasks/momentum";
@@ -102,7 +108,7 @@ import { inheritFromThread } from "../messages/threadTasks";
 import { endOfAct, type MailAct } from "../messages/mailAct";
 import { dayPhrase } from "../money/bills";
 import { rankProjects, closable, projectPaceParts, projectProgress } from "../bigger/progress";
-import { briefLife, doneToday, promisesNoDay } from "./stackLife";
+import { doneToday, promisesNoDay } from "./stackLife";
 import { commitmentsOf } from "../chat/commitments";
 import { useVerifiedWork, type ProofClient } from "./verifiedWork";
 import { movesCount, goalsMovedToday, movedLine, untouchedGoal, openWorkOf, dismissGoalNudge } from "./goalPulse";
@@ -206,6 +212,7 @@ import { identityToText, voiceToText, contextToText } from "../ai/context";
 import { meetingPrep, type PrepPerson } from "./meetingPrep";
 import { loadLastContact } from "../people/lastContact";
 import { useAIContext } from "../ai/useAIContext";
+import { openPatterns, unnamed } from "../ai/whatItSees";
 import { learnedDurations, readCommittedDurationsWindowed } from "../schedule/learnedDurations";
 import { supabase } from "../auth/supabaseClient";
 import type { WindowClient } from "../brain/window";
@@ -213,7 +220,7 @@ import { readDraft, writeDraft, draftDay, draftIsStale, reflowDay, slippedPlanEv
 import { madeBy } from "../shared/provenance";
 import { KindGlyph } from "../shared/anatomy";
 import { effectiveLevel } from "../ai/aiGate";
-import { getAIControl } from "../ai/levelStore";
+import { getAIControl, readsStamp } from "../ai/levelStore";
 import { Suspense } from "react";
 import { lazyWithRecovery } from "../shell/chunkRecovery";
 import { isOffTrack, rankOpen, reasonFor } from "../upnext/upnext";
@@ -289,11 +296,11 @@ export default function TodayFlow({
   home,
   jobsOnly,
   onOpenAgents,
-  onReviewChat,
   onGoBigger,
   reminderOpenId,
   reminderNonce,
   remindersOpen,
+  remindersFrom,
   remindersNonce,
   onRemindersOpened,
   onReminderOpened,
@@ -316,6 +323,8 @@ export default function TodayFlow({
   reminderNonce?: number;
   /** The sidebar's Reminders: open the whole list. */
   remindersOpen?: boolean;
+  /** Reminders opened from another page (All Tasks): its Back wears that page's name and goes there, not to Full Day. */
+  remindersFrom?: { label: string; onBack: () => void };
   remindersNonce?: number;
   onRemindersOpened?: () => void;
   onReminderOpened?: () => void;
@@ -335,7 +344,6 @@ export default function TodayFlow({
   jobsOnly?: boolean;
   /** The AI Hub, where verified work on While You Were Away opens (agent layer Phase 4). */
   onOpenAgents?: () => void;
-  onReviewChat?: () => void;
   onGoBigger?: (goalId?: string) => void;
   onGoEmail?: (threadId?: string, draftId?: string) => void;
   /** Slice 08: the unified Email band's doors (the review line, a waiting record). */
@@ -419,6 +427,17 @@ export default function TodayFlow({
   const authSession = useOptionalSession();
   const conn = useConnectionStatus(authSession?.access_token, authSession?.user.id);
   const incidentsOnToday = useIncidentLedger(authSession?.user.id);
+  // The fix for a connection problem (see "EVERY PROBLEM CARRIES ITS FIX" where the rows are built). These are hooks, so they stand
+  // here with the other hooks: this page returns early for an open event, the gym and the month's report.
+  const incidentModels = conn.answer ? bannerModels(conn.answer.accounts, incidentsOnToday.ledger) : [];
+  // Every card still waiting on him in a conversation (chat/askNeeds.ts): a line in Needs You, and one door on Full Day.
+  const waitingInChat = useAskNeeds();
+  const mend = useConnectionFix({ token: authSession?.access_token, refresh: conn.refresh, fallback: onGoConnections, where: "Needs You" });
+  const worstFix = conn.worst ? fixFor(conn.worst.view) ?? "check_again" : null;
+  useWarmReconnect(mend.google, [
+    ...incidentModels.filter((m) => m.reconnect).map((m) => m.email),
+    ...(incidentModels.length === 0 && conn.worst && worstFix === "reconnect" ? [conn.worst.account.email] : []),
+  ]);
   const waitingSvc = useMemo(() => (storeForWaiting && uidForWaiting ? new WaitingService(storeForWaiting, uidForWaiting) : null), [storeForWaiting, uidForWaiting]);
   // NOT THE EMAILS (Dave 2026-09-17: "they must go to the email section").
   // With the Email flag OFF this still holds: a task born from a thread is
@@ -443,6 +462,8 @@ export default function TodayFlow({
   const emailAsNormal = unifiedEmail ? emailTaskIsNormal : undefined;
   const [prevMood, setPrevMood] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(true);
+  // True once every task and the calendar have been read: only then is a flagged record that is not in them known to be gone.
+  const [dayRead, setDayRead] = useState(false);
   // Group C (item 14): the Day Loop's draft for today.
   const [dayDraft, setDayDraft] = useState<DayDraft | null>(null);
   // The draft's Anytime tail, folded by default. The old line was dead grey
@@ -895,6 +916,7 @@ export default function TodayFlow({
       setTomorrowEvents(unifiedEmail ? eventsOnceOnToday(tm) : tm);
       setTaskItems(unifiedEmail ? onceById(tk) : tk);
       setAllEvents(all);
+      setDayRead(true);
       setName(prof?.name ?? "");
       setPlanCap(capRule ? Number(capRule.data.to) || undefined : undefined);
       setEstimates(learnedDurations(durations, Date.now()));
@@ -970,8 +992,11 @@ export default function TodayFlow({
       setMomentum(next ? { task: next, afterCategory: before.category ?? "" } : null);
     }
     const advanced = before && !before.done ? movedByTask(before, id) : null;
+    // EVERY TICK HAS ITS UNDO (28 December 2026, "Everything should be EASY for users."). A tick that came back from a slide, or that moved
+    // a project along, said something kinder than the stock line and dropped the Undo with it.
+    const undoTick = async () => { if (!before) return; await attemptWrite(() => tasks.restoreCompletion(id, before)); await reload(); };
     if (comeback) {
-      showToast({ message: comeback });
+      showToast({ message: comeback, actionLabel: "Undo", onAction: undoTick });
     } else if (advanced?.moved.cleared) {
       // The moment, offered at the moment. Delayed rewards are the ones ADHD
       // discounts hardest, so finishing the project is one tap from here
@@ -994,14 +1019,14 @@ export default function TodayFlow({
         },
       });
     } else if (advanced) {
-      showToast({ message: advanced.moved.projectTitle + " · " + advanced.moved.line });
+      showToast({ message: advanced.moved.projectTitle + " · " + advanced.moved.line, actionLabel: "Undo", onAction: undoTick });
     } else if (before && !before.done) {
       // SHARED-F-03 (2026-09-05): Undo used to be a second toggleDone, which
       // flips whatever the row is NOW. Tick a task, un-tick it by hand, then
       // tap the Undo still on screen and it went back to done: Undo re-did.
       // It restores the state read before the tick instead, so it lands on
       // the same answer however many times it is tapped.
-      showToast({ message: celebrationLine("task", id), actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasks.restoreCompletion(id, before)); await reload(); } });
+      showToast({ message: celebrationLine("task", id), actionLabel: "Undo", onAction: undoTick });
     }
   };
 
@@ -1043,7 +1068,7 @@ export default function TodayFlow({
     // section of the sheet was unusable from the tab today's events live on.
     // Travel, the weekday set and the guest list were missing for the same
     // reason and told the same lie. One literal now, matching openEdit's.
-    setEventSheet({ id, occurrence, initial: { title: e.title, date: occurrence, start: e.start, end: e.end ?? "", category: e.category ?? "", location: e.location ?? "", recurrence: e.recurrence ?? "none", until: e.until ?? "", taskIds: e.taskIds ?? [], gym: !!e.gym, travelMin: e.travelMin ?? null, bufferMin: e.bufferMin ?? null, url: e.url ?? "", notes: e.notes ?? "", attendees: e.attendees ?? [], days: e.days ?? [], interval: e.interval ?? 1, projectId: e.projectId ?? "", personId: e.personId ?? "", remindMin: e.remindMin ?? null } });
+    setEventSheet({ id, occurrence, initial: { title: e.title, date: occurrence, start: e.start, end: e.end ?? "", category: e.category ?? "", location: e.location ?? "", recurrence: e.recurrence ?? "none", until: e.until ?? "", taskIds: e.taskIds ?? [], gym: !!e.gym, travelMin: e.travelMin ?? null, bufferMin: e.bufferMin ?? null, url: e.url ?? "", notes: e.notes ?? "", attendees: e.attendees ?? [], days: e.days ?? [], interval: e.interval ?? 1, nth: e.nth ?? [], projectId: e.projectId ?? "", personId: e.personId ?? "", remindMin: e.remindMin ?? null, zone: e.zone ?? "" } });
   };
   // EVENTS ARE FIRST-CLASS (Dave, on the list since 2026-09-07; built
   // 2026-09-09). Tapping an event opens its PAGE, here as well as on Schedule.
@@ -1358,7 +1383,7 @@ export default function TodayFlow({
         // The split copy carries the meeting and the travel too: "This
         // Event" on a recurring Zoom used to stand the occurrence up without
         // its link, which is the same disappearance by another route.
-        const splitId = await schedule.createEvent(draft.title, { date: draft.date, start: draft.start, end: draft.end || undefined, category: draft.category || undefined, location: draft.location || undefined, travelMin: draft.travelMin ?? undefined, bufferMin: draft.bufferMin ?? undefined, url: draft.url, notes: draft.notes, projectId: draft.projectId || undefined, personId: draft.personId || undefined, remindMin: draft.remindMin ?? undefined });
+        const splitId = await schedule.createEvent(draft.title, { date: draft.date, start: draft.start, end: draft.end || undefined, category: draft.category || undefined, location: draft.location || undefined, travelMin: draft.travelMin ?? undefined, bufferMin: draft.bufferMin ?? undefined, url: draft.url, notes: draft.notes, projectId: draft.projectId || undefined, personId: draft.personId || undefined, remindMin: draft.remindMin ?? undefined, zone: draft.zone || undefined });
         if (splitId && draft.gym) await schedule.editGymDoor(splitId, true);
       });
     } else {
@@ -1379,6 +1404,7 @@ export default function TodayFlow({
         // After editRecurrence, which clears the weekday set for anything
         // that is not weekly. Same order ScheduleFlow.onSave uses.
         if (draft.recurrence === "weekly") await schedule.editWeekdays(id, draft.days ?? [], draft.interval ?? 1);
+          else if (draft.interval || draft.nth) await schedule.editEvery(id, { interval: draft.interval, nth: draft.nth });
         await schedule.editUntil(id, draft.until || null);
         await schedule.editCategory(id, draft.category);
         await schedule.editLocation(id, draft.location);
@@ -1389,6 +1415,7 @@ export default function TodayFlow({
         await schedule.editProject(id, draft.projectId || null);
         if (draft.personId !== undefined) await schedule.editPerson(id, draft.personId || null);
         await schedule.editRemind(id, draft.remindMin ?? null);
+        if (draft.zone !== undefined) await schedule.editZone(id, draft.zone);
       });
     }
     setEventSheet(null);
@@ -1580,6 +1607,10 @@ export default function TodayFlow({
     });
   };
 
+  // A NEW TASK FROM FULL DAY (E9, 28 December 2026): the page's last line. The same sheet every list adds with, opened on today, written
+  // with the same fields the Tasks page writes (tasks/TasksFlow.tsx onSave), so a task added here lacks nothing one added there has.
+  const [adding, setAdding] = useState(false);
+  // One handler for the sheet in both its modes, as on the Tasks page.
   const onSaveTask = async (draft: TaskDraft): Promise<boolean> => {
     if (sheet?.mode === "edit") {
       // One chain for every screen that opens this sheet (saveTaskEdit.ts). A
@@ -1588,6 +1619,16 @@ export default function TodayFlow({
       // sets the task done, never flips it, and says what it did.
       const saved = await saveTaskEdit(tasks, sheet.id, draft, { closeNow: draft.closeNow, reload });
       if (!saved) return false;
+    } else if (adding) {
+      const rec = (draft.repeat || "") as "" | Recurrence;
+      const ok = await attemptWrite(() => tasks.createTask(titleCase(draft.text), { category: draft.category || undefined, extraCategories: draft.extraCategories, due: draft.due || null, recurrence: rec || undefined,
+        projectId: draft.projectId, goalId: draft.goalId, eventId: draft.eventId, plan: draft.plan, steps: draft.steps, notes: draft.notes, estimateMin: draft.estimateMin, priority: draft.priority, personId: draft.personId,
+        reminder: draft.reminder }));
+      if (!ok) return false;
+      // Save and Add Another keeps the sheet up for the next one.
+      if (!draft.another) setAdding(false);
+      await reload();
+      return true;
     }
     setSheet(null);
     await reload();
@@ -1700,10 +1741,11 @@ export default function TodayFlow({
         // attribution). Strands are best-effort - a plan without
         // attribution beats no plan - but the profile is not: a failed
         // gatherContext here fails the same way ScheduleFlow's does.
+        const asOf = readsStamp();
         const ctx = await gatherContext();
         let strandList: { id: string; text: string; strength?: "influence" | "rule" }[] = [];
         try {
-          strandList = strandsSvc ? (await strandsSvc.active()).map((x) => ({ id: x.id, text: x.data.text, strength: x.data.strength })) : [];
+          strandList = strandsSvc ? openPatterns(await strandsSvc.active()).map((x) => ({ id: x.id, text: x.data.text, strength: x.data.strength })) : [];
         } catch { /* a plan without attribution beats no plan */ }
         return aiPlanDay(ai, picks, planEvents, s, e, {
           work: { startMin: routineData.workStartMin, endMin: routineData.workEndMin },
@@ -1711,6 +1753,8 @@ export default function TodayFlow({
           gentle: sizing.light,
           profile: contextToText(ctx),
           strands: strandList,
+          asOf,
+          unnamed: unnamed({ tasks: taskItems, events: planEvents, projects: projList }),
           background,
         });
       }
@@ -2591,7 +2635,7 @@ export default function TodayFlow({
 
   const jobFor = (n: { kind: string; threadId: string }) =>
     cardDraftJob(n, loadMailSnapshot(), loadNudgeCounts(), nudgeInstruction,
-      (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system),
+      (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system, { reads: ["email"] }),
       cardVoiceRef.current);
 
   //
@@ -4386,17 +4430,24 @@ export default function TodayFlow({
   // states drawn in a neutral slate, "nothing is proven wrong". A strip has one colour, the key's amber, and the Email tab
   // already draws both of them as amber facts (AccountStatusSheet), so they are this row too: "Offline" is the one word, as it
   // is there, because the date line above already says so and a second line under it only repeated it.
-  const incidentModels = conn.answer ? bannerModels(conn.answer.accounts, incidentsOnToday.ledger) : [];
   const toConnections = onGoConnections ? { onOpen: onGoConnections } : {};
+  // EVERY PROBLEM CARRIES ITS FIX (Dave, 26 December 2026, his Needs You page: "Mail Not Updating" with a warning mark and nothing to
+  // tap. "Just don't give me problems without solutions all day."). The verb is on the row and it mends the thing right here
+  // (connections/useConnectionFix.ts): Reconnect starts the Gmail reconnect for that address and reads the mailbox, Try Now reads it,
+  // Check Again asks the status again. What a tap could not mend says so and carries Hand It to the Team. This replaces "an outage, a
+  // throttle or a stale answer ... offers no reconnect" above, by his later word.
   const connectionProblems: Problem[] = incidentModels.length > 0
-    ? incidentModels.map((m) => ({
-        key: "connection",
-        notice: incidentNotice(m).id, sign: incidentNotice(m).sign,
-        parts: [m.title, m.address],
-        ...toConnections,
-        ...(m.reconnect && onGoConnections ? { action: { label: "Reconnect", run: onGoConnections } } : {}),
-      }))
-    : conn.worst
+    ? incidentModels.map((m) => {
+        const fix: ConnectionFix = m.reconnect ? "reconnect" : "read_now";
+        return {
+          key: "connection",
+          notice: incidentNotice(m).id, sign: incidentNotice(m).sign,
+          parts: [m.title, m.address],
+          ...toConnections,
+          action: { label: FIX_LABEL[fix], run: () => mend.run(m.email, fix) },
+        };
+      })
+    : conn.worst && worstFix
       ? [{
           key: "connection",
           notice: "conn:" + conn.worst.account.email, sign: conn.worst.view.headline,
@@ -4404,7 +4455,7 @@ export default function TodayFlow({
             ? [conn.worst.view.headline]
             : [conn.worst.view.offerReconnect ? "Gmail Needs Reconnecting" : conn.worst.view.headline, conn.worst.account.email],
           ...toConnections,
-          ...(conn.worst.view.offerReconnect && onGoConnections ? { action: { label: "Reconnect", run: onGoConnections } } : {}),
+          action: { label: FIX_LABEL[worstFix], run: ((email: string, fix: ConnectionFix) => () => mend.run(email, fix))(conn.worst.account.email, worstFix) },
         }]
       : [];
   // THE SWEEP is gated exactly as the card was (issue 102, D2): sweepFailedShown, so a persisted failed receipt whose tasks have
@@ -4420,6 +4471,9 @@ export default function TodayFlow({
     action: { label: "Retry", run: retrySweepNow },
   }] : [];
   const allProblems: Problem[] = [...connectionProblems, ...sweepProblem];
+  // EVERY FLAGGED ROW NAMES THE ACTUAL THING (Dave, 26 December 2026): Needs You reads a name from every task and reminder he has and from
+  // his calendar, once they have been read, never only from today's tasks.
+  const namesForNeeds = dayRead ? { everyTask: taskItems, events: allEvents, openEvent: readEvent } : {};
   const problems = allProblems.filter((p) => !isAway(p.notice, p.sign));
   const parked = allProblems.filter((p) => isAway(p.notice, p.sign));
   // Trouble that is over is over: the same thing going wrong later is a new notice, not one already put away.
@@ -4445,12 +4499,14 @@ export default function TodayFlow({
       />
   );
 
-  if (loading) return <SkeletonScreen />;
+  // Behind the conversation this flow only runs the day's jobs and draws no page, so it draws no waiting page either (27 December 2026): a
+  // slow first read put the bars of a page above his thread.
+  if (loading) return jobsOnly ? null : <SkeletonScreen />;
 
   if (remHome) {
     return (
       <RemindersFlow
-        chrome={{ back: "Full Day", onBack: () => { setRemHome(false); setRemOpenId(null); } }}
+        chrome={{ back: remindersFrom?.label ?? "Full Day", onBack: () => { setRemHome(false); setRemOpenId(null); remindersFrom?.onBack(); } }}
         onOpenEntity={onOpenEntity}
         openId={remOpenId ?? undefined}
         onOpened={() => setRemOpenId(null)}
@@ -4530,29 +4586,36 @@ export default function TodayFlow({
   const moneyTiming = timing(ledgerBills,taskItems,today);
   // Today's one next action, in the words of the message: the first of what is due, in Needs You's own order.
   const first = todaysTasks(taskItems,today,emailAsNormal).find((t) => !t.data.done && !t.data.bill);
-  const lifeBrief = briefLife(goalList, projList, taskItems, samples, Date.now(), undefined, healthData.seen);
+  // THE BRIEFING, STUCK OR MOVING (26 December 2026, today/briefing/push.ts): his goals and projects by what each asks of him.
+  const pushed = readPush({ tasks: taskItems, projects: projList, goals: goalList, samples, today, now: Date.now(), seen: healthData.seen });
   // On the opening screen the day's own jobs run (the sweep, autopay, the draft) and nothing is drawn: the chat is the front door.
   // And Needs You's own list runs, drawing nothing, so the mark beside its name is the page's number before he opens it (10/10 item 19).
-  if (jobsOnly) { const hit = imminentClash(todayEvents, nhm);
-    return <>{watch}<Needs countOnly owner={userId} limit={0} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={()=>{}} hub={()=>{}} more={()=>{}} waiting={waitingSvc} today={today}
+  // The clash, for the handover (deliver/handover.ts): both lists are told, so the page and the conversation hand over the same thing.
+  const clashNow = imminentClash(todayEvents, nhm);
+  const handClash = clashNow ? {about:`clash:${[clashNow.first.id, clashNow.second.id].sort().join("+")}`,title:clashWords(clashNow),at:new Date(`${today}T${clashNow.leaveBy ?? clashNow.second.data.start}:00`).getTime()} : null;
+  if (jobsOnly) { const hit = clashNow;
+    return <>{watch}<Needs countOnly asks={waitingInChat} owner={userId} limit={0} tasks={todaysTasks(taskItems,today,emailAsNormal)} {...namesForNeeds} open={()=>{}} hub={()=>{}} more={()=>{}} waiting={waitingSvc} today={today}
       above={hit ? [`clash:${[hit.first.id, hit.second.id].sort().join("+")}`] : []} also={parked.length}
+      clash={handClash}
       addressesOf={(id)=>emailsOf(peopleList.find(p=>p.id===id)?.data ?? {}).map(m=>m.value)}/></>; }
   return (
     <>
     {watch}
     <RowChipWordsContext.Provider value={rowChipWords}>
-    {home && reading && <RecordDoor open={reading} onClose={() => { setReading(null); void reload(); }}
+    {/* ON FULL DAY TOO (E2, the easy-for-users list of 28 December 2026: "A line on Full Day opens the sheet like every other line"). A
+        task line there opened the whole Edit Task form, the one list in the app where a tap did not read first. */}
+    {reading && <RecordDoor open={reading} onClose={() => { setReading(null); void reload(); }}
       onEdit={(r) => { takeEditor(r.kind, r.id); if (r.kind === "task") void onOpenTask(r.id); else if (r.kind === "event") onOpenEvent(r.id); else onOpenEntity?.(r.kind, r.id); }} />}
     {home ? <QuietHome key={userId} note={onOpenEntity ? (id) => onOpenEntity("note", id) : undefined} first={first ? { title: first.data.text, open: () => readTask(first.id) } : null} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
-      parked={parked.length === 0 ? null : <>{parked.map((p) => <button key={p.notice} className="hg-line" onClick={() => void (p.onOpen ?? p.action?.run)?.()}><KindGlyph kind={p.key === "connection" ? "mail" : "task"} /><span className="hg-line-words">{p.parts[0]}<span className="detail">{p.parts[1]}</span></span></button>)}</>}
+      parked={parked.length === 0 ? null : <>{parked.map((p) => <button key={p.notice} className="hg-line" onClick={() => void p.action.run()}><KindGlyph kind={p.key === "connection" ? "mail" : "task"} /><span className="hg-line-words">{p.parts[0]}<span className="detail">{p.parts[1]}</span></span><span className="hg-line-act">{p.action.label}</span></button>)}</>}
       mail={conn.answer?.accounts ?? null}
-      needs={(limit,x)=><Needs owner={userId} limit={limit} also={parked.length} {...(x ? {above:x.above,onLead:x.onLead,onUnread:x.onUnread,...(x.countOnly ? {countOnly:true} : {})} : {})} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full}
+      needs={(limit,x)=><Needs asks={waitingInChat} owner={userId} limit={limit} also={parked.length} clash={handClash} {...(x ? {above:x.above,onLead:x.onLead,onUnread:x.onUnread,...(x.countOnly ? {countOnly:true} : {})} : {})} {...namesForNeeds} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full} {...(home.tasks ? {allTasks:home.tasks} : {})}
         waiting={waitingSvc} today={today} openWaiting={(id)=>setReading({kind:"waiting",id})} addressesOf={(id)=>emailsOf(peopleList.find(p=>p.id===id)?.data ?? {}).map(m=>m.value)}/>}
+      briefSays={pushSays(pushed)}
       briefing={<>
         {moneyTiming && <button className="hg-line" onClick={()=>onOpenEntity?.("bill","")}><KindGlyph kind="money" /><span className="hg-line-words">{moneyTiming.title} · {moneyTiming.sub}</span></button>}
         <Group title="Promises" kind="task" rows={promisesNoDay(commitmentsOf("owe", { waiting: [], tasks: taskItems, jobs: null, people: peopleList }, today))} open={readTask}/>
-        <Group title="Goals" kind="goal" rows={lifeBrief.goals} open={onGoBigger ? id=>onGoBigger(id) : undefined}/>
-        <Group title="Projects" kind="project" rows={lifeBrief.projects} open={onOpenProject}/>
+        <StuckOrMoving things={pushed} open={(t)=>t.kind==="goal" ? onGoBigger?.(t.id) : onOpenProject?.(t.id)}/>
         <Group title="Health" kind="health" rows={healthBrief(healthData.workouts,healthData.defs,healthData.logs,today)} open={gymCatId && onOpenEntity ? ()=>onOpenEntity("category",gymCatId) : undefined}/>
         <Group title="Money" kind="money" rows={moneyBrief(moneyData.tracker, moneyData.receipts, today)} open={onOpenEntity ? ()=>onOpenEntity("money","") : undefined}/>
       </>}
@@ -4561,8 +4624,8 @@ export default function TodayFlow({
         <Away owner={userId} done={doneToday(taskItems,samples,dayStart,dayEnd)} open={readTask}/>
       </>}
       events={todayEvents} event={readEvent}
-      problem={problems.length > 0 ? <ProblemRow problems={problems} /> : null} /> : <TodayPage
-      pendingReviews={flagOn("chat_tools_v1") && onReviewChat ? <PendingReviews open={onReviewChat} /> : null}
+      problem={<><ZoneNotice onFullDay={home.full} />{problems.length > 0 ? <ProblemRow problems={problems} /> : null}</>} /> : <TodayPage
+      pendingReviews={waitingInChat?.length ? <PendingReviews waiting={waitingInChat} /> : null}
       greeting={name ? `${greetingFor(now)}, ${name}` : greetingFor(now)}
       dateLong={longDate(now)}
       summary={daySummary(todayEvents, taskItems, today, movesCount(goalIdx, todaysTasks(taskItems, today, emailAsNormal)), emailAsNormal)}
@@ -4589,7 +4652,9 @@ export default function TodayFlow({
       plan={plan}
       ring={ring}
       onToggleTask={onToggleTask}
-      onOpenTask={onOpenTask}
+      onOpenTask={readTask}
+      canSwipe={reminders.length > 0 || remPick.missed.length > 0}
+      onAddTask={() => setAdding(true)}
       onPlanDay={dayOver ? undefined : () => void openPlan("today")}
       onPlanTomorrow={evening ? () => void openPlan("tomorrow") : undefined}
       onRunningLate={onRunningLate}
@@ -4817,11 +4882,26 @@ export default function TodayFlow({
         categories={categories}
         categoryMinutes={estimates}
         completed={taskItems.find((x) => x.id === sheet.id)?.data.done === true}
+        onReopen={() => { const id = sheet.id; setSheet(null); void onToggleTask(id); }}
         onSave={onSaveTask}
         onDelete={onDeleteTask}
         onSchedule={onScheduleFromToday}
         onBreakDown={ai.available && sheet ? () => void breakDownTask(sheet.id) : undefined}
         onCancel={() => setSheet(null)}
+      />
+    )}
+    {adding && (
+      <TaskSheet
+        events={sheetEvents(allEvents, today)}
+        projects={sheetProjects(projList, goalList)}
+        people={sheetPeople(peopleList)}
+        goals={sheetGoals(goalList, undefined)}
+        mode="new"
+        initial={{ due: today }}
+        categories={categories}
+        categoryMinutes={estimates}
+        onSave={onSaveTask}
+        onCancel={() => setAdding(false)}
       />
     )}
     {conflictSheet}

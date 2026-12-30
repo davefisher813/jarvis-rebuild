@@ -142,6 +142,6 @@ describe("the level's own refusal carries a code too", () => {
     }));
     const res = await handler(post(CALL));
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: "AI is turned off in Settings.", code: "AI_OFF" });
+    expect(await res.json()).toEqual({ error: "AI is turned off in AI Control.", code: "AI_OFF" });
   });
 });

@@ -21,7 +21,9 @@ import SwipeAway from "../shared/SwipeAway";
 //  - THE WORDS ARE PARTS, NOT A SENTENCE. Title Case, and the dot between two parts is drawn by the stylesheet (a part that opens
 //    a wrapped line has none), never typed into a string.
 //  - THE WORDS ARE A DOOR (Dave 2026-09-15, "I want all rows clickable"). With a verb, a tap on them does what the verb does;
-//    with somewhere else to go (Connections), `onOpen` says where. With neither it is a plain status row and not button-shaped.
+//    with somewhere else to go (Connections), `onOpen` says where.
+//  - IT ALWAYS CARRIES ITS FIX (Dave, 26 December 2026). "Mail Not Updating" stood here with a warning mark and nothing to tap. The verb
+//    is required now: the tap that mends it, or Hand It to the Team where no tap of his can.
 
 export interface Problem {
   /** The kind of problem, stable between renders: it names the row for tests and holds the verb's busy state. */
@@ -33,8 +35,10 @@ export interface Problem {
   parts: string[];
   /** The one verb that mends it, or goes where it is mended. `run` reports its own failure (a toast): the row only holds
    *  still while it works, the button disabled (the app's own faded disabled button) and its label unchanged, because a longer
-   *  label would widen the button, squeeze the words beside it and make the row jump as it is pressed. */
-  action?: { label: string; run: () => void | Promise<void> };
+   *  label would widen the button, squeeze the words beside it and make the row jump as it is pressed.
+   *  REQUIRED since 26 December 2026 (Dave: "Just don't give me problems without solutions all day."): a problem is never drawn with
+   *  nothing to tap. Where no tap of his mends it, the action is Hand It to the Team (shared/handOff.ts). */
+  action: { label: string; run: () => void | Promise<void> };
   /** A tap on the words, for a problem whose door is not its verb. Without it the words take the verb's door, if there is one. */
   onOpen?: () => void;
 }
@@ -46,23 +50,21 @@ export default function ProblemRow({ problems }: { problems: Problem[] }) {
   const more = problems.length - 1;
   const parts = more > 0 ? [...p.parts, `${more} More`] : p.parts;
   const act = p.action;
-  const working = !!act && busy === p.key;
+  const working = busy === p.key;
   // One run at a time: a second tap while the first is working is the same tap twice.
   const go = async (): Promise<void> => {
-    if (!act || working) return;
+    if (working) return;
     setBusy(p.key);
     try { await act.run(); } finally { setBusy(null); }
   };
-  const open = p.onOpen ?? (act ? () => void go() : undefined);
+  const open = p.onOpen ?? (() => void go());
   return (
     <SwipeAway key={p.notice} id={p.notice} sign={p.sign} label={p.parts.join(" · ")} className="conn-strip conn-strip-today" role="alert" data-problem={p.key}>
       <StripGlyph name="warning" />
-      <span className="conn-strip-text" {...(open ? pressable(open) : {})}>
+      <span className="conn-strip-text" {...pressable(open)}>
         {parts.map((t, i) => <span key={i} className="conn-strip-part"><Words text={t} /></span>)}
       </span>
-      {act && (
-        <button type="button" className="conn-strip-act" disabled={working} aria-busy={working} onClick={() => void go()}>{act.label}</button>
-      )}
+      <button type="button" className="conn-strip-act" disabled={working} aria-busy={working} onClick={() => void go()}>{act.label}</button>
     </SwipeAway>
   );
 }

@@ -55,7 +55,8 @@ export function readPrefix(line: string): Prefix | null {
     return { kind: "remember", text, category, type };
   }
 
-  if (/^(never|always)\s+\S/i.test(t) && !/\?\s*$/.test(t)) {
+  // "Never mind, I'll do it myself" and "never heard back from Kim" are said. A rule says what to do.
+  if (/^(never|always)\s+(?!mind\b|heard|got|had|been|saw|seen|knew|thought|said|did|made|went|came|again\b|ever\b|a\s|been\b|something\b)\S/i.test(t) && !/\?\s*$/.test(t)) {
     return { kind: "rule", text: t.replace(/[.!]+$/, ""), category: TIME_WORDS.test(t) ? "routine" : "values" };
   }
 

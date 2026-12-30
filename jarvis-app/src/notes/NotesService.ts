@@ -87,9 +87,9 @@ export class NotesService {
   // UP-CORE-05 (2026-09-05): `source` is the provenance stamp for a note the
   // app made on its own (a capture, a paste, a file). Absent for the ones a
   // person typed, which is what keeps the line meaningful when it appears.
-  async createNote(title: string, category: string, connections: Connection[] = [], source?: Source): Promise<string | null> {
+  async createNote(title: string, category: string, connections: Connection[] = [], source?: Source, id?: string): Promise<string | null> {
     if (!title || !String(title).trim()) return null;
-    return this.insertNote(title, category, connections, source);
+    return this.insertNote(title, category, connections, source, id);
   }
 
   /** A NOTE WITH NO TITLE YET (the Blank template, click-through audit
@@ -101,9 +101,9 @@ export class NotesService {
     return this.insertNote("", category, [], undefined);
   }
 
-  private async insertNote(title: string, category: string, connections: Connection[], source?: Source): Promise<string | null> {
+  private async insertNote(title: string, category: string, connections: Connection[], source?: Source, given?: string): Promise<string | null> {
     const data: NoteData = { title, category, blocks: [], connections, ...(source ? { source } : {}) };
-    const id = await this.store.create(this.ownerId, ENTITY_NOTE, data as unknown as ItemData);
+    const id = await this.store.create(this.ownerId, ENTITY_NOTE, data as unknown as ItemData, given);
     this.onEvent({ type: "entity.created", entityType: ENTITY_NOTE, entityId: id });
     return id;
   }
@@ -314,6 +314,70 @@ export class NotesService {
     const last = content[content.length - 1];
     if (last && last.type === "paragraph" && !last.content) content.pop();
     return this.setDoc(id, { ...doc, content: [...content, ...nodes] });
+  }
+
+  /** Undo: fields put back as they were just before a change. */
+  async putBack(id: string, fields: Record<string, unknown>): Promise<boolean> {
+    if (!await this.getNote(id)) return false;
+    if (await this.store.update(this.ownerId, id, fields as ItemData) === false) return false;
+    this.onEvent({ type: "entity.updated", entityType: ENTITY_NOTE, entityId: id });
+    return true;
+  }
+
+  // SAID TO A NOTE (26 December 2026: "add eggs to my grocery list"). Each line goes on the end: the next item when the note ends in a list,
+  // the next paragraph when it does not. `list`: a note with nothing in it yet starts as a checklist.
+  async addLines(id: string, lines: string[], list = false): Promise<boolean> {
+    const note = await this.getNote(id);
+    if (!note) return false;
+    const { blocksToDoc } = await import("./docModel");
+    const doc = note.doc ?? blocksToDoc(note.blocks), content = [...(doc.content ?? [])];
+    while (content.length && content[content.length - 1]!.type === "paragraph" && !content[content.length - 1]!.content) content.pop();
+    const para = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+    const last = content[content.length - 1], ends = last && ["taskList", "bulletList", "orderedList"].includes(last.type ?? "") ? last : null;
+    const item = (kind: string, text: string) => kind === "taskList" ? { type: "taskItem", attrs: { checked: false, taskId: null }, content: [para(text)] } : { type: "listItem", content: [para(text)] };
+    if (ends) content[content.length - 1] = { ...ends, content: [...(ends.content ?? []), ...lines.map((l) => item(ends.type!, l))] };
+    else if (list && !content.length) content.push({ type: "taskList", content: lines.map((l) => item("taskList", l)) });
+    else content.push(...lines.map(para));
+    return this.setDoc(id, { ...doc, content });
+  }
+
+  /** Those lines off the end again, for Undo: the last ones that say exactly that, and nothing else he has written since. False when they are gone. */
+  async cutLines(id: string, lines: string[]): Promise<boolean> {
+    const note = await this.getNote(id);
+    if (!note?.doc) return false;
+    const { nodePlainText } = await import("./docModel");
+    let content = [...(note.doc.content ?? [])], cut = 0;
+    for (const line of [...lines].reverse()) {
+      for (let i = content.length - 1; i >= 0; i--) {
+        const node = content[i]!, inside = ["taskList", "bulletList", "orderedList"].includes(node.type ?? "") ? node.content ?? [] : null;
+        const at = inside ? inside.map((n) => nodePlainText(n).trim()).lastIndexOf(line.trim()) : nodePlainText(node).trim() === line.trim() ? 0 : -1;
+        if (at < 0) continue;
+        const left = inside ? inside.filter((_, k) => k !== at) : [];
+        content = left.length ? content.map((n, k) => (k === i ? { ...node, content: left } : n)) : content.filter((_, k) => k !== i);
+        cut++;
+        break;
+      }
+    }
+    return cut > 0 && this.setDoc(id, { ...note.doc, content: content.length ? content : [{ type: "paragraph" }] });
+  }
+
+  /** One line of a list checked off, or back on, by what it says (the chat's "cross milk off the grocery list"). A plain bulleted line has no
+   *  box to check, so checking it off takes the line out and `done: false` puts one back on the end. False when no line says that. */
+  async tickLine(id: string, line: string, done: boolean): Promise<boolean> {
+    const note = await this.getNote(id);
+    if (!note) return false;
+    const { blocksToDoc, nodePlainText } = await import("./docModel");
+    const doc = note.doc ?? blocksToDoc(note.blocks), said = line.trim().toLowerCase();
+    let hit = false;
+    const walk = (nodes: import("@tiptap/core").JSONContent[]): import("@tiptap/core").JSONContent[] => nodes.flatMap((n) => {
+      if (hit) return [n];
+      if (n.type === "taskItem" && nodePlainText(n).trim().toLowerCase() === said && !!n.attrs?.checked !== done) { hit = true; return [{ ...n, attrs: { ...n.attrs, checked: done } }]; }
+      if (done && n.type === "listItem" && nodePlainText(n).trim().toLowerCase() === said) { hit = true; return []; }
+      return n.content ? [{ ...n, content: walk(n.content) }] : [n];
+    }).filter((n) => !["bulletList", "orderedList", "taskList"].includes(n.type ?? "") || !!n.content?.length);
+    const content = walk(doc.content ?? []);
+    if (hit) return this.setDoc(id, { ...doc, content: content.length ? content : [{ type: "paragraph" }] });
+    return done ? false : this.addLines(id, [line]);
   }
 
   async moveBlock(id: string, from: number, to: number): Promise<boolean> {
@@ -738,12 +802,13 @@ export class NotesService {
   // about never once reached the prompt. Connection.kind/targetId are
   // renamed here to relatedLines' type/id - the two modules picked different
   // words for the same idea before either could see the other's shape.
-  async list(): Promise<{ title: string; connections?: { type: string; id: string }[] }[]> {
+  async list(): Promise<{ title: string; category?: string; connections?: { type: string; id: string }[] }[]> {
     const items = await this.store.listForUser(this.ownerId, ENTITY_NOTE);
     return items.filter((it) => !(it.data as unknown as NoteData).deletedAt).map((it) => {
       const d = it.data as unknown as NoteData;
       return {
         title: displayTitle(d),
+        ...(d.category ? { category: d.category } : {}),
         connections: (d.connections ?? [])
           .filter((c) => !!c.targetId)
           .map((c) => ({ type: c.kind, id: c.targetId! })),

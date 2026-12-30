@@ -55,13 +55,22 @@ export interface EventData {
   // only means anything on a weekly series; absent means the anchor's own
   // weekday, which is exactly what weekly did before this and is why no
   // existing event changes. `interval` of 2 is every other week, counted
-  // from the anchor's week.
+  // from the anchor's week. It counts the repeat's own unit (26 December
+  // 2026): 6 on a weekly series is every 6 weeks, 2 on a daily one is every
+  // other day, 12 on a monthly one is every year.
   days?: number[];
-  interval?: 1 | 2;
+  interval?: number;
+  // "The first Monday of every month" (26 December 2026): which of the
+  // anchor's weekday it is, 1 to 4 or -1 for the last. A monthly series only.
+  nth?: number[];
   // fine:53 (22 December 2026): this event's own reminder, in minutes before it starts; -1 is none. Absent means the usual ones.
   remindMin?: number;
   // fine:37 (22 December 2026): the zone it was made in, kept only when its clock differs from the calendar's (schedule/eventZone.ts).
   zone?: string;
+  // The travel pass (27 December 2026): the zone this event's day and clock are written in, when that is not the zone his calendar is
+  // written in (travel/calendarZone.ts). Absent on nearly every event: the calendar's own zone. Never read by a page: ScheduleService
+  // hands every event out on the phone's clock (schedule/eventClock.ts). It is not `zone`, which is the place an event happens in.
+  tz?: string;
   exdates?: string[]; // occurrence dates removed/overridden from the series
   gcalId?: string; // Google Calendar event id, when imported (dedupe key)
   // TRACK 3 (2026-09-19): the Track 3 booking a stranger made through the

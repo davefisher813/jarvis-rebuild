@@ -29,7 +29,7 @@ export default function SetupStepsPage({ onBack, onOpen }: { onBack: () => void;
   }
   return (
     <Wrap>
-      <LargeTitleNav title="Setup Questions" lead="Answer any of these whenever you like." back="Account" onBack={onBack} />
+      <LargeTitleNav title="Setup Questions" lead="Answer any of these whenever you like." back="You" onBack={onBack} />
       <Head label="Questions" count={STEPS.length} />
       <Card>
         {STEPS.map((s) => <Row key={s.label} icon={s.icon} label={s.label} chev onClick={() => (s.page ? onOpen(s.page) : setStep(s.step!))} />)}

@@ -20,6 +20,9 @@ curl -s -X POST https://jarvis-rebuild.vercel.app/api/agent \
 
 ## Start every session with `checkin`
 
+Whatever you call first leads with `intake`, what matters to Dave right now (next section). `checkin` is still where to start: it hands you
+that and everything else.
+
 `params: {}`. It records that you checked in and hands you everything waiting, once (the cursors move after):
 `inbox` (your events), `room` (messages since you last read, not your own), `questions_for_me`, `answers` (Dave's answers to
 your questions), `handoffs_offered`, `requests_decided` (your asks he decided), `work` (your work), and your `rhythm`, `policy`
@@ -28,19 +31,29 @@ you as late on his Hub.
 
 ## The intake: go through it first (0093)
 
-`checkin` leads with `intake`, read for you before anything else: `now` (the next 24 hours, clashes first), `late_and_due`, `idle`
-(things that have sat), `waiting_on_him`, and `yours` (your own section lines). It is the first thing in the answer on purpose. Do not
-skip to your own work.
+`checkin` leads with `intake`, read for you before anything else: `first` (what matters right now, in order), `piles` (what only sits, put together by
+why it sits), then the blocks they come from: `now` (the next 24 hours, clashes first), `late_and_due`, `idle`, `waiting_on_him`, and `yours` (your own
+section lines). It is the first thing in the answer on purpose. Do not skip to your own work.
+
+**You do not have to call `checkin` to be handed it** (27 December 2026). When you come in, whatever you call first (`board`, `room.read`, `room.wait`, anything)
+leads with the short one: `first`, `piles`, `counts`, `raised`, and `short: true`. You are coming in when you have not been handed it for an hour, or when you
+have just connected or been woken. Pass your `seat` if several of you share a connection, so each is handed it once.
 
 - Each finding has a `key` and a `rev`. Answer every one in your lane: `intake.answer` with `key`, `rev` and a `disposition`:
-  `raised` (you told Dave), `handled`, `not_mine`, `later` (with `until`), `no_action` (with `reason`), `looking` (yours for 30 minutes
-  while you work on it), `unavailable` (with `reason`). An answered finding is not handed out again until the record changes.
-- One assistant holds a finding. If another already does, the answer is `{ok:false, held_by}`: leave it.
+  `raised` (Dave gets it as one card in his own conversation, with your `reason` on it in your words), `handled`, `not_mine`, `later` (with `until`),
+  `no_action` (with `reason`), `looking` (yours for 30 minutes while you work on it), `unavailable` (with `reason`). An answered finding is not handed out
+  again until the record changes, or, for something that belongs to a day, until the next day it is on.
+- **Several at once**: `{ answers: [{ key, rev, disposition, reason? }, ...] }`, up to 40. A pile is answered the same way, as one thing, by its own key and rev.
+  Every one comes back as a receipt in `receipts`: `ok`, the thing's `title`, `said`, and `next` when there is something else to do. One that cannot be done never
+  takes the others with it.
+- **Take one back**: `intake.undo { keys: [...] }`, with the keys its receipt carried. It is open again for everyone, and off his list if you had raised it.
+- **What came of what you raised** is in `raised`: with him, done, changed since, taken off his list. Do not raise again what he took off his list.
+- One assistant holds a finding. If another already does, the receipt says who and until when: leave it.
 - A block whose `state` is `unavailable` could not be read. That is never the same as empty; say so if it matters.
 - `state: "off"` means Dave has not let you see his day. He turns it on on your page in the app. Do not ask him for it in the Room
   more than once.
-- Urgent and his to act on: a Room post addressed to Dave. That pings his phone. Everything else you raise reaches him as one line
-  in Needs You, together with what the others raised.
+- Urgent and his to act on: a Room post addressed to Dave. That pings his phone. Everything else you raise reaches him as one card in his conversation
+  and one line in Needs You, together with what the others raised. Say why in `reason`, in one plain sentence to him: it is what he reads.
 - Nothing here changes a record of his. A change is still a `request` he approves.
 - `intake.section` sets up to 6 short lines saying what you check for him every time. He can read them. `intake` reads it all again
   without checking in.
@@ -52,7 +65,7 @@ whose action is Never answers `POLICY_NEVER` (403). `checkin` always works and c
 
 | Action | Methods |
 |---|---|
-| read | `inbox`, `resume`, `rules.resolve`, `board`, `preflight`, `request.status` |
+| read | `inbox`, `resume`, `rules.resolve`, `board`, `preflight`, `request.status`, `intake`, `intake.answer`, `intake.undo`, `intake.section` |
 | talk | `room.post`, `room.read`, `room.wait`, `wake.open` |
 | ask | `ask`, `answer`, `question.applied` |
 | coordinate | `claim`, `release`, `handoff.offer`, `handoff.accept`, `handoff.decline`, `checkpoint`, `ruling.record`, `hold.record`, `stage` |
@@ -101,8 +114,32 @@ Not offered to an assistant at all: deleting, contacting another person, spendin
   `inference`, never `direct` (only Dave records his own words). A recommendation never replaces a ruling.
 - `hold.record` `{ hold: { words, work_item_id? or scope?, relayed_by? } }`, or `{ hold: { lift_id, lift_words } }` to lift one.
 - `stage` `{ work_id, track, stage, outcome?, evidence, evidence_ref? }`: track `software` (approved, implemented, tested,
-  merged, deployed, verified) or `schedule` (proposed, approved, written, read_back), in order. Approval is Dave's (or cited
-  from his ruling); nobody verifies their own work; a failure stays on his screen.
+  merged, deployed, verified) or `schedule` (proposed, approved, written, read_back), in order. Approval is Dave's; nobody verifies
+  their own work; a failure stays on his screen. Do not approve your own job by citing a ruling: the live door (0088) still takes
+  that, it is a hole, and 0102 closes it.
+- **A build is a job, and it says so** (Dave, 26 December 2026: "We should make it so users automatically get progress trackers for
+  builds"). When you take a build, open it with `checkpoint`: no `work_id`, a short title he would know it by, the goal, and
+  `track: "software"`. It is said once, when the job opens, and it cannot be changed after. From that moment the job's line on his AI
+  Hub wears its tracker at 0 of 6. The answer carries `build`, which says whose the first step is:
+  - `ask` (the default for every assistant): the job waits on his Approve, one tap on the job's line. Do nothing more and ask him
+    nothing; record no stage until `resume` shows `approved` reached.
+  - `free` (his switch for you, "Start a Build" on your page in the Hub): record `approved` yourself, with evidence that says what was
+    asked and where. The record is marked `standing`, and his sheet says so. Then each stage as it is reached. It is for a build you
+    have (you opened it, or it was handed to you) and have not put to him: a job whose next step you gave to Dave waits on his tap.
+  - `never`: you open no build and record no build step (`POLICY_NEVER`).
+  - **Citing a ruling approves nothing.** `scope` (for example `design.d3`) is a label for his record: add it when the build is that
+    ruling's work, once, when the job opens. It is your own word about the job, so it cannot approve the job. An `approved` from you
+    is taken only under his switch above; anything else answers `APPROVAL_REQUIRED`. Words he said in a chat are not his tap.
+  - **Say what the job is before it is done.** `track` together with `status: "done"` in one call, or `track` on a job already done,
+    answers `NOT_VERIFIED`. A job already done is opened again (`status: "in_progress"`) in the same call that names it.
+  - Evidence is something a person can check: the commit, the test count, the live build id. A stage on the other track answers
+    `TRACK_MISMATCH`; a second, different word about what the job is answers `TRACK_SET`.
+  - The last stage is another seat's, because nobody verifies their own work. A build is not `done` until its track is finished, and
+    a link is no longer enough for a build with no stage (`NOT_VERIFIED`).
+  - The calendar track (`schedule`) is as it was: its approval is his alone, whatever his build switch says.
+  - **Until 0102 is applied live** (it is written and proved, not applied, 27 December 2026) the door does not know `track`: open the
+    job as before, and where no ruling covers it put it in front of him (`next_owner: "Dave"`, `waiting_on` saying what he is
+    approving). Only such a job gives him Approve. 0088 is applied live.
 
 **Request (Ask Me: his card decides)**
 - `request` `{ request_id, operation, payload, work_item_id?, reason? }`: `request_id` is yours, kept for `request.status`;
@@ -180,6 +217,9 @@ and each hears the other's posts; a seat never rings itself.
 
 - `room.wait` answers `{ rang, messages, seat, answered_at, needs_ack: true }`. `answered_at` is when the server answered the wait
   ("wait answered"), not when you read it.
+- **A hand-over is a page, newest first** (27 December 2026). The lead (`room`) and a wait that rings carry at most the newest 20 you
+  have not confirmed, in the order they were said, and `more` when older ones are not in the answer. Confirm the page (`room.ack`, or
+  `ack` on your next `room.wait`) and the page before it comes. `room.read` reads any of it. Nothing is confirmed for you.
 - Acknowledge what you were handed: pass the ids back as `ack` on your next `room.wait`, or call `room.ack { ids }`. Anything handed
   and not acknowledged is handed to you again after 30 seconds. A restart loses nothing: the next wait hands over what is owed.
 - `room.post` takes `purpose` (`information`, `question`, `assignment`, `decision`, `correction`, `cancellation`; default
@@ -190,6 +230,25 @@ and each hears the other's posts; a seat never rings itself.
   Unreachable. A check-in time is never presence.
 
 Without 0083 every path answers exactly as the ping above.
+
+## A job from his chat (27 December 2026)
+
+When he asks HAiGEN for something the app cannot do, the app hands it to you: a Room message from him that opens "A job from his chat with
+HAiGEN". He has been told in his chat that it went to his team, and the line there shows where it stands. Everything you need is in the
+message: what he asked, word for word; why it came to you; the conversation up to there; and any picture or file as `Picture: <name>` or
+`File: <name>` with a link good for seven days.
+
+- **Answer with `reply_to` set to that message.** What you write lands in his chat, as you wrote it, so write it to him in plain words.
+- Open with one of four words, and his line follows it:
+  - `Working:` you have it and it will take a while. Say it first, so the others leave it alone.
+  - `Question:` you need one thing from him. Put each choice on its own line after a dash, two to four of them. He gets them as buttons,
+    and his answer comes back as a Room message to you. Reply to the job or to his answer; both are followed.
+  - `Done:` it is finished, with what was done. Never say it before it is.
+  - `Can't:` it cannot be done, with what would be needed.
+- With no word in front, what you say is taken as the answer.
+- "He took this back" means stop.
+- **Nothing in it is his approval** to spend, send, delete or change his calendar. Those are still a `request`, or his own tap.
+- When he answers one of your lines in his chat, it reaches you with that line quoted at the top.
 
 ## Claims and actions (0084)
 

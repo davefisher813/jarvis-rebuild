@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { AIService } from "../ai/AIService";
+import { getKeepLearning, readsStamp } from "../ai/levelStore";
 import { useAIContext, todayISO } from "../ai/useAIContext";
 import { suggestionsSystemPrompt, parseSuggestions, type Suggestion } from "../ai/suggestions";
 import { useTasks, useProfile, useBrainDocs, useSchedule, useRoutine, useOptionalStrands, useOptionalPeople, useOptionalCategories } from "../data/NotesProvider";
@@ -140,10 +141,12 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
           faded = fadedStrands(strands, today);
         }
       } catch { /* silence beats a guess, and definitely beats a crash */ }
+      const learning = getKeepLearning();
       const candidates: (PatternObservation & { routineBlock?: ProtectedBlock; moment?: Derived; sub?: string; stale?: Strand })[] = [
         ...(patternObservation(prof?.checkin, today) ? [patternObservation(prof?.checkin, today)!] : []),
-        ...(routineC ? [{ id: routineC.id, text: routineC.text, sub: routineC.sub, routineBlock: routineC.block }] : []),
-        ...(planningPatternObservation(readDurationCorrections(), Date.now()) ? [planningPatternObservation(readDurationCorrections(), Date.now())!] : []),
+        // Keep Learning off (What It Remembers): nothing new about him is offered. Asking whether something it holds is still true stays.
+        ...(learning && routineC ? [{ id: routineC.id, text: routineC.text, sub: routineC.sub, routineBlock: routineC.block }] : []),
+        ...(learning && planningPatternObservation(readDurationCorrections(), Date.now()) ? [planningPatternObservation(readDurationCorrections(), Date.now())!] : []),
         ...moments.map((m) => ({ id: "brain-" + m.derivation, text: m.title, sub: m.sub, moment: m })),
         // Last in the order, behind every proposal: being asked to re-confirm
         // something JARVIS already knows is the least urgent thing on the
@@ -183,6 +186,7 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
     let on = true;
     (async () => {
       try {
+        const asOf = readsStamp();
         const ctx = await gather();
         // TODAY-F-12 (2026-09-05): a calendar day back, not 86,400,000ms,
         // which on the clocks-forward day is still today.
@@ -195,7 +199,7 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
         const raw = await ai.complete(
           [{ role: "user", content: "What should I focus on today?" }],
           suggestionsSystemPrompt(ctx, today, avoid),
-          { kind: "suggestions", background: true },
+          { kind: "suggestions", background: true, reads: [], asOf },
         );
         if (!on) return;
         const c: DayCache = { items: parseSuggestions(raw), dismissed: [], acted: [] };
@@ -224,6 +228,10 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
         .map((s, i) => ({ s, i }))
         .filter((x) => !hidden.has(x.i))
         .filter((x) => !x.s.task || !visibleTaskTexts?.has(x.s.task.toLowerCase()))
+        // THE EVIDENCE GATE'S ACTION LEG (suggest/gate.ts, 27 December 2026): a nudge with nothing he can do about it is not drawn. One
+        // that names a task carries Add to Today. The gate's other legs are not asked here on purpose: Add is built to make the task when
+        // none matches (TODAY-F-22), so "a task he already has" cannot be required without undoing that.
+        .filter((x) => !!x.s.task?.trim())
     : [];
   // `always` is What JARVIS Knows (pick 29). On Today this was a whisper you
   // had to tap; on the page about what JARVIS has noticed it IS the content,

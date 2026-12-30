@@ -71,7 +71,7 @@ describe("ProblemRow: one row only", () => {
     expect(screen.queryByText("Couldn't Move Yesterday's Tasks")).toBeNull();
     // The verb on the row is the first problem's.
     expect(screen.getByRole("button", { name: "Reconnect" })).toBeInTheDocument();
-    rerender(<ProblemRow problems={[incident, sweep(), { key: "x", notice: "x", sign: "", parts: ["Another"] }]} />);
+    rerender(<ProblemRow problems={[incident, sweep(), { key: "x", notice: "x", sign: "", parts: ["Another"], action: { label: "Retry", run: () => {} } }]} />);
     expect(container.querySelectorAll(".conn-strip")).toHaveLength(1);
     expect(parts().at(-1)).toBe("2 More");
   });
@@ -148,18 +148,26 @@ describe("ProblemRow: the verb", () => {
     expect(open).toHaveBeenCalledTimes(1);
   });
 
-  it("with no verb and no door it is a plain status row, not button-shaped", () => {
-    const { container } = render(<ProblemRow problems={[{ key: "connection", notice: "conn", sign: "", parts: ["Offline"] }]} />);
-    expect(container.querySelector("button:not(.swipe-away-key), [role='button'], [tabindex]")).toBeNull();
-    expect(container.querySelector(".conn-strip")).toHaveTextContent("Offline");
+  // Dave, 26 December 2026: "Just don't give me problems without solutions all day." The two tests that stood here drew a problem with
+  // nothing to tap ("a plain status row") and one whose only door was a trip to another page. Neither can be built now: the verb is required.
+  it("a problem is never drawn with nothing to tap: its fix is a button on the row, and the words run it too", async () => {
+    const fix = vi.fn();
+    const { container } = render(<ProblemRow problems={[{ key: "connection", notice: "conn", sign: "", parts: ["Mail Not Updating", "dave@x.test"], action: { label: "Reconnect", run: fix } }]} />);
+    expect(container.querySelectorAll("button.conn-strip-act")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+    // One run at a time: the row holds still until the first is done.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Reconnect" })).not.toBeDisabled());
+    fireEvent.click(screen.getByRole("button", { name: /Mail Not Updating/ }));
+    expect(fix).toHaveBeenCalledTimes(2);
   });
 
-  it("with a door and no verb the words alone are the button", () => {
-    const open = vi.fn();
-    const { container } = render(<ProblemRow problems={[{ key: "connection", notice: "conn", sign: "", parts: ["Gmail Isn't Updating", "dave@x.test"], onOpen: open }]} />);
-    expect(container.querySelectorAll("button:not(.swipe-away-key)")).toHaveLength(0);
+  it("with a door of its own the words go there and the button still mends it", () => {
+    const open = vi.fn(), fix = vi.fn();
+    render(<ProblemRow problems={[{ key: "connection", notice: "conn", sign: "", parts: ["Gmail Isn't Updating", "dave@x.test"], onOpen: open, action: { label: "Try Now", run: fix } }]} />);
     fireEvent.click(screen.getByRole("button", { name: /Gmail Isn't Updating/ }));
     expect(open).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Try Now" }));
+    expect(fix).toHaveBeenCalledTimes(1);
   });
 });
 

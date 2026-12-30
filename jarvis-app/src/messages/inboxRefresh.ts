@@ -737,7 +737,7 @@ async function runAnalysis(scope: MailScope, rows: readonly ThreadRow[], deps: A
           deps.ai.complete(
             [{ role: "user", content: buildTriageInput(batch) }],
             "You output only a JSON array, nothing else.",
-            { kind: "triage", schema: TRIAGE_SCHEMA },
+            { kind: "triage", schema: TRIAGE_SCHEMA, reads: ["email"] },
           ),
           deps.timeoutMs ?? TRIAGE_TIMEOUT_MS,
         );

@@ -743,6 +743,8 @@ html.ios-top .sheet-scrim > .card { max-height: min(calc(0.9 * var(--vv-h, 100dv
 .rec-notes { margin: var(--s-3) 0 0; font-size: var(--t-body); line-height: 1.5; color: var(--tx-1); white-space: pre-wrap; overflow-wrap: anywhere; }
 .rec-scroll > .core-sect { padding-inline: 0; }
 .rec-acts { padding-inline: 0; margin-top: var(--s-3); }
+/* Change the Day, opened in place under its own line: the chips start where the line's words do. */
+.rec-day { padding: var(--s-1) 0 var(--s-3) 32px; }
 .core-line.rec-check { align-items: center; padding-block: 0; }
 .rec-check .task-check-tap { border: 0; background: none; }
 .unfin-row { padding-bottom: var(--s-3); border-bottom: 1px solid var(--divider); }
@@ -1270,7 +1272,9 @@ a.row.person-reach { color: inherit; text-decoration: none; }
 
    `.burst` is `pointer-events: none`, so the celebration inside the box does
    not eat the tap this creates. */
-.cb::after { content: ""; position: absolute; inset: -11px; }
+/* 27 December 2026 (the standard audit sweep, tools/route-states.mjs small-tap): the bleed is measured from INSIDE the box's 2px
+   border, so -11 reached only 9 past the box and the hit was 40, not 44. -13 is the 11 the paragraph above describes. */
+.cb::after { content: ""; position: absolute; inset: -13px; }
 /* The Expressive accent (shared/Burst.tsx) is one span centred on the check,
    drawing one soft shape that leaves it (see CELEBRATION FORMS). It takes no
    taps: the 44px target above stays the box's. The eight confetti dots it
@@ -1340,20 +1344,12 @@ a.row.person-reach { color: inherit; text-decoration: none; }
   html:not([data-motion="reduce"]):not([data-celebrate="off"]) .dring.just-full { animation: dringHalo var(--dur-celebrate) var(--ease-out); }
 }
 
-/* Skeleton building blocks for loading screens (pairs with .skel-line etc.).
-   All sizing lives here so SkeletonScreen.tsx carries no inline styles. */
-.skel-card { border-radius: var(--r-xl); background: var(--surface-1); padding: var(--s-4); margin: 0 var(--s-4) var(--s-3); }
-.skel-hero { padding: var(--s-1) var(--s-4) var(--s-3); }
-.skel-screen .skel-line { margin-bottom: var(--s-2h); }
-.skel-screen .skel-line:last-child { margin-bottom: 0; }
-.skel-screen .skel-hero .skel-line:nth-child(1) { width: 120px; }
-.skel-screen .skel-hero .skel-line:nth-child(2) { width: 220px; height: 22px; }
-.skel-screen .skel-hero .skel-line:nth-child(3) { width: 160px; }
-.skel-screen .skel-card:nth-of-type(1) .skel-line:nth-child(1) { width: 70%; }
-.skel-screen .skel-card:nth-of-type(1) .skel-line:nth-child(2) { width: 45%; }
-.skel-screen .skel-card:nth-of-type(2) .skel-line:nth-child(1) { width: 60%; }
-.skel-screen .skel-card:nth-of-type(2) .skel-line:nth-child(2) { width: 80%; }
-.skel-screen .skel-card:nth-of-type(2) .skel-line:nth-child(3) { width: 35%; }
+/* THE HEAD OF A PAGE THAT IS STILL ARRIVING (27 December 2026): where its name goes and where its one sentence goes, inside the real head's
+   own boxes (.core-hero, .core-title, .core-lead), so the page does not move when it lands. It was a hero of three bars over two grey boxes. */
+.skel-head .core-title { display: flex; align-items: center; min-height: calc(var(--t-h1) * 1.08); }
+.skel-head .core-lead { display: flex; align-items: center; min-height: calc(15px * 1.55); max-width: none; }
+.skel-head .skel-name { width: 46%; height: 24px; }
+.skel-head .skel-say { width: 78%; }
 
 /* Compact empty state for use inside cards; the base .empty-state is sized
    for full screens (65vh). */
@@ -1566,15 +1562,13 @@ a.row.person-reach { color: inherit; text-decoration: none; }
    is more than one inbox to send from. */
 .compose-from { align-items: center; margin-bottom: 0; }
 .compose-from-label { font-size: var(--t-meta); color: var(--tx-3); flex-shrink: 0; padding-right: var(--s-1); }
-.msg-input, .msg-textarea { width: 100%; background: var(--surface-2); border: 0.5px solid var(--field-bd); border-radius: var(--r-md); padding: var(--s-2h) var(--s-3); color: var(--tx-1); font-size: var(--t-body); }
+.msg-input, .msg-textarea { width: 100%; background: var(--surface-2); border: 0.5px solid var(--field-bd); border-radius: var(--r-md); padding: var(--s-2h) var(--s-3); color: var(--tx-1); font-size: var(--t-body); font-family: inherit; }
 .msg-textarea { min-height: 160px; resize: vertical; }
 
 /* RULE-9: Admin / master-account panel. */
-.adm-banner { background: var(--surface-2); border: 0.5px solid var(--field-bd); border-radius: var(--r-md); padding: var(--s-2) var(--s-3); color: var(--tx-2); font-size: var(--t-meta); margin-bottom: var(--s-2); }
-.adm-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-2); }
-.adm-tile { background: var(--surface-2); border: 0.5px solid var(--field-bd); border-radius: var(--r-md); padding: var(--s-3); }
-.adm-num { font-size: var(--t-h2); font-weight: var(--w-bold); }
-.adm-label { font-size: var(--t-meta); color: var(--tx-3); margin-top: var(--s-1); }
+/* The sample notice is a plain line on the page margin, not a box (the signed look, 29 December 2026). The tiles that stood here are
+   lines now, drawn by the settings kit (admin/AdminPanel.tsx, Stat). */
+.adm-banner { color: var(--tx-2); font-size: var(--t-meta); }
 /* The role tag is information, so the one grey; its caps set it apart
    (§AM, 2026-09-25). It wore a brand-red token in light. */
 .adm-role { margin-left: var(--s-2); font-size: var(--t-eyebrow); color: var(--tx-3); text-transform: uppercase; letter-spacing: var(--track-caps); }
@@ -2940,9 +2934,21 @@ button {
 .chat-row { scroll-margin-top: calc(var(--safe-top, 0px) + 72px); }
 /* The wait is said only once there is one: an answer that is already here never flashes it. */
 .chat-thinking { animation: chat-thinking-in 200ms ease 250ms both; }
+/* THE LINE THAT SAYS IT IS WORKING IS SEEN TO BE WORKING (27 December 2026; Dave: "loading, processing, ect still are subpar"). Three small
+   dots in the line's own ink lead its words and light one after the other. An indicator, not a moment: it loops while the answer is on
+   its way and is gone with the line. Opacity only, so nothing swells or shifts the words beside it. */
+.chat-live { display: inline-flex; align-items: center; gap: var(--s-1); margin-right: var(--s-2); vertical-align: middle; }
+.chat-live i { width: 5px; height: 5px; border-radius: var(--r-circle); background: currentColor; opacity: 0.25; animation: chat-live 1.2s ease-in-out infinite; }
+.chat-live i:nth-child(2) { animation-delay: 160ms; }
+.chat-live i:nth-child(3) { animation-delay: 320ms; }
+@keyframes chat-live { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
 @keyframes chat-thinking-in { from { opacity: 0; } }
 .chat-stop > .chat-stop-mark { width: 12px; height: 12px; border-radius: 25%; background: currentColor; }
-.chat-jump { position: absolute; right: 0; bottom: calc(100% + var(--s-2)); left: 0; display: flex; justify-content: center; pointer-events: none; }
+/* THE PILL NEVER SITS OVER A TOAST (27 December 2026). It hangs one step above the box, which is where a toast lands, and it is drawn over
+   the toast's dock. While a toast is up the dock says how much room it takes (--toast-clear, shared/ToastHost.tsx) and the pill stands that
+   much higher: one step above the toast, as it was one step above the box. Measured at 430 and 320, light and dark, by
+   laws/latestOverToast.test.ts. The toast's dock and its z-index are not touched. */
+.chat-jump { position: absolute; right: 0; bottom: calc(100% + var(--s-2) + var(--toast-clear, 0px)); left: 0; display: flex; justify-content: center; pointer-events: none; }
 .chat-jump > .chip { min-height: 44px; display: inline-flex; align-items: center; gap: var(--s-1); background: var(--hg-canvas, var(--bg)); border: 1px solid var(--hg-border, var(--divider)); color: var(--tx-1); pointer-events: auto; }
 .chat-jump .ic { width: 18px; height: 18px; }
 .chat-text { font-size: var(--t-body); line-height: var(--lh-relaxed); white-space: pre-wrap; }
@@ -2968,7 +2974,7 @@ button {
 /* UP-MIND-02: the records the answer was built from, tappable. Sits under
    the provenance line because the line says where it came from and these
    say exactly which rows. */
-.chat-refs { margin-top: var(--s-1h); }
+.chat-refs { margin-top: var(--s-1h); padding-inline: 0; }
 .chat-inputbar { display: flex; gap: var(--s-2); padding: var(--s-2h) var(--s-4); padding-bottom: calc(var(--s-2h) + var(--s-safe-b)); }
 .chat-inputbar .input { flex: 1; }
 /* CHAT'S BOX IS THE TALK BAR (22 December 2026): .quietHome .compose draws both. It stands in the shell's footer, so it cannot scroll away.
@@ -6436,6 +6442,8 @@ html[data-theme][data-palette] .form-sheet.form-sheet .xs-row > .dd.dd-value { b
 .facts > .fact { min-width: 0; flex-shrink: 0.001; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .facts > .fact:nth-last-child(2) { flex-shrink: 1; }
 .facts > .fact:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 1000; }
+/* An email row that opens on its mark's own word keeps the word whole at 320; the subject after it gives way (2026-12-26). */
+.msg-line + .facts > .fact.red:first-child, .msg-line + .facts > .fact.warn:first-child { flex-shrink: 0; }
 /* A FACT IN A SHEET IS NEVER CUT (Dave 2026-10-05, the review: "21 Completio..." and "Enough Evidence, Waiting f..." in the
    one sheet that exists to say them). A row's one line is an economy, a sheet has the room: the earlier facts hold their
    width, the last takes what is left and wraps its words under its own dot instead of ending in an ellipsis. */
@@ -7225,6 +7233,9 @@ span.row-star { cursor: default; }
 .bk-form { display: flex; flex-direction: column; gap: var(--s-2); }
 .bk-form .input-label { margin-bottom: 0; }
 .bk-form .btn { margin-top: var(--s-2); }
+/* The times of a day start on the page margin, under the day's own name (D4 A, D5 B, 29 December 2026): the section holds the margin,
+   so the row of chips adds none of its own. */
+.bk-page .core-lines > .chip-row { padding-left: 0; padding-right: 0; }
 
 /* THE ONE BACK CAPSULE (Dave 2026-10-18: "The labeled one should take place of the regular one everywhere"). Every back control in the
    app is this: a bar's own back (.nav-back) and the shell's way home (.return-pill) wear the same capsule, because there is one

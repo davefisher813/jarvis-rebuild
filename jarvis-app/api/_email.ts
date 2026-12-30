@@ -5,7 +5,7 @@
 // it), mints an access token, calls Gmail, and writes what came back into the
 // provider cache through the service-role functions of migration 0048. The
 // browser reads the cache through its own session. Nothing here extracts,
-// ranks or infers; nothing here runs on a schedule.
+// ranks or infers. One read runs on a schedule, and it only reads: _mailClock.ts.
 
 import { getAccessToken, type GoogleClients, type TokenSource } from "./_google";
 import { extractBody, extractHtml, type GmailFull, type GmailHeader, type GmailMeta, type GmailPart } from "../src/connections/google/map";

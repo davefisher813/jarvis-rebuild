@@ -1,0 +1,240 @@
+diff --git a/jarvis-app/src/today/TodayFlow.tsx b/jarvis-app/src/today/TodayFlow.tsx
+index 3ca5052a..08342b36 100644
+--- a/jarvis-app/src/today/TodayFlow.tsx
++++ b/jarvis-app/src/today/TodayFlow.tsx
+@@ -1,3 +1,8 @@
++import { isRealDate } from "../money/ledger/dates";
++import { isPaid } from "../money/ledger/status";
++import { mergedBills } from "../money/billView";
++import BriefingPage, { type Way } from "./briefing/Directions";
++import { readBriefing } from "./briefing/read";
+ import QuietHome, { type HomeDoors } from "./QuietHome";
+ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+ import { focusStarted } from "../events/focus";
+@@ -4534,6 +4539,11 @@ export default function TodayFlow({
+   const moneyTiming = timing(ledgerBills,taskItems,today);
+   // Today's one next action, in the words of the message: the first of what is due, in Needs You's own order.
+   const first = todaysTasks(taskItems,today,emailAsNormal).find((t) => !t.data.done && !t.data.bill);
++  // SCRATCH, NOT FOR THE BUILD: the directions, chosen by ?brief= in the demo.
++  const briefWay = (new URLSearchParams(location.search).get("brief") ?? null) as Way | null;
++  const briefRead = briefWay ? readBriefing({ hour: now.getHours(), time: nhm, today, now: Date.now(), tasks: taskItems, projects: projList, goals: goalList, samples, events: todayEvents, tomorrow: tomorrowEvents, seen: healthData.seen, moneyArea: catsFull.find((c) => effectiveKind(c.data) === "money")?.id,
++    bills: mergedBills(ledgerBills, taskItems, today).filter((b) => b.due && isRealDate(b.due) && !(b.kind === "ledger" ? isPaid(b.bill.data) : b.task.data.done)).map((b) => b.kind === "ledger" ? { id: b.bill.id, title: b.bill.data.vendor, due: b.due! } : { id: b.task.id, title: b.task.data.text, due: b.due! }),
++    health: healthBrief(healthData.workouts, healthData.defs, healthData.logs, today), money: moneyBrief(moneyData.tracker, moneyData.receipts, today), finished: doneToday(taskItems, samples, dayStart, dayEnd).length }) : null;
+   const lifeBrief = briefLife(goalList, projList, taskItems, samples, Date.now(), undefined, healthData.seen);
+   // On the opening screen the day's own jobs run (the sweep, autopay, the draft) and nothing is drawn: the chat is the front door.
+   // And Needs You's own list runs, drawing nothing, so the mark beside its name is the page's number before he opens it (10/10 item 19).
+@@ -4547,7 +4557,7 @@ export default function TodayFlow({
+     <RowChipWordsContext.Provider value={rowChipWords}>
+     {home && reading && <RecordDoor open={reading} onClose={() => { setReading(null); void reload(); }}
+       onEdit={(r) => { takeEditor(r.kind, r.id); if (r.kind === "task") void onOpenTask(r.id); else if (r.kind === "event") onOpenEvent(r.id); else onOpenEntity?.(r.kind, r.id); }} />}
+-    {home ? <QuietHome key={userId} note={onOpenEntity ? (id) => onOpenEntity("note", id) : undefined} first={first ? { title: first.data.text, open: () => readTask(first.id) } : null} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
++    {home && briefWay ? <BriefingPage way={briefWay} date={longDate(now)} today={today} name={name} needs={() => {}} r={briefRead!} open={(t) => { if (t.kind === "task") readTask(t.id); else if (t.kind === "event") readEvent(t.id); else if (t.kind === "project") onOpenProject?.(t.id); else if (t.kind === "goal") onGoBigger?.(t.id); else onOpenEntity?.("bill", ""); }} /> : home ? <QuietHome key={userId} note={onOpenEntity ? (id) => onOpenEntity("note", id) : undefined} first={first ? { title: first.data.text, open: () => readTask(first.id) } : null} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
+       parked={parked.length === 0 ? null : <>{parked.map((p) => <button key={p.notice} className="hg-line" onClick={() => void (p.onOpen ?? p.action?.run)?.()}><KindGlyph kind={p.key === "connection" ? "mail" : "task"} /><span className="hg-line-words">{p.parts[0]}<span className="detail">{p.parts[1]}</span></span></button>)}</>}
+       mail={conn.answer?.accounts ?? null}
+       needs={(limit,x)=><Needs owner={userId} limit={limit} also={parked.length} {...(x ? {above:x.above,onLead:x.onLead,onUnread:x.onUnread,...(x.countOnly ? {countOnly:true} : {})} : {})} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full}
+diff --git a/jarvis-app/src/today/briefing/Directions.tsx b/jarvis-app/src/today/briefing/Directions.tsx
+new file mode 100644
+index 00000000..285353b8
+--- /dev/null
++++ b/jarvis-app/src/today/briefing/Directions.tsx
+@@ -0,0 +1,112 @@
++import type { ReactNode } from "react";
++import { CoreGlyph, CorePage, CoreSection } from "../../core/CorePage";
++import { kindMark } from "../../shared/anatomy";
++import { shortDate } from "../../shared/dateFormat";
++import { areaName, clock, count, low, type Read, type Thing } from "./read";
++import "./briefing.css";
++
++export type Way = "A" | "B" | "C" | "D";
++type Open = (t: Pick<Thing, "kind" | "id">) => void;
++interface Props { way: Way; r: Read; date: string; today: string; name?: string | null; open: Open; needs: () => void }
++
++const plural = (n: number, w: string) => `${low(count(n))} ${w}${n === 1 ? "" : "s"}`;
++/** A name inside a sentence. Not a <button>: one never breaks across lines, and a long name would tear a hole in the sentence. */
++const Tap = ({ go, children }: { go: () => void; children: ReactNode }) => <span role="button" tabIndex={0} className="br-name" onClick={go} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } }}>{children}</span>;
++const Name = ({ t, open, says }: { t: Thing; open: Open; says?: string }) => <Tap go={() => open(t)}>{says ?? t.title}</Tap>;
++const plus = (today: string, gap: number) => { const d = new Date(today + "T12:00:00"); d.setDate(d.getDate() + gap); return d; };
++const day = (today: string, gap: number) => gap === 0 ? "Today" : gap === 1 ? "Tomorrow" : plus(today, gap).toLocaleDateString(undefined, { weekday: "long" });
++const iso = (d: Date) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
++
++/** One line: its icon, its words, one row of facts, and at the right the one number or time he came for. */
++function Line({ t, open, right, facts, bar }: { t: Thing; open: Open; right?: ReactNode; facts?: ReactNode[]; bar?: boolean }) {
++  const said = (facts ?? t.facts).filter(Boolean);
++  const share = bar && t.total ? Math.min(1, (t.done ?? 0) / t.total) : null;
++  return <button type="button" className={"core-line br-line" + (share === null ? "" : " br-barred")} onClick={() => open(t)}>
++    <CoreGlyph mark={kindMark(t.kind)} />
++    <span className="core-line-body"><span className="core-line-title">{t.title}</span>
++      {said.length > 0 && <span className="core-line-facts">{said.map((f, i) => <span className={"core-fact" + (i === 0 && t.tone ? " core-tone-" + t.tone : "")} key={i}>{f}</span>)}</span>}</span>
++    {right !== undefined && <span className="br-right">{right}</span>}
++    {share !== null && <span className="br-bar" aria-hidden="true"><i style={{ width: `${share * 100}%` }} /></span>}
++  </button>;
++}
++const Needs = ({ r, needs }: { r: Read; needs: () => void }) => r.needs === 0 ? null
++  : <button type="button" className="core-line br-line br-needs" onClick={needs}><CoreGlyph mark={kindMark("decision")} /><span className="core-line-body"><span className="core-line-title">Needs You</span>
++    <span className="core-line-facts">{r.late.length > 0 && <span className="core-fact core-tone-late">{r.late.length} Late</span>}{r.due.length > 0 && <span className="core-fact core-tone-due">{r.due.length} Due Today</span>}</span></span><span className="br-right br-big">{r.needs}</span></button>;
++const empty = (r: Read) => !r.needs && !r.today.length && !r.tomorrow.length && !r.ahead.length && !r.bills.length && !r.projects.length && !r.goals.length;
++
++// A. THE READ. HAiGEN tells him, in four short paragraphs, and every name in them opens its record. Nothing to scan and nothing to sort:
++// what is first is first because it is said first. Morning leads with today; from six in the evening it leads with tomorrow.
++function TheRead({ r, open, needs, today }: Props) {
++  const list = r.evening ? r.tomorrow : r.today, first = list[0], rest = list.length - 1;
++  const stuck = [...r.goals, ...r.projects].filter((t) => t.state === "stuck"), near = r.projects.filter((p) => p.state === "moving" && p.next).sort((a, b) => (b.done! / b.total!) - (a.done! / a.total!))[0];
++  const lead = r.late[0] ?? r.due[0], more = r.needs - 1, bill = r.bills[0], ahead = r.ahead.filter((t) => t.gap! > (r.evening ? 1 : 0));
++  return <><div className="br-read">
++    {r.evening && r.finished > 0 && <p>You finished {plural(r.finished, "thing")} today.</p>}
++    {first ? <p>{r.evening ? "Tomorrow" : "Your day"} starts with <Name t={first} open={open} /> at {clock(first.time!)}{rest > 0 && <>, with {low(count(rest))} more after it</>}.</p> : <p>Nothing is on your calendar {r.evening ? "tomorrow" : "for the rest of today"}.</p>}
++    {lead && <p><Name t={lead} open={open} /> is {lead.gap! < 0 ? <span className="core-tone-late">{low(count(-lead.gap!))} day{lead.gap === -1 ? "" : "s"} late</span> : <span className="core-tone-due">due today</span>}
++      {more > 0 && <>, and <Tap go={needs}>{low(count(more))} more</Tap> {more === 1 ? "is" : "are"} due today</>}.</p>}
++    {(bill || ahead.length > 0) && <p>Coming up, {bill && <>{r.bills.length > 1 ? <>{low(count(r.bills.length))} bills are due, <Name t={bill} open={open} /> first on {day(today, bill.gap!)}</> : <><Name t={bill} open={open} /> is due {day(today, bill.gap!)}</>}</>}
++      {bill && ahead[0] && ". "}{ahead[0] && <><Name t={ahead[0]} open={open} /> is due {ahead[0].gap === 1 ? "tomorrow" : day(today, ahead[0].gap!)}</>}.</p>}
++    {(stuck[0] || near) && <p>{stuck[0] && <><Name t={stuck[0]} open={open} /> is {low(stuck[0].why ?? "stuck")}{stuck[0].total ? <>, at {stuck[0].done} of {stuck[0].total}</> : null}. </>}
++      {near && <><Name t={near} open={open} /> is {near.total! - near.done! === 1 ? <>one step from done: <Name t={{ ...near, kind: "task", id: near.nextId! }} open={open} says={near.next!} /></> : <>moving, at {near.done} of {near.total}</>}.</>}</p>}
++  </div>{r.needs > 0 && <CoreSection title="Start Here"><Needs r={r} needs={needs} /></CoreSection>}</>;
++}
++
++// B. BY WHEN. One line down the page in time order, and nothing else decides where a thing stands. What is already late comes before the clock.
++// Two days are drawn whole; the rest of the week is one list with its day at the right; work with no date is last, with its next step.
++function ByWhen({ r, open, needs, today }: Props) {
++  const soon = [...r.tomorrow, ...r.ahead, ...r.bills].sort((a, b) => a.gap! - b.gap! || (a.time ?? "99").localeCompare(b.time ?? "99"));
++  const tomorrow = soon.filter((t) => t.gap === 1), later = soon.filter((t) => t.gap! > 1), short = (g: number) => plus(today, g).toLocaleDateString(undefined, { weekday: "short" });
++  const loose = [...r.projects, ...r.goals].filter((t) => t.gap === null && !!t.total && (t.next || t.state === "stuck"));
++  const left = [...r.today, ...(r.needs ? [1] : [])].length;
++  return <>
++    {left > 0 && <CoreSection title={r.evening ? r.today.length ? "Tonight" : "Still Open" : "Today"}><Needs r={r} needs={needs} />{r.today.map((t) => <Line key={t.id} t={t} open={open} right={clock(t.time!)} />)}</CoreSection>}
++    {tomorrow.length > 0 && <CoreSection title="Tomorrow">{tomorrow.map((t) => <Line key={t.kind + t.id} t={t} open={open} right={t.time ? clock(t.time) : "Due"} />)}</CoreSection>}
++    {later.length > 0 && <CoreSection title="Later This Week">{later.slice(0, 5).map((t) => <Line key={t.kind + t.id} t={t} open={open} right={short(t.gap!)} facts={t.kind === "money" ? ["Bill"] : []} />)}{later.length > 5 && <p className="br-more">{count(later.length - 5)} more by {day(today, later.at(-1)!.gap!)}.</p>}</CoreSection>}
++    {loose.length > 0 && <CoreSection title="No Date">{loose.slice(0, 3).map((t) => <Line key={t.id} t={t} open={open} facts={t.next ? ["Next: " + t.next] : [t.why]} right={`${t.done} of ${t.total}`} />)}</CoreSection>}</>;
++}
++
++// C. STUCK OR MOVING. Sorted by what each thing asks of him. What is stuck says why and what would move it; what is moving shows how far along
++// the line under its own name; what is steady is one quiet sentence, because nothing is asked.
++function StuckOrMoving({ r, open, needs }: Props) {
++  const all = [...r.projects, ...r.goals], stuck = all.filter((t) => t.state === "stuck"), moving = all.filter((t) => t.state === "moving").sort((a, b) => (b.done! / b.total!) - (a.done! / a.total!)), steady = all.filter((t) => t.state === "steady");
++  const list = r.evening ? r.tomorrow : r.today;
++  const due = r.due.length > 0 && <button type="button" className="core-line br-line" onClick={needs}><CoreGlyph mark={kindMark("task")} /><span className="core-line-body"><span className="core-line-title">{r.evening ? "Still Due Today" : "Due Today"}</span><span className="core-line-facts"><span className="core-fact">{r.due[0]!.title}{r.due.length > 1 && ` and ${r.due.length - 1} More`}</span></span></span><span className="br-right"><b>{r.due.length}</b></span></button>;
++  return <>
++    {stuck.length + r.late.length > 0 && <CoreSection title="Needs a Push">{[...r.late].map((t) => <Line key={t.id} t={t} open={open} />)}
++      {stuck.map((t) => <Line key={t.id} t={t} open={open} facts={[t.why, t.next && "Next: " + t.next]} right={t.total ? <><b>{t.done}</b> of {t.total}</> : undefined} />)}</CoreSection>}
++    {moving.length > 0 && <CoreSection title="Moving">{moving.map((t) => <Line key={t.id} t={t} open={open} bar facts={[t.next ? "Next: " + t.next : t.why]} right={<><b>{t.done}</b> of {t.total}</>} />)}</CoreSection>}
++    {r.evening && r.due.length > 0 && <CoreSection title="Tonight">{due}</CoreSection>}
++    {(list.length > 0 || (!r.evening && r.due.length > 0)) && <CoreSection title={r.evening ? "Tomorrow" : "Today"}>{!r.evening && due}
++      {list.slice(0, 3).map((t) => <Line key={t.id} t={t} open={open} right={clock(t.time!)} />)}{list.length > 3 && <p className="br-more">{count(list.length - 3)} more after that.</p>}</CoreSection>}
++    {steady.length > 0 && <CoreSection title="Holding Steady"><p className="br-said">{steady.map((t, i) => <span key={t.id}>{i > 0 && (i === steady.length - 1 ? " and " : ", ")}<Name t={t} open={open} /></span>)} {steady.length === 1 ? "is" : "are"} where you left {steady.length === 1 ? "it" : "them"}.</p></CoreSection>}
++  </>;
++}
++
++// D. BY AREA. His life's areas are the sections, the one that needs him most first. Each opens with one sentence, then its next steps. An area
++// with nothing in it is not drawn.
++function ByArea({ r, open, today }: Props) {
++  const calendar = r.evening ? r.tomorrow : r.today;
++  const things = [...r.late, ...r.due, ...calendar, ...r.ahead, ...r.bills, ...r.projects, ...r.goals];
++  const areas = [...new Set(things.map((t) => t.area))].map((id) => {
++    const mine = things.filter((t) => t.area === id), late = mine.filter((t) => t.tone === "late"), due = mine.filter((t) => t.tone === "due"), events = calendar.filter((t) => t.area === id), work = mine.filter((t) => t.kind === "project" || t.kind === "goal"), stuck = work.filter((t) => t.state === "stuck"), slow = stuck.filter((t) => t.kind === "goal"), still = stuck.filter((t) => t.kind === "project"), ahead = r.ahead.filter((t) => t.area === id), bills = r.bills.filter((t) => t.area === id);
++    const said = [late.length ? `${count(late.length)} late` : "", due.length ? `${count(due.length)} due today` : "", events.length ? `${plural(events.length, "event")}${r.evening ? " tomorrow" : due.length ? "" : " today"}` : "", slow.length ? `${plural(slow.length, "goal")} behind` : "", still.length ? `${plural(still.length, "project")} stuck` : "", bills.length ? `${plural(bills.length, "bill")} this week` : ""].filter(Boolean).map((s, i) => i ? low(s) : s.charAt(0).toUpperCase() + s.slice(1));
++    return { id, weight: late.length * 100 + due.length * 10 + stuck.length * 5 + events.length, said: said.length ? said.length === 1 ? said[0] + "." : said.slice(0, -1).join(", ") + " and " + said.at(-1) + "." : ahead.length ? "Nothing today." : "Quiet.",
++      lines: [...late, ...due, ...events.slice(0, 2), ...bills, ...work.filter((t) => t.next || t.state === "stuck"), ...(late.length + due.length + events.length < 2 ? ahead.slice(0, 1) : [])].slice(0, 5) };
++  }).filter((a) => a.lines.length).sort((a, b) => Number(!a.id) - Number(!b.id) || b.weight - a.weight);
++  return <>{areas.map((a) => <CoreSection key={a.id} title={areaName(a.id)} {...(a.id ? { area: a.id } : {})}><p className="br-said br-under">{a.said}</p>
++    {a.lines.map((t) => <Line key={t.kind + t.id} t={t} open={open} facts={t.kind === "project" ? ["Next: " + t.next] : t.kind === "goal" ? [t.why] : t.tone ? t.facts : t.kind === "task" || t.kind === "money" ? [(t.kind === "money" ? "Bill Due " : "Due ") + day(today, t.gap!)] : t.facts} right={t.time ? clock(t.time) : t.total ? `${t.done} of ${t.total}` : undefined} />)}</CoreSection>)}
++  </>;
++}
++
++const BODY = { A: TheRead, B: ByWhen, C: StuckOrMoving, D: ByArea };
++export default function BriefingPage(p: Props) {
++  const { way, r } = p, Body = BODY[way], hi = r.evening ? "Good evening" : "Good morning";
++  const list = r.evening ? r.tomorrow : r.today, stuck = [...r.projects, ...r.goals].filter((t) => t.state === "stuck").length + r.late.length, moving = r.projects.filter((t) => t.state === "moving").length;
++  const lead = empty(r) ? "Nothing is waiting, and nothing is on your calendar."
++    : way === "A" ? `${hi}${p.name ? ", " + p.name : ""}.`
++    : way === "B" ? (list[0] ? `${r.evening ? "Tomorrow starts" : "Your day starts"} at ${clock(list[0].time!)}.` : `Nothing is on your calendar ${r.evening ? "tomorrow" : "for the rest of today"}.`)
++    : way === "C" ? `${count(stuck)} ${stuck === 1 ? "thing needs" : "things need"} a push. ${count(moving)} ${moving === 1 ? "is" : "are"} moving.`
++    : r.needs ? `${count(r.needs)} ${r.needs === 1 ? "thing needs" : "things need"} you today.` : "Nothing needs you today.";
++  return <CorePage kicker={p.date} title="The Briefing" lead={lead} className={"br-page br-" + way}>{!empty(r) && <Body {...p} />}</CorePage>;
++}
+diff --git a/jarvis-app/src/today/briefing/briefing.css b/jarvis-app/src/today/briefing/briefing.css
+new file mode 100644
+index 00000000..1d077572
+--- /dev/null
++++ b/jarvis-app/src/today/briefing/briefing.css
+@@ -0,0 +1,20 @@
++/* THE BRIEFING, FOUR DIRECTIONS (26 December 2026). Palette roles only; lines on the page, never boxes. */
++.br-page .core-line.br-line { gap: 12px; position: relative; }
++.br-page .core-line-glyph { align-self: center; margin-top: 0; }
++.br-page .core-line-title { font-size: 16px; }
++.br-page .core-line-facts { font-size: 13px; line-height: 1.5; }
++.br-page .core-line-body { flex: 1; }
++.br-right { flex: none; align-self: center; font-size: 13px; color: var(--hg-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
++.br-right b, .br-big { font-size: 22px; font-weight: 500; color: var(--hg-ink); letter-spacing: -.02em; }
++.br-name { display: inline; padding: 5px 0; border: 0; background: none; font: inherit; color: var(--hg-ink); text-align: start; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; text-decoration-color: var(--hg-secondary); cursor: pointer; }
++/* A: the words are the page. */
++.br-read { padding: var(--s-4) var(--screen-x) 0; display: grid; gap: 26px; }
++.br-read p { margin: 0; font-size: 21px; line-height: 1.7; letter-spacing: -.01em; color: var(--hg-secondary); text-wrap: pretty; }
++/* C: how far along is the line itself. */
++.br-page .br-barred { border-bottom-color: transparent; }
++.br-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--hg-border); }
++.br-bar i { display: block; height: 2px; background: var(--hg-ink); }
++.br-said { margin: var(--s-2) 0 0; font-size: 15px; line-height: 1.7; color: var(--hg-secondary); }
++.br-said.br-under { margin: 0 0 var(--s-1); }
++.br-more { margin: var(--s-2) 0 0 34px; font-size: 13px; color: var(--hg-secondary); }
++.br-page .core-sect { margin-top: 30px; }
+diff --git a/jarvis-app/src/today/briefing/read.ts b/jarvis-app/src/today/briefing/read.ts
+new file mode 100644
+index 00000000..46a1e65f
+--- /dev/null
++++ b/jarvis-app/src/today/briefing/read.ts
+@@ -0,0 +1,56 @@
++import type { TaskItem } from "../../tasks/TasksService";
++import type { Project } from "../../projects/types";
++import type { Goal } from "../../life/types";
++import type { EventItem } from "../../schedule/types";
++import type { BriefRow } from "../stackLife";
++import type { RowKind } from "../../shared/anatomy";
++import { nextActionOf } from "../../bigger/related";
++import { liveGoals, reachLine, reachOf } from "../../bigger/reach";
++import { projectProgress, rankProjects } from "../../bigger/progress";
++import { goalStatus } from "../../bigger/goalStatus";
++import { measureState, type MeasureContext } from "../../bigger/measure";
++import { leaveByOf } from "../../schedule/leaveBy";
++import { fmtTime } from "../../schedule/calendar";
++import { catName } from "../../shared/categories";
++import { titleCase } from "../../shared/casing";
++import { dayGap } from "../../money/ledger/dates";
++
++// ONE READING, FOUR WAYS TO LAY IT OUT. Everything a direction says is decided here, from the same derivations the pages themselves draw,
++// so no direction can say what the Goals page or the Projects page would not. A direction only decides order, size and grouping.
++
++export type State = "stuck" | "moving" | "steady";
++export interface Thing { id: string; kind: RowKind; title: string; area: string; gap: number | null; time?: string; facts: string[]; tone?: "late" | "due"; state?: State; why?: string; next?: string; nextId?: string; done?: number; total?: number }
++export interface Read { evening: boolean; needs: number; late: Thing[]; due: Thing[]; today: Thing[]; tomorrow: Thing[]; ahead: Thing[]; bills: Thing[]; projects: Thing[]; goals: Thing[]; health: BriefRow[]; money: BriefRow[]; finished: number }
++export const clock = (s: string) => { const { time, ap } = fmtTime(s); return `${time} ${ap}`; };
++const NUM = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
++export const count = (n: number) => NUM[n] ?? String(n);
++export const low = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
++
++export function readBriefing(x: { hour: number; time: string; today: string; now: number; tasks: TaskItem[]; projects: Project[]; goals: Goal[]; samples: { id?: string; t: number }[];
++  events: EventItem[]; tomorrow: EventItem[]; bills: { id: string; title: string; due: string }[]; health: BriefRow[]; money: BriefRow[]; finished: number; /** The area bills belong to: his Money area. */ moneyArea?: string;
++  seen?: Pick<MeasureContext, "workouts" | "metricLogs"> }): Read {
++  const area = (id?: string) => id ?? "";
++  const ev = (e: EventItem, gap: number): Thing => { const leave = leaveByOf(e.data); return { id: e.id, kind: "event", title: titleCase(e.data.title), area: area(e.data.category), gap, time: e.data.start, facts: [...(leave ? [`Leave by ${clock(leave)}`] : []), ...(e.data.location ? [e.data.location] : [])] }; };
++  const byTime = (a: EventItem, b: EventItem) => a.data.start.localeCompare(b.data.start);
++  const open = x.tasks.filter((t) => !t.data.done && !t.data.bill && !t.data.reminder && t.data.due);
++  const task = (t: TaskItem): Thing => { const gap = dayGap(x.today, t.data.due!); return { id: t.id, kind: "task", title: titleCase(t.data.text), area: area(t.data.category), gap, facts: gap < 0 ? [`${-gap} Day${gap === -1 ? "" : "s"} Late`] : gap === 0 ? ["Due Today"] : [], ...(gap < 0 ? { tone: "late" as const } : gap === 0 ? { tone: "due" as const } : {}) }; };
++  const all = open.map(task).sort((a, b) => a.gap! - b.gap!);
++  const late = all.filter((t) => t.gap! < 0), due = all.filter((t) => t.gap === 0), ahead = all.filter((t) => t.gap! > 0 && t.gap! < 7);
++  const projects = rankProjects(x.projects.filter((p) => p.data.status === "active"), x.tasks, x.samples, x.now).map((r): Thing => {
++    const p = projectProgress(x.tasks, r.project.id), next = nextActionOf(x.tasks, r.project.id), open = !!p && p.done < p.total;
++    const stuck = r.stalled || (open && !next);
++    return { id: r.project.id, kind: "project", title: titleCase(r.project.data.title), area: area(r.project.data.category), gap: r.project.data.due ? dayGap(x.today, r.project.data.due) : null, facts: [],
++      state: stuck ? "stuck" : open && p.done > 0 ? "moving" : "steady", ...(stuck ? { why: r.stalled ? "Not Touched in Three Weeks" : "No Next Step" } : !p ? { why: "No Tasks Yet" } : p.done === p.total ? { why: "Everything Is Done" } : {}),
++      ...(p ? { done: p.done, total: p.total } : {}), ...(next ? { next: titleCase(next.data.text), nextId: next.id } : {}) };
++  });
++  const goals = liveGoals(x.goals).slice().sort((a, b) => (a.data.order ?? 1e9) - (b.data.order ?? 1e9)).map((g): Thing => {
++    const ctx: MeasureContext = { reach: reachOf(x.tasks, x.projects, g), tasks: x.tasks, projects: x.projects.filter((p) => p.data.goalId === g.id), samples: x.samples, today: x.today, now: x.now, ...x.seen };
++    const m = measureState(g.data.measure, ctx), word = goalStatus(g, ctx), line = m ? m.line : reachLine(ctx.reach);
++    return { id: g.id, kind: "goal", title: titleCase(g.data.title), area: area(g.data.tags?.[0]), gap: null, facts: line ? [line] : [], state: word?.tone === "warn" ? "stuck" : m && m.done > 0 ? "moving" : "steady",
++      ...(word ? { why: word.text } : {}), ...(m && g.data.measure?.kind !== "projects" ? { done: m.done, total: m.target } : {}) };
++  });
++  const evening = x.hour >= 18;
++  return { evening, needs: late.length + due.length, late, due, today: x.events.filter((e) => e.data.start && e.data.start >= x.time).sort(byTime).map((e) => ev(e, 0)), tomorrow: x.tomorrow.filter((e) => e.data.start).slice().sort(byTime).map((e) => ev(e, 1)),
++    ahead, bills: x.bills.map((b) => ({ id: b.id, kind: "money", title: titleCase(b.title), area: area(x.moneyArea), gap: dayGap(x.today, b.due), facts: ["Bill"] })).filter((b) => b.gap! >= 0 && b.gap! < 7) as Thing[], projects, goals, health: x.health, money: x.money, finished: x.finished };
++}
++export const areaName = (id: string) => catName(id) || "Everything Else";

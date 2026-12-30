@@ -5,9 +5,8 @@ import { onPressKey } from "../../shared/pressable";
 import BackPill from "../../shared/BackPill";
 import { createPortal } from "react-dom";
 import type { AIService } from "../../ai/AIService";
-import { buildVisionMessage } from "../../ai/AIService";
 import { JARVIS_VOICE } from "../../ai/voice";
-import { encodeImageForVision } from "../../shared/imageEncode";
+import { readWhole } from "../../files/readWhole";
 import { todayISO } from "../../tasks/grouping";
 import { scheduleExtractPrompt, parseScheduleExtract, readPlainSentences, buildScheduleRows, type ExtractedEvent, type ScheduleRow } from "../scheduleExtract";
 import { fmtRange } from "../calendar";
@@ -21,6 +20,8 @@ import { weekdayShortDate } from "../../shared/dateFormat";
 
 // How long a read may take before it is called failed. A schedule read normally answers in under ten seconds.
 const READ_DEADLINE_MS = 45_000;
+// A whole document is read by the model that reads one, which thinks first and takes longer.
+const DOCUMENT_DEADLINE_MS = 150_000;
 
 const CHEV = (
   <div className="chev" />
@@ -38,14 +39,21 @@ interface Row extends ScheduleRow {
   // training door. applyFix used to read none of them, so they were drawn,
   // accepted and thrown away on import. Absent means the sheet never set it.
   until?: string;
-  interval?: 1 | 2;
+  interval?: number;
+  /** Which weekday of the month, for a monthly one ("the first Monday"). */
+  nth?: number[] | undefined;
   url?: string;
   notes?: string;
   travelMin?: number | null;
   bufferMin?: number | null;
   gym?: boolean;
   remindMin?: number | null;
+  /** fine:37: the zone it happens in, set on the fix sheet. */
+  zone?: string;
 }
+
+/** The rhythms that can skip: every other week, every three months, every third day. */
+const SKIPS: ReadonlySet<EventRecurrence> = new Set<EventRecurrence>(["daily", "weekly", "monthly"]);
 
 function toRows(extracted: ExtractedEvent[], fallbackYear: number, existing: EventItem[], defaultCategory: string): Row[] {
   return buildScheduleRows(extracted, fallbackYear, existing.map((e) => ({ id: e.id, title: e.data.title, date: e.data.date })))
@@ -53,13 +61,16 @@ function toRows(extracted: ExtractedEvent[], fallbackYear: number, existing: Eve
     // arrives with its repeat already on, so a printed timetable imports as
     // repeating classes rather than one week of dated events. It is a chip,
     // so the read is visible and one tap from wrong to right.
-    .map((r) => ({
+    .map((r) => {
+      const was = r.matchId ? existing.find((e) => e.id === r.matchId)?.data : undefined;
+      return {
       ...r, category: defaultCategory, recurrence: (r.repeats ? "weekly" : "none") as EventRecurrence, skip: false,
       // A row that updates a 2 Weeks series starts on that cadence (2026-10-04):
       // the fix sheet opens on this row, and the write below would otherwise
       // read its blank as "every week" and quietly clear the cadence.
-      ...(r.matchId && existing.find((e) => e.id === r.matchId)?.data.interval === 2 ? { interval: 2 as const } : {}),
-    }));
+      ...((was?.interval ?? 1) > 1 ? { interval: was!.interval! } : {}), ...(was?.nth?.length ? { nth: was.nth } : {}),
+      };
+    });
 }
 
 // Upload a schedule (photo or pasted text). The model extracts what it can
@@ -85,7 +96,7 @@ export default function ScheduleUploadFlow({
   const fileRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  // WHY A READ FAILED, ON THE SHEET (Alfred's deep audit 2026-10-13: "Read the Pasted Text" sat on "Reading..." for 30+ seconds and never
+  // WHY A READ FAILED, ON THE SHEET (Alfred's deep audit 2026-10-13: "Read the Pasted Text" sat on "Reading…" for 30+ seconds and never
   // answered: no events, no error). A toast alone is missed, and a read that never returns never raises one. The failure is said on the
   // sheet itself, beside the button that tries again.
   const [failure, setFailure] = useState<string | null>(null);
@@ -107,19 +118,19 @@ export default function ScheduleUploadFlow({
     }
   };
 
-  const runExtract = async (message: Parameters<AIService["complete"]>[0][number], source: "photo" | "text" = "photo", pasted = "") => {
+  const runExtract = async (message: Parameters<AIService["complete"]>[0][number], source: "photo" | "text" = "photo", pasted = "", tier?: "chat") => {
     setBusy(true);
     setFailure(null);
-    // THE READ HAS A DEADLINE. Without one, a request that never comes back leaves the sheet on "Reading..." for good.
+    // THE READ HAS A DEADLINE. Without one, a request that never comes back leaves the sheet on "Reading…" for good.
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), READ_DEADLINE_MS);
+    const timer = setTimeout(() => ctl.abort(), tier ? DOCUMENT_DEADLINE_MS : READ_DEADLINE_MS);
     const say = (m: string) => { setFailure(m); showToast({ message: m }); };
     try {
       // Same fix as the gym uploader (audit 2026-08-07): this call had no
       // system prompt at all, the one thing voice.ts says no AI surface may
       // skip. Titles stay the source's own words; the voice rules govern the
       // model's side of the exchange.
-      const out = await ai.complete([message], JARVIS_VOICE, { signal: ctl.signal });
+      const out = await ai.complete([message], JARVIS_VOICE, { signal: ctl.signal, reads: [], ...(tier ? { tier } : {}) });
       // A plain sentence with a day and a time is an event whatever the model's reply looked like; the pasted lines are read directly
       // when it found nothing (readPlainSentences). Photos have no text to fall back on.
       const found = parseScheduleExtract(out) ?? (source === "text" ? readPlainSentences(pasted, todayISO()) : null);
@@ -141,11 +152,11 @@ export default function ScheduleUploadFlow({
 
   const onFile = async (file: File) => {
     try {
-      const img = await encodeImageForVision(file);
-      setThumb(`data:${img.mediaType};base64,${img.data}`);
-      await runExtract(buildVisionMessage(scheduleExtractPrompt(todayISO()), img.data, img.mediaType));
+      const read = await readWhole(scheduleExtractPrompt(todayISO()), file);
+      if (read.thumb) setThumb(read.thumb);
+      await runExtract(read.message, read.words ? "text" : "photo", read.words ?? "", read.tier);
     } catch {
-      showToast({ error: true, message: "Couldn't Open That Image \u00b7 Try Another File" });
+      showToast({ error: true, message: /^image\//.test(file.type) ? "Couldn't Open That Image \u00b7 Try Another File" : "Couldn't Open That File \u00b7 Try Another One" });
     }
   };
 
@@ -180,8 +191,8 @@ export default function ScheduleUploadFlow({
         // 2026-10-05: a Once draft carries no interval, and writing undefined
         // here erased the 2 Weeks cadence toRows seeded from the matched
         // series, so Fix, Save, then Repeats imported every week.
-        until: draft.until || undefined, interval: draft.recurrence === "weekly" ? (draft.interval ?? 1) : r.interval,
-        url: draft.url, notes: draft.notes, travelMin: draft.travelMin, bufferMin: draft.bufferMin, gym: draft.gym, remindMin: draft.remindMin,
+        until: draft.until || undefined, interval: SKIPS.has(draft.recurrence) ? (draft.interval ?? 1) : r.interval, nth: draft.recurrence === "monthly" ? draft.nth : r.nth,
+        url: draft.url, notes: draft.notes, travelMin: draft.travelMin, bufferMin: draft.bufferMin, gym: draft.gym, remindMin: draft.remindMin, zone: draft.zone || undefined,
       }
       : r)));
     setFixIdx(null);
@@ -217,6 +228,7 @@ export default function ScheduleUploadFlow({
           await svc.editEnd(r.matchId, r.end);
           await svc.editRecurrence(r.matchId, r.recurrence);
           if (r.recurrence === "weekly") await svc.editWeekdays(r.matchId, r.days, r.interval ?? 1);
+          else if (SKIPS.has(r.recurrence)) await svc.editEvery(r.matchId, { interval: r.interval ?? 1, ...(r.nth ? { nth: r.nth } : {}) });
           await svc.editLocation(r.matchId, r.location);
           await svc.editCategory(r.matchId, r.category);
           // The rest is written only where the fix set it. The sheet opens on
@@ -227,6 +239,7 @@ export default function ScheduleUploadFlow({
           if (r.url !== undefined || r.notes !== undefined) await svc.editMeeting(r.matchId, { ...(r.url !== undefined ? { url: r.url } : {}), ...(r.notes !== undefined ? { notes: r.notes } : {}) });
           if (r.gym) await svc.editGymDoor(r.matchId, true);
           if (r.remindMin != null) await svc.editRemind(r.matchId, r.remindMin);
+          if (r.zone) await svc.editZone(r.matchId, r.zone);
         } else {
           const id = await svc.createEvent(r.title, {
             date: r.date, start: r.start, end: r.end || undefined,
@@ -235,8 +248,8 @@ export default function ScheduleUploadFlow({
             days: r.recurrence === "weekly" ? r.days : undefined,
             // The rest of what the fix sheet set (createEvent drops the ones
             // that mean nothing here: an end on a one-off, travel with no place).
-            until: r.until || undefined, interval: r.recurrence === "weekly" ? r.interval : undefined,
-            url: r.url, notes: r.notes, travelMin: r.travelMin ?? undefined, bufferMin: r.bufferMin ?? undefined, gym: r.gym, remindMin: r.remindMin ?? undefined,
+            until: r.until || undefined, interval: SKIPS.has(r.recurrence) ? r.interval : undefined, nth: r.recurrence === "monthly" ? r.nth : undefined,
+            url: r.url, notes: r.notes, travelMin: r.travelMin ?? undefined, bufferMin: r.bufferMin ?? undefined, gym: r.gym, remindMin: r.remindMin ?? undefined, zone: r.zone,
           });
           if (id) created.push(id);
         }
@@ -244,7 +257,7 @@ export default function ScheduleUploadFlow({
       }
     } catch {
       // SCHED-F-08: the loop had no catch, so a write that threw skipped
-      // setSaving(false) and the button said "Adding..." for good, with rows
+      // setSaving(false) and the button said "Adding…" for good, with rows
       // already on the calendar and nothing said about them.
       failed = true;
     } finally {
@@ -267,7 +280,8 @@ export default function ScheduleUploadFlow({
           // And every field the import now writes (2026-10-04), so Undo puts
           // back the whole event and not just the columns it used to touch.
           // After the recurrence and the place, which clear their dependants.
-          await svc.editWeekdays(u.id, u.prev.days ?? [], u.prev.interval === 2 ? 2 : 1);
+          await svc.editWeekdays(u.id, u.prev.days ?? [], u.prev.interval ?? 1);
+          await svc.editEvery(u.id, { interval: u.prev.interval ?? 1, ...(u.prev.nth ? { nth: u.prev.nth } : {}) });
           await svc.editUntil(u.id, u.prev.until ?? null);
           await svc.editTravel(u.id, u.prev.travelMin ?? null, u.prev.bufferMin ?? null);
           await svc.editMeeting(u.id, { url: u.prev.url ?? "", notes: u.prev.notes ?? "" });
@@ -382,7 +396,7 @@ export default function ScheduleUploadFlow({
           )}
           <div className="pad-x sheet-actions">
             <button className="btn btn-primary btn-block" disabled={active === 0 || saving || needTime > 0} onClick={() => void doImport()}>
-              {saving ? "Adding..." : `Add ${active} to Calendar`}
+              {saving ? "Adding…" : `Add ${active} to Calendar`}
             </button>
             <button className="btn btn-secondary btn-block" onClick={onCancel}>Cancel</button>
           </div>
@@ -398,12 +412,14 @@ export default function ScheduleUploadFlow({
               // What an earlier fix set, so reopening the row shows it.
               ...(rows[fixIdx]!.until ? { until: rows[fixIdx]!.until } : {}),
               ...(rows[fixIdx]!.interval ? { interval: rows[fixIdx]!.interval } : {}),
+              ...(rows[fixIdx]!.nth ? { nth: rows[fixIdx]!.nth } : {}),
               ...(rows[fixIdx]!.url ? { url: rows[fixIdx]!.url } : {}),
               ...(rows[fixIdx]!.notes ? { notes: rows[fixIdx]!.notes } : {}),
               ...(rows[fixIdx]!.travelMin != null ? { travelMin: rows[fixIdx]!.travelMin } : {}),
               ...(rows[fixIdx]!.bufferMin != null ? { bufferMin: rows[fixIdx]!.bufferMin } : {}),
               ...(rows[fixIdx]!.gym ? { gym: true } : {}),
               ...(rows[fixIdx]!.remindMin != null ? { remindMin: rows[fixIdx]!.remindMin } : {}),
+              zone: rows[fixIdx]!.zone ?? "",
             }}
             categories={categories}
             // A staged row has no other occurrences to apply to.
@@ -426,7 +442,7 @@ export default function ScheduleUploadFlow({
           <input ref={fileRef} className="visually-hidden-input" type="file" accept="image/*"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
           <button className="btn btn-primary btn-block" disabled={busy} onClick={() => fileRef.current?.click()}>
-            {busy ? "Reading..." : "Photo or Screenshot"}
+            {busy ? "Reading…" : "Photo or Screenshot"}
           </button>
           <div className="field">
             <div className="input-label">Or Paste It</div>
@@ -434,7 +450,7 @@ export default function ScheduleUploadFlow({
           </div>
           <button className="btn btn-secondary btn-block" disabled={busy || !text.trim()}
             onClick={() => void runExtract({ role: "user", content: scheduleExtractPrompt(todayISO()) + "\n\nCONTENT:\n" + text.trim().slice(0, 12000) }, "text", text.trim().slice(0, 12000))}>
-            {busy ? "Reading..." : failure ? "Try Again" : "Read the Pasted Text"}
+            {busy ? "Reading…" : failure ? "Try Again" : "Read the Pasted Text"}
           </button>
           {failure && <div className="input-error" role="alert">{failure}</div>}
         </div>

@@ -288,7 +288,9 @@ export function plateauFlag(
     peakDate: sessions[peakIdx]!.date,
     peakValue: peakVal,
     currentValue: chartValue(sessions[sessions.length - 1]!),
-    whatChanged,
+    // Only what differed. "3 to 3" under a caveat about cause was the same warning on every card, about nothing
+    // (2026-12-26, P1's sweep). Rounded first, so a row never reads as the same number twice.
+    whatChanged: whatChanged.filter((r) => r.flat !== r.moving),
     evidence: {
       label: "Observation",
       from: sessions[movingStart]!.date,

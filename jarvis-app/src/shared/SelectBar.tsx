@@ -33,6 +33,8 @@ export default function SelectBar({
   onExtra,
   projects,
   onMoveToProject,
+  moves,
+  onMove,
   forever = false,
 }: {
   sel: Selection;
@@ -53,6 +55,10 @@ export default function SelectBar({
   // Absent when there is nothing to file into.
   projects?: { id: string; title: string }[];
   onMoveToProject?: (ids: string[], projectId: string) => void;
+  // 28 December 2026 (All Tasks, E18: "done, moved or deleted in one go"): one Move capsule for a page whose selection can go to a day
+  // as well as into a project. The same HeadMenu, so the bar still has one filled control. The value comes back as it was given.
+  moves?: { value: string; label: string }[];
+  onMove?: (ids: string[], value: string) => void;
 }) {
   // The bar is fixed above the tab bar, and while it is up the capture dock
   // steps aside: "Add anything" is not what anyone wants mid-selection, and
@@ -107,6 +113,19 @@ export default function SelectBar({
             off
             options={projects.map((p) => ({ value: p.id, label: p.title }))}
             onPick={(v) => { if (n > 0 && v) onMoveToProject(sel.selected, v); }}
+          />
+        </div>
+      )}
+      {moves && moves.length > 0 && onMove && (
+        <div className={"select-move" + (n === 0 ? " select-move-off" : "")}>
+          <HeadMenu
+            variant="capsule"
+            ariaLabel="Move"
+            value=""
+            label="Move"
+            off
+            options={moves}
+            onPick={(v) => { if (n > 0 && v) onMove(sel.selected, v); }}
           />
         </div>
       )}

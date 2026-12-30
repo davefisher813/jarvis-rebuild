@@ -2,7 +2,7 @@ import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import type { ReminderInfo } from "../notes/types";
-import { scheduleKindOf } from "./reminders";
+import { nextOccurrence, repeatRuleOf, scheduleKindOf } from "./reminders";
 
 // CALENDAR HANDOFF (Dave 2026-08-19: "whatever you can within the iOS").
 //
@@ -56,10 +56,18 @@ export function escapeText(s: string): string {
 
 const BYDAY = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
+// THE RULE IT RUNS BY (26 December 2026). This read days[] alone, so one set for a single day, and one every month, left the app as every
+// day for good. One that runs once has no rule at all.
 export function rruleFor(r: ReminderInfo): string {
-  if (!r.days || r.days.length === 0) return "RRULE:FREQ=DAILY";
-  const days = [...new Set(r.days)].sort().map((d) => BYDAY[d]).join(",");
-  return "RRULE:FREQ=WEEKLY;BYDAY=" + days;
+  const rule = repeatRuleOf(r), end = r.until ? `;UNTIL=${r.until.replace(/-/g, "")}T235959` : "";
+  switch (rule.kind) {
+    case "once": return "";
+    case "weekdays": return rule.days.length ? "RRULE:FREQ=WEEKLY;BYDAY=" + [...new Set(rule.days)].sort().map((d) => BYDAY[d]).join(",") + end : "RRULE:FREQ=DAILY" + end;
+    case "weekly": return "RRULE:FREQ=WEEKLY" + end;
+    case "monthly": return "RRULE:FREQ=MONTHLY" + ((rule.n ?? 1) > 1 ? `;INTERVAL=${rule.n}` : "") + (rule.nth?.length && rule.day !== undefined ? `;BYDAY=${rule.nth.map((k) => k + BYDAY[rule.day!]!).join(",")}` : "") + end;
+    case "everyNDays": return "RRULE:FREQ=DAILY" + (rule.n > 1 ? `;INTERVAL=${rule.n}` : "") + end;
+    default: return "RRULE:FREQ=DAILY" + end;
+  }
 }
 
 // The first occurrence: today at the reminder's time. A weekly rule whose
@@ -95,8 +103,11 @@ export function remindersToIcs(items: IcsReminder[], today: string, stamp = "202
     // An unscheduled reminder has no moment to put on a calendar; a paused
     // series has none until it resumes.
     if (scheduleKindOf(it.reminder) === "unscheduled" || it.reminder.paused) continue;
-    const start = dtStart(today, it.reminder.time);
-    const end = dtStart(today, addMinutesToHHMM(it.reminder.time, 5));
+    // One that starts on a day of its own starts there; the rest expand from today, as BYDAY always did.
+    const first = it.reminder.startDate ? nextOccurrence(it.reminder, today, "00:00")?.date : today;
+    if (!first) continue;
+    const start = dtStart(first, it.reminder.time);
+    const end = dtStart(first, addMinutesToHHMM(it.reminder.time, 5));
     lines.push(
       "BEGIN:VEVENT",
       "UID:jarvis-reminder-" + it.id + "@jarvis.app",
@@ -104,7 +115,7 @@ export function remindersToIcs(items: IcsReminder[], today: string, stamp = "202
       "DTSTART:" + start,
       "DTEND:" + end,
       fold("SUMMARY:" + escapeText(it.text)),
-      rruleFor(it.reminder),
+      ...[rruleFor(it.reminder)].filter(Boolean),
       "BEGIN:VALARM",
       "ACTION:DISPLAY",
       fold("DESCRIPTION:" + escapeText(it.text)),

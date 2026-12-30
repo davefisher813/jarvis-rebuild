@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { handleAgentRequest, type GatewayDeps, type RpcResult } from "./handler";
+import { LIMITS } from "./protocol";
 import { sha256Hex } from "../canonical";
 
 // 0083, THE GROUP CHAT'S DELIVERY (Alfred's settled design and Astra's review, 21 December): every message is saved with one delivery
@@ -12,7 +13,7 @@ const TOKEN = "jarvis_agent_" + "d".repeat(43);
 const M1 = "70000000-0000-0000-0000-000000000001";
 const M2 = "70000000-0000-0000-0000-000000000002";
 
-function rig(opts: { no0083?: boolean; owed?: { id: string; at: string }[][] } = {}) {
+function rig(opts: { no0083?: boolean; owed?: { id: string; at: string }[][]; waiting?: number } = {}) {
   const calls: { fn: string; args: Record<string, unknown> }[] = [];
   let clock = Date.parse("2026-12-21T15:00:00Z");
   const owed = [...(opts.owed ?? [])];
@@ -28,7 +29,7 @@ function rig(opts: { no0083?: boolean; owed?: { id: string; at: string }[][] } =
         const ms = args.p_wait_ms as number;
         const batch = owed.shift() ?? [];
         if (!batch.length) clock += ms;
-        return { data: { messages: batch, seat: args.p_seat, acked: Array.isArray(args.p_ack) ? (args.p_ack as unknown[]).length : 0, answered_at: new Date(clock).toISOString() }, error: null };
+        return { data: { messages: batch, seat: args.p_seat, acked: Array.isArray(args.p_ack) ? (args.p_ack as unknown[]).length : 0, answered_at: new Date(clock).toISOString(), ...(opts.waiting === undefined ? {} : { waiting: opts.waiting }) }, error: null };
       }
       if (fn === "continuity_room_ack") return { data: { acked: (args.p_ids as unknown[]).length }, error: null };
       if (fn === "continuity_room_post_seat") return { data: { id: M1, purpose: args.p_purpose }, error: null };
@@ -57,32 +58,62 @@ describe("the group chat's delivery (0083)", () => {
     expect(body).toMatchObject({ rang: true, seat: "cli", needs_ack: true });
     expect(body.messages.map((m) => m.id)).toEqual([M2]);
     expect(typeof body.answered_at).toBe("string");
-    const waits = calls.filter((c) => c.fn === "continuity_room_deliver" && c.args.p_hold === true);
+    const waits = calls.filter((c) => c.fn === "continuity_room_deliver");
     expect(waits[0]!.args).toMatchObject({ p_seat: "cli", p_ack: [M1], p_wait_ms: 0 });
     expect(waits[1]!.args).toMatchObject({ p_ack: null });
     expect(fns(calls)).not.toContain("continuity_room_await");
   });
 
-  it("a quiet wait answers rang:false inside its time, in slices the database holds", async () => {
+  // 25 December 2026: every wait held a database connection of its own, and the whole server stalled for minutes at a time.
+  it("a quiet wait answers rang:false inside its time, and no look keeps the database open: one a second, saying it is still here every few", async () => {
     const { deps, calls } = rig();
     const res = await handleAgentRequest(post("room.wait", { wait_seconds: 20 }), deps);
     expect(res.body).toMatchObject({ rang: false, messages: [], seat: "" });
-    const slices = calls.filter((c) => c.fn === "continuity_room_deliver" && c.args.p_hold === true).map((c) => c.args.p_wait_ms);
-    expect(slices).toEqual([0, 3000, 3000, 3000, 3000, 3000, 3000, 2000]);
+    const looks = calls.filter((c) => c.fn === "continuity_room_deliver");
+    expect(looks.map((c) => c.args.p_wait_ms).every((ms) => ms === 0)).toBe(true);
+    expect(looks).toHaveLength(21);
+    expect(looks.flatMap((c, i) => (c.args.p_hold ? [i] : []))).toEqual([0, 8, 16]); // seconds: Holding lasts 25
   });
 
-  it("one slice the database cuts off is looked at again; two in a row is UNAVAILABLE", async () => {
+  it("a look that fails is made again, later each time; one that never gets through is UNAVAILABLE only when its time is up", async () => {
+    const down = { data: null, error: { code: "network" } };
     let n = 0;
-    const flaky = rig();
-    const inner = flaky.deps.rpc;
-    flaky.deps.rpc = async (fn, args) => (fn === "continuity_room_deliver" && (args.p_wait_ms as number) > 0 && n++ === 0)
-      ? { data: null, error: { message: "canceling statement due to statement timeout" } } : inner(fn, args);
-    expect((await handleAgentRequest(post("room.wait", { wait_seconds: 5 }), flaky.deps)).body).toMatchObject({ rang: false });
-    const dead = rig();
-    const inner2 = dead.deps.rpc;
-    dead.deps.rpc = async (fn, args) => (fn === "continuity_room_deliver" && (args.p_wait_ms as number) > 0)
-      ? { data: null, error: { message: "canceling statement due to statement timeout" } } : inner2(fn, args);
-    expect((await handleAgentRequest(post("room.wait", { wait_seconds: 5 }), dead.deps)).status).toBe(503);
+    const flaky = rig({ owed: [[], [{ id: M2, at: "2026-12-21T15:00:01Z" }]] }), inner = flaky.deps.rpc;
+    flaky.deps.rpc = async (fn, args) => (fn === "continuity_room_deliver" && ++n === 2 ? down : inner(fn, args));
+    expect((await handleAgentRequest(post("room.wait", { wait_seconds: 5 }), flaky.deps)).body).toMatchObject({ rang: true });
+    n = 0;
+    const dead = rig(), inner2 = dead.deps.rpc, t0 = dead.deps.now!().getTime();
+    dead.deps.rpc = async (fn, args) => (fn === "continuity_room_deliver" && ++n > 1 ? down : inner2(fn, args));
+    const out = await handleAgentRequest(post("room.wait", { wait_seconds: 20 }), dead.deps);
+    expect(out).toMatchObject({ status: 503, headers: { "retry-after": "5" } });
+    expect(dead.deps.now!().getTime() - t0).toBe(20_000);
+    expect(n).toBeLessThanOrEqual(7);
+  });
+
+  it("a first look that gets no answer is not taken for an older database, and what was acknowledged is passed again until a look takes it", async () => {
+    let n = 0;
+    const { deps, calls } = rig(), inner = deps.rpc;
+    deps.rpc = async (fn, args) => { const r = await inner(fn, args); return fn === "continuity_room_deliver" && n++ === 0 ? { data: null, error: { code: "504" } } : r; };
+    expect((await handleAgentRequest(post("room.wait", { ack: [M1], wait_seconds: 5 }), deps)).body).toMatchObject({ rang: false, acked: 1 });
+    expect(fns(calls)).not.toContain("continuity_room_await");
+    expect(calls.filter((c) => c.fn === "continuity_room_deliver").map((c) => c.args.p_ack)).toEqual([[M1], [M1], null, null, null, null]);
+  });
+
+  it("a wait that cannot even start is not answered at once, and every wait is over before the host cuts it off", async () => {
+    const shut = rig(), t0 = shut.deps.now!().getTime();
+    shut.deps.rpc = async () => ({ data: null, error: { code: "network" } });
+    expect(await handleAgentRequest(post("room.wait", {}), shut.deps)).toMatchObject({ status: 503, headers: { "retry-after": "5" } });
+    expect(shut.deps.now!().getTime() - t0).toBeGreaterThanOrEqual(4000);
+    // Any other call hears it at once: it did nothing, and its caller may be a person.
+    const other = rig(), t1 = other.deps.now!().getTime();
+    other.deps.rpc = shut.deps.rpc;
+    expect((await handleAgentRequest(post("room.read", {}), other.deps)).status).toBe(503);
+    expect(other.deps.now!().getTime()).toBe(t1);
+    // Slow calls before the wait come out of the wait, never on top of it.
+    const slow = rig(), inner = slow.deps.rpc, t2 = slow.deps.now!().getTime();
+    slow.deps.rpc = async (fn, args) => { if (!fn.startsWith("continuity_")) await slow.deps.sleep!(3500); return inner(fn, args); };
+    expect((await handleAgentRequest(post("room.wait", { wait_seconds: 20 }), slow.deps)).body).toMatchObject({ rang: false });
+    expect(slow.deps.now!().getTime() - t2).toBeLessThanOrEqual(LIMITS.waitEndsMs);
   });
 
   it("room.ack acknowledges by id, and anything that is not an id is refused before the database", async () => {
@@ -105,6 +136,32 @@ describe("the group chat's delivery (0083)", () => {
     await handleAgentRequest(post("board", {}), deps);
     expect(fns(calls)).toContain("continuity_room_deliver");
     expect(fns(calls)).not.toContain("continuity_room_take");
+  });
+
+  // 27 December 2026: a seat that had fallen behind was handed 200 old messages on every call, and the one that woke it was not among them.
+  it("a hand-over is a page: a database that sends 200 is cut to its newest 20 here, and what is left out is counted", async () => {
+    const many = Array.from({ length: 200 }, (_, i) => ({ id: "70000000-0000-0000-0000-" + String(i).padStart(12, "0"), at: new Date(Date.parse("2026-12-21T10:00:00Z") + i * 1000).toISOString() }));
+    const lead = rig({ owed: [many] });
+    const r = await handleAgentRequest(post("board", {}), lead.deps);
+    const room = (r.body as { room: { messages: { id: string }[]; more?: number; cursor: string; needs_ack?: boolean } }).room;
+    expect(room.messages.map((m) => m.id)).toEqual(many.slice(-20).map((m) => m.id));
+    expect(room).toMatchObject({ more: 180, cursor: many.at(-1)!.at, needs_ack: true });
+    const wait = rig({ owed: [many] });
+    const w = await handleAgentRequest(post("room.wait", { seat: "Duet", wait_seconds: 5 }), wait.deps);
+    expect((w.body as { messages: unknown[] }).messages).toHaveLength(20);
+    expect(w.body).toMatchObject({ rang: true, more: 180, cursor: many.at(-1)!.at });
+    // Nothing is confirmed for the seat: the only thing that acknowledges is the runtime's own ack.
+    expect(fns(lead.calls).concat(fns(wait.calls))).not.toContain("continuity_room_ack");
+  });
+
+  it("with 0104 the database sends the newest page and its count, and the count is passed on; a page that is everything says nothing more", async () => {
+    const page = [{ id: M1, at: "2026-12-21T14:59:00Z" }, { id: M2, at: "2026-12-21T14:59:30Z" }];
+    const behind = rig({ owed: [page], waiting: 311 });
+    const r = await handleAgentRequest(post("board", {}), behind.deps);
+    expect((r.body as { room: unknown }).room).toMatchObject({ messages: page, more: 311 });
+    const level = rig({ owed: [page], waiting: 0 });
+    const q = await handleAgentRequest(post("board", {}), level.deps);
+    expect((q.body as { room: Record<string, unknown> }).room).not.toHaveProperty("more");
   });
 
   it("with 0083 and nothing owed, a touch leads with nothing: it never falls back to 0080's take and hands a message over twice", async () => {

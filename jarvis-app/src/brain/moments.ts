@@ -1,5 +1,6 @@
 import type { WindowRow } from "./window";
 import type { Strand, DerivationKey } from "./strands/types";
+import { getKeepLearning } from "../ai/levelStore";
 import { deriveAll, type Derived, type DerivePerson } from "./derive";
 
 // Being-known moments (Brain Layer 2). A moment is a derivation the user has
@@ -72,6 +73,8 @@ export function brainMoments(
   people: DerivePerson[] = [],
   nowMs = Date.now(),
 ): Derived[] {
+  // KEEP LEARNING IS OFF (What It Remembers, Settings B): it keeps what it has and offers nothing new it noticed about him.
+  if (!getKeepLearning()) return [];
   const stats = correctionStats(rows);
   const taken = new Set<DerivationKey>(
     strands.map((s) => s.data.derivation).filter((d): d is DerivationKey => !!d),

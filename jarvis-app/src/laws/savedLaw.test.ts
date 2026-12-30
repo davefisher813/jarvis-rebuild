@@ -145,7 +145,8 @@ const HONEST_RPC: Record<string, string> = {
   "hub/HubFlow.tsx · Added Assistant · ${name}": "addManualAssistant is a Hub RPC; the toast fires on r.ok, after the server wrote the connection row",
   "messages/MessagesFlow.tsx · Saved to Drafts": "api.createDraft and api.updateDraft are Gmail calls awaited inside the try; Gmail holds the draft before the word is said",
   "notes/NotesFlow.tsx · message: type === \"photo\" ? \"Photo Added\" : ": "attachFile answers ok only after fileStore.upload reached storage AND the block write landed through the queue; a failed block write removes the upload and answers false",
-  "settings/AIControlPage.tsx · Limit Saved \\u00b7 ${formatLimit(d.budget.li": "a fetch to api/ai-usage; the toast fires on r.ok with the server's own budget row in hand",
+  // The limit moved to Your Subscription with Settings' closed five (26 December 2026); the toast and its proof are as they were.
+  "settings/AllowanceSection.tsx · Limit Saved \\u00b7 ${formatLimit(d.budget.li": "a fetch to api/ai-usage; the toast fires on r.ok with the server's own budget row in hand",
 };
 
 // The thing saved lives on this phone by design, and the words say so.
@@ -176,11 +177,7 @@ const STORE_PENDING_RULING: Record<string, string> = {
   "brain/BrainTop.tsx · message: outcome === \"full\" ? \"The Brain Is ": RULING + " (svc.accept on a derived principle; the other branch says the brain is full)",
   "brain/docs/BrainDocPage.tsx · Saved to Writing": RULING + " (strandsSvc.add)",
   "brain/manual/MemorySheet.tsx · message: svc.pending() ? \"Edited · Will Sync": "already branches on svc.pending() (Dave 2026-09-28) with its own two forms; routing it through savedToastText is Phase 0.5 housekeeping, not a word change",
-  "chat/ChatFlow.tsx · Saved": RULING + " (the manual path of an unreadable line, J-01: the same Store write as the chat capture, tasksSvc or notes)",
-  "chat/ChatFlow.tsx · Saved decision": RULING + " (decisionsSvc.create)",
-  "chat/ChatFlow.tsx · message: justSaved.length === 1 ? \"Saved\" : ": RULING + " (the chat capture's Store writes)",
   "chat/ChatFlow.tsx · Filed to Money": RULING + " (filesSvc.create plus the ledger row; the upload is answered, the rows are Store writes)",
-  "chat/ChatFlow.tsx · Reminder Saved": RULING + " (a plan's own reminder: the same smartPasteSave write as the chat capture, tasksSvc, read back before it is said)",
   "chat/ChatFlow.tsx · Saved to Notes": RULING + " (notes.createNote)",
   "decisions/DecisionsFlow.tsx · Rule Saved to Values · Linked to This Decisi": RULING + " (strands.add and the decision patch)",
   "gym/GymFlow.tsx · ${p.name} saved · Check days once": RULING + " (svc.createProgram from an upload)",
@@ -194,6 +191,7 @@ const STORE_PENDING_RULING: Record<string, string> = {
   "messages/MessagesFlow.tsx · Filed to How You Write · Voice Sample ${coun": "already branches on brain.pending() (Dave 2026-09-28) and carries its own count form; routing it through heldText(place, count) is Phase 0.5 housekeeping, not a word change",
   "messages/MessagesFlow.tsx · Added to Your Tasks · ": RULING + " (tasks.createTask from an invite)",
   "money/screens/ReceiptsSection.tsx · Receipt Saved": RULING + " (ledger.addReceipt is a Store write; the upload before it is answered)",
+  "money/screens/TrackerScreen.tsx · ${d.txs.length} Sample Transactions Added": RULING + " (svc.seedIfEmpty; made-up rows, and the toast exists to carry Undo)",
   "money/screens/TrackerScreen.tsx · Budget Saved": RULING + " (svc.saveBudget)",
   "money/screens/TrackerScreen.tsx · Transaction Added": RULING + " (svc.saveTx; the toast exists to carry Undo)",
   "notes/NotesFlow.tsx · Added to ": RULING + " (svc.appendToDoc)",

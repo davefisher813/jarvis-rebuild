@@ -126,7 +126,11 @@ describe("CategoryDetail people kind (2026-08-10)", () => {
   it("tapping a person hands off through onOpenPerson", async () => {
     const onOpenPerson = vi.fn();
     render(<NotesProvider userId="pk2"><SeededFamily onOpenPerson={onOpenPerson} /></NotesProvider>);
+    // A person is read in the one sheet first, over the area's page (detail B); Edit on it hands off to the contact's own page.
     fireEvent.click(await screen.findByText("Mom"));
+    expect(onOpenPerson).not.toHaveBeenCalled();
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Mom");
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Edit" }));
     expect(onOpenPerson).toHaveBeenCalled();
   });
 
@@ -322,6 +326,7 @@ describe("CategoryDetail org health (2026-08-10)", () => {
     render(<NotesProvider userId="org3"><SeededOrg onOpenPerson={onOpenPerson} /></NotesProvider>);
     await waitFor(() => expect(screen.getByText("People")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Coach Ray"));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Edit" }));
     expect(onOpenPerson).toHaveBeenCalled();
   });
 });

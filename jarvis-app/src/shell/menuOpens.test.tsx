@@ -20,9 +20,9 @@ afterAll(() => { window.matchMedia = was; });
 
 /** The line, and what the page says when it is open: its own name, or the words only that page has. */
 const PLACES: [string, RegExp][] = [
-  ["Needs You", /^Needs You$/], ["Schedule", /^Schedule$/], ["Communications", /^Email$/], ["Finances", /^Finances$/],
+  ["Needs You", /^Needs You$/], ["Schedule", /^Schedule$/], ["Email", /^Email$/], ["Finances", /^Finances$/],
   ["Reminders", /^Reminders$/], ["Training", /^(Training|No Program Yet)$/], ["AI Coach Chat", /Ask About Your Training/], ["Brain", /^Brain$/], ["Assistants", /^Assistants$/],
-  ["The Room", /One Conversation|Connect an Agent/], ["Full Day and Tasks", /^Full Day$/], ["All Areas", /^(Areas|All Areas|Life)$/], ["Goals", /^Goals$/], ["Projects", /^Projects$/],
+  ["The Room", /One Conversation|Connect an Agent/], ["Full Day and Tasks", /^Full Day$/], ["All Tasks", /^All Tasks$/], ["Waiting On", /^All Tasks$/], ["All Areas", /^(Areas|All Areas|Life)$/], ["Goals", /^Goals$/], ["Projects", /^Projects$/],
   ["Notes", /^Notes$/], ["Contacts", /^Contacts$/], ["Decisions", /^Decisions$/], ["What HAiGEN Knows", /What HAiGEN Knows/], ["Your Routine", /Your Routine/],
   ["Insights", /Insights/], ["Life Philosophy", /Life Philosophy/], ["How You Write", /How You Write/], ["Values", /Values/],
 ];
@@ -48,6 +48,22 @@ describe("the main menu", () => {
       }, { timeout: 8000 });
     }
   }, 120_000);
+
+  // The standard list, item 4 (Duet, 23 December 2026): the page he is on, tapped again in the menu, goes to its top.
+  it("the line of the page he is on sends that page to its top, and a line that opens another page does not", async () => {
+    render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-menu-top"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
+    await waitFor(() => expect(line("Schedule")).toBeTruthy(), { timeout: 8000 });
+    const tops: unknown[] = [];
+    const scroller = document.querySelector<HTMLElement>(".app-scroll")!;
+    scroller.scrollTo = ((o: unknown) => { tops.push(o); }) as never;
+    fireEvent.click(line("Schedule")!);
+    await waitFor(() => expect(lit()).toEqual(["Schedule"]), { timeout: 8000 });
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
+    const before = tops.filter((o) => (o as { top?: number })?.top === 0 && Object.keys(o as object).length === 1).length;
+    fireEvent.click(line("Schedule")!);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null))));
+    expect(tops.filter((o) => (o as { top?: number })?.top === 0 && Object.keys(o as object).length === 1).length).toBe(before + 1);
+  }, 60_000);
 
   // 25 December 2026, the visual critique: Contacts said Brain, Reminders said Full Day, Training said Health. He came from the menu.
   it("a page inside another place goes back to the conversation, and says so", async () => {

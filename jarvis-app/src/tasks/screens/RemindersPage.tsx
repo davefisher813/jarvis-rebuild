@@ -1,3 +1,5 @@
+import { CoreDoor } from "../../core/CorePage";
+import { lineMark } from "../../shared/lineIcons";
 import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useRef, useState, type ReactNode } from "react";
@@ -161,8 +163,10 @@ function RemSwipe({ title, verb, canComplete, onComplete, onDelete, extra, onOpe
 
 export default function RemindersPage({
   chrome, sections, tab, onTab, query, onQuery, searchOpen, onSearchToggle, today, now,
-  onNew, onSettings, onOpen, onTick, onSnooze, onOpenLinked, onResume, onRestore, onDelete, loadFailed, onRetryLoad,
+  onNew, onSettings, onOpen, onTick, onSnooze, onOpenLinked, onResume, onRestore, onDelete, loadFailed, onRetryLoad, elsewhere, foot,
 }: {
+  /** The list's last line (E1): its own Recently Deleted, when there is something in it. */
+  foot?: ReactNode;
   /** The first read failed and nothing is on screen: the page says so, with Retry (shared/LoadFailed), where it drew an empty list. */
   loadFailed?: boolean;
   onRetryLoad?: () => void;
@@ -185,6 +189,8 @@ export default function RemindersPage({
   onOpenLinked?: (link: LinkedItem) => void;
   onResume: (id: string) => void;
   onRestore: (id: string, date: string) => void;
+  /** How many reminders each view holds, so an empty one can point at the others. */
+  elsewhere?: Record<PageTab, number>;
   /** Swipe-left Delete and the long-press menu's. The flow confirms and offers Undo. */
   onDelete?: (id: string) => void;
 }) {
@@ -263,7 +269,8 @@ export default function RemindersPage({
     // and the primary besides.
     const verb: RemVerb | null =
       it.state === "open"
-        ? timed ? { label: "Snooze", icon: "clock", run: () => onSnooze(it.id) }
+        // One whose day has gone by has no clock left to push: its ring ticks it, and a tap opens it to move it.
+        ? timed && !it.goneBy ? { label: "Snooze", icon: "clock", run: () => onSnooze(it.id) }
           : link && onOpenLinked ? { label: actionLabelFor(link), icon: "forward", run: () => onOpenLinked(link) } : null
         : it.state === "done" ? { label: "Reopen", icon: "check", run: () => onTick(it.id, false) }
         : it.state === "paused" ? { label: "Resume", icon: "forward", run: () => onResume(it.id) }
@@ -317,7 +324,9 @@ export default function RemindersPage({
               {timed && rule.kind !== "once" && !hasGutter && <span className="fact">{describeRepeat(rule)}</span>}
             </div>
           </div>
-          <RowCtxAction when={momentCame && !!verb} label={verb?.label ?? ""} ariaLabel={verb ? verb.label + " " + title : undefined} onAct={() => verb?.run()} />
+          {/* THE WAY BACK IS ON THE ROW (28 December 2026). A done, paused or skipped reminder's one verb (Reopen, Resume, Restore) was behind
+              a swipe or a hold and nowhere else on this page. A row that is no longer open shows it, as a due one shows Snooze. */}
+          <RowCtxAction when={(momentCame || it.state !== "open") && !!verb} label={verb?.label ?? ""} ariaLabel={verb ? verb.label + " " + title : undefined} onAct={() => verb?.run()} />
         </div>
       </RemSwipe>
     );
@@ -394,6 +403,11 @@ export default function RemindersPage({
           <div className="empty-title">{query ? "No Matches" : EMPTY_TITLE[tab]}</div>
           {query && <div className="empty-sub">Nothing Matches That</div>}
           <button className="btn btn-primary" onClick={onNew}>Add a Reminder</button>
+          {/* AN EMPTY VIEW SAYS WHERE THE REST ARE (28 December 2026). The page opens on Today, and "Nothing Due Today" over a week of
+              reminders read as no reminders at all. Each other view that holds some is one tap from here, with how many. */}
+          {!query && PAGE_TABS.filter((t) => t.key !== tab && (elsewhere?.[t.key] ?? 0) > 0).map((t) => (
+            <button key={t.key} type="button" className="btn btn-tertiary" onClick={() => onTab(t.key)}>See {elsewhere![t.key]} {t.key === "routines" ? "in Routines" : t.label}</button>
+          ))}
         </div>
       )}
       {shownSections.map((s) => (
@@ -416,6 +430,12 @@ export default function RemindersPage({
           </div>
         </div>
       ))}
+      {/* EVERY LIST ENDS THE SAME WAY (E1, the easy-for-users list of 28 December 2026): Done, then Recently Deleted, each only when it holds
+          something. Done is this page's own view; the line is one more way to it, at the foot where every other list keeps its finished things. */}
+      {!loadFailed && !query && tab !== "done" && shownSections.length > 0 && (elsewhere?.done ?? 0) > 0 && (
+        <div className="core-tools core-tools-under"><CoreDoor mark={lineMark("check")} onClick={() => onTab("done")}>{elsewhere!.done} Done</CoreDoor></div>
+      )}
+      {!loadFailed && !query && foot}
       <div className="screen-foot" />
       {/* Reminder Settings was a gear in the bar; it is a row in the one
           options sheet all five pages share (handoff rule 7). */}

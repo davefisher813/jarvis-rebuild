@@ -7,6 +7,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider, useSchedule } from "../data/NotesProvider";
+import { InMemoryAdapter, Store } from "@core";
 import ChatFlow from "./ChatFlow";
 import type { AIService } from "../ai/AIService";
 import { readCancelDay, readMoveAgain, readEventChange, landing, slotWords } from "./eventChange";
@@ -63,8 +64,7 @@ describe("a change asked at the talk bar (settled 2026-12-22: his own move is do
     expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
     await waitFor(async () => expect((await sched!.event(id))!.start).toBe("20:00"));
     expect((await sched!.event(id))!.end).toBe("21:30");
-    const toast = showToast.mock.calls.map((c) => c[0] as { message: string; onAction?: () => void }).find((t) => t.message.startsWith("Moved"))!;
-    toast.onAction!();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(async () => expect((await sched!.event(id))!.start).toBe("19:00"));
     expect((await sched!.event(id))!.end).toBe("20:30");
   });
@@ -90,24 +90,29 @@ describe("a change asked at the talk bar (settled 2026-12-22: his own move is do
     const id = (await sched!.createEvent("Dinner with Marco", { date: today, start: "19:00", end: "20:30" }))!;
     send("Move dinner with Marco to 8pm");
     await screen.findByText((t) => t.startsWith(`Moved Dinner with Marco, Now ${slotWords({ date: today, start: "20:00" })}`) && t.includes("Was "));
-    await waitFor(() => expect(showToast).toHaveBeenCalled());
-    (showToast.mock.calls.at(-1)![0] as { onAction: () => void }).onAction();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(await screen.findByText(`Undone, Dinner with Marco Is Back to ${slotWords({ date: today, start: "19:00" })}`)).toBeInTheDocument();
     expect((await sched!.event(id))!.start).toBe("19:00");
   });
 
-  it("leaving Chat with a card up saves nothing, and his words are waiting when he comes back", async () => {
-    const today = todayISO();
-    const view = render(<NotesProvider userId="ev-leave"><Grab /><ChatFlow /></NotesProvider>);
+  // His December 22 agreement: "unanswered ones collapse to compact rows and also live in Needs You". The card is kept with the conversation now,
+  // so what waits for him is the card itself and not a copy of his words in the box.
+  it("leaving Chat with a card up saves nothing, and the card is waiting when he comes back", async () => {
+    const today = todayISO(), store = new Store(new InMemoryAdapter());
+    const view = render(<NotesProvider userId="ev-leave" store={store}><Grab /><ChatFlow /></NotesProvider>);
     await waitFor(() => expect(sched).not.toBeNull());
     const id = (await sched!.createEvent("Dinner with Marco", { date: today, start: "19:00" }))!;
     send("Cancel dinner with Marco");
     await screen.findByRole("group", { name: "Approval Required" });
     view.unmount();
-    render(<NotesProvider userId="ev-leave"><Grab /><ChatFlow /></NotesProvider>);
-    expect((await screen.findAllByText(/Cancel dinner with Marco/)).length).toBeGreaterThan(0);
-    expect((screen.getByRole("textbox", { name: "Message HAiGEN" }) as HTMLTextAreaElement).value).toBe("Cancel dinner with Marco");
-    if (await sched!.event(id)) expect((await sched!.event(id))!.start).toBe("19:00");
+    render(<NotesProvider userId="ev-leave" store={store}><Grab /><ChatFlow /></NotesProvider>);
+    expect((await screen.findAllByText(/^Cancel dinner with Marco$/)).length).toBe(1);
+    expect((screen.getByRole("textbox", { name: "Message HAiGEN" }) as HTMLTextAreaElement).value).toBe("");
+    expect((await sched!.event(id))!.start).toBe("19:00");
+    // It still does what it says, on his tap.
+    expect(await screen.findByRole("group", { name: "Approval Required" })).toHaveTextContent("Cancel Dinner with Marco?");
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(async () => expect(await sched!.event(id)).toBeNull());
   });
 
   it("the box keeps a list on its own lines", async () => {

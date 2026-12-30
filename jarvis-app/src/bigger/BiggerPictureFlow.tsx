@@ -1,3 +1,6 @@
+import { useRecentlyDeleted } from "../shared/RecentlyDeleted";
+import { recordReads } from "../ai/whatItSees";
+import { useSaysSpot } from "../shell/lastPlace";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useProjects, useCategories, useGoals, useTasks, useNotes, useDecisions, useOptionalGym, useOptionalMetrics, useOptionalStrands, useOptionalPeople, useOptionalSchedule } from "../data/NotesProvider";
@@ -108,6 +111,9 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
 
   const [projects, setProjects] = useState<Project[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
+  const reloadRef = useRef<() => unknown>(() => undefined);
+  // The list's last line and the Trash it opens, standing on this lens's kind (E1, E6).
+  const deleted = useRecentlyDeleted(onExit ? null : lens === "projects" ? "project" : "goal", title ?? (lens === "projects" ? "Projects" : "Goals"), lens === "projects" ? projects : goals, () => void reloadRef.current());
   const [categories, setCategories] = useState<Category[]>([]);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   // ONE GOAL, ONE STORY (Dave 2026-09-10, on health-specific goals). A lift or
@@ -160,6 +166,8 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
   const [payoff, setPayoff] = useState<{ kind: "project" | "goal"; title: string; line: string } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(openId ?? null);
   const [goalDetailId, setGoalDetailId] = useState<string | null>(openGoalId ?? null);
+  // The project or goal whose page is open, for a return to it (shell/lastPlace.ts).
+  useSaysSpot(detailId ? "project" : goalDetailId ? "goal" : null, detailId ?? goalDetailId);
   // LIFE-F-07: open on an id that ARRIVES, the way TasksFlow already does for
   // a task (TasksFlow.tsx:349-352), not only on one that was there at mount.
   useEffect(() => {
@@ -212,6 +220,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
       if (!loadedRef.current) setLoadFailed(true);
     }
   }, [read]);
+  reloadRef.current = reload;
   useEffect(() => { void reload(); }, [reload]);
 
   useEffect(() => {
@@ -285,7 +294,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
       // must not block the offer.
       const identity = await gatherContext().then(identityToText).catch(() => "");
       const p = firstStepPrompt(stalled.data.title, "project", identity);
-      const step = parseFirstStep(await ai.complete([{ role: "user", content: p.user }], p.system));
+      const step = parseFirstStep(await ai.complete([{ role: "user", content: p.user }], p.system, { reads: recordReads(stalled.data) }));
       if (!step) throw new Error("empty");
       setProjStep({ projectId: stalled.id, step });
     } catch {
@@ -329,7 +338,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
     try {
       const identity = await gatherContext().then(identityToText).catch(() => "");
       const p = firstStepPrompt(proj.data.title, "project", identity);
-      const step = parseFirstStep(await ai.complete([{ role: "user", content: p.user }], p.system));
+      const step = parseFirstStep(await ai.complete([{ role: "user", content: p.user }], p.system, { reads: recordReads(proj.data) }));
       if (!step) throw new Error("empty");
       setOpenStep({ projectId: proj.id, step });
     } catch {
@@ -423,8 +432,8 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
           // the key's "needs you soon", and it was drawn in the row's plain grey.
           sub={projStep && projStep.projectId === stalled.id ? "Start With: " + projStep.step : <Facts facts={[{ text: "Nothing Is Moving Here", tone: "warn" }]} />}
           action={projStep && projStep.projectId === stalled.id
-            ? { label: projStepBusy ? "Adding..." : "Add", onClick: () => void projStepAccept() }
-            : { label: projStepBusy ? "Thinking..." : "First Step", onClick: () => void projStepAsk() }}
+            ? { label: projStepBusy ? "Adding…" : "Add", onClick: () => void projStepAccept() }
+            : { label: projStepBusy ? "Thinking…" : "First Step", onClick: () => void projStepAsk() }}
           onOpen={() => setDetailId(stalled.id)}
           onDismiss={projStepDismiss}
         />
@@ -532,13 +541,29 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
     return true;
   };
   const saveGoal = async (d: GoalData): Promise<boolean> => {
-    const was = sheet.kind === "editGoal" ? goals.find((g) => g.id === sheet.id)?.data.state : undefined;
+    const before = sheet.kind === "editGoal" ? goals.find((g) => g.id === sheet.id)?.data : undefined;
+    const was = before?.state;
     let ok = true;
     if (sheet.kind === "newGoal") ok = await attemptWrite(() => goalsSvc.create(d));
     else if (sheet.kind === "editGoal") ok = await attemptWrite(() => mustUpdate(goalsSvc.update(sheet.id, d)));
     if (!ok) return false;
     setSheet({ kind: "closed" });
     await reload();
+    // A LIST LOST IN AN EDIT COMES BACK (Dave, 28 December 2026: "Everything should be EASY for users."). Changing Done Means away
+    // from Milestones writes the new measure over the list, ticks and dates and all, and nothing said so. The save stands, and the
+    // toast puts the list back as it was, with the By date if this same save took it off.
+    const lost = before?.measure?.kind === "milestones" && before.measure.items.length > 0 && d.measure?.kind !== "milestones" ? before.measure : null;
+    if (lost && sheet.kind === "editGoal") {
+      const id = sheet.id;
+      showToast({
+        message: "Milestones Removed",
+        actionLabel: "Undo",
+        onAction: () => void (async () => {
+          await attemptWrite(() => mustUpdate(goalsSvc.update(id, { measure: lost, ...(before?.by && !d.by ? { by: before.by } : {}) })));
+          await reload();
+        })(),
+      });
+    }
     if (d.state === "achieved" && was !== "achieved" && sheet.kind === "editGoal") {
       const mine = projects.filter((p) => p.data.goalId === sheet.id);
       const ids = new Set(mine.map((p) => p.id));
@@ -610,7 +635,57 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
     if (!ok) return;
     setGoalDetailId(null);
     await reload();
-    showToast({ message: decisionId ? "Dropped · The Reason Is in Your Decisions" : "Dropped" });
+    // THE DROP HAS ITS UNDO (Dave, 28 December 2026: "Everything should be EASY for users."). Drop This Goal stands under Mark
+    // Achieved and its toast only said where the reason went. Undo puts the goal back among the live ones, on its own page, and
+    // takes away the decision this drop wrote a moment ago: a live goal headed "Dropped" by its own record would be wrong twice.
+    const made: string | null = decisionId;
+    showToast({
+      message: made ? "Dropped · The Reason Is in Your Decisions" : "Dropped",
+      actionLabel: "Undo",
+      onAction: () => void (async () => {
+        const back = await attemptWrite(() => mustUpdate(goalsSvc.update(g.id, { ...g.data, dropped: null })));
+        if (!back) return;
+        if (made) await attemptWrite(() => decisionsSvc.remove(made));
+        setGoalDetailId(g.id);
+        await reload();
+      })(),
+    });
+  };
+  // A DROPPED GOAL PICKED BACK UP, from its own page, any day after. The decision that says why it was put down stays: it is his
+  // record of what happened. Undo puts the drop back exactly as it was, its day and its decision.
+  const pickUpGoal = async (g: Goal) => {
+    if (!g.data.dropped) return;
+    const ok = await attemptWrite(() => mustUpdate(goalsSvc.update(g.id, { ...g.data, dropped: null })));
+    await reload();
+    if (!ok) return;
+    showToast({
+      message: "Goal Picked Back Up",
+      actionLabel: "Undo",
+      onAction: () => void (async () => {
+        await attemptWrite(() => mustUpdate(goalsSvc.update(g.id, { ...g.data })));
+        await reload();
+      })(),
+    });
+  };
+  // AN ACHIEVED GOAL OPENED AGAIN, from its own page. It goes back among the live goals as On Track, and the achieved date is
+  // cleared, because GoalService stamps that date only where there is none and a second finish must carry its own day. Undo puts
+  // the finish back with the day it had; a goal finished before the stamp existed had no day, and is given none.
+  const reopenGoal = async (g: Goal) => {
+    if (g.data.state !== "achieved") return;
+    const ok = await attemptWrite(() => mustUpdate(goalsSvc.update(g.id, { ...g.data, state: "on_track", achievedOn: null })));
+    await reload();
+    if (!ok) return;
+    showToast({
+      message: "Goal Reopened",
+      actionLabel: "Undo",
+      onAction: () => void (async () => {
+        await attemptWrite(async () => {
+          await mustUpdate(goalsSvc.update(g.id, { ...g.data }));
+          if (!g.data.achievedOn) await mustUpdate(goalsSvc.update(g.id, { achievedOn: null }));
+        });
+        await reload();
+      })(),
+    });
   };
   const goalProjects = goalDetail ? projects.filter((p) => p.data.goalId === goalDetail.id) : [];
 
@@ -646,11 +721,15 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
     const ok = await attemptWrite(() => mustUpdate(goalsSvc.update(g.id, { ...live.data, measure: { kind: "milestones", items } })));
     if (ok) await reload();
   };
+  // THE FIRST ONE STARTS THE LIST (Dave, 28 December 2026: "Everything should be EASY for users."). A live goal with no finish
+  // line of any kind takes its first milestone here, and that makes milestones its measure. A goal measured another way, or
+  // saving toward a dollar target, is never touched: the list would replace what it is measured by.
   const addMilestone = async (g: Goal, text: string) => {
     const m = g.data.measure;
     const t = text.trim();
-    if (!m || m.kind !== "milestones" || !t) return;
-    const items = [...m.items, { id: "ms-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text: t }];
+    if (!t || (m && m.kind !== "milestones")) return;
+    if (!m && (g.data.state === "achieved" || g.data.dropped || g.data.moneyTarget)) return;
+    const items = [...(m ? m.items : []), { id: "ms-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text: t }];
     const ok = await attemptWrite(() => mustUpdate(goalsSvc.update(g.id, { ...g.data, measure: { kind: "milestones", items } })));
     if (ok) await reload();
   };
@@ -664,6 +743,26 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
     if (!ok) return;
     showToast({
       message: "Milestone Deleted",
+      actionLabel: "Undo",
+      onAction: () => void (async () => {
+        await attemptWrite(() => mustUpdate(goalsSvc.update(g.id, { ...g.data, measure: { kind: "milestones", items: before } })));
+        await reload();
+      })(),
+    });
+  };
+  // RENAME A MILESTONE, from the menu on its row (Dave, 28 December 2026: "Everything should be EASY for users."). Its words are
+  // kept in Title Case like every title; its tick, its day and what was reached stay. Undo puts the list back as it was.
+  const renameMilestone = async (g: Goal, id: string, text: string) => {
+    const m = g.data.measure;
+    const t = titleCase(text.trim());
+    if (!m || m.kind !== "milestones" || !t) return;
+    const before = m.items;
+    if (!before.some((i) => i.id === id && i.text !== t)) return;
+    const ok = await attemptWrite(() => mustUpdate(goalsSvc.update(g.id, { ...g.data, measure: { kind: "milestones", items: before.map((i) => (i.id === id ? { ...i, text: t } : i)) } })));
+    await reload();
+    if (!ok) return;
+    showToast({
+      message: "Milestone Renamed",
       actionLabel: "Undo",
       onAction: () => void (async () => {
         await attemptWrite(() => mustUpdate(goalsSvc.update(g.id, { ...g.data, measure: { kind: "milestones", items: before } })));
@@ -711,11 +810,47 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
     setDismissTick((t) => t + 1);
   };
 
+  // A PROJECT MARKED DONE HAS ITS UNDO (Dave, 28 December 2026: "Everything should be EASY for users."). Mark Done on the page and
+  // Close on the row played the payoff and left nothing to take it back with. The same toast a goal's finish gives: Undo puts
+  // back the status it had, hold and all, and clears the closed date ProjectsService stamps on the way in. `fromDetail` is whether
+  // the page being left was the project's own, which is where Undo should land. It says Finished: "Done" in a toast is a word the
+  // saved law reads as a claim that the write has reached the server, and this door has no way to know that yet.
+  const projectDoneToast = (p: Project, fromDetail: boolean) => showToast({
+    message: "Project Finished",
+    actionLabel: "Undo",
+    onAction: () => void (async () => {
+      const ok2 = await attemptWrite(() => mustUpdate(projectsSvc.update(p.id, { ...p.data, closedOn: null })));
+      if (!ok2) return;
+      setPayoff(null);
+      if (fromDetail) setDetailId(p.id);
+      await reload();
+    })(),
+  });
+  // A DONE PROJECT OPENED AGAIN, from its own page. Active, with the closed date cleared so a second finish carries its own day.
+  // Undo puts the finish back with the day it had; one closed before the stamp existed had no day, and is given none.
+  const reopenProject = async (p: Project) => {
+    if (p.data.status !== "done") return;
+    const ok = await attemptWrite(() => mustUpdate(projectsSvc.update(p.id, { ...p.data, status: "active", closedOn: null })));
+    await reload();
+    if (!ok) return;
+    showToast({
+      message: "Project Reopened",
+      actionLabel: "Undo",
+      onAction: () => void (async () => {
+        await attemptWrite(async () => {
+          await mustUpdate(projectsSvc.update(p.id, { ...p.data }));
+          if (!p.data.closedOn) await mustUpdate(projectsSvc.update(p.id, { closedOn: null }));
+        });
+        await reload();
+      })(),
+    });
+  };
+
   if (detail) {
     return (
       <>
         <ProjectDetailPage
-          backTo={onExit ? "Life" : lens === "projects" ? "Projects" : "Goals"}
+          backTo={onExit ? "All Areas" : lens === "projects" ? "Projects" : "Goals"}
           project={detail}
           estimateFor={estimateFor}
           today={today}
@@ -752,10 +887,10 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
                   {openStep && openStep.projectId === detail.id ? (
                     <>
                       <button className="promo-pill quiet" onClick={() => setOpenStep(null)}>Not That</button>
-                      <button className="promo-pill" disabled={openStepBusy} onClick={() => void openStepAccept(detail)}>{openStepBusy ? "Adding..." : "Add This Step"}</button>
+                      <button className="promo-pill" disabled={openStepBusy} onClick={() => void openStepAccept(detail)}>{openStepBusy ? "Adding…" : "Add This Step"}</button>
                     </>
                   ) : (
-                    <button className="promo-pill" disabled={openStepBusy} onClick={() => void openStepAsk(detail)}>{openStepBusy ? "Thinking..." : "First Step"}</button>
+                    <button className="promo-pill" disabled={openStepBusy} onClick={() => void openStepAsk(detail)}>{openStepBusy ? "Thinking…" : "First Step"}</button>
                   )}
                 </div>
               </div>
@@ -795,7 +930,9 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
               title: p.data.title,
               line: payoffLine({ tasksDone: mine.filter((t) => (t.data as { done?: boolean }).done).length }),
             });
+            projectDoneToast(p, true);
           }}
+          onReopen={() => void reopenProject(detail)}
         />
         {sheet.kind === "editProject" && (
           <ProjectSheet
@@ -958,6 +1095,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
             title: proj.data.title,
             line: payoffLine({ tasksDone: mine.filter((t) => (t.data as { done?: boolean }).done).length }),
           });
+          projectDoneToast(proj, false);
         };
 
   // MARK ACHIEVED, wherever the goal is: the detail page's button and the Goals lens's swipe are the same write, the same payoff
@@ -971,7 +1109,9 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
     if (!ok) return;
     const mine = projects.filter((p) => p.data.goalId === g.id);
     const ids = new Set(mine.map((p) => p.id));
-    if (fromDetail) setGoalDetailId(null);
+    // HE STAYS ON THE GOAL'S PAGE (the walk of 28 December 2026). Marking it from its own page used to drop him on the Goals list, where
+    // the goal he had just finished was folded away under "1 Done Goal": the thing he acted on left the screen with its only way back
+    // (the page's Reopen This Goal) one fold and one tap away. The page now stands under the payoff, saying Achieved, with Reopen on it.
     setPayoff({
       kind: "goal",
       title: g.data.title,
@@ -1008,7 +1148,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
     return (
       <>
         <GoalDetailPage
-          backTo={onExit ? "Life" : lens === "projects" ? "Projects" : "Goals"}
+          backTo={onExit ? "All Areas" : lens === "projects" ? "Projects" : "Goals"}
           goal={goalDetail}
           reach={reachOfGoal(goalDetail.id)}
           measure={goalMeasure}
@@ -1023,6 +1163,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
           onMilestoneActual={(id, actual, on) => void recordMilestone(goalDetail, id, actual, on)}
           onAddMilestone={(text) => void addMilestone(goalDetail, text)}
           onDeleteMilestone={(id) => void deleteMilestone(goalDetail, id)}
+          onRenameMilestone={(id, text) => void renameMilestone(goalDetail, id, text)}
           projects={goalProjects}
           rowOf={(id) => projectRows.find((r) => r.project.id === id)}
           holdLineOf={(id: string) => { const p = projects.find((x) => x.id === id); return p ? holdLine(p.data, today) : null; }}
@@ -1035,6 +1176,8 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
           onEdit={() => setSheet({ kind: "editGoal", id: goalDetail.id })}
           onDelete={() => void removeWithUndo("goal", goalDetail.id, () => setGoalDetailId(null))}
           onAchieve={() => void achieveGoal(goalDetail, true)}
+          onReopen={() => void reopenGoal(goalDetail)}
+          onPickUp={() => void pickUpGoal(goalDetail)}
           onOpenProject={(id) => setDetailId(id)}
           onAddProject={() => setSheet({ kind: "newProject", goalId: goalDetail.id })}
           onLinkSuggestion={(id) => void linkSuggestion(id)}
@@ -1114,9 +1257,11 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
   }
 
   if (onExit) return null;
+  if (deleted.page) return deleted.page;
   return (
     <>
       <BiggerPicturePage
+        foot={deleted.line}
         lens={lens}
         title={title}
         segments={segments}

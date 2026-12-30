@@ -46,7 +46,7 @@ const WORDS: { value: Encouragement; label: string }[] = [
   { value: "minimal", label: "Minimal" },
 ];
 
-export default function FeedbackStylePage({ onBack }: { onBack: () => void }) {
+export default function FeedbackStylePage({ onBack, back = "Settings" }: { onBack: () => void; back?: string }) {
   const { prefs, apply, quiet, setQuiet } = useFeedback();
   const settings = useSettings();
 
@@ -59,7 +59,7 @@ export default function FeedbackStylePage({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="Feedback Style" lead="How HAiGEN talks to you." back="Settings" onBack={onBack} />
+      <LargeTitleNav title="Feedback Style" lead="How HAiGEN talks to you." back={back} onBack={onBack} />
 
       <Head label="Celebration" />
       <Card>

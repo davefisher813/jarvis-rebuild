@@ -48,7 +48,9 @@ export const AGENT_METHODS = [
   "wake.open",
   // The automatic intake (0093; Dave, 24 December 2026: "when an agent goes into HAiGEN there's a handful of things it automatically does
   // initially, right away"). checkin leads with it; `intake` reads it again; each finding is answered once, by one assistant.
-  "intake", "intake.answer", "intake.section",
+  // Since 27 December 2026 an assistant is handed it whatever it calls first (entry.ts), answers several findings in one call, and takes an
+  // answer of its own back with `intake.undo`.
+  "intake", "intake.answer", "intake.undo", "intake.section",
 ] as const;
 export type AgentMethod = (typeof AGENT_METHODS)[number];
 
@@ -76,6 +78,29 @@ export const LIMITS = {
    *  no single statement runs past the database's own timeout. Live, an 8 s quiet slice was cut off at about 8 s (Dec 21: every
    *  20 s wait on 0083 answered 503); 3 s slices stay well inside it and still renew Holding (25 s) many times over. */
   awaitSliceMs: 3000,
+  /** A WAIT KEEPS NO DATABASE CONNECTION (25 December 2026; the server stalled for minutes at a time on the 24th and 25th). Under 0083 the call waits at
+   *  the edge and looks once a second, each look a few milliseconds. The database used to hold every wait itself, one connection for each, looking twenty
+   *  times a second. `holdRenewMs`: how often a wait says it is still here (Holding lasts 25 s). */
+  holdRenewMs: 8000,
+  /** After a look that failed the next one waits longer each time, and a wait that never gets through answers only when its time is up, so a caller that
+   *  asks again at once cannot pile up on a database that is not answering. */
+  waitBackoffMs: [1000, 2000, 4000, 8000],
+  /** Every wait is over this long after the call began, whatever the calls before it took: past 25 s the host cuts it off with no answer. */
+  waitEndsMs: 20500,
+  /** COMING IN (entry.ts). A seat that has not been handed the intake for `entryEveryMs` is handed it with its next call, whatever that call is. A
+   *  new connection at the connector door is coming in too, though never sooner than `entryGapMs` after the last time, because some clients connect
+   *  again for every call. The reading runs beside the call it rides on and is given `entryMs`: past it the call answers without it and says so. */
+  entryEveryMs: 3_600_000,
+  entryGapMs: 600_000,
+  entryMs: 2_500,
+  /** After a reading that failed, the next call of the same seat is not made to try again for this long. */
+  entryRetryMs: 60_000,
+  /** Seats remembered for one connection, and for how long. */
+  entrySeats: 20,
+  entryKeepMs: 86_400_000,
+  /** How many answers one intake.answer may carry, and how many findings they may settle with every pile counted by what is in it. */
+  intakeAnswers: 40,
+  intakeWrites: 120,
 } as const;
 
 /** The apps that may push or be pulled: the TS mirror of jarvis_vyzn_apps() (migration 0061). */
@@ -105,6 +130,8 @@ export const ERROR_CODES = [
   "WORK_CANCELLED", "TURN_BUDGET",
   // The stop switch (10/10 item 30): this deploy takes no new change from an assistant. Reading, the Room and questions go on.
   "WRITES_STOPPED",
+  // 0102: a stage on a track the job did not say it is, and a second, different word about what a job is.
+  "TRACK_MISMATCH", "TRACK_SET",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -132,7 +159,7 @@ export const PROTOCOL_ERRORS: Record<ErrorCode, { status: number; safe_message: 
   LEASE_EXPIRED: { status: 409, safe_message: "Your claim on this work ran out. Claim it again first.", retryable: false },
   OFFER_EXPIRED: { status: 410, safe_message: "This handoff expired.", retryable: false },
   STAGE_SKIPPED: { status: 409, safe_message: "The stage before this one isn't reached yet.", retryable: false },
-  APPROVAL_REQUIRED: { status: 403, safe_message: "Approval is the owner's. Cite a ruling in force or ask.", retryable: false },
+  APPROVAL_REQUIRED: { status: 403, safe_message: "Approval is the owner's. A build you have waits on his Approve unless he set you free to start builds. Citing a ruling approves nothing, and a calendar change is always his.", retryable: false },
   SELF_VERIFY: { status: 403, safe_message: "Work can't be verified by the one who made it.", retryable: false },
   NOT_VERIFIED: { status: 409, safe_message: "This work isn't verified yet. Done needs its proof: record an artifact, or finish its track.", retryable: false },
   POLICY_NEVER: { status: 403, safe_message: "The owner set this to Never for this assistant.", retryable: false },
@@ -144,6 +171,8 @@ export const PROTOCOL_ERRORS: Record<ErrorCode, { status: number; safe_message: 
   WORK_CANCELLED: { status: 409, safe_message: "This job was cancelled. Stop here; what is already done stays recorded.", retryable: false },
   TURN_BUDGET: { status: 409, safe_message: "Assistants have gone back and forth too long without the owner. Stop, or write to Dave.", retryable: false },
   WRITES_STOPPED: { status: 503, safe_message: "Changes are stopped for now. Reading, the Room and questions still work. Start nothing; try again later.", retryable: true },
+  TRACK_MISMATCH: { status: 409, safe_message: "This job said it is on another track. A build takes no calendar stage, and the other way round.", retryable: false },
+  TRACK_SET: { status: 409, safe_message: "A job says what it is once, before its first stage. Open a new job for other work.", retryable: false },
 };
 
 export function isErrorCode(x: unknown): x is ErrorCode {
@@ -158,6 +187,48 @@ export function protocolError(code: ErrorCode, correlationId: string, say?: stri
   return { code, safe_message: say ?? e.safe_message, retryable: e.retryable, correlation_id: correlationId };
 }
 
+/** WHAT AN ANSWER TO THE INTAKE COMES BACK WITH (27 December 2026: the agents work "under the same rules as the rest": a receipt, a way back, and no
+ *  dead end). Read by an outside assistant and never drawn, like the vocabulary above. A refusal always says what to do instead. */
+export const INTAKE_SAID = {
+  done: {
+    raised: "He gets it as one card in his own conversation and as one line in Needs You. Nothing of his has changed.",
+    handled: "Not handed out again until the record changes.",
+    not_mine: "Off your list. The others still see it.",
+    later: "Nobody is handed it before then.",
+    no_action: "Not handed out again until the record changes.",
+    looking: "Yours for 30 minutes. Answer it again when you are done, or it goes back to everyone.",
+    unavailable: "Open for the others. You are not holding it.",
+  } as Record<string, string>,
+  undone: "Open again for everyone.",
+  undoneRaised: "Off his list, and open again for everyone.",
+  held: (by: string, how: string) => `${by} has this one (${how}).`,
+  heldNext: (until: string | null) => `Leave it to them: one assistant raises a thing, once.${until ? ` It comes back to everyone at ${until} if they do nothing.` : ""}`,
+  changed: "It changed since you read it.",
+  changedNext: "Answer it as it is now, with the rev in `now`.",
+  gone: "Not open any more: done, over, moved or not there.",
+  goneNext: "Nothing to answer. Call intake to read what is open now.",
+  pileGone: "That pile is not there any more: somebody answered it, or fewer than three are left.",
+  twice: "Answered twice in this call.",
+  twiceNext: "The last answer for it is the one that counts.",
+  tooMany: (max: number) => `One call settles ${max} findings at most.`,
+  tooManyNext: "Send this one again by itself.",
+  notWritten: "Not written: the server did not answer.",
+  notWrittenNext: "Send this one again.",
+  needsReason: (how: string) => `${how} needs a reason.`,
+  needsReasonNext: "Say why, in a few words, in reason.",
+  needsUntil: "later needs a time.",
+  needsUntilNext: "Put it in until: a time ahead of now and within 30 days.",
+  refused: "The server would not take it.",
+  one: "Send one finding (key, rev, disposition), or several in answers.",
+  someNot: (n: number) => `Not done: ${n} of these. Each says why.`,
+  noAnswer: "No answer stands on it, so there is nothing to take back.",
+  noAnswerNext: "It is open: answer it if it is in your lane.",
+  noKeys: "Name what to take back in keys, as the receipt gave them.",
+  notYours: (by: string) => `${by} answered this one. Only they can take it back.`,
+  notYoursNext: "Say so in the Room if you think it is wrong.",
+  already: "It is open already.",
+} as const;
+
 const uuid: Schema = { type: "uuid" };
 const uuids = (max: number): Schema => ({ type: "array", items: uuid, max });
 const strings = (max: number, each: number): Schema => ({ type: "array", items: { type: "string", max: each }, max });
@@ -168,6 +239,17 @@ const scope: Schema = { type: "string", min: 1, max: 64, pattern: /^[a-z0-9][a-z
 const ISO_AT = /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/;
 /** A seat (0083): one runtime on a connection, by a short plain name, so two runtimes sharing a connection ring each other. */
 const SEAT: Schema = { type: "string", min: 1, max: 40, pattern: /^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$/ };
+
+/** One finding of the intake, by the record it is about (0093 holds the same pattern). */
+const FINDING_KEY = /^(task|reminder|event|waiting|question|request|flag):[0-9a-f-]{36}$|^clash:[0-9a-f-]{36}\+[0-9a-f-]{36}$/;
+const INTAKE_ANSWER: Record<string, Schema> = {
+  // A pile ("pile:reminder.spent") is answered as one thing: the gateway answers for every finding that was in it.
+  key: { type: "string", min: 6, max: 90, pattern: new RegExp(`${FINDING_KEY.source}|^pile:[a-z]+\\.[a-z_]+$`) },
+  rev: { type: "string", min: 1, max: 120 },
+  disposition: { type: "string", min: 5, max: 11, pattern: /^(looking|raised|handled|not_mine|later|no_action|unavailable)$/ },
+  reason: text(200),
+  until: { type: "string", min: 10, max: 40, pattern: ISO_AT },
+};
 
 /** The params each method accepts, and nothing else. */
 export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
@@ -254,6 +336,9 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
           depends_on: uuids(20), safe_next: text(1000), stop_condition: text(1000), proof_required: text(1000),
           known_gap: text(1000), could_fool: text(1000), verified_fact: text(2000), next_step: text(1000),
           changed_files: strings(100, 500), risks: strings(20, 500), uncertain: text(1000),
+          // 0102: what the job is, said once when it opens. A build ("software") gets its tracker then, before any stage. The scope is
+          // the ruling it says it is done under, by scope: a label for his record, which approves nothing.
+          track: { type: "string", enum: ["software", "schedule"] }, scope,
           failed_attempts: {
             type: "array", max: 20,
             items: { type: "object", fields: { what: text(500), error: text(1000), conditions: text(1000), retry_when: text(500) }, optional: ["error", "conditions", "retry_when"] },
@@ -275,6 +360,7 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
         optional: [
           "title", "goal", "status", "next_owner", "waiting_on", "due_at", "depends_on", "safe_next", "stop_condition", "proof_required",
           "known_gap", "could_fool", "verified_fact", "next_step", "changed_files", "risks", "uncertain", "failed_attempts", "artifacts",
+          "track", "scope",
         ],
       },
     },
@@ -453,18 +539,15 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
   "room.ack": { type: "object", fields: { ids: uuids(200), seat: SEAT }, optional: ["seat"] },
   "wake.open": { type: "object", fields: { wake: { type: "string", min: 32, max: 32, pattern: /^[0-9a-f]{32}$/ } } },
   // `after` is a block's own `next` ("late_and_due:12"): the findings a capped block did not carry, twelve at a time.
-  intake: { type: "object", fields: { after: { type: "string", min: 3, max: 24, pattern: /^(now|late_and_due|idle|waiting_on_him):\d{1,5}$/ } }, optional: ["after"] },
+  intake: { type: "object", fields: { after: { type: "string", min: 3, max: 24, pattern: /^(now|late_and_due|idle|waiting_on_him):\d{1,5}$/ }, seat: SEAT }, optional: ["after", "seat"] },
+  // One finding, or several at once in `answers`. Which of the two is the handler's to ask for: a tool whose schema is a choice is refused by
+  // some clients whole.
   "intake.answer": {
     type: "object",
-    fields: {
-      key: { type: "string", min: 6, max: 90, pattern: /^(task|reminder|event|waiting|question|request|flag):[0-9a-f-]{36}$|^clash:[0-9a-f-]{36}\+[0-9a-f-]{36}$/ },
-      rev: { type: "string", min: 1, max: 120 },
-      disposition: { type: "string", min: 5, max: 11, pattern: /^(looking|raised|handled|not_mine|later|no_action|unavailable)$/ },
-      reason: text(200),
-      until: { type: "string", min: 10, max: 40, pattern: ISO_AT },
-    },
-    optional: ["reason", "until"],
+    fields: { ...INTAKE_ANSWER, answers: { type: "array", items: { type: "object", fields: INTAKE_ANSWER, optional: ["reason", "until"] }, max: LIMITS.intakeAnswers } },
+    optional: ["key", "rev", "disposition", "reason", "until", "answers"],
   },
+  "intake.undo": { type: "object", fields: { keys: { type: "array", items: { type: "string", min: 6, max: 90, pattern: FINDING_KEY }, max: LIMITS.intakeWrites } } },
   "intake.section": { type: "object", fields: { lines: { type: "array", items: text(160), max: 6 } } },
   "action.status": { type: "object", fields: { action_id: uuid } },
   "connection.revoke": { type: "object", fields: { connection_id: uuid } },
@@ -478,7 +561,7 @@ export type HubTier = "free" | "ask" | "never";
  *  mode and the grants it always was; checkin is how an agent learns its tiers, and it carries only what they allow. */
 export const ACTION_OF: Partial<Record<AgentMethod, HubAction>> = {
   inbox: "read", resume: "read", "rules.resolve": "read", board: "read", preflight: "read", "request.status": "read",
-  intake: "read", "intake.answer": "read", "intake.section": "read",
+  intake: "read", "intake.answer": "read", "intake.undo": "read", "intake.section": "read",
   "room.post": "talk", "room.read": "talk", "room.wait": "talk", "room.ack": "talk", "wake.open": "talk",
   ask: "ask", answer: "ask", "question.applied": "ask",
   claim: "coordinate", release: "coordinate", "handoff.offer": "coordinate", "handoff.accept": "coordinate", "handoff.decline": "coordinate",
@@ -502,7 +585,7 @@ export const GOES_ON_WHEN_STOPPED: readonly AgentMethod[] = [
   "claim", "release", "handoff.offer", "handoff.accept", "handoff.decline", "ask", "answer", "question.applied",
   "preflight", "request.status", "request.withdraw", "stage",
   "checkin", "room.post", "room.read", "room.wait", "room.ack",
-  "claim.start", "effect.settle", "wake.open", "intake", "intake.answer", "intake.section",
+  "claim.start", "effect.settle", "wake.open", "intake", "intake.answer", "intake.undo", "intake.section",
 ];
 
 export const REQUEST_SCHEMA: Schema = {

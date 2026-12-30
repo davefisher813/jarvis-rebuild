@@ -19,23 +19,32 @@ export interface Need {
   /** The thing underneath: "task:<id>", "waiting:<id>", "question:<id>", "flag:<id>", "clash:<a>+<b>". Two needs about one thing are one line. */
   about: string;
   cls: NeedClass; kind: RowKind; title: string;
+  /** What it is called where a sentence says to start with it, when its title is a sentence itself: "Start with What Dot Flagged". `why` is then what it holds. */
+  called?: string;
   /** Why now, in a few words. */
   why?: string; tone?: "warn" | "red";
   /** When it bites, in milliseconds. Past means it already has. */
   due?: number;
+  /** `due` is a real clock time (a question's deadline, an event's start), not the edge of a day. Only such a thing can ever interrupt
+   *  (deliver/lanes.ts): the hour of "Due Today" was never said. */
+  clock?: boolean;
   /** Other work is waiting on it. */
   blocks?: boolean;
   /** Never held back by the page's limit: trouble that must show itself. */
   always?: boolean;
+  /** Something he asked for himself, left half done on one answer of his: a card still waiting in a conversation (chat/askNeeds.ts). It stands ahead
+   *  of what is late, where he will see it, and it never leads: "Which One?" is no way to open a day. */
+  half?: boolean;
   /** Which list holds it, for the one door to what did not fit. */
   list: string;
 }
 
 const DAY = 86_400_000;
-/** 0 a collision; 1 his word or his one tap, on a clock or holding work up; 2 late or due; 3 the rest. */
+/** 0 a collision; 1 his word or his one tap, on a clock or holding work up; then what he left half done himself; 2 late or due; 3 the rest. */
 function tier(n: Need, now: number): number {
   if (n.cls === "conflict") return 0;
   const soon = n.due !== undefined && n.due <= now + DAY;
+  if (n.half) return 1.5;
   if (n.always || (n.cls === "decision" && (soon || n.blocks || n.tone === "red"))) return 1;
   if (n.cls === "consequence" || soon) return 2;
   return 3;

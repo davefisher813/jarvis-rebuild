@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useSaysSpot } from "../shell/lastPlace";
 import { sourceOpener } from "../shared/openSource";
 import { useFreshLists } from "../data/useFreshLists";
 import { ENTITY_NOTE } from "./types";
@@ -142,6 +143,8 @@ export default function NotesFlow({
   // shared with the Schedule tab (shared/openSource).
   const openSourceFor = useMemo(() => (onNavigate ? sourceOpener(onNavigate) : undefined), [onNavigate]);
   const [currentId, setCurrentId] = useState<string | null>(null);
+  // The note that is open, for a return to it (shell/lastPlace.ts). Only its own page: a picker or a template list over it says nothing.
+  useSaysSpot(screen === "editor" ? "note" : null, currentId);
   // 2026-09-12: the same id, readable from inside an await. Every write here
   // reloads the note afterwards, and a reload that started on the note he just
   // left finishes after the next one has opened; loadCurrent checks this before

@@ -11,9 +11,10 @@ export class MoneyService {
       .sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0) || a.data.name.localeCompare(b.data.name));
   }
   async get(id: string): Promise<Account | null> { const it = await this.store.read(this.ownerId, id); return it ? { id: it.id, data: it.data as unknown as AccountData } : null; }
-  async create(data: AccountData): Promise<string | null> {
+  /** `given`: an id chosen before the write (the chat's), so a retry never makes a second one. */
+  async create(data: AccountData, given?: string): Promise<string | null> {
     if (!data.name.trim()) return null;
-    const id = await this.store.create(this.ownerId, ENTITY_ACCOUNT, { ...data, name: data.name.trim() } as unknown as ItemData);
+    const id = await this.store.create(this.ownerId, ENTITY_ACCOUNT, { ...data, name: data.name.trim() } as unknown as ItemData, given);
     this.onEvent({ type: "entity.created", entityType: ENTITY_ACCOUNT, entityId: id });
     return id;
   }

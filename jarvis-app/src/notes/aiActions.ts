@@ -7,6 +7,7 @@
 // person's meaning kept; Prepare for Claude asks for the five headings the
 // brief names and for what is missing to be listed, never invented.
 
+import { recordReads } from "../ai/whatItSees";
 import type { AIService } from "../ai/AIService";
 import { JARVIS_VOICE } from "../ai/voice";
 import { noDashes } from "../ai/suggestions";
@@ -45,9 +46,9 @@ export function promptFor(key: AIActionKey, text: string): { system: string; use
 
 /** Run one action on a selection. Throws when the reply is empty or the
  *  service refuses, so the caller can say so; never returns a guess. */
-export async function runAction(ai: AIService, key: AIActionKey, text: string): Promise<string> {
+export async function runAction(ai: AIService, key: AIActionKey, text: string, note?: object): Promise<string> {
   const p = promptFor(key, text);
-  const out = await ai.complete([{ role: "user", content: p.user }], p.system, { tier: "write", kind: "notes-" + key });
+  const out = await ai.complete([{ role: "user", content: p.user }], p.system, { tier: "write", kind: "notes-" + key, reads: recordReads(note, "notes") });
   const clean = noDashes(out).trim().replace(/^```(?:markdown|md)?\n([\s\S]*?)\n```$/m, "$1").trim();
   if (!clean) throw new Error("HAiGEN had nothing to offer");
   return clean;

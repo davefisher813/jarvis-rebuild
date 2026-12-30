@@ -134,6 +134,21 @@ Expected right after 0093, one row: `4 | 0 | 18 | t | f | t | f | 0 | N`, where 
 between them. `given_his_day` is 0 because the migration gives it to nobody. After `ops/intake_day_on.sql` it is the number of his
 assistants the script printed with `free`. The proof runs this query as written, before the ops script (there it reads 0 and 6).
 
+## 0105: two more fields (27 December 2026)
+
+Run `jarvis-core/supabase/migrations/0105_intake_repeats.sql` in the SQL Editor. It needs 0093, changes one function (`intake_data`, the list of
+fields), and stops with "0105 stopped, nothing changed" if what is there is not 0093's. No table, no grant, no switch. Safe to run twice.
+Then, read only:
+
+```sql
+select intake_data('event', '{"title":"x","nth":[1]}'::jsonb) ? 'nth' as event_nth,
+       (intake_data('reminder', '{"text":"x","reminder":{"time":"08:00","until":"2027-06-01"}}'::jsonb)->'reminder') ? 'until' as reminder_until,
+       has_function_privilege('authenticated', 'intake_rows(uuid,uuid)', 'execute') as browser_reads;
+```
+
+Expected: `t | t | f`. Then record it: `insert into supabase_migrations.schema_migrations (version, name) values ('0105', 'intake_repeats') on conflict (version) do nothing;`
+NOT run as of the night of 27 December 2026: the chat seat was given it, and its Supabase connection shows two other projects and not the live one. Rollback: `rollback/0105_intake_repeats_down.sql`. Proof: `tests/intakerepeats.sh` (15 checks, local Postgres).
+
 ## Rollback
 
 `jarvis-core/supabase/rollback/0093_intake_down.sql`. It drops the four tables and the eighteen functions and nothing else. Every

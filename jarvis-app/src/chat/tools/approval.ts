@@ -7,6 +7,7 @@
 // The proposal is not finished here. The thread has still to write its receipt, and the card stays on screen, working, until it has, so
 // the person never sees the card vanish before the line that says what happened. The screen ends it (the hook's `settle`) once it has.
 
+import { alwaysAsks } from "../ownRule";
 import { eligible } from "./freedom";
 import { executeProposal, type Executed, type WriteDeps } from "./execute";
 import type { ApprovalVerdict, ProposalContent, ProposalStore } from "./proposals";
@@ -62,5 +63,13 @@ export type RequestVerdict = { ok: true } | { ok: false; message: string };
 export async function approveRequestAndRun(decide: () => Promise<RequestVerdict>, content: ProposalContent, deps: WriteDeps): Promise<Executed> {
   const verdict = await decide();
   if (!verdict.ok) return { ok: false, message: verdict.message };
+  return executeProposal(content, deps);
+}
+
+/** HIS OWN WORDS, DONE AT ONCE (Dave, 26 December 2026). What he said himself, under a setting of his own that says free (chat/ownRule.ts):
+ *  no card, the same executor, the same receipt and Undo. `allowed` reads his setting at this moment, so one he changed a second ago holds.
+ *  What always asks can never come in by this door, whoever calls it. */
+export async function runOwnWords(content: ProposalContent, deps: WriteDeps, allowed: () => boolean): Promise<Executed> {
+  if (alwaysAsks(content) || !allowed()) return { ok: false, message: "That one needs your OK · Nothing was changed" };
   return executeProposal(content, deps);
 }

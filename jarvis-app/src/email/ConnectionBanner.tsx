@@ -25,9 +25,13 @@ import { CHECKING_LINE } from "../connections/google/reconnect";
 import type { Outcome, OutcomeAction } from "./useReconnect";
 
 // "Try again" must not ambiguously resend (spec 2.6): the retry of a reconnect says what it does.
+const TRY_NOW = "Try Now";
 const ACTION_LABEL: Record<OutcomeAction, string> = { finish: "Finish Reconnecting", not_now: "Not Now", retry: "Reconnect", permissions: "Open Google Permissions" };
 
-export default function ConnectionBanner({ models, notes, onReconnect, onViewPaused, onAcknowledge, onSeen, busyEmail = null, outcome = null, checking = false, onOutcomeAction }: {
+export default function ConnectionBanner({ models, notes, onReconnect, onTryNow, onViewPaused, onAcknowledge, onSeen, busyEmail = null, outcome = null, checking = false, onOutcomeAction }: {
+  /** EVERY PROBLEM CARRIES ITS FIX (Dave, 26 December 2026). A banner about mail that is not updating, with no reconnect to offer, once
+   *  had no way to mend it on the line: this asks for the read now. */
+  onTryNow?: (email: string) => void;
   models: BannerModel[];
   notes: RecoveryNote[];
   /** One tap, for this exact account. */
@@ -60,6 +64,7 @@ export default function ConnectionBanner({ models, notes, onReconnect, onViewPau
               <StripGlyph name="warning" />
               <span className="conn-strip-text" {...pressable(() => setExpanded((e) => ({ ...e, [m.incidentId]: true })))}><AlertWords text={`${m.title} · ${m.address}`} /></span>
               {m.reconnect && <button className="conn-strip-act" disabled={busyEmail !== null} onClick={() => onReconnect(m.email)}>{reconnectLabel(m.email)}</button>}
+              {!m.reconnect && onTryNow && <button className="conn-strip-act" onClick={() => onTryNow(m.email)}>{TRY_NOW}</button>}
             </SwipeAway>
           );
         }
@@ -72,6 +77,7 @@ export default function ConnectionBanner({ models, notes, onReconnect, onViewPau
             {m.paused && <div className="conn-banner-line conn-banner-paused">{m.paused}</div>}
             <div className="conn-banner-acts">
               {m.reconnect && <button className="conn-banner-act primary" disabled={busyEmail !== null} onClick={(e) => { e.stopPropagation(); act(() => onReconnect(m.email))(); }}>{busyEmail === m.email ? "Connecting" : reconnectLabel(m.email)}</button>}
+              {!m.reconnect && onTryNow && <button className="conn-banner-act primary" onClick={(e) => { e.stopPropagation(); act(() => onTryNow(m.email))(); }}>{TRY_NOW}</button>}
               {onViewPaused && <button className="conn-banner-act" onClick={(e) => { e.stopPropagation(); act(onViewPaused)(); }}>{PAUSED_LABEL}</button>}
               <button className="conn-banner-act" onClick={(e) => { e.stopPropagation(); act(() => openExternal(gmailUrlFor(m.email)))(); }}>{OPEN_GMAIL_LABEL}</button>
             </div>

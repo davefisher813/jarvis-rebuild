@@ -7,7 +7,6 @@ html[data-accents] .quietHome .approval {
 html[data-accents] .quietHome .approval :is(.detail,.merchant,.micro,.action) { color:inherit; }
 html[data-accents] .quietHome .approval .action.main {background:var(--hg-on-action); color:var(--hg-action)}
 html[data-accents] .quietHome .who.ai {color:var(--tone-intelligence-ink)}
-html[data-accents] .quietHome .away {border-inline-start:3px solid var(--tone-intelligence);padding-inline-start:12px}
 html[data-accents] .quietHome .dot {background:var(--tone-attention-ink)}
 html[data-accents] .rest-bar .rest-bar-fill {background:var(--tone-training-ink)}
 html[data-accents] .area-ruled .chev,html[data-accents] .set-card .chev {display:none}
@@ -55,7 +54,7 @@ html[data-accents] .area-ruled .core-title {font-size:30px}
 .training-desk a {color:inherit}
 .training-who {text-align:start}
 .training-past {margin-block:var(--s-2);font-size:var(--t-sub)}
-.training-best {color:var(--tone-achievement-ink)}
+.training-best {color:var(--hl-best-ink)}
 .training-alert,.training-desk [role=alert] {color:var(--tone-critical-ink)}
 .training-desk textarea {border-inline-start:3px solid var(--tone-creative)}
 html[data-accents] .quietHome .approval .note {color:inherit}

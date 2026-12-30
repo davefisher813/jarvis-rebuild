@@ -8,6 +8,7 @@ import { showToast, hideToast } from "../shared/toast";
 import { saveTextFile } from "../shared/saveTextFile";
 import { writeTriageCursor } from "../brain/manual/triage";
 import { Head, Card, Row, Foot } from "./kit";
+import { todayISO } from "../schedule/calendar";
 
 /**
  * Settings → Brain (Brain Manual v1). Export hands every brain_memory row
@@ -31,7 +32,7 @@ export default function BrainSettingsPage({ onBack }: { onBack: () => void }) {
     setBusy(true);
     const ok = await attemptWrite(async () => {
       const rows = await brainSvc.list();
-      const day = new Date().toISOString().slice(0, 10);
+      const day = todayISO();
       const sent = await saveTextFile(
         JSON.stringify(rows, null, 2),
         `jarvis-brain-${day}.json`,
@@ -82,7 +83,7 @@ export default function BrainSettingsPage({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="Brain" lead="What HAiGEN remembers, and what it leaves alone." back="What HAiGEN Learned" onBack={onBack} />
+      <LargeTitleNav title="Brain" lead="What HAiGEN remembers, and what it leaves alone." back="What It Remembers" onBack={onBack} />
 
       <Head label="Your Data" />
       <Card>

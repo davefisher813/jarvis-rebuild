@@ -118,7 +118,7 @@ export function whyAnswer(messages: readonly ChatMessage[], rules: readonly Lear
   const when = said ? new Date(said.data.ts).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
   const used = words ? rules.filter((x) => x.data.kind === "alias" && Date.parse(x.data.createdAt) <= Date.parse(done.ts) && new RegExp(`\\b${x.data.from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(words)) : [];
   const ruleLines = used.slice(0, 2).map((x) => `${inferred(x.data) ? "Worked Out from Your Corrections" : "Your Rule"}: “${x.data.from}” Means ${titleCase(areaName(x.data.to) ?? x.data.to)}`);
-  const how = done.provenance?.operation ? "You Approved the Card" : "";
+  const how = done.provenance?.operation || (done.provenance?.ask && !done.provenance.free) ? "You Approved the Card" : done.provenance?.free ? "Your Own Words, So It Was Done at Once" : "";
   return {
     text: [words ? `You Said “${short}”` : "It Was Done from This Chat", when ? `At ${when}` : "", how, ...ruleLines].filter(Boolean).join(" · "),
     ...(done.provenance?.refs?.length ? { refs: done.provenance.refs.map(({ kind, id, label }) => ({ kind, id, label })) } : {}),

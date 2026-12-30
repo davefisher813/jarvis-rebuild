@@ -158,7 +158,7 @@ describe("the shape every assistant gets", () => {
     const seen = new Set(b.findings.map((f) => f.key));
     let next = b.next, reads = 0;
     while (next) {
-      const page = buildIntake(all, NOW, next).blocks.late_and_due;
+      const page = buildIntake(all, NOW, { after: next }).blocks.late_and_due;
       expect(page.findings.length).toBeLessThanOrEqual(BLOCK_CAP);
       for (const f of page.findings) { expect(seen.has(f.key), "read twice: " + f.key).toBe(false); seen.add(f.key); }
       next = page.next; reads++;
@@ -173,7 +173,7 @@ describe("the shape every assistant gets", () => {
     expect(b.findings).toHaveLength(BLOCK_CAP);
     expect(b.findings[0]).toMatchObject({ title: "Late", urgent: true });
     expect(b).toMatchObject({ more: 9, next: "late_and_due:11" });
-    const page = buildIntake(rows(many), NOW, b.next).blocks.late_and_due;
+    const page = buildIntake(rows(many), NOW, { after: b.next }).blocks.late_and_due;
     expect(page.findings).toHaveLength(9);
     expect(page.more).toBe(0);
     expect(page.next).toBeUndefined();
@@ -181,9 +181,9 @@ describe("the shape every assistant gets", () => {
   it("a cursor pages its own block only, a bad one is no cursor, and one past the end is empty with nothing more", () => {
     const many = Array.from({ length: 20 }, (_, k) => item("task", { text: `Today ${k}`, due: today }));
     const first = buildIntake(rows(many), NOW);
-    expect(buildIntake(rows(many), NOW, "idle:12").blocks.late_and_due).toEqual(first.blocks.late_and_due);
-    for (const bad of ["late_and_due", "late_and_due:-1", "everything:0", 12, null, "late_and_due:12; drop"]) expect(buildIntake(rows(many), NOW, bad).blocks.late_and_due).toEqual(first.blocks.late_and_due);
-    expect(buildIntake(rows(many), NOW, "late_and_due:500").blocks.late_and_due).toMatchObject({ state: "ok", findings: [], more: 0 });
+    expect(buildIntake(rows(many), NOW, { after: "idle:12" }).blocks.late_and_due).toEqual(first.blocks.late_and_due);
+    for (const bad of ["late_and_due", "late_and_due:-1", "everything:0", 12, null, "late_and_due:12; drop"]) expect(buildIntake(rows(many), NOW, { after: bad }).blocks.late_and_due).toEqual(first.blocks.late_and_due);
+    expect(buildIntake(rows(many), NOW, { after: "late_and_due:500" }).blocks.late_and_due).toMatchObject({ state: "ok", findings: [], more: 0 });
   });
   it("a block that fits says no more and offers no cursor", () => {
     const b = buildIntake(rows([item("task", { text: "One", due: today })]), NOW).blocks.late_and_due;

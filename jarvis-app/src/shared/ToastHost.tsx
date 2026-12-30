@@ -1,9 +1,10 @@
 import { createPortal } from "react-dom";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { subscribeToast, undoUsed, hideToast, type ToastState } from "./toast";
 import SwipeAway from "./SwipeAway";
 import { bindMeridiem } from "./casing";
 import { takeSave, type SaveTry } from "./saveRetry";
+import { HAND_OFF, canHandOff, handOff } from "./handOff";
 
 // Renders the current toast docked just above the tab bar. Mounted once by the
 // app shell; reacts to showToast/hideToast from anywhere.
@@ -42,9 +43,24 @@ export default function ToastHost() {
     watch.observe(document.body, {childList:true, subtree:true});
     return () => { watch.disconnect(); slot.remove(); };
   }, [t]);
+  // NOTHING OF THE PAGE STANDS OVER A TOAST (27 December 2026). The conversation's Latest pill, and the Room's line that says it is behind,
+  // hang just above the box, which is where a toast lands: the pill sat on the toast's words and on its Undo. The dock says how much room it
+  // is taking (--toast-clear) and the pill stands that much higher (components.css `.chat-jump`, quietHome.css `.room-fresh`). The dock is
+  // never moved and its z-index is not touched. In a sheet the toast is the sheet's own and takes no room from the page.
+  const dock = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const el = dock.current, root = document.documentElement;
+    if (!el || host) { root.style.removeProperty("--toast-clear"); return; }
+    // The box as it is laid out, to the part of a point: a rounded height left the pill a point off its step.
+    const say = () => root.style.setProperty("--toast-clear", `${el.getBoundingClientRect().height}px`);
+    say();
+    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(say);
+    watch?.observe(el);
+    return () => { watch?.disconnect(); root.style.removeProperty("--toast-clear"); };
+  }, [t, host, arrival, retry]);
   if (!t) return null;
   const view = (
-    <div className="toast-dock">
+    <div className="toast-dock" ref={dock}>
       <SwipeAway id="toast" label={t.message} onAway={hideToast} className="toast" role="status" key={arrival}>
         {/* A TIME IN A TOAST IS NEVER SPLIT FROM ITS AM OR PM (issue 106 V1, Dave 2026-10-13: "8:15 AM must hold one
             line"). .toast-msg breaks anywhere to keep a long word on the card, and a toast that names a clock
@@ -59,6 +75,12 @@ export default function ToastHost() {
           {retry?.open && <button className="toast-action" onClick={() => { hideToast(); retry.again(); }}>Retry</button>}
           {t.actionLabel && t.onAction && (
             <button className="toast-action" onClick={() => { const run = t.onAction!; undoUsed(t); hideToast(); run(); }}>{t.actionLabel}</button>
+          )}
+          {/* A PROBLEM NEVER JUST SITS THERE (Dave, 26 December 2026: "Just don't give me problems without solutions all day."). A failure
+              that carries no fix of its own, and has no save to retry, can be handed to his agents with its words attached. Not while the
+              phone is offline: that would be a second failure, and the first one's words already say what to do. */}
+          {t.error && !t.onAction && !retry?.open && canHandOff() && navigator.onLine !== false && (
+            <button className="toast-action" onClick={() => { const words = t.message; hideToast(); void handOff(words, "A notice in HAiGEN"); }}>{HAND_OFF}</button>
           )}
         </span>}
       </SwipeAway>

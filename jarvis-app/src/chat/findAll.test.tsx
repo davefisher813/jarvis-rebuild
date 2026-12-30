@@ -94,10 +94,11 @@ describe("one search, in the conversation", () => {
     await tasks!.createTask("Send contract", { personId: lee });
     await tasks!.createTask("Send contract", { personId: park });
     await type("search kim contract");
-    expect(await screen.findByText("2 Fit “Kim” · Kim Lee, Kim Park · Say Which")).toBeInTheDocument();
+    // Asked with two taps, not with homework ("When it needs a call from him, it offers tappable choices").
+    expect(await screen.findByRole("group", { name: "Choice" })).toHaveTextContent("Which One?");
     expect(rows()).toEqual([]);
-    // Said in full, it is hers alone.
-    await type("search kim park contract");
+    // The one he taps is hers alone.
+    fireEvent.click(screen.getByRole("button", { name: "Kim Park" }));
     expect(await screen.findByText("1 Found")).toBeInTheDocument();
     // A hit found by its own name, with no day, has nothing more to say: it is drawn as the one record with its door.
     fireEvent.click(await screen.findByRole("button", { name: "Open Task" }));

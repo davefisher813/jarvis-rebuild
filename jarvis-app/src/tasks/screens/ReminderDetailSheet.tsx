@@ -2,7 +2,8 @@ import { createPortal } from "react-dom";
 import type { TaskItem } from "../TasksService";
 import type { LinkedItem } from "../../notes/types";
 import { Group, Row, Note, Strip, DeleteRow } from "../../shared/FormSheet";
-import { Clock, CalendarPlus } from "../../shared/icons";
+import { Calendar, Clock, CalendarPlus } from "../../shared/icons";
+import { weekdayShortDate } from "../../shared/dateFormat";
 import { RepeatGlyph, WarningGlyph, BellGlyph } from "../../shared/glyphs";
 import { Forward, Hourglass, CircleSlash, PenLine } from "../../shared/icons";
 import { catName, catColor } from "../../shared/categories";
@@ -70,6 +71,7 @@ export default function ReminderDetailSheet({
           <Group>
             <Row tone="green" glyph={<Clock className="ic" />} label="When" meta={whenWords(r, occurrence?.date ?? null, occurrence?.time ?? null, today, area)} />
             <Row tone="sky" glyph={<RepeatGlyph />} label="Repeat" meta={timed ? describeRepeat(repeatRuleOf(r)) : "Never"} />
+            {timed && r.until && <Row tone="indigo" glyph={<Calendar className="ic" />} label="Until" meta={weekdayShortDate(r.until)} />}
             <Row tone="sand" glyph={<WarningGlyph />} label="Follow-Up" meta={followUpWords(r)} />
             {/* A ROW WITH NOTHING TO SAY SHOWS NOTHING (catalog rule 2, 2026-10-05): "Opens: This Reminder" named the thing the
                 sheet is already in. It shows only when the reminder opens something else. */}

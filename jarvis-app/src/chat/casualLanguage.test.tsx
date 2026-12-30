@@ -14,7 +14,7 @@ import { dayPlus, isoOf } from "../ai/clock";
 // title and a completion request."
 //
 // The lines and what each should end as are in casualLanguage.corpus.txt, labelled by what a person would mean and not by what the
-// app happened to do. Each is typed into the real conversation over the same small life (four tasks, three events, four people, one
+// app happened to do. " + " in a label is more than one thing written for the one line. Each is typed into the real conversation over the same small life (four tasks, three events, four people, one
 // note), every card that comes up is approved, and what was actually written is compared with the label.
 //
 // TWO RUNS. With the AI out of reach, every outcome is the app's own reading, end to end. With the AI on, the model here is a stub
@@ -60,8 +60,10 @@ function labelDay(token: string): string {
   const t = token.trim().toLowerCase(), dow = NOW.getDay();
   if (t === "today") return day(0);
   if (t === "tomorrow") return day(1);
-  const next = t.startsWith("next "), name = next ? t.slice(5) : t, i = DOW.indexOf(name);
-  if (i >= 0) return day(next ? (((8 - dow) % 7) || 7) + ((i + 6) % 7) : ((i - dow + 7) % 7) || 7);
+  // "saturday" said on a Saturday is the coming one; "this saturday" said on a Saturday is today (it failed every Saturday, 26 December 2026).
+  // And in the small hours the day he names is the one that has begun (when.ts, sameNight): "monday at 4", at six minutes past midnight on a Monday, is this one.
+  const next = t.startsWith("next "), now = t.startsWith("this ") || NOW.getHours() < 5, name = next || t.startsWith("this ") ? t.slice(5) : t, i = DOW.indexOf(name);
+  if (i >= 0) return day(next ? (((8 - dow) % 7) || 7) + ((i + 6) % 7) : ((i - dow + 7) % 7) || (now ? 0 : 7));
   const [m, d] = t.split("/").map(Number);
   const on = new Date(NOW.getFullYear(), m! - 1, d!, 12);
   if (on.getTime() < NOW.getTime() - 36 * 3600_000) on.setFullYear(on.getFullYear() + 1);
@@ -77,14 +79,18 @@ function said(w: W): string | null {
     return "start" in d || "date" in d ? `move|${name}|${"start" in d ? d.start : ""}` : null;
   }
   if (w.type === "task") {
-    if (w.op === "create") return d.reminder ? `remind|${d.text}|${(d.reminder as { time?: string }).time ?? ""}` : `task|${d.text}|${d.due ?? ""}`;
+    if (w.op === "create") return d.reminder ? `remind|${d.text}|${(d.reminder as { time?: string }).time ?? ""}` : `task|${d.text}|${d.due ?? ""}${d.recurrence ? `|${d.recurrence}` : ""}`;
     if (w.op === "del") return `deltask|${name}`;
     if (d.done === true) return `done|${name}`;
     return "due" in d ? `due|${name}|${d.due ?? ""}` : null;
   }
-  if (w.type === "note") return w.op === "create" ? "note" : `note-${w.op}`;
+  // A note put in the Trash keeps its record and gets a date on it (his 30 days).
+  if (w.type === "note") return w.op === "create" ? "note" : "deletedAt" in d && d.deletedAt ? `delnote|${name}` : `note-${w.op}`;
   if (w.type === "money_tx") return w.op === "create" ? `expense|${d.merchant ?? d.name}` : `money-${w.op}`;
-  if (/strand|fact/.test(w.type)) return "fact";
+  // What he tells it about his world is kept with his facts (26 December 2026), and a run or a weight is a health number.
+  if (/strand|fact|brain_memory/.test(w.type)) return "fact";
+  if (w.type === "metric_log") return "health";
+  if (w.type === "metric_def") return null;
   if (/decision/.test(w.type)) return "decision";
   if (/bill|ledger/.test(w.type)) return "bill";
   if (/workout|gym|set/.test(w.type)) return "set";
@@ -94,6 +100,7 @@ function said(w: W): string | null {
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 /** Does what was written match one way the label allows? */
 function fits(alt: string, wrote: string[], answered: boolean, asked: boolean): boolean {
+  if (alt.includes(" + ")) { const each = alt.split(" + "); return wrote.length === each.length && each.every((a) => wrote.some((w) => fits(a, [w], answered, asked))); }
   const [k, title = "", x = "", y = ""] = alt.split("|").map((s) => s.trim());
   if (k === "nowrite") return wrote.length === 0;
   if (k === "answer") return wrote.length === 0 && answered;
@@ -102,10 +109,10 @@ function fits(alt: string, wrote: string[], answered: boolean, asked: boolean): 
   if (wrote.length !== 1) return false;
   const [wk, wt = "", wx = "", wy = ""] = wrote[0]!.split("|");
   if (wk !== k) return false;
-  if (k === "note" || k === "fact" || k === "decision" || k === "bill" || k === "set") return true;
+  if (k === "note" || k === "fact" || k === "decision" || k === "bill" || k === "set" || k === "health") return true;
   if (!same(wt, title)) return false;
   if (k === "event") return wx === labelDay(x) && wy === y;
-  if (k === "task") return x ? wx === labelDay(x) : true;
+  if (k === "task") return (!x || wx === labelDay(x)) && (!y || wy === y);
   if (k === "due") return wx === labelDay(x);
   if (k === "remind") return x === "any" ? true : x === "morning" ? wx >= "05:00" && wx <= "11:00" : wx === x;
   if (k === "move") return wx === x;
@@ -114,6 +121,8 @@ function fits(alt: string, wrote: string[], answered: boolean, asked: boolean): 
 
 const CORPUS = readFileSync("src/chat/casualLanguage.corpus.txt", "utf8").split("\n").filter((l) => l.trim() && !l.startsWith("#"))
   .map((l) => { const [domain, line, off, onAi] = l.split(" ; ").map((s) => s.trim()); return { domain: domain!, line: line!, off: off!, on: onAi ? `${onAi} || ${off}` : off! }; });
+/** The solid button of the approval that is up, if one is. */
+const approval = (): HTMLElement | null => screen.queryAllByRole("group", { name: /^(Approval Required|Proposed Change)$/ })[0]?.querySelector<HTMLElement>(".ask-card-acts .btn") ?? null;
 const NEEDS_AI = /needs AI|isn’t on right now|isn't on right now|back online|when connected|without the AI|couldn.t read/i;
 
 async function run(withAI: boolean) {
@@ -135,17 +144,24 @@ async function run(withAI: boolean) {
     on = true;
     fireEvent.change(screen.getByRole("textbox"), { target: { value: c.line } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
-    const replies = () => [...document.querySelectorAll(".chat-thread .chat-jarvis")].map((e) => e.textContent ?? "");
-    const card = () => screen.queryByRole("button", { name: "Not Now" });
+    // A question put to him is an answer too, and it stands in the thread as a card since the team's Ask card (22 December 2026).
+    const replies = () => [...document.querySelectorAll(".chat-thread .chat-jarvis, .chat-thread .ask-card, .chat-thread .ask-plan")].map((e) => e.textContent ?? "");
+    const card = () => approval();
     for (let w = 0; w < 4000 && !replies().length && !card(); w += 40) await wait(40);
-    await wait(80);
-    // Every card that comes up is approved: the label says what should exist once he has said yes.
-    for (let i = 0; i < 3; i++) {
-      const no = card();
-      const yes = no && [...(no.parentElement?.querySelectorAll("button") ?? [])].find((b) => b !== no);
+    // Two things in one line are written one after the other: it is over when nothing more has been written for a while, and a late write counts.
+    const quiet = async () => { for (let still = 0, n = -1; still < 3; ) { await wait(50); still = log.length === n ? still + 1 : 0; n = log.length; } };
+    await quiet();
+    // Every approval that comes up is approved: the label says what should exist once he has said yes. A choice is not one: nothing on it is
+    // the app's to pick, so nothing is tapped and nothing may be written.
+    // The next approval waits as a row until he taps it (22 December 2026: never "under a thumb that is still tapping"), so it is opened first.
+    for (let i = 0; i < 4; i++) {
+      let yes = card();
+      const row = yes ? null : document.querySelector<HTMLElement>(".chat-thread .ask-row[data-mid]");
+      if (row) { await wait(480); await act(async () => { fireEvent.click(row); }); await wait(480); yes = card(); }
       if (!yes) break;
       await act(async () => { fireEvent.click(yes); });
       await wait(200);
+      await quiet();
     }
     const wrote = log.map(said).filter((s): s is string => s !== null);
     const said_ = replies(), answered = said_.length > 0 && !said_.some((r) => NEEDS_AI.test(r));
@@ -185,11 +201,11 @@ describe("casual language, 200 labelled lines", () => {
       await wait(400);
     };
     await say("coffee with Josh Rudd saturday");
-    expect(await screen.findByText("What time? · Nothing saved yet")).toBeInTheDocument();
+    // One tap keeps it for the whole day; a time said next finishes it.
+    expect(await screen.findByRole("group", { name: "Choice" })).toHaveTextContent(/What Time\?.*Nothing saved yet.*All Day/);
     expect(log.map(said).filter(Boolean)).toEqual([]);
     await say("9am");
-    const no = screen.queryByRole("button", { name: "Not Now" });
-    const yes = no && [...(no.parentElement?.querySelectorAll("button") ?? [])].find((b) => b !== no);
+    const yes = approval();
     if (yes) { await act(async () => { fireEvent.click(yes); }); await wait(300); }
     expect(log.map(said).filter(Boolean)).toEqual([`event|Coffee with Josh Rudd|${labelDay("sat")}|09:00`]);
     cleanup();

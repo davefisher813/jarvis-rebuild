@@ -63,7 +63,8 @@ export default function RecordingCard({ stream, startedAt, writing, onStop }: {
         {Array.from({ length: BARS }, (_, i) => <span key={i} ref={(el) => { bars.current[i] = el; }} className="rec-bar" />)}
       </div>
       <div className="rec-line">
-        <span className="rec-state">{writing ? "Writing It Down" : "Listening"}</span>
+        {/* Listening is said once the microphone is open (26 December 2026): said before, it is the word that cost him his first one. */}
+        <span className="rec-state">{writing ? "Writing It Down" : startedAt ? "Listening" : "Starting"}</span>
         {!writing && startedAt && <span className="rec-clock">{left <= 10 ? `Stops in ${Math.max(0, left)}` : clock}</span>}
       </div>
       {!writing && <button type="button" className="btn btn-primary btn-block" onClick={onStop}>Done Talking</button>}

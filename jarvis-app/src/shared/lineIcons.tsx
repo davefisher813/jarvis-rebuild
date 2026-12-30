@@ -3,7 +3,7 @@ import {
   AppleLogo, AppWindow, ArrowCounterClockwise, ArrowsClockwise, ArrowsOut, Barbell, Bed, BellSimple, BellSlash, BookOpen, Brain, Briefcase,
   Browser, CalendarBlank, CalendarCheck, CaretCircleLeft, ChartBar, ChatCircle, ChatCircleText, CheckCircle,  ClockCounterClockwise,
   Clock, Cloud, Coins, Confetti, CurrencyDollar, Database, DeviceMobile, DownloadSimple, Drop, EnvelopeSimple, Export, Eye, FileText, Flag,
-  Flask, Folder, Gauge, Gear, Globe, HandPalm, Info, Key, Layout, Lifebuoy, Lightbulb, LinkSimple, ListChecks, LockKey, MagnifyingGlass, Monitor, Moon,
+  Flask, Folder, Gauge, Gear, Globe, HandPalm, Info, Key, Layout, Lifebuoy, Lightbulb, LinkSimple, ListChecks, LockKey, MagnifyingGlass, Microphone, Monitor, Moon,
   Package, Palette, Paperclip, PaperPlaneTilt, PencilSimple, PersonSimpleRun, PlayCircle, PlusCircle, Prohibit, Question, Receipt, Robot,
   RocketLaunch, Ruler, ShieldCheck, SignOut, Signature, SpeakerHigh, Stack, Sun, Tag, Target, Television, TextAa, Timer, Trash, TrendUp, UserCircle,
   UsersThree, Vibrate, Warning, Wrench, XCircle } from "./filledIcons";
@@ -23,7 +23,7 @@ const ICONS = set({
   device: [<DeviceMobile {...P} />], download: [<DownloadSimple {...P} />], edit: [<PencilSimple {...P} />], everyone: [<UsersThree {...P} />], export: [<Export {...P} />], eye: [<Eye {...P} />],
   file: [<FileText {...P} />], flag: [<Flag {...P} />], full: [<ArrowsOut {...P} />], gauge: [<Gauge {...P} />], gear: [<Gear {...P} />], globe: [<Globe {...P} />], goal: [<Target {...P} />, "fam-shared"],
   hand: [<HandPalm {...P} />], help: [<Lifebuoy {...P} />], history: [<ClockCounterClockwise {...P} />], idea: [<Lightbulb {...P} />, "fam-work"], info: [<Info {...P} />], key: [<Key {...P} />],
-  lab: [<Flask {...P} />], latest: [<RocketLaunch {...P} />], layers: [<Stack {...P} />], layout: [<Layout {...P} />], link: [<LinkSimple {...P} />], lock: [<LockKey {...P} />], mail: [<EnvelopeSimple {...P} />, "fam-people"],
+  lab: [<Flask {...P} />], latest: [<RocketLaunch {...P} />], layers: [<Stack {...P} />], layout: [<Layout {...P} />], link: [<LinkSimple {...P} />], lock: [<LockKey {...P} />], mail: [<EnvelopeSimple {...P} />, "fam-people"], mic: [<Microphone {...P} />],
   money: [<CurrencyDollar {...P} />, "fam-money"], morning: [<Sun {...P} />], motion: [<PersonSimpleRun {...P} />], night: [<Moon {...P} />], off: [<Prohibit {...P} />], palette: [<Palette {...P} />, "fam-shared"],
   play: [<PlayCircle {...P} />], privacy: [<ShieldCheck {...P} />], project: [<Folder {...P} />, "fam-people"], question: [<Question {...P} />], quiet: [<BellSlash {...P} />], read: [<BookOpen {...P} />],
   receipt: [<Receipt {...P} />, "fam-money"], redo: [<ArrowCounterClockwise {...P} />], ruler: [<Ruler {...P} />], screen: [<Monitor {...P} />], search: [<MagnifyingGlass {...P} />], select: [<ListChecks {...P} />],

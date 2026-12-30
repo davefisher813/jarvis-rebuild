@@ -375,7 +375,7 @@ describe("receiptLine speaks each derivation's own numbers", () => {
   });
 });
 
-// BRAIN-F-12 (2026-09-05): "Add One Thing" stuck on "Saving..." after a
+// BRAIN-F-12 (2026-09-05): "Add One Thing" stuck on "Saving…" after a
 // dropped connection. The write had no guard, so a throw skipped the reset
 // and the only exit was leaving the page, which loses what was typed.
 import { WRITE_FAILED_MESSAGE } from "../../shared/guard";
@@ -405,7 +405,7 @@ describe("StrandsPage write guard (BRAIN-F-12)", () => {
       fireEvent.click(screen.getByText("Save"));
       await waitFor(() => expect(seen).toContain(WRITE_FAILED_MESSAGE));
       await waitFor(() => expect(screen.getByText("Save")).toBeInTheDocument());
-      expect(screen.queryByText("Saving...")).not.toBeInTheDocument();
+      expect(screen.queryByText("Saving…")).not.toBeInTheDocument();
       expect(screen.getByDisplayValue("Writes best at night")).toBeInTheDocument();
     } finally {
       stop();
@@ -461,7 +461,7 @@ describe("What JARVIS Knows says one word per detector", () => {
     expect(words.every((w) => w === "Known" || w === "Almost There" || w === "Waiting")).toBe(true);
     expect(container.querySelectorAll(".rdy-why").length).toBe(0);
     // Title Case, no arrows typed into it (Dave 2026-10-05, the review).
-    expect(screen.getByText("The Numbers Behind These Live in Settings Under Learning Lab")).toBeInTheDocument();
+    expect(screen.getByText("The Numbers Behind These Live in Learning Lab")).toBeInTheDocument();
     expect(container.textContent).not.toContain("\u203A");
     // The same row as the facts below it: a title, the word and the count as its facts, a chevron.
     for (const r of detectorRows(container)) {

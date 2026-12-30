@@ -1,3 +1,5 @@
+import { noteReload } from "../shared/startNote";
+import { reloadWhenSafe } from "../shared/reloadWhenSafe";
 import { createElement, lazy, type ComponentProps, type ComponentType } from "react";
 
 // THE TAB THAT NEVER LOADED (Dave 2026-08-30, screenshot: the More tab
@@ -59,7 +61,8 @@ export async function recoverImport<T>(load: () => Promise<T>, fx: RecoveryEffec
   const timeoutMs = fx.timeoutMs ?? TIMEOUT_MS;
   const retryPauseMs = fx.retryPauseMs ?? RETRY_PAUSE_MS;
   const storage = fx.storage ?? sessionStore();
-  const reload = fx.reload ?? (() => window.location.reload());
+  // Like every other reload the app makes itself, it waits while words, a sheet or a workout would be lost (26 December 2026).
+  const reload = fx.reload ?? (() => reloadWhenSafe(() => { noteReload("page"); window.location.reload(); }));
 
   try {
     return await withTimeout(load(), timeoutMs);
@@ -114,7 +117,7 @@ export async function warmPages(gap = 250): Promise<void> {
  *  a rule the config lacks is itself a lint ERROR here, caught 2026-08-31.) */
 export function lazyWithRecovery<T extends ComponentType<any>>(
   load: () => Promise<{ default: T }>,
-): ((props: ComponentProps<T>) => ReturnType<typeof createElement>) & { preload: () => void } {
+): ((props: ComponentProps<T>) => ReturnType<typeof createElement>) & { preload: () => Promise<void> } {
   // A failed lazy stays in place for a beat: React re-renders the suspended
   // tree the instant the rejection lands, and swapping right then would make
   // a permanently broken chunk retry forever instead of reaching the boundary.
@@ -136,8 +139,7 @@ export function lazyWithRecovery<T extends ComponentType<any>>(
     }
     return createElement(current as ComponentType<any>, props);
   };
-  Wrapper.preload = () => {
-    load().catch(() => {});
-  };
+  // It never rejects, and it settles when the code is here or has failed: the launch screen waits on it (shared/splash.ts).
+  Wrapper.preload = (): Promise<void> => load().then(() => {}, () => {});
   return Wrapper;
 }

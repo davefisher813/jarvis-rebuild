@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor, act } from "@testing-library/react"
 import "@testing-library/jest-dom";
 import { NotesProvider } from "../data/NotesProvider";
 import BackupPage from "./BackupPage";
+import { BackupService } from "../backup/BackupService";
 
 // S3-Q16 (2026-09-04): BackupPage had no test file at all before this one.
 // The page-level flow (export button -> saveBackupFile -> receipt copy) is
@@ -98,5 +99,27 @@ describe("BackupPage import receipt", () => {
     await screen.findByText(/Backup from 2026-09-01/);
     fireEvent.click(screen.getByText("Import"));
     await screen.findByText(/^Imported 1 Item · Duplicates Skipped$/);
+  });
+});
+
+// 26 December 2026: what he deleted for good stays deleted, he is told how many, and bringing them back is his own tap.
+describe("BackupPage import, what he deleted for good", () => {
+  it("says how many stay deleted, and brings them back only when he taps it", async () => {
+    const importBundle = vi.spyOn(BackupService.prototype, "importBundle")
+      .mockResolvedValueOnce({ imported: 0, unsupportedTypes: [], leftInTrash: 0, leftDeleted: 2, unchecked: 0 })
+      .mockResolvedValueOnce({ imported: 2, unsupportedTypes: [], leftInTrash: 0, leftDeleted: 0, unchecked: 0 });
+    const { container } = render(<NotesProvider userId="u1"><BackupPage onBack={() => {}} /></NotesProvider>);
+    const words = JSON.stringify({ app: "jarvis", version: 2, exportedAt: "2026-12-01T00:00:00Z", items: [{}, {}] });
+    // jsdom's File has no text().
+    const file = Object.assign(new File([words], "b.json", { type: "application/json" }), { text: async () => words });
+    fireEvent.change(container.querySelector("input[type=file]")!, { target: { files: [file] } });
+    fireEvent.click(await screen.findByText("Import"));
+    await screen.findByText("Nothing New · 2 You Deleted Stay Deleted");
+    expect(importBundle.mock.calls[0]![1]).toEqual({ bringBack: false });
+    fireEvent.click(screen.getByText("Bring Back 2 You Deleted"));
+    await screen.findByText("Imported 2 Items · Duplicates Skipped");
+    expect(importBundle.mock.calls[1]![1]).toEqual({ bringBack: true });
+    expect(screen.queryByText(/^Bring Back/)).not.toBeInTheDocument();
+    importBundle.mockRestore();
   });
 });

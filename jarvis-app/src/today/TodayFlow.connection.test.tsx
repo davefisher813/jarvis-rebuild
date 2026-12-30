@@ -12,8 +12,12 @@
 // a tone disc. It is the problem row (the Email strip, whole: one amber, --warn-fill, and no tone of its own), directly under the
 // greeting. A strip has no neutral, so the two slate states are this row too, in the key's amber, as the Email tab's own status
 // sheet already draws them (amber facts). So what is held here is no longer a disc's tone but the row: that every state is the
-// one strip, with the Email banner's words, the verb only where Reconnect can help, a door to Connections, and no card for it
-// in the stream.
+// one strip, with the Email banner's words, a door to Connections, and no card for it in the stream.
+//
+// EVERY PROBLEM CARRIES ITS FIX (Dave, 26 December 2026, on his Needs You page, where "Mail Not Updating" had nothing to tap: "We should
+// have action buttons for problems when we can do it ... Just don't give me problems without solutions all day."). This suite held "the
+// verb only where Reconnect can help", and its Reconnect was a trip to Connections. By his later word every state names its fix on the
+// row and the tap mends it there; the words are still the door to Connections.
 //
 // The REAL Today page, over the real services in an in-memory Store, with the proven status seeded where the status hook reads it
 // first (its own stored answer), built by the real deriveStatus.
@@ -53,18 +57,18 @@ const OK = { ok: true as const, scope: SCOPE };
 const READ_OK = { ok: true, status: 200, emailAddress: ME };
 const incident = (kind: "auth" | "degraded", id = kind === "auth" ? "JC-0A1B2C3D" : "JC-AAAA1111") => ({ id, kind, openedAt: new Date(Date.now() - 3600e3).toISOString(), cause: kind === "auth" ? null : "failures" });
 
-// `words` are the row's parts in order; `reconnect` is whether the verb is offered (only for a confirmed loss of the grant).
-interface Case { name: string; status: AccountStatus; offline?: boolean; words: string[]; reconnect: boolean }
+// `words` are the row's parts in order; `fix` is the verb the row carries. No state has none.
+interface Case { name: string; status: AccountStatus; offline?: boolean; words: string[]; fix: "Reconnect" | "Try Now" | "Check Again" }
 const CASES: Case[] = [
-  { name: "an open auth incident (a lost grant)", status: proof({ ok: false, error: "invalid_grant" }, null, { incident: incident("auth"), paused: { replies: 1, other: 0 } }), words: ["Gmail Needs Reconnecting", ME], reconnect: true },
-  { name: "an open degraded incident (an outage that has lasted)", status: proof({ thrown: true }, null, { incident: incident("degraded"), paused: { replies: 0, other: 0 } }), words: ["Gmail Isn't Updating", ME], reconnect: false },
-  { name: "a lost grant the server has not opened an incident for yet", status: proof({ ok: false, error: "invalid_grant" }, null, { incident: null }), words: ["Gmail Needs Reconnecting", ME], reconnect: true },
-  { name: "rate limiting, no incident", status: proof(OK, { ok: false, status: 429 }, { incident: null }), words: ["Temporarily Limited", ME], reconnect: false },
-  { name: "an outage, no incident", status: proof(OK, { ok: false, status: 503 }, { incident: null }), words: ["Service Unavailable", ME], reconnect: false },
-  { name: "Gmail refusing the check, no incident", status: proof(OK, { ok: false, status: 403 }, { incident: null }), words: ["Can't Read Mail", ME], reconnect: false },
-  { name: "a day without a sync, no incident", status: { ...proof(OK, READ_OK, { incident: null }), delivery: { kind: "poll", liveness: "stale" } }, words: ["Mail Not Updating", ME], reconnect: false },
+  { name: "an open auth incident (a lost grant)", status: proof({ ok: false, error: "invalid_grant" }, null, { incident: incident("auth"), paused: { replies: 1, other: 0 } }), words: ["Gmail Needs Reconnecting", ME], fix: "Reconnect" },
+  { name: "an open degraded incident (an outage that has lasted)", status: proof({ thrown: true }, null, { incident: incident("degraded"), paused: { replies: 0, other: 0 } }), words: ["Gmail Isn't Updating", ME], fix: "Try Now" },
+  { name: "a lost grant the server has not opened an incident for yet", status: proof({ ok: false, error: "invalid_grant" }, null, { incident: null }), words: ["Gmail Needs Reconnecting", ME], fix: "Reconnect" },
+  { name: "rate limiting, no incident", status: proof(OK, { ok: false, status: 429 }, { incident: null }), words: ["Temporarily Limited", ME], fix: "Try Now" },
+  { name: "an outage, no incident", status: proof(OK, { ok: false, status: 503 }, { incident: null }), words: ["Service Unavailable", ME], fix: "Try Now" },
+  { name: "Gmail refusing the check, no incident", status: proof(OK, { ok: false, status: 403 }, { incident: null }), words: ["Can't Read Mail", ME], fix: "Reconnect" },
+  { name: "a day without a sync, no incident", status: { ...proof(OK, READ_OK, { incident: null }), delivery: { kind: "poll", liveness: "stale" } }, words: ["Mail Not Updating", ME], fix: "Reconnect" },
   // The two states X2 kept neutral. One word for offline (the date line already says so, and the Email status sheet says only that).
-  { name: "the phone offline (nothing proven wrong)", status: proof(OK, READ_OK, { incident: null }), offline: true, words: ["Offline"], reconnect: false },
+  { name: "the phone offline (nothing proven wrong)", status: proof(OK, READ_OK, { incident: null }), offline: true, words: ["Offline"], fix: "Check Again" },
 ];
 
 const seedStatus = (accounts: AccountStatus[]) => {
@@ -96,7 +100,7 @@ describe("Today's connection problem is the one amber row (issues 107 X2 and 106
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); Object.defineProperty(navigator, "onLine", { value: true, configurable: true }); });
 
-  it.each(CASES)("$name: one strip, the Email banner's words, the verb only where Reconnect helps", async (c) => {
+  it.each(CASES)("$name: one strip, the Email banner's words, and its fix on the row", async (c) => {
     // Where the hook looks first, and what the status route answers if it is asked: the same proof.
     seedStatus([c.status]);
     if (c.offline) Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
@@ -117,13 +121,15 @@ describe("Today's connection problem is the one amber row (issues 107 X2 and 106
     expect(hero.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const stream = container.querySelector(".heads-up-stream");
     if (stream) expect(strip.compareDocumentPosition(stream) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // The verb: Reconnect only for a confirmed loss; its door, like the words', is Connections.
-    const verbs = within(strip).queryAllByRole("button", { name: "Reconnect" });
-    expect(verbs).toHaveLength(c.reconnect ? 1 : 0);
-    if (c.reconnect) { fireEvent.click(verbs[0]!); await waitFor(() => expect(go).toHaveBeenCalledTimes(1)); }
-    // The words take you to Connections too (the whole row is a door).
+    // The verb: exactly one, the one that mends this state, and its tap is not a trip to Connections.
+    const verbs = within(strip).getAllByRole("button").filter((b) => ["Reconnect", "Try Now", "Check Again"].includes(b.textContent ?? ""));
+    expect(verbs.map((b) => b.textContent)).toEqual([c.fix]);
+    fireEvent.click(verbs[0]!);
+    await waitFor(() => expect(verbs[0]).not.toBeDisabled());
+    expect(go).not.toHaveBeenCalled();
+    // The words are the door to Connections.
     fireEvent.click(within(strip).getByRole("button", { name: new RegExp(c.words[0]!) }));
-    await waitFor(() => expect(go).toHaveBeenCalledTimes(c.reconnect ? 2 : 1));
+    await waitFor(() => expect(go).toHaveBeenCalledTimes(1));
   });
 
   // THE FALSE AMBER BANNER (Dave 2026-10-13: "Status Unconfirmed, dave@bffsa.org" all day on a healthy connection). An answer too old to trust is
@@ -225,8 +231,9 @@ describe("Today's connection problem is the one amber row (issues 107 X2 and 106
     fireEvent.click(document.querySelector("[data-problem='connection'] .swipe-away-key")!);
     await waitFor(() => expect(document.querySelector("[data-problem='connection']")).toBeNull());
     const line = [...document.querySelectorAll(".hg-line")].find((l) => l.textContent?.includes("Gmail Needs Reconnecting"))!;
-    expect(door).not.toHaveBeenCalled();
+    // The line names its fix at the right, and the tap is that fix, not a trip to Connections (26 December 2026).
+    expect(line.querySelector(".hg-line-act")?.textContent).toBe("Reconnect");
     fireEvent.click(line);
-    expect(door).toHaveBeenCalledTimes(1);
+    expect(door).not.toHaveBeenCalled();
   });
 });

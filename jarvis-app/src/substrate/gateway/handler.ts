@@ -24,9 +24,11 @@ import { authorize, type Operation } from "../authz/engine";
 import type { Flag } from "../flagList";
 import type { AgentCapability, AgentMode } from "../contracts";
 import {
-  ACTION_OF, GOES_ON_WHEN_STOPPED, LIMITS, PARAM_SCHEMAS, PROTOCOL_ERRORS, PROTOCOL_VERSION, REQUEST_SCHEMA, isErrorCode, protocolError,
+  ACTION_OF, GOES_ON_WHEN_STOPPED, INTAKE_SAID, LIMITS, PARAM_SCHEMAS, PROTOCOL_ERRORS, PROTOCOL_VERSION, REQUEST_SCHEMA, isErrorCode, protocolError,
   type AgentMethod, type ErrorCode, type ProtocolError,
 } from "./protocol";
+import { comingIn, connectedAgain, handed, handedAlready, notRead, type Visits } from "./entry";
+import { answerIntake, isUnread, readEntry, readIntake, undoIntake, type Answered, type Asked, type IntakeDesk } from "./intakeDesk";
 
 export interface RpcResult { data: unknown; error: { code?: string; message?: string } | null }
 export type Rpc = (fn: string, args: Record<string, unknown>) => Promise<RpcResult>;
@@ -44,22 +46,19 @@ export interface GatewayDeps {
   sleep?: (ms: number) => Promise<void>;
   /** Turns the rows the database hands over (0093, intake_rows) into the intake an assistant reads. Handed in by the edge wrapper, because
    *  it is built with the app's own calendar and reminder rules and the substrate imports none of the app. Absent: the intake says unavailable. */
-  intake?: (rows: unknown, nowMs: number, after?: unknown) => unknown;
+  intake?: (rows: unknown, nowMs: number, opts?: { after?: unknown; left?: ReadonlySet<string> | null }) => unknown;
+  /** The same rows in short, for an assistant that came in by another door than check-in (entry.ts). */
+  intakeEntry?: (rows: unknown, nowMs: number, left?: ReadonlySet<string> | null) => unknown;
+  /** The same rows as the desk its answers are checked at. `off`: he has not opened his day to this assistant. Null: they could not be read. */
+  intakeDesk?: (rows: unknown, nowMs: number) => IntakeDesk | { off: string } | null;
+  /** What this assistant raised lately and he took off his list himself. Null: that could not be read. */
+  leftAlone?: (owner: string, conn: string) => Promise<string[] | null>;
+  /** When each seat was last handed the intake. Absent: only check-in and `intake` hand it over, as before 27 December 2026. */
+  visits?: Visits;
   /** The build flags this deploy has on. Absent means none: record.push answers UNAVAILABLE. */
   flags?: ReadonlySet<Flag>;
   /** The stop switch for writes (protocol.ts, STARTS_A_CHANGE). True: no assistant starts a change on this deploy. */
   writesStopped?: boolean;
-}
-
-/** The intake for one connection. Never throws and never fails its caller: what cannot be read is said as unavailable, never as empty. */
-async function intakeFor(deps: GatewayDeps, owner: string, conn: string, after?: unknown): Promise<unknown> {
-  const no = (reason: string) => ({ state: "unavailable", reason });
-  if (!deps.intake) return no("This server does not build the intake");
-  try {
-    const r = await deps.rpc("intake_rows", { p_owner: owner, p_connection: conn });
-    if (r.error) return no("His day could not be read just now; this is not the same as nothing being there");
-    return deps.intake(r.data, (deps.now?.() ?? new Date()).getTime(), after);
-  } catch { return no("His day could not be read just now; this is not the same as nothing being there"); }
 }
 
 export interface GatewayRequest {
@@ -69,6 +68,11 @@ export interface GatewayRequest {
   /** The MCP door's own probe (initialize asks `capabilities` once to test the key): its body is never shown to the assistant, so
    *  it must not take the Room's pending messages. Nothing an agent sends can set this. */
   quietRoom?: boolean;
+  /** The door's own looks for the events it passes on (mcp.ts): only the messages in them are shown to anybody, so the intake must not ride on one
+   *  and be lost. */
+  quietEntry?: boolean;
+  /** The MCP door's `initialize`: an assistant has just connected, so whatever it calls next is its coming in (entry.ts). */
+  connecting?: boolean;
 }
 
 export interface GatewayResponse {
@@ -99,6 +103,7 @@ interface ResolvedAgent {
 
 export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps): Promise<GatewayResponse> {
   const cid = deps.correlationId();
+  const began = (deps.now ? deps.now() : new Date()).getTime();
   if (req.method !== "POST") return { status: 405, body: protocolError("INVALID_PAYLOAD", cid) };
   const bytes = new TextEncoder().encode(req.bodyText).length;
   const tooBig = (max: number) => fail("INVALID_PAYLOAD", cid, undefined, `The request is over its limit of ${max} bytes.`);
@@ -117,7 +122,12 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
   if (!token.startsWith(AGENT_TOKEN_PREFIX) || token.length < AGENT_TOKEN_PREFIX.length + 32) return fail("AUTH_REQUIRED", cid);
   const hash = await deps.sha256(token);
   const who = await deps.rpc("agent_resolve_token", { p_token_hash: hash });
-  if (who.error) return fail("UNAVAILABLE", cid);
+  // A database that cannot answer is not asked again at once: a wait that could not even start holds its answer back a moment, and says when to come back.
+  const notNow = async (): Promise<GatewayResponse> => {
+    if (method === "room.wait") await deps.sleep?.(LIMITS.waitBackoffMs[2]);
+    return fail("UNAVAILABLE", cid, { "retry-after": "5" });
+  };
+  if (who.error) return notNow();
   const agent = who.data as ResolvedAgent | null;
   if (!agent || typeof agent.connection_id !== "string") return fail("AUTH_REQUIRED", cid);
   if (agent.status === "revoked") return fail("CONNECTION_REVOKED", cid);
@@ -125,7 +135,7 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
 
   // 3. The bucket.
   const rate = await deps.rpc("agent_rate_take", { p_connection: agent.connection_id, p_cost: 1 });
-  if (rate.error) return fail("UNAVAILABLE", cid);
+  if (rate.error) return notNow();
   if (rate.data !== true) return fail("RATE_LIMITED", cid, { "retry-after": "5" });
 
   // 3b. The stop switch for writes. Refused before the payload is even read and before any function runs: nothing is started,
@@ -138,6 +148,8 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
   // 4. The params, strictly, and no authority anywhere in a payload.
   const pv = validate(params, PARAM_SCHEMAS[method]);
   if (!pv.ok) {
+    // An answer of up to forty findings says which one is wrong, and how: "answers[2].reason is longer than 200".
+    if (method.startsWith("intake")) return fail("INVALID_PAYLOAD", cid, undefined, `${PROTOCOL_ERRORS.INVALID_PAYLOAD.safe_message} ${pv.path.replace(/^\$\.?/, "") || "params"}: ${pv.reason}.`);
     const said = method === "room.post" ? (params as { body?: unknown } | null)?.body : undefined;
     const long = typeof said === "string" && said.length > LIMITS.roomBody;
     return fail("INVALID_PAYLOAD", cid, undefined, long ? `A Room message holds up to ${LIMITS.roomBody} characters; this one has ${said.length}.` : undefined);
@@ -177,7 +189,7 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
   const action = ACTION_OF[method];
   if (action) {
     const t = await deps.rpc("agent_hub_tier", { p_owner: agent.owner_id, p_connection: agent.connection_id, p_action: action });
-    if (t.error) return fail("UNAVAILABLE", cid);
+    if (t.error) return notNow();
     if ((t.data as { tier?: unknown } | null)?.tier === "never") {
       await deps.rpc("access_denied_record", { p_owner: agent.owner_id, p_connection: agent.connection_id, p_method: method, p_code: "POLICY_NEVER" }).then(() => undefined, () => undefined);
       return fail("POLICY_NEVER", cid);
@@ -195,17 +207,74 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
   // Since 0083 the lead is a DELIVERY: handed over, never marked seen; the runtime acknowledges it (room_ack, or the ids passed to its
   // next room_wait) or it is handed over again 30 seconds later. Without 0083, 0080's take runs exactly as before.
   const seat = typeof p.seat === "string" ? p.seat : "";
+  // 4e. COMING IN (entry.ts): whatever a seat calls first, the answer leads with what matters to him right now. It is read beside the call and never
+  // in front of it. A held wait is the one call that has to know first: it answers at once with it instead of holding, with any message it is owed.
+  const again = deps.visits && (req.connecting || method === "wake.open") ? connectedAgain(deps.visits, owner, conn, began).catch(() => undefined) : null;
+  const entry = req.quietRoom || req.quietEntry || NO_ENTRY.has(method) ? null : enter(deps, owner, conn, seat);
   const wake = req.quietRoom || NO_LEAD.has(method) ? null
     : await leadRoom(deps, owner, conn, seat, method);
-  const out = await dispatch(method, p, owner, conn, cid, deps);
-  if (!wake || !out.body || typeof out.body !== "object" || Array.isArray(out.body)) return out;
-  return { ...out, body: { room: wake, ...(out.body as Record<string, unknown>) } };
+  const out = method === "room.wait" ? await roomWait(deps, owner, conn, (await entry) ? { ...p, wait_seconds: 0 } : p, cid, began)
+    : await dispatch(method, p, owner, conn, cid, deps);
+  await again;
+  if (!out.body || typeof out.body !== "object" || Array.isArray(out.body)) return out;
+  // A refusal is not a visit: the call after it leads.
+  const came = out.status < 400 ? await entry : null, intake = came && (await came.claim()) ? { intake: came.intake } : null;
+  if (!wake && !intake) return out;
+  return { ...out, body: { ...(wake ? { room: wake } : {}), ...intake, ...(out.body as Record<string, unknown>) } };
+}
+
+/** What never leads with the intake: what hands it over or answers it itself, an acknowledgement, what is over the moment it is done, and an app's
+ *  own feed, which is no assistant's. */
+const NO_ENTRY: ReadonlySet<AgentMethod> = new Set([
+  "checkin", "intake", "intake.answer", "intake.undo", "intake.section", "room.ack", "wake.open", "connection.revoke", "record.push",
+]);
+
+/** The intake this call is to lead with, if its seat is coming in. `claim` says whether it is this call's to hand over, and writes that down. */
+async function enter(deps: GatewayDeps, owner: string, conn: string, seat: string): Promise<{ intake: unknown; claim: () => Promise<boolean> } | null> {
+  const v = deps.visits;
+  if (!v || !deps.intakeEntry) return null;
+  const now = (deps.now?.() ?? new Date()).getTime();
+  try {
+    const due = await comingIn(v, owner, conn, seat, now);
+    if (!due) return null;
+    const intake = await readEntry(deps, owner, conn);
+    // One that could not be read is said once and is no visit: it is tried again, though not with every call.
+    return { intake, claim: async () => { if (!isUnread(intake)) return handed(v, owner, conn, seat, now, due.was); notRead(v, conn, seat, now); return true; } };
+  } catch { return null; }
+}
+
+/** The whole intake, for the two calls that are the asking for it: that seat has it, and its next call does not lead with it again. */
+async function handOver(deps: GatewayDeps, owner: string, conn: string, p: Record<string, unknown>): Promise<unknown> {
+  const v = deps.visits, was = v?.read(owner, conn).catch(() => undefined);
+  const intake = await readIntake(deps, owner, conn, "whole", p.after);
+  if (v && !isUnread(intake)) await handedAlready(v, owner, conn, typeof p.seat === "string" ? p.seat : "", (deps.now?.() ?? new Date()).getTime(), await was);
+  return intake;
+}
+
+/** The receipts as the answer to the call. One finding by itself answers in the shape it always has, with its receipt beside it. */
+function receipts(a: Answered, cid: string, single: boolean): GatewayResponse {
+  if ("unread" in a) return fail("UNAVAILABLE", cid);
+  if ("off" in a) return fail("POLICY_NEVER", cid, undefined, a.off || undefined);
+  const [r] = a.receipts, done = a.receipts.filter((x) => x.ok).length;
+  return { status: 200, body: single && r ? { protocol_version: PROTOCOL_VERSION, ...r } : { protocol_version: PROTOCOL_VERSION, ok: done === a.receipts.length, done, not_done: a.receipts.length - done, receipts: a.receipts } };
 }
 
 /** The methods that hand the Room over themselves, so the ping never doubles them. */
 const HANDS_OVER_ROOM: ReadonlySet<AgentMethod> = new Set(["room.read", "room.wait", "checkin", "connection.revoke"]);
 
-export interface RoomWake { rang: true; messages: unknown[]; cursor: string; needs_ack?: true }
+export interface RoomWake { rang: true; messages: unknown[]; cursor: string; needs_ack?: true; more?: number }
+
+/** A HAND-OVER IS A PAGE, NEWEST FIRST (27 December 2026). A seat that had fallen behind was handed 200 old messages on every call, about
+ *  330 KB and twice that through the connector door, and the message that had just woken it was not among them. With 0104 the database
+ *  hands over the newest 20 and counts the rest (`waiting`). Where 0104 has not been applied the page is cut here, to the newest of what
+ *  came, so no answer is that heavy on either database. `more` is how many are not in this answer: read them with room.read and confirm
+ *  them with room.ack. Nothing is confirmed for anyone here. */
+export const ROOM_PAGE = 20;
+export function roomPage<T>(messages: T[], waiting: unknown): { messages: T[]; more: number } {
+  const shown = messages.length > ROOM_PAGE ? messages.slice(-ROOM_PAGE) : messages;
+  const counted = typeof waiting === "number" && Number.isFinite(waiting) && waiting > 0 ? Math.floor(waiting) : 0;
+  return { messages: shown, more: counted + (messages.length - shown.length) };
+}
 
 /** The methods that never lead with the Room under 0083: the wait hands it over itself, an ack is the answer to it. */
 const NO_LEAD: ReadonlySet<AgentMethod> = new Set(["room.wait", "room.ack", "wake.open", "connection.revoke"]);
@@ -223,11 +292,12 @@ async function leadRoom(deps: GatewayDeps, owner: string, conn: string, seat: st
 async function deliverRoom(deps: GatewayDeps, owner: string, conn: string, seat: string): Promise<RoomWake | null | undefined> {
   try {
     const r = await deps.rpc("continuity_room_deliver", { p_owner: owner, p_connection: conn, p_seat: seat, p_wait_ms: 0, p_ack: null, p_hold: false });
-    const d = r.data as { messages?: unknown } | null;
+    const d = r.data as { messages?: unknown; waiting?: unknown } | null;
     if (r.error || !d || !Array.isArray(d.messages)) return undefined;
     if (!d.messages.length) return null;
-    const last = d.messages.at(-1) as { at?: unknown };
-    return { rang: true, messages: d.messages, cursor: String(last.at ?? ""), needs_ack: true };
+    const page = roomPage(d.messages as unknown[], d.waiting);
+    const last = page.messages.at(-1) as { at?: unknown };
+    return { rang: true, messages: page.messages, cursor: String(last.at ?? ""), needs_ack: true, ...(page.more ? { more: page.more } : {}) };
   } catch {
     return undefined;
   }
@@ -460,15 +530,22 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
       if (out.status !== 200) return out;
       // THE INTAKE LEADS (Dave, 24 December 2026): the first thing in what an assistant is handed, every time, before its own work. Read
       // after the check-in itself answered, so a refused connection learns nothing of his day, and it can never fail the check-in.
-      const intake = await intakeFor(deps, owner, conn);
+      const intake = await handOver(deps, owner, conn, p);
       // How receipt works, handed over at the first touch (Dot, 22 December: "My checkin does not advertise an ACK method or seat").
       return { ...out, body: { intake, ...(out.body as Record<string, unknown>), receipt: ROOM_RECEIPT } };
     }
-    case "intake":
-      return { status: 200, body: { protocol_version: PROTOCOL_VERSION, intake: await intakeFor(deps, owner, conn, p.after) } };
+    case "intake": {
+      return { status: 200, body: { protocol_version: PROTOCOL_VERSION, intake: await handOver(deps, owner, conn, p) } };
+    }
     case "intake.answer": {
-      const r = await deps.rpc("intake_answer", { p_owner: owner, p_connection: conn, p_key: p.key, p_rev: p.rev, p_disposition: p.disposition, p_reason: p.reason ?? null, p_until: p.until ?? null });
-      return answer(r, cid);
+      const { answers, ...one } = p as { answers?: Asked[] } & Partial<Asked>, single = one.key !== undefined || one.rev !== undefined || one.disposition !== undefined;
+      if (single ? answers !== undefined || !one.key || !one.rev || !one.disposition : !answers?.length) return fail("INVALID_PAYLOAD", cid, undefined, INTAKE_SAID.one);
+      return receipts(await answerIntake(deps, owner, conn, single ? [one as Asked] : answers!), cid, single);
+    }
+    case "intake.undo": {
+      const keys = p.keys as string[];
+      if (!keys.length) return fail("INVALID_PAYLOAD", cid, undefined, INTAKE_SAID.noKeys);
+      return receipts(await undoIntake(deps, owner, conn, keys), cid, false);
     }
     case "intake.section": {
       const r = await deps.rpc("intake_section_set", { p_owner: owner, p_connection: conn, p_lines: p.lines });
@@ -500,7 +577,7 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
       return answer(r, cid);
     }
     case "room.wait":
-      return roomWait(deps, owner, conn, p, cid);
+      return fail("UNAVAILABLE", cid); // answered before the switch: it needs to know when the call began
     case "connection.revoke":
       // A person revokes, from JARVIS, signed in as themselves. An agent
       // cannot revoke itself or anyone else through this door.
@@ -529,7 +606,7 @@ interface RoomMessage { id: string; from_connection: string | null; at: string }
 // while the call is held ends it with POLICY_NEVER. A database without 0080 is looked at once a second, as the doorbell always
 // was. The cursor is the database's own time of the newest message seen, handed back so the reopened call misses nothing posted
 // between two calls.
-async function roomWait(deps: GatewayDeps, owner: string, conn: string, p: Record<string, unknown>, cid: string): Promise<GatewayResponse> {
+async function roomWait(deps: GatewayDeps, owner: string, conn: string, p: Record<string, unknown>, cid: string, began: number): Promise<GatewayResponse> {
   const now = () => (deps.now ? deps.now() : new Date()).getTime();
   const sleep = deps.sleep;
   if (!sleep) return fail("UNAVAILABLE", cid);
@@ -551,32 +628,42 @@ async function roomWait(deps: GatewayDeps, owner: string, conn: string, p: Recor
   // 0083: the seat's own delivery records. The first look acknowledges what the runtime passed back and records the wait as presence;
   // then the database holds the wait in slices. A database without 0083 answers an error on the first look, and the wait below runs.
   const seat = typeof p.seat === "string" ? p.seat : "";
-  const deliver = (ms: number, ack: unknown) => deps.rpc("continuity_room_deliver", {
-    p_owner: owner, p_connection: conn, p_seat: seat, p_wait_ms: Math.max(0, Math.round(ms)), p_ack: Array.isArray(ack) && ack.length ? ack : null, p_hold: true,
+  // Each look is over at once (p_wait_ms 0) and the pause between two is here, so a waiting assistant keeps nothing open in the database (LIMITS.holdRenewMs).
+  let renewed = now();
+  const deliver = (hold: boolean, ack: unknown) => deps.rpc("continuity_room_deliver", {
+    p_owner: owner, p_connection: conn, p_seat: seat, p_wait_ms: 0, p_ack: Array.isArray(ack) && ack.length ? ack : null, p_hold: hold,
   });
-  const until = now() + ((p.wait_seconds as number | undefined) ?? LIMITS.waitSeconds) * 1000;
-  let d = await deliver(0, p.ack);
+  const until = Math.min(now() + ((p.wait_seconds as number | undefined) ?? LIMITS.waitSeconds) * 1000, began + LIMITS.waitEndsMs);
+  let ack: unknown = p.ack, acked: unknown = null, failed = 0;
+  let d = await deliver(true, ack);
   const is0083 = (x: { error?: unknown; data?: unknown }) => !x.error && (errorOf(x.data) !== null || Array.isArray((x.data as { messages?: unknown } | null)?.messages));
-  if (is0083(d)) {
-    let acked: unknown = (d.data as { acked?: unknown } | null)?.acked ?? null;
+  // Only a database that says it has no such function is an older one. One that is not answering is asked again here, never in the older, heavier way.
+  const busy = (x: RpcResult) => !!x.error && /^(network|5\d\d)$/.test(x.error.code ?? "");
+  if (is0083(d) || busy(d)) {
     for (;;) {
-      const code = errorOf(d.data);
-      if (code) return fail(code, cid);
-      const got = ((d.data as { messages?: RoomMessage[] } | null)?.messages ?? []);
-      const at = (d.data as { answered_at?: unknown } | null)?.answered_at ?? new Date(now()).toISOString();
-      if (got.length) {
-        return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: true, messages: got, cursor: got.at(-1)!.at, seat, acked, answered_at: at, needs_ack: true } };
-      }
+      if (is0083(d)) {
+        const code = errorOf(d.data);
+        if (code) return fail(code, cid);
+        // What he acknowledged is passed until a look has taken it.
+        if (ack !== null) { acked = (d.data as { acked?: unknown } | null)?.acked ?? null; ack = null; }
+        failed = 0;
+        const page = roomPage(((d.data as { messages?: RoomMessage[] } | null)?.messages ?? []), (d.data as { waiting?: unknown } | null)?.waiting);
+        const got = page.messages;
+        const at = (d.data as { answered_at?: unknown } | null)?.answered_at ?? new Date(now()).toISOString();
+        if (got.length) {
+          return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: true, messages: got, cursor: got.at(-1)!.at, seat, acked, answered_at: at, needs_ack: true, ...(page.more ? { more: page.more } : {}) } };
+        }
+      } else failed++;
       const left = until - now();
-      if (left <= 0) return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: false, messages: [], cursor: p.since ?? null, seat, acked } };
-      d = await deliver(Math.min(LIMITS.awaitSliceMs, left), null);
-      // One slice the database cut off is not an outage: nothing is lost (the delivery records stay owed), so look again once.
-      // Two in a row is, and says so.
-      if (!is0083(d)) {
-        if (sleep) await sleep(100);
-        d = await deliver(Math.min(LIMITS.awaitSliceMs, Math.max(0, until - now())), null);
-        if (!is0083(d)) return fail("UNAVAILABLE", cid);
+      if (left <= 0) {
+        return failed ? fail("UNAVAILABLE", cid, { "retry-after": "5" })
+          : { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: false, messages: [], cursor: p.since ?? null, seat, acked } };
       }
+      // A look that failed is not an outage: nothing is lost (the delivery records stay owed), so look again, a little later each time.
+      await sleep(Math.min(failed ? LIMITS.waitBackoffMs[Math.min(failed, LIMITS.waitBackoffMs.length) - 1]! : LIMITS.waitPollMs, left));
+      const hold = now() - renewed >= LIMITS.holdRenewMs;
+      d = await deliver(hold, ack);
+      if (hold && is0083(d)) renewed = now();
     }
   }
   let cursor = typeof p.since === "string" ? p.since : null;

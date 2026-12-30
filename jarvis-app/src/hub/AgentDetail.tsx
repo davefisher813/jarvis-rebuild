@@ -21,12 +21,13 @@ import { agentKeyHash, makeAgentKey } from "./agentKey";
 import { KeySheet, ReplaceKeySheet } from "./sheets";
 import { COMMAND_LINES } from "../substrate/commands/errors";
 import { ADMIN_OFF, MODES, MODE_LABEL, NOTHING_SHARED, PICK_PROJECT_FIRST, PREVIEW_AI_OFF, PREVIEW_CONTEXT, PREVIEW_OFFLINE, PREVIEW_REVOKED, REVOKE, REVOKE_NOTE, KEY_MAKE, KEY_REPLACE, STATUS_WORD, TRANSPORT_WORD, HUB_TITLE } from "./copy";
-import { setMode, connectWithKey, agentHubSet, agentWaiting, type AgentWaiting, type HubAction, type HubAgent, type HubConnection, type HubGrant, type HubProject, type HubTier, type Rhythm, type RpcClient } from "./hubClient";
+import { setMode, connectWithKey, agentHubSet, agentWaiting, buildGrants, buildGrantSet, type AgentWaiting, type BuildTier, type HubAction, type HubAgent, type HubConnection, type HubGrant, type HubProject, type HubTier, type Rhythm, type RpcClient } from "./hubClient";
 import { intakeDigest, intakeGrantSet } from "../intake/ownerSide";
-import { ACTIONS, ACTION_WORDS, CHECKIN_WORDS, DAY_GRANT_WORDS, DAY_WORDS, HALF_HOURS, HUB_CLOSED, NOT_OFFERED, NOT_OFFERED_ACCOUNT, RHYTHM_WORDS, TIERS_FOOT, TIERS_FOR, TIERS_HEAD, TIER_WORDS, WAITING_WORDS, clockWords, momentFacts, waitingRows, withEvery } from "./hubWords";
+import { ACTIONS, ACTION_WORDS, BUILD_GRANT_WORDS, CHECKIN_WORDS, DAY_GRANT_WORDS, DAY_WORDS, HALF_HOURS, HUB_CLOSED, NOT_OFFERED, NOT_OFFERED_ACCOUNT, RHYTHM_WORDS, TIERS_FOOT, TIERS_FOR, TIERS_HEAD, TIER_WORDS, WAITING_WORDS, clockWords, momentFacts, waitingRows, withEvery } from "./hubWords";
 import { dayLabel, timeOf, whenFacts } from "./format";
 import HubFacts, { type HubFact, type HubFactInput } from "./HubFacts";
 import { titleCase } from "../shared/casing";
+import { QUIET_WORDS, setRoomQuiet, useRoomQuiet } from "./roomQuiet";
 
 // 2026-10-05 (catalog gate, R1, R3, R6, R8 and the casing rule). The Status
 // row, the mode rows and the grant rows each drew a middle-dotted string or a
@@ -94,7 +95,7 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
   const [waiting, setWaiting] = useState<AgentWaiting | null>(null);
   useEffect(() => { if (hubAgent) { setRhythm(hubAgent.rhythm); setPolicy(hubAgent.policy); } }, [hubAgent]);
   // SEE YOUR DAY (0093; Dave, 24 December 2026: power is the user's setting). Whether this assistant is handed his schedule, what is late and
-  // what has sat idle at every check-in is his switch, per assistant. Null until the database answers: a database without 0093 draws no row.
+  // what has sat idle each time it comes in is his switch, per assistant. Null until the database answers: a database without 0093 draws no row.
   const [day, setDay] = useState<"free" | "never" | null>(null);
   const [dayOpen, setDayOpen] = useState(false);
   const [checks, setChecks] = useState<string[]>([]);
@@ -116,6 +117,35 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
     const was = day;
     setDay(to);
     void intakeGrantSet(client, c.id, to).then((r) => { if (!r.ok) { setDay(was); showToast({ error: true, message: COMMAND_LINES[r.code] }); } }, () => setDay(was));
+  };
+  // START A BUILD (0102; the same ruling: power is the user's setting). Whether a build this assistant opens waits on his Approve or
+  // starts itself is his switch, per assistant, Ask Me until he moves it. Null until the database answers: one without 0102 draws no row.
+  const [build, setBuild] = useState<BuildTier | null>(null);
+  const [buildOpen, setBuildOpen] = useState(false);
+  useEffect(() => {
+    let on = true;
+    if (!hubOpen || revoked) { setBuild(null); return; }
+    void buildGrants(client).then((r) => { if (on && r.ok) setBuild(r.value.find((g) => g.connection === c.id)?.build ?? "ask"); }, () => {});
+    return () => { on = false; };
+  }, [client, c.id, hubOpen, revoked]);
+  const pickBuild = (to: BuildTier) => {
+    setBuildOpen(false);
+    if (build === null || build === to) return;
+    if (offline) { showToast({ error: true, message: COMMAND_LINES.UNAVAILABLE }); return; }
+    haptics.selection();
+    const was = build;
+    setBuild(to);
+    void buildGrantSet(client, c.id, to).then((r) => { if (!r.ok) { setBuild(was); showToast({ error: true, message: COMMAND_LINES[r.code] }); } }, () => setBuild(was));
+  };
+  // QUIET (0106; line 17 of his 26 December list): whether this assistant's messages buzz his phone is his switch, here on its own page and
+  // in the Room's message menu. The server holds it, because the server sends the buzz. No row until the server says it reads the list.
+  const quiet = useRoomQuiet(hubOpen && !revoked ? client : null);
+  const pickQuiet = (to: string) => {
+    const on = to === "quiet";
+    if (!quiet.live || quiet.quiet.has(c.id) === on) return;
+    if (offline) { showToast({ error: true, message: COMMAND_LINES.UNAVAILABLE }); return; }
+    haptics.selection();
+    void setRoomQuiet(c.id, on, client).then((ok) => { if (!ok) showToast({ error: true, message: QUIET_WORDS.failed }); });
   };
   useEffect(() => {
     let on = true;
@@ -139,6 +169,7 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
   };
   const freedomRows: FreedomRow[] = policy ? [
     ...(day ? [{ freedom: day, account: c.display_name, action: DAY_GRANT_WORDS.action, key: "day", onTap: () => setDayOpen(true) }] : []),
+    ...(build ? [{ freedom: build, account: c.display_name, action: BUILD_GRANT_WORDS.action, key: "build", onTap: () => setBuildOpen(true) }] : []),
     ...ACTIONS.map((a) => ({ freedom: policy[a], account: c.display_name, action: ACTION_WORDS[a], key: a, onTap: () => setTierFor(a) })),
     ...NOT_OFFERED.map((n) => ({ freedom: "never" as const, account: NOT_OFFERED_ACCOUNT, action: n, key: n })),
   ] : [];
@@ -243,6 +274,8 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
           {(rhythm.every === "day" || rhythm.every === "week") && <Menu icon="clock" label={CHECKIN_WORDS.clock} value={rhythm.at} word={clockWords(rhythm.at)} off={offline}
             options={HALF_HOURS.map((h) => ({ value: h, label: clockWords(h) }))}
             onPick={(k) => void saveHub({ ...rhythm, at: k }, policy)} />}
+          {quiet.live && <Menu icon="bell" label={QUIET_WORDS.label} meta={QUIET_WORDS.meta} value={quiet.quiet.has(c.id) ? "quiet" : "buzz"} word={quiet.quiet.has(c.id) ? QUIET_WORDS.quiet : QUIET_WORDS.buzz} off={offline}
+            options={[{ value: "buzz", label: QUIET_WORDS.buzz }, { value: "quiet", label: QUIET_WORDS.quiet }]} onPick={pickQuiet} />}
         </div></div>
         <Foot>{CHECKIN_WORDS.foot}</Foot>
 
@@ -304,6 +337,8 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
       {replaceAsk && <ReplaceKeySheet name={c.display_name} busy={busy === "key"} onCancel={() => setReplaceAsk(false)} onSave={() => void makeKey()} />}
       {dayOpen && day && <OptionsSheet title={DAY_GRANT_WORDS.action} onClose={() => setDayOpen(false)}
         rows={(["free", "never"] as const).map((t) => ({ key: t, icon: TIER_ICON[t], label: TIER_WORDS[t], value: day === t ? "Chosen" : undefined, onClick: () => pickDay(t) }))} />}
+      {buildOpen && build && <OptionsSheet title={BUILD_GRANT_WORDS.action} onClose={() => setBuildOpen(false)}
+        rows={(["free", "ask", "never"] as const).map((t) => ({ key: t, icon: TIER_ICON[t], label: TIER_WORDS[t], value: build === t ? "Chosen" : undefined, onClick: () => pickBuild(t) }))} />}
       {tierFor && policy && <OptionsSheet title={ACTION_WORDS[tierFor]} onClose={() => setTierFor(null)}
         rows={TIERS_FOR[tierFor].map((t) => ({ key: t, icon: TIER_ICON[t], label: TIER_WORDS[t], value: policy[tierFor] === t ? "Chosen" : undefined, onClick: () => pickTier(tierFor, t) }))} />}
     </div>

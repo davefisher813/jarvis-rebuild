@@ -54,26 +54,40 @@ function noteText(d: Record<string, unknown>): string[] {
 const para = (type: "paragraph" | "heading", text: string, attrs?: Record<string, unknown>, bold = false): JSONContent =>
   ({ type, ...(attrs ? { attrs } : {}), content: [{ type: "text", text, ...(bold ? { marks: [{ type: "bold" }] } : {}) }] });
 
-export function readableDoc(bundle: BackupBundle): JSONContent {
+/** Every record's name by its id, so a link to another record reads as that record's name. */
+export function namesOf(bundle: BackupBundle): Map<string, string> {
   const names = new Map<string, string>();
   for (const it of bundle.items) {
     const d = it.data as Record<string, unknown>, k = titleKey(d);
     if (it.id && k) names.set(it.id, String(d[k]).slice(0, 80));
   }
+  return names;
+}
+
+/** The records by the group each belongs to, in the reader's order. */
+export function groupsOf(bundle: BackupBundle): { title: string; items: BackupItem[] }[] {
   const by = new Map<string, BackupItem[]>();
   for (const it of bundle.items) by.set(group(it.entityType), [...(by.get(group(it.entityType)) ?? []), it]);
-  const order = [...new Set([...Object.values(GROUPS), ...by.keys()])].filter((g) => by.has(g));
-  const content: JSONContent[] = [];
-  for (const g of order) {
-    const items = by.get(g)!;
-    content.push(para("heading", `${g} (${items.length})`, { level: 1 }));
-    for (const it of items) {
-      const d = it.data as Record<string, unknown>, k = titleKey(d);
-      content.push(para("paragraph", k ? String(d[k]) : "Untitled", undefined, true));
-      const facts = Object.entries(d).filter(([key]) => key !== k && !SKIP.has(key)).map(([key, v]) => { const s = say(v, names); return s && `${words(key)}: ${s}`; }).filter(Boolean) as string[];
-      const body = it.entityType === "note" ? noteText(d) : typeof d.doc === "object" && d.doc ? noteText(d) : [];
-      for (const l of [...body, ...facts]) content.push(para("paragraph", l));
-    }
+  return [...new Set([...Object.values(GROUPS), ...by.keys()])].filter((g) => by.has(g)).map((g) => ({ title: g, items: by.get(g)! }));
+}
+
+/** One group in words: its name with its count, then each record's name in bold and its facts under it. */
+export function drawGroup(title: string, items: BackupItem[], names: ReadonlyMap<string, string>): JSONContent[] {
+  const content: JSONContent[] = [heading(`${title} (${items.length})`)];
+  for (const it of items) {
+    const d = it.data as Record<string, unknown>, k = titleKey(d);
+    content.push(para("paragraph", k ? String(d[k]) : "Untitled", undefined, true));
+    const facts = Object.entries(d).filter(([key]) => key !== k && !SKIP.has(key)).map(([key, v]) => { const s = say(v, names); return s && `${words(key)}: ${s}`; }).filter(Boolean) as string[];
+    const body = it.entityType === "note" ? noteText(d) : typeof d.doc === "object" && d.doc ? noteText(d) : [];
+    for (const l of [...body, ...facts]) content.push(para("paragraph", l));
   }
-  return { type: "doc", content };
+  return content;
+}
+
+export const heading = (text: string, level = 1): JSONContent => para("heading", text, { level });
+export const line = (text: string, bold = false): JSONContent => para("paragraph", text, undefined, bold);
+
+export function readableDoc(bundle: BackupBundle): JSONContent {
+  const names = namesOf(bundle);
+  return { type: "doc", content: groupsOf(bundle).flatMap((g) => drawGroup(g.title, g.items, names)) };
 }

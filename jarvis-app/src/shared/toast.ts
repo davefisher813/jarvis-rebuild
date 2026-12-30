@@ -91,9 +91,10 @@ let lastUndo: { t: ToastState; at: number } | null = null;
 export const SAID_UNDO_MS = 120_000;
 /** The button was tapped: these words can no longer be used for it. */
 export function undoUsed(t: ToastState): void { if (lastUndo?.t === t) lastUndo = null; }
-/** The last change's own Undo, taken: its message, or null when there is none left. */
-export function takeLastUndo(): string | null {
+/** The last change's own Undo, taken: its message, or null when there is none left. `after`: only one newer than this (ms), the rest left as it is. */
+export function takeLastUndo(after = 0): string | null {
   const u = lastUndo;
+  if (u && u.at < after) return null;
   lastUndo = null;
   if (!u || Date.now() - u.at > SAID_UNDO_MS) return null;
   held = held.filter((h) => h.t !== u.t);

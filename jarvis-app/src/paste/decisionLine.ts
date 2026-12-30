@@ -52,7 +52,8 @@ export function decisionLine(raw: string): DecisionLine | null {
   const t = (raw ?? "").trim();
   if (!t || t.length > MAX) return null;
   if (QUESTION.test(t)) return null;
-  if (!SHAPES.some((re) => re.test(t))) return null;
+  // An iPhone types a curly apostrophe ("We’re going with Ridgeline").
+  if (!SHAPES.some((re) => re.test(t.replace(/\u2019/g, "'")))) return null;
   // "Decided:" and "Decision:" are labels, not part of the sentence.
   const decision = t.replace(/^(?:decided|decision)\s*:\s*/i, "").trim();
   return decision ? { decision } : null;

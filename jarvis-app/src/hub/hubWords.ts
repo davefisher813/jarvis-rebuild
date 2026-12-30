@@ -33,6 +33,8 @@ export const ROOM_WORDS = {
   fileGone: "That File Isn’t on This Phone Now · Attach It Again",
   fileRefused: "That File Can’t Be Sent · Try Another",
   message: (name: string) => `Message ${name}`,
+  /** A named agent the server would not take: his words stay, and he picks again. */
+  seatGone: "Not Sent · That Agent Can’t Be Named Now",
 } as const;
 
 /** Catalog M075: "Each assistant > Action > Never, Ask me or Free". The words for each action. */
@@ -162,11 +164,16 @@ export const CHECKIN_WORDS = {
   foot: "When It Checks In, It Is Handed Everything Waiting for It",
   saved: "Saved",
 } as const;
-/** Seeing his day at check-in (0093). Its own switch, beside the tiers: a new assistant starts at Never, and only he turns it on. */
+/** Seeing his day (0093), whatever door it comes in by. Its own switch, beside the tiers: a new assistant starts at Never, and only he turns it on. */
 export const DAY_GRANT_WORDS = {
-  action: "See Your Day at Check-In",
+  action: "See Your Day",
   checksHead: "What It Checks for You",
   checksFoot: (name: string) => `${name} Wrote These · It Looks at Them Every Time It Checks In`,
+} as const;
+/** Starting a build (0102). Its own switch, beside the tiers: every assistant starts at Ask Me, and only he moves it. Ask Me: a build it
+ *  opens wears its tracker at once and waits on his Approve. You're Free: its own first step is taken as approved, and the record says so. */
+export const BUILD_GRANT_WORDS = {
+  action: "Start a Build",
 } as const;
 export const TIERS_HEAD = "What It May Do";
 export const TIERS_FOOT = "Ask Me Puts Its Ask on Your Card First · Never Turns It Away";

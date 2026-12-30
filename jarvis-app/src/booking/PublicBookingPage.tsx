@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { clock12 } from "../shared/clock";
+import { CoreLine, CoreSection, PageHero } from "../core/CorePage";
+import { lineMark } from "../shared/lineIcons";
+import SkeletonScreen from "../shared/SkeletonScreen";
 
 // THE BOOKING PAGE (Track 3, 2026-09-19). What a stranger sees.
 //
@@ -105,16 +108,17 @@ export default function PublicBookingPage({ slug, fetchImpl = fetch }: { slug: s
     }
   };
 
-  if (phase.k === "loading") return <div className="screen ruled" />;
+  // THE SIGNED LOOK, FOR A VISITOR TOO (D3 A, D4 A, D5 B; moved 29 December 2026, it was debt in core/exceptions.ts). Every state opens
+  // with its name large and one true sentence, a day is a section named in large plain words, and the meeting on the receipt is a plain
+  // line with its small icon, on the page and not in a box. The head sits in the same boxes the wait holds (shared/SkeletonScreen), so
+  // the name lands where its place was kept. These parts hold no provider and no store: the page still stands on one fetch.
+  if (phase.k === "loading") return <SkeletonScreen />;
 
   if (phase.k === "gone") {
     return (
       <div className="screen ruled bk-page">
-        <div className="pagehead"><div className="pagehead-title">Booking</div></div>
-        <div className="pad-x"><div className="card pad">
-          <div className="empty-title">Nothing to Book Here</div>
-          <div className="empty-sub">{phase.why}</div>
-        </div></div>
+        <div className="pagehead"><PageHero title="Nothing to Book Here" lead={phase.why} /></div>
+        <div className="screen-foot" />
       </div>
     );
   }
@@ -123,25 +127,22 @@ export default function PublicBookingPage({ slug, fetchImpl = fetch }: { slug: s
     const m = phase.made;
     return (
       <div className="screen ruled bk-page">
-        <div className="pagehead"><div className="eyebrow">{m.name}</div><div className="pagehead-title">You Are Booked</div></div>
-        <div className="pad-x"><div className="card pad">
-          <div className="bk-when">{dayLabel(m.startMs)}</div>
-          <div className="bk-time">{timeLabel(m.startMs)} to {timeLabel(m.endMs)}</div>
-          {/* ONE GREY UNDER THE TIME (§AK, 2026-09-26). The meeting's name
-              rides the eyebrow, as it does on the grid, and the zone is a
-              neutral time fact in small caps, so the confirmation below is
-              the card's one quiet line. */}
-          <div className="facts"><span className="fact date">{localZone() || m.timezone}</span></div>
-          {/* WHAT ACTUALLY HAPPENED (2026-09-19). This line used to promise a
-              confirmation whether or not one was sent. The server now says,
-              and when nothing went out the page says the one thing that is
-              still true: the time is held. Telling somebody to watch their
-              inbox for an email that does not exist is how a booking turns
-              into a no-show. */}
-          {m.confirmationSent
-            ? <div className="bk-note">A confirmation is on its way to {email}, with a calendar file attached.</div>
-            : <div className="bk-note">Your time is held. No email went out, so take a note of it.</div>}
-        </div></div>
+        {/* WHAT ACTUALLY HAPPENED (2026-09-19). This line used to promise a
+            confirmation whether or not one was sent. The server now says,
+            and when nothing went out the page says the one thing that is
+            still true: the time is held. Telling somebody to watch their
+            inbox for an email that does not exist is how a booking turns
+            into a no-show. It is the page's one sentence. */}
+        <div className="pagehead">
+          <PageHero title="You Are Booked" lead={m.confirmationSent
+            ? `A confirmation is on its way to ${email}, with a calendar file attached.`
+            : "No email went out, so take a note of this time, which is held for you."} />
+        </div>
+        {/* The meeting under its own name: the time in ink, and whose clock it is as the line's one grey (§AK, 2026-09-26). */}
+        <CoreSection title={m.name}>
+          <CoreLine mark={lineMark("booking")} title={`${dayLabel(m.startMs)}, ${timeLabel(m.startMs)} to ${timeLabel(m.endMs)}`} facts={[localZone() || m.timezone]} />
+        </CoreSection>
+        <div className="screen-foot" />
       </div>
     );
   }
@@ -150,75 +151,66 @@ export default function PublicBookingPage({ slug, fetchImpl = fetch }: { slug: s
   const days = byLocalDay(link.slots);
   const zone = localZone();
 
+  if (days.length === 0) {
+    return (
+      <div className="screen ruled bk-page">
+        <div className="pagehead"><PageHero kicker={link.name} title="No Times Open" lead="Nothing is free in the next few weeks, so try again later." /></div>
+        <div className="screen-foot" />
+      </div>
+    );
+  }
+
   return (
     <div className="screen ruled bk-page">
+      {/* WHOSE CLOCK, SAID ONCE: the page's one sentence. Every time below is the visitor's own, and the owner's zone is named beside it
+          only when it is another one. */}
       <div className="pagehead">
-        <div className="eyebrow">{link.durationMin} Minutes</div>
-        <div className="pagehead-title">{link.name}</div>
+        <PageHero kicker={`${link.durationMin} Minutes`} title={link.name}
+          lead={`Times are shown in ${zone || "your own time zone"}${zone && zone !== link.timezone ? ` and booked in ${link.timezone}` : ""}.`} />
       </div>
-
-      {days.length === 0 ? (
-        <div className="pad-x"><div className="card pad">
-          <div className="empty-title">No Times Open</div>
-          <div className="empty-sub">Nothing is free in the next few weeks. Try again later.</div>
-        </div></div>
-      ) : (
-        <>
-          <div className="pad-x">
-            <div className="bk-note">
-              Times are shown in {zone || "your own time zone"}
-              {zone && zone !== link.timezone ? ` · booked in ${link.timezone}` : ""}
-              {/* THE REASON OUTLIVES THE CHOICE. When the server says the
-                slot went, the pick is dropped so nobody confirms a time
-                that is gone -- and the message used to live inside the
-                form, which is rendered only while a pick stands, so it
-                vanished in the same tick that made it true. It says what
-                happened here, where the grid the visitor has to choose
-                from again is. */}
-            {picked === null && err && <div className="input-error">{err}</div>}
+      {/* THE REASON OUTLIVES THE CHOICE. When the server says the
+          slot went, the pick is dropped so nobody confirms a time
+          that is gone -- and the message used to live inside the
+          form, which is rendered only while a pick stands, so it
+          vanished in the same tick that made it true. It says what
+          happened here, where the grid the visitor has to choose
+          from again is. */}
+      {picked === null && err && <div className="pad-x"><div className="input-error">{err}</div></div>}
+      {days.map((d) => (
+        <CoreSection key={d.key} title={d.label} action={<span className="core-sect-note">{d.slots.length}</span>}>
+          <div className="chip-row chip-wrap-row">
+            {d.slots.map((s) => (
+              <button
+                key={s.startMs}
+                type="button"
+                className={"chip" + (picked === s.startMs ? " active" : "")}
+                aria-pressed={picked === s.startMs}
+                onClick={() => { setPicked(s.startMs); setErr(null); }}
+              >{timeLabel(s.startMs)}</button>
+            ))}
           </div>
-          </div>
-          {days.map((d) => (
-            <div key={d.key}>
-              <div className="sh2 sh2-quiet"><span className="t">{d.label}</span><span className="n">{d.slots.length}</span></div>
-              <div className="pad-x">
-                <div className="chip-row chip-wrap-row">
-                  {d.slots.map((s) => (
-                    <button
-                      key={s.startMs}
-                      type="button"
-                      className={"chip" + (picked === s.startMs ? " active" : "")}
-                      aria-pressed={picked === s.startMs}
-                      onClick={() => { setPicked(s.startMs); setErr(null); }}
-                    >{timeLabel(s.startMs)}</button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ))}
+        </CoreSection>
+      ))}
 
-          {/* The form arrives with the choice, not before it: asking a
-              stranger for their email before they have picked a time is
-              asking them to pay before they know what for. */}
-          {picked !== null && (
-            <>
-              <div className="sh2 sh2-quiet"><span className="t">Who Is Coming</span></div>
-              <div className="pad-x"><div className="card pad bk-form">
-                <label className="input-label" htmlFor="bk-name">Name</label>
-                <input id="bk-name" className="input" value={name} placeholder="Your Name"
-                  onChange={(e) => { setName(e.target.value); setErr(null); }} />
-                <label className="input-label" htmlFor="bk-email">Email</label>
-                <input id="bk-email" className="input" type="email" value={email} placeholder="you@example.com"
-                  onChange={(e) => { setEmail(e.target.value); setErr(null); }} />
-                {err && <div className="input-error">{err}</div>}
-                <button type="button" className="btn btn-primary btn-block" onClick={() => void confirm()}>
-                  {saving ? "Booking" : `Book ${timeLabel(picked)}`}
-                </button>
-                <div className="bk-note">{dayLabel(picked)}</div>
-              </div></div>
-            </>
-          )}
-        </>
+      {/* The form arrives with the choice, not before it: asking a
+          stranger for their email before they have picked a time is
+          asking them to pay before they know what for. */}
+      {picked !== null && (
+        <CoreSection title="Who Is Coming">
+          <div className="bk-form">
+            <label className="input-label" htmlFor="bk-name">Name</label>
+            <input id="bk-name" className="input" value={name} placeholder="Your Name"
+              onChange={(e) => { setName(e.target.value); setErr(null); }} />
+            <label className="input-label" htmlFor="bk-email">Email</label>
+            <input id="bk-email" className="input" type="email" value={email} placeholder="you@example.com"
+              onChange={(e) => { setEmail(e.target.value); setErr(null); }} />
+            {err && <div className="input-error">{err}</div>}
+            <button type="button" className="btn btn-primary btn-block" onClick={() => void confirm()}>
+              {saving ? "Booking…" : `Book ${timeLabel(picked)}`}
+            </button>
+            <div className="bk-note">{dayLabel(picked)}</div>
+          </div>
+        </CoreSection>
       )}
       <div className="screen-foot" />
     </div>

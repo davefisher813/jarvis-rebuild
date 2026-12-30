@@ -59,7 +59,8 @@ describe("the published legal pages are generated, never edited", () => {
     expect(headings).toContain("How Long We Keep It");
     expect(headings).toContain("Children and Teens");
     expect(headings).toContain("Your Controls");
-    expect(JSON.stringify(PRIVACY)).toContain("Delete Account");
+    // The control is Settings, Your Data, Delete Your Information since 26 December 2026; it was Delete Account on the Account page.
+    expect(JSON.stringify(PRIVACY)).toContain("Delete Your Information");
   });
 
   it("no policy describes a purchase this app cannot make", () => {

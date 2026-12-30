@@ -15,6 +15,7 @@ import { trackVisualViewport, markStandalone } from "./shared/viewport";
 import { checkBuild } from "./shared/buildCheck";
 import { reloadOnWorkerUpdate } from "./shared/serviceWorkerReload";
 import { reloadWhenSafe } from "./shared/reloadWhenSafe";
+import { noteReload, noteStart, type ReloadWhy } from "./shared/startNote";
 
 // POPPINS, THE APP'S TYPEFACE (Dave 2026-12-17, ruling 6, "Poppins, his catalog pick (M002)"). Self-hosted from @fontsource so the face is the
 // same on every device and offline; each file is fetched only when a line of that weight and style is drawn. The four weights are the four
@@ -49,6 +50,9 @@ import "./styles/shell.css"; // the form: the one top bar, the sidebar, the day 
 import "./styles/liveLog.css"; // the page he logs a workout on (24 December 2026)
 import "./styles/haigen-kit.css"; // last: retires the old glass skin and draws the tinted header on every page (quiet-5, 2026-12-18)
 
+// Why this start happened and how the last one ended, one line kept on the phone (shared/startNote.ts).
+noteStart();
+const reloadFor = (why: ReloadWhy) => () => { noteReload(why); window.location.reload(); };
 initMonitoring();
 // A sheet is fixed to the layout viewport, and iOS moves the VISIBLE one when
 // the keyboard comes up. This states where the visible one is, so the sheet can
@@ -97,7 +101,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   // A first visit is claimed by its first worker without a reload; only a
   // worker that replaces another reloads (shared/serviceWorkerReload.ts).
-  reloadOnWorkerUpdate(navigator.serviceWorker, () => reloadWhenSafe(() => window.location.reload()));
+  reloadOnWorkerUpdate(navigator.serviceWorker, () => reloadWhenSafe(reloadFor("worker")));
   // AND IT ASKS AGAIN EVERY TIME THE APP COMES BACK TO THE FRONT
   // (2026-09-16, Dave: "I don't see any difference... it's been the same push
   // forever").
@@ -130,7 +134,7 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     if (now - lastCheck < UPDATE_EVERY_MS) return;
     lastCheck = now;
     void reg?.update().catch(() => { /* offline: the next foreground retries */ });
-    void checkBuild({ fetchImpl: fetch.bind(window), reload: () => reloadWhenSafe(() => window.location.reload()), moduleUrl: import.meta.url });
+    void checkBuild({ fetchImpl: fetch.bind(window), reload: () => reloadWhenSafe(reloadFor("deploy")), moduleUrl: import.meta.url });
   };
   const watch = (reg: ServiceWorkerRegistration | null) => {
     check(reg);

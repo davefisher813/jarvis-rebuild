@@ -17,12 +17,13 @@ import AccountPage from "./AccountPage";
 import NotificationsPage from "./NotificationsPage";
 import BookingPage from "./BookingPage";
 import AIControlPage from "./AIControlPage";
+import SubscriptionPage from "./SubscriptionPage";
 import AdvancedPage from "./AdvancedPage";
 import BackupPage from "./BackupPage";
 import BrainSettingsPage from "./BrainSettingsPage";
 import HealthSettingsPage from "./HealthSettingsPage";
 import TrainingPage from "./TrainingPage";
-import LearnedRulesPage from "./LearnedRulesPage";
+import WhatItRemembersPage from "./WhatItRemembersPage";
 import AboutPage from "./AboutPage";
 import FeedbackSheet from "./FeedbackSheet";
 import LegalScreen from "./LegalScreen";
@@ -100,10 +101,11 @@ describe("Account", () => {
     <AuthProvider><NotesProvider userId="u-cat-account"><AccountPage onBack={() => {}} onEditProfile={() => {}} onSignOut={() => {}} /></NotesProvider></AuthProvider>,
   );
 
-  it("follows the catalog, the plan line is Title Case, and an armed Redo Setup is too", async () => {
+  // The plan line left the page on 26 December 2026 (You holds no plan; Your Subscription says what he pays).
+  it("follows the catalog, and an armed Redo Setup does too", async () => {
     const { container } = account();
-    await waitFor(() => expect(container.querySelector(".account-sub")).not.toBeNull());
-    expect(container.querySelector(".account-sub")!.textContent).toBe("Personal Plan");
+    await waitFor(() => expect(screen.getByText("Redo Setup")).toBeInTheDocument());
+    expect(container.querySelector(".account-sub")).toBeNull();
     fireEvent.click(screen.getByText("Redo Setup"));
     expect(screen.getByText("Tap Again to Redo Setup")).toBeInTheDocument();
     expect(scan(container)).toEqual([]);
@@ -222,17 +224,11 @@ describe("AI Control", () => {
   const BUDGET = { limitMicrousd: 5_000_000, spentMicrousd: 780_000, heldMicrousd: 120_001, remainingMicrousd: 4_220_000, period: "since_activation", periodStart: "2026-09-29T12:00:00Z", version: 3, paused: false };
   const mount = () => render(<NotesProvider userId="u-cat-ai" accessToken="tok"><AIControlPage onBack={() => {}} /></NotesProvider>);
 
-  it("the spending, calls and tokens rows are Title Case, a raw call kind is a name, and Save Limit is a tap in the action red", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
-      count: 3, budget: BUDGET,
-      calls: [{ at: "2026-09-29T14:05:00Z", kind: "email_draft" }, { at: "2026-09-29T14:06:00Z", kind: "" }],
-      tokens: [{ model: "claude-x", inputTokens: 1200, outputTokens: 300, cacheReadTokens: 0, cacheWriteTokens: 0, calls: 3 }],
-    }), { status: 200 })));
-    const { container } = mount();
+  // The spending limit's rows stand on Your Subscription since 26 December 2026, so its three checks are made there, on the same answer.
+  it("on Your Subscription the limit's rows are Title Case, Save Limit is a tap in the action red, and the date is a date fact", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ count: 0, budget: BUDGET, calls: [], tokens: [] }), { status: 200 })));
+    const { container } = render(<NotesProvider userId="u-cat-sub" accessToken="tok"><SubscriptionPage onBack={() => {}} /></NotesProvider>);
     await screen.findByText("$4.22 Remaining of $5");
-    fireEvent.click(screen.getByText("AI Calls Today"));
-    await screen.findByText("Email Draft");
-    expect(screen.getByText("AI Call")).toBeInTheDocument();
     expect(scan(container)).toEqual([]);
     expect(screen.getByText("Save Limit").closest(".row")).toHaveClass("set-act");
     expect(screen.getByText("Pending").closest(".row")!.querySelector(".row-value")!.textContent).toBe("$0.13 Held");
@@ -240,6 +236,19 @@ describe("AI Control", () => {
     const since = screen.getByText("$4.22 Remaining of $5").closest(".row")!.querySelector(".conn-meta .fact")!;
     expect(since).toHaveClass("date");
     expect(norm(since)).toMatch(/^Since /);
+  });
+
+  it("the calls and tokens rows are Title Case, and a raw call kind is a name", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      count: 3, budget: BUDGET,
+      calls: [{ at: "2026-09-29T14:05:00Z", kind: "email_draft" }, { at: "2026-09-29T14:06:00Z", kind: "" }],
+      tokens: [{ model: "claude-x", inputTokens: 1200, outputTokens: 300, cacheReadTokens: 0, cacheWriteTokens: 0, calls: 3 }],
+    }), { status: 200 })));
+    const { container } = mount();
+    fireEvent.click(await screen.findByText("AI Calls Today"));
+    await screen.findByText("Email Draft");
+    expect(screen.getByText("AI Call")).toBeInTheDocument();
+    expect(scan(container)).toEqual([]);
   });
 
   it("a call's time is 12-hour with AM or PM even where the phone's region is 24-hour", async () => {
@@ -353,14 +362,15 @@ describe("What JARVIS Learned", () => {
     return null;
   }
 
-  it("a rule's name and its one grey line are Title Case, with the typed dots gone from the evidence", async () => {
+  // AMENDED 25 December 2026 (Dave, "Build B"): the grey line says where it came from and where it applies, not the correction's own words.
+  it("a rule's name and its one grey line are Title Case, with no typed dots", async () => {
     let seeded = false;
     const view = render(<NotesProvider userId="u-cat-rules"><Seed onDone={() => { seeded = true; }} /></NotesProvider>);
     await waitFor(() => expect(seeded).toBe(true));
-    view.rerender(<NotesProvider userId="u-cat-rules"><Seed onDone={() => {}} /><LearnedRulesPage onBack={() => {}} /></NotesProvider>);
+    view.rerender(<NotesProvider userId="u-cat-rules"><Seed onDone={() => {}} /><WhatItRemembersPage onBack={() => {}} /></NotesProvider>);
     const name = await screen.findByText("Dentist Means Health");
     const meta = name.closest(".row")!.querySelector(".conn-meta")!;
-    expect(norm(meta)).toBe("Keep Going, Due Today, 15m");
+    expect(norm(meta)).toMatch(/^Your Corrections on \w+ \d+, When You Capture$/);
     expect(scan(document.body)).toEqual([]);
   });
 });

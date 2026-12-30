@@ -1,3 +1,4 @@
+import { amountsHidden } from "../money/amountView";
 import { KindGlyph } from "../shared/anatomy";
 import { PageHero } from "../core/CorePage";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as RKeyboardEvent } from "react";
@@ -28,6 +29,7 @@ import { distanceFor, todayISO } from "../tasks/grouping";
 import { PenLine } from "../shared/icons";
 import MilestoneActualSheet from "./MilestoneActualSheet";
 import RuledSwipe from "../shared/RuledSwipe";
+import RowMenuButton from "../shared/RowMenuButton";
 import { useOptionalDecisions } from "../data/NotesProvider";
 import type { DecisionRecord } from "../decisions/types";
 
@@ -49,7 +51,7 @@ const TARGET = (
 
 
 export default function GoalDetailPage({
-  backTo = "Life", goal,
+  backTo = "All Areas", goal,
   reach,
   projects,
   measure = null,
@@ -70,6 +72,8 @@ export default function GoalDetailPage({
   onEditSavings,
   onRemoveSavings,
   onAchieve,
+  onReopen,
+  onPickUp,
   moving = 0,
   rowOf,
   holdLineOf,
@@ -82,6 +86,7 @@ export default function GoalDetailPage({
   onMilestoneActual,
   onAddMilestone,
   onDeleteMilestone,
+  onRenameMilestone,
 }: {
   /** What Back goes to: the list he came from, or Life. */
   backTo?: string;
@@ -122,6 +127,11 @@ export default function GoalDetailPage({
   // Finishing a goal was buried in the edit sheet behind a segmented control.
   // The biggest moment in the app does not live inside a form.
   onAchieve?: () => void;
+  // WHAT IS FINISHED OR PUT DOWN CAN BE TAKEN BACK (Dave, 28 December 2026: "Everything should be EASY for users."). An achieved
+  // goal's page ended in nothing, and a dropped goal's page offered only Delete: the toast's Undo was the one way back, and it is
+  // gone in seconds. The flow owns both writes and their Undo.
+  onReopen?: () => void;
+  onPickUp?: () => void;
   // C-35 (Astra, 2026-09-12): projects under this goal whose bucket is moving.
   moving?: number;
   // The goal's projects, drawn with the Projects lens's own row (Dave
@@ -145,6 +155,8 @@ export default function GoalDetailPage({
   onAddMilestone?: (text: string) => void;
   /** Swipe left on a milestone: Delete (the flow owns the Undo). Swipe right on an open one is the tick. */
   onDeleteMilestone?: (id: string) => void;
+  /** A milestone's new words, from the Rename sheet behind its row's menu. The flow stores them in Title Case and owns the Undo. */
+  onRenameMilestone?: (id: string, text: string) => void;
 }) {
   // THE ONE BACK (Dave 2026-10-18): the Life tab's Goals lens is where this page opens; a cross-tab jump names where it came from.
   const leave = useLeaveVia(backTo, onBack);
@@ -197,8 +209,15 @@ export default function GoalDetailPage({
   const [savingsAll, setSavingsAll] = useState(false);
   const [moveFor, setMoveFor] = useState<string | null>(null);
   const movingProject = moveFor ? projects.find((x) => x.id === moveFor) ?? null : null;
+  const live = goal.data.state !== "achieved" && !goal.data.dropped;
   // C-36
-  const milestones = goal.data.measure?.kind === "milestones" ? goal.data.measure.items : null;
+  // THE FIRST MILESTONE NEEDS NO MEASURE FIRST (Dave, 28 December 2026: "Everything should be EASY for users."). The section was
+  // drawn only once Done Means had been set to Milestones in the edit sheet, so a new goal had nowhere to add its first one. A live
+  // goal with no finish line of any kind (no measure, no dollar target) draws the head and its Add Milestone, and the first one
+  // added starts the list. A goal measured another way is left alone: a list started there would replace its measure.
+  const milestones = goal.data.measure?.kind === "milestones" ? goal.data.measure.items
+    : !goal.data.measure && !target && live && onAddMilestone ? []
+    : null;
   const next = nextMilestone(goal.data.measure);
   const [addingMs, setAddingMs] = useState(false);
   const [msDraft, setMsDraft] = useState("");
@@ -210,6 +229,18 @@ export default function GoalDetailPage({
   // M079 (Dave, 22 December 2026: "Goal > Milestone > Record actual"): the tick is kept the moment it is made, and the sheet that follows
   // asks what was really reached and on which day. Cancel leaves the tick, dated today.
   const [recording, setRecording] = useState<string | null>(null);
+  // THE MENU IS IN SIGHT (Dave, 28 December 2026: "Everything should be EASY for users."). Delete was the swipe and the hold alone,
+  // and a milestone's words could not be changed at all. The tap is still the tick; the button at the right of each row opens
+  // Rename and Delete, the door the task, note and money rows already wear (shared/RowMenuButton).
+  const [msMenu, setMsMenu] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renameText, setRenameText] = useState("");
+  const msDoor = (id: string, text: string) => (onRenameMilestone || onDeleteMilestone)
+    ? <RowMenuButton what={titleCase(text)} onMenu={() => setMsMenu(id)} />
+    : null;
+  const menuFor = msMenu ? milestones?.find((m) => m.id === msMenu) ?? null : null;
+  const renameValid = !!renameText.trim();
+  const commitRename = () => { if (!renaming || !renameValid || !onRenameMilestone) return; onRenameMilestone(renaming, renameText.trim()); setRenaming(null); };
   const tick = (id: string, done: boolean) => { if (done) haptics.confirm(); else haptics.selection(); onMilestoneDone?.(id, done); if (done && onMilestoneActual) setRecording(id); };
   const rowKey = (fn: () => void) => (e: RKeyboardEvent) => { if (e.target === e.currentTarget) onPressKey(fn)(e); };
   const commitMs = () => { const v = msDraft.trim(); if (v && onAddMilestone) onAddMilestone(v); setMsDraft(""); setAddingMs(false); };
@@ -266,7 +297,7 @@ export default function GoalDetailPage({
         {target ? (
           <>
             <div className="bp-sub">{savingsLine(target, goal.data.saved)}</div>
-            {savedTotal(goal.data.saved) > 0 && (
+            {savedTotal(goal.data.saved) > 0 && !amountsHidden() && (
               <div className="bp-bar"><div className="bp-bar-fill" style={{ width: Math.max(2, savingsPct(target, goal.data.saved)) + "%" }} /></div>
             )}
           </>
@@ -299,7 +330,8 @@ export default function GoalDetailPage({
       {askCheckin && onCheckin && (
         <div className="pad-x"><div className="card pad goal-checkin">
           <div className="conn-name">How Is This Going?</div>
-          <div className="conn-meta">Nothing Here Can Be Measured Yet</div>
+          {/* Plain words (E17, 28 December 2026): it said "Nothing Here Can Be Measured Yet". */}
+          <div className="conn-meta">Nothing to Count Here Yet</div>
           <div className="dec-outcome-acts">
             {(["ahead", "on_track", "behind"] as CheckinWord[]).map((w) => (
               <button type="button" key={w} className={"pill-act" + (checkin?.word === w ? " on" : "")} aria-pressed={checkin?.word === w} onClick={() => onCheckin(w)}>{CHECKIN_LABEL[w]}</button>
@@ -340,6 +372,7 @@ export default function GoalDetailPage({
                         under the name said it twice (§AK, 2026-09-26). */}
                     <span className="task-name">{titleCase(next.text)}</span>
                   </div>
+                  {msDoor(next.id, next.text)}
                 </RuledSwipe>
               </div></div>
             </>
@@ -376,6 +409,7 @@ export default function GoalDetailPage({
                   <span className="task-name">{titleCase(m.text)}</span>
                   {m.done && <div className="r-k"><span className="r-goal fact good">Done {monthDay(m.done)}</span>{m.actual && <span className="fact">{m.actual}</span>}</div>}
                 </div>
+                {msDoor(m.id, m.text)}
               </RuledSwipe>
             ))}
             {addingMs && onAddMilestone && (
@@ -394,6 +428,19 @@ export default function GoalDetailPage({
       {recording && onMilestoneActual && milestones?.some((m) => m.id === recording) && (
         <MilestoneActualSheet item={milestones.find((m) => m.id === recording)!} today={todayISO()}
           onSave={(actual, on) => { onMilestoneActual(recording, actual, on); setRecording(null); }} onCancel={() => setRecording(null)} />
+      )}
+      {menuFor && (
+        <RowActionSheet title={titleCase(menuFor.text)} onCancel={() => setMsMenu(null)} actions={[
+          ...(onRenameMilestone ? [{ label: "Rename", onPick: () => { setRenameText(titleCase(menuFor.text)); setRenaming(menuFor.id); } }] : []),
+          ...(onDeleteMilestone ? [{ label: "Delete", destructive: true, onPick: () => onDeleteMilestone(menuFor.id) }] : []),
+        ]} />
+      )}
+      {renaming && onRenameMilestone && (
+        <FormSheet title="Rename Milestone" onCancel={() => setRenaming(null)} saveDisabled={!renameValid} onSave={commitRename}>
+          <Group label="Milestone">
+            <FieldRow label="Name" ariaLabel="Milestone name" value={renameText} onChange={setRenameText} autoFocus enterKeyHint="go" onEnter={commitRename} />
+          </Group>
+        </FormSheet>
       )}
       {target && onAddSavings && (
         <>
@@ -561,14 +608,34 @@ export default function GoalDetailPage({
             nothing under it  -> the move that exists is adding a project
             work all done     -> ask, do not assert
             work outstanding  -> the quiet tier; finishing early is allowed,
-                                 it is just not the shouted move */}
+                                 it is just not the shouted move
+
+          A LIVE GOAL CAN ALWAYS BE FINISHED (Dave, 28 December 2026, on his "Get a New Job" goal: he had the job and the page
+          gave him Add a Project and Drop This Goal and no way to say it was done). The offer above took Mark Achieved off the
+          page whenever nothing was filed under the goal, and a goal reached with nothing filed under it is exactly his case.
+          Adding a project is still the first move on an empty goal; finishing stands under it in the quiet tier it has when
+          work is outstanding. "Everything should be EASY for users": a basic action never waits on other content.
+          THIS AMENDS PICKS 11 AND 8 OF 22 AUGUST 2026, by his order of 28 December 2026: the offer still follows the evidence (which
+          button is filled is his ruling and did not move), and Mark Achieved is on every live goal's page whatever is filed under it. */}
+      {onAchieve && goal.data.state !== "achieved" && !goal.data.dropped && empty && (
+        <div className="pad-x conn-action">
+          <button className="btn btn-primary btn-block" onClick={onAddProject}>Add a Project</button>
+        </div>
+      )}
       {onAchieve && goal.data.state !== "achieved" && !goal.data.dropped && (
         <div className="pad-x conn-action">
-          {empty
-            ? <button className="btn btn-primary btn-block" onClick={onAddProject}>Add a Project</button>
-            : allWorkDone
-              ? <button className="btn btn-primary btn-block" onClick={onAchieve}>All Work Done, Finish It</button>
-              : <button className="btn btn-block" onClick={onAchieve}>Mark Achieved</button>}
+          {allWorkDone && !empty
+            ? <button className="btn btn-primary btn-block" onClick={onAchieve}>All Work Done, Finish It</button>
+            : <button className="btn btn-block" onClick={onAchieve}>Mark Achieved</button>}
+        </div>
+      )}
+
+      {/* A FINISHED GOAL CAN BE OPENED AGAIN (Dave, 28 December 2026: "Everything should be EASY for users."). The page of an achieved
+          goal ended in nothing, so a goal marked by mistake, or one that came back, stayed finished once the toast had gone. One
+          quiet block, the page's only one; the flow puts the goal back among the live ones and gives the Undo. */}
+      {onReopen && goal.data.state === "achieved" && !goal.data.dropped && (
+        <div className="pad-x conn-action">
+          <button className="btn btn-block" onClick={onReopen}>Reopen This Goal</button>
         </div>
       )}
 
@@ -584,7 +651,10 @@ export default function GoalDetailPage({
           the app should not argue, but it is never the shouted one. */}
       {onDrop && !goal.data.dropped && goal.data.state !== "achieved" && (
         <div className="pad-x conn-action">
-          <button className="btn btn-block" onClick={() => { setDropWhy(""); setDropOpen(true); }}>Drop This Goal</button>
+          {/* WORDS ONLY (the hierarchy sweep, 26 December 2026: "Mark Achieved and Drop This Goal weigh the same"; his pick of
+              22 December: "a second button is words only"). Finishing is the page's one block; putting it down stands under
+              it as words, still a full 48 high and the full width to tap. */}
+          <button className="btn btn-tertiary btn-block" onClick={() => { setDropWhy(""); setDropOpen(true); }}>Drop This Goal</button>
         </div>
       )}
       {goal.data.dropped && (
@@ -601,9 +671,18 @@ export default function GoalDetailPage({
           {goal.data.dropped.decisionId && <div className="conn-meta">The Reason Is in Your Decisions</div>}
         </div>
       )}
+      {/* A DROPPED GOAL CAN BE PICKED BACK UP (Dave, 28 December 2026: "Everything should be EASY for users."). Putting a goal down
+          left Delete as the only move on its page. Coming back to it is the page's one block; deleting stands under it as words
+          (his pick of 22 December: "a second button is words only"), still a full 48 high and the full width to tap. With no way
+          to pick it up, Delete is the block it was. */}
+      {goal.data.dropped && onPickUp && (
+        <div className="pad-x conn-action">
+          <button className="btn btn-block" onClick={onPickUp}>Pick It Back Up</button>
+        </div>
+      )}
       {goal.data.dropped && onDelete && (
         <div className="pad-x conn-action">
-          <button className="btn btn-block" onClick={() => setDeleteAsk(true)}>Delete This Goal</button>
+          <button className={onPickUp ? "btn btn-tertiary btn-block" : "btn btn-block"} onClick={() => setDeleteAsk(true)}>Delete This Goal</button>
         </div>
       )}
       {deleteAsk && onDelete && (

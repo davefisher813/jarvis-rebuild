@@ -71,4 +71,36 @@ describe("the stage method", () => {
       expect((res.body as { code: string }).code).toBe(code);
     }
   });
+
+  // 0102: a build says it is a build when it is opened, once, and its tracker starts then. Proof: jarvis-core/supabase/tests/buildtrack.sh.
+  it("a new job may say what it is, and the word goes to the database as it was said", async () => {
+    const { deps, calls } = rig(HELPER, { continuity_checkpoint: { work_id: W, revision: 1, build: "ask" } });
+    const res = await handleAgentRequest(post("checkpoint", { update: { title: "The tracker", goal: "Draw it", track: "software", scope: "design.d3" } }), deps);
+    expect(res.status).toBe(201);
+    const sent = calls.find((c) => c.fn === "continuity_checkpoint")!.args.p_update as { track: string; scope: string };
+    expect([sent.track, sent.scope]).toEqual(["software", "design.d3"]);
+    expect((res.body as { build: string }).build, "and it is told whose the first step is").toBe("ask");
+  });
+
+  it("refuses a track off the menu or a scope that is no scope, before the database", async () => {
+    for (const bad of [{ track: "research" }, { track: "" }, { scope: "Not A Scope" }, { scope: "" }, { track: ["software"] }]) {
+      const { deps, calls } = rig(HELPER);
+      const res = await handleAgentRequest(post("checkpoint", { update: { title: "x", goal: "y", ...bad } }), deps);
+      expect(res.status, JSON.stringify(bad)).toBe(422);
+      expect(calls.some((c) => c.fn === "continuity_checkpoint")).toBe(false);
+    }
+  });
+
+  it("says 0102's refusals in the protocol's words, and none of them invites a retry", async () => {
+    for (const [code, status] of [["TRACK_SET", 409], ["POLICY_NEVER", 403]] as const) {
+      const { deps } = rig(HELPER, { continuity_checkpoint: { error: code } });
+      const res = await handleAgentRequest(post("checkpoint", { work_id: W, expected_revision: 1, update: { track: "software" } }), deps);
+      expect(res.status, code).toBe(status);
+      expect(res.body as { code: string; retryable: boolean }).toMatchObject({ code, retryable: false });
+    }
+    const { deps } = rig(HELPER, { continuity_stage: { error: "TRACK_MISMATCH", track: "software" } });
+    const res = await handleAgentRequest(post("stage", { work_id: W, track: "schedule", stage: "proposed", evidence: "x" }), deps);
+    expect(res.status).toBe(409);
+    expect((res.body as { code: string }).code).toBe("TRACK_MISMATCH");
+  });
 });

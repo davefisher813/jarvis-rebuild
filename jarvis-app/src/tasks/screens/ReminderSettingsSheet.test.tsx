@@ -28,7 +28,7 @@ describe("ReminderSettingsSheet", () => {
     render(<ReminderSettingsSheet initial={DEFAULT_REMINDER_PREFS} native={true} permission="granted" onSave={() => {}} onCancel={() => {}} />);
     expect(screen.getByText(/Follow-Up That Would Land in Quiet Hours Is Skipped/)).toBeInTheDocument();
     // fine:54 (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins): quiet hours cover every alert he has not marked.
-    expect(screen.getByText(/Notifications in Settings Says What Else Still Rings/)).toBeInTheDocument();
+    expect(screen.getByText(/When It Interrupts You Says What Else Still Rings/)).toBeInTheDocument();
     expect(screen.queryByText(/in-app prompts/i)).toBeNull();
     expect(screen.queryByText(/wait/i)).toBeNull();
   });

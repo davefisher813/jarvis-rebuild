@@ -92,6 +92,10 @@ export interface PersonData {
    *  matches on FIRST, so recognizing someone never rests on their name. Set
    *  only by an import; a person added by hand has none, and that is fine. */
   sourceUid?: string;
+  /** THREE DATES ON WHAT CAME FROM A FILE (the intake review, 26 December 2026), each a plain day: the day the file itself was last
+   *  changed, where the phone could say (the source); the day it was brought in; and the last day he confirmed it by applying an import or
+   *  answering whose it was. Written only by an import; a person added by hand has none. */
+  intake?: { source?: string; imported: string; confirmed: string };
   urls?: string[];
   addresses?: string[];
   // How JARVIS writes to them. Deliberately NOT "closeness": nobody should

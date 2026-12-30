@@ -11,6 +11,10 @@ import { withEvent, repeatRuleOf, scheduleKindOf, runsOn } from "./reminders";
 import { isUsable, type IfThen } from "./ifThen";
 import { madeBy } from "../shared/provenance";
 import { addWorked } from "./progress";
+import { shownOn } from "../schedule/eventClock";
+import { calendarZone } from "../travel/calendarZone";
+import { phoneZone } from "../travel/zones";
+import type { EventData } from "../schedule/types";
 
 export interface TaskItem {
   id: string;
@@ -278,12 +282,13 @@ export class TasksService {
     try {
       const today = todayISO();
       const events = await this.store.listForUser(this.ownerId, "event");
-      const mine = events.find((e) => {
-        const d = e.data as { sourceTaskId?: string; date?: string; start?: string };
-        return d.sourceTaskId === id && d.date === today && typeof d.start === "string";
-      });
+      // On the phone's own clock, as the calendar hands every event out (schedule/eventClock.ts): this reads the rows itself, so it
+      // puts them on that clock itself. Away from home, the block's stored day and time are another wall's.
+      const calendar = calendarZone(this.ownerId), phone = phoneZone();
+      const mine = events.map((e) => shownOn(e.data as unknown as EventData, calendar, phone, today))
+        .find((d) => d.sourceTaskId === id && d.date === today && typeof d.start === "string");
       if (!mine) return null;
-      const p = (mine.data as { start: string }).start.split(":");
+      const p = mine.start.split(":");
       return Number(p[0] ?? 0) * 60 + Number(p[1] ?? 0);
     } catch {
       return null;
@@ -466,11 +471,13 @@ export class TasksService {
   async moveOccurrence(id: string, fromDate: string, toDate: string, time: string): Promise<boolean> {
     const t = await this.getTask(id);
     if (!t?.reminder) return false;
-    const r = t.reminder;
+    const r = t.reminder, once = repeatRuleOf(r).kind === "once", loose = scheduleKindOf(r) === "unscheduled";
     let ok: boolean;
-    if (toDate === fromDate) {
+    // A new hour on a day it already runs on. One with no time runs on no day, and a one-time one runs on its own day and no other: until 27 December 2026
+    // both took the hour here, kept the day they had, and never went off.
+    if (toDate === fromDate && !loose && !(once && r.startDate !== toDate)) {
       ok = await this.patchReminder(id, { movedTimes: { ...(r.movedTimes ?? {}), [fromDate]: time }, snoozedTo: undefined, snoozeDate: undefined });
-    } else if (repeatRuleOf(r).kind === "once" || scheduleKindOf(r) === "unscheduled") {
+    } else if (once || loose) {
       ok = await this.patchReminder(id, { scheduleKind: "timed", startDate: toDate, time, repeat: { kind: "once" }, days: undefined, skippedDates: undefined, movedTimes: undefined, snoozedTo: undefined, snoozeDate: undefined });
       if (ok) await this.setDue(id, toDate);
     } else {
@@ -764,6 +771,14 @@ export class TasksService {
   // UP-CORE-17: the contact this task is about. Null clears it. Never a
   // name: the chooser hands back an id, so a person who gets renamed keeps
   // their tasks and a task never claims a person the app cannot open.
+  /** Undo: fields put back as they were just before a change. null takes a field off again. */
+  async putBack(id: string, fields: Record<string, unknown>): Promise<boolean> {
+    if (!await this.getTask(id)) return false;
+    if (await this.store.update(this.ownerId, id, fields as ItemData) === false) return false;
+    this.onEvent({ type: "entity.updated", entityType: ENTITY_TASK, entityId: id });
+    return true;
+  }
+
   async setPerson(id: string, personId: string | null): Promise<boolean> {
     const t = await this.getTask(id);
     if (!t) return false;

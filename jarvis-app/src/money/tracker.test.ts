@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { Store, InMemoryAdapter } from "@core";
 import { TrackerService } from "./TrackerService";
-import { SEED_FEES, SEED_TXS, SEED_SUBS, feeRef, isUnlabelledImportFee } from "./trackerSeed";
+import { SAMPLE_ACCOUNTS, SAMPLE_SUBS, SAMPLE_TX_COUNT, sampleTxs } from "./trackerSeed";
+import seedSource from "./trackerSeed.ts?raw";
+import serviceSource from "./TrackerService.ts?raw";
 import { findDuplicate } from "./ledger/fingerprint";
 import {
   ENTITY_MONEY_TX, byCategory, categoryColor, dollarsToCents, fmtCents, fmtDay, inMonth, incomeCents,
@@ -13,7 +15,7 @@ const tx = (over: Partial<TrackerTxData>): TrackerTx => ({
   id: "t" + Math.random().toString(36).slice(2),
   data: {
     date: "2026-09-08", month: "2026-09", merchant: "Somewhere", name: "Somewhere",
-    amountCents: 1000, category: "Other", account: "EVERYDAY CHECKING ...0860", ...over,
+    amountCents: 1000, category: "Other", account: "Checking", ...over,
   },
 });
 
@@ -151,124 +153,96 @@ describe("category colours", () => {
 // rows and $1,215.68 and August carries the one fee. These numbers are the
 // check that the port neither lost nor doubled a row, and now that it carries
 // the bank's count, not the handoff's.
-describe("the September seed", () => {
-  const txs: TrackerTx[] = SEED_TXS.map((d, i) => ({ id: "s" + i, data: d }));
+// THE SAMPLE IS MADE UP (28 December 2026). This file once held one person's real statement and the app offered it to
+// every account. What is here now is invented, says so in every name, and is dated back from the day it is added.
+describe("the sample data", () => {
+  const today = new Date();
+  const rows = sampleTxs(today);
 
-  it("is 34 transactions totalling $1,250.68 across 11 categories; September alone is 33 and $1,215.68", () => {
-    expect(txs).toHaveLength(34);
-    expect(spentCents(txs)).toBe(125068);
-    expect(fmtCents(spentCents(txs))).toBe("$1,250.68");
-    expect(byCategory(txs)).toHaveLength(11);
-    const sep = inMonth(txs, "2026-09");
-    expect(sep).toHaveLength(33);
-    expect(fmtCents(spentCents(sep))).toBe("$1,215.68");
-    const aug = inMonth(txs, "2026-08");
-    expect(aug).toHaveLength(1);
-    expect(aug[0]!.data.about).toEqual({ merchant: "Ally", amountCents: 77900 });
-    expect(fmtCents(spentCents(aug))).toBe("$35.00");
+  it("every account, subscription and merchant says Sample in its own name, and every row is marked", () => {
+    expect(rows).toHaveLength(SAMPLE_TX_COUNT);
+    for (const a of SAMPLE_ACCOUNTS) { expect(a.name).toMatch(/^Sample /); expect(a.sample).toBe(true); }
+    for (const x of SAMPLE_SUBS) { expect(x.merchantName).toMatch(/^Sample /); expect(x.sample).toBe(true); }
+    for (const t of rows) {
+      expect(t.merchant).toMatch(/^Sample /);
+      expect(t.account).toMatch(/^Sample /);
+      expect(t.sample).toBe(true);
+    }
   });
 
-  it("puts the same five categories on top, Overdraft now third at the bank's six fees", () => {
-    expect(byCategory(txs).slice(0, 5)).toEqual([
-      ["Restaurants", 28533],
-      ["Digital Purchase", 25394],
-      ["Overdraft", 21000],
-      ["Golf", 14899],
-      ["Food and Beverage Store", 12669],
-    ]);
-    // the month the Dashboard shows by default
-    expect(byCategory(inMonth(txs, "2026-09")).find(([c]) => c === "Overdraft")).toEqual(["Overdraft", 17500]);
+  it("is dated back from today, files every row under its own month, and none is in the future", () => {
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    expect(rows[0]!.date).toBe(iso);
+    for (const t of rows) { expect(t.month).toBe(monthOf(t.date)); expect(t.date <= iso).toBe(true); }
   });
 
-  it("the fees outrank Amazon as a merchant line once the bank's count is in, and eight are shown", () => {
-    const top = topMerchants(txs);
-    expect(top).toHaveLength(8);
-    expect(top[0]).toEqual(["Overdraft Fee", 21000]);
-    expect(top[1]).toEqual(["Amazon", 15568]);
-  });
-
-  it("files every row under the month its date falls in", () => {
-    expect(inMonth(txs, "2026-09")).toHaveLength(33);
-    expect(inMonth(txs, "2026-08")).toHaveLength(1);
-    expect(txs.every((t) => t.data.month === monthOf(t.data.date))).toBe(true);
-  });
-
-  it("each fee carries the purchase it was charged for and a reference no other fee shares; the Ally fee has no posted day because the bank gave none", () => {
-    expect(SEED_FEES.map((f) => [f.date, f.about!.merchant, f.about!.amountCents, f.about!.date])).toEqual([
-      ["2026-09-01", "MTA", 1900, "2026-08-31"],
-      ["2026-09-01", "MTA", 1025, "2026-08-31"],
-      ["2026-09-01", "ShopRite", 2351, "2026-08-31"],
-      ["2026-09-01", "MTA", 1425, "2026-08-31"],
-      ["2026-09-02", "Wienery", 1394, "2026-09-01"],
-      ["2026-08-26", "Ally", 77900, undefined],
-    ]);
-    // No invented day: the key is absent, not empty (the server strips nulls; an empty string would draw as a date).
-    expect("date" in SEED_FEES[5]!.about!).toBe(false);
-    expect(SEED_FEES[5]!.month).toBe("2026-08");
-    expect(SEED_FEES.every((f) => f.merchant === "Overdraft Fee" && f.amountCents === 3500 && f.account === "BUSINESS CHECKING ...3305" && f.source === "import")).toBe(true);
-    const refs = SEED_FEES.map((f) => f.ref);
-    expect(new Set(refs).size).toBe(6);
-    expect(refs[0]).toBe("wf-3305-2026-09-01-od-mta-1900");
-    expect(refs[5]).toBe("wf-3305-2026-08-26-od-ally-77900");
-    // The reference is minted, never random: the same fee is the same row on every phone.
-    expect(feeRef("BUSINESS CHECKING ...3305", "2026-09-02", { merchant: "Wienery", amountCents: 1394, date: "2026-09-01" })).toBe("wf-3305-2026-09-02-od-wienery-1394");
-    // No dot baked into any string the row will draw (the catalog gate, F3).
-    for (const f of SEED_FEES) expect(JSON.stringify(f)).not.toMatch(/[·•]/);
-  });
-
-  it("a hand-typed fee is not an unlabelled import fee, and a labelled one is not either", () => {
-    const d = SEED_FEES[0]!;
-    expect(isUnlabelledImportFee({ ...d, ref: undefined, about: undefined, source: undefined })).toBe(true);
-    expect(isUnlabelledImportFee({ ...d, ref: undefined, about: undefined })).toBe(true);
-    expect(isUnlabelledImportFee(d)).toBe(false);
-    expect(isUnlabelledImportFee({ ...d, ref: undefined, about: undefined, source: "manual" })).toBe(false);
-    expect(isUnlabelledImportFee({ ...d, ref: undefined, about: undefined, source: undefined, date: "2026-09-02" })).toBe(false);
-    expect(isUnlabelledImportFee({ ...d, ref: undefined, about: undefined, source: undefined, account: "EVERYDAY CHECKING ...0860" })).toBe(false);
+  it("no account ending, no bank's name and no real town is in what ships", () => {
+    for (const src of [seedSource, serviceSource]) {
+      expect(src).not.toMatch(/\.\.\.\s?\d{4}/);
+      expect(src).not.toMatch(/Wells Fargo|Plaid|Stamford|WAY2SAVE|EVERYDAY CHECKING|BUSINESS CHECKING|PLATINUM CARD|Overdraft Fee/i);
+    }
   });
 });
 
 describe("TrackerService", () => {
   const svc = () => new TrackerService(new Store(new InMemoryAdapter()), "u");
 
-  it("imports September once, and the second tap writes nothing", async () => {
+  it("adds the sample once, and the second tap writes nothing", async () => {
     const s = svc();
     expect(await s.seedIfEmpty()).toBe(true);
     const first = await s.load();
-    expect(first.txs).toHaveLength(34);
-    expect(first.accounts).toHaveLength(4);
-    expect(first.subs).toHaveLength(3);
-    // An imported row says so and carries a fingerprint, like a typed one (2026-10-17).
-    expect(first.txs.every((t) => t.data.source === "import" && !!t.data.fingerprint)).toBe(true);
-    // Six fees, six fingerprints: the reference keeps them apart.
-    const fees = first.txs.filter((t) => t.data.merchant === "Overdraft Fee");
-    expect(fees).toHaveLength(6);
-    expect(new Set(fees.map((t) => t.data.fingerprint)).size).toBe(6);
+    expect(first.txs).toHaveLength(SAMPLE_TX_COUNT);
+    expect(first.accounts).toHaveLength(SAMPLE_ACCOUNTS.length);
+    expect(first.subs).toHaveLength(SAMPLE_SUBS.length);
+    // An added row says where it came from and carries a fingerprint, like a typed one (2026-10-17).
+    expect(first.txs.every((t) => t.data.source === "import" && !!t.data.fingerprint && t.data.sample === true)).toBe(true);
 
     // The guard is the whole point: a double tap must not double the ledger.
     expect(await s.seedIfEmpty()).toBe(false);
     const second = await s.load();
-    expect(second.txs).toHaveLength(34);
-    expect(second.accounts).toHaveLength(4);
-    // A fresh import is already labelled and complete: there is nothing to reconcile.
-    expect(await s.reconcileImportFees()).toBe(false);
-    expect((await s.load()).txs).toHaveLength(34);
+    expect(second.txs).toHaveLength(SAMPLE_TX_COUNT);
+    expect(second.accounts).toHaveLength(SAMPLE_ACCOUNTS.length);
   });
 
-  it("subscriptions take the same guard as accounts: an import that stopped after them does not write them twice (2026-10-17)", async () => {
+  it("subscriptions take the same guard as accounts: a run that stopped after them does not write them twice (2026-10-17)", async () => {
     const s = svc();
-    // An earlier import got as far as the subscriptions and no further (no transaction landed).
-    for (const sub of SEED_SUBS) await s.saveSub(null, sub);
+    // An earlier run got as far as the subscriptions and no further (no transaction landed).
+    for (const sub of SAMPLE_SUBS) await s.saveSub(null, sub);
     expect(await s.seedIfEmpty()).toBe(true);
     const { subs } = await s.load();
-    expect(subs).toHaveLength(3);
-    expect(subs.filter((x) => x.data.merchantName === "Amazon Prime")).toHaveLength(1);
+    expect(subs).toHaveLength(SAMPLE_SUBS.length);
+    expect(subs.filter((x) => x.data.merchantName === SAMPLE_SUBS[0]!.merchantName)).toHaveLength(1);
+  });
+
+  it("Remove Sample Data takes every sample row and nothing he added himself", async () => {
+    const s = svc();
+    expect(await s.seedIfEmpty()).toBe(true);
+    // His own, added beside the sample.
+    await s.saveAccount(null, { name: "My Checking", type: "checking", currentBalanceCents: 5000, availableBalanceCents: 5000 });
+    await s.saveTx(null, { date: "2026-01-05", month: "2026-01", merchant: "Corner Shop", name: "Corner Shop", amountCents: 700, category: "Other", account: "My Checking" });
+    await s.saveSub(null, { merchantName: "My Paper", amountCents: 900, frequency: "Monthly", status: "active" });
+    expect(await s.sampleCount()).toBe(SAMPLE_TX_COUNT + SAMPLE_ACCOUNTS.length + SAMPLE_SUBS.length);
+    const gone = await s.removeSample();
+    expect(gone).toHaveLength(SAMPLE_TX_COUNT + SAMPLE_ACCOUNTS.length + SAMPLE_SUBS.length);
+    const left = await s.load();
+    expect(left.accounts.map((a) => a.data.name)).toEqual(["My Checking"]);
+    expect(left.txs.map((t) => t.data.merchant)).toEqual(["Corner Shop"]);
+    expect(left.subs.map((x) => x.data.merchantName)).toEqual(["My Paper"]);
+    expect(await s.sampleCount()).toBe(0);
+    // Nothing left to take, and nothing of his goes on a second run.
+    expect(await s.removeSample()).toHaveLength(0);
+    // Undo puts back exactly the rows that went, and they are still marked.
+    await s.putBackSample(gone);
+    expect(await s.sampleCount()).toBe(gone.length);
+    expect(await s.removeSample()).toHaveLength(gone.length);
+    expect((await s.load()).txs).toHaveLength(1);
   });
 
   it("refiles a transaction when its date moves to another month", async () => {
     const s = svc();
     const id = await s.saveTx(null, {
       date: "2026-09-20", month: "2026-09", merchant: "Uncorked", name: "",
-      amountCents: 2319, category: "Restaurants", account: "EVERYDAY CHECKING ...0860",
+      amountCents: 2319, category: "Restaurants", account: "EVERYDAY CHECKING ...1001",
     });
     expect(id).toBeTruthy();
     const made = (await s.load()).txs[0]!;
@@ -319,147 +293,48 @@ describe("TrackerService", () => {
     expect(subs).toHaveLength(0);
   });
 
-  it("an import on top of a hand-made account does not duplicate it", async () => {
+  it("the sample on top of a hand-made account of the same name does not duplicate it", async () => {
     const s = svc();
-    await s.saveAccount(null, {
-      name: "PLATINUM CARD ...4975", type: "credit card",
-      currentBalanceCents: 1, availableBalanceCents: 2,
-    });
+    await s.saveAccount(null, { name: SAMPLE_ACCOUNTS[2]!.name, type: "credit card", currentBalanceCents: 1, availableBalanceCents: 2 });
     expect(await s.seedIfEmpty()).toBe(true);
     const { accounts } = await s.load();
-    expect(accounts.filter((a) => a.data.name === "PLATINUM CARD ...4975")).toHaveLength(1);
-    expect(accounts).toHaveLength(4);
+    expect(accounts.filter((a) => a.data.name === SAMPLE_ACCOUNTS[2]!.name)).toHaveLength(1);
+    expect(accounts).toHaveLength(SAMPLE_ACCOUNTS.length);
   });
 });
 
-// THE BANK'S COUNT OF THE SEPTEMBER FEES (Dave, via Alfred, 2026-10-17). Dave's
-// phone holds the first import: three identical "Overdraft Fee · Sep 1 · $35.00"
-// rows, written with no source, no fingerprint and no label. The bank has six
-// distinct fees, each for its own purchase (the sixth, Aug 26 for the Ally
-// payment, was outside the first pass's September window). The reconciliation
-// replaces the unlabelled seed rows with the bank's own count and labels, adds
-// any labelled fee a phone is missing, and touches nothing else.
-describe("TrackerService.reconcileImportFees", () => {
-  const OLD_FEE = {
-    date: "2026-09-01", month: "2026-09", merchant: "Overdraft Fee", name: "Overdraft fee business checking",
-    amountCents: 3500, category: "Overdraft", account: "BUSINESS CHECKING ...3305",
-  };
+// A FEE'S OWN LABEL (2026-10-17). A bank can charge several fees of one amount on one day, each for its own purchase.
+// A row that carries what it was charged for (`about`) and a reference (`ref`) keeps both through an edit, and the
+// reference is what tells two such rows apart.
+describe("a labelled fee", () => {
   const make = () => {
     const store = new Store(new InMemoryAdapter());
     return { store, s: new TrackerService(store, "u") };
   };
-  /** The store as the 2026-09-19 import left it: the seed written straight through, the three fee rows unlabelled. */
-  const importedBefore = async (store: Store) => {
-    for (const t of SEED_TXS) {
-      if (t.merchant === "Overdraft Fee") continue;
-      await store.create("u", ENTITY_MONEY_TX, { ...t } as never);
-    }
-    for (let i = 0; i < 3; i++) await store.create("u", ENTITY_MONEY_TX, { ...OLD_FEE } as never);
+  const FEE = {
+    date: "2026-09-01", month: "2026-09", merchant: "Bank Fee", name: "Bank fee", amountCents: 3500, category: "Overdraft", account: "Checking",
+    source: "import" as const,
   };
 
-  it("the three unlabelled Sep 1 fees become the bank's six, each labelled with its purchase; nothing else moves", async () => {
+  it("an edit on the sheet keeps the label and the fingerprint keeps the reference", async () => {
     const { store, s } = make();
-    await importedBefore(store);
-    const before = await s.load();
-    expect(before.txs).toHaveLength(31);
-    const others = before.txs.filter((t) => t.data.merchant !== "Overdraft Fee").map((t) => t.id).sort();
-
-    expect(await s.reconcileImportFees()).toBe(true);
-    const after = await s.load();
-    expect(after.txs).toHaveLength(34);
-    expect(after.txs.filter((t) => t.data.merchant !== "Overdraft Fee").map((t) => t.id).sort()).toEqual(others);
-    const fees = after.txs.filter((t) => t.data.merchant === "Overdraft Fee").sort((a, b) => a.data.ref!.localeCompare(b.data.ref!));
-    expect(fees).toHaveLength(6);
-    expect(fees.filter((f) => f.data.date === "2026-09-01")).toHaveLength(4);
-    expect(fees.filter((f) => f.data.date === "2026-09-02")).toHaveLength(1);
-    expect(fees.filter((f) => f.data.date === "2026-08-26")).toHaveLength(1);
-    expect(fees.map((f) => [f.data.about!.merchant, f.data.about!.amountCents, f.data.about!.date]).sort()).toEqual([
-      ["Ally", 77900, undefined], ["MTA", 1025, "2026-08-31"], ["MTA", 1425, "2026-08-31"], ["MTA", 1900, "2026-08-31"], ["ShopRite", 2351, "2026-08-31"], ["Wienery", 1394, "2026-09-01"],
-    ].sort());
-    expect(fees.every((f) => f.data.source === "import" && !!f.data.ref && !!f.data.fingerprint)).toBe(true);
-    // Six distinct fingerprints: no fee is another's duplicate (the order's point d).
-    expect(new Set(fees.map((f) => f.data.fingerprint)).size).toBe(6);
-    for (const f of fees) expect(findDuplicate(fees.filter((o) => o.id !== f.id), f.data.fingerprint!)).toBeUndefined();
-    expect(spentCents(after.txs)).toBe(125068);
-    // the month the Dashboard opens on keeps its own total; the August fee files under August
-    expect(spentCents(inMonth(after.txs, "2026-09"))).toBe(121568);
-    expect(inMonth(after.txs, "2026-08").map((t) => t.data.about!.merchant)).toEqual(["Ally"]);
-  });
-
-  it("a phone that already holds the five labelled fees receives the sixth (Aug 26, Ally) and nothing else; then nothing more", async () => {
-    const { store, s } = make();
-    // PR #142's result on his phone: the 28 purchases and the five labelled September fees, no unlabelled row left.
-    for (const t of SEED_TXS) {
-      if (t.date === "2026-08-26") continue;
-      await store.create("u", ENTITY_MONEY_TX, { ...t } as never);
-    }
-    const before = (await s.load()).txs;
-    expect(before).toHaveLength(33);
-    const ids = before.map((t) => t.id).sort();
-
-    expect(await s.reconcileImportFees()).toBe(true);
-    const after = (await s.load()).txs;
-    expect(after).toHaveLength(34);
-    // every row that was there is still there, untouched
-    expect(after.filter((t) => ids.includes(t.id)).map((t) => t.id).sort()).toEqual(ids);
-    for (const t of before) expect(after.find((a) => a.id === t.id)!.data).toEqual(t.data);
-    const added = after.find((t) => !ids.includes(t.id))!;
-    expect(added.data).toMatchObject({ date: "2026-08-26", month: "2026-08", merchant: "Overdraft Fee", amountCents: 3500, account: "BUSINESS CHECKING ...3305", source: "import", ref: "wf-3305-2026-08-26-od-ally-77900", about: { merchant: "Ally", amountCents: 77900 } });
-    expect(added.data.about!.date).toBeUndefined();
-    expect(added.data.fingerprint).toBe("tx|overdraft fee|3500|2026-08-26|import|wf-3305-2026-08-26-od-ally-77900");
-
-    expect(await s.reconcileImportFees()).toBe(false);
-    expect((await s.load()).txs).toHaveLength(34);
-  });
-
-  it("running it twice changes nothing", async () => {
-    const { store, s } = make();
-    await importedBefore(store);
-    await s.reconcileImportFees();
-    const once = (await s.load()).txs.map((t) => [t.id, JSON.stringify(t.data)]).sort();
-    expect(await s.reconcileImportFees()).toBe(false);
-    expect((await s.load()).txs.map((t) => [t.id, JSON.stringify(t.data)]).sort()).toEqual(once);
-  });
-
-  it("a run cut off after the writes finishes on the next load without doubling a fee", async () => {
-    const { store, s } = make();
-    await importedBefore(store);
-    // The six landed, the three were not yet removed.
-    for (const f of SEED_FEES) await store.create("u", ENTITY_MONEY_TX, { ...f } as never);
-    expect(await s.reconcileImportFees()).toBe(true);
-    const fees = (await s.load()).txs.filter((t) => t.data.merchant === "Overdraft Fee");
-    expect(fees).toHaveLength(6);
-    expect(new Set(fees.map((f) => f.data.ref)).size).toBe(6);
-  });
-
-  it("a fee typed by hand is kept, and a store that never imported is left alone", async () => {
-    const { s } = make();
-    const id = (await s.saveTx(null, { ...OLD_FEE, account: "BUSINESS CHECKING ...3305" }))!;
-    expect(await s.reconcileImportFees()).toBe(false);
-    const { txs } = await s.load();
-    expect(txs).toHaveLength(1);
-    expect(txs[0]!.id).toBe(id);
-    expect(txs[0]!.data.source).toBe("manual");
-    expect(txs[0]!.data.ref).toBeUndefined();
-  });
-
-  it("an edit on the sheet keeps the bank's label and the fingerprint keeps the reference", async () => {
-    const { store, s } = make();
-    await importedBefore(store);
-    await s.reconcileImportFees();
-    const fee = (await s.load()).txs.find((t) => t.data.about?.merchant === "ShopRite")!;
+    await store.create("u", ENTITY_MONEY_TX, { ...FEE, about: { merchant: "Corner Shop", amountCents: 2351, date: "2026-08-31" }, ref: "ref-a" } as never);
+    await store.create("u", ENTITY_MONEY_TX, { ...FEE, about: { merchant: "Bus Fare", amountCents: 1900, date: "2026-08-31" }, ref: "ref-b" } as never);
+    const fee = (await s.load()).txs.find((t) => t.data.about?.merchant === "Corner Shop")!;
     // the sheet sends only the fields it owns, with the category changed
     await s.saveTx(fee.id, { date: fee.data.date, month: fee.data.month, merchant: fee.data.merchant, name: fee.data.name, amountCents: 3500, category: "Bank Fees", account: fee.data.account });
     const edited = (await s.load()).txs.find((t) => t.id === fee.id)!;
     expect(edited.data.category).toBe("Bank Fees");
-    expect(edited.data.about).toEqual({ merchant: "ShopRite", amountCents: 2351, date: "2026-08-31" });
-    expect(edited.data.ref).toBe(fee.data.ref);
-    expect(edited.data.fingerprint).toBe("tx|overdraft fee|3500|2026-09-01|import|" + fee.data.ref);
-    // a stale copy carrying another label cannot overwrite the bank's
+    expect(edited.data.about).toEqual({ merchant: "Corner Shop", amountCents: 2351, date: "2026-08-31" });
+    expect(edited.data.ref).toBe("ref-a");
+    expect(edited.data.fingerprint).toBe("tx|bank fee|3500|2026-09-01|import|ref-a");
+    // a stale copy carrying another label cannot overwrite it
     await s.saveTx(fee.id, { ...edited.data, about: { merchant: "Nope", amountCents: 1, date: "2026-01-01" }, ref: "forged" });
     const again = (await s.load()).txs.find((t) => t.id === fee.id)!;
-    expect(again.data.about!.merchant).toBe("ShopRite");
-    expect(again.data.ref).toBe(fee.data.ref);
+    expect(again.data.about!.merchant).toBe("Corner Shop");
+    expect(again.data.ref).toBe("ref-a");
+    // and the fee beside it is still its own row
+    expect((await s.load()).txs).toHaveLength(2);
   });
 });
 

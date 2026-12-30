@@ -1,3 +1,4 @@
+import { intakeDates } from "../intakeReview";
 import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
@@ -201,7 +202,9 @@ export default function PersonDetail({
   const email = emails[0]?.value;
   // THE RELATIONSHIP IS SAID ONCE (Dave 2026-10-05, the review: "Attorney" under the name and again as About > Relationship).
   // The hero carries it; About is for what the hero does not say.
-  const hasAttrs = birthday || flagged || register || categoryNames.length > 0 || !!lastTalked || trustedAdult;
+  // Three dates on a person a file made or changed (the intake review, 26 December 2026): facts, not fields, so they carry no tap.
+  const fromFile = intakeDates(person.data.intake);
+  const hasAttrs = birthday || flagged || register || categoryNames.length > 0 || !!lastTalked || trustedAdult || fromFile.length > 0;
   // How JARVIS writes to them, stated in the card because it drives every
   // draft. Flagged wins over register, same precedence the drafting stack uses.
   const writeStyle = flagged
@@ -390,6 +393,7 @@ export default function PersonDetail({
               so it is a fact of its own here. No tap: the person sheet does
               not set it. */}
           {trustedAdult && <KV label="Say It to Someone" value="Trusted Adult" />}
+          {fromFile.map((f) => <KV key={f.label} label={f.label} value={f.value} />)}
           {lastTalked && (
             // Row tap (Dave 2026-09-15, "I want all rows clickable"): a quiet
             // contact's row drafts the check in, as its pill does. It opens a

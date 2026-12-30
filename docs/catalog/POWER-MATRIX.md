@@ -31,6 +31,32 @@ This is the record of that table: each cell, the test that holds it, and the cel
 3. **The whole agent table is walked by one test** (`substrate/gateway/tierMatrix.test.ts`, 162 checks, a revoked connection included), so a new method or action
    cannot arrive outside it.
 
+## What changed on 26 and 27 December 2026
+
+Dave, on his phone, adding his list by voice: "It was asking me to sign off and approve on adding tasks but I was still speaking and
+trying to let it know what I needed to get done." His settled tiers, as the order for the rebuilt chat gives them: "his own words save tasks,
+notes, reminders, paid expenses and Waiting items at once, and his own calendar events save directly; agent-proposed events, delete,
+contacting someone and spending take the approval card." The chat was rebuilt on that (`CHAT-REBUILD-2026-12-26.md`). What it changed here:
+
+1. **Whatever he says in his own words is done at once, with a receipt and Undo**, at every account and every tier: a task, a reminder, a
+   note, what he spent, money in, something he waits on or owes, a fact, a decision, a contact's detail, a set, a body number, a budget, a
+   balance, a project, a goal or an area made, protected time, a bill he says he paid, and any change to a task, a note or a record he names.
+   This is not a tier. It is the app doing what the person holding the phone told it. **The two tiers are events he adds and events he moves**,
+   and how often one repeats, or when it ends, follows the move tier.
+2. **What always asks, on his words too**, is one list both doors read (`chat/ownRule.ts` `alwaysAsks`): a delete (forgetting a fact
+   included), a cancel, a decision taken back, a bill added or changed, a subscription, and a text or an email to somebody.
+3. **What somebody else said is not his word.** "Kim said practice is cancelled", "coach says practice is at 6 now", "Marco wants to push
+   dinner to 8": put to him as the change, never done on their word, You're Free included.
+4. **What he pasted, and what a picture says, is a card at any tier**, one card for one paper. The inbox grant is never used for either.
+5. **The grant of 18 December is what the AI may do on its own idea**: add, move or finish on his own task inbox, five uses, thirty days. His
+   own words do not spend it. A switch in Chat Tools is about the same thing and never stops his own words.
+6. **A yes can be said.** A typed or spoken yes approves exactly what the card in front of him says, or the one he replies to. It has to have
+   been open when he began the line, and nothing else may have been said by the app since. "Yes, but make it 7" is not a yes; the change is made
+   to the card and it asks again. Pasted words answer nothing. Voice never sends: a message still needs his tap in Messages or the draft.
+7. **A tap on a suggestion never approves a delete, a message, money or a calendar change** (`ownCard`): it opens that change's own card.
+8. **No card is drawn while he is talking or typing** (`box/capturing.ts`). It is in Needs You at once and comes up when he stops. His next line
+   never turns a card down: it folds to one row and waits.
+
 ## The table
 
 Tiers: Never, Ask Me, You're Free. "Card" means nothing changes until his tap on the exact content.
@@ -49,13 +75,20 @@ more line on the same sheet.
 
 | Action | You're Free | Ask Me | Never | Pasted (any tier) | Held by |
 |---|---|---|---|---|---|
-| Add an event | Saved, receipt, Undo | Card | Refused, says where to change it | Card | `chat/power.test.tsx` |
-| Move an event | Moved, receipt, Undo | Card | Refused | Card (Never still refuses) | `chat/power.test.tsx` |
-| Cancel an event | Card | Card | Card | Card | `chat/power.test.tsx`, `eventChange.test.tsx` |
-| Reminder, note, anything with an area, repeat or person | Card | Card | Card | Card | `chat/capturePlan.test.tsx` |
-| One plain inbox task | Free only under his live inbox grant (five, 30 days) | Card | Off closes the tool | Card | `chat/tools/approval.test.ts`, `capturePlan.test.tsx` |
-| Delete a task, delete all | Card | Card | Card | Card | `ChatFlow.undo.test.tsx`, `ChatFlow.brain.test.tsx` |
-| A new account that chose nothing | Asks | | | | `chat/power.test.tsx` |
+| Add an event | Saved, receipt, Undo | Card | Refused, says where to change it | Card | `chat/power.test.tsx`, `ChatFlow.model.test.tsx` |
+| Move an event; change its name, place, length, how often it repeats, when it ends | Done, receipt, Undo | Card | Refused | Card (Never still refuses) | `chat/power.test.tsx`, `everyChange.test.ts` |
+| One of a repeating event, his words not saying which | "Just This One" or "Every One" | Same | Refused | Card | `chat/battery.test.tsx` |
+| Cancel an event, a day, a stretch | Card | Card | Card | Card | `chat/power.test.tsx`, `eventChange.test.tsx` |
+| Somebody else's word about his calendar | Card | Card | A move is refused, a cancel is a card | Card | `chat/everyday.test.tsx` |
+| A task, reminder, note, expense, money in, waiting, fact, decision, contact detail, set, body number, budget, balance, protected time; a project, goal or area made | Saved, receipt, Undo | Same | Same | Card | `ChatFlow.ownWords.test.tsx`, `everyday.test.tsx`, `everyChange.test.ts` |
+| A change to a task, note, project, goal or waiting he names; ticking one off | Done, receipt, Undo | Same | Same | Card | the same |
+| A bill he says he paid | Marked paid, receipt, Undo | Same | Same | Card | `everyChange.test.ts` |
+| A bill added or changed, a subscription | Card | Card | Card | Card | `laws/chatTools.test.ts`, `everyday.test.tsx` |
+| A text or an email to somebody | Card, then his own send | Same | Same | Card | `ChatFlow.tools.test.tsx`, `battery.test.tsx` |
+| Delete anything, forget a fact, take back a decision | Card | Card | Card | Card | `ChatFlow.undo.test.tsx`, `laws/chatTools.test.ts` |
+| The AI's own idea: add, move or finish on his own inbox | Under a live grant: done, receipt, Undo. Without one: card | Same | Same | Card | `approval.test.ts`, `ChatFlow.tools.test.tsx` |
+| The AI's own idea: anything else | Card | Card | Card | Card | `laws/chatTools.test.ts` |
+| A new account that chose nothing | Asks for events | | | | `chat/power.test.tsx` |
 
 Stale: a move or cancel approved after the event changed elsewhere, or was deleted, changes nothing (`capturePlan.test.tsx`,
 `power.test.tsx`).
@@ -64,9 +97,10 @@ Stale: a move or cancel approved after the event changed elsewhere, or was delet
 
 | Rule | Held by |
 |---|---|
-| The menu is closed: six reads, three proposals, no escape hatch | `laws/chatTools.test.ts` |
-| A proposal is one use, five minutes, bound to its content's hash | `chat/tools/proposals.test.ts`, `approval.test.ts` |
-| A ref no search returned is refused | `chat/tools/dispatcher.test.ts` |
+| The menu is closed: nine lookups, twenty changes, three for the conversation, no escape hatch | `laws/chatTools.test.ts` |
+| An approval is one use, five minutes, bound to its content's hash; a card older than that is drawn again from the record as it is | `chat/tools/proposals.test.ts`, `approval.test.ts`, `chat/asks.test.ts` |
+| Only what is word for word in his own lines goes by his own rule; what came from a note, a mail or the model's head is the AI's idea | `chat/tools/own.test.ts`, `ChatFlow.model.test.tsx` |
+| A ref neither a search returned nor the thread shows is refused | `chat/tools/dispatcher.test.ts` |
 | A tool turned off closes its pending card | `ChatFlow.tools.test.tsx` |
 | The free grant is inbox add, move, complete only, five uses; rename, priority, links and everything else ask | `approval.test.ts`, `ChatFlow.tools.test.tsx` |
 | A grant revoked mid-flight blocks | `approval.test.ts` |
@@ -88,6 +122,9 @@ Stale: a move or cancel approved after the event changed elsewhere, or was delet
 | Stale at his tap: other payload, seven days, used twice, newer ruling, hold, record changed | `tests/execution.sh`, `hub/RequestSheet.test.tsx` |
 | Stale at his tap: the assistant's asks set to Never while the card waited | `tests/requestnever.sh` (20 checks, local Postgres), `hub/RequestSheet.test.tsx`. 0094 is live |
 | Only his own ruling is direct; an agent cannot approve on its own word | `tests/continuity.sh`, `tests/verification.sh` |
+| Starting a build (0102, NOT applied live): Ask Me unless he set that assistant free; Free is marked `standing` on the record; Never opens no build and records no build step; none of it reaches the calendar track | `tests/buildtrack.sh` (95 checks, local Postgres), `hub/agentHub.test.tsx`, `hub/stages.test.tsx`, `gateway/verification.test.ts` |
+| Citing a ruling approves nothing, on a build or on the calendar; a free assistant starts only a build it has and has not put to him; a job is never named and done in one call; a build with no finished track is never done | `tests/buildtrack.sh` |
+| Only the signed-in owner sets his build switch; the migration gives Free to nobody; the ops script changes one account and never a choice he made | `tests/buildtrack.sh` |
 
 ### 5. Words that claim a power
 

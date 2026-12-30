@@ -195,7 +195,7 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
     setSaving(true);
     haptics.success();
     // BRAIN-F-12 (2026-09-05): unguarded, a dropped connection threw right
-    // here and left the button reading "Saving..." for good, with the typing
+    // here and left the button reading "Saving…" for good, with the typing
     // trapped behind it. attemptWrite says so instead, the latch lets go, and
     // the sheet stays open on what was written.
     const ok = await attemptWrite(async () => {
@@ -512,8 +512,8 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
         </div></div>
       )}
 
-      {/* Brain Manual v1: facts filed from a note or the + menu. */}
-      <FiledRows categories={["fact"]} rowClass="row strand-row" />
+      {/* Brain Manual v1: facts filed from a note or the + menu, and what he tells the chat about anything but himself (chat/memory.ts). */}
+      <FiledRows categories={["fact"]} rowClass="row strand-row" {...(openId ? { open: openId } : {})} {...(openNonce !== undefined ? { openNonce } : {})} />
       <div className="screen-foot" />
 
       {open && !editing && (
@@ -611,7 +611,7 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
               />
             </div>
             <div className="pad-x sheet-actions">
-              <button className="btn btn-primary btn-block" disabled={saving} onClick={() => void (adding ? doAdd() : doEdit())}>{saving ? "Saving..." : "Save"}</button>
+              <button className="btn btn-primary btn-block" disabled={saving} onClick={() => void (adding ? doAdd() : doEdit())}>{saving ? "Saving…" : "Save"}</button>
               {/* A VISIBLE WAY OUT (audit 2026-09-29): the form closed on the
                   scrim or Escape only, so on a phone the only exit was to
                   tap outside a sheet that fills the screen. */}

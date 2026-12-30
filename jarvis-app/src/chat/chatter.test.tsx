@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { flagOn } from "../substrate/flags";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
@@ -23,10 +22,10 @@ function renderChat(userId: string) { render(<NotesProvider userId={userId}><Cap
 async function say(text: string, capture = false) {
   fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  if (capture && flagOn("chat_tools_v1")) {
-    expect(await screen.findByRole("group", { name: "Approval Required" })).toHaveTextContent("Add Task?");
-    expect(await taskCount()).toBe(0);
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  // A task he types is saved at once (Dave, 26 December 2026): no card stands in front of it.
+  if (capture) {
+    await screen.findByText(/^Saved: /);
+    expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
   }
 }
 const taskCount = async () => (await tasksRef!.listTasks()).length;
@@ -54,6 +53,14 @@ describe("what counts as talk", () => {
   });
 });
 
+describe("told to leave it all as it is", () => {
+  it.each(["keep my tasks", "leave my list alone", "don't get rid of my tasks", "no, keep my whole list please", "don't delete my tasks", "don't touch my calendar"])("%s: nothing is made of it", (line) => { expect(readChatter(line)?.reply).toMatch(/^Left as It Is/); });
+  it.each(["keep the receipts for my taxes", "leave my keys with Marco", "clear my tasks", "don't forget my tasks for Friday", "keep my calendar open Friday"])("%s: that is something else", (line) => { expect(readChatter(line)?.reply ?? "").not.toMatch(/^Left as It Is/); });
+});
+
+/** Only the AI can say what this is. "Summer roster stuff", which stood here, is a short thing said by itself, and those save like "milk" does. */
+// A line only a reader of sentences can take. "Sort the garage thing out somehow" stood here: that is a thing to do, and it is saved as one now.
+const UNREAD = "put a pin in the uniform thing";
 describe("in the chat box", () => {
   it("'thanks' is answered, and no task is made", async () => {
     renderChat("u-j01-thanks");
@@ -85,13 +92,14 @@ describe("in the chat box", () => {
     expect(await taskCount()).toBe(before);
   });
 
-  it("a feeling with no AI says it cannot answer, and saves nothing", async () => {
+  // "AI isn't on right now" was a dead end about the app in answer to how he feels (26 December 2026: "it never dead-ends").
+  it("a feeling with no AI is heard, and saves nothing", async () => {
     ai.available = false;
     renderChat("u-j01-mood-off");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     const before = await taskCount();
     await say("I'm tired today");
-    expect(await screen.findByText("That one needs AI, and AI isn't on right now")).toBeInTheDocument();
+    expect(await screen.findByText("Got it · Nothing was saved")).toBeInTheDocument();
     expect(await taskCount()).toBe(before);
   });
 
@@ -102,8 +110,8 @@ describe("in the chat box", () => {
     renderChat("u-j01-off");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     const before = await taskCount();
-    await say("summer roster stuff");
-    expect(await screen.findByText("Saved for later · I’ll bring it back when the AI is on")).toBeInTheDocument();
+    await say(UNREAD);
+    expect(await screen.findByText("Holding this · It goes through by itself when the AI is on")).toBeInTheDocument();
     expect(await taskCount()).toBe(before);
     expect(screen.queryByText(/^Saved: /)).toBeNull();
     expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
@@ -111,13 +119,14 @@ describe("in the chat box", () => {
   });
 
   it("an AI call that fails mid-capture is the same: said, and nothing saved", async () => {
-    ai.complete.mockRejectedValue(new TypeError("Failed to fetch"));
+    ai.complete.mockRejectedValue(new TypeError("Failed to fetch")); ai.completeTurn.mockRejectedValue(new TypeError("Failed to fetch"));
     renderChat("u-j01-fail");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     const before = await taskCount();
-    await say("summer roster stuff");
-    expect(await screen.findByText("Couldn't reach HAiGEN · Check your connection, then try again")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try Again" })).toBeInTheDocument();
+    await say(UNREAD);
+    // It is held and goes again by itself, so there is no Try Again for him to remember.
+    expect(await screen.findByText(/^Couldn't reach HAiGEN/)).toHaveTextContent("Holding this");
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
     expect(await taskCount()).toBe(before);
   });
 
@@ -126,9 +135,9 @@ describe("in the chat box", () => {
     renderChat("u-j01-manual-task");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     const before = await taskCount();
-    await say("summer roster stuff");
+    await say(UNREAD);
     fireEvent.click(await screen.findByRole("button", { name: "Save as Task" }));
-    expect(await screen.findByText("Saved: Summer Roster Stuff")).toBeInTheDocument();
+    expect(await screen.findByText("Saved: Put a Pin in the Uniform Thing")).toBeInTheDocument();
     expect(await taskCount()).toBe(before + 1);
     expect(screen.queryByRole("button", { name: "Save as Task" })).toBeNull();
   });
@@ -138,11 +147,11 @@ describe("in the chat box", () => {
     renderChat("u-j01-manual-note");
     await waitFor(() => expect(notesRef).not.toBeNull());
     const before = await taskCount();
-    await say("summer roster stuff");
+    await say(UNREAD);
     fireEvent.click(await screen.findByRole("button", { name: "Save as Note" }));
-    expect(await screen.findByText("Saved: Summer Roster Stuff")).toBeInTheDocument();
+    expect(await screen.findByText("Saved: Put a Pin in the Uniform Thing")).toBeInTheDocument();
     expect(await taskCount()).toBe(before);
-    expect((await notesRef!.listNotes()).some((n) => /summer roster stuff/i.test(JSON.stringify(n.data)))).toBe(true);
+    expect((await notesRef!.listNotes()).some((n) => /put a pin in the uniform thing/i.test(JSON.stringify(n.data)))).toBe(true);
   });
 
   it("a line the rules DO read is still captured with no AI: that is what the box is for", async () => {

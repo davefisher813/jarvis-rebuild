@@ -8,14 +8,14 @@ import { DollarGlyph, RepeatGlyph, WalletGlyph } from "../shared/glyphs";
 import { monthDay, payHref } from "./bills";
 import { parseCents } from "./ledger/cents";
 import { cleanCurrency } from "./ledger/validate";
-import { DEFAULT_CURRENCY } from "./ledger/types";
+import { DEFAULT_CURRENCY, billEvery, type BillRecurrence } from "./ledger/types";
 import { DateChipsRow } from "../shared/DateChips";
 
 export interface BillDraft {
   text: string;
   due: string; // "" = none
   // "yearly" exists only for a ledger bill (the legacy task never had it).
-  recurrence: Recurrence | "yearly" | null;
+  recurrence: Recurrence | BillRecurrence | null;
   bill: BillInfo;
   // LEDGER BILLS ONLY (Money ledger, lane B): free notes, and the ISO code the
   // amount is in. Absent on a legacy bill, which has neither.
@@ -131,7 +131,7 @@ export default function BillSheet({ mode, initial, paidOn, ledger = false, onSav
         <MenuRow tone="sky" glyph={<RepeatGlyph />} label="Repeats" value={recurrence ?? "once"} ariaLabel="Repeats"
           options={[
             { value: "monthly", label: "Monthly" }, { value: "weekly", label: "Weekly" },
-            ...(ledger ? [{ value: "yearly", label: "Yearly" }] : []),
+            ...(ledger ? (["every_2_months", "quarterly", "every_6_months", "yearly"] as const).map((value) => ({ value, label: billEvery(value) })) : []),
             { value: "once", label: "Once" },
           ]}
           onPick={(v) => setRecurrence(v === "once" ? null : (v as BillDraft["recurrence"]))} />

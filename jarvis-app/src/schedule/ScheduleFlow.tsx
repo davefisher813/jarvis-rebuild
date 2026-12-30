@@ -1,4 +1,6 @@
+import { readsStamp } from "../ai/levelStore";
 import DesignPicksPage from "../picks/DesignPicksPage";
+import SettingsGuest from "../more/SettingsGuest";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sourceOpener } from "../shared/openSource";
 import { rowSource } from "../shared/provenance";
@@ -34,6 +36,7 @@ import DeleteBlockSheet from "../routine/DeleteBlockSheet";
 import BlockSheet, { type BlockDraft, type BlockDay } from "./screens/BlockSheet";
 import ScheduleUploadFlow from "./screens/ScheduleUploadFlow";
 import { todayISO, weekOf, addDays, addMinutes, fmtTime, eventsForDate, nextFreeSlot, fmtRange, minToHHMM, nextOccurrence, daysBetween, shiftFitsDay, minutesBetween } from "./calendar";
+import { weekdayShortDate } from "../shared/dateFormat";
 import { durLabel } from "./durations";
 import { isKept, keepBoth } from "./overlapAck";
 import OverlapSheet from "./screens/OverlapSheet";
@@ -68,6 +71,7 @@ import {
 import { shiftBlockForDate, blockShiftFits, retimeBlockForDate, resizeBlockForDate, retimeBlockOn, skipBlockOn, setBlockException, editBlockBasics, removeBlock as removeBlockAdjust } from "../routine/blockAdjust";
 import { useAI } from "../ai/useAI";
 import { useAIContext } from "../ai/useAIContext";
+import { openPatterns, unnamed } from "../ai/whatItSees";
 import { contextToText } from "../ai/context";
 import FilingSheet from "../ai/FilingSheet";
 import type { TaskItem } from "../tasks/TasksService";
@@ -220,6 +224,8 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   // THE VIEW FIRST (the remodel's finish): opened by the shell, Schedule reads his day to him; the planner is one tap in.
   const [planner, setPlanner] = useState(!core);
   const [picksOpen, setPicksOpen] = useState(false);
+  // Booking left Settings (Dave's W18 ruling, adopted 26 December 2026) and opens from the page it is about.
+  const [bookingOpen, setBookingOpen] = useState(false);
   const [allEvents, setAllEvents] = useState<EventItem[]>([]);
   const tasksSvc = useTasks();
   const [taskItems, setTaskItems] = useState<TaskItem[]>([]);
@@ -566,6 +572,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
 
   const onAIPlan = ai.available
     ? async (picks: { id: string; text: string; category: string; overdue: boolean }[], s: number, e: number, background: boolean) => {
+        const asOf = readsStamp();
         const ctx = await gatherContext();
         // Strands ride with their real ids so the model can HONESTLY say
         // which fact changed the plan (item 04 attribution). Best-effort.
@@ -574,13 +581,15 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
         // rendering every strand as one equally-weighted list.
         let strandList: { id: string; text: string; strength?: "influence" | "rule" }[] = [];
         try {
-          strandList = strandsSvc ? (await strandsSvc.active()).map((x) => ({ id: x.id, text: x.data.text, strength: x.data.strength })) : [];
+          strandList = strandsSvc ? openPatterns(await strandsSvc.active()).map((x) => ({ id: x.id, text: x.data.text, strength: x.data.strength })) : [];
         } catch { /* a plan without attribution beats no plan */ }
         return aiPlanDay(ai, picks, dayEvents, s, e, {
           work: { startMin: routineData.workStartMin, endMin: routineData.workEndMin },
           energy,
           profile: contextToText(ctx),
           strands: strandList,
+          asOf,
+          unnamed: unnamed({ tasks: taskItems, events: dayEvents, projects: projList }),
           background,
         });
       }
@@ -651,7 +660,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     // B1-2 (2026-09-04): "until" has to travel into the sheet too, or the
     // sheet's own default of "" reads as "forever" and onSave below writes
     // that back, silently erasing a real end date on any unrelated edit.
-    setSheet({ mode: "edit", id, occurrence, source: rowSource(e.source, e.moved), initial: { title: e.title, date: occurrence, start: e.start, end: e.end ?? "", category: e.category ?? "", location: e.location ?? "", recurrence: e.recurrence ?? "none", until: e.until ?? "", taskIds: e.taskIds ?? [], gym: !!e.gym, travelMin: e.travelMin ?? null, bufferMin: e.bufferMin ?? null, url: e.url ?? "", notes: e.notes ?? "", attendees: e.attendees ?? [], days: e.days ?? [], interval: e.interval ?? 1, projectId: e.projectId ?? "", personId: e.personId ?? "", remindMin: e.remindMin ?? null } });
+    setSheet({ mode: "edit", id, occurrence, source: rowSource(e.source, e.moved), initial: { title: e.title, date: occurrence, start: e.start, end: e.end ?? "", category: e.category ?? "", location: e.location ?? "", recurrence: e.recurrence ?? "none", until: e.until ?? "", taskIds: e.taskIds ?? [], gym: !!e.gym, travelMin: e.travelMin ?? null, bufferMin: e.bufferMin ?? null, url: e.url ?? "", notes: e.notes ?? "", attendees: e.attendees ?? [], days: e.days ?? [], interval: e.interval ?? 1, nth: e.nth ?? [], projectId: e.projectId ?? "", personId: e.personId ?? "", remindMin: e.remindMin ?? null, zone: e.zone ?? "" } });
     // UP-PLAT-26 (2026-09-06): Where You Were declared four kinds and only
     // two ever fired (restore/whereYouWere.ts:8-13). This is the third: an
     // event sheet opened is a spot, the same way a note editor opened is one
@@ -734,7 +743,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     let newEventDate: string | null = null;
     if (sheet?.mode === "new") {
       const created = await attemptWrite(async () => {
-        newEventId = await svc.createEvent(draft.title, { date: draft.date, start: draft.start, end: draft.end || undefined, category: draft.category || undefined, location: draft.location || undefined, recurrence: draft.recurrence, until: draft.until || undefined, days: draft.days, interval: draft.interval, taskIds: draft.taskIds, travelMin: draft.travelMin ?? undefined, bufferMin: draft.bufferMin ?? undefined, url: draft.url, notes: draft.notes, projectId: draft.projectId || undefined, personId: draft.personId || undefined, remindMin: draft.remindMin ?? undefined });
+        newEventId = await svc.createEvent(draft.title, { date: draft.date, start: draft.start, end: draft.end || undefined, category: draft.category || undefined, location: draft.location || undefined, recurrence: draft.recurrence, until: draft.until || undefined, days: draft.days, interval: draft.interval, nth: draft.nth, taskIds: draft.taskIds, travelMin: draft.travelMin ?? undefined, bufferMin: draft.bufferMin ?? undefined, url: draft.url, notes: draft.notes, projectId: draft.projectId || undefined, personId: draft.personId || undefined, remindMin: draft.remindMin ?? undefined, zone: draft.zone || undefined });
         if (newEventId && draft.gym) await svc.editGymDoor(newEventId, true);
       });
       if (!created) newEventId = null;
@@ -754,7 +763,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
           // one occurrence off a recurring Zoom used to stand it up with no
           // link and no notes, so the call he was about to join lost the way
           // in at the moment he edited it.
-          const splitId = await svc.createEvent(draft.title, { date: draft.date, start: draft.start, end: draft.end || undefined, category: draft.category || undefined, location: draft.location || undefined, travelMin: draft.travelMin ?? undefined, bufferMin: draft.bufferMin ?? undefined, url: draft.url, notes: draft.notes, projectId: draft.projectId || undefined, personId: draft.personId || undefined, remindMin: draft.remindMin ?? undefined });
+          const splitId = await svc.createEvent(draft.title, { date: draft.date, start: draft.start, end: draft.end || undefined, category: draft.category || undefined, location: draft.location || undefined, travelMin: draft.travelMin ?? undefined, bufferMin: draft.bufferMin ?? undefined, url: draft.url, notes: draft.notes, projectId: draft.projectId || undefined, personId: draft.personId || undefined, remindMin: draft.remindMin ?? undefined, zone: draft.zone || undefined });
           if (splitId && draft.gym) await svc.editGymDoor(splitId, true);
         });
       } else {
@@ -778,6 +787,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
           // UP-CORE-11: after the recurrence, because editRecurrence clears
           // the weekday set for anything that is not weekly.
           if (draft.recurrence === "weekly") await svc.editWeekdays(id, draft.days ?? [], draft.interval ?? 1);
+          else if (draft.interval || draft.nth) await svc.editEvery(id, { interval: draft.interval, nth: draft.nth });
           await svc.editUntil(id, draft.until || null);
           await svc.editCategory(id, draft.category);
           await svc.editLocation(id, draft.location);
@@ -788,6 +798,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
           await svc.editProject(id, draft.projectId || null);
           if (draft.personId !== undefined) await svc.editPerson(id, draft.personId || null);
           await svc.editRemind(id, draft.remindMin ?? null);
+          if (draft.zone !== undefined) await svc.editZone(id, draft.zone);
         });
       }
     }
@@ -1391,6 +1402,23 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     });
   };
 
+  /** A task opened from the calendar, given a new due day or none, with an Undo that puts back the day it had. */
+  const onTaskDay = async (id: string, iso: string) => {
+    const before = await tasksSvc.task(id);
+    if (!before) return;
+    const ok = await attemptWrite(async () => { if (!(await tasksSvc.setDue(id, iso || null))) throw new Error("not written"); });
+    await reloadTasks();
+    if (ok) showToast({ message: iso ? "Moved to " + weekdayShortDate(iso) : "Date Removed", actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasksSvc.restoreMove(id, before)); await reloadTasks(); } });
+  };
+  /** An event that does not repeat, put on another day at its own time, with an Undo that puts it back. */
+  const onMoveDay = async (id: string, iso: string) => {
+    const before = await svc.event(id);
+    if (!before || !iso) return;
+    const ok = await attemptWrite(async () => { if (!(await svc.moveDay(id, iso))) throw new Error("not written"); });
+    await reload();
+    if (ok) showToast({ message: "Moved to " + weekdayShortDate(iso), actionLabel: "Undo", onAction: async () => { await attemptWrite(() => svc.moveDay(id, before.date)); await reload(); } });
+  };
+
   // THE SAME MOVES, FOR A PROTECTED BLOCK (2026-08-28, Dave: "It should
   // allow me to edit ALL schedule items THE FUCKING SAME"). Shift by the
   // swipe actions, retime from the time tap, resize from the "Until" tap -
@@ -1678,6 +1706,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
         toggle: (id) => void tickFromRecord(id),
         toggleStep: (id, i, done) => void (async () => { await attemptWrite(() => tasksSvc.setStepDone(id, i, t.data.steps?.[i]?.text ?? "", done)); await reloadTasks(); })(),
         openSource: openSourceFor,
+        setDay: (id, iso) => void onTaskDay(id, iso),
         actions: () => [
           ...(t.data.done || t.data.bill ? [] : [{ label: "Add to Schedule", icon: "booking" as const, onRun: () => void onScheduleTask(t.id) }]),
           { label: "Delete Task", icon: "trash" as const, onRun: () => void onDeleteTask(t.id) },
@@ -1701,10 +1730,11 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
       edit: (id) => void openEdit(id, occurrence),
       toggleTask: (id) => void onToggleTask(id),
       openSource: openSourceFor,
+      // CHANGE THE DAY (E2, 28 December 2026), in the place it stands on every kind. Tomorrow is the move the swipe makes, with its own care.
+      setDay: (id, iso) => void (iso === addDays(e.data.date, 1) && e.data.date === selected ? onPushTomorrow(id) : onMoveDay(id, iso)),
       actions: () => [
         { label: "Prep Tasks and Notes", icon: "full", onRun: () => setDetail({ id: e.id, ...(occurrence ? { occurrence } : {}) }) },
         ...(onNavigate ? [{ label: notedEvents.has(e.id) ? "Open Notes" : "Add Notes", icon: "words" as const, onRun: () => void openEventNote(e) }] : []),
-        ...(!repeats ? [{ label: "Move to Tomorrow", icon: "calendar" as const, onRun: () => void onPushTomorrow(e.id) }] : []),
         { label: "Duplicate", icon: "layers", onRun: () => void duplicateEvent(e.id) },
         { label: repeats ? "Skip This Day" : "Delete Event", icon: "trash", onRun: () => void onDeleteEventRow(e.id, occurrence) },
       ],
@@ -1762,6 +1792,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   }
 
   if (picksOpen) return <DesignPicksPage back="Schedule" onBack={() => setPicksOpen(false)} />;
+  if (bookingOpen) return <SettingsGuest route="booking" back="Schedule" onLeave={() => setBookingOpen(false)} />;
 
   return (
     <>
@@ -1770,7 +1801,8 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
           events={allEvents} nowHHMM={nowHHMM}
           onOpenEvent={(id, date) => openRecord({ kind: "event", id }, date)}
           onOpenPlanner={(date, m) => { setSelected(date); syncView(date); setMode(m); setPlanner(true); }}
-          onNew={() => setSheet({ mode: "new" })} onRemove={(id, d) => void onDeleteEventRow(id, d)} onDesignPicks={() => setPicksOpen(true)} />
+          onNew={() => setSheet({ mode: "new" })} onRemove={(id, d) => void onDeleteEventRow(id, d)} onDesignPicks={() => setPicksOpen(true)} onBooking={() => setBookingOpen(true)}
+          loadFailed={loadFailed} onRetryLoad={() => { setLoading(true); void reload(); }} />
       ) : (
       <SchedulePage
         onBackToView={core ? () => setPlanner(false) : undefined}

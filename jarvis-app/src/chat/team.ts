@@ -64,6 +64,9 @@ export function rosterOf(hub: AgentHub, state: RoomState | null, now: Date = new
   return out;
 }
 
+/** One he has not revoked whose connection is not up. A message to it would sit where nobody reads. */
+export const notConnected = (m: Member | null | undefined): boolean => !!m && m.standing === "unreachable" && m.words === "Not Connected";
+
 /** What he might ask about an agent's reach. The first five are his tiers' own actions; the rest are never offered to an assistant. */
 export type Ability = HubAction | "calendar" | "send" | "spend" | "delete";
 
@@ -86,6 +89,14 @@ export function abilityOf(rest: string): Ability | "this" | null {
   return null;
 }
 
+// WHO SEES HIS DAY AND WHO LOOKED AT IT are answered from the server's own record of both (records/flagged.ts), never from what a tier is called and never by
+// asking them: "can Dot see my schedule" was told that no assistant can change his calendar (27 December 2026). "Can Dot look at my schedule and move the van
+// lesson" says more than that, and is a job for Dot.
+const HIS_DAY = "(?:my |the )?(?:(?:whole|entire|full) )?(?:schedule|calendar|day|agenda|reminders?)";
+const SEES_DAY = new RegExp(`\\b(?:see|sees|look(?:s|ed|ing)? at|go(?:es|ing|ne)? (?:through|over)|read|reads|view|access(?: to)?|check(?:s|ed|ing)?|watch(?:es|ed|ing)?|know(?: about)?) ${HIS_DAY}(?:(?:,? (?:and|or) |, )(?:my |the )?(?:schedule|calendar|day|agenda|reminders?|tasks?|to-?dos?|lists?))*(?: (?:today|right now|now|yet|at all|this week|every day|for me|again|any ?more|from now on|still|please))*\\s*\\??$`, "i");
+
+const ASKS_SEES = /^(?:(?:please|just|ok|okay|so|and|but|hey|wait|then|can you|could you),? )*(?:(?:can|could|may|does|do|did|has|is|are|was|were|who|who'?s|which|what|when|how|any ?(?:one|body)|let|allow|stop|don'?t|do not|never|give|grant|turn|revoke|remove|take|block|keep|hide)\b(?! us\b| know\b)|have (?:any|my|the|\w+)\b.*\b(?:looked|checked|seen|gone|been|read|watched)\b)/i;
+
 const COMMAND = /^(?:please )?(?:remind|add|create|make|schedule|book|note|move|buy|log|order|complete|delete|find|show|search|email)\b/i;
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const YOU_ALL = "(?:you all|you guys|y'?all|all of you|both of you|as a team|the team|(?:the|my|your) agents|the assistants|amongst? yourselves|in the room)";
@@ -94,7 +105,8 @@ const FIGHT = "(?:brainstorm|challeng\\w*|debat\\w*|argu\\w*|fight\\w*|push back
 /** What a line has to do with his agents, or null. A name in passing ("Schedule Tasks for Alfred") is not a line to that agent. */
 export function readTeam(raw: string, members: readonly Member[]): TeamLine | null {
   // Who a long message is for is said at the start of it.
-  const t = raw.trim().slice(0, 600).replace(/[’]/g, "'").replace(/\s+/g, " ");
+  // Calling the app by name first, HAiGEN or Jarvis, changes nothing about what he asks (26 December 2026).
+  const t = raw.trim().slice(0, 600).replace(/[’]/g, "'").replace(/\s+/g, " ").replace(/^(?:(?:hey|hi|ok(?:ay)?|yo) )?(?:haigen|jarvis)[, :]+(?=\S)/i, "");
   if (!t) return null;
   const is = (p: string) => new RegExp(p, "i").test(t);
   const by = members.map((m) => ({ m, n: "(?:" + [m.name, ...(m.also ?? [])].map(esc).join("|") + ")" }));
@@ -107,6 +119,7 @@ export function readTeam(raw: string, members: readonly Member[]): TeamLine | nu
   // be allowed (his tasks, his records, the Room), and a line that says agents counts whatever it asks.
   const AG = "(?:my |the |your )?(?:agents|assistants|ai team|agent team|ais|bots)";
   const CAN = "(?:can|could|may|is allowed to|are allowed to|is able to|gets to|has permission to|is free to)";
+  if (SEES_DAY.test(t) && ASKS_SEES.test(t)) return null;
   const explicit = new RegExp(`^(?:so |ok |and )?(?:which (?:one )?of (?:you|them|${AG})|which ${AG}|what ${AG}|who (?:of|on|in|from) (?:${AG}|the room|here|you all|you guys|them)) ${CAN} (.+)$`, "i").exec(t)
     ?? new RegExp(`^(?:can|could|may) (?:any|one|either|anyone|anybody|any one) (?:of (?:you|them|${AG})|on ${AG}|in the room) (.+)$`, "i").exec(t);
   if (explicit) return { kind: "can", what: abilityOf(explicit[1]!) };
@@ -119,7 +132,8 @@ export function readTeam(raw: string, members: readonly Member[]): TeamLine | nu
     // "Can Dot delete my tasks?" asks what Dot may do; "Can Dot look at this?" asks Dot to do it, and goes to Dot below.
     const oneCan = new RegExp(`^(?:so |ok |and )?(?:can|could|may|is) ${N} ((?:allowed to |able to |free to |permitted to )?)(.+)$`, "i").exec(t);
     const oneWhat = oneCan ? abilityOf(oneCan[2]!) : null;
-    if (oneCan && oneWhat && oneWhat !== "this" && (oneCan[1] || !/\b(?:this|that|it|these|those)\b/i.test(oneCan[2]!))) return { kind: "can", what: oneWhat, member: m };
+    // "Can Dot look at my schedule and tell me what to move" asks Dot for something, whatever Dot may do.
+    if (oneCan && oneWhat && oneWhat !== "this" && !/\b(?:and|then|to) (?:then )?(?:tell|let|show|send|give|help|suggest|say|see (?:if|what)|find|figure)\b/i.test(oneCan[2]!) && (oneCan[1] || !/\b(?:this|that|it|these|those)\b/i.test(oneCan[2]!))) return { kind: "can", what: oneWhat, member: m };
   }
   if (COMMAND.test(t)) return null;
   if (m) {
@@ -135,8 +149,10 @@ export function readTeam(raw: string, members: readonly Member[]): TeamLine | nu
   if (is(`\\b${FIGHT}\\b.*\\b${YOU_ALL}\\b`) || is(`\\b${YOU_ALL}\\b.*\\b${FIGHT}\\b`) || is(`\\byou(?:r|rs)?\\b.*\\b(?:brainstorm|challeng\\w*|debat\\w*|critique|argue with|fight)\\b.*\\beach other`)
     || is(`^(?:challenge|debate|critique|argue|fight over) each other'?s?\\b`)
     || is("^(?:please |can you |just )?(?:tell|ask|let|get|ping|message) (?:my |the |all (?:my |the )?|your )?(?:agents|assistants|ai team|agent team)\\b") || is("^what (?:do|does|would|did) (?:my |the |your )?(?:agents|assistants|ai team|agent team|team) (?:think|say|recommend)")) return { kind: "all" };
-  if (is("^(?:so )?who(?:'s| is| are) (?:you all|you guys|(?:my|the|your) (?:agents|assistants|ai team)|on (?:the|your) team|in (?:here|the room)|here)\\s*\\??$") || is("\\b(?:is|are|isn'?t|aren'?t) (?:there|you|this|it) (?:not )?(?:really |actually |just )?(?:a team|an? (?:ai )?agents?|any agents|alone|agents)\\b")
-    || is("\\byou (?:all |guys )?(?:\\w+ ){0,3}as a team\\b") || is("^(?:where|how many)(?:'s| is| are)? (?:my|the) (?:agents|ai team|agent team)\\b") || is("\\bagent family\\b.*\\?$")) return { kind: "who" };
+  // "Is there a team meeting tomorrow" is his calendar, not his agents (26 December 2026): a team is theirs only when nothing is said to be the team's.
+  if (is("^(?:so )?who(?:'s| is| are) (?:you all|you guys|(?:my|the|your) (?:agents|assistants|ai team)|on (?:the|your) team|in (?:here|the room)|here)\\s*\\??$") || is("\\b(?:is|are|isn'?t|aren'?t) (?:there|you|this|it) (?:not )?(?:really |actually |just )?(?:a team(?=\\s*(?:[?.!,]|$|(?:here|in|of|behind|working|on this|that|at all|or)\\b))|an? (?:ai )?agents?|any agents|alone|agents)\\b")
+    || is("\\byou (?:all |guys )?(?:\\w+ ){0,3}as a team\\b") || is("^(?:where|how many)(?:'s| is| are)? (?:my|the) (?:agents|ai team|agent team)\\b") || is("\\bagent family\\b.*\\?$")
+    || is("^(?:so |and )?(?:do i (?:even |really |actually )?have|is there|have i got|do you (?:even )?know(?: about)?|what do you know about|what about|who(?:'s| is| are) (?:on|in)) (?:(?:an?|my|the|any) )?(?:ai team|agent team|agents|assistants|team of (?:ai |agents)\\w*)\\b[^.!]*$")) return { kind: "who" };
   return null;
 }
 
@@ -148,6 +164,12 @@ export function carry(text: string, before: string | null): string {
   const quoted = before.trim();
   return t + "\n\nHAiGEN had just said this to him in his chat:\n\"" + (quoted.length > 1700 ? quoted.slice(0, 1700).trimEnd() + "…" : quoted) + "\"";
 }
+
+/** The same, where his line answers an earlier message: that message is what it is about, however long ago it was said. `who`: "he", or the name of who said it. */
+export const onMessage = (text: string, who: string, said: string): string => {
+  const quoted = said.trim();
+  return `${text.trim()}\n\nHe is answering this, which ${who} said earlier in his chat:\n"${quoted.length > 1700 ? quoted.slice(0, 1700).trimEnd() + "\u2026" : quoted}"`;
+};
 
 export const TEAM_WORDS = {
   sent: (who: string | null) => (who ? `Sent to ${who} · The answer will show up here` : "Sent to your whole team · What they say will show up here"),
@@ -164,7 +186,7 @@ export const TEAM_WORDS = {
 const LIST = (names: string[]) => (names.length <= 1 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names.at(-1));
 /** What each of his five actions lets an assistant do, said as the end of a sentence that starts with names. */
 const MAY: Record<HubAction, string> = {
-  read: "can read what you’ve shared with it", talk: "can post in the Room", ask: "can ask you a question",
+  read: "can read what you’ve shared", talk: "can post in the Room", ask: "can ask you a question",
   coordinate: "can claim and hand off jobs", request: "can ask to add or change a task · You approve each one",
 };
 const NOT_OFFERED: Record<Exclude<Ability, HubAction>, string> = {
@@ -228,7 +250,7 @@ export function saidWords(who: Member, room: readonly RoomMessage[], members: re
 }
 
 /** A line sent to his agents, still open for an answer. `id` and `at` are the Room message's own. */
-export interface Asked { id: string; at: string; to: string | null; name: string | null }
+export interface Asked { id: string; at: string; to: string | null; name: string | null; /** What he told them about it since: his answer to a question of theirs, by its Room id. */ also?: string[] }
 const DAY = 24 * 3600_000, ROUND = 45 * 60_000, MOST = 10;
 /** Which Room messages answer which of his lines: a reply by its own mark, else what the agent he asked said next, else what the team said. */
 export function answersTo(asks: readonly Asked[], room: readonly RoomMessage[], members: readonly Member[], brought: ReadonlySet<string>, now = Date.now()): { m: RoomMessage; ask: Asked; who: string }[] {

@@ -11,7 +11,7 @@
 //
 // Pure, so the order is held by tests with no screen.
 
-import type { ClientView } from "../connections/connectionStatus";
+import { fixFor, type ClientView } from "../connections/connectionStatus";
 import type { DraftRow } from "./drafts";
 import { outcomeOf } from "./drafts";
 import type { EmailAccount } from "./emailClient";
@@ -91,7 +91,9 @@ export function statusHeadline(i: HeadlineInput): Headline {
   }
   for (const a of live) {
     const v = viewOf(a);
-    if (v && v.state === "error") return { tier: "auth", email: a.address, facts: [{ text: v.headline, tone: "warn" }, { text: v.detail ?? a.address }], action: null };
+    // EVERY PROBLEM CARRIES ITS FIX (Dave, 26 December 2026). A read Gmail refused, or a sign-in as someone else, is mended by signing in
+    // again as that address: Reconnect, where this line once had nothing to tap.
+    if (v && v.state === "error") return { tier: "auth", email: a.address, facts: [{ text: v.headline, tone: "warn" }, { text: v.detail ?? a.address }], action: { kind: "reconnect", email: a.address } };
   }
 
   // 3. A send whose outcome is unknown: its own persistent state (spec 10), never folded into a connection warning.
@@ -104,7 +106,8 @@ export function statusHeadline(i: HeadlineInput): Headline {
     const v = viewOf(a);
     // "Status Unconfirmed" (a stale answer) is the absence of proof, not a problem, so it never holds the headline (Dave 2026-10-13).
     if (v && v.state === "warning") {
-      return { tier: "sync", email: a.address, facts: [{ text: v.headline, tone: "warn" }, ...(v.detail ? [{ text: v.detail }] : [])], action: null };
+      // The same rule: "Mail Not Updating" carries Reconnect (his own example), a limit or an outage carries the read asked for now.
+      return { tier: "sync", email: a.address, facts: [{ text: v.headline, tone: "warn" }, ...(v.detail ? [{ text: v.detail }] : [])], action: fixFor(v) === "reconnect" ? { kind: "reconnect", email: a.address } : { kind: "retry_sync" } };
     }
   }
   for (const a of live) {

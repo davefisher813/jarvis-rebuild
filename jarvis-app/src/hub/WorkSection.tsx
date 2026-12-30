@@ -15,8 +15,8 @@ import { pressable } from "../shared/pressable";
 import { titleCase } from "../shared/casing";
 import { whenFacts } from "./format";
 import { REQUEST_WORDS } from "./RequestSheet";
-import { FAILED_WORDS, trackFact, waitsOnHim, proofCase } from "./stages";
-import type { ContinuityOverview, Ruling, TrackState, WorkItem, WorkQuestion, WorkRequest } from "./hubClient";
+import { FAILED_WORDS, jobSides, trackFact, trackProgress, waitsOnHim, proofCase } from "./stages";
+import { type ContinuityOverview, type Ruling, type TrackState, type WorkItem, type WorkQuestion, type WorkRequest } from "./hubClient";
 
 export const WORK_WORDS = {
   yours: "Waiting on You",
@@ -43,12 +43,13 @@ export function requestSubject(r: WorkRequest): string {
   return p.text ?? p.decision ?? p.basis?.text ?? r.work_title ?? WORK_WORDS.op[r.operation];
 }
 
-const isYours = (w: WorkItem) => w.next_owner.trim().toLowerCase() === "dave";
+export { isYours } from "./stages";
 
 /** The one grey line a work row says: the actual question if it waits on one, otherwise who owns the next step. */
 function workFacts(w: WorkItem, yours: boolean, tracks: TrackState[]) {
   // Where the work stands, in a word ("Live", "Verified"), when it has a track; a failure has its own warn line below.
-  const stand = tracks.map((t) => (t.failed ? null : trackFact(t))).find((f) => f) ?? null;
+  // While a step is in hand the row names that step ("Testing"); a finished track says where it stands ("Verified").
+  const stand = tracks.map((t) => { if (t.failed) return null; const now = trackProgress(t).now; return now ? { text: now, ...(waitsOnHim(t) ? { tone: "warn" as const } : {}) } : trackFact(t); }).find((f) => f) ?? null;
   return [
     // The key colour, only for meaning: a hold, else a block. An uncertainty has its own line, in its own words, below.
     w.held ? { text: WORK_WORDS.held, tone: "warn" as const } : w.blocked_by.length > 0 ? { text: WORK_WORDS.blocked, tone: "red" as const } : null,
@@ -71,13 +72,7 @@ export default function WorkSection({ work, part = "all", onOpenQuestion, onOpen
 }) {
   if (!work) return null;
   const questions = work.questions ?? [];
-  // An item that waits on one of his questions is drawn once, as the question.
-  const asked = new Set(questions.flatMap((q) => [q.work_item_id, ...q.blocked_work]).filter((x): x is string => !!x));
-  const tracksOf = (w: WorkItem): TrackState[] => (work.stages?.[w.id] ?? []).filter((t): t is TrackState => t != null); // a blank from the server is no track (live, 22 Dec)
-  // A track waiting on his approval is his, whoever owns the next step otherwise.
-  const his = (w: WorkItem) => isYours(w) || tracksOf(w).some(waitsOnHim);
-  const yours = work.items.filter((w) => his(w) && !(w.status === "waiting" && asked.has(w.id)));
-  const inHand = work.items.filter((w) => !his(w));
+  const { yours, inHand, tracksOf } = jobSides(work);
   const verified = work.verified ?? [];
   const rulings = work.rulings.slice(0, 5);
   const block = (label: string, rows: React.ReactNode[], key: string) => rows.length === 0 ? null : (
@@ -90,6 +85,8 @@ export default function WorkSection({ work, part = "all", onOpenQuestion, onOpen
     const tracks = tracksOf(w);
     const failed = tracks.find((t) => t.failed)?.failed ?? null;
     const opens = onOpenWork;
+    // The tracker: the first track's steps, done of all, with the meter the Briefing draws (hub/stages.ts).
+    const prog = tracks[0] ? trackProgress(tracks[0]) : null;
     return (
       <div className="row" key={w.id} data-work={w.id} {...(opens ? pressable(() => onOpenWork(w, tracks)) : {})}>
         <KindGlyph kind="assistant" />
@@ -102,6 +99,8 @@ export default function WorkSection({ work, part = "all", onOpenQuestion, onOpen
           {/* The uncertainty itself, in the agent's words, never only a badge. */}
           {w.uncertain && <HubFacts facts={[{ text: titleCase(w.uncertain), tone: "warn" }]} />}
         </div>
+        {prog && <span className="hub-prog" aria-label={`${prog.done} of ${prog.total} steps done`}><span><b>{prog.done}</b> of {prog.total}</span>
+          <span className="hg-meter" aria-hidden="true"><i style={{ width: `${(prog.done / prog.total) * 100}%` }} /></span></span>}
         {opens && <div className="chev"></div>}
       </div>
     );

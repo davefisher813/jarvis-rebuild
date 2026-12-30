@@ -6,7 +6,7 @@
 // in ../substrate/agentClient; receipts in ../substrate/commands/receipts.
 
 import type { AgentMode } from "../substrate/contracts";
-import { callCommand, newRequestId, type CommandResult, type RpcClient } from "../substrate/commands/errors";
+import { callCommand, failure, newRequestId, type CommandResult, type RpcClient } from "../substrate/commands/errors";
 import { apiPost } from "../email/emailClient";
 
 export type { RpcClient };
@@ -289,12 +289,20 @@ export type StageName = "approved" | "implemented" | "tested" | "merged" | "depl
 export interface TrackState {
   track: Track; reached: StageName | null; reached_at: string | null; last: StageName; complete: boolean;
   failed: { stage: StageName; evidence: string; by: string; at: string } | null; stages: StageRecord[];
+  /** Only on a job that said what it is and has no stage yet (0102): whose the first step is. Free is the assistant's own. */
+  starts?: BuildTier;
 }
+/** His switch for starting a build, per assistant (0102). With no word from him an assistant asks. */
+export type BuildTier = "ask" | "free" | "never";
+/** What an open job said it is when it was opened (0102), and whose its first step is. */
+export interface DeclaredTrack { track: Track; scope: string | null; starts: BuildTier }
 export interface VerifiedWork { work_item_id: string; title: string; track: Track; stage: StageName; evidence: string; evidence_ref: string | null; by: string; at: string }
 export interface ContinuityOverview {
   items: WorkItem[]; holds: WorkHold[]; rulings: Ruling[]; questions?: WorkQuestion[];
   /** Each item's tracks, by item id (0077). */
   stages?: Record<string, TrackState[]>;
+  /** What each open job said it is, by item id (0102). Absent from a database without 0102. */
+  tracks?: Record<string, DeclaredTrack>;
   /** Work verified (or read back) in the last seven days, its track complete. */
   verified?: VerifiedWork[];
   /** Waiting on his card. */
@@ -343,6 +351,28 @@ export function roomJobs(client: RpcClient): Promise<CommandResult<RoomJobs>> {
 export function undoRequest(client: RpcClient, id: string): Promise<CommandResult<{ id: string; status: "undone" }>> {
   return callCommand(client, "request_undone", { p_request: id });
 }
+
+const LAST_STAGE: Record<Track, StageName> = { software: "verified", schedule: "read_back" };
+/** A job's tracks as the Hub draws them: its stage records, or, for a job that said what it is and has none yet, that track at nothing
+ *  reached. That one line is what makes a build wear its tracker the moment it is opened. A blank from the server is no track (live, 22 Dec). */
+export function tracksFor(work: Pick<ContinuityOverview, "stages" | "tracks">, id: string): TrackState[] {
+  const recorded = (work.stages?.[id] ?? []).filter((t): t is TrackState => t != null);
+  if (recorded.length > 0) return recorded;
+  const said = work.tracks?.[id];
+  if (!said || (said.track !== "software" && said.track !== "schedule")) return [];
+  return [{ track: said.track, reached: null, reached_at: null, last: LAST_STAGE[said.track], complete: false, failed: null, stages: [], starts: said.starts === "free" || said.starts === "never" ? said.starts : "ask" }];
+}
+
+/** Each of his assistants and its switch for starting a build (0102). A database without 0102 answers an error, and no row is drawn. */
+export async function buildGrants(client: RpcClient): Promise<CommandResult<Array<{ connection: string; build: BuildTier }>>> {
+  const r = await callCommand<{ grants?: unknown }>(client, "build_grants", {});
+  if (!r.ok) return r;
+  const rows = Array.isArray(r.value?.grants) ? (r.value.grants as Array<{ connection?: unknown; build?: unknown }>) : [];
+  return { ok: true, value: rows.filter((g) => g && typeof g.connection === "string").map((g) => ({ connection: g.connection as string, build: g.build === "free" || g.build === "never" ? g.build : "ask" })) };
+}
+/** May this assistant start a build without asking? His tap, per assistant. */
+export const buildGrantSet = (client: RpcClient, connection: string, build: BuildTier): Promise<CommandResult<{ ok: true; build: string }>> =>
+  callCommand(client, "build_grant_set", { p_connection: connection, p_build: build });
 
 /** His own stage: approval, or his own check that it works (verified, read back). Evidence is his words. */
 export function recordStage(client: RpcClient, workId: string, track: Track, stage: "approved" | "verified" | "read_back", outcome: "reached" | "failed", evidence: string): Promise<CommandResult<{ id: string; work_item_id: string; stages: TrackState[] }>> {
@@ -402,7 +432,33 @@ export async function roomPostOnce(client: RpcClient, body: string, to: string |
   onceMissing = true;
   return plain(client, body, to);
 }
+/** What a post is for (0083). A correction and a cancellation name the message they are about. */
+export type RoomPurpose = "information" | "question" | "assignment" | "decision" | "correction" | "cancellation";
+/** HIS POST WITH EVERYTHING IT CAN CARRY (0107, room_say): a seat, a purpose, the message it answers. Once per key, as room_post_once.
+ *  A database without it answers MODULE_UNAVAILABLE and nothing is posted another way: a correction sent as a plain post is a second message. */
+export async function roomSay(client: RpcClient, m: { body: string; to: string | null; key: string; seat?: string | null; purpose?: RoomPurpose; replyTo?: string | null }): Promise<CommandResult<RoomMessage>> {
+  let missing = false;
+  const r = await callCommand<RoomMessage>({ rpc: async (fn, args) => {
+    const a = await client.rpc(fn, args);
+    const e = a.error as { code?: unknown } | null;
+    missing = e?.code === "PGRST202" || e?.code === "42883";
+    return a;
+  } }, "room_say", { p_body: m.body.trim(), p_to: m.to, p_key: m.key, p_seat: m.seat ?? null, p_purpose: m.purpose ?? "information", p_reply_to: m.replyTo ?? null });
+  return missing ? failure("MODULE_UNAVAILABLE") : r;
+}
 /** The delivery record of each recent message: who it was for, and whether they have it (0083). */
+/** What was written back to these Room messages, however far back the Room has moved on since. Read under his own sign-in (0078's select policy).
+ *  Null: it could not be read. A client that has no tables to read (a test's) has nothing to say. */
+export async function roomReplies(client: RpcClient, ids: readonly string[]): Promise<RoomMessage[] | null> {
+  const from = (client as unknown as { from?: (t: string) => { select(c: string): { in(c: string, v: readonly string[]): PromiseLike<{ data: unknown; error: unknown }> } } }).from;
+  if (!ids.length || typeof from !== "function") return [];
+  try {
+    const { data, error } = await from.call(client, "agent_room_message").select("id, author_display, author_kind, author_connection, author_seat, to_kind, to_connection, to_seat, work_item_id, body, purpose, reply_to, created_at").in("reply_to", ids);
+    if (error || !Array.isArray(data)) return null;
+    return (data as Record<string, never>[]).map((m) => ({ id: m.id, from: m.author_display, from_kind: m.author_kind, from_connection: m.author_connection, to: m.to_kind, to_connection: m.to_connection, to_name: m.to_seat ?? null,
+      work_item_id: m.work_item_id, body: m.body, at: m.created_at, author_seat: m.author_seat, to_seat: m.to_seat, purpose: m.purpose, reply_to: m.reply_to } as unknown as RoomMessage));
+  } catch { return null; }
+}
 export interface RoomLadder { at: string; messages: { id: string; at: string; to: { name: string; seat: string; state: "queued" | "delivered" | "acknowledged" | "answered" }[] }[] }
 export function roomLadder(client: RpcClient, since: string): Promise<CommandResult<RoomLadder>> {
   return callCommand<RoomLadder>(client, "room_ladder", { p_since: since });
@@ -418,7 +474,7 @@ export function agentWaiting(client: RpcClient, connectionId: string): Promise<C
 // all read this and nothing else. A database without it answers an error and each surface draws as it did before.
 export type SeatState = "holding" | "scheduled" | "away" | "gone_quiet" | "unreachable";
 export interface SeatLine { connection_id: string; name: string; seat: string; state: SeatState; occupied: boolean; available: boolean; unacknowledged?: number; next_due_at?: string | null; last_wait_at?: string | null }
-export type FlagKind = "unacknowledged" | "stalled" | "urgent_start_missed" | "uncertain_effect" | "urgent_unclaimed" | "knock_no_answer" | SendFlagKind;
+export type FlagKind = "unacknowledged" | "stalled" | "urgent_start_missed" | "uncertain_effect" | "urgent_unclaimed" | "knock_no_answer" | "knock_held_back" | SendFlagKind;
 /** 0091: the send trace's own flags. They are for whoever keeps the app running, and no screen draws them (agentState.ts). */
 export type SendFlagKind = "send_stuck" | "send_failing" | "send_probe_failed" | "send_watch_overdue";
 export const isSendFlag = (kind: string): kind is SendFlagKind => kind.startsWith("send_");

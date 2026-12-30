@@ -27,7 +27,7 @@ const PARTS: { head: string; rows: { icon: LineIcon; label: string; meta: string
 export default function TourPage({ onBack }: { onBack: () => void }) {
   return (
     <Wrap>
-      <LargeTitleNav title="Tour of HAiGEN" lead="What each part is called and what it is for." back="Account" onBack={onBack} />
+      <LargeTitleNav title="Tour of HAiGEN" lead="What each part is called and what it is for." back="You" onBack={onBack} />
       {PARTS.map((p) => <div key={p.head}>
         <Head label={p.head} />
         <Card>{p.rows.map((r) => <Row key={r.label} icon={r.icon} label={r.label} meta={r.meta} />)}</Card>

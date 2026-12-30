@@ -1,9 +1,11 @@
 import type { TaskItem } from "../tasks/TasksService";
+import { openTasks } from "../tasks/allTasks";
 import { pickNext, reasonFor, rankOpen } from "../upnext/upnext";
 import { totalHits, type SearchResults } from "../search/search";
 import type { AnswerCard } from "./types";
 import { lineCase, titleCase } from "../shared/casing";
-import { shortDate } from "../shared/dateFormat";
+import { shortDate, weekdayShortDate } from "../shared/dateFormat";
+import { daysBetween } from "../schedule/calendar";
 import type { Found as FoundAll } from "../search/find";
 import type { Coverage } from "../search/coverage";
 
@@ -12,7 +14,7 @@ import type { Coverage } from "../search/coverage";
 // before any model, so the talk bar answers them with AI off, the same way the old sheets did.
 
 /** `sub` is the exact line that put a thing in an answer, with the field it came from; `when` is its day. */
-type Ref = { kind: string; id: string; label: string; area?: string; sub?: string; when?: string };
+type Ref = { kind: string; id: string; label: string; area?: string; sub?: string; when?: string; as?: "reminder" };
 
 /** "What should I do now", "what now", "what's next for me", "what should I work on". */
 export function readWhatNow(raw: string): boolean {
@@ -81,8 +83,11 @@ export function foundAnswer(f: FoundAll, query: string, cover: Coverage = { alwa
   return { text: [f.hits.length === 1 ? "1 Found" : `${f.hits.length} Found`, ...cover.always].join(" · "), refs };
 }
 
-/** An answer that lists its things: the thread draws it as groups with three links and the way to the full list, so nothing is cut. */
-export const LISTED = /^\d+ (found|late|due today|open|waiting|notes?|goals?|projects?)(?: · .+)?$/i;
+/** An answer that lists its things: the thread draws it as groups with three links and the way to the full list, so nothing is cut. What he can say next may stand
+ *  under its head ("Say “mark them done”"). */
+export const LISTED = /^(?:(?:.{1,40} · )?\d+ (?:\w+ ){0,2}reminders?(?: .{1,60})?|\d+ (?:found|late|late or due today|due today|open|waiting|notes?|goals?|projects?)(?: · .+)?|(?:.{1,60} · )?.{1,60} flagged \d+ things?|.{1,60} needs? you for \d+ things?|.{1,60} ha(?:s|ve) \d+ jobs? in hand|\d+ things? (?:is|are) waiting for your ok|\w+ things? needs? you|nothing is late or due today)(?:\nSay .+)?$/i;
+/** One whose order is the point: the most pressing first, whatever kind each is. */
+export const IN_ORDER = / flagged \d+ things?\b|^\w+ things? needs? you\b| needs? you for \d+ things?\b| ha(?:s|ve) \d+ jobs? in hand\b|\bwaiting for your ok\b/i;
 
 // THE TASK LISTS FOLD IN TOO (remodel stage 2b; Alfred's audit item 10: "anything else is a question for the talk bar"). The Tasks
 // page's three filters a door on Today opened (due today, late, everything open) are asked here, and answered from the records with
@@ -103,13 +108,19 @@ export function readTaskList(raw: string): TaskList | null {
 
 export function taskListAnswer(list: TaskList, tasks: TaskItem[], today: string): { text: string; refs: Ref[] } {
   const open = tasks.filter((t) => !t.data.done);
+  // HOW MANY ARE OPEN IS THE ALL TASKS PAGE'S NUMBER (tasks/allTasks.ts, openTasks; Dave's walk of 28 December 2026: this said 17 and the page said 14). His
+  // reminders were counted in here, and the page has never called one a task. They are still said, as their own number, the way "how many tasks" says them.
+  const rings = list === "open" ? open.filter((t) => !!t.data.reminder) : [];
   const pick = list === "late" ? open.filter((t) => !!t.data.due && t.data.due < today)
     : list === "due" ? open.filter((t) => !!t.data.due && t.data.due <= today)
-    : open;
+    : openTasks(tasks, today);
   const word = list === "late" ? "late" : list === "due" ? "due today" : "open";
-  if (pick.length === 0) return { text: lineCase(`nothing ${word}`), refs: [] };
+  if (pick.length === 0 && !rings.length) return { text: lineCase(`nothing ${word}`), refs: [] };
   const ranked = rankOpenFirst(pick, today);
-  return { text: lineCase(`${pick.length} ${word}`), refs: ranked.map((t) => ({ kind: "task", id: t.id, label: t.data.text, ...(t.data.category ? { area: t.data.category } : {}) })) };
+  const when = (due: string | null | undefined) => (!due ? null : due < today ? `${daysBetween(due, today)} ${daysBetween(due, today) === 1 ? "Day" : "Days"} Late` : due === today ? "Due Today" : `Due ${weekdayShortDate(due)}`);
+  const head = lineCase(pick.length ? `${pick.length} ${word}` : `nothing ${word}`) + (rings.length ? ` \u00b7 ${rings.length} ${rings.length === 1 ? "Reminder" : "Reminders"}` : "");
+  return { text: head, refs: [...ranked.map((t): Ref => { const w = when(t.data.due); return { kind: "task", id: t.id, label: t.data.text, ...(t.data.category ? { area: t.data.category } : {}), ...(w ? { when: w } : {}) }; }),
+    ...rings.map((t): Ref => ({ kind: "task", id: t.id, label: t.data.text, as: "reminder", ...(t.data.category ? { area: t.data.category } : {}) }))] };
 }
 
 function rankOpenFirst(tasks: TaskItem[], today: string): TaskItem[] {

@@ -98,6 +98,19 @@ export class SupabaseFileStore implements FileStore {
     const paths = (data ?? []).map((o) => `${folder}/${o.name}`);
     await this.remove(paths);
   }
+
+  /** `removeAll` for a caller that must know: it throws when storage did not answer, so the removal can be owed and tried again (the files
+   *  of a message gone from the Trash for good, data/trash.ts). Nothing there is not a failure. */
+  async clear(entityId: string): Promise<void> {
+    const folder = `${this.uid}/${entityId}`;
+    const listed = await this.client.storage.from(BUCKET).list(folder, { limit: 1000 });
+    if (listed.error) throw new Error("The files could not be read");
+    const paths = (listed.data ?? []).map((o) => `${folder}/${o.name}`);
+    if (!paths.length) return;
+    for (const p of paths) this.urls.delete(p);
+    const { error } = await this.client.storage.from(BUCKET).remove(paths);
+    if (error) throw new Error("The files could not be removed");
+  }
 }
 
 // The demo's shelf: object URLs, gone with the page, like the rest of the
@@ -133,4 +146,7 @@ export class MemoryFileStore implements FileStore {
     const prefix = `${this.uid}/${entityId}/`;
     await this.remove([...this.shelf.keys()].filter((p) => p.startsWith(prefix)));
   }
+
+  /** The shelf never fails to answer, so this is `removeAll`. */
+  async clear(entityId: string): Promise<void> { await this.removeAll(entityId); }
 }

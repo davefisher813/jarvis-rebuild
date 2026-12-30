@@ -385,7 +385,7 @@ export default function NoteEditor({
     if (!ai) return;
     setAiRun({ action, ...sel, result: null, error: null });
     try {
-      const result = await runAction(ai, action, sel.text);
+      const result = await runAction(ai, action, sel.text, note);
       setAiRun((cur) => (cur && cur.action === action && cur.from === sel.from ? { ...cur, result } : cur));
     } catch (e) {
       setAiRun((cur) => (cur && cur.action === action && cur.from === sel.from ? { ...cur, error: e instanceof Error && e.message ? e.message : "HAiGEN could not answer" } : cur));

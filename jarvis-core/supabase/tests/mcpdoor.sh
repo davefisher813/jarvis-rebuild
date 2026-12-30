@@ -23,7 +23,7 @@ val() { echo "$1" | sed -n "s/^$2=//p" | head -1; }
 
 echo "-- the database: stub, every migration through 0079, fixtures"
 q -f "$here/stub_supabase.sql" >/dev/null
-for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 008*|009*) continue;; esac; q -f "$f" >/dev/null; done
+for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 008*|009*|01*) continue;; esac; q -f "$f" >/dev/null; done
 q -f "$here/fixtures/substrate_fixtures.sql" >/dev/null
 
 A=00000000-0000-0000-0000-00000000000a
@@ -46,7 +46,7 @@ check "the consent page's code is issued for a live key" 200 "$(val "$R" code_st
 check "the PKCE exchange answers" 200 "$(val "$R" token_status)"
 check "the access token is Duet's key" true "$(val "$R" token_is_key)"
 check "MCP initialize with it" 200 "$(val "$R" init_status)"
-check "every gateway method but two is a tool (37)" 37 "$(val "$R" tools)"
+check "every gateway method but two is a tool (40: the three intake methods joined the 37, 0093)" 40 "$(val "$R" tools)"
 check "checkin through MCP" false "$(val "$R" checkin_error)"
 check "the Room post through MCP" false "$(val "$R" post_error)"
 check "room_read through MCP sees it" true "$(val "$R" read_has_it)"

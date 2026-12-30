@@ -31,9 +31,9 @@ async function review(ai: AIService, svc: ScheduleService, onDone = vi.fn()) {
 }
 
 // SCHED-F-08 (2026-09-05): "No time found rows import at 9:00 AM without
-// saying so, and a failed import sticks on Adding...". The row said the
+// saying so, and a failed import sticks on Adding…". The row said the
 // source gave no time and the importer wrote 09:00 anyway, and the loop had
-// no catch, so a write that threw left the button saying "Adding..." for
+// no catch, so a write that threw left the button saying "Adding…" for
 // good over rows that had already landed.
 describe("Schedule upload: a row with no time cannot be imported unreviewed", () => {
   it("holds Add back, says how many need a time, and lets Skip release it", async () => {
@@ -66,7 +66,7 @@ describe("Schedule upload: a row with no time cannot be imported unreviewed", ()
 });
 
 describe("Schedule upload: an import that fails partway says so and offers the way back", () => {
-  it("clears Adding..., keeps what landed out of a retry, and the toast can undo it", async () => {
+  it("clears Adding…, keeps what landed out of a retry, and the toast can undo it", async () => {
     resetToasts();
     const svc = new ScheduleService(new Store(new InMemoryAdapter()), "u-upload-3");
     const real = svc.createEvent.bind(svc);
@@ -86,7 +86,7 @@ describe("Schedule upload: an import that fails partway says so and offers the w
       fireEvent.click(screen.getByText("Add 2 to Calendar"));
       // The button comes back, on what is left to add.
       await waitFor(() => expect(screen.getByText("Add 1 to Calendar")).toBeInTheDocument());
-      expect(screen.queryByText("Adding...")).not.toBeInTheDocument();
+      expect(screen.queryByText("Adding…")).not.toBeInTheDocument();
       expect(onDone).not.toHaveBeenCalled();
       const seen = toast as ToastState | null;
       expect(seen?.message).toBe("Couldn't Add Them All · 1 Added Before It Stopped");
@@ -160,6 +160,31 @@ describe("Schedule upload: what the fix sheet sets reaches the calendar", () => 
       recurrence: "weekly", until: "2026-11-30", interval: 2,
       url: "https://zoom.example/j/1", notes: "Bring cleats", gym: true,
     });
+  });
+
+  it("the first Monday of the month can be kept on an update, and Undo puts the whole event back", async () => {
+    const svc = new ScheduleService(new Store(new InMemoryAdapter()), "u-upload-nth");
+    const id = (await svc.createEvent("Board Meeting", { date: "2026-10-05", start: "19:00", end: "20:00", recurrence: "monthly", interval: 2, nth: [1], category: "c1" }))!;
+    const onDone = vi.fn();
+    render(
+      <ScheduleUploadFlow backLabel="Schedule" ai={fakeAI(reply([
+        { title: "Board Meeting", month: 10, day: 5, year: 2026, start: "19:00", end: "20:30", location: "" },
+      ]))} svc={svc} categories={CATS} existingEvents={await svc.listEvents()} onDone={onDone} onCancel={() => {}} />,
+    );
+    fireEvent.change(screen.getByPlaceholderText(/Paste the Schedule/), { target: { value: "anything" } });
+    fireEvent.click(screen.getByText("Read the Pasted Text"));
+    await screen.findByText("Review the Schedule");
+    // The page it was read from says one day. Told it repeats monthly, the sheet still offers the Monday it was.
+    fireEvent.click(screen.getByLabelText("Fix Board Meeting"));
+    fireEvent.click(screen.getByLabelText("Repeat")); fireEvent.click(screen.getByRole("menuitemradio", { name: "Monthly" }));
+    fireEvent.click(screen.getByLabelText("On")); fireEvent.click(screen.getByRole("menuitemradio", { name: "First Monday" }));
+    fireEvent.click(screen.getByText("Review", { selector: ".sheet-bar-save" }));
+    fireEvent.click(screen.getByText("Confirm", { selector: ".hg-review button" }));
+    fireEvent.click(await screen.findByText("Add 1 to Calendar"));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(await svc.event(id)).toMatchObject({ recurrence: "monthly", nth: [1], end: "20:30" });
+    await onDone.mock.calls[0]![0].undo();
+    expect(await svc.event(id)).toMatchObject({ recurrence: "monthly", interval: 2, nth: [1], end: "20:00" });
   });
 
   it("travel and buffer set beside a place are written", async () => {
@@ -288,7 +313,7 @@ describe("Schedule upload: the photo card follows the number rule (2026-10-05)",
   });
 });
 
-// "READ THE PASTED TEXT" NEVER HANGS SILENTLY (Alfred's deep audit 2026-10-13: 30+ seconds on "Reading...", no events, no error).
+// "READ THE PASTED TEXT" NEVER HANGS SILENTLY (Alfred's deep audit 2026-10-13: 30+ seconds on "Reading…", no events, no error).
 describe("Schedule upload: a read that never answers fails visibly, with a way back", () => {
   const hangingAI = () => ({
     available: true,
@@ -304,12 +329,12 @@ describe("Schedule upload: a read that never answers fails visibly, with a way b
       render(<ScheduleUploadFlow backLabel="Schedule" ai={hangingAI()} svc={svc} categories={CATS} existingEvents={[]} onDone={() => {}} onCancel={onCancel} />);
       fireEvent.change(screen.getByPlaceholderText(/Paste the Schedule/), { target: { value: "Please read the attached" } });
       fireEvent.click(screen.getByText("Read the Pasted Text"));
-      expect(screen.getAllByText("Reading...").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Reading…").length).toBeGreaterThan(0);
       await vi.advanceTimersByTimeAsync(45_001);
       expect(screen.getByRole("alert")).toHaveTextContent("That Took Too Long");
       const again = screen.getByText("Try Again");
       expect(again).toBeEnabled();
-      expect(screen.queryByText("Reading...")).toBeNull();
+      expect(screen.queryByText("Reading…")).toBeNull();
       fireEvent.click(screen.getByText("Cancel"));
       expect(onCancel).toHaveBeenCalled();
     } finally { vi.useRealTimers(); }

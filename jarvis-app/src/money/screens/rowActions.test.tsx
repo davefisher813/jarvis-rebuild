@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // THE ROW-ACTION MODEL ON THE TRACKER AND THE RECEIPTS (Dave 2026-10-05, locked; ROW-ACTIONS-SPEC.md). Section-level
-// actions (Add Account, Add Manually, Add a Category, Add a Subscription) sit on their section's head, a row is clean
+// actions (Add Account, Add Transaction, Add a Category, Add a Subscription) sit on their section's head, a row is clean
 // (its tap is its sheet, its swipe the one verb, its long press the menu), and a card holding only an action is not drawn.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { useEffect, useState } from "react";
@@ -24,9 +24,9 @@ const tx = (over: Partial<TrackerTxData> = {}): TrackerTxData => ({
   date: day(8), month: MONTH, merchant: "stop & shop", name: "STOP & SHOP #123", amountCents: 4712, category: "Groceries", account: "", ...over,
 });
 const CAPSULE = ".pill-act, .row-act, .btn-sm, .quiet-action";
-// The September import is a notice with its own words (the settled notice card keeps its capsule); every other capsule in a card
+// The sample offer is a notice with its own words (the settled notice card keeps its capsule); every other capsule in a card
 // or a row is a violation.
-const strays = (c: HTMLElement) => capsulesInCards(c).filter((x) => !x.startsWith("Import @"));
+const strays = (c: HTMLElement) => capsulesInCards(c).filter((x) => !x.startsWith("Add @"));
 
 const toasts: ToastState[] = [];
 let off: () => void;
@@ -71,17 +71,17 @@ describe("Tracker > Dashboard: Add Account is the Accounts head's capsule", () =
   });
 });
 
-describe("Tracker > Transactions: a clean row and a head that holds Add Manually", () => {
-  it("Add Manually is on the head, never at the foot of the card; the row has no capsule; the merchant is in Title Case", async () => {
+describe("Tracker > Transactions: a clean row and a head that holds Add Transaction", () => {
+  it("Add Transaction is on the head, never at the foot of the card; the row has no capsule; the merchant is in Title Case", async () => {
     const { container } = mount("tra-tx", async (h) => { await h.tracker.saveTx(null, tx()); });
     await tab("Activity");
     const head = headOf(container, "Transactions");
-    await waitFor(() => expect(within(head).getByRole("button", { name: "Add Manually" })).toHaveClass("pill-action"));
+    await waitFor(() => expect(within(head).getByRole("button", { name: "Add Transaction" })).toHaveClass("pill-action"));
     expect(container.querySelector(".row-act")).toBeNull();
     const row = (await screen.findByText("Stop & Shop", { selector: ".task-name" })).closest(".task-row") as HTMLElement;
     expect(row.querySelector(CAPSULE)).toBeNull();
     expect(strays(container)).toEqual([]);
-    fireEvent.click(within(head).getByRole("button", { name: "Add Manually" }));
+    fireEvent.click(within(head).getByRole("button", { name: "Add Transaction" }));
     expect(await screen.findByText("New Transaction")).toBeInTheDocument();
   });
 
@@ -89,7 +89,7 @@ describe("Tracker > Transactions: a clean row and a head that holds Add Manually
     const { container } = mount("tra-tx-empty");
     await tab("Activity");
     const head = headOf(container, "Transactions");
-    expect(within(head).getByRole("button", { name: "Add Manually" })).toBeInTheDocument();
+    expect(within(head).getByRole("button", { name: "Add Transaction" })).toBeInTheDocument();
     expect(head.nextElementSibling?.querySelector(".card") ?? null).toBeNull();
     expect(loneActionBoxes(container)).toEqual([]);
   });
@@ -153,13 +153,13 @@ describe("Tracker > Subscriptions: the verb is the swipe, the add is the head's 
   });
 });
 
-describe("Tracker > the September import is a notice with its own words, not a row with a pill", () => {
-  it("the offer is the settled notice card; its tap and its Import do the same, and it is no list row", async () => {
+describe("Tracker > the sample offer is a notice with its own words, not a row with a pill", () => {
+  it("the offer is the settled notice card; its tap and its Add do the same, and it is no list row", async () => {
     const { container } = mount("tra-import");
     const card = await waitFor(() => { const c = container.querySelector(".notice-card"); if (!c) throw new Error("no notice"); return c as HTMLElement; });
-    expect(within(card).getByText("Import September Data")).toBeInTheDocument();
+    expect(within(card).getByText("Try It With Sample Data")).toBeInTheDocument();
     expect(card.closest(".task-row, .list-card-ruled")).toBeNull();
-    expect(within(card).getByRole("button", { name: "Import" })).toHaveClass("pill-act");
+    expect(within(card).getByRole("button", { name: "Add" })).toHaveClass("pill-act");
   });
 });
 

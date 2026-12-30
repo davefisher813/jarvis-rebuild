@@ -15,7 +15,7 @@ export async function readReceiptFile(ai: AIService, file: File): Promise<Receip
   const out = await ai.complete(
     [buildVisionMessage(RECEIPT_EXTRACT_PROMPT, img.data, img.mediaType)],
     JARVIS_VOICE,
-    { kind: "receipt", pin: "pasteFallback" },
+    { kind: "receipt", pin: "pasteFallback", reads: [] },
   );
   return parseReceiptExtract(out);
 }

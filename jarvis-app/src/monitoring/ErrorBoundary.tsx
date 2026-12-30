@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { noteReload } from "../shared/startNote";
 import { captureError } from "./monitor";
 
 // Catches render-time crashes anywhere below it, reports them through the
@@ -24,7 +25,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode; fall
   render(): ReactNode {
     if (this.state.failed) {
       if (this.props.fallback !== undefined) return this.props.fallback;
-      return <FailedCard sub="Unexpected Error · Reload Fixes It" actionLabel="Reload" onAction={() => location.reload()} />;
+      return <FailedCard sub="Unexpected Error · Reload Fixes It" actionLabel="Reload" onAction={() => { noteReload("asked"); location.reload(); }} />;
     }
     return this.props.children;
   }

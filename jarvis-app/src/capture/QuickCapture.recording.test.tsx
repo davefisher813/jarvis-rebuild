@@ -58,7 +58,10 @@ describe("Opened from the mic, the box is already recording", () => {
   it("a transcription that failed on the network is tried again by itself, and Try Again still sends the same clip after that", async () => {
     let calls = 0;
     const waits = VOICE_WAITS.splice(0, VOICE_WAITS.length, 1);
-    vi.stubGlobal("fetch", vi.fn(async () => {
+    // Counted since 26 December 2026 by what is sent: the box also asks, once, for the live preview (the same door, another header value), and
+    // that is not a recording. Here it gets no answer, which costs nothing but the preview.
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if ((init?.headers as Record<string, string> | undefined)?.["x-jarvis-transcribe"] !== "1") throw new TypeError("Failed to fetch");
       calls += 1;
       if (calls <= 2) throw new TypeError("Failed to fetch");
       return new Response(JSON.stringify({ text: "Call Marco About the Field" }), { status: 200 });

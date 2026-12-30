@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { MAX_CONTINUES, citedRefs, joinParts, runToolTurn, type TurnDeps } from "./turn";
 import { MAX_CALLS_PER_TURN, MAX_STEPS, type Outcome, type ToolContext, type ToolImpl } from "./dispatcher";
 import { WRAP_UP } from "./toolPrompt";
-import type { AIBlock, AIMessage, AITurn } from "../../ai/AIService";
+import type { AIBlock, AIMessage, AITurn, OnWords } from "../../ai/AIService";
 import type { ToolCall } from "./wire";
 
 // ONE TURN OF THE CHAT WITH TOOLS (chat box order, 2026-10-24): the model is asked, the dispatcher runs what it asks for, the results go
@@ -58,6 +58,30 @@ describe("runToolTurn", () => {
     expect(results[0]).toMatchObject({ type: "tool_result", tool_use_id: "toolu_00000001" });
     expect((results[0] as { content: string }).content).toContain("Call the plumber");
     expect(results[0]).not.toHaveProperty("is_error");
+  });
+
+  // 26 December 2026: a model that thinks takes its turn back exactly as it left it, or starts over.
+  it("a turn that came with what the model left itself goes back whole, in its own order", async () => {
+    const raw = [{ type: "thinking" as const, thinking: "", signature: "sealed" }, { type: "text" as const, text: "Let me check." }, { type: "tool_use" as const, ...c(1) }];
+    const { step, seen } = script([{ ...ask([c(1)], "Let me check."), raw }, say("Done.")]);
+    await runToolTurn(HISTORY, deps(step));
+    expect(seen[1]![1]).toEqual({ role: "assistant", content: raw });
+  });
+
+  it("what it asked to open goes back inside the result, behind its words", async () => {
+    const picture: AIBlock = { type: "image", source: { type: "base64", media_type: "image/jpeg", data: "QUJD" } };
+    const open: ToolImpl = async () => ({ data: { pictures: 1 }, refs: [], shown: [picture] });
+    const { step, seen } = script([ask([c(1, "read_document", { ref: "note:n1" })]), say("It says closed.")]);
+    await runToolTurn(HISTORY, { step, dispatch: { impls: { read_document: open }, ctx: { ...ctx(), seen: new Set(["note:n1"]) } } });
+    const result = blocks(seen[1]![2]!)[0] as { type: string; content: unknown };
+    expect(result.type).toBe("tool_result");
+    expect(result.content).toEqual([{ type: "text", text: expect.stringContaining("pictures") }, picture]);
+  });
+
+  it("the last step is told it is the last, so it answers in words", async () => {
+    const { step } = script(Array.from({ length: MAX_STEPS }, (_, i) => ask([c(i)])));
+    await runToolTurn(HISTORY, deps(step));
+    expect(step.mock.calls.map((x) => (x as unknown[])[1])).toEqual([...Array.from({ length: MAX_STEPS - 1 }, () => false), true]);
   });
 
   it("sends no empty text block when the model said nothing before its calls (the provider refuses one)", async () => {
@@ -134,7 +158,8 @@ describe("the ceiling is in code", () => {
 
   it("caps the calls a whole turn may run, across steps: the rest come back refused", async () => {
     const four = [c(1), c(2), c(3), c(4)];
-    const { step } = script([ask(four), ask(four.map((x, i) => c(10 + i))), ask(four.map((x, i) => c(20 + i))), say("done")]);
+    // Four at a step, for as many steps as pass the ceiling.
+    const { step } = script([...Array.from({ length: Math.ceil(MAX_CALLS_PER_TURN / 4) + 1 }, (_, s) => ask(four.map((_x, i) => c(10 * (s + 1) + i)))), say("done")]);
     const r = await runToolTurn(HISTORY, deps(step));
     const ran = r.outcomes.filter((o) => o.state === "ran");
     expect(ran).toHaveLength(MAX_CALLS_PER_TURN);
@@ -259,5 +284,69 @@ describe("citedRefs: sources are the records the answer names", () => {
 
   it("recognises a title that was clipped with an ellipsis when it was returned", () => {
     expect(citedRefs("The long planning thing is due", [o([{ kind: "task", id: "t9", label: "The long planning thing…" }])])).toHaveLength(1);
+  });
+});
+
+// AS IT IS WRITTEN (line 19 of his list of 26 December 2026). The turn hands on the ANSWER's words so far. A scripted model that speaks a
+// piece at a time; what `writing` was told is the whole record.
+describe("the answer's words as they are written", () => {
+  /** A step that says its text in the given pieces before it resolves. */
+  const speaks = (turn: AITurn, pieces: string[], calling = false) => async (words?: OnWords): Promise<AITurn> => {
+    let soFar = "";
+    for (const p of pieces) { soFar += p; words?.(soFar); }
+    if (calling) words?.(soFar, true);
+    return turn;
+  };
+  function live(steps: ((words?: OnWords) => Promise<AITurn>)[]) {
+    const told: string[] = [], counts: number[] = [];
+    let i = 0;
+    const step = vi.fn((_m: AIMessage[], _last?: boolean, words?: OnWords) => steps[Math.min(i++, steps.length - 1)]!(words));
+    return { step, told, counts, writing: (soFar: string, outcomes: readonly Outcome[]) => { told.push(soFar); counts.push(outcomes.length); } };
+  }
+
+  it("a step is only asked to say its words as they come when somebody is listening", async () => {
+    const l = live([speaks(say("Yes."), [])]);
+    await runToolTurn(HISTORY, deps(l.step));
+    expect(l.step.mock.calls[0]![2]).toBeUndefined();
+    await runToolTurn(HISTORY, deps(l.step, { writing: l.writing }));
+    expect(typeof l.step.mock.calls[1]![2]).toBe("function");
+  });
+
+  it("tells the words in order, and the turn's answer is the whole of them", async () => {
+    const l = live([speaks(say(" Yes. Friday at nine."), [" Yes.", " Friday", " at nine."])]);
+    const r = await runToolTurn(HISTORY, deps(l.step, { writing: l.writing }));
+    expect(l.told).toEqual(["Yes.", "Yes. Friday", "Yes. Friday at nine."]);
+    expect(r.text).toBe("Yes. Friday at nine.");
+  });
+
+  it("the words of a step that goes on to ask for a tool are taken back: they are not the answer", async () => {
+    const l = live([
+      speaks(ask([c(1)], "Let me check. One moment."), ["Let me check.", " One moment."], true),
+      speaks(say("Call the plumber is open."), ["Call the plumber", " is open."]),
+    ]);
+    const r = await runToolTurn(HISTORY, deps(l.step, { writing: l.writing }));
+    expect(l.told).toEqual(["Let me check.", "Let me check. One moment.", "", "", "Call the plumber", "Call the plumber is open."]);
+    // The last step's words are told with what the turn had done by then, so they can be judged as the whole answer will be.
+    expect(l.counts.slice(-2)).toEqual([1, 1]);
+    expect(r.text).toBe("Call the plumber is open.");
+  });
+
+  it("a long answer in parts: each part is told joined to the ones before it, the way it is kept", async () => {
+    const part = (text: string, stop: string): AITurn => ({ text, toolCalls: [], stop });
+    const l = live([
+      speaks(part("The first half of the ans", "max_tokens"), ["The first half ", "of the ans"]),
+      speaks(part("answer, and the rest.", "end_turn"), ["answer, ", "and the rest."]),
+    ]);
+    const r = await runToolTurn(HISTORY, deps(l.step, { writing: l.writing }));
+    expect(r.text).toBe("The first half of the answer, and the rest.");
+    expect(l.told.at(-1)).toBe(r.text);
+    // Nothing told on the way was ever anything but the start of the answer that was kept.
+    for (const t of l.told) expect(r.text.startsWith(t), t).toBe(true);
+  });
+
+  it("one that declined after it had begun: its words are taken back", async () => {
+    const l = live([speaks({ text: "", toolCalls: [], stop: "refusal" }, ["Well, "])]);
+    await runToolTurn(HISTORY, deps(l.step, { writing: l.writing }));
+    expect(l.told).toEqual(["Well, ", ""]);
   });
 });

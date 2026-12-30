@@ -2,7 +2,7 @@ import WebAlertNote from "../../shared/WebAlertNote";
 import { KindGlyph } from "../../shared/anatomy";
 import CalendarReview from "./CalendarReview";
 import { createPortal } from "react-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { nudgeViewport } from "../../shared/viewport";
 import type { ColorSlot } from "../../categories/types";
 import { suggestFor, loadBlendMemory, blockKind, type Fit } from "../blend";
@@ -17,16 +17,18 @@ import { addMinutes, fmtTime, minToHHMM, addDays, minutesBetween } from "../cale
 import type { TitleSuggestion } from "../memory";
 import { DUR_CHOICES, durLabel } from "../durations";
 import { catColor } from "../../shared/categories";
-import { untilError } from "../repeats";
+import { ordinal, untilError } from "../repeats";
+import { nthWords, stepWords, weekdayOf } from "../../shared/rhythm";
 import SheetBar from "../../shared/SheetBar";
 import { NO_REMINDER, REMIND_OPTIONS, remindWord } from "../eventRemind";
 import { BUFFER_CHOICES, TRAVEL_CHOICES, leaveByOf, travelFor, type TravelMemory } from "../leaveBy";
 import Provenance from "../../shared/ProvenanceLine";
 import type { Source } from "../../shared/provenance";
 import HeadMenu from "../../shared/HeadMenu";
+import { zoneOptions } from "../zonePick";
 import { onPressKey } from "../../shared/pressable";
 import { Tile, fieldDoor } from "../../shared/FormSheet";
-import { Calendar, Tag, Hourglass, Shuffle, Timer, Link2, FileText, User, Plus, FolderKanban, Brain, ArrowUp } from "../../shared/icons";
+import { Calendar, Clock, Tag, Hourglass, Shuffle, Timer, Link2, FileText, User, Plus, FolderKanban, Brain, ArrowUp } from "../../shared/icons";
 import { CalendarGlyph, ClockGlyph, RepeatGlyph, PinGlyph, BarbellGlyph, BellGlyph } from "../../shared/glyphs";
 import { spanLabel } from "../../shared/duration";
 import { draftStore } from "../../shared/draftStore";
@@ -91,6 +93,8 @@ export interface EventDraft {
   category: string;
   location: string;
   recurrence: EventRecurrence;
+  // fine:37: the zone the event happens in, "" for his own clock. The time on the sheet is always his own clock's.
+  zone?: string;
   // N3: the last day the series runs, inclusive. "" means forever, which is
   // what every repeat used to be.
   until?: string;
@@ -98,7 +102,9 @@ export interface EventDraft {
   // UP-CORE-11: the weekdays a weekly series runs on (0=Sun..6=Sat), and
   // every-other-week. Absent days means the event's own weekday.
   days?: number[];
-  interval?: 1 | 2;
+  interval?: number;
+  /** The first Monday of the month (26 December 2026). */
+  nth?: number[];
   // UP-CORE-10: Google's guest list, shown but never written here.
   attendees?: { email: string; name?: string }[];
   // LEAVE BY (UP-CORE-07, 2026-09-05): minutes to get there, and the slack
@@ -292,10 +298,15 @@ export default function EventSheet({
   // UP-CORE-11 (2026-09-05): the weekdays a weekly series runs on, and
   // whether it runs every week or every other.
   const [days, setDays] = useState<number[]>(initial?.days ?? []);
-  const [interval, setInterval] = useState<1 | 2>(initial?.interval === 2 ? 2 : 1);
+  const [interval, setInterval] = useState<number>(Math.max(1, initial?.interval ?? 1));
+  const [nth, setNth] = useState<number[]>(initial?.nth ?? []);
+  // Every 6 weeks turned monthly is every month: what was counted belonged to the repeat it was said about.
+  const pickRepeat = (v: EventRecurrence) => { setRecurrence(v); const back = v === initial?.recurrence; setInterval(back ? Math.max(1, initial?.interval ?? 1) : 1); setNth(back ? initial?.nth ?? [] : []); };
   const [url, setUrl] = useState(initial?.url ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [remindMin, setRemindMin] = useState<number | null>(initial?.remindMin ?? null);
+  const [zone, setZone] = useState(initial?.zone ?? "");
+  const zones = useMemo(() => zoneOptions(initial?.zone ?? ""), [initial?.zone]);
   const [until, setUntil] = useState(initial?.until ?? "");
   const untilBad = recurrence !== "none" ? untilError(date, until) : null;
   const [scope, setScope] = useState<EventScope>("series");
@@ -347,12 +358,15 @@ export default function EventSheet({
       // same object it has always been.
       // Weekday sets and the cadence belong to a weekly series alone.
       ...(recurrence === "weekly" && days.length ? { days } : {}),
-      ...(recurrence === "weekly" && interval === 2 ? { interval: 2 as const } : {}),
+      ...(recurrence !== "none" && interval > 1 ? { interval } : {}),
+      ...(recurrence === "monthly" && nth.length ? { nth } : {}),
       ...(url.trim() ? { url: url.trim() } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
       ...(place && travelMin !== null ? { travelMin } : {}),
       ...(place && travelMin !== null && bufferMin !== null ? { bufferMin } : {}),
       ...(remindMin !== null ? { remindMin } : {}),
+      // Only when it was set or is being taken off: an event that never had one is written exactly as before.
+      ...(zone || initial?.zone ? { zone } : {}),
       ...(forgetTravel ? { forgetTravel: true } : {}),
       // The link rides only where its row rendered (sheetFields law: a
       // hidden row must not write its empty default over a real value).
@@ -463,7 +477,7 @@ export default function EventSheet({
             setStart(initial?.start ?? "09:00"); setEnd(initial?.end ?? addMinutes(initial?.start ?? "09:00",60)); setReview(false);
           }} /> : <SheetBar title={mode === "new" ? "New Event" : "Edit Event"} onCancel={cancel} onSave={() => save()} saveLabel="Review" />}
         <div className="sheet-form" hidden={review} {...(review ? { inert: "" } : {})}>
-          <Provenance source={source} {...(source && openSourceFor ? { onOpen: openSourceFor(source) } : {})} />
+          {source && <div className="pad-x"><Provenance source={source} {...(openSourceFor ? { onOpen: openSourceFor(source) } : {})} /></div>}
           <div className="grp xs-grp"><div className="eyebrow">Event</div></div>
           <div className="pad-x"><div className="card xs-group">
             <div {...fieldDoor} className="row xs-row">
@@ -600,7 +614,7 @@ export default function EventSheet({
               <Tile tone="purple"><RepeatGlyph /></Tile>
               <div className="conn-name">Repeat</div>
               <HeadMenu variant="value" ariaLabel="Repeat" value={recurrence} off={recurrence === "none"}
-                options={reps.map(([val, label]) => ({ value: val, label }))} onPick={(v) => setRecurrence(v as EventRecurrence)} />
+                options={reps.map(([val, label]) => ({ value: val, label }))} onPick={(v) => pickRepeat(v as EventRecurrence)} />
             </div>
             {/* UP-CORE-11 (2026-09-05) · WHICH DAYS. Bio Monday and Wednesday,
                 practice Tuesday and Thursday: none of that could be said, so
@@ -630,13 +644,23 @@ export default function EventSheet({
                 </div>
               </div>
             )}
-            {recurrence === "weekly" && (
+            {/* Said to the chat, "every 6 weeks" and "the first Monday of the month" are shown here as they are, and kept by a Save. */}
+            {(recurrence === "weekly" || (recurrence !== "none" && (initial?.interval ?? 1) > 1 && recurrence === initial?.recurrence)) && (
               <div {...fieldDoor} className="row xs-row">
                 <Tile tone="orange"><RepeatGlyph /></Tile>
                 <div className="conn-name">Every</div>
                 <HeadMenu variant="value" ariaLabel="Every" value={String(interval)} off={interval === 1}
-                  options={[{ value: "1", label: "Week" }, { value: "2", label: "2 Weeks" }]}
-                  onPick={(v) => setInterval(v === "2" ? 2 : 1)} />
+                  options={[...new Set([1, ...(recurrence === "weekly" ? [2] : []), initial?.recurrence === recurrence ? Math.max(1, initial?.interval ?? 1) : 1])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: stepWords(n, recurrence === "weekly" ? "week" : recurrence === "daily" ? "day" : "month") }))}
+                  onPick={(v) => setInterval(Number(v))} />
+              </div>
+            )}
+            {recurrence === "monthly" && !!initial?.nth?.length && (
+              <div {...fieldDoor} className="row xs-row">
+                <Tile tone="green"><Calendar className="ic" /></Tile>
+                <div className="conn-name">On</div>
+                <HeadMenu variant="value" ariaLabel="On" value={nth.length ? "nth" : "date"}
+                  options={[{ value: "nth", label: nthWords(initial.nth, weekdayOf(date)) }, { value: "date", label: `The ${ordinal(Number(date.slice(8)))}` }]}
+                  onPick={(v) => setNth(v === "nth" ? initial?.nth ?? [] : [])} />
               </div>
             )}
             {/* N3 (2026-08-21): a repeat can END. Until now every repeating
@@ -705,6 +729,14 @@ export default function EventSheet({
               <Tile tone="pink"><PinGlyph /></Tile>
               <div className="conn-name">Place</div>
               <input className="xs-input xs-field" placeholder="Optional" aria-label="Location" value={location} onChange={(e) => setLocation(e.target.value)} />
+            </div>
+            {/* THE ZONE IT HAPPENS IN (his pick, fine:37, "Local with event zone if different"). The time above stays his own clock's;
+                a place on another clock is named here, and the event's page then says that clock's time beside his. */}
+            <div {...fieldDoor} className="row xs-row">
+              <Tile tone="sky"><Clock className="ic" /></Tile>
+              <div className="conn-name">Time Zone</div>
+              <HeadMenu variant="value" ariaLabel="Time Zone" value={zone} off={zone === ""} search="Search Places"
+                options={zones} onPick={setZone} />
             </div>
             {/* LEAVE BY (UP-CORE-07, 2026-09-05). "Parents driving to
                 practice and execs crossing town pay for the one number

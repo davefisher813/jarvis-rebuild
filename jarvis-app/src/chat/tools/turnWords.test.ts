@@ -61,7 +61,7 @@ describe("taking the claims out of what the model said", () => {
 
   it("is the line alone when the whole answer was a claim", () => {
     expect(screenClaims("Done. I've moved the plumber task to Friday.", waiting, true)).toEqual({ text: "Waiting for your OK on the card below · Nothing has changed yet", screened: true });
-    expect(screenClaims("I've moved it.", none, false)).toEqual({ text: "Nothing was changed · Ask again and I'll put it on a card for you to confirm", screened: true });
+    expect(screenClaims("I've moved it.", none, false)).toEqual({ text: "Nothing was changed · Tell me what to change and it’s done", screened: true });
   });
 
   it("leaves a true answer exactly as it was", () => {
@@ -77,15 +77,17 @@ describe("taking the claims out of what the model said", () => {
 
   it("a pointer to a card that is not there is taken out, and one to a card that is waiting is kept", () => {
     expect(screenClaims("I put it on a card. Tap Move Task to confirm.", none, true)).toEqual({
-      text: "Nothing was changed · Ask again and I'll put it on a card for you to confirm", screened: true,
+      text: "Nothing was changed · Tell me what to change and it’s done", screened: true,
     });
     expect(screenClaims("I put it on a card. Tap Move Task to confirm.", waiting, true)).toEqual({ text: "I put it on a card. Tap Move Task to confirm.", screened: false });
   });
 
-  it("when the person already tapped, the claim goes and no false line takes its place", () => {
-    const made: CardTally = { opened: 1, waiting: 0, made: 1 };
-    expect(screenClaims("I've moved the plumber task to Friday.", made, true)).toEqual({ text: "", screened: true });
-    expect(screenClaims("Here you go. I've moved it.", made, true)).toEqual({ text: "Here you go.", screened: true });
+  // His own words are done as he says them now (26 December 2026), so when every change of the turn is made, saying so is true and stands. While one
+  // is still waiting, or one failed, a sentence that claims it goes.
+  it("a claim is true once everything it asked for is made, and is taken out while any of it is not", () => {
+    expect(screenClaims("I've moved the plumber task to Friday.", { opened: 1, waiting: 0, made: 1 }, true)).toEqual({ text: "I've moved the plumber task to Friday.", screened: false });
+    expect(screenClaims("Here you go. I've moved it.", { opened: 2, waiting: 1, made: 1 }, true)).toEqual({ text: "Here you go.\nWaiting for your OK on the card below", screened: true });
+    expect(screenClaims("Here you go. I've moved it.", { opened: 2, waiting: 0, made: 1, failed: 1 } as CardTally, true).text).toBe("Here you go.");
   });
 });
 
@@ -95,7 +97,8 @@ describe("the line that stands in for a claim", () => {
     expect(notDoneLine({ opened: 3, waiting: 2, made: 0 })).toBe("Waiting for your OK on the card below · Nothing has changed yet");
     // One was made while another waits: "nothing has changed" would not be true.
     expect(notDoneLine({ opened: 2, waiting: 1, made: 1 })).toBe("Waiting for your OK on the card below");
-    expect(notDoneLine(none)).toBe("Nothing was changed · Ask again and I'll put it on a card for you to confirm");
+    // Asking again for a card is not a thing he should be told to do: he says it, and it is done (26 December 2026).
+    expect(notDoneLine(none)).toBe("Nothing was changed · Tell me what to change and it’s done");
     // Cards were made, set aside or timed out while the model was talking: their own lines said so.
     expect(notDoneLine({ opened: 1, waiting: 0, made: 1 })).toBeNull();
     expect(notDoneLine({ opened: 1, waiting: 0, made: 0 })).toBeNull();

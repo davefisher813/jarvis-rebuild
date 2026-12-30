@@ -496,7 +496,7 @@ export default function LiftDetailScreen({
                     <div className="conn-meta">{r.moving}{r.unit ? ` ${r.unit}` : ""} to {r.flat}{r.unit ? ` ${r.unit}` : ""}</div>
                   </div>
                 ))}
-                <div className="row"><div className="row-grow"><div className="conn-meta">Correlation, not cause</div></div></div>
+                {plateau.whatChanged.length > 0 && <div className="row"><div className="row-grow"><div className="conn-meta">Correlation, not cause</div></div></div>}
                 <div className="row"><div className="row-grow"><InsightEvidence evidence={plateau.evidence} /></div></div>
               </div></div>
             </>

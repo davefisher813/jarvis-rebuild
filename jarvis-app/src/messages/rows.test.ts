@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { railToneForWaiting, railToneForDeadline, railClass, ageBands, showBandHeads } from "./rows";
+import { railToneForWaiting, railToneForDeadline, railClass, ageBands, showBandHeads, markWord } from "./rows";
 
 // A Tuesday, so named-day ranks are deterministic.
 const NOW = new Date("2026-08-25T10:00:00");
@@ -72,5 +72,21 @@ describe("age bands", () => {
     const rows = [row(60), row(30), row(29), row(21), row(20), row(7), row(6), row(0)];
     const bands = ageBands(rows, days);
     expect(bands.flatMap((b) => b.rows)).toHaveLength(rows.length);
+  });
+});
+
+describe("a coloured mark has its word (2026-12-26)", () => {
+  it("says the wait when the wait coloured it and no head says so", () => {
+    expect(markWord("firm", 24, 0, false)).toBe("24 Days");
+    expect(markWord("direct", 9, 0, false)).toBe("9 Days");
+    expect(markWord("firm", 24, 0, true)).toBeNull();
+  });
+  it("says the nudges when they coloured a young wait, head or no head", () => {
+    expect(markWord("direct", 3, 1, true)).toBe("Nudged once");
+    expect(markWord("firm", 9, 2, true)).toBe("Nudged twice");
+    expect(markWord("firm", 3, 4, false)).toBe("Nudged 4 times");
+  });
+  it("says nothing where there is no mark", () => {
+    expect(markWord("gentle", 2, 0, false)).toBeNull();
   });
 });

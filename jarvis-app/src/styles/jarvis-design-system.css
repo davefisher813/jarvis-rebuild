@@ -475,7 +475,9 @@
      achievement gold. Its ink is 4.5:1 on canvas, card and quiet in every palette and accent set, both modes
      (laws/workoutColourCode.test.ts); on its own wash it is not, so a best wears no wash. */
   --hl-best: var(--tone-achievement, #E7C17F); --hl-best-tint: transparent; --hl-best-ink: var(--tone-achievement-ink, #E7C17F);
-  --hl-gold: #FFD60A; --hl-gold-tint: rgba(255,214,10,0.16); --hl-gold-ink: #FFD60A;
+  /* ONE GOLD FOR A RECORD (Dave, 26 December 2026, see the light block): a PR's words wear the best's ink, so a new best and a PR are the
+     same gold on every training page. It was #FFD60A, a second, yellower gold beside the palette's. */
+  --hl-gold: #FFD60A; --hl-gold-tint: rgba(255,214,10,0.16); --hl-gold-ink: var(--hl-best-ink);
   /* --tint is the colour of things that are tappable but are not buttons: the
      nav "+", back chevrons, links, sliders, steppers, action-sheet items.
      It was blue here and red in light theme, so the same control changed
@@ -800,11 +802,17 @@
      shaded for white. Ink on its own tint over white and on the raised
      surface, measured: best 6.43 / 6.35, gold 6.60 / 6.05; black on the gold
      fill 9.77. */
-  /* M091, "Gold number" (Dave, 18 December 2026; 22 December: "the pick wins"): BEST was purple and is the palette's
-     achievement gold. Its ink is 4.5:1 on canvas, card and quiet in every palette and accent set, both modes
-     (laws/workoutColourCode.test.ts); on its own wash it is not, so a best wears no wash. */
-  --hl-best: var(--tone-achievement, #84642B); --hl-best-tint: transparent; --hl-best-ink: var(--tone-achievement-ink, #84642B);
-  --hl-gold: #E0A800; --hl-gold-tint: rgba(224,168,0,0.18); --hl-gold-ink: #6B5000;
+  /* M091, "Gold number" (Dave, 18 December 2026; 22 December: "the pick wins"): BEST was purple and is gold, and a best wears no wash.
+     In light its ink is no longer the palette's darkened tone: see the next note. */
+  /* GOLD, NOT BROWN (Dave, 26 December 2026, on "Set 5, 320 x 1, New Best" in his live workout: "This should be more gold. That's
+     brown."). In light the best's ink was the palette's achievement tone darkened until it passed 4.5:1 on the page (#895A0B on his
+     palette), and a gold made that dark IS brown. It is one clear gold now, the same on every palette, hue 45 and nowhere near orange,
+     with no glow and no wash: #B88A00. It measures 2.6:1 or better on every light canvas, card and quiet ground, which is under the
+     4.5:1 the app holds its words to. That is the price of gold on a light page and it is his call; the number stays bold, and
+     "New Best" is said in words beside it, so the colour is never the only thing that says it. Do not darken it back: the law
+     (laws/workoutColourCode.test.ts) holds its hue and how light it is. A PR's words wear the same ink (it was #6B5000, browner still). */
+  --hl-best: var(--tone-achievement, #84642B); --hl-best-tint: transparent; --hl-best-ink: #B88A00;
+  --hl-gold: #E0A800; --hl-gold-tint: rgba(224,168,0,0.18); --hl-gold-ink: var(--hl-best-ink);
   --good-fill: #26A153; --warn-fill: #FF8D0A;
   --yellow: #FAC800; --teal: #27CEC8; --mint: #00C7BE; --pink: #FF6682;
   /* JARVIS RED, LIGHT (Dave 2026-09-27, catalog §AQ): "I hate it. Make all
@@ -1259,12 +1267,30 @@ button:disabled, .btn:disabled { opacity: 0.38; cursor: default; }
 .empty-title { font-size: var(--t-h3); font-weight: var(--w-semi); color: var(--tx-1); }
 .empty-state .btn { margin-top: var(--s-2); }
 
-.skel-row { padding: var(--s-3h) var(--s-4); display: flex; gap: var(--s-3); align-items: center; }
-.skel-row + .skel-row { border-top: 0.5px solid var(--divider); }
-.skel-circle { width: 40px; height: 40px; border-radius: var(--r-circle); background: var(--skel); animation: shimmer 1.4s linear infinite; }
-.skel-stack { flex: 1; display: flex; flex-direction: column; gap: var(--s-1h); }
-.skel-line { height: 13px; border-radius: var(--r-xs); background: var(--skel); animation: shimmer 1.4s linear infinite; }
-.skel-line.short { width: 60%; }
+/* A LIST THAT IS STILL BEING READ IS THE PAGE'S OWN LINE, UNFILLED (27 December 2026; shared/SkeletonRows.tsx). The mark stands on the page
+   margin and the words start where a real line's do (rule 14: mark at 22, words at 54), at the app's row height, on the page: no box, no
+   circle and no rule between them. It was a rounded card of bars and 40px circles, the look his redesign took off every real page. Each
+   line breathes a beat after the one above it, so the wait reads as one slow wave and not as a grid blinking. */
+.skel-rows { animation: skelLate 1ms linear 400ms both; }
+.skel-screen .skel-rows { animation: none; }
+.skel-row { min-height: var(--row-h); padding: 0 var(--screen-x); display: flex; gap: var(--s-2h); align-items: center; }
+.skel-mark { flex: none; width: 22px; height: 22px; border-radius: var(--r-sm); background: var(--skel); animation: shimmer 1.6s ease-in-out infinite; }
+.skel-stack { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.skel-line { height: 11px; border-radius: var(--r-xs); background: var(--skel); animation: shimmer 1.6s ease-in-out infinite; }
+.skel-row .skel-line { width: 62%; }
+.skel-row .skel-line.short { width: 34%; height: 9px; }
+.skel-row:nth-child(2) .skel-line { width: 48%; }
+.skel-row:nth-child(2) .skel-line.short { width: 40%; }
+.skel-row:nth-child(3) .skel-line { width: 70%; }
+.skel-row:nth-child(3) .skel-line.short { width: 28%; }
+.skel-row:nth-child(4) .skel-line { width: 54%; }
+.skel-row:nth-child(4) .skel-line.short { width: 30%; }
+.skel-row:nth-child(5) .skel-line { width: 66%; }
+.skel-row:nth-child(5) .skel-line.short { width: 44%; }
+.skel-row:nth-child(2) :is(.skel-mark, .skel-line) { animation-delay: 120ms; }
+.skel-row:nth-child(3) :is(.skel-mark, .skel-line) { animation-delay: 240ms; }
+.skel-row:nth-child(4) :is(.skel-mark, .skel-line) { animation-delay: 360ms; }
+.skel-row:nth-child(n+5) :is(.skel-mark, .skel-line) { animation-delay: 480ms; }
 @keyframes shimmer { 0%,100% { background: var(--skel); } 50% { background: var(--skel-shim); } }
 
 .spinner { width: 24px; height: 24px; border: 2.5px solid var(--press-5); border-top-color: var(--tint); border-radius: var(--r-circle); animation: spin 0.8s linear infinite; display: inline-block; }

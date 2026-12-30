@@ -3,9 +3,9 @@ import {
   MAX_CALLS_PER_TURN, RESULT_BYTES, TURN_RESULT_BYTES, ToolFailure, boundedJson, dispatch, newBudget, refFields,
   type DispatchDeps, type ToolContext, type ToolImpl,
 } from "./dispatcher";
-import { PROPOSED_NOTE, REFUSAL_TEXT } from "./toolPrompt";
+import { DONE_NOTE, PROPOSED_NOTE, REFUSAL_TEXT } from "./toolPrompt";
 import { TOOL_REGISTRY, READ_TOOL_NAMES, WRITE_TOOL_NAMES, REF_PATTERN, type ToolDef } from "./registry";
-import { MAX_PROPOSALS_PER_TURN, ProposalStore } from "./proposals";
+import { MAX_PROPOSALS_PER_TURN, ProposalStore, cardLines, subjectOf, type ProposalContent } from "./proposals";
 import type { Proposer } from "./propose";
 import { utf8Bytes, type ToolCall } from "./wire";
 
@@ -171,10 +171,40 @@ describe("check 5, tier 1: a write is proposed, never made", () => {
     capture_decision: vi.fn(async (input: Record<string, unknown>) => ({ kind: "capture_decision" as const, decision: String(input.decision) })),
     ...over,
   });
+  // The conversation's own engine is where a change goes (chat/asks.ts, 26 December 2026). Here it is one that always puts up a card, and keeps the
+  // cards it was handed: what is proved is what the dispatcher hands it, and what it tells the model back.
   const withCards = (over: Partial<DispatchDeps> = {}) => {
-    const store = new ProposalStore();
-    return { store, d: deps({ proposers: proposers(), proposals: store, ...over }) };
+    const cards: { id: string; tool: string; content: ProposalContent }[] = [];
+    const store = { list: () => cards };
+    const place: DispatchDeps["place"] = async (tool, content) => {
+      const lines = (c: ProposalContent) => cardLines(c, NOW), was = cards.filter((c) => c.content.kind === "update_task" && content.kind === "update_task" && c.content.taskId === content.taskId);
+      for (const w of was) cards.splice(cards.indexOf(w), 1);
+      const id = `card-${cards.length + 1}-${subjectOf(content)}`;
+      cards.push({ id, tool, content });
+      return { state: "open", id, lines: lines(content), ...(was.length ? { replaced: was.map((w) => lines(w.content)) } : {}) };
+    };
+    return { store, d: deps({ proposers: proposers(), proposals: new ProposalStore(), place, ...over }) };
   };
+
+  it("his own words are done at once, and the model is handed the receipt he reads and the record it made", async () => {
+    const { d } = withCards({ place: async () => ({ state: "done", id: "line-1", text: "Added: Call the Plumber\nDue Fri, Oct 30", refs: [{ kind: "task", id: "t9", label: "Call the Plumber" }] }) });
+    const o = await dispatch(call("create_task", { text: "Call the plumber" }), d);
+    expect([o.state, o.isError, o.proposalId]).toEqual(["done", false, "line-1"]);
+    expect(body(o)).toMatchObject({ ok: true, status: "done", receipt: ["Added: Call the Plumber", "Due Fri, Oct 30"], records: [{ ref: "task:t9", title: "Call the Plumber" }], note: DONE_NOTE });
+    // It can be named again in the same turn: "and move that one to Friday".
+    expect(d.ctx.seen.has("task:t9")).toBe(true);
+    expect([d.budget.made, d.budget.proposals]).toEqual([1, 0]);
+  });
+
+  it("one his own setting refuses, and one that could not be saved, are told to the model as not done", async () => {
+    for (const [state, code] of [["never", "switched_off"], ["failed", "not_saved"]] as const) {
+      const { d } = withCards({ place: async () => (state === "never" ? { state, text: "Adding Events From Chat Is Set to Never" } : { state, id: "line-2", text: "Couldn't Save" }) });
+      const o = await dispatch(call("create_task", { text: "x" }), d);
+      expect([o.state, o.code, o.isError], state).toEqual(["failed", code, true]);
+      expect((body(o).error as { code: string }).code).toBe(code);
+      expect([d.budget.made, d.budget.proposals]).toEqual([0, 0]);
+    }
+  });
 
   it("opens a card with the exact content, tells the model one is waiting and that nothing changed, and runs nothing", async () => {
     const { store, d } = withCards();
@@ -186,7 +216,8 @@ describe("check 5, tier 1: a write is proposed, never made", () => {
     expect(open[0]!.content).toEqual({ kind: "create_task", text: "Call the plumber" });
     expect(o.proposalId).toBe(open[0]!.id);
     expect(body(o)).toEqual({ ok: true, status: "awaiting_approval", card: ["Add this task?", "Call the plumber"], note: PROPOSED_NOTE });
-    expect(d.budget.calls).toBe(1);
+    // A change is not one of the turn's lookups: a list of seven is done whatever else was looked up on the way.
+    expect(d.budget.calls).toBe(0);
     expect(d.budget.proposals).toBe(1);
     expect(o.refs).toEqual([]);
   });
@@ -229,9 +260,9 @@ describe("check 5, tier 1: a write is proposed, never made", () => {
     expect(store.list()).toEqual([]);
   });
 
-  it("without somewhere to put a card, or something to build one, the call is not available", async () => {
-    const noStore = await dispatch(call("create_task", { text: "x" }), deps({ proposers: proposers() }));
-    expect(noStore.code).toBe("not_available");
+  it("without somewhere to put a change, or something to build one, the call is not available", async () => {
+    const noPlace = await dispatch(call("create_task", { text: "x" }), deps({ proposers: proposers(), proposals: new ProposalStore() }));
+    expect(noPlace.code).toBe("not_available");
     const noProposer = await dispatch(call("create_task", { text: "x" }), deps({ proposals: new ProposalStore() }));
     expect(noProposer.code).toBe("not_available");
     const partial = await dispatch(call("capture_decision", { decision: "x" }), deps({ proposals: new ProposalStore(), proposers: { create_task: proposers().create_task } }));

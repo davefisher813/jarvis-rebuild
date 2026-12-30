@@ -26,6 +26,16 @@ describe("the one state in words", () => {
     expect(flagLines(st)[0]).toMatchObject({ lines: ["Claude Could Not Be Woken", "A Message Is Waiting"], act: "ack" });
   });
 
+  it("says the day's wakes are used, that the message is not lost, and lets him mark it seen (0101)", () => {
+    const st = state({ flags: [flag({ id: "h", kind: "knock_held_back", subject: "day", who: null as never, work_title: null as never, detail: "The day's 24 wakes are used" })] });
+    const [line] = flagLines(st);
+    expect(line).toMatchObject({ lines: ["No Wakes Left Today", "Assistants Get It at Check-In"], act: "ack" });
+    expect(needsHim(flagLines(st))).toHaveLength(1);
+    expect(JSON.stringify(line)).not.toContain("24 wakes");
+    const seen = state({ flags: [flag({ id: "h", kind: "knock_held_back", subject: "day", acknowledged_at: new Date().toISOString() })] });
+    expect(needsHim(flagLines(seen))).toHaveLength(0);
+  });
+
   it("here means a live wait; busy, unconfirmed and unreachable are different things", () => {
     const agents = [agent("a", "Dot"), agent("b", "Duet"), agent("c", "Alfred"), agent("d", "Claude"), agent("e", "Late One", { late: true })];
     const s = state({
@@ -67,7 +77,7 @@ describe("the Room draws it", () => {
     expect(onFlag.mock.calls).toEqual([["1", "didNot"], ["2", "seen"]]);
   });
   it("a private message never falls back to Everyone when its assistant is gone (Astra's test 9)", () => {
-    const sent: unknown[] = [];
+    const sent: [string, unknown][] = [];
     const client = { rpc: async (fn: string, a: unknown) => { sent.push([fn, a]); return { data: {}, error: null }; } } as unknown as RpcClient;
     const props = { client, room: [], offline: false, onBack: () => {}, onChanged: () => {} };
     const { rerender } = render(<RoomScreen {...props} agents={[agent("a", "Dot")]} />);
@@ -78,7 +88,8 @@ describe("the Room draws it", () => {
     rerender(<RoomScreen {...props} agents={[agent("a", "Dot", { status: "revoked" })]} />);
     expect(screen.queryByText("To Everyone")).toBeNull();
     fireEvent.click(screen.getByLabelText("Send"));
-    expect(sent).toEqual([]);
+    // Nothing was posted. The Room reads its doors when it opens (hub/doors.ts); a read sends nothing of his.
+    expect(sent.filter(([fn]) => fn !== "room_doors")).toEqual([]);
     expect(box).toHaveValue("just for you");
   });
   // 10/10 item 06 (Astra): "ask Who can do this? from Home and Room. Answers match the server."
