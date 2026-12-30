@@ -98,6 +98,7 @@ R2=$(say 'duet, a second thing' "'$CL'" "$(key)" "'Duet'"); DM=$(j id "$R2")
 check "P1's open knock does not hold back Duet's door" "Duet on call" "$(due)"
 T2=$(take)
 check "Duet's take names Duet" "Duet|Duet on call" "$(j 0.for "$T2")|$(j 0.as "$T2")"
+q -c "select room_knock_settle('$(j 0.id "$T")','accepted','200','private_session')" >/dev/null
 hear $CL 'P1 on call' >/dev/null; q -c "select continuity_room_ack('$A','$CL','P1 on call',(select array_agg(id) from agent_room_message))" >/dev/null
 check "P1's session checking in is P1's arrival, not Duet's" "arrived|asked" "$(q -c "select state from agent_knock where message_id='$PM'")|$(q -c "select state from agent_knock where message_id='$DM'")"
 q -c "select continuity_room_post_seat('$A','$CL','P1 on call','here',null,null,'information',null,'$PM')" >/dev/null
@@ -108,6 +109,33 @@ import json,sys
 d=json.loads(sys.argv[1]); w=d['wakes']
 p1=[x for x in w if x['for']=='P1'][0]
 print(','.join(sorted(x['for'] for x in w))+'|'+str(sum(1 for k in ('question','knock','awake','answer') if p1.get(k))))" "$(q -f "$here/../ops/wake_proof.sql")")"
+
+echo "-- receiving-side proof, even when two seats share a connection"
+proof() { q -f "$here/../ops/wake_proof.sql"; }
+q -c "update agent_seat set holding_until=now()+interval '1 minute' where connection_id='$CL' and seat='P1'" >/dev/null
+P=$(proof)
+check "a hold for P1 is not a hold for Duet" "P1" "$(python3 -c "import json,sys
+print(','.join(x['answers_for'] for x in json.loads(sys.argv[1])['setup']['doors'] if x['on_a_held_wait_now']))" "$P")"
+q -c "update agent_seat set holding_until=null where connection_id='$CL' and seat='P1'" >/dev/null
+check "only the named session with acceptance, check-in and linked reply made the minute" "P1 on call" "$(python3 -c "import json,sys
+print(','.join(w['seat'] for w in json.loads(sys.argv[1])['wakes'] if w['by_name'] and w['proven_under_minute']))" "$P")"
+check "an unread delivery row is queued only, and acknowledgment belongs to the exact seat" "[(1, 0, 0), (1, 1, 1)]" "$(python3 -c "import json,sys
+a=json.loads(sys.argv[1])['acks']
+print(sorted((x['queued'],x['handed'],x['confirmed']) for x in a if x['seat'] in ('P1','P1 on call') and x['author_kind']=='user'))" "$P")"
+q -c "select room_knock_settle('$(j 0.id "$T2")','accepted','private_code','private_session')" >/dev/null
+wrong=$(q -c "select continuity_room_post_seat('$A','$CL','P1 on call','wrong seat',null,null,'information',null,'$DM')")
+check "a different seat on the connection really replied to this message" "$DM" "$(j reply_to "$wrong")"
+q -c "select continuity_room_post_seat('$A','$CL','Duet on call','unrelated post',null,null,'information',null,null)" >/dev/null
+P=$(proof)
+check "the ledger can say answered without a check-in or a matching reply" "answered|None|None|None|False" "$(python3 -c "import json,sys
+w=next(w for w in json.loads(sys.argv[1])['wakes'] if w['for']=='Duet')
+print('|'.join(str(w[k]) for k in ('ledger_state','awake','answer','seconds_question_to_answer','proven_under_minute')))" "$P")"
+check "the report excludes message text, request and session IDs, raw provider text and addresses" "clean" "$(python3 -c "import sys
+print('leak' if any(s in sys.argv[1] for s in sys.argv[2:]) else 'clean')" "$P" 'unrelated post' "$DM" "$(j 0.id "$T2")" private_code private_session trig_one)"
+q -c "insert into agent_knock_door (connection_id,owner_id,kind,address,seat) select id,owner_id,'claude_task','trig_other','Other' from agent_connection where owner_id='$B' limit 1" >/dev/null
+check "an unscoped report never mixes two accounts" "False|0|0|0" "$(python3 -c "import json,sys
+d=json.loads(sys.argv[1]); print(d['setup']['owner_selected'],len(d['setup']['doors']),len(d['wakes']),len(d['acks']),sep='|')" "$(proof)")"
+q -c "delete from agent_knock_door where owner_id='$B'" >/dev/null
 clean
 say 'builder, one for you' "'$CL'" "$(key)" "'Builder'" >/dev/null
 check "a seat with no door is woken by nobody, as before" "" "$(due)"
@@ -145,6 +173,14 @@ check "and an assistant's question to it is owed at P1's door" "P1 on call" "$(d
 take >/dev/null
 Q2=$(asks Dot '' P1 'and another, in a new chain')
 check "one open knock per door still holds: the second waits behind the first" "" "$(due)"
+q -c "select room_knock_settle(id,'accepted','200') from agent_knock where message_id='$Q'" >/dev/null
+hear $CL 'P1 on call' >/dev/null
+q -c "select continuity_room_ack('$A','$CL','P1 on call',array['$Q']::uuid[])" >/dev/null
+q -c "select continuity_room_post_seat('$A','$CL','P1 on call','answer','Dot',null,'information',null,'$Q')" >/dev/null
+check "a named agent-to-agent wake and only its linked reply are proven" "an assistant|P1|True|2|1|1" "$(python3 -c "import json,sys
+d=json.loads(sys.argv[1]); w=d['wakes'][0]
+a=next(x for x in d['acks'] if x['seat']=='P1 on call' and x['author_kind']=='agent')
+print(w['from'],w['for'],w['proven_under_minute'],a['handed'],a['confirmed'],a['answered'],sep='|')" "$(proof)")"
 clean
 check "a seat with no door and a week's silence still cannot be called" "NOT_FOUND" "$(q -c "set session_replication_role = replica; update agent_seat set first_seen_at = now() - interval '30 days', last_wait_at = null, last_ack_at = null, last_post_at = null where seat='Builder'" >/dev/null; j error "$(q -c "select continuity_room_post_seat('$A','${C[Dot]}','','x','Builder',null,'question',null,null)")")"
 
