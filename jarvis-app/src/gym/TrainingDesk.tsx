@@ -196,10 +196,12 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
   }
   const roster=(t:Plan)=><button className="hg-line" key={t.id} onClick={()=>{select(t.id);setDay("")}}><KindGlyph kind="gym" /><span className="training-who">{t.client} · {monthDay(t.date)} · {new Set(book.logs.filter(l=>l.plan.id===t.id).map(l=>l.day)).size}/{days(t).length} Days</span></button>;
   const front=coach||page==="client";
+  // One sentence, as every page opens (D3 A).
   const lead=!p
-    ?coach?"No plans yet. Build a week for someone you coach, or open one a coach sent you.":"No plan yet. Open the one your coach sent you, and train from it here."
-    :coach?(plans.length===1?"One plan, for "+p.client+".":countOf(plans.length,"plan")+".")+(first?" "+first.client+" starts next, "+monthDay(first.date)+".":"")
-      :"The plan from "+p.coach+", starting "+monthDay(p.date)+". Nothing is sent until you share it.";
+    ?coach?"No plans yet, so build a week for someone you coach, or open one a coach sent you.":"No plan yet, so open the one your coach sent you."
+    :!coach?"The plan from "+p.coach+", starting "+monthDay(p.date)+", and nothing is sent until you share it."
+    :plans.length===1?"One plan, for "+p.client+", starting "+monthDay(p.date)+"."
+    :countOf(plans.length,"plan")+(first?", and "+first.client+" starts next on "+monthDay(first.date):"")+".";
   const askedOf=(l:Session,index:number)=>l.plan.lifts[index]!.load;
   return <div className="screen ruled health-ruled wo-screen gym-page training-desk">
     {live&&page==="session"&&active&&<WorkoutMic key={live.id+":"+which} index={which}

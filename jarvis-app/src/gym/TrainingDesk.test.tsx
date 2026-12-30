@@ -39,7 +39,7 @@ it("with no plan it says so, New Plan is the one filled button, and the other tw
   localStorage.removeItem("haigen.training.v1."+owner);
   const view=render(<TrainingDesk owner={owner} back={()=>{}}/>);
   expect(screen.getByRole("heading",{level:1}).textContent).toBe("Coach and Client");
-  expect(screen.getByText(/^No plans yet\./)).toBeTruthy();
+  expect(screen.getByText(/^No plans yet, so build a week/)).toBeTruthy();
   expect([...view.container.querySelectorAll(".btn-primary")].map(b=>b.textContent)).toEqual(["New Plan"]);
   expect([...view.container.querySelectorAll(".wl-lift b")].map(b=>b.textContent)).toEqual(["Open a Training File","See It as a Client"]);
   const input=screen.getByLabelText("Training File") as HTMLInputElement;
