@@ -22,7 +22,7 @@ it("keeps the target fixed, restores actuals, and never signs the coach’s draf
   expect(book().live.plan.lifts[0].load).toBe(100);
   first.unmount();
   const second=view();
-  click("Client View");
+  click("See It as a Client");
   fireEvent.click(screen.getByText(/Resume Monday/));
   click("Review Session");
   expect(screen.queryByText(/Sign as/)).toBeNull();
@@ -31,6 +31,34 @@ it("keeps the target fixed, restores actuals, and never signs the coach’s draf
   expect(book().logs).toEqual([]);
   second.unmount();
   localStorage.removeItem(key);
+});
+
+// DRAWING A (30 December 2026): one sentence, one filled button, and the rest as lines.
+it("with no plan it says so, New Plan is the one filled button, and the other two doors are lines under More",()=>{
+  const owner="empty-desk";
+  localStorage.removeItem("haigen.training.v1."+owner);
+  const view=render(<TrainingDesk owner={owner} back={()=>{}}/>);
+  expect(screen.getByRole("heading",{level:1}).textContent).toBe("Coach and Client");
+  expect(screen.getByText(/^No plans yet, so build a week/)).toBeTruthy();
+  expect([...view.container.querySelectorAll(".btn-primary")].map(b=>b.textContent)).toEqual(["New Plan"]);
+  expect([...view.container.querySelectorAll(".wl-lift b")].map(b=>b.textContent)).toEqual(["Open a Training File","See It as a Client"]);
+  const input=screen.getByLabelText("Training File") as HTMLInputElement;
+  let opened=0;input.click=()=>{opened++};
+  fireEvent.click(screen.getByText("Open a Training File"));
+  expect(opened).toBe(1);
+  fireEvent.click(screen.getByText("See It as a Client"));
+  expect(screen.getByRole("heading",{level:1}).textContent).toBe("My Training");
+  fireEvent.click(screen.getByText("See It as a Coach"));
+  fireEvent.click(screen.getByText("New Plan"));
+  expect(screen.getByRole("heading",{level:1}).textContent).toBe("Build a Week");
+  view.unmount();
+});
+it("a file that is not a plan says so and changes nothing",async()=>{
+  const {view,book}=open("bad-file",{});
+  fireEvent.change(screen.getByLabelText("Training File"),{target:{files:[new File(["{}"],"x.json",{type:"application/json"})]}});
+  expect(await screen.findByText("Choose a valid HAiGEN training file.")).toBeTruthy();
+  expect(book().plans).toHaveLength(1);
+  view.unmount();
 });
 
 // THE DESK'S PICKS (Dave, 18 December 2026, in the build by the ruling of 22 December).
@@ -46,7 +74,7 @@ const log=(id:string,reps:number,over={})=>({id,plan:base(),day:"Monday",signed:
 
 it("asks once, before the first session: a sample, the coach's name, every shared and private field (signup B, M089, fine:74)",()=>{
   const {book,click,view}=open("consent",{});
-  click("Client View");
+  click("See It as a Client");
   click("Start");
   expect(screen.getByText("Trainer Sees")).toBeTruthy();
   expect(screen.getByText("Every Set, Its Weight and Reps")).toBeTruthy();
@@ -59,7 +87,7 @@ it("asks once, before the first session: a sample, the coach's name, every share
 });
 it("an amended log signs as a new version with its time, the original kept (M088, fine:69, fine:70)",()=>{
   const {book,click,view}=open("amend",{logs:[log("1",8)]});
-  click("Client View");
+  click("See It as a Client");
   click("Amend");
   fireEvent.click(screen.getAllByText("Remove Set")[0]!);
   click("Review Session");
@@ -93,7 +121,10 @@ it("prescribes in plain words beside the client's history, and names what change
 it("flags the one decision a client waits on, once, and Repeat answers it (queue A, stall B)",()=>{
   const {click,view}=open("queue",{logs:[log("1",6),log("2",7)]});
   expect(screen.getAllByText("Two Below Target",{selector:".training-flag"})).toHaveLength(1);
-  expect(screen.getAllByText(/Athlete · Dec 20 · 1\/1 Days/).length).toBe(1);
+  // AMENDED 30 December 2026 (drawing A): the client is the line's name, with when it starts, the days done and the one flag under it.
+  const line=screen.getByText("Two Below Target",{selector:".training-flag"}).closest(".wl-lift")!;
+  expect(line.querySelector("b")!.textContent).toBe("Athlete");
+  expect([...line.querySelectorAll(".fact")].map(f=>f.textContent)).toEqual(expect.arrayContaining(["Starts Dec 20","1 of 1 Day","Two Below Target"]));
   click("Repeat");
   expect(screen.queryByText("Two Below Target",{selector:".training-flag"})).toBeNull();
   view.unmount();
@@ -133,7 +164,7 @@ it("three asked, two done and a swap: the file that crosses says exactly that on
   expect(crossed.actual.filter(a=>a.index===0)).toHaveLength(2);
   for(const owner of ["client-phone","coach-phone"]){
     const {view}=open(owner,{plans:[asked()],logs:[crossed]});
-    if(owner==="client-phone")fireEvent.click(screen.getByText("Client View"));
+    if(owner==="client-phone")fireEvent.click(screen.getByText("See It as a Client"));
     // The same session may be drawn in more than one place on a page; each drawing must say the same thing.
     const drawn=screen.getAllByText("2 of 2 Movements Differ").length;
     expect(drawn).toBeGreaterThan(0);
@@ -159,7 +190,7 @@ it("a plan edit cannot rewrite history: the signed session keeps the plan it was
 
 it("revocation stops new access: Stop Sharing closes the only door a session leaves by, and says what was already sent stays sent",()=>{
   const {book,click,view}=open("revoke",{plans:[asked()],logs:[did()],consent:{[JSON.stringify(["Athlete","Trainer"])]:{at:"2026-12-20T10:00:00.000Z",shares:true}}});
-  click("Client View");
+  click("See It as a Client");
   click("Stop Sharing With Trainer");
   expect(Object.values(book().consent)).toMatchObject([{shares:false}]);
   expect(screen.getByText("Sharing Stopped · Sessions Already Sent Stay With Trainer")).toBeTruthy();

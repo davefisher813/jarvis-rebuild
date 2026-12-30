@@ -178,6 +178,7 @@ html .wl-lift.done .core-line-glyph.core-line-glyph.core-line-glyph.core-line-gl
 .gym-start + .gym-start { padding-top: var(--s-3); }
 .wl-lift .wl-r.best { color: var(--hl-best-ink); font-weight: var(--w-bold); }
 .wl-lift .fact { color: inherit; display: inline-block; }
+html .wl-lift .fact .wl-gold { color: var(--hl-best-ink); font-weight: var(--w-semi); }
 html .wl-lift .fact.cyan { display: block; color: var(--hl-cyan-ink); }
 /* The dot closes a fact instead of opening the next, so a line that wraps never starts with one. */
 html .wl-lift .fact.fact::before { content: none; }
