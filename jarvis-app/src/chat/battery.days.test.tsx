@@ -52,7 +52,8 @@ describe("a day with no date is asked for, and nothing is saved until he says", 
 it("asked before midnight and answered after, it is the day he meant", async () => {
   await open("off", { seed: false, when: "2026-12-26T23:58:00" });
   expect(await say("lunch with Kim tomorrow")).toContain("What Time?");
-  at("2026-12-27T00:03:00");
+  // Four minutes: a question five minutes old is not answered by a bare line (CARD_MS), so 12:03 would stand on the edge of that.
+  at("2026-12-27T00:02:00");
   await say("1pm");
   expect(await events()).toEqual(["Lunch with Kim 2026-12-27 13:00"]);
 }, 30_000);
