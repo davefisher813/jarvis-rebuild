@@ -127,8 +127,11 @@ describe("the Room draws it", () => {
     room({ fresh: { behind: false, live: true, readAt: Date.now() } });
     expect(screen.queryByRole("status")).toBeNull();
     cleanup();
-    room({ fresh: { behind: true, live: true, readAt: Date.now() } });
+    const refresh = vi.fn();
+    room({ fresh: { behind: true, live: true, readAt: Date.now(), refresh } });
     expect(screen.getByRole("status")).toHaveTextContent("Not Current");
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(refresh).toHaveBeenCalledOnce();
   });
 });
 

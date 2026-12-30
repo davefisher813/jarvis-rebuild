@@ -429,7 +429,7 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
       setRule(null); setTab("agents"); setScreen({ kind: "root" });
       if (q) doors.current.openQuestion(q); else if (r) doors.current.openRequest(r);
     }, () => { if (still(owed)) missed(owed); });
-  }, [owed, hub, screen.kind, client, !!front]);
+  }, [owed, hub, screen.kind, client, !!front, nextRead]);
 
   if (client && overview && screen.kind === "agent") {
     const c = connectionOf(screen.id);

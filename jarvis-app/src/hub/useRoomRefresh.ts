@@ -11,7 +11,7 @@ const RETRY_MS = 3_000, SLOW_MS = 6_000;
 /** The four tables the Room is drawn from, published for realtime by 0081. */
 export const ROOM_LIVE_TABLES = ["agent_room_message", "agent_checkin", "work_request", "work_stage"] as const;
 
-export interface RoomFreshness { behind: boolean; live: boolean; readAt: number | null }
+export interface RoomFreshness { behind: boolean; live: boolean; readAt: number | null; refresh?: () => void }
 
 /** Realtime authorises events under the same select policy as the REST read (owner only). Each event is only a signal.
  *  The screen is always drawn from the hub's own read. */
@@ -49,7 +49,6 @@ export function useRoomRefresh(client: RpcClient | null, open: boolean, offline:
       Object.assign(fresh, f);
       onFresh?.({ ...fresh });
     };
-    tell({});
     // Only a real insert with a commit time is included in the post-to-paint measurement.
     const refresh = (timed?: { at: number; kind: ArrivalKind }, retrying = false) => {
       if (!on || document.visibilityState === "hidden") return;
@@ -83,6 +82,7 @@ export function useRoomRefresh(client: RpcClient | null, open: boolean, offline:
       if (onJobs) void roomJobs(client).then((j) => { if (on && j.ok && current("jobs")) { onJobs(j.value); if (timed?.kind === "job") painted(); } });
       else if (timed?.kind === "job") painted();
     };
+    tell({ refresh: () => refresh() });
     const live = canListen(client) ? (() => {
       try {
         const ch = client.channel("room-live");
