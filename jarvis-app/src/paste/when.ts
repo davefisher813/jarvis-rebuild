@@ -30,7 +30,8 @@ import { firstNth } from "../shared/rhythm";
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const FULL = WEEKDAYS.join("|");
 /** "sat", "sun", "mon" and "wed" are ordinary English words, so the short names are a day only beside a clock. */
-const SHORT = `${FULL}|sun|mon|tues?|weds?|thu(?:rs?)?|fri|sat`;
+const ABBREV = ["sun", "mon", "tues?", "weds?", "thu(?:rs?)?", "fri", "sat"];
+const SHORT = `${FULL}|${ABBREV.join("|")}`;
 const MONTHS: string[][] = [
   ["january", "jan"], ["february", "feb"], ["march", "mar"], ["april", "apr"], ["may"], ["june", "jun"], ["july", "jul"], ["august", "aug"],
   ["september", "sept", "sep"], ["october", "oct"], ["november", "nov"], ["december", "dec"],
@@ -173,7 +174,9 @@ function rawDays(lower: string, today: string, hasTime: boolean): Raw[] {
  *  the reading of the day changes. */
 export function sameNight(text: string, today: string, now?: string): string {
   if (!now || now >= "05:00") return text;
-  const name = "sunday monday tuesday wednesday thursday friday saturday".split(" ")[dow(today)]!;
+  const i = dow(today), full = WEEKDAYS[i]!;
+  // A timed abbreviation is a weekday here just as it is in rawDays. Without a clock "sat" may be a verb.
+  const name = matchTime(text.toLowerCase()) ? `(?:${full}|${ABBREV[i]})` : full;
   return text.replace(new RegExp(`(?<!\\b(?:next|last|every|each|other|past|coming|until|through|to|and)\\s+)\\b(?:on\\s+)?(?:this\\s+)?${name}(?:\\s+(morning|afternoon|evening|night))?\\b(?!['\u2019]?s\\b|\\s+(?:and|through|to|next)\\b)`, "gi"),
     (_all, part?: string) => (!part ? "today" : /night/i.test(part) ? "tonight" : `this ${part.toLowerCase()}`));
 }

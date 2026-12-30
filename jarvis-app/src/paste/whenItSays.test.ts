@@ -1,10 +1,29 @@
 import { describe, expect, it } from "vitest";
+import { sameNight } from "./when";
 import { classifyLine, nowFor, withClock } from "./deterministic";
 
 // WHEN A LINE SAYS (22 December 2026, Duet's find). A 3:45 haircut was saved for the middle of the night, a range lost its start, and one
 // call to the bank rang every day for good. Each line is pinned by its own words; the day is fixed so the weekdays are.
 const WED = "2026-12-23"; // a Wednesday
 const read = (line: string, now?: string) => { const { title, date, start, end, reminder, kind, clocks } = classifyLine(line, WED, now ? { now } : {}); return { kind, title, date, start, end, reminder, asks: !!clocks }; };
+
+describe("a weekday beside a clock before the day turns at five", () => {
+  const names = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+  it.each(names)("%s follows the same rule as its full name", (name) => {
+    const date = "2026-12-" + (20 + names.indexOf(name));
+    for (const line of [`dentist ${name} 8am`, `dentist 8am on ${name}`]) {
+      expect(classifyLine(line, date, { now: "04:59" })).toMatchObject({ kind: "event", title: "Dentist", date, start: "08:00" });
+      expect(classifyLine(line, date, { now: "05:00" }).date).not.toBe(date);
+    }
+  });
+  it("keeps qualifiers, repeats, ranges and ordinary words intact", () => {
+    for (const s of ["next wed 8am", "last wed 8am", "every wed 8am", "wed through fri 8am", "wed the couple"]) {
+      expect(sameNight(s, WED, "01:00")).toBe(s);
+    }
+    expect(sameNight("we sat down", "2026-12-26", "01:00")).toBe("we sat down");
+    expect(sameNight("the sun is out", "2026-12-27", "01:00")).toBe("the sun is out");
+  });
+});
 
 describe("a time with no AM or PM", () => {
   it.each([

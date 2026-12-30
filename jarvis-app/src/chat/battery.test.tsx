@@ -241,5 +241,6 @@ describe("1 to 8 again, across midnight and on the night the clocks change", () 
   { n: "2 after the clocks changed", line: "what day is it", says: /^Sunday, March 14, 2027/, when: "2027-03-14T03:05:00" },
   { n: "8 the night before the clocks change", line: "First thing tomorrow?", says: /^Nothing Scheduled Tomorrow/, when: "2027-03-13T22:00:00" },
   { n: "10 the night before the clocks change", line: "Marco 5pm tomorrow", says: /^Saved: Marco Sun, Mar 14, 5:00 PM/, when: "2027-03-13T22:00:00", writes: ["+ event Marco"] },
+  { n: "short weekday before five", line: "haircut sat 8am", says: /^Saved: Haircut Sat, Dec 26, 8:00 AM/, when: "2026-12-26T02:00:00", writes: ["+ event Haircut"] },
   { n: "11 on the morning the clocks change", line: "remind me to call the bank at 9", says: /^Saved: Call the Bank Sun, Mar 14, 9:00 AM/, when: "2027-03-14T03:05:00", writes: ["+ task Call the Bank"] },
 ]));

@@ -10621,3 +10621,7 @@
   “Saved: Stretch 7:00 AM Every Day Done Undo Open Reminder”
 > what's open
   “4 Open · 1 Reminder Finish the monthly report Call the plumber Email Josh about Friday Buy milk Stretch All Tasks”
+
+*> haircut sat 8am
+  + event Haircut
+  “Saved: Haircut Sat, Jan 2, 8:00 AM Done Undo Open Event”
