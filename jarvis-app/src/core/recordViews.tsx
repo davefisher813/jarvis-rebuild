@@ -339,7 +339,12 @@ export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged }: {
   };
   const reopen = async (w: WaitingItem) => {
     const svc = new WaitingService(store!, owner!);
-    if (await attemptWrite(async () => { if (!(await svc.reopen(w.id))) throw new Error("not written"); })) say("Reopened", () => attemptWrite(async () => { await svc.resolve(w.id, w.data.resolutionNote, w.data.evidence); }));
+    // Resolving again would stamp today, invent evidence on older rows and turn a withdrawn item into a resolved one.
+    const { status, resolvedAt, resolutionNote, evidence } = w.data;
+    if (!(await attemptWrite(async () => { if (!(await svc.reopen(w.id))) throw new Error("not written"); }))) return;
+    say("Reopened", () => attemptWrite(async () => {
+      if (!(await svc.putBack(w.id, { status, resolvedAt, resolutionNote, evidence }))) throw new Error("not written");
+    }));
   };
   // CHANGED WHERE IT IS READ. What it was, who owes it and the day to chase it, with an Undo that puts back exactly what stood there.
   const change = async (w: WaitingItem, f: WaitingFields) => {
