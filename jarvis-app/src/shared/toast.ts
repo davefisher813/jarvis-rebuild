@@ -15,7 +15,10 @@ export interface ToastState {
   /** AN ERROR STAYS UNTIL IT IS RESOLVED (toast B, "Keep errors until resolved"; Dave, 22 December 2026: "Where a pick and the current app
    *  disagree, the pick wins."). The call that failed says so here; nothing is read from the words. */
   error?: boolean;
-  operationId?: string; message: string; actionLabel?: string; onAction?: () => void }
+  operationId?: string; message: string; actionLabel?: string; onAction?: () => void;
+  /** An optional next step beside Undo, never in its place. */
+  secondary?: { label: string; onAction: () => void };
+}
 type Sub = (t: ToastState | null) => void;
 
 let current: ToastState | null = null;

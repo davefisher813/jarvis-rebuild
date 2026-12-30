@@ -38,7 +38,8 @@ import { buildParentIndex, parentForTask } from "../life/parent";
 import { sheetEvents, type SheetEvent as SheetEventRow } from "../schedule/sheetEvents";
 import { rowSource, type Source } from "../shared/provenance";
 import { sourceOpener } from "../shared/openSource";
-import { movedBy, burstSize, celebrationLine, type Moved } from "../shared/completion";
+import { movedBy, burstSize, type Moved } from "../shared/completion";
+import { finishProject, showProjectProgress } from "../projects/finishProject";
 import type { Project } from "../projects/types";
 import { partition, byCategory, filterOf, FILTERS, FILTER_LABEL, type Partitioned, type TaskFilter } from "./filters";
 import type { Recurrence, TaskData } from "../notes/types";
@@ -494,27 +495,8 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     if (comeback) {
       // A tick that says something kinder than "Task Completed" is still a tick he can take back (28 December 2026).
       showToast({ message: comeback, actionLabel: "Undo", onAction: undoTick });
-    } else if (advanced?.moved.cleared) {
-      // Delayed rewards are the ones ADHD discounts hardest, so finishing the
-      // project is one tap from HERE rather than four taps through a form.
-      showToast({
-        message: lineCase(titleCase(advanced.moved.projectTitle) + " · " + advanced.moved.line),
-        actionLabel: "Finish It",
-        onAction: async () => {
-          const proj = projects.find((x) => x.id === advanced.projectId);
-          if (!proj) return;
-          // 2026-10-04: the celebration was unconditional, so a failed write
-          // ("Couldn't Save") was overwritten by it, and so was update()
-          // answering false for a project deleted elsewhere in the toast's
-          // five seconds. Only a write that landed celebrates.
-          const ok = await attemptWrite(async () => { if (!(await projectsSvc.update(proj.id, { ...proj.data, status: "done" }))) throw new Error("project missing"); });
-          await reload();
-          if (!ok) return;
-          showToast({ message: lineCase(celebrationLine("project", proj.id) + " · " + titleCase(proj.data.title)) });
-        },
-      });
     } else if (advanced) {
-      showToast({ message: lineCase(titleCase(advanced.moved.projectTitle) + " · " + advanced.moved.line), actionLabel: "Undo", onAction: undoTick });
+      showProjectProgress(advanced.moved, undoTick, () => finishProject(projectsSvc, advanced.projectId, setProjects));
     } else if (before && !before.done) {
       showToast({ message: "Task Completed", actionLabel: "Undo", onAction: undoTick });
     }

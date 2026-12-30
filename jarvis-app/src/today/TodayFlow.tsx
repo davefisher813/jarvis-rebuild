@@ -67,6 +67,7 @@ import { NO_REMINDER } from "../schedule/eventRemind";
 import { EventWeatherLine } from "../weather/WeatherLine";
 import { lineCase, titleCase } from "../shared/casing";
 import { movedBy, burstSize, celebrationLine, type Moved } from "../shared/completion";
+import { finishProject, showProjectProgress } from "../projects/finishProject";
 import { birthdaysOn, upcomingBirthdays, type BirthdayHit } from "../people/birthdays";
 import type { Person } from "../people/types";
 import CallPrepSheet from "../people/CallPrepSheet";
@@ -193,10 +194,6 @@ const BIRTHDAY_ABOUT = "a short happy-birthday message";
 // "HH:MM" as minutes. calendar.ts keeps its own copy private, and this file
 // needs the one comparison (UP-CORE-08's "which event am I inside").
 const minsOf = (hhmm: string): number => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-// projectsSvc.update answers false for a row that is gone (a stale id); that
-// is a failed save to the person tapping, so it throws into attemptWrite
-// (BiggerPictureFlow's mustUpdate, LIFE-F-17).
-const mustUpdateProject = async (p: Promise<boolean>) => { if (!(await p)) throw new Error("project missing"); };
 // Calendar days forward, stepped with setDate so a clocks-change day counts
 // as one day (the timezone law; same helper shape as schedule/calendar).
 const addDaysISO = (iso: string, n: number): string => {
@@ -954,8 +951,8 @@ export default function TodayFlow({
   // seeing progress in work that matters to them, and small wins move it a
   // lot. So a tick no longer says "Task completed" into the void; when the
   // task belonged to a project it says which project it just advanced and
-  // how close that project now is. When it was the LAST one, the toast stops
-  // being a receipt and becomes the offer to finish the thing.
+  // how close that project now is. The last one offers to finish the
+  // project alongside the task's Undo.
   // Counts the tick that JUST happened. React state is still the pre-toggle
   // snapshot inside this handler, so counting only `done` reports the project
   // one task behind: ticking the last one said "One left". Counting the id
@@ -974,7 +971,7 @@ export default function TodayFlow({
   const onToggleTask = async (id: string) => {
     const before = await tasks.task(id);
     const comeback = before ? backOnTrackMessage(before, today) : null;
-    const ok = await attemptWrite(() => tasks.toggleDone(id));
+    const ok = await attemptWrite(async () => { if (!(await tasks.toggleDone(id))) throw new Error("not written"); });
     await reload();
     if (!ok) return;
     if (before && !before.done) setPromptCtx({ completedTaskId: id });
@@ -997,29 +994,8 @@ export default function TodayFlow({
     const undoTick = async () => { if (!before) return; await attemptWrite(() => tasks.restoreCompletion(id, before)); await reload(); };
     if (comeback) {
       showToast({ message: comeback, actionLabel: "Undo", onAction: undoTick });
-    } else if (advanced?.moved.cleared) {
-      // The moment, offered at the moment. Delayed rewards are the ones ADHD
-      // discounts hardest, so finishing the project is one tap from here
-      // rather than four taps through a form later.
-      showToast({
-        message: advanced.moved.projectTitle + " · " + advanced.moved.line,
-        actionLabel: "Finish It",
-        onAction: async () => {
-          const proj = projList.find((p) => p.id === advanced.projectId);
-          if (!proj) return;
-          // 2026-10-04: the celebration was unconditional, so a write that
-          // failed ("Couldn't Save") was overwritten by "project finished",
-          // and so was update() answering false for a project deleted on
-          // another device inside the toast's five seconds. Both are a
-          // failed save now, and only a write that landed celebrates.
-          const ok = await attemptWrite(() => mustUpdateProject(projectsSvc.update(proj.id, { ...proj.data, status: "done" })));
-          await reload();
-          if (!ok) return;
-          showToast({ message: celebrationLine("project", proj.id) + " · " + proj.data.title });
-        },
-      });
     } else if (advanced) {
-      showToast({ message: advanced.moved.projectTitle + " · " + advanced.moved.line, actionLabel: "Undo", onAction: undoTick });
+      showProjectProgress(advanced.moved, undoTick, () => closeProject(advanced.projectId));
     } else if (before && !before.done) {
       // SHARED-F-03 (2026-09-05): Undo used to be a second toggleDone, which
       // flips whatever the row is NOW. Tick a task, un-tick it by hand, then
@@ -2045,13 +2021,7 @@ export default function TodayFlow({
   const finishedProject = rankProjects(projList, taskItems, samples, Date.now())
     .filter(closable)
     .filter((p) => !isQuiet(p.project.id, today, closeOfferStore))[0] ?? null;
-  const closeProject = async (id: string) => {
-    const proj = projList.find((p) => p.id === id);
-    if (!proj) return;
-    const ok = await attemptWrite(() => mustUpdateProject(projectsSvc.update(id, { ...proj.data, status: "done" })));
-    await reload();
-    if (ok) showToast({ message: celebrationLine("project", id) + " · " + proj.data.title });
-  };
+  const closeProject = (id: string) => finishProject(projectsSvc, id, setProjList);
   // UP-CORE-18 (2026-09-05): A PROJECT WITH A DATE, WHEN THE DATE IS NEAR.
   // Three days, because a deadline further out than that is not today's
   // business and this page is about today. The line is the same arithmetic
