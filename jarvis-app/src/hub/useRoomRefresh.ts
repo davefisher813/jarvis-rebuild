@@ -49,38 +49,50 @@ export function useRoomRefresh(client: RpcClient | null, open: boolean, offline:
       Object.assign(fresh, f);
       onFresh?.({ ...fresh });
     };
-    // Only a real insert with a commit time is included in the post-to-paint measurement.
-    const refresh = (timed?: { at: number; kind: ArrivalKind }, retrying = false) => {
+    // An insert signal alone is not an arrival. A newer read may win the race, so
+    // keep its time until a snapshot actually includes that row. Count a replay once.
+    const inserts: Record<ArrivalKind, Map<string, number | null>> = { message: new Map(), job: new Map() };
+    const painted = (kind: ArrivalKind, rows: readonly { id: string }[]) => {
+      if (typeof requestAnimationFrame !== "function") return;
+      const times = inserts[kind];
+      for (const { id } of rows) {
+        const at = times.get(id);
+        if (at == null) continue;
+        times.set(id, null);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (on && document.visibilityState !== "hidden") recordArrival(kind, Date.now() - at);
+        }));
+      }
+    };
+    const refresh = (retrying = false) => {
       if (!on || document.visibilityState === "hidden") return;
       const n = ++asked, current = nextRead();
       clearTimeout(retry);
       clearTimeout(slow);
       slow = setTimeout(() => tell({ behind: true }), SLOW_MS);
-      const painted = () => {
-        if (timed && typeof requestAnimationFrame === "function") requestAnimationFrame(() => requestAnimationFrame(() => {
-          if (on) recordArrival(timed.kind, Date.now() - timed.at);
-        }));
-      };
       void agentHub(client).then((h) => {
         if (!on) return;
         if (n === asked) clearTimeout(slow);
         if (!h.ok || !Array.isArray(h.value?.room)) {
           if (n !== asked) return;
           if (retrying) tell({ behind: true });
-          else retry = setTimeout(() => refresh(timed, true), RETRY_MS);
+          else retry = setTimeout(() => refresh(true), RETRY_MS);
           return;
         }
         if (!current("hub")) return;
         tell({ ...(n === asked ? { behind: false } : {}), readAt: Date.now() });
         noteRead(h.value.room.filter((m) => m.from_kind === "agent").map((m) => m.id));
-        onHub(h.value); if (timed?.kind === "message") painted();
+        onHub(h.value); painted("message", h.value.room);
       });
       const t0 = Date.now();
       if (onState) void roomState(client).then((r) => {
         if (on && r.ok && r.value && current("state")) { noteClock(Date.parse(r.value.at), t0, Date.now()); onState(r.value); }
       });
-      if (onJobs) void roomJobs(client).then((j) => { if (on && j.ok && current("jobs")) { onJobs(j.value); if (timed?.kind === "job") painted(); } });
-      else if (timed?.kind === "job") painted();
+      if (onJobs) void roomJobs(client).then((j) => {
+        if (!on || !j.ok || !current("jobs")) return;
+        onJobs(j.value);
+        painted("job", [...(j.value.waiting ?? []), ...(j.value.settled ?? [])]);
+      });
     };
     tell({ refresh: () => refresh() });
     const live = canListen(client) ? (() => {
@@ -92,7 +104,13 @@ export function useRoomRefresh(client: RpcClient | null, open: boolean, offline:
             const at = (payload as { eventType?: string } | null)?.eventType === "INSERT" ? commitOf(payload) : null;
             if (table === "agent_room_message") noteAnnounced(payload);
             const kind: ArrivalKind | null = table === "agent_room_message" ? "message" : table === "work_request" ? "job" : null;
-            refresh(at !== null && kind ? { at, kind } : undefined);
+            const id = (payload as { new?: { id?: unknown } } | null)?.new?.id;
+            if (kind && at !== null && typeof id === "string" && id && document.visibilityState !== "hidden") {
+              const times = inserts[kind];
+              if (!times.has(id)) times.set(id, at);
+              if (times.size > 400) times.delete(times.keys().next().value!);
+            }
+            refresh();
           });
         }
         ch.subscribe((status) => {

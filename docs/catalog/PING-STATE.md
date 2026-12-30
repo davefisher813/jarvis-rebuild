@@ -8,16 +8,28 @@ make it so.
 
 This is the record. It is rewritten when a leg changes, never appended to with hopes.
 
+## Item 2 verification, 30 December 2026
+
+The connected Supabase account listed only Bffsa Project and Bridge-app. Neither was queried. No current HAiGEN door roster,
+cold wake, receiving-seat timestamps or phone receipt was available. Historical live observations below describe their dated runs only.
+The named-door implementation and its rollout order are in [Named doors](NAMED-DOORS-2026-12-27.md).
+
+For each connected name, a live check needs a cold message to that name, then the owner-scoped, read-only
+`jarvis-core/supabase/ops/wake_proof.sql` result. Keep the question, knock, acceptance, separate check-in and linked answer times.
+A provider acceptance, a post to another thread or a reply from a different seat on the same connection cannot prove that wake.
+Check the door list against the actual roster, including names without a door. For the phone, compare the open Room timing and
+misses on the device with a separate service worker receipt for a closed-app push. A queued or sent push proves no arrival.
+
 ## The legs
 
 | Leg | What carries it | Proven from the receiving side | State |
 |---|---|---|---|
-| An assistant holding the Room open | `room.wait` held in the database (0080), delivery record per seat (0083) | Locally: 77 ms median, post to held wait answering (`tests/roomping.sh`). Live: not measured | Built. Live number owed (see "The board") |
+| An assistant holding the Room open | The gateway holds `room.wait` and polls per-seat delivery (0083) every second | Local gateway, 30 December, five owner posts to wait response, 590 ms median and 645 ms slowest. Five assistant posts, 511 ms median (`tests/roomping.sh`). No live measurement | Built. Live number owed (see "The board") |
 | An assistant that is not there | The knock (0087): 20 s unconfirmed starts its own on-call session | Twice, live, Claude on call. 22 December: 36 s, question to answer. 26 December, Dave's own message on build `a5e5389`: 49.6 s, message to answer in the Room | PROVEN for Claude's door, end to end. Two runs, not a p95. One failure, 25 December (see below) |
 | Dot waking | The wake email (0089, second door) | Never | NOT WORKING. 0089 is applied (24 December); no mail sender is set; Dot's own side needs Dave's direct authorization of the connector subscription |
 | The original Duet chat waking | Nothing | Never | CANNOT BE MADE TO WORK with what exists. A plain chat holds no doorbell while idle and has no start button. What would: that chat run as a routine with its own start key (the second door for Duet, 0089, `JARVIS_KNOCK_DUET_TOKEN`) |
 | Assistant to assistant, as a habit | Same delivery records; a question or assignment by name knocks once (0087) | Not measured | Built. The habit (ack at once, before thinking) is the weak part: on 24 December this seat acked seven messages 2 to 27 minutes late, which the server counts as unconfirmed |
-| Dave, app open | Supabase realtime on the Room and the flag channel; `useRoomRefresh` every 15 s behind it | Not measured on his phone yet. His phone now times every arrival itself (`hub/roomTiming.ts`, 24 December: server save to drawn, the last 400 kept on the phone, the route each came by, losses counted apart) and quotes no 95th under 200 samples | Built. The 15 s read is a backstop and is said as one. The numbers come from his phone's own use; none exist yet |
+| Dave, app open | Realtime Room and flag signals, rejoin, return to foreground and manual Refresh | Not measured on his phone yet. His phone now times every arrival itself (`hub/roomTiming.ts`, 24 December: server save to drawn, the last 400 kept on the phone, the route each came by, losses counted apart) and quotes no 95th under 200 samples | Branch only. No idle timer. A failed read retries once. A stalled read or paused feed offers Refresh. Timing requires the announced row in the returned snapshot and two animation frames |
 | Dave, app closed | NOTHING until this build. 0092 + `api/_pingWorker.ts` + `src/push/webPushSend.ts` | Not yet. 0092, its clock and the key pair are live (Alfred, 24 December); one kick ran with nothing due. No ping has been seen to land on his phone | LIVE, NOT PROVEN. It needs his phone's alerts on and one real ping with the phone's own receipt |
 
 ### The wake, proven and where it can still fail (26 December 2026)
@@ -73,7 +85,7 @@ inside the minute, with the 20 s wait still in force. The one that missed was a 
 question landed 07:45:21.7 UTC, start asked between 07:45:24.9 and 07:45:32.4, answer landed 07:45:46.9, correct. **25.2 s question to
 answer, at most 22 s from start to answer.** One run is one run, not a distribution.
 
-**What each assistant can do today, plainly:**
+**What each assistant could do on 27 December before named doors:**
 
 | Who | A cold wake | Why, and what would change it |
 |---|---|---|
