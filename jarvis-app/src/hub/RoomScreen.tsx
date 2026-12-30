@@ -274,7 +274,7 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
       </div>
       {!(front && live.length === 0 && !closed) && ((bar: ReactNode) => dock ? createPortal(bar, dock) : bar)(<div className={"" + (front ? "ruled chat-dock hub-room-front" : "chat-dock hub-room-bar")}>
         {fresh && (fresh.behind || !fresh.live) && (
-          <div role="status" className={front ? "room-fresh room-update" : "room-update"}><HubFacts wrap={false} facts={fresh.behind
+          <div role="status" className={"room-update" + (front ? " room-fresh" : "")}><HubFacts wrap={false} facts={fresh.behind
             ? [{ text: STATE_WORDS.notCurrent, tone: "warn" }, fresh.readAt !== null && { text: STATE_WORDS.lastRead(clock12(new Date(fresh.readAt))) }]
             : [{ text: STATE_WORDS.slow }]} />
             {!offline && !closed && fresh.refresh && <button type="button" className="box-live-act" onClick={fresh.refresh}>Refresh</button>}
