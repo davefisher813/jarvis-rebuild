@@ -35,13 +35,12 @@ describe("HistoryScreen: Lifts / Sessions", () => {
     expect(screen.getByText("August")).toBeInTheDocument();
     // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the date, the sets and the length are one line of facts; the right-hand edge is
     // kept for a new best.
-    expect([...screen.getByRole("button", { name: /^Open Push Day/ }).querySelectorAll(".fact")].map((f) => f.textContent)).toEqual(["Sep 12", "12 Sets", "47 Min"]);
-    // AMENDED 2026-10-16 (the board, screen 4): set counts stay neutral grey; nothing lime.
-    expect(screen.getByText("12 Sets")).toHaveClass("fact");
-    expect(screen.getByText("12 Sets")).not.toHaveClass("lime");
+    expect([...screen.getByRole("button", { name: /^Open Push Day/ }).querySelectorAll(".fact")].map((f) => f.textContent)).toEqual(["Bench 135 × 5"]);
+    // AMENDED 30 December 2026 (drawing A): what he lifted is the line of facts, and the day is at the right-hand edge.
+    expect(screen.getByRole("button", { name: /^Open Push Day/ }).querySelector(".wl-r")).toHaveTextContent("Sep 12");
     // August is folded to its summary row until tapped (the board, screen 4).
     fireEvent.click(screen.getByText("1 Workout"));
-    expect(screen.getByText("1 Set")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Open Legs/ })).toHaveTextContent("Aug 20");
   });
 
   it("a session row opens that workout", () => {
@@ -108,6 +107,39 @@ describe("History before the workouts have loaded", () => {
   });
 });
 
+// DRAWING A (30 December 2026): a line says what he lifted.
+describe("History's line of facts", () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(T0); });
+  afterEach(() => { vi.useRealTimers(); });
+  const of = (exercises: Workout["data"]["exercises"], over: Partial<Workout["data"]> = {}): string[] => {
+    const w = workout("x", "2026-09-12", "Push Day", 47, 1);
+    const view = render(<HistoryScreen mode="sessions" workouts={[{ ...w, data: { ...w.data, exercises, ...over } }]} onBack={() => {}} onOpenLift={() => {}} onOpenWorkout={() => {}} />);
+    const facts = [...view.container.querySelectorAll(".wl-lift .fact")].map((f) => f.textContent ?? "");
+    view.unmount();
+    return facts;
+  };
+  const lift = (name: string, sets: object[], over: object = {}) => ({ exerciseId: name, name, kind: "weight_reps", unit: "lb", sets: sets.map((s, i) => ({ id: name + i, ...s })), ...over }) as unknown as Workout["data"]["exercises"][number];
+
+  it("names the first two lifts with each one's best set, a warmup never standing in for it", () => {
+    expect(of([lift("Bench Press", [{ w: 225, r: 1, warmup: true }, { w: 185, r: 5 }, { w: 175, r: 8 }]), lift("Incline Dumbbell Press", [{ w: 60, r: 10 }]), lift("Triceps Pushdown", [{ w: 50, r: 12 }])]))
+      .toEqual(["Bench 185 × 5", "Incline 60 × 10"]);
+  });
+  it("passes over a lift he skipped and one with no number, and says reps when there was no weight", () => {
+    expect(of([lift("Squat", [{ w: 300, r: 5 }], { skipped: true }), lift("Stretch", [{ done: true }], { kind: "done", unit: undefined }), lift("Pull Up", [{ r: 12 }], { kind: "reps", unit: undefined }), lift("Leg Press", [{ w: 400, r: 8 }])]))
+      .toEqual(["Pull Up 12 Reps", "Leg Press 400 × 8"]);
+  });
+  it("keeps the whole name when the short ones would read the same", () => {
+    expect(of([lift("Barbell Bench Press", [{ w: 185, r: 5 }]), lift("Dumbbell Bench Press", [{ w: 70, r: 8 }])]))
+      .toEqual(["Barbell Bench Press 185 × 5", "Dumbbell Bench Press 70 × 8"]);
+  });
+  it("a first workout has no best, the same as its own page says", () => {
+    expect(of([lift("Bench Press", [{ w: 185, r: 5 }])])).toEqual(["Bench 185 × 5"]);
+  });
+  it("with no number anywhere it says the sets and the length", () => {
+    expect(of([lift("Stretch", [{ done: true }], { kind: "done", unit: undefined })])).toEqual(["1 Set", "47 Min"]);
+  });
+});
+
 // TWO WAYS TO LOG, FROM HISTORY (Dave 2026-10-16, T): Same as Last Time and
 // Log a Past Workout were reachable only inside a program day. Two taps here.
 describe("History's Log action", () => {
@@ -138,7 +170,7 @@ describe("History's Log action", () => {
 });
 
 // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): large plain section names, the older month folded to one line, and one line
-// shape: the name, then the date, the sets and the length in the one grey, and a new best in gold at the right.
+// shape: the name, then the facts in the one grey, and a new best in gold.
 describe("History: its order and colours", () => {
   beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(T0); });
   afterEach(() => { vi.useRealTimers(); });
@@ -158,10 +190,12 @@ describe("History: its order and colours", () => {
     expect(screen.getAllByRole("button", { name: /^Open Legs/ })).toHaveLength(2);
     // The 200 lb bench beat the 135 before it, so its line ends in a best.
     const pull = screen.getByRole("button", { name: /^Open Pull Day/ });
-    expect([...pull.querySelectorAll(".fact")].map((f) => f.textContent)).toEqual(["Sep 12", "1 Set", "1h 6m"]);
-    expect(pull.querySelector(".wl-r.best")).toHaveTextContent("1 Best");
+    expect([...pull.querySelectorAll(".fact")].map((f) => f.textContent)).toEqual(["Bench 200 × 5", "1 Best"]);
+    // AMENDED 30 December 2026 (drawing A): the best is gold in the line of facts; the right-hand edge is the day.
+    expect(pull.querySelector(".wl-gold")).toHaveTextContent("1 Best");
+    expect(pull.querySelector(".wl-r")).toHaveTextContent("Sep 12");
     // A workout with no record carries no mark, and nothing on the list is lime.
-    expect(screen.getByRole("button", { name: /^Open Push Day/ }).querySelector(".wl-r")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Open Push Day/ }).querySelector(".wl-gold")).toBeNull();
     expect(container.querySelector(".fact.lime, .pill-good")).toBeNull();
   });
 });

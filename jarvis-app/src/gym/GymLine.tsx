@@ -5,6 +5,9 @@ import { LineGlyph, type LineIcon } from "../shared/lineIcons";
 // the one grey, and on the right the number or the word he came for. Training, the program, the whole workout, the summary and the
 // history all draw this one, so a lift looks the same wherever it stands. With nowhere to go it is text, never a dead button. Two numbers
 // on the right break between them, never inside one.
+/** The one gold word in a line of facts: a new best. Nothing else is gold. */
+export const Gold = ({ children }: { children: ReactNode }) => <span className="wl-gold">{children}</span>;
+
 export default function GymLine({ icon, title, facts = [], right, best, on, done, late, onOpen, label, current }: {
   icon: LineIcon;
   title: ReactNode;

@@ -1,4 +1,7 @@
 import { KindGlyph } from "../shared/anatomy";
+import { CoreSection, PageHero } from "../core/CorePage";
+import GymLine from "./GymLine";
+import { countOf } from "./homeWords";
 import WorkoutMic from "./WorkoutMic";
 import {spokenWorkout} from "./spokenWorkout";
 import { useState,useEffect,useRef } from "react";
@@ -91,6 +94,7 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
   const [selected,select]=useState(""),[day,setDay]=useState("");
   const [transcript,describe]=useState("");
   const [note,tell]=useState("");
+  const picker=useRef<HTMLInputElement>(null);
   function update(patch:Partial<Book>){
     const next={...book,...patch};
     try{
@@ -190,12 +194,14 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
     const five=standing(book.logs.filter(l=>same(l.plan,t))).sort((a,b)=>doneAt(b).localeCompare(doneAt(a))).filter(l=>l.actual.length).slice(0,5);
     return !t.lighter&&five.length===5&&five.every(l=>!l.plan.lighter);
   }
-  const roster=(t:Plan)=>{
-    const flag=decision(t);
-    return <button className="hg-line" key={t.id} onClick={()=>{select(t.id);setDay("")}}><KindGlyph kind="gym" /><span className="training-who">{t.client} · {monthDay(t.date)} · {new Set(book.logs.filter(l=>l.plan.id===t.id).map(l=>l.day)).size}/{days(t).length} Days{coach&&flag&&<strong className="training-flag">{flag}</strong>}</span></button>;
-  };
+  const roster=(t:Plan)=><button className="hg-line" key={t.id} onClick={()=>{select(t.id);setDay("")}}><KindGlyph kind="gym" /><span className="training-who">{t.client} · {monthDay(t.date)} · {new Set(book.logs.filter(l=>l.plan.id===t.id).map(l=>l.day)).size}/{days(t).length} Days</span></button>;
+  const front=coach||page==="client";
+  const lead=!p
+    ?coach?"No plans yet. Build a week for someone you coach, or open one a coach sent you.":"No plan yet. Open the one your coach sent you, and train from it here."
+    :coach?(plans.length===1?"One plan, for "+p.client+".":countOf(plans.length,"plan")+".")+(first?" "+first.client+" starts next, "+monthDay(first.date)+".":"")
+      :"The plan from "+p.coach+", starting "+monthDay(p.date)+". Nothing is sent until you share it.";
   const askedOf=(l:Session,index:number)=>l.plan.lifts[index]!.load;
-  return <div className="screen ruled training-desk">
+  return <div className="screen ruled health-ruled wo-screen gym-page training-desk">
     {live&&page==="session"&&active&&<WorkoutMic key={live.id+":"+which} index={which}
       lifts={live.plan.lifts.map(x=>({name:x.name,unit:x.unit,skipped:x.day!==live.day}))}
       onBusy={hold} single={words=>hear({words})}
@@ -204,29 +210,46 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
         return update({undoBatch:added.length,live:{...live,actual:[...live.actual,...added]},rest:Date.now()+live.plan.lifts[added.at(-1)!.index]!.rest*1000});
       }}/> }
     <div className="nav-bar"><BackPill label={coach||page==="client"?"Training":"Overview"} onClick={()=>{if(coach||page==="client")back();else go(page==="edit"||page==="preview"||floor?"coach":"client")}}/></div>
+    {/* ONE FRONT, WHICHEVER SIDE (drawing A, 30 December 2026): the page's name, one sentence of where things stand, one filled button, and
+        the rest as lines under More. It was two chips and a button with nothing to say what any of them did. */}
+    {front&&<PageHero className="hero-under-bar" title={coach?"Coach and Client":"My Training"} lead={lead}/>}
     <div className="pad-x">
-    <h1 className="core-title">{coach?"Coach":page==="client"?"My Training":page==="edit"?"Build a Week":page==="preview"?"Review Week":page==="sign"?"Asked & Done":page==="consent"?"What Your Coach Sees":live?.day}</h1>
+    {!front&&<h1 className="core-title">{page==="edit"?"Build a Week":page==="preview"?"Review Week":page==="sign"?"Asked & Done":page==="consent"?"What Your Coach Sees":live?.day}</h1>}
     {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
     {offer&&<section><h2 className="core-h2">Share with {offer.session?.signed?offer.plan.coach:offer.plan.client}?</h2>
       {offer.session?<Strip s={offer.session}/>:offer.plan.lifts.map((l,i)=><p key={i}>{l.day} · {l.name} · {target(l)}</p>)}
       <p>The file includes names, the dated plan and cues{offer.session?", these sets, authors and signature status":""}. Choose only this person in the share sheet.</p>
       <button className="btn btn-secondary" onClick={()=>void send()}>Approve and Share</button><button className="chip" onClick={()=>ask(undefined)}>Cancel</button>
     </section>}
-    {(coach||page==="client")&&<>
-      <div className="core-tools"><button className="chip" onClick={()=>go(coach?"client":"coach")}>{coach?"Client View":"Coach View"}</button>
-      <label className="chip">Open Training File<input hidden type="file" accept=".json" onChange={async e=>{
-        const f=e.target.files?.[0];e.target.value="";if(!f)return;
-        try{receive(readPackage(await f.text()));warn("")}catch{warn("Choose a valid HAiGEN training file.")}
-      }}/></label></div>
+    {front&&<>
       {incoming&&<section><h2 className="core-h2">{incoming.plan.coach} → {incoming.plan.client}</h2>
         <p>{monthDay(incoming.plan.date)} · Check the sender. Files are self-reported.</p>
         {incoming.session?<Strip s={incoming.session}/>:incoming.plan.lifts.map((l,i)=><p key={i}>{l.day} · {l.name} · {target(l)}</p>)}
         <button className="btn btn-secondary" onClick={accept}>Keep on This Device</button><button className="chip" onClick={()=>receive(undefined)}>Decline</button></section>}
-      {live&&<button className="btn btn-secondary" onClick={()=>{setFloor(!!book.coaching);pick(live.plan.lifts.findIndex(x=>x.day===live.day));hear(null);go("session")}}>Resume {live.day} · {live.plan.client}</button>}
-      {coach?<>
-        {first&&<section>Next · {roster(first)}</section>}{plans.filter(t=>t!==first).map(roster)}
-        <button className="btn btn-secondary" onClick={()=>{if(draft||update({draft:blank()}))go("edit")}}>{draft?"Resume Draft":"New Plan"}</button>
-      </>:<details open={!p}><summary>What a Coach Sees</summary>
+      {live&&<button className="btn btn-primary btn-block" onClick={()=>{setFloor(!!book.coaching);pick(live.plan.lifts.findIndex(x=>x.day===live.day));hear(null);go("session")}}>Resume {live.day} · {live.plan.client}</button>}
+      {coach&&
+        <button className={"btn btn-block "+(live?"btn-secondary":"btn-primary")} onClick={()=>{if(draft||update({draft:blank()}))go("edit")}}>{draft?"Resume Draft":"New Plan"}</button>}
+    </>}
+    </div>
+    {coach&&plans.length>0&&<CoreSection title="Clients">
+      {[...(first?[first]:[]),...plans.filter(t=>t!==first)].map(t=>{
+        const flag=decision(t),done=new Set(book.logs.filter(l=>l.plan.id===t.id).map(l=>l.day)).size;
+        return <GymLine key={t.id} icon="account" title={t.client} on={t===p} current={t===p} onOpen={()=>{select(t.id);setDay("");requestAnimationFrame(()=>document.getElementById("desk-client")?.scrollIntoView?.({block:"center"}))}}
+          facts={[t===first&&"Next","Starts "+monthDay(t.date),done+" of "+days(t).length+" "+(days(t).length===1?"Day":"Days"),flag&&<strong className="training-flag">{flag}</strong>]}/>;
+      })}
+    </CoreSection>}
+    {front&&<CoreSection title="More">
+      <GymLine icon="file" title="Open a Training File" facts={[coach?"A Plan or Results Someone Sent You":"The Plan Your Coach Sent You"]} onOpen={()=>picker.current?.click()}/>
+      {coach?<GymLine icon="everyone" title="See It as a Client" facts={["Your Own Training, as Your Coach Sees It"]} onOpen={()=>go("client")}/>
+        :<GymLine icon="everyone" title="See It as a Coach" facts={["The Plans You Write for Others"]} onOpen={()=>go("coach")}/>}
+      <input ref={picker} hidden type="file" accept=".json" aria-label="Training File" onChange={async e=>{
+        const f=e.target.files?.[0];e.target.value="";if(!f)return;
+        try{receive(readPackage(await f.text()));warn("");document.querySelector(".training-desk")?.scrollIntoView?.()}catch{warn("Choose a valid HAiGEN training file.")}
+      }}/>
+    </CoreSection>}
+    <div className="pad-x">
+    {front&&<>
+      {!coach&&<details open={!p}><summary>What a Coach Sees</summary>
         <section>Example · Squat<br/>Asked 3 × 8 · Done 2 × 8</section>
         Only files you choose to send include the plan, actual sets, names and signed date. Private notes and other sessions stay here. You can train without sharing.
         {plans.map(roster)}</details>}
@@ -239,7 +262,7 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
         :<section>Not Sharing With {p.coach} · Since {stamp(book.consent[pair(p)]!.at)}
           <button className="btn btn-secondary" onClick={()=>go("consent")}>See What {p.coach} Would See</button></section>)}
       {p&&<>
-        <section><h2 className="core-h2">{p.client} · {current}</h2><p>{monthDay(p.date)} · {activeDay[0]?.equipment||"Equipment unspecified"} · {activeDay[0]?.name}</p>
+        <section id="desk-client"><h2 className="core-h2">{p.client} · {current}</h2><p>{monthDay(p.date)} · {activeDay[0]?.equipment||"Equipment unspecified"} · {activeDay[0]?.name}</p>
         {!live&&(coach?<details><summary>Coach a Session</summary>Ask {p.client} for permission to record this unsigned draft.
           {SHARED.map(l=><p key={l}>{l}</p>)}
           <button className="btn btn-secondary" onClick={()=>start()}>Permission Given · Start</button></details>:<button className="btn btn-secondary" onClick={()=>start()}>Start</button>)}
@@ -255,7 +278,7 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
           {kept[0]&&<Strip s={kept[0]} want={want(p.client)}/>}
           {p.lifts.some(x=>x.kind)&&<details><summary>Movement Definitions · {definition}</summary>
             {p.lifts.map((x,i)=><p key={i}>{x.name} · {x.kind||"Unclassified"}</p>)}</details>}
-          <details><summary>Weekly Sets · 10–14 per Muscle</summary>{Array.from(volume).map(([m,n])=><p key={m}>{m} · {n}</p>)}{p.lifts.some(l=>!l.muscle)&&"Unclassified movements excluded."}</details>
+          <details><summary>Weekly Sets · 10–14 Per Muscle</summary>{Array.from(volume).map(([m,n])=><p key={m}>{m} · {n}</p>)}{p.lifts.some(l=>!l.muscle)&&"Unclassified movements excluded."}</details>
           {lighterDue(p)&&!draft&&<section>Five Sessions Without a Lighter One
             <button className="btn btn-secondary" onClick={()=>{if(update({draft:{...p,id:id(),lighter:true}}))go("edit")}}>Plan a Lighter Week</button></section>}
           {!draft&&<button className="chip" onClick={()=>{if(update({draft:{...p,id:id()}}))go("edit")}}>Edit Next Week</button>}
