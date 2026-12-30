@@ -6,6 +6,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 import { handleAgentRequest, type GatewayDeps, type RpcResult } from "../../../jarvis-app/src/substrate/gateway/handler";
 import { handleMcpRequest } from "../../../jarvis-app/src/substrate/gateway/mcp";
+import { runKnocks } from "../../../jarvis-app/api/_knockWorker";
 
 const run = promisify(execFile);
 const DB = process.env.ROOMPING_DB!;
@@ -33,6 +34,7 @@ const rpc = async (fn: string, args: Record<string, unknown>): Promise<RpcResult
     const call = Object.keys(args).map((k) => {
       const ty = t.get(k);
       if (!ty) throw new Error("no arg " + k);
+      if (ty === "uuid[]" && Array.isArray(args[k])) return `${k} => array(select jsonb_array_elements_text(j->'${k}'))::uuid[]`;
       return args[k] === null || args[k] === undefined ? `${k} => null::${ty}` : /^jsonb?$/.test(ty) ? `${k} => (j->'${k}')::${ty}` : `${k} => (j->>'${k}')::${ty}`;
     }).join(", ");
     const sql = `select coalesce(to_jsonb(public.${fn}(${call}))::text, 'null') from (select $rpj$${JSON.stringify(args)}$rpj$::jsonb as j) s`;
@@ -164,6 +166,30 @@ async function main() {
     await davePosts("Polled.");
     const p1 = (await poll(p0.result.cursor)).body as { result: { events: { data: { body: string } }[] } };
     say("poll_next", p1.result.events.map((e) => e.data.body).join("|"));
+  } else if (step === "named") {
+    // Stub the clock authorization and external provider. The worker takes and settles a real local knock.
+    const wake = () => JSON.parse(execFileSync("psql", ["-qAt", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", process.env.ROOMPING_PROOF!],
+      { encoding: "utf8", env: quiet })).wakes[0];
+    let prompt = "";
+    const fired = await runKnocks("local", {
+      rpc: (fn, args) => fn === "knock_cron_ok" ? Promise.resolve({ data: true, error: null }) : rpc(fn, args),
+      fetch: async (_, init) => { prompt = JSON.parse(String(init?.body)).text; return Response.json({}); },
+      tokens: { claude: "local" }, mail: { from: "", to: "" },
+    });
+    const seat = "P1 on call";
+    const accepted = wake();
+    say("named_knock", fired.body.accepted === 1 && prompt === `You have a message in the Room for P1. Check in as ${seat}.`
+      && !!accepted.provider_said_yes && !accepted.awake && !accepted.answer && accepted.proven_under_minute === false);
+    const waited = await gw(DUET, "room.wait", { seat, wait_seconds: 1 });
+    const id = (waited.body as { messages?: { id: string }[] }).messages?.[0]?.id;
+    if (!id || id !== process.env.ROOMPING_MESSAGE) throw new Error("The named seat did not receive the question");
+    const ack = await gw(DUET, "room.ack", { seat, ids: [id] });
+    const arrived = wake();
+    say("named_arrival", (ack.body as { acked?: number }).acked === 1 && !!arrived.awake && !arrived.answer && arrived.proven_under_minute === false);
+    const reply = await gw(DUET, "room.post", { seat, body: "Here.", reply_to: id });
+    const answered = wake();
+    say("named_reply", reply.status === 201 && answered.seat === seat && answered.for === "P1"
+      && !!answered.question && !!answered.knock && !!answered.awake && !!answered.answer && answered.proven_under_minute === true);
   } else if (step === "never") {
     // Dave's Never on talk ends a held wait, and the wake never hands the Room over.
     const w = await gw(DUET, "room.wait", { wait_seconds: 2 });
