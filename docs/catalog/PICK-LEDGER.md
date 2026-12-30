@@ -112,8 +112,26 @@ The names and the order: worked out between Dave and Alfred, relayed by Alfred i
 Dave sent a picture of his menu on 26 December: Communications and Finances, which open one page each and show no arrow, still stood third and fourth, above Health & Wellness and Your Life, which unfold. His rule of 25 December, 8:47 PM, relayed by Alfred in the Room: "Doors with a dropdown go up top as a group: AI Hub, My Day, Health and Wellness, Your Life. Doors with no dropdown go to the bottom: Communications and Finances." The order to P1 on 26 December: "Land the settled order with the dropdown rule applied."
 - [x] Top to bottom now: AI Hub, My Day (the Needs You count on the door), Health & Wellness, Your Life, then Communications and Finances, and the gear. All seven doors are still there under their names; only the order moved. `shell/form.test.tsx` holds the order and the rule itself (no door of one page above a door that unfolds).
 - [x] Under Your Life, the area named Work leads his areas ("Your Life, Work first"); the rest keep the order he saved. Nothing is written to his areas, and the All Areas page lists them his way. This sits over "Saved order wins" (Alfred, 25 December) for that one line only.
-- NOT built, and why: the team's answer to his second question (Email inside My Day, Finances inside Your Life, four doors) takes two named doors off the menu. Duet put that to Dave for his yes on 26 December; it is his to say. If he says yes, it is a small change on top of this one.
+- NOT built on 26 December (built on 30 December, the section below), and why: the team's answer to his second question (Email inside My Day, Finances inside Your Life, four doors) takes two named doors off the menu. Duet put that to Dave for his yes on 26 December; it is his to say. If he says yes, it is a small change on top of this one.
 - If Communications gains a second kind of message it becomes a door that unfolds, and by the rule it moves up with the other four.
+
+## The menu is four doors (30 December 2026)
+The team's answer from 26 December, the question above: Email inside My Day, Finances inside Your Life. Dave named no picture for it. His words on 29 December, 11:40 PM: "Stop asking me for permission for the pending items. I already said to do it", "Get it all done.", "We are behind on schedule. No more asking and waiting".
+- [x] Top to bottom: AI Hub, My Day, Health & Wellness, Your Life, and the gear. Communications and Finances are no longer doors of their own.
+- [x] Email is the last line of My Day. The menu's search still finds it by "communications".
+- [x] Finances is the second line of Your Life, under All Areas, with the bills count on it. With Your Life folded the count is on the door.
+- [x] A phone with its own folds opens My Day and Your Life once, so he sees where the two went; what he folds after that stays folded.
+- Duet's own calls, each his to change with a word: the two lines' places inside their doors, and the bills count on the folded door.
+- Pictures: `sidebar-2026-12-30/`.
+
+## Three workout pages, drawing A (30 December 2026)
+Workout History, one workout, and Coach and Client. Dave was shown each page as it was beside A and B, with A suggested, and named no letter. His words on 29 December, 11:40 PM: "Stop asking me for permission for the pending items. I already said to do it", "Get it all done.", "We are behind on schedule. No more asking and waiting". So A is the suggested version he said to go ahead with. It is not his own pick, and B stays open to him.
+- [x] Workout History A: the first two lifts with their best sets, new bests in gold, the day at the right edge.
+- [x] One workout A: "Last Time and Next" is one line a lift, then "Up Next".
+- [x] Coach and Client A: one sentence, New Plan as the one filled button, and "More".
+- Duet's own calls, each his to change with a word: lift names are cut to the word he would say ("Bench", "Incline"), never when two would read the same; a first-ever workout shows no best, as its own page already said; with plans in it, Coach and Client lists each client as a line; the client's side opens the same way.
+- Not part of this: live sharing between a coach and a client, which P1 is on. Files still pass by hand.
+- Pictures: `workout-pages-2026-12-30/`.
 
 ## Settings: the four pages (25 December 2026)
 Dave was shown pictures of today's pages (A) and the redesigned ones (B) and answered "Build B" at 12:08 PM Eastern.

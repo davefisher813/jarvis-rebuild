@@ -41,7 +41,7 @@ the ones a future session would otherwise get wrong.
   nothing filtered, each head's number the rows under it. It is `TasksFlow` with `all`: do not build a second list. A blocked task is under Waiting only.
   Waiting records are added and edited there (`tasks/WaitingSheet.tsx`). A door that says "all tasks" or "waiting" opens this page, never the chat.
   Its foot opens Reminders and the Trash, each with a Back that says All Tasks.
-- **The seven doors did not move.** A new page is a line inside one. The doors that hold his things stand open the first time (`Sidebar` `OPEN_FIRST`);
+- **The menu is four doors and the gear** (30 December: Email is a line in My Day, Finances a line in Your Life). A new page is a line inside one. The doors that hold his things stand open the first time (`Sidebar` `OPEN_FIRST`);
   a line added later unfolds its door once on a phone with folds (`NEW_LINES`), and what he folds stays folded.
 - Where a fix would change a signed pick, it is listed in the record for him and not made.
 - **Nothing real is compiled into the app** (28 December 2026). `money/trackerSeed.ts` held his own September statement, offered to every account and

@@ -175,8 +175,9 @@ function rawDays(lower: string, today: string, hasTime: boolean): Raw[] {
 export function sameNight(text: string, today: string, now?: string): string {
   if (!now || now >= "05:00") return text;
   const i = dow(today), full = WEEKDAYS[i]!;
-  // A timed abbreviation is a weekday here just as it is in rawDays. Without a clock "sat" may be a verb.
-  const name = matchTime(text.toLowerCase()) ? `(?:${full}|${ABBREV[i]})` : full;
+  // A short day can sit on either side of its clock. A time elsewhere in the sentence must not turn "sat" or "sun" into a day.
+  const clock = String.raw`(?:\d{1,2}(?::\d{2})?\s*[ap]\.?m?\b|\d{1,2}:\d{2}\b|noon\b|midnight\b|at\s+\d{1,2}\b)`;
+  const name = String.raw`(?:${full}|${ABBREV[i]}(?=,?\s+(?:at\s+)?${clock})|(?<=\b${clock},?\s+(?:on\s+)?(?:this\s+)?)${ABBREV[i]})`;
   return text.replace(new RegExp(`(?<!\\b(?:next|last|every|each|other|past|coming|until|through|to|and)\\s+)\\b(?:on\\s+)?(?:this\\s+)?${name}(?:\\s+(morning|afternoon|evening|night))?\\b(?!['\u2019]?s\\b|\\s+(?:and|through|to|next)\\b)`, "gi"),
     (_all, part?: string) => (!part ? "today" : /night/i.test(part) ? "tonight" : `this ${part.toLowerCase()}`));
 }
@@ -585,6 +586,8 @@ export interface ClockHints {
   today: string;
   /** The day it lands on; none said is today's. */
   date?: string | null;
+  /** The day was said, in the line or by the part before it. A said day is his: the clock now may not move its hour to the other half. */
+  namedDay?: boolean;
   /** The clock now, HH:MM. */
   now?: string;
   /** The thing said just before it on the same day ended then; the next one starts then. */
@@ -622,7 +625,10 @@ export function settle(hit: TimeHit, lower: string, h: ClockHints): TimeHit {
   const ordered = (h.after && one((s) => s >= h.after!)) || (h.before && one((s) => s < h.before!));
   if (ordered) return ordered;
   const date = h.date ?? h.today;
-  const ahead = h.now && date === h.today ? one((s) => s > h.now!) : null;
+  // THE CLOCK NOW SETTLES ONLY A DAY NOBODY NAMED (30 December 2026: "dentist appt 12/30 at 9", said in the small hours, was saved at
+  // 9 PM because 9 AM had just gone). With no day said the reading stands on today by default, so the half still ahead is the one he
+  // means. A day he named is his: its bare hour stays open, the likelier half standing and the other riding along, never flipped in silence.
+  const ahead = h.now && date === h.today && !h.namedDay ? one((s) => s > h.now!) : null;
   if (ahead) return ahead;
   const hour = Number(hit.hhmm.slice(0, 2)) % 12;
   const habit = habitHalf(lower, hour, h.habit);

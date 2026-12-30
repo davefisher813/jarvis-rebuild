@@ -47,7 +47,8 @@ describe("a length worth reviewing says so where it is read", () => {
     expect(flow).toMatch(/d\.flagged[\s\S]{0,200}fact amber/);
     // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the browsing row is History's, and it says the word beside the length.
     expect(flow.match(/\{minutesFact\(w\.data\)\}/g)?.length, "the workout head").toBe(1);
-    expect(src("HistoryScreen.tsx")).toMatch(/d\.flagged \? d\.activeMin : r\.minutes\), d\.flagged && "Worth Reviewing"/);
+    // AMENDED 30 December 2026 (drawing A): the row names his lifts, so a length is said only when it is worth a look, still beside the word.
+    expect(src("HistoryScreen.tsx")).toMatch(/d\.flagged && spanLabel\(d\.activeMin\), d\.flagged && "Worth Reviewing"/);
   });
 
   // The Health log's own row (health/log.ts) was asserted here until that file
