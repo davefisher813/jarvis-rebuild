@@ -1,3 +1,4 @@
+import { placesFor } from "../search/words";
 import { usePlaceOpen } from "./whereOpen";
 import type { LifeList } from "./lastPlace";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -303,9 +304,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   }, [words, find, asked]);
   // Lines whose name has a word starting so, then lines known by such a word, then the letters anywhere: "ai" leads with AI, not Email.
   const every = words ? [...sections.flatMap((s) => flat(s.lines)), ...unlisted] : [];
-  const starts = (text: string | undefined) => !!text && (" " + text.toLowerCase()).includes(" " + words);
-  const rank = (l: Line) => (starts(l.label) ? 0 : starts(l.also) ? 1 : l.label.toLowerCase().includes(words) ? 2 : 3);
-  const found = every.filter((l) => rank(l) < 3).sort((x, y) => rank(x) - rank(y));
+  const found = placesFor(every, words);
   // Kept only when the search led somewhere he opened or asked, never as he types.
   const owner = useUserId() ?? "";
   const [recent, setRecent] = useState<string[] | null>(null);

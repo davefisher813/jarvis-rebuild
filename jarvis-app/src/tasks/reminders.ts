@@ -1,3 +1,4 @@
+import { filterWords } from "../search/words";
 import type { ReminderInfo, TaskData, RepeatRule, FollowUpConfig, ReminderEvent } from "../notes/types";
 import type { TaskItem } from "./TasksService";
 import { everyWords, monthLands, monthlyWords } from "../shared/rhythm";
@@ -447,11 +448,9 @@ export function pageSections(items: TaskItem[], tab: PageTab, today: string, now
   const q = query.trim().toLowerCase();
   if (q) {
     const rows: PageRow[] = [];
-    for (const it of items) {
-      const r = it.data.reminder;
-      if (!r || it.data.done) continue;
-      const hay = (it.data.text + " " + areaName(it.data.category ?? "")).toLowerCase();
-      if (!hay.includes(q)) continue;
+    const reminders = items.filter((it) => it.data.reminder && !it.data.done);
+    for (const it of filterWords(reminders, q, (x) => x.data.text + " " + areaName(x.data.category ?? ""))) {
+      const r = it.data.reminder!;
       const base: HomeItem = { id: it.id, text: it.data.text, category: it.data.category ?? "", reminder: r, date: null, time: null, done: isDone(r, today) };
       const next = r.paused || scheduleKindOf(r) === "unscheduled" ? null : nextOccurrence(r, today, "00:00");
       rows.push({ ...base, date: next?.date ?? null, time: next?.time ?? null, state: r.paused ? "paused" : base.done ? "done" : "open" });

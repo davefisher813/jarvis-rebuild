@@ -1,3 +1,4 @@
+import { filterWords } from "../../search/words";
 import { RowMark } from "../../shared/anatomy";
 import { ENTITY_NOTE } from "../types";
 import RefreshLine from "../../shared/RefreshLine";
@@ -421,7 +422,7 @@ export default function NotesList({
   // chosen view or tag is the whole pool, Recently Deleted included.
   const pool = query && filter.kind === "all" ? kept : inView;
   // S6-Q37: title OR body, same two-part rule search.ts's noteHas uses.
-  const searched = query ? pool.filter((n) => n.title.toLowerCase().includes(query) || n.body.toLowerCase().includes(query)) : pool;
+  const searched = query ? filterWords(pool, query, (n) => n.title + " " + n.body) : pool;
   const shown = area ? searched.filter((n) => n.category === area) : searched;
   const viewWord = filter.kind === "tag" ? "#" + filter.tag
     : filter.kind === "archived" ? "Archived"
