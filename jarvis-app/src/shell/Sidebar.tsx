@@ -32,8 +32,8 @@ import { useUnread } from "../chat/chatTools";
 // everything he has for the words.
 //
 // THE DOORS (Dave worked the names through with Alfred on 25 December 2026, relayed in the Room between 12:02 and 12:06 AM; PICK-LEDGER.md).
-// Seven, and each is a part of his life: AI Hub, My Day, Health & Wellness, Your Life, then Communications and Finances, and the gear. The four
-// that unfold stand above the two that open one page, by his rule of the same evening. There is no
+// Four since 30 December 2026: AI Hub, My Day, Health & Wellness, Your Life, and the gear. The two that opened one page each went inside the door
+// they belong to: Email is a line of My Day, and Finances is the line under All Areas (PICK-LEDGER.md). There is no
 // door for the conversation, because talking is the app itself: "Conversation" at the top left of every page is the way back to it, and New
 // Chat is the pencil. A door with several pages shows them when it is pressed and stays the way he left it on this device; a door with one
 // page opens it. His separate chats and pinned notes stand under the doors when he has some. The search finds every page of all of it.
@@ -47,7 +47,9 @@ const PREFS = "jarvis.sidebar.v1";
 const OPEN_FIRST = ["hub", "myday", "yourlife", "memory"];
 /** A LINE THAT IS NEW STANDS IN VIEW ONCE. All Tasks is under My Day; on a phone where he had folded My Day it would have arrived unseen.
  *  The first open after it lands unfolds its door, once, and the phone remembers it was shown. He can fold it again and it stays folded. */
-const NEW_LINES: Record<string, string> = { tasks: "myday" };
+const NEW_LINES: Record<string, string> = { tasks: "myday",
+  // Email and Finances were doors of their own and are lines now (30 December 2026): the door each went into opens once, so neither seems gone.
+  messages: "myday", money: "yourlife" };
 interface SidePrefs { hidden: string[]; shortcut: string | null; doors: string[]; /** The new lines this phone has already been shown. */ met?: string[] }
 function readPrefs(): SidePrefs {
   try {
@@ -122,9 +124,6 @@ export const workFirst = <T extends { name: string }>(areas: T[]): T[] => {
   const work = (a: T) => a.name.trim().toLowerCase() === "work";
   return [...areas.filter(work), ...areas.filter((a) => !work(a))];
 };
-
-/** The one name too long for a narrow column says where it may break. */
-const soft = (label: string) => label.replace("Communications", "Communi\u00adcations");
 
 /** Room enough for the doors to be a rail and the open one a pane beside it (fine:19, "Navigation rail and two panes at 1024 px"). */
 const RAIL = "(min-width: 1024px) and (min-height: 500px)";
@@ -231,6 +230,8 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
         // It asked the conversation and no page held the list (28 December 2026: a list he can find, add to and change). It is All Tasks,
         // opened at its Waiting group, where the things somebody owes him stand with the tasks that cannot move yet.
         { key: "waiting", label: "Waiting On", mark: lineMark("clock"), open: go(() => doors.list("tasks", "waiting")) },
+        // Email is read with what needs him and what he waits on (the team's call of 26 December 2026; Dave: "Get it all done.").
+        { key: "messages", label: "Email", also: "communications mail inbox messages", mark: place("messages", "fam-people"), on: at("messages"), open: go(() => doors.place("messages")) },
       ], waiting ? String(waiting) : undefined),
       ...(health ? [fold("wellness", "Health & Wellness", lineMark("motion"), [
         // THE DOOR OPENS ON HIS HEALTH (E14, the easy-for-users list of 28 December 2026: "Its first line is the Health area page"). The door
@@ -242,6 +243,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
       ])] : []),
       fold("yourlife", "Your Life", lineMark("globe"), [
         { key: "life", label: "All Areas", mark: place("life", "fam-shared"), on: at("life"), open: go(() => doors.place("life")) },
+        { key: "money", label: "Finances", also: "money bills", mark: place("money", "fam-money"), fact: facts.bills, on: at("money"), open: go(() => doors.place("money")) },
         ...workFirst(areas.filter((a) => a.kind !== "money")).map(areaLine),
         { key: "goals", label: "Goals", mark: kindMark("goal"), open: go(() => doors.list("goals")) },
         { key: "projects", label: "Projects", mark: kindMark("project"), open: go(() => doors.list("projects")) },
@@ -259,12 +261,10 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
             { key: "month", label: "Insights", mark: place("month", "fam-shared"), open: go(() => doors.brain("month")), also: "monthly review monthly report month weekly review" },
           ] },
         ]),
-      ]),
+      // The bills that are due are said on the closed door, as what needs him is on My Day's.
+      ], facts.bills),
       // HIS RULE FOR THE ORDER (Dave, 25 December 2026, 8:47 PM, through Alfred: "Doors with a dropdown go up top as a group ... Doors with no dropdown go
-      // to the bottom: Communications and Finances."). One page each today, so each opens it and stands under the four that unfold. Communications says
-      // which one; a second kind of message makes it a door of two, and it moves up with the others then.
-      { key: "messages", label: "Communications", also: "email mail", mark: place("messages", "fam-people"), fact: "Email", on: at("messages"), open: go(() => doors.place("messages")) },
-      { key: "money", label: "Finances", also: "money bills", mark: place("money", "fam-money"), fact: facts.bills, on: at("money"), open: go(() => doors.place("money")) },
+      // to the bottom"): every door unfolds now. One that opens a single page would stand under these.
     ] },
     { title: "Your Chats", lines: threads.map((t) => ({ key: "chat-" + t.id, label: t.title, mark: lineMark("words"), fact: unread.includes(t.id) ? "Unread" : undefined, on: thread === t.id, open: go(() => doors.chat(t.id)) })) },
     { title: "Pinned", lines: pins.map((p) => ({ key: "pin-" + p.id, label: p.title, mark: kindMark("note"), open: go(() => doors.note(p.id)) })) },
@@ -361,7 +361,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
     <button type="button" key={l.key} className={"side-line" + (on ? " side-on" : "")} {...(depth ? { style: { paddingLeft: `calc(var(--s-3) + ${depth} * var(--s-4))` } } : {})}
       {...(on ? { "aria-current": "page" as const } : {})} {...(more.open !== undefined ? { "aria-expanded": more.open } : {})} onClick={more.press ?? (on ? again(l.open) : l.open)}>
       {l.mark ? <CoreGlyph mark={l.mark} /> : <span className="side-edge"><EdgeMark category={l.edge} /></span>}
-      <span className="side-words">{rail && !depth ? soft(l.label) : l.label}</span>
+      <span className="side-words">{l.label}</span>
       {l.fact && !(l.head && more.open) && <span className="side-fact">{l.fact}</span>}
       {more.open !== undefined && !rail && chev(more.open)}
       {more.open !== undefined && rail && depth > 0 && chev(more.open)}
@@ -399,7 +399,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
               const off = prefs.hidden.includes(l.key), star = prefs.shortcut === l.key;
               return <div key={l.key} className="side-line side-arrange">
                 {l.mark ? <CoreGlyph mark={l.mark} /> : <span className="side-edge"><EdgeMark category={l.edge} /></span>}
-                <span className="side-words">{soft(l.label)}</span>
+                <span className="side-words">{l.label}</span>
                 <button type="button" className="side-pick" aria-pressed={star} aria-label={`${l.label} as the Shortcut`} onClick={() => save({ ...prefs, shortcut: star ? null : l.key })}>Shortcut</button>
                 <button type="button" className="side-pick" aria-pressed={!off} aria-label={`${l.label} in the Sidebar`} onClick={() => save({ ...prefs, hidden: off ? prefs.hidden.filter((k) => k !== l.key) : [...prefs.hidden, l.key] })}>{off ? "Hidden" : "Shown"}</button>
               </div>;

@@ -20,7 +20,7 @@ afterAll(() => { window.matchMedia = was; });
 
 /** The line, and what the page says when it is open: its own name, or the words only that page has. */
 const PLACES: [string, RegExp][] = [
-  ["Needs You", /^Needs You$/], ["Schedule", /^Schedule$/], ["Communications", /^Email$/], ["Finances", /^Finances$/],
+  ["Needs You", /^Needs You$/], ["Schedule", /^Schedule$/], ["Email", /^Email$/], ["Finances", /^Finances$/],
   ["Reminders", /^Reminders$/], ["Training", /^(Training|No Program Yet)$/], ["AI Coach Chat", /Ask About Your Training/], ["Brain", /^Brain$/], ["Assistants", /^Assistants$/],
   ["The Room", /One Conversation|Connect an Agent/], ["Full Day and Tasks", /^Full Day$/], ["All Tasks", /^All Tasks$/], ["Waiting On", /^All Tasks$/], ["All Areas", /^(Areas|All Areas|Life)$/], ["Goals", /^Goals$/], ["Projects", /^Projects$/],
   ["Notes", /^Notes$/], ["Contacts", /^Contacts$/], ["Decisions", /^Decisions$/], ["What HAiGEN Knows", /What HAiGEN Knows/], ["Your Routine", /Your Routine/],

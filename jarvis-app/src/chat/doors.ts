@@ -47,7 +47,7 @@ export const DOORS: readonly Door[] = [
   { key: "knows", label: "What HAiGEN Knows", words: "what (?:haigen|jarvis|you) knows?(?: about me)?|(?:the )?memory|memories", open: brain("knows") },
   { key: "month", label: "Insights", words: "insights|(?:monthly|weekly|month['’]?s|week['’]?s) (?:review|report)", open: brain("month") },
   { key: "brain", label: "Brain", words: "brain", open: place("brain") },
-  { key: "messages", label: "Communications", words: "communications|e-?mails?|inbox|mail(?:box)?|messages", open: place("messages") },
+  { key: "messages", label: "Email", words: "communications|e-?mails?|inbox|mail(?:box)?|messages", open: place("messages") },
   { key: "money", label: "Finances", words: "finances?|money|budget|bills|accounts|tracker|subscriptions", open: place("money") },
   // ---- his settings, each on the page of its own subject ----
   { key: "set-notifsettings", label: "When It Interrupts You", words: "notifications?|quiet hours|alerts|pings|do not disturb|when it interrupts (?:me|you)", open: setting("notifsettings") },
