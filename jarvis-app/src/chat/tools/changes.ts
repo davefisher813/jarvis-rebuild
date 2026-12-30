@@ -40,7 +40,7 @@ export interface TaskFacts { text: string; due: string | null; done: boolean; ri
 export type AppChange =
   | OtherChange
   /** What was read from his words, exactly as it will be written (paste/smartPaste.ts). `names`: its areas and people, by id, for the card. */
-  | { kind: "save"; plan: PlannedSave[]; names?: Record<string, string> }
+  | { kind: "save"; plan: PlannedSave[]; names?: Record<string, string>; list?: true; remaining?: string }
   | { kind: "delete_tasks"; tasks: { id: string; was: TaskFacts }[]; /** Bills and reminders were asked for too, and stay. */ stay?: true; /** One task: its area's name. */ area?: string }
   /** `on`: the day of a repeat this is about, and `copyId` the id that one day will have on its own. `instead`: the one repair after a move
    *  ran into something. */

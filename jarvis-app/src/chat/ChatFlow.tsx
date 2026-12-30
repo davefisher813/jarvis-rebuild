@@ -3,6 +3,7 @@ import { isProviderError } from "../ai/providerFailure";
 import { KindGlyph, kindOf } from "../shared/anatomy";
 import { LEAVE_IT } from "./smallTalk";
 import { fitForAI, FIT_PLAIN, FIT_STEPS, FIT_TOOLS, readNeverMind, readOffIt, readTakeBack, readUndo } from "./readLine";
+import { displayed, listPreview, listRequest } from "./listFollow";
 import { wholeLine, jobsIn, type Part } from "./wholeLine";
 import { spelled } from "./spelled";
 import { otherWay } from "./otherWay";
@@ -676,7 +677,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     onCompose?.();
   };
   /** A change from his line: done at once or put up as a card, by his own settings (ownRule.ts). Pasted words are never his own. */
-  const put = async (c: ProposalContent, o: { own: boolean; tool?: ProposalTool; why?: string; over?: string }): Promise<Placed> => {
+  const put = async (c: ProposalContent, o: { own: boolean; tool?: ProposalTool; why?: string; over?: string; pasted?: true }): Promise<Placed> => {
     making.current++;
     try {
       const p = await asks.place(c, { ...o, own: o.own && !pastedWords.current, seed: seed() });
@@ -1003,6 +1004,49 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const aiOn = () => ai.available && effectiveLevel(getAIControl()) !== "off";
   const records = (words: string, refs?: Refs) => say("jarvis", words, { kind: "records", ...(refs?.length ? { refs } : {}) });
 
+  // A status check is read-only. Its reply points back to the displayed ids, so a later
+  // instruction can use exactly those rows and that day without parsing the answer as a title.
+  const followList = async (text: string, before: ChatMessage[], of: Quoted | null): Promise<boolean> => {
+    const last = (of?.turn ?? before).at(-1), view = last?.data.provenance?.listView;
+    const source = (id: string) => before.find((m) => m.id === id);
+    let shown = displayed(view ? source(view.id) : last);
+    if (shown?.ask.state === "done" && shown.save.remaining && !of) shown = displayed(source(shown.save.remaining));
+    const rows = shown?.save.plan ?? [];
+    const order = view ? view.ids.map((id) => rows.findIndex((p) => p.write?.id === id)) : rows.map((_, i) => i);
+    const request = listRequest(text, todayISO(), order.length);
+    if (!request) return false;
+    if (!shown) {
+      if (!/^(?:all|both|them|these|those|they)$/.test(request.what)) return false;
+      await records("Which items should I add? Paste the list or reply to it.");
+      return true;
+    }
+    const indices = request.indices.map((i) => order[i]!);
+    if (!indices.length || indices.some((i) => i < 0)) { await records("Which items? Choose from the list or give their numbers."); return true; }
+    const day = request.day ?? view?.day, selected = indices.map((i) => rows[i]!);
+    const ids = selected.map((p) => p.write!.id!);
+    if (shown.ask.state === "done") {
+      const tasks = await tasksSvc.listTasks(), found = ids.map((id) => tasks.find((t) => t.id === id));
+      const present = found.flatMap((t) => t ? [{ id: t.id, title: t.data.text, due: t.data.due }] : []);
+      const move = present.filter((t) => day && t.due !== day);
+      if (!request.check && day && move.length && present.length === ids.length) {
+        await put({ kind: "edit", of: "task", items: move.map(({ id, title }) => ({ id, title })), set: { act: "due", due: day } }, { own: true });
+        return true;
+      }
+      await say("jarvis", found.map((t, i) => t ? `Already Saved: ${t.data.text}${t.data.due ? " · Due " + t.data.due : " · No Date"}` : `Not Found: ${selected[i]!.title}`).join("\n"),
+        { kind: "records", listView: { id: shown.id, ids, day }, refs: present.map((t) => ({ kind: "task", id: t.id, label: t.title })) });
+      return true;
+    }
+    if (shown.ask.state !== "open") { await records("That list is no longer open. Nothing changed."); return true; }
+    if (request.check) {
+      await say("jarvis", ["Not Saved Yet", ...selected.map((p) => p.title), day ? `Say “Add them all” to add these for ${day}.` : "Say “Add them all” to save these tasks."].join("\n"),
+        { kind: "records", listView: { id: shown.id, ids, day } });
+      return true;
+    }
+    const result = await asks.selectList(shown, indices, day, seed());
+    if (!result) await records("Check the latest list before adding it. Nothing changed.");
+    return true;
+  };
+
   /** Answered before the line is read for what it holds: a no to the card that was open, a bare mark, an undo. */
   const settle = async (text: string, history: ChatMessage[], of: Quoted | null): Promise<boolean | string> => {
     // WHAT HE SAYS TO THE CARD THAT WAS OPEN WHEN HE BEGAN THE LINE answers it, typed or spoken, as the tap does (saidToCard.ts). The ones folded under it are
@@ -1056,18 +1100,19 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const readied = async (text: string, o: Omit<Line, "text" | "asked" | "desk" | "off" | "c">, /** A line from before: what was last asked now is not what it was about. */ earlier = false): Promise<Line> => {
     const of = readFrom(o.history, o.from, o.at.getTime()), history = of?.history ?? o.history, before = of ? of.prior : earlier ? null : prior;
     const desk = deskAt(o.at);
-    const [people, areas] = await Promise.all([desk.people(), desk.areas()]);
+    const [people, areas, projects] = await Promise.all([desk.people(), desk.areas(), text.includes("\n") ? desk.projects() : []]);
+    const active = projects.filter((p) => p.data.status === "active").map(({ id, data }) => ({ id, title: data.title, category: data.category }));
     // His shorthand is spelled out before anything reads it (spelled.ts). The line itself stays as he typed it.
     const plain = o.pasted ? text : spelled(text), asked = o.pasted ? text : o.about ? readAbout(plain, o.about) : meant(plain, { prior: before, history, people, now: o.at.getTime() });
     const pin = o.pin ?? (o.about && asked !== plain ? o.about.id : undefined), given = { history, prior: before, about: o.about, ...(pin ? { pin } : {}) };
-    const deps: PasteDeps = { ai, gather, tasks: tasksSvc, schedule, notes, categories: areas, today: desk.today, peopleSvc, ...money, ...(strands ? { strands } : {}), ...(decisionsSvc ? { decisions: decisionsSvc } : {}), ...(flagOn("memory_v1") ? { people: capturePeople(people) } : {}) };
+    const deps: PasteDeps = { ai, gather, tasks: tasksSvc, schedule, notes, categories: areas, projects: active, today: desk.today, peopleSvc, ...money, ...(strands ? { strands } : {}), ...(decisionsSvc ? { decisions: decisionsSvc } : {}), ...(flagOn("memory_v1") ? { people: capturePeople(people) } : {}) };
     const off = elsewhere(given);
     return { ...o, text, asked, desk, off, c: { ...given, last: lastDone(history, o.at.getTime()), from: o.from, ctx: { ...await contextFor(deps), now: desk.now, knows: people.flatMap((p) => [p.data.name, ...(p.data.aliases ?? [])]) },
       planned: async (e) => {
         // Nowhere for it here is said by whoever asked, never saved as something else.
         if ((e.bill && !ledger) || (e.expense && !tracker)) return null;
         const plan = await plannedFor(e, deps), used = JSON.stringify(plan);
-        return plan ? { plan, names: Object.fromEntries([...areas.map((x) => [x.id, x.data.name] as const), ...people.map((x) => [x.id, x.data.name] as const)].filter(([id]) => used.includes(id))) } : null;
+        return plan ? { plan, names: Object.fromEntries([...areas.map((x) => [x.id, x.data.name] as const), ...people.map((x) => [x.id, x.data.name] as const), ...active.map((x) => [x.id, x.title] as const)].filter(([id]) => used.includes(id))) } : null;
       },
       ...(off.kept ? { kept: off.kept } : {}), answer: (q) => fromRecords(q, desk, off), theirs: (t) => theirSide(t, desk, off) } };
   };
@@ -1557,6 +1602,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           ended = await theRest(await readied(text, { ...line, history, files: with_, ...(o.held?.l.filed ? { filed: true as const } : {}) }), (o.held?.l.left ?? [text]).map((t) => ({ text: t, read: { kind: "unsure" as const } })), []);
           return ended === "held" ? ended : there();
         }
+        if (!pasted && whole && !line.about && await followList(heard, before, of)) return there();
         if (!pasted && !line.about && await sayASet(heard)) return there();
         const settled = !pasted && whole ? await settle(heard, history, of) : false;
         if (settled === true) return there();
@@ -1575,6 +1621,14 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         if (long) { await asks.choose(long.title, long.options, { seed: seed(), lines: long.lines }); return "went"; }
         const l = await readied(text, { ...line, history });
         if (o.doc) { ended = await theRest(l, [{ text, read: { kind: "unsure" } }], []); return ended === "held" ? ended : there(); }
+        if (whole && !line.about && text.includes("\n")) {
+          const list = await listPreview(text, l.desk.today, l.c, displayed(before.at(-1)));
+          if (list) {
+            if (list.save.plan.length) await put(list.save, { own: false, pasted: true, over: list.over });
+            else await records("Everything on that list is checked off. Nothing added.");
+            return there();
+          }
+        }
         // PASTED WORDS ARE SOMEBODY ELSE'S until he says otherwise. One short line of them is read like any other, so a question is answered and a
         // move is a move, and every change in it is a card (`own`, in the asks). More than that is one approval for all of it, with nothing acted on.
         const short = pasted && text.length <= 300 && !text.includes("\n") ? await wholeLine(text, l.desk, l.c, l.asked) : null;

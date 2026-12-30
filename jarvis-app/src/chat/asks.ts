@@ -12,6 +12,7 @@
 // No React and no service in here: everything it touches is handed in, so every rule above is tested without a screen.
 
 import { actOf, askOf, askWords, isStale, jobsOf, keepAct, openAsks, planNext, wasCutOff, type Ask, type AskOption, type Plan } from "./ask";
+import type { Displayed } from "./listFollow";
 import type { ChatMessage } from "./ChatService";
 import type { ChatProvenance } from "./types";
 import { idsFrom } from "./sameId";
@@ -158,7 +159,7 @@ export class Asks {
         return { state: "failed", id: line!, text: back ? "Receipt failed · Change reversed" : "Receipt failed · Check it before you try again" };
       }
       if (!ran.ok) return { state: "failed", id: line!, text: end.text };
-      await this.instead(content, line!, "What You Said Next");
+      await this.instead(content, line!, "What You Said Next", o.over);
       await d.done?.(content, ran, line!, false);
       return { state: "done", id: line!, text: end.text, refs: ran.refs };
     }
@@ -268,6 +269,26 @@ export class Asks {
   }
 
   // ---- ANSWERED ----
+
+  /** An explicit instruction for some or all of a displayed task list. Reuse the ids from
+   * the preview. Only the unselected rows may still be approved on the original card. */
+  async selectList({ id, ask, save }: Displayed, indices: number[], day: string | undefined, seed: string): Promise<Placed | null> {
+    if (this.at.has(id) || ask.state !== "open" || !indices.length || !save.plan.every((p) => p.kind === "task" && p.result && !p.result.reminder)) return null;
+    this.at.add(id);
+    try {
+      if (!(await this.stands(id, ask))) return null;
+      if (isStale(ask, this.d().now())) { await this.redraw(id, ask); return null; }
+      const plan = indices.map((i) => save.plan[i]!).map((p) => day ? { ...p, result: { ...p.result!, date: day } } : p);
+      const rest = save.plan.filter((_, i) => !indices.includes(i));
+      const placed = await this.place({ ...save, plan, ...(rest.length ? { remaining: id } : {}) }, { seed, own: true, ...(!rest.length ? { over: id } : {}) });
+      if (placed.state === "done" && rest.length) {
+        const next = { ...save, plan: rest };
+        const card = await this.drawn({ ...ask, act: keepAct(next), at: this.d().now() }, next);
+        await this.settle(id, card, askWords(card));
+      }
+      return placed;
+    } finally { this.at.delete(id); }
+  }
 
   /** Yes, to the card as it was drawn. */
   async yes(id: string, shown: Ask): Promise<void> {
