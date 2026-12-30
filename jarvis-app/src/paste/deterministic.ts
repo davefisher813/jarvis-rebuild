@@ -459,6 +459,7 @@ const LASTS = /\b(?:vacation|trip|camp|holidays?|retreat|(?:spring|winter|summer
 const WHOSE_DAY = /(?<=\b(?:about|regarding|re:?)\s+(?:(?:this|next|last)\s+)?)(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)['\u2019]s(?=\s+[a-z])/g;
 /** "Remind me at 9 that the roster is due Monday": when is 9, and the rest is what he is told then, whole. It was kept as "That the Roster". */
 const TOLD = /^(?:please\s+)?remind\s+me\s+(\S.*?)\s+that\s+(\S+\s+\S.*)$/i;
+const NOTE_LEAD = /^\s*(?:(?:please|can you|could you)\s+)*(note to self\s*[:,.\-]?|note\s*[:,]|note that\b|note\b(?=\s+(?:the|my|our|his|her|their|this|[\w'\u2019-]+['\u2019]s)\s+.*\b(?:is|are|was|were|has|have|had|will|needs?|opens?|closes?|starts?|ends?|changed|changes|costs?|wants?|goes)\b)|(?:new\s+)?ideas?\s*[:\-]|jot (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|write (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|(?:make|take|add|save) a note\s*(?:[:,]|\bthat\b|\bsaying\b|\bto self\b)[:,]?)\s*(.+)$/is;
 export function classifyLine(line: string, today: string, ctx: CaptureContext = {}): ParsedEntity {
   // THE WORDS AS SPOKEN, READ AS WRITTEN (the speech box, 2026-10-31). "7 p.m." and "42 dollars" are how transcription spells
   // "7pm" and "$42"; the reads below see the second spelling. `orig` is what he wrote or said, kept verbatim in `raw` and in a
@@ -611,7 +612,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // Bare "note" with no colon or comma is left alone, because "Note the score" is something to do.
   // "Idea: canoe day for camp", "jot down that Kim prefers mornings" and "make a note that ..." say it as plainly (26 December 2026). An idea is
   // found again by that word, so the note keeps it.
-  const noteLead = orig.match(/^\s*(?:(?:please|can you|could you)\s+)*(note to self\s*[:,.\-]?|note\s*[:,]|note that\b|note\b(?=\s+(?:the|my|our|his|her|their|this|[\w'\u2019-]+['\u2019]s)\s+.*\b(?:is|are|was|were|has|have|had|will|needs?|opens?|closes?|starts?|ends?|changed|changes|costs?|wants?|goes)\b)|(?:new\s+)?ideas?\s*[:\-]|jot (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|write (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|(?:make|take|add|save) a note\s*(?:[:,]|\bthat\b|\bsaying\b|\bto self\b)[:,]?)\s*(.+)$/is);
+  const noteLead = NOTE_LEAD.exec(orig);
   if (noteLead && noteLead[2]!.trim()) {
     const said = noteLead[2]!.trim(), body = /^(?:new\s+)?idea/i.test(noteLead[1]!) ? orig.trim() : said[0]!.toUpperCase() + said.slice(1);
     return { kind: "note", title: titleCase(headline(said, 6)), body, confident: true, raw: orig, inferred: [] };
@@ -847,13 +848,15 @@ export function eachDay(e: ParsedEntity): ParsedEntity[] {
  * Its headings are context. Explicit dates and tags on an item take priority. */
 export function parseList(text: string, today: string, ctx: CaptureContext = {}): { entities: ParsedEntity[]; day?: string } | null {
   if (!/[\r\n\v\f\u0085\u2028\u2029]/.test(text.trim())) return null;
+  const note = (raw: string, body: string): ParsedEntity => ({ kind: "note", title: titleCase(headline(body, 6)), raw: raw.trim(), body, confident: true, inferred: [] });
   const body = noteBody(text);
-  if (body) return { entities: [{ kind: "note", title: titleCase(headline(body, 6)), raw: text.trim(), body, confident: true, inferred: [] }] };
+  if (body) return { entities: [note(text, body)] };
   const rows = listRows(text, today, ctx, sureTask);
   if (!rows) return null;
   const entities = rows.flatMap(({ words, day, heading, category, projectId }) => {
-    const e = classifyLine(words, today, { ...ctx, day: day ?? ctx.day });
-    if (e.kind === "note" && !noteBody(words) && !/^note\b/i.test(words)) {
+    const asked = noteBody(words);
+    const e = asked ? note(words, asked) : classifyLine(words, today, { ...ctx, day: day ?? ctx.day });
+    if (e.kind === "note" && !asked && !NOTE_LEAD.test(words)) {
       // A URL or a long action in a checklist is still an action.
       return [{ kind: "task" as const, title: titleCase(words), raw: words, confident: true, inferred: [], date: day ?? ctx.day, heading, category, projectId }];
     }
