@@ -72,6 +72,22 @@ for (const pass of ["empty", "full"]) {
       await addLine.first().scrollIntoViewIfNeeded();
       await shot("0-full-day-empty");
     }
+    // These links must still work when there is no section to open, and with a section folded.
+    for (const name of ["Reminders", "Schedule", "All Tasks"]) {
+      const nav = page.getByRole("navigation", { name: "Full Day" });
+      if (!(await nav.isVisible())) {
+        side = await menu();
+        await side.locator("button", { hasText: /^Full Day/ }).first().click();
+      }
+      await nav.waitFor({ timeout: 15000 });
+      const head = page.locator('.screen .sh2[data-fold="open"] .t').first();
+      if (await head.isVisible()) await head.click();
+      const link = nav.getByRole("button", { name, exact: true });
+      await link.click({ timeout: 8000 });
+      const destination = page.getByRole("heading", { level: 1, name, exact: true });
+      await destination.waitFor({ timeout: 10000 });
+      check(pass, `Full Day opens ${name} in one tap`, await destination.isVisible());
+    }
     // ONE TAP: the menu, then the line, with nothing unfolded.
     side = await menu();
     const line = side.locator("button", { hasText: /^All Tasks/ }).first();
