@@ -174,7 +174,9 @@ function rawDays(lower: string, today: string, hasTime: boolean): Raw[] {
 export function sameNight(text: string, today: string, now?: string): string {
   if (!now || now >= "05:00") return text;
   const name = "sunday monday tuesday wednesday thursday friday saturday".split(" ")[dow(today)]!;
-  return text.replace(new RegExp(`(?<!\\b(?:next|last|every|each|other|past|coming|until|through|to|and)\\s+)\\b(?:on\\s+)?(?:this\\s+)?${name}(?:\\s+(morning|afternoon|evening|night))?\\b(?!['\u2019]?s\\b|\\s+(?:and|through|to|next)\\b)`, "gi"),
+  // The short name counts only in front of a time ("oil change wed 8am"): on its own "sat" and "sun" are words, not days (30 December 2026).
+  const short = `${name.slice(0, 3)}(?:s|nes|rs|urs)?(?=,?\\s+(?:at\\s+)?(?:\\d{1,2}(?::\\d{2})?\\s*[ap]\\.?m?\\b|\\d{1,2}:\\d{2}|noon\\b)|,?\\s+at\\s+\\d)`;
+  return text.replace(new RegExp(`(?<!\\b(?:next|last|every|each|other|past|coming|until|through|to|and)\\s+)\\b(?:on\\s+)?(?:this\\s+)?(?:${name}|${short})(?:\\s+(morning|afternoon|evening|night))?\\b(?!['\u2019]?s\\b|\\s+(?:and|through|to|next)\\b)`, "gi"),
     (_all, part?: string) => (!part ? "today" : /night/i.test(part) ? "tonight" : `this ${part.toLowerCase()}`));
 }
 

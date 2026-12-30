@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { sameNight } from "./when";
 import { classifyLine, nowFor, withClock } from "./deterministic";
 
 // WHEN A LINE SAYS (22 December 2026, Duet's find). A 3:45 haircut was saved for the middle of the night, a range lost its start, and one
@@ -116,5 +117,18 @@ describe("a time counted from now", () => {
   });
   it("with no clock to count from it never makes one up", () => {
     expect(classifyLine("call mom in 30 minutes", WED)).toMatchObject({ kind: "task", title: "Call Mom" });
+  });
+});
+
+// JUST AFTER MIDNIGHT (30 December 2026): the short name was read as next week's day, so "wed 8am" said at half past midnight on a Wednesday landed a week late.
+describe("the day that has begun, by its short name", () => {
+  const WED = "2026-12-30";
+  it("is today in front of a time, before five in the morning", () => {
+    for (const t of ["oil change wed 8am", "oil change weds at 8", "oil change on wed at 8:30", "oil change wed, noon"]) expect(sameNight(t, WED, "00:30"), t).toMatch(/oil change today/);
+    expect(sameNight("oil change thurs 3pm", "2026-12-31", "01:00")).toBe("oil change today 3pm");
+  });
+  it("leaves the words that only look like a day, the other days, and the rest of the clock alone", () => {
+    for (const [t, day] of [["the cat sat on the mat", "2027-01-02"], ["sit in the sun for 10 minutes", "2027-01-03"], ["oil change next wed 8am", WED], ["oil change thu 8am", WED]] as const) expect(sameNight(t, day, "00:30"), t).toBe(t);
+    expect(sameNight("oil change wed 8am", WED, "05:00")).toBe("oil change wed 8am");
   });
 });
