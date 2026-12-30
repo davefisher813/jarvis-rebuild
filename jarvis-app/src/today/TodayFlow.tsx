@@ -4757,6 +4757,7 @@ export default function TodayFlow({
       // nothing between them, so the suggestion read as part of the question.
       // They are unrelated: one asks how today felt, the other proposes work.
       onSeeAllSchedule={onGoSchedule}
+      onSeeAllReminders={() => setRemHome(true)}
       onNewEvent={() => setNewEventOpen(true)}
       onSeeAllTasks={onGoTasks}
       // TODAY-F-16 (2026-09-05): the "all" door landed in AppShell with WAVE
