@@ -15,13 +15,13 @@ export interface ListRow {
   heading?: string;
 }
 
-const MARK = /^(?:[-*+–\u2014]\s+|[•‣⁃◦▪●○▫‧·]\s*|\(?\d{1,3}[.)](?!\d)\s*|\d{1,3}\s*[-:]\s+)?(?:\[\s*\]\s*|[☐□🔲]\uFE0F?\s*)?(?=\S)/u;
+const MARK = /^(?:[*+\p{Dash_Punctuation}]\s+|[•‣⁃◦▪●○▫‧·]\s*|\(?\d{1,3}[.)](?!\d)\s*|\d{1,3}\s*[-:]\s+)?(?:\[\s*\]\s*|[☐□🔲]\uFE0F?\s*)?(?=\S)/u;
 const MARKED_DONE = /^(?:\[[xX✓]\]|[☑✅✓✔])/u;
 const LIST = /\b(?:items|tasks|(?:to[ -]?dos?|task|shopping|grocery)\s+list|to[ -]?dos?|things to (?:do|finish)|checklist|errands|chores|list)\b/i;
 const ORDER = /^(?:(?:please|can you|could you|would you)\s+)*(?:add|save|put|make|turn|create|log)\s+(?:(?:all|of|the|my|our|these|this|following|below|into|as|in|to|on|onto|new)\s+)*/i;
 const NOTE = /^(?:(?:please|can you|could you|would you)\s+)*(?:(?:(?:take|make|add|create|write|save|keep|store|put|turn)\s+(?:(?:this|these|that|the|whole|entire|list|items|as|in|into|my|one|a|new)\s+)*)?notes?(?:\s+to self)?|(?:write|jot) (?:this )?down)\s*(?:[:,-]\s*|\n+|$)/i;
 const NOT_A_LIST = /^(?:from|subject|sent|cc|bcc|to|date|forwarded message|https?|re|fwd)\s*:|^(?:>|\x60{3}|<\w|(?:hi|dear|hello)\s+\S+,?$)/im;
-const ends = (s: string) => s.trim().replace(/\s*[:–\u2014-]\s*$/, "").trim();
+const ends = (s: string) => s.trim().replace(/\s*[:\p{Dash_Punctuation}]\s*$/u, "").trim();
 const same = (a: string, b: string) => a.toLowerCase().trim() === b.toLowerCase().trim();
 const one = <T,>(xs: T[]) => xs.length === 1 ? xs[0] : undefined;
 
