@@ -7,6 +7,8 @@ const WORD = /[^\p{L}\p{N}]+/u;
 /** One slip apart (two in a long word): a letter wrong, missing, extra, or two swapped. */
 export function nearWord(asked: string, word: string): boolean {
   const most = asked.length >= 8 ? 2 : 1;
+  // Keep the initial fixed. A single leading substitution can turn an unrelated record into the only answer.
+  if (asked[0] !== word[0]) return false;
   // A near miss is for words, never a different bill amount, address or reference number.
   if (asked.length > 64 || Math.abs(asked.length - word.length) > most || !/^\p{L}+$/u.test(asked) || !/^\p{L}+$/u.test(word)) return false;
   let before: number[] = [], last = Array.from({ length: word.length + 1 }, (_, i) => i);

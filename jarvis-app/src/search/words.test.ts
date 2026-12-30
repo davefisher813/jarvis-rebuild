@@ -9,6 +9,12 @@ describe("search in the menu and on a list", () => {
     expect(placesFor(pages, "bills money")).toEqual([pages[1]]);
     expect(placesFor(pages, "ai")[0]).toBe(pages[3]);
   });
+  it.each([["tent", "Rent"], ["cold", "Gold"], ["pocket", "Rocket"], ["line item", "Fine Item"]])(
+    "does not change the first letter to turn %s into %s", (query, label) => {
+      expect(placesFor([{ label }], query)).toEqual([]);
+      expect(filterWords([label], query, (s) => s)).toEqual([]);
+    },
+  );
   it("requires every word on the same record and only falls back when nothing fits", () => {
     const list = ["Weekly groceries", "Weekly team meeting", "Pay the card", "Buy a cart", "Invoice 1234"];
     const search = (q: string) => filterWords(list, q, (s) => s);
