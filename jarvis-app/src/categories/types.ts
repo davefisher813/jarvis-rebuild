@@ -29,6 +29,10 @@ export type ColorSlot =
   | "olive"
   | "slate";
 
+// Slot IDs are persisted. The two pickers announce the current swatch even on older records.
+const SWATCH_NAMES: Partial<Record<ColorSlot, string>> = { teal: "silver", cyan: "periwinkle", mint: "leaf green" };
+export const swatchName = (slot: ColorSlot): string => SWATCH_NAMES[slot] ?? slot;
+
 export const COLOR_SLOTS: ColorSlot[] = [
   "orange",
   "sky",

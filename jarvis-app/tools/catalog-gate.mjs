@@ -9,7 +9,7 @@ import ts from "typescript";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { refuseBar } from "./bar-gate.mjs";
+import { BAR_COMPONENTS, refuseBar } from "./bar-gate.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const walk = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n);
@@ -126,7 +126,7 @@ export async function gate() {
   // His top bar, sharp for good (bar-gate.mjs).
   const text = (f) => readFileSync(join(ROOT, f), "utf8");
   bad.push(...refuseBar({ html: text("index.html"), sheets: readdirSync(join(ROOT, "src/styles")).filter((n) => n.endsWith(".css")).map((n) => ({ name: "styles/" + n, css: text("src/styles/" + n) })),
-    code: ["src/shell/TopBar.tsx", "src/shell/FrontSwitch.tsx"].map((n) => ({ name: n, code: text(n) })) }));
+    code: BAR_COMPONENTS.map((n) => ({ name: n, code: text(n) })) }));
   // The kit draws the orders and nothing else, and every order is a whole ruling.
   const kit = files.find((f) => f.name === "core/CorePage.tsx").code;
   if (!/LOOK_NOW: CoreLook = \{ head: ordered\("head"\), sect: ordered\("sect"\)[^,]*, line: ordered\("line"\) \}/.test(kit)) bad.push({ pick: "kit", name: "core/CorePage.tsx", at: 0, what: "the kit's look is not read from the signed orders" });

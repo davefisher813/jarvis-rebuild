@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PALETTES, PALETTE_IDS, DEFAULT_PALETTE } from "./palettes";
-import { buildPaletteCss, contrast, structureGrey } from "../../tools/paletteCss";
+import { buildPaletteCss, contrast, hex2rgb, structureGrey } from "../../tools/paletteCss";
 
 
 describe("palettes.css", () => {
@@ -46,3 +46,32 @@ for (const id of PALETTE_IDS) for (const mode of ["light", "dark"] as const) {
     }
   });
 }
+
+describe("the default and saved themes", () => {
+  it("keeps the default page, text and primary controls black and white in either order", () => {
+    const { light, dark } = PALETTES[DEFAULT_PALETTE];
+    for (const [m, page, ink] of [[light, "#FFFFFF", "#000000"], [dark, "#000000", "#FFFFFF"]] as const) {
+      expect([m.Canvas, m.Ink, m.Action, m["On action"]]).toEqual([page, ink, ink, page]);
+      for (const c of [m.Card, m.Border, m.Secondary, m["Quiet button"]]) expect(c).toMatch(/^#([A-F0-9]{2})\1\1$/);
+    }
+    expect([light.Signal, dark.Signal]).toEqual(["#B88A00", "#F3CB76"]);
+  });
+
+  it("keeps teal out of the generated themes, accent mixes, saved slots and chart tokens", () => {
+    const styles = [buildPaletteCss(), ...["components", "jarvis-design-system"].map(name =>
+      readFileSync(new URL(`../styles/${name}.css`, import.meta.url), "utf8"))];
+    const found = new Set<string>();
+    for (const css of styles) {
+      const live = css.replace(/\/\*[\s\S]*?\*\//g, "");
+      for (const m of live.matchAll(/#([\da-f]{6})\b|rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)/gi)) {
+        const [r, g, b] = m[1] ? hex2rgb(m[1]) : [Number(m[2]), Number(m[3]), Number(m[4])] as const;
+        // Green-blue hues from 155 to 194 degrees, excluding near-neutral greys.
+        const spread = Math.max(g, b) - r;
+        if (spread < 12 || Math.min(g, b) <= r) continue;
+        const hue = g >= b ? 120 + 60 * (b - r) / spread : 240 - 60 * (g - r) / spread;
+        if (hue >= 155 && hue <= 194) found.add(m[0]);
+      }
+    }
+    expect([...found]).toEqual([]);
+  });
+});

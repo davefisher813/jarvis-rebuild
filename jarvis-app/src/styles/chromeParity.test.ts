@@ -26,9 +26,9 @@ const bodies = (sel: string): string[] => {
 const joined = (sel: string) => bodies(sel).join(" ");
 
 describe("D6: the top bar is opaque and nothing reads through it", () => {
-  it("every condensed bar paints the page's own warm colour, not a translucent black or white", () => {
-    for (const sel of [".nav-bar", ".pagebar.on", ".pagebar.solid"]) {
-      const b = joined(sel);
+  it("every page bar paints the page colour before scrolling and while condensed", () => {
+    for (const sel of [".nav-bar", ".pagebar", ".pagebar.on", ".pagebar.solid"]) {
+      const b = (sel.startsWith(".pagebar.") ? joined(".pagebar") : "") + joined(sel);
       expect(b, sel + " has a ground").toMatch(/background-color:\s*var\(--bar-solid\)/);
       expect(b, sel + " is not translucent").not.toMatch(/rgba\(/);
     }

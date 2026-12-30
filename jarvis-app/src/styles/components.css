@@ -354,38 +354,26 @@ html.overlay-open { overflow: hidden; }
 .row-grow { flex: 1; min-width: 0; }
 .row-status { font-size: var(--t-meta); color: var(--tx-3); flex-shrink: 0; }
 
-/* THE APPLE PALETTE (Dave, 2026-08-21: "the exact same coloring system and
-   palette as Apple Music, for everything including our custom coloring
-   options"). The custom category slots ARE the iOS system colors now, and
-   they behave the way Apple's do: each slot has a light value and a dark
-   value, because Apple tunes every colour per appearance rather than using
-   one hex in both.
-
-   Slot names are STORAGE KEYS in user data, so they keep their names and
-   remap to the nearest system colour: sky->systemCyan, lime->systemMint,
-   sand->systemBrown, graphite->systemGray. Magenta and coral have no system
-   equivalent; they are extensions built the same way (a light/dark pair in
-   the same lightness band) rather than collapsed onto pink and orange,
-   because two of a user's categories collapsing to one colour is worse than
-   two colours Apple did not ship.
-
-   Defaults are the DARK variants (dark is the brand default); the light
-   theme overrides below. */
+/* Slot names are saved on areas and contacts. Keep those keys and their
+   order, including on initials chosen by name. Dave's no-teal ruling
+   replaces the teal, cyan and mint swatches with silver, periwinkle and
+   leaf green. Lime now matches its name in both appearances. The labels
+   in categories/types.ts describe what each picker draws. */
 :root {
   --cat-red: #FF453A; --cat-orange: #FF9F0A; --cat-sky: #64D2FF; --cat-pink: #FF375F; --cat-yellow: #FFD60A;
-  --cat-green: #30D158; --cat-blue: #0A84FF; --cat-teal: #40C8E0; --cat-graphite: #8E8E93;
+  --cat-green: #30D158; --cat-blue: #0A84FF; --cat-teal: #CBCBD1; --cat-graphite: #8E8E93;
   --cat-purple: #BF5AF2; --cat-indigo: #5E5CE6; --cat-magenta: #DA5FC4;
-  --cat-lime: #66D4CF; --cat-sand: #AC8E68; --cat-coral: #FF7A66;
+  --cat-lime: #B6E452; --cat-sand: #AC8E68; --cat-coral: #FF7A66;
   /* NINE MORE (Dave 2026-08-21: "I need way more colors"). Catalog A.1
      revised: twenty-four systemic colours, grouped by family in the picker.
      Derived, not eyeballed: each one was searched for a value that carries
      black on its fill AND clears 4.5:1 as text on the worst surface in its
      theme, so the three colour laws pass without a hand-kept exception. */
-  --cat-amber: #CC8800; --cat-rust: #D14B1A; --cat-rose: #EF064C; --cat-plum: #CF30C1; --cat-violet: #9157F4; --cat-cyan: #0CA5C0; --cat-mint: #16B67B; --cat-olive: #7EA329; --cat-slate: #5C7CA3;
+  --cat-amber: #CC8800; --cat-rust: #D14B1A; --cat-rose: #EF064C; --cat-plum: #CF30C1; --cat-violet: #9157F4; --cat-cyan: #9CA3FF; --cat-mint: #74BE47; --cat-olive: #7EA329; --cat-slate: #5C7CA3;
 }
 /* LIGHT MODE, LOCKED (Dave 2026-09-27, the light-mode colour pass-off; values
-   picked by Dave). The fifteen slots take his hex EXACTLY on every fill, dot
-   and badge. His ruling on readability ("Readable matters more"; "as close
+   picked by Dave). Amended above for the retired hues.
+   His ruling on readability ("Readable matters more"; "as close
    to what I selected and matching while being readable") sets the two
    twins: a slot's TEXT ink (--cat-tx-*) is the same hue, taken down in
    OKLCH only until it clears 4.5:1 on white, the page, surface-3 and a
@@ -398,10 +386,10 @@ html.overlay-open { overflow: hidden; }
    a different red. */
 [data-theme="light"] {
   --cat-red: #E42C18; --cat-orange: #FF8D0A; --cat-sky: #5CC4F5; --cat-pink: #FF6682; --cat-yellow: #FAC800;
-  --cat-green: #26A153; --cat-blue: #0A74FF; --cat-teal: #27CEC8; --cat-graphite: #707070;
+  --cat-green: #26A153; --cat-blue: #0A74FF; --cat-teal: #ABABB2; --cat-graphite: #707070;
   --cat-purple: #9A30CF; --cat-indigo: #3830CF; --cat-magenta: #E03EAA;
   --cat-lime: #9EDB43; --cat-sand: #C4994F; --cat-coral: #D92C12;
-  --cat-amber: #B87A00; --cat-rust: #D54815; --cat-rose: #EF0148; --cat-plum: #CF2AC2; --cat-violet: #9054F8; --cat-cyan: #0797B0; --cat-mint: #11A770; --cat-olive: #739721; --cat-slate: #577BA8;
+  --cat-amber: #B87A00; --cat-rust: #D54815; --cat-rose: #EF0148; --cat-plum: #CF2AC2; --cat-violet: #9054F8; --cat-cyan: #737DEA; --cat-mint: #50982A; --cat-olive: #739721; --cat-slate: #577BA8;
 }
 /* Every category fill declares an on-colour, and the LAW verifies the
    declaration computationally against both theme variants of the slot
@@ -453,18 +441,6 @@ html.overlay-open { overflow: hidden; }
    Each ink is that hue darkened only until it clears 4.6:1 on its own
    chip AND on the page. Derived computationally; the palette law recomputes
    the same pair. */
-/* THE ASTRA PASS (Dave's ruling, 2026-09-12): Apple's light system colours,
-   as shipped, are the palette, including as text. Twelve slots carry an
-   Apple light system colour as their fill (by VALUE: green, teal, blue,
-   indigo, purple, pink, orange and yellow under their own names, plus sky
-   which is Apple cyan #32ADE6, lime which is Apple mint #00C7BE, sand which
-   is Apple brown #A2845E, and red). For those twelve the ink and the glyph
-   are the fill itself, no longer a darkened cousin; the palette law now
-   checks that equality instead of a ratio. The red slot is the one
-   exception and takes ORANGE #FF9500 for both, because red is not a
-   category (see .cat-bg-brand): a category may not wear the tappable red.
-   The other twelve slots are derived, have no Apple twin, and keep the
-   chroma-first values below. */
 [data-theme="light"] {
   --cat-tx-red: #D12416;
   --cat-tx-orange: #9A5305;
@@ -473,7 +449,7 @@ html.overlay-open { overflow: hidden; }
   --cat-tx-yellow: #816602;
   --cat-tx-green: #037134;
   --cat-tx-blue: #0259CA;
-  --cat-tx-teal: #097370;
+  --cat-tx-teal: #54545A;
   --cat-tx-graphite: #606060;
   --cat-tx-purple: #8F21C3;
   --cat-tx-indigo: #3830CF;
@@ -486,8 +462,8 @@ html.overlay-open { overflow: hidden; }
   --cat-tx-rose: #B60137;
   --cat-tx-plum: #A22198;
   --cat-tx-violet: #7243C4;
-  --cat-tx-cyan: #056B7D;
-  --cat-tx-mint: #0B704B;
+  --cat-tx-cyan: #454BB3;
+  --cat-tx-mint: #38641F;
   --cat-tx-olive: #516B17;
   --cat-tx-slate: #466286;
 }
@@ -508,7 +484,7 @@ html.overlay-open { overflow: hidden; }
   --cat-ic-yellow: #AA8702;
   --cat-ic-green: #25A052;
   --cat-ic-blue: #0A74FF;
-  --cat-ic-teal: #099C98;
+  --cat-ic-teal: #818188;
   --cat-ic-graphite: #707070;
   --cat-ic-purple: #9A30CF;
   --cat-ic-indigo: #3830CF;
@@ -521,8 +497,8 @@ html.overlay-open { overflow: hidden; }
   --cat-ic-rose: #EF0148;
   --cat-ic-plum: #CF2AC2;
   --cat-ic-violet: #9054F8;
-  --cat-ic-cyan: #0797B0;
-  --cat-ic-mint: #109D69;
+  --cat-ic-cyan: #737DEA;
+  --cat-ic-mint: #438D22;
   --cat-ic-olive: #729521;
   --cat-ic-slate: #577BA8;
 }
@@ -564,8 +540,8 @@ html.overlay-open { overflow: hidden; }
   --cat-dtx-rose: #F783A6;
   --cat-dtx-plum: #DE87D7;
   --cat-dtx-violet: #B895F4;
-  --cat-dtx-cyan: #16B8D4;
-  --cat-dtx-mint: #1FBC83;
+  --cat-dtx-cyan: #B4B9FF;
+  --cat-dtx-mint: #88D65C;
   --cat-dtx-olive: #8CB233;
   --cat-dtx-slate: #95A9C1;
   --cat-dtx-red: #FF7F77;
@@ -587,6 +563,8 @@ html.overlay-open { overflow: hidden; }
 [data-theme="dark"] .cat-fg-magenta { color: var(--cat-dtx-magenta); }
 [data-theme="dark"] .cat-fg-sand { color: var(--cat-dtx-sand); }
 [data-theme="dark"] .cat-fg-coral { color: var(--cat-dtx-coral); }
+[data-theme="dark"] .cat-fg-cyan { color: var(--cat-dtx-cyan); }
+[data-theme="dark"] .cat-fg-mint { color: var(--cat-dtx-mint); }
 [data-theme="light"] .cat-fg-red { color: var(--cat-tx-red); }
 [data-theme="light"] .cat-fg-orange { color: var(--cat-tx-orange); }
 [data-theme="light"] .cat-fg-sky { color: var(--cat-tx-sky); }
@@ -602,6 +580,8 @@ html.overlay-open { overflow: hidden; }
 [data-theme="light"] .cat-fg-lime { color: var(--cat-tx-lime); }
 [data-theme="light"] .cat-fg-sand { color: var(--cat-tx-sand); }
 [data-theme="light"] .cat-fg-coral { color: var(--cat-tx-coral); }
+[data-theme="light"] .cat-fg-cyan { color: var(--cat-tx-cyan); }
+[data-theme="light"] .cat-fg-mint { color: var(--cat-tx-mint); }
 
 /* Add/edit form sheet layout (Tasks/Schedule). Tokens only; reuses .input,
    .segmented, .chip, .btn, .sheet-scrim, .sheet-handle. */
@@ -3131,12 +3111,7 @@ button {
   /* The faint warm material (Dave 2026-10-05): the bar is --nav-bg over a blur, with a hairline highlight on its top edge and no shadow. */
   border-top-color: var(--chrome-hairline); box-shadow: inset 0 0.5px 0 var(--rim-card); }
 
-/* === LIBRARY CHASSIS (Design 2, approved 2026-08-18, LOCKED-CSS FLAGGED) ===
-   One header for every page. The bar is sticky and TRANSPARENT at rest; the
-   moment the large title scrolls away it condenses: glass, centered title,
-   hairline, and the red energy line (the one brand moment in the chrome).
-   Large titles and search live in the scroll. Nothing collides with the
-   clock, on any page, ever again. */
+/* Page bars always paint the solid page colour, even before scrolling and outside the shell (23 December 2026). */
 /* THE LAYER OUTLINES (issue 110, 2026-10-18): Settings > Advanced > This Device, Outline the Layers. A hairline inside each of the four
    layers whose edges decide where a page and its tab bar sit, so one screenshot of a real phone says which layer is short, which is
    doubled and which is missing. Drawn inside the box (negative offset) so it never moves a thing; off unless the switch put the
@@ -3146,7 +3121,7 @@ html[data-outline-layers] .app-scroll { outline: 2px solid var(--good); outline-
 html[data-outline-layers] .pagebar { outline: 2px solid var(--blue); outline-offset: -6px; }
 html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-offset: -2px; }
 .pagebar { position: sticky; top: 0; z-index: 40; padding-top: var(--safe-top, env(safe-area-inset-top, 0px));
-  pointer-events: none; transition: background var(--dur-fast) var(--ease-out); }
+  pointer-events: none; background-color: var(--bar-solid); }
 /* THE INSET IS PAID ONCE (2026-10-17, Dave's Life screenshot: the status bar, a dead band, then "Life"). .screen
    (jarvis-design-system.css) pads its top by --safe-top for the screens that have no bar of their own, and the
    chassis bar above pads by the same inset so it clears the clock when it sticks. A screen that opens with the bar
@@ -3163,16 +3138,12 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
    centred on the bar and blind to the back label, and at --type-scale 1.4
    "Brain" painted through "What JARVIS Knows". */
 .pagebar-title { grid-column: 2; min-width: 0; text-align: center; font-size: var(--t-h3);
-  font-weight: var(--w-bold); color: var(--tx-1); opacity: 0; transition: opacity var(--dur-fast) var(--ease-out);
+  font-weight: var(--w-bold); color: var(--tx-1);
   pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pagebar-acts { display: flex; gap: var(--s-2); }
-/* THE GLASS COMES WITH THE SCROLL, NOT WITH THE TITLE (Dave 2026-08-29).
-   Both states wear the same material; .solid arrives the instant the page
-   moves, .on additionally brings the centered title. Tying the material to
-   the title left a band as tall as the hero where "Good Evening, Dave" was
-   sliding up through the iOS clock with nothing behind it. See useCondensed. */
-.pagebar.on, .pagebar.solid { background-color: var(--bar-solid); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); box-shadow: 0 0.5px 0 var(--divider); }
-.pagebar.on .pagebar-title { opacity: 1; }
+/* Scrolling adds the hairline. The centred title appears when the large title leaves. */
+.pagebar.on, .pagebar.solid { box-shadow: 0 0.5px 0 var(--divider); }
+.pagebar:not(.on) .pagebar-title { visibility: hidden; }
 /* The energy line takes the Apple Music icon gradient (red into its lighter
    stop) before fading out. Pure decoration, no text near it, so the light
    stop is safe here and nowhere else. */
@@ -3817,15 +3788,8 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
 .sheet-scrim .grp .eyebrow::after { content: none; }
 /* The one legal unlabeled gap: a trailing system cluster on a nav list
    (More 2 pick: Settings sits below a quiet 32px break). */
-/* Detail pages ride a STATIC condensed bar (iOS push-page inline title):
-   sticky glass, centered title, hairline. The 25 nav-bar surfaces become
-   chassis-consistent without per-file rewrites. */
-/* THE TOP BAR IS OPAQUE (Dave 2026-10-05, D6: "nothing reads through it"). It was 82% black (cold, not the warm charcoal)
-   in dark and 90% white in light, so a scrolled row's sender, a clipped Focus capsule and a title's red underline all
-   showed through and collided with the centred title. It is the page's own warm colour in both themes with the blur kept
-   for the edge, and the hairline carries the seam. */
+/* Detail pages use the same solid page colour and hairline. */
 .nav-bar { position: sticky; top: 0; z-index: 40; background-color: var(--bar-solid);
-  -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%);
   border-bottom: 0.5px solid var(--divider); padding-top: calc(var(--s-1) + var(--safe-top, env(safe-area-inset-top, 0px))); }
 /* The condensed title is the condensed title, whichever bar is drawing it.
    AMENDED 2026-09-26 (audit leftovers): it was position: absolute, left 0,
@@ -5222,8 +5186,7 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
   flex: 1 1 auto; min-height: 200px;
   padding: var(--s-6) var(--s-6) var(--s-8); gap: var(--s-2); }
 
-/* The seal. Big and calm and teal: this screen is a state, not an error, and
-   it must never wear the color of a problem. */
+/* The seal uses the mail slot. A closed inbox is an ordinary state. */
 .mail-door-seal { width: 64px; height: 64px; border-radius: var(--r-circle);
   display: flex; align-items: center; justify-content: center;
   background: var(--press-1); margin-bottom: var(--s-3); }

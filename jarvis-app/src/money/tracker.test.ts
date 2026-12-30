@@ -113,7 +113,7 @@ describe("category colours", () => {
   // ROUND 2 (2026-10-05): "Spending by Category is an 11-colour rainbow with near-duplicate hues", two reds beside the brand red
   // and three of amber, orange and yellow. Those hues are the Colour Key's (late, due soon), so a category never wears one:
   // Overdraft is the one red, and every other named category and every fallback sits clear of red, orange, amber and yellow.
-  it("no category but Overdraft wears the key's red, orange, amber or yellow, and no two named ones share a colour", () => {
+  it("keeps teal out of the chart, reserves warm hues for Overdraft and distinguishes each named category", () => {
     const hue = (hex: string) => {
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
       const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
@@ -122,15 +122,21 @@ describe("category colours", () => {
       return (h * 60 + 360) % 360;
     };
     const warm = (h: number) => h >= 0 && (h <= 70 || h >= 345);
+    const teal = (h: number) => h >= 155 && h <= 195;
     const named = ["Restaurants", "Fast Food", "Supermarkets and Groceries", "Food and Beverage Store", "Golf", "Sporting Goods",
-      "Digital Purchase", "Subscription", "Service", "Charities and Non-Profits", "Overdraft", "Other"];
+      "Digital Purchase", "Subscription", "Service", "Charities and Non-Profits", "Overdraft", "Income", "Other"];
     for (const n of named) {
+      expect(teal(hue(categoryColor(n))), n).toBe(false);
       if (n === "Overdraft") { expect(warm(hue(categoryColor(n)))).toBe(true); continue; }
       expect(warm(hue(categoryColor(n))), n + " is warm: " + categoryColor(n)).toBe(false);
     }
     expect(new Set(named.map((n) => categoryColor(n))).size).toBe(named.length);
-    // An unknown category's stable fallback is clear of the key's warm hues too.
-    for (let i = 0; i < 40; i++) expect(warm(hue(categoryColor("Unlisted " + i, i)))).toBe(false);
+    // Walk every fallback by holding the category fixed while the index changes.
+    for (let i = 0; i < 40; i++) {
+      const h = hue(categoryColor("Unlisted", i));
+      expect(warm(h)).toBe(false);
+      expect(teal(h)).toBe(false);
+    }
   });
 
   it("Other is always offered, so a new transaction has somewhere to go", () => {

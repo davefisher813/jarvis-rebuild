@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { createServer, type ViteDevServer } from "vite";
 import { chromium, type Browser, type Page } from "playwright";
 // @ts-expect-error a plain module, run by the build as it is
-import { BAND, refuseBar } from "../../tools/bar-gate.mjs";
+import { BAND, BAR_COMPONENTS, refuseBar } from "../../tools/bar-gate.mjs";
 
 // THE TOP BAR IS SHARP, FOR GOOD (Dave, 23 December 2026, off his phone: "I want this fixed forever."). iOS blurs the top of the page itself, above
 // everything the app paints. Three builds tried to switch that off and none did, so on an iPhone the bar stands below it. The gate refuses a
@@ -17,7 +17,7 @@ const at = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 const real = () => ({
   html: at("index.html"),
   sheets: readdirSync("src/styles").filter((n) => n.endsWith(".css")).map((n) => ({ name: n, css: at("src/styles/" + n) })),
-  code: ["TopBar", "FrontSwitch"].map((n) => ({ name: n, code: at(`src/shell/${n}.tsx`) })),
+  code: (BAR_COMPONENTS as string[]).map((name) => ({ name, code: at(name) })),
 });
 type Src = ReturnType<typeof real>;
 const off = (change: (s: Src) => void) => { const s = real(); change(s); return (refuseBar(s) as { what: string }[]).map((b) => b.what); };
@@ -29,6 +29,9 @@ describe("the build refuses a blurred top bar", () => {
 
   it.each([
     [".shell-bar { backdrop-filter: blur(20px); }"], [".shell-bar { -webkit-backdrop-filter:blur(8px) }"], [".shell-bar .front-switch .seg { filter: blur(1px); }"],
+    [".pagebar.on, .pagebar.solid { backdrop-filter: blur(22px) saturate(160%); }"], [".nav-bar { -webkit-backdrop-filter: blur(20px); }"],
+    [".nav-bar:has(+ .core-hero) { backdrop-filter: blur(22px); }"], [".pagebar-title { filter: blur(1px); }"], [".nav-bar:active { backdrop-filter: blur(4px); }"], [".pagebar { background-color: transparent; }"],
+    [".nav-bar { background: var(--bar-solid); background-color: rgba(0,0,0,0.6); }"], [".shell-bar:active { filter: blur(2px); }"],
     [".shell-bar > .shell-btn { opacity: 0.8; }"], [".shell-brand { transform: scale(0.98); }"], ["html[data-theme] :is(.btn, .back-pill) { -webkit-backdrop-filter: blur(4px); }"],
     [".app-shell { filter: blur(2px); }"], ["body { opacity: .9; }"], ["@media (max-width: 430px) { .shell-bar { mask-image: linear-gradient(#000, transparent); } }"],
     [".shell-bar { background: rgba(255,255,255,0.7); }"], [".shell-bar { background-color: transparent; }"], [".shell-bar::before { backdrop-filter: blur(9px); }"],
@@ -48,6 +51,10 @@ describe("the build refuses a blurred top bar", () => {
   it.each([[".sheet-scrim { backdrop-filter: blur(6px); }"], ["html[data-theme=\"dark\"] .sheet-scrim { -webkit-backdrop-filter: blur(6px) saturate(120%); }"]])("refuses a sheet that blurs the page and the bar behind it: %s", (css) => expect(plant(css)).toHaveLength(1));
 
   it("leaves what is not the bar alone", () => expect(plant(".sheet-scrim { background: var(--scrim); } .sheet-scrim > .card { filter: none; } .shell-bar ~ .app-scroll .x { opacity: 0.5; } .back-pill:active { opacity: 0.85; }")).toEqual([]));
+
+  it("checks inline filters on the shared page header too", () => {
+    expect(off((s) => { s.code.find((c) => c.name === "src/shared/PageHeader.tsx")!.code += '<header style={{ WebkitBackdropFilter: "blur(9px)" }} />'; })).toHaveLength(1);
+  });
 
   it("is part of the build", () => {
     expect(at("tools/catalog-gate.mjs")).toMatch(/bad\.push\(\.\.\.refuseBar\(/);
@@ -102,6 +109,20 @@ describe("the real app on an iPhone's screen, 430 wide", () => {
     expect([v.bar.left, v.bar.top, v.bar.width, v.pinned]).toEqual([0, 0, 430, "fixed"]);
     expect(v.ground).toMatch(/^rgb\(/); // rgba( would be see-through
     expect(v.soft).toEqual([]);
+  });
+
+  it("keeps each page bar solid outside the shell too, before scrolling and after", async () => {
+    const bars = await page.evaluate(() => ["nav-bar", "pagebar", "pagebar solid", "pagebar solid on"].map((name) => {
+      const el = document.createElement("div");
+      el.className = name;
+      document.body.append(el);
+      const css = getComputedStyle(el);
+      const result = { name, ground: css.backgroundColor, filter: css.filter, backdrop: css.backdropFilter };
+      el.remove();
+      return result;
+    }));
+    const { ground } = await look();
+    for (const bar of bars) expect(bar, bar.name).toMatchObject({ ground, filter: "none", backdrop: "none" });
   });
 
   // Dave's recording, 23 December 2026: with the keyboard up iOS slid the whole app up, the bar left the screen and his messages ran under the

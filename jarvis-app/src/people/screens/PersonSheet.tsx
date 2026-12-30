@@ -2,7 +2,7 @@ import { useKeptDraft, useKeepDraft } from "../../shared/keptDraft";
 import DraftNote from "../../shared/DraftNote";
 import { useState } from "react";
 import type { PersonData } from "../types";
-import type { ColorSlot } from "../../categories/types";
+import { swatchName, type ColorSlot } from "../../categories/types";
 import { AVATAR_COLORS } from "../types";
 import { LABEL_CHIPS } from "../views";
 import { FormSheet, Group, Row, FieldRow, MenuRow, TextRow, Strip, DeleteRow } from "../../shared/FormSheet";
@@ -214,7 +214,7 @@ export default function PersonSheet({
                 {color === "red" && <Check className="ic" aria-hidden="true" />}
               </button>
               {AVATAR_COLORS.map((sl) => (
-                <button key={sl} type="button" aria-label={sl} aria-pressed={color === sl} className={"swatch cat-bg-" + sl + (color === sl ? " sel" : "")} onClick={() => setColor(sl)}>
+                <button key={sl} type="button" aria-label={swatchName(sl)} aria-pressed={color === sl} className={"swatch cat-bg-" + sl + (color === sl ? " sel" : "")} onClick={() => setColor(sl)}>
                   {color === sl && <Check className="ic" aria-hidden="true" />}
                 </button>
               ))}

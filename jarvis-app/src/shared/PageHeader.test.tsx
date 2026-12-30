@@ -3,12 +3,9 @@ import { describe, it, expect } from "vitest";
 import { render, act } from "@testing-library/react";
 import PageHeader from "./PageHeader";
 
-// SHARED-F-01 (2026-09-05). The page bar earns its glass from a `scrolled`
-// signal that read window.scrollY and listened on window. The app scrolls
-// .app-scroll, a fixed-height box inside .app-shell, so window.scrollY is 0
-// forever and a scroll event on an element does not bubble to window: the
-// signal has never been true inside the app, and the large title slid up under
-// the iOS clock with the bar still fully transparent.
+// SHARED-F-01 (2026-09-05). The scroll signal adds a hairline to the solid bar.
+// The app scrolls .app-scroll inside .app-shell. Window.scrollY stays at zero,
+// and a scroll event on an element does not bubble to window.
 //
 // jsdom has no layout, so scrollTop has to be planted the way useChipInView's
 // test plants offsetWidth. What this holds is the WIRING, which is the whole
@@ -27,16 +24,16 @@ function Shell() {
 const plant = (el: Element, top: number) =>
   Object.defineProperty(el, "scrollTop", { value: top, configurable: true });
 
-describe("SHARED-F-01: the page bar glass follows the box that actually scrolls", () => {
-  it("turns the glass on when .app-scroll moves, not when window does", () => {
+describe("SHARED-F-01: the page bar hairline follows the box that actually scrolls", () => {
+  it("adds the hairline when .app-scroll moves", () => {
     const { container } = render(<Shell />);
     const bar = container.querySelector(".pagebar")!;
     const scroller = container.querySelector(".app-scroll")!;
-    expect(bar.className, "transparent at rest").not.toMatch(/\bsolid\b/);
+    expect(bar.className, "no hairline at rest").not.toMatch(/\bsolid\b/);
 
     plant(scroller, 120);
     act(() => { scroller.dispatchEvent(new Event("scroll")); });
-    expect(bar.className, "glass the moment the page moves").toMatch(/\bsolid\b/);
+    expect(bar.className, "hairline the moment the page moves").toMatch(/\bsolid\b/);
   });
 
   it("turns it back off when the page returns to the top", () => {
@@ -53,7 +50,7 @@ describe("SHARED-F-01: the page bar glass follows the box that actually scrolls"
 
   // The bug, stated as a test: a window scroll event carries no information
   // about a box that scrolls itself, and this is what used to be listened for.
-  it("a scroll on window alone does not turn the glass on", () => {
+  it("a scroll on window alone does not add a hairline", () => {
     const { container } = render(<Shell />);
     const bar = container.querySelector(".pagebar")!;
     plant(container.querySelector(".app-scroll")!, 0);
@@ -62,7 +59,7 @@ describe("SHARED-F-01: the page bar glass follows the box that actually scrolls"
   });
 
   // The fallback has to survive: a page whose document really is the scroller
-  // (the preview harness, a test) still gets its glass.
+  // (the preview harness, a test) still gets its hairline.
   it("falls back to window when nothing above the probe scrolls", () => {
     const { container } = render(<PageHeader title="Today" lead="What matters today." />);
     const bar = container.querySelector(".pagebar")!;

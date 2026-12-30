@@ -24,6 +24,17 @@ describe("CategorySheet", () => {
     expect(onSave).toHaveBeenCalledWith({ name: "Travel", color: "green", icon: "heart", kind: "plain", season: undefined, workHours: undefined });
   });
 
+  it.each([["teal", "silver"], ["cyan", "periwinkle"], ["mint", "leaf green"]] as const)(
+    "labels a saved %s swatch as %s and preserves its key on save", (color, label) => {
+      const onSave = vi.fn();
+      render(<CategorySheet mode="edit" initial={{ name: "Travel", color }} onSave={onSave} onCancel={() => {}} />);
+      expect(screen.getByLabelText(label)).toHaveAttribute("aria-pressed", "true");
+      expect(screen.queryByLabelText(color)).toBeNull();
+      fireEvent.click(screen.getByText("Save"));
+      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ color }));
+    },
+  );
+
   // B12's fix (MoneyFlow's Account/Payday sheets), generalized: Save used to
   // fire onSave every tap, so a fast double-tap wrote the area twice.
   it("a fast double-tap on Save only fires once, and the button says so", () => {
