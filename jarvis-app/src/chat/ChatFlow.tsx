@@ -1755,7 +1755,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     void payOwed(boxKey, fileStore, chat).then((any) => {
       if (liveOwner.current !== owner || !here.current) return;
       if (owes(boxKey) && !payLater.current) payLater.current = setTimeout(() => payUp.current(), OWED_AGAIN_MS);
-      if (any) return reload();
+      // A job waiting for its files can go as soon as they are saved.
+      if (any) { void team.go(); return reload(); }
     }).catch(() => {});
   };
   useEffect(() => {
