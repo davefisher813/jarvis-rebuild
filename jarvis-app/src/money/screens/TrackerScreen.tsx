@@ -173,7 +173,7 @@ export default function TrackerScreen({ onBack, openNew }: {
           title="Try It With Sample Data"
           sub={`${SAMPLE_TX_COUNT} Made-Up Transactions`}
           action={{ label: seeding ? "Adding…" : "Add", onClick: () => void runSeed() }}
-          onOpen={() => void runSeed()} onDismiss={() => putAway("money.seed")} />
+          onOpen={() => void runSeed()} onDismiss={() => putAway("money.seed")} dismissButton />
         </div>
       )}
       {hasSample && !isAway("money.sample") && (
@@ -182,7 +182,7 @@ export default function TrackerScreen({ onBack, openNew }: {
           title="This Is Sample Data"
           sub="None of It Is Yours"
           action={{ label: "Remove", onClick: () => void takeSampleOut() }}
-          onOpen={() => setTab("transactions")} onDismiss={() => putAway("money.sample")} />
+          onOpen={() => setTab("transactions")} onDismiss={() => putAway("money.sample")} dismissButton />
         </div>
       )}
       {failed && !loaded && <LoadFailed what="Your Tracker" onRetry={() => void reload()} />}

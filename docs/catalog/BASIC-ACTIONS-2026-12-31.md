@@ -42,6 +42,14 @@ of thing. What was missing was built. The workout pages and the date rules belon
 - **Health, All Data** listed every record and could not add one. Add is on its head and opens Log Something, on an empty account too.
 - One glass of water is "1 Glass".
 
+## Batch 3, from the second look (dark, and every page empty)
+
+- **Dismiss was drawn over a notice's own words** wherever a notice stood on the page instead of in a card: "Couldn't Check Today's
+  Suggestions", the Tracker's sample offer (under its Add button), a first step on Tasks. Its swipe tray showed at rest. The tray hides until the row
+  moves (`styles/corePage.css`), and those four notices carry the close button in sight, so a swipe is not the only way.
+- **An unconnected Email** put its one button half a page below the words it answers. It stands under them.
+- Contacts' file line says Import from File, the words its menu already used.
+
 ## For his word, not made
 
 - **A contact's Edit** opens the contact's page, and that page's Edit opens the form (detail B, signed 29 December). One Edit that opens the

@@ -369,8 +369,8 @@ describe("TodaySuggestions AI failure is honest, not silent (S4-Q27)", () => {
     render(<NotesProvider userId="u-err3"><TodaySuggestions ai={failingAI(500, "upstream blew up")} /></NotesProvider>);
     await waitFor(() => expect(screen.getByText(/^Couldn't Check Today's Suggestions/)).toBeInTheDocument());
     fireEvent.click(screen.getByText(/^Couldn't Check Today's Suggestions/));
-    await waitFor(() => expect(screen.getByText("Dismiss")).toBeInTheDocument());
-    fireEvent.click(screen.getByText("Dismiss"));
+    // A button in sight, not a swipe's tray (31 December 2026).
+    fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
     await waitFor(() => expect(screen.queryByText(/Couldn't Check Today's Suggestions/)).not.toBeInTheDocument());
   });
 

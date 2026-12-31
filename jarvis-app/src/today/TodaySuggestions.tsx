@@ -534,6 +534,7 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
         title="Couldn't Check Today's Suggestions"
         foot={aiError.reason ? <div className="pad-x"><div className="notice-why">{aiError.reason}</div></div> : undefined}
         onDismiss={() => setAiError(null)}
+        dismissButton
       />
     );
   }

@@ -275,7 +275,7 @@ export default function PeopleListPage({
               here said the same thing. */}
         </div>
         {/* The empty page says a file will do, so it holds the way to pick one (31 December 2026): it stood behind the head's More alone. */}
-        {onImportFile && <div className="core-tools core-tools-under"><CoreDoor mark={lineMark("file")} onClick={() => fileRef.current?.click()}>Bring In Contacts From a File</CoreDoor></div>}
+        {onImportFile && <div className="core-tools core-tools-under"><CoreDoor mark={lineMark("file")} onClick={() => fileRef.current?.click()}>Import from File</CoreDoor></div>}
         </>
       ) : (
         <>
