@@ -10,10 +10,16 @@ import { ENTITY_NOTE, type NoteData } from "../notes/types";
 // the Trash's store at all: it carries its own deleted date (data/trash.ts), so it is counted from the notes.
 export const KIND_REMINDER = "reminder";
 const TASK = "task";
+/** What a page of Finances deletes: its bills and its accounts. And the Tracker's: its accounts and its subscriptions. */
+export const KIND_FINANCES = "finances", KIND_TRACKER = "tracker";
 
 /** Whether a Trash entry is of the kind a list asked for. */
 export function ofKind(e: Pick<TrashEntry, "entityType" | "data">, kind: string): boolean {
   if (kind === KIND_REMINDER) return e.entityType === TASK && !!(e.data as { reminder?: unknown }).reminder;
+  // A bill kept as a task (before the ledger) is deleted as one, and Finances asks for it as a bill.
+  if (kind === "money_bill") return e.entityType === kind || (e.entityType === TASK && !!(e.data as { bill?: unknown }).bill);
+  if (kind === KIND_FINANCES) return e.entityType === "account" || ofKind(e, "money_bill");
+  if (kind === KIND_TRACKER) return e.entityType === "money_account" || e.entityType === "money_sub";
   return e.entityType === kind;
 }
 

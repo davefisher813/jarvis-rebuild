@@ -151,7 +151,7 @@ export function allRecords(inp: RecordInputs): DataRecord[] {
       : l.data.value == null ? null
       : def.data.type === "scale5" ? `${trim(l.data.value)}/5`
       : def.data.type === "minutes" ? (Number.isInteger(l.data.value) ? spanLabel(l.data.value) : `${trim(l.data.value)} Min`)
-      : lineCase(`${trim(l.data.value)}${def.data.unit ? " " + def.data.unit : ""}`);
+      : lineCase(`${trim(l.data.value)}${def.data.unit ? " " + (l.data.value === 1 && def.data.unit === "glasses" ? "glass" : def.data.unit) : ""}`);
     out.push({
       id: "m-" + l.id, category: cat, date: l.data.date, at: l.data.at,
       title: def.data.name, value, detail: null, source: "Logged by hand",

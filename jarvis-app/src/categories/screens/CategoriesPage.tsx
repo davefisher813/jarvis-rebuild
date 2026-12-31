@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Category } from "../types";
 import { catIcon } from "../icons";
 import LargeTitleNav from "../../shared/LargeTitleNav";
@@ -19,7 +19,10 @@ export default function CategoriesPage({
   onBack,
   onReorder,
   back = "All Areas",
+  foot,
 }: {
+  /** The list's last line: its own Recently Deleted, when there is something in it. */
+  foot?: ReactNode;
   back?: string;
   categories: Category[];
   onEdit: (id: string) => void;
@@ -82,6 +85,7 @@ export default function CategoriesPage({
         </div>
         )}
       </div>
+      {foot}
     </div>
   );
 }

@@ -250,6 +250,7 @@ export default function BrainFlow({ openKey, openNonce, onKeyConsumed, routineBl
           onOpenContacts={() => { setPersonId(undefined); setOpen({ key: "contacts", name: "Contacts" }); }}
           onOpenTask={onOpenEntity ? (id) => onOpenEntity("task", id) : undefined}
           onOpenGoal={onOpenEntity ? (id) => onOpenEntity("goal", id) : undefined}
+          onOpenEvent={onOpenEntity ? (id) => onOpenEntity("event", id) : undefined}
           onChanged={() => void loadCats()}
           autoOpenGym={autoOpenGym}
           gymNonce={gymNonce}

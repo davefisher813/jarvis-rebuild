@@ -1,4 +1,5 @@
 import { useRecentlyDeleted } from "../shared/RecentlyDeleted";
+import RowActionSheet from "../shared/RowActionSheet";
 import { recordReads } from "../ai/whatItSees";
 import { useSaysSpot } from "../shell/lastPlace";
 import { mayRead, type SeeKey } from "../ai/aiGate";
@@ -386,9 +387,9 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
   // B10/B12 (2026-08-23): this was the worst one in the audit. Deleting a
   // person removed the contact AND every fact recorded about them, with no
   // guard, no toast, and no undo. The row simply stopped existing.
-  const onDelete = async () => {
-    if (sheet.kind !== "edit") return;
-    const keptId = sheet.id;
+  // From the edit form, the contact's sheet or its row's menu, the one way (31 December 2026): the last two offered no delete at all.
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const onDelete = async (keptId: string) => {
     const kept = list.find((x) => x.id === keptId)?.data;
     // The unfiling the comment below assumed away: Undo repairs a deleted
     // person's links only because the recreate reuses their id. A delete
@@ -399,8 +400,8 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
     // connection target instead of pretending it is live (HMN-F-18).
     let unfiled: UnfiledFromPerson = { tasks: [], decisions: [] };
     const ok = await attemptWrite(async () => {
-      unfiled = await unfilePerson(sheet.id, tasksSvc, decisionsSvc);
-      await people.remove(sheet.id);
+      unfiled = await unfilePerson(keptId, tasksSvc, decisionsSvc);
+      await people.remove(keptId);
     });
     if (!ok) return; // the sheet stays open rather than closing over a failure
     setSheet({ kind: "closed" });
@@ -816,7 +817,7 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
       } : undefined}
       categories={categories}
       onSave={onSave}
-      onDelete={sheet.kind === "edit" ? onDelete : undefined}
+      onDelete={sheet.kind === "edit" ? () => onDelete(sheet.id) : undefined}
       onCancel={() => setSheet({ kind: "closed" })}
     />
   );
@@ -900,6 +901,8 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
         onConfirmFlag={(id) => { const p = list.find((x) => x.id === id); if (p) void confirmFlag(p); }}
         onClearFlag={(id) => { const p = list.find((x) => x.id === id); if (p) void clearFlag(p); }}
         onOpen={setPeek}
+        onEditPerson={(id) => setSheet({ kind: "edit", id })}
+        onDeletePerson={setDeleting}
         onAdd={() => setSheet({ kind: "new" })}
         onImportFile={onImportFile}
         repairs={repairs}
@@ -916,7 +919,11 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
       {importEl}{compareEl}
       {mappingEl}
       {peek && <RecordDoor open={{ kind: "person", id: peek }} onClose={() => setPeek(null)}
+        // DELETE STANDS LAST, as on every other kind (31 December 2026). Edit goes on to the contact's own page (detail B).
+        personActions={(p) => [{ label: "Delete Contact", icon: "trash", onRun: () => setDeleting(p.id) }]}
         onEdit={(r) => { setPeek(null); if (r.kind === "person") setOpenId(r.id); else onOpenItem?.(r.kind, r.id); }} />}
+      {deleting && <RowActionSheet title={`Delete ${list.find((p) => p.id === deleting)?.data.name ?? "This Contact"}?`} onCancel={() => setDeleting(null)}
+        actions={[{ label: "Delete Contact", destructive: true, onPick: () => { const id = deleting; setDeleting(null); void onDelete(id); } }]} />}
     </div>
   );
 }
