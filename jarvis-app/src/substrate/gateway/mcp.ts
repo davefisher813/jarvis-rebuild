@@ -24,6 +24,36 @@ import { AGENT_METHODS, PARAM_SCHEMAS, PROTOCOL_VERSION, type AgentMethod } from
 export const AGENT_KEY_PREFIX = "jarvis_agent_";
 /** The MCP revisions this door speaks; the newest is answered when a client asks for one it does not know. */
 export const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
+/** The stateless revision (official MCP schema: draft, published as 2026-07-28). It has no initialize handshake:
+ *  a client opens with server/discover and stamps every later request's params._meta with
+ *  io.modelcontextprotocol/protocolVersion. It is deliberately NOT in MCP_VERSIONS — those are the session
+ *  revisions initialize negotiates — but discover advertises it, and a request carrying its _meta stamp is
+ *  answered in its shape (see stateless() below). */
+export const STATELESS_VERSION = "2026-07-28";
+const STATELESS_META_VERSION = "io.modelcontextprotocol/protocolVersion";
+/** Cache hints the stateless revision requires on discover and on its list-shaped results (the schema's
+ *  CacheableResult: cacheScope and ttlMs are required fields there, not decoration). Discover's answer names
+ *  nothing user-specific — the same capabilities and instructions for every caller, and no connection is
+ *  resolved to build it — so its scope is honestly "public"; a list answered under a caller's key is "private",
+ *  reusable only inside that same authorization. */
+const DISCOVER_TTL_MS = 300_000;
+const LIST_TTL_MS = 60_000;
+
+/** Is this message an exchange of the stateless revision? Its mark is the per-request version stamp in
+ *  params._meta: the official draft schema's RequestMetaObject makes io.modelcontextprotocol/protocolVersion a
+ *  required key there, and no session revision sends it. Session clients (Claude included) never carry the
+ *  stamp, so their answers stay byte-for-byte what they were before round 8. */
+function stateless(params: Record<string, unknown>): boolean {
+  const meta = params._meta;
+  return !!meta && typeof meta === "object" && typeof (meta as Record<string, unknown>)[STATELESS_META_VERSION] === "string";
+}
+
+/** A list-shaped answer: the bare list for the session revisions, and the stateless revision's full shape when
+ *  the request carries its stamp — resultType, cacheScope and ttlMs are all REQUIRED fields of its list results
+ *  (ListToolsResult, ListResourcesResult, ListPromptsResult, ListResourceTemplatesResult in the draft schema). */
+function listResult(params: Record<string, unknown>, key: string, items: unknown[]): Record<string, unknown> {
+  return stateless(params) ? { resultType: "complete", [key]: items, cacheScope: "private", ttlMs: LIST_TTL_MS } : { [key]: items };
+}
 const SERVER_INFO = { name: "haigen", title: "HAiGEN", version: "1.0.0" };
 const INSTRUCTIONS =
   "HAiGEN is Dave's life organizer; you are one of his assistants; start with checkin: it leads with the intake (his next day, what is " +
@@ -489,10 +519,13 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
         const asked = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
         const negotiated = (MCP_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_VERSIONS[0];
         // The capabilities are answered in the shape of the revision negotiated. The events extension exists
-        // only in the newest revision; naming it to a client that negotiated an older one (ChatGPT negotiates
-        // 2025-06-18 or older, Claude the newest) hands that client a capabilities object its own revision does
-        // not define, and a strict scan refuses the whole handshake — no tools at all. Older clients are told
-        // tools only; the newest keeps the extension, so Claude's events read is untouched.
+        // only in the newest session revision; naming it to a client that negotiated an older one hands that
+        // client a capabilities object its own revision does not define, and a strict scan refuses the whole
+        // handshake — no tools at all. Older clients are told tools only; the newest keeps the extension, so
+        // Claude's events read is untouched. (An earlier version of this note said ChatGPT negotiates
+        // 2025-06-18 or older. Round 7's log line disproved that: on Refresh, ChatGPT's connector never sends
+        // initialize at all — it opens with server/discover, the stateless revision's method, and stops there.
+        // See the discover case below.)
         answers.push(ok(id, {
           protocolVersion: negotiated,
           capabilities: negotiated === MCP_VERSIONS[0] ? SERVER_CAPABILITIES : { tools: { listChanged: false } },
@@ -502,10 +535,12 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
         break;
       }
       case "ping":
-        answers.push(ok(id, {}));
+        // EmptyResult is the bare Result: no fields in the session revisions, and resultType required in the
+        // stateless one (the draft schema's Result). The stamp decides, so a session client's {} stays {}.
+        answers.push(ok(id, stateless(params) ? { resultType: "complete" } : {}));
         break;
       case "tools/list":
-        answers.push(ok(id, { tools: MCP_TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations })) }));
+        answers.push(ok(id, listResult(params, "tools", MCP_TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations })))));
         break;
       case "tools/call": {
         callTool = safeWord(params.name);
@@ -517,13 +552,28 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
           noteMcp({ method: "tools/call", conn: connId, outcome: "unauthorized", tool: callTool, gatewayStatus: callStatus, framing });
           return unauthorized(req.origin, req.path);
         }
-        // What somebody said comes first, then what matters to him.
+        // What somebody said comes first, then what matters to him. A stateless-revision call also carries
+        // resultType: CallToolResult requires it there (draft schema), and no session revision defines it.
         const lead = [roomLead(out.body), intakeLead(out.body)].filter(Boolean).join("\n\n");
-        answers.push(ok(id, { content: [...(lead ? [{ type: "text", text: lead }] : []), { type: "text", text: JSON.stringify(out.body) }], isError: out.status >= 400 }));
+        answers.push(ok(id, { content: [...(lead ? [{ type: "text", text: lead }] : []), { type: "text", text: JSON.stringify(out.body) }], isError: out.status >= 400, ...(stateless(params) ? { resultType: "complete" } : {}) }));
         break;
       }
       case "server/discover":
-        answers.push(ok(id, { capabilities: SERVER_CAPABILITIES, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS, supportedVersions: [...MCP_VERSIONS] }));
+        // The stateless revision's opening move, and — round 7's log line proved — the ONLY request ChatGPT's
+        // Refresh sends. Its answer is the official DiscoverResult (modelcontextprotocol schema, draft;
+        // byte-identical in 2026-07-28): the required fields are resultType, capabilities, supportedVersions,
+        // cacheScope and ttlMs, and the type carries no serverInfo. Until round 8 this answer omitted
+        // resultType, cacheScope and ttlMs and carried serverInfo instead, so a client validating against the
+        // schema refused the whole answer: HTTP 200, a result, and no second request, ever. supportedVersions
+        // leads with the stateless revision itself, then the session revisions initialize negotiates.
+        answers.push(ok(id, {
+          resultType: "complete",
+          capabilities: SERVER_CAPABILITIES,
+          supportedVersions: [STATELESS_VERSION, ...MCP_VERSIONS],
+          instructions: INSTRUCTIONS,
+          cacheScope: "public",
+          ttlMs: DISCOVER_TTL_MS,
+        }));
         break;
       case "events/list":
         answers.push(ok(id, { resultType: "complete", events: [ROOM_EVENT] }));
@@ -547,9 +597,9 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
         else noteMcp({ method: "events/stream", conn: connId, outcome: "stream", framing: "sse" });
         return streamed;
       }
-      case "resources/list": answers.push(ok(id, { resources: [] })); break;
-      case "resources/templates/list": answers.push(ok(id, { resourceTemplates: [] })); break;
-      case "prompts/list": answers.push(ok(id, { prompts: [] })); break;
+      case "resources/list": answers.push(ok(id, listResult(params, "resources", []))); break;
+      case "resources/templates/list": answers.push(ok(id, listResult(params, "resourceTemplates", []))); break;
+      case "prompts/list": answers.push(ok(id, listResult(params, "prompts", []))); break;
       default:
         answers.push(rpcError(id, -32601, "Method not found."));
     }

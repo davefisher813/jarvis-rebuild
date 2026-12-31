@@ -245,6 +245,71 @@ with. Whatever that line says is where round 8 starts; until it is read, there i
 round 5 `iss` branch (`fix-mcp-tools-5-iss-2026-12-31`) remains separate and unmerged, as before, so each
 readout stays one variable at a time.
 
+## Round 8: the discover answer was malformed — three required fields missing (31 December 2026)
+
+The readout round 7 was built for, from one real Refresh click against the live build:
+
+- `[mcp] method=server/discover conn=- outcome=result framing=sse` — 2026-12-31 01:49:20.089 EST, request
+  id `vqv8r-1798699760089-2dda2c7b051e`, answered 200 in 23ms. No follow-up request of any kind.
+
+ChatGPT's connector is discovery-first. Its one POST is `server/discover`, its opening move; in eight rounds it
+has never sent initialize or tools/list on Refresh at all. Every earlier round probed the initialize-first flow,
+which works perfectly from a terminal — and is a flow this client does not use to refresh its tools.
+
+One correction to how this round was framed: `server/discover` is not a 2025-11-25 method. The official
+2025-11-25 schema (modelcontextprotocol/modelcontextprotocol, `schema/2025-11-25/schema.json`) contains no
+discover method and no DiscoverResult at all. The method is defined by the draft schema, byte-identical in the
+published 2026-07-28 schema — the stateless revision: no initialize handshake, a discover opening, and every
+later request stamped in `params._meta` with `io.modelcontextprotocol/protocolVersion` (a required key of that
+revision's RequestMetaObject).
+
+The root cause, proven field by field against that official schema. DiscoverResult's required fields are
+`resultType`, `capabilities`, `supportedVersions`, `cacheScope` and `ttlMs`; the type has no `serverInfo`
+property at all. The door's answer was `{ capabilities, serverInfo, instructions, supportedVersions }`:
+**`resultType`, `cacheScope` and `ttlMs` were missing, and `serverInfo` was sent in their place.** A client
+validating the answer against the schema refuses it whole — which is exactly the observed behaviour: an HTTP
+200 carrying a result, then silence, and "Couldn't update the app. Try again".
+
+The same audit over the other answers, both revisions:
+
+- Session revisions (official 2025-11-25 schema): all conformant, and unchanged by this round. InitializeResult
+  requires `capabilities`, `protocolVersion`, `serverInfo` (instructions optional) — the door returns exactly
+  those, and that schema defines no `resultType` anywhere, so initialize must not grow one. ListToolsResult
+  requires only `tools`; CallToolResult requires `content` (`isError` is a defined optional property); the
+  empty list results require only their array; ping's EmptyResult requires nothing.
+- The stateless revision (draft / 2026-07-28 schema): the base Result requires `resultType`; ListToolsResult,
+  ListResourcesResult, ListPromptsResult and ListResourceTemplatesResult each require `resultType`,
+  `cacheScope`, `ttlMs` and their array; CallToolResult requires `content` and `resultType`. There is no
+  InitializeResult in this revision — it has no initialize.
+
+What changed, in `src/substrate/gateway/mcp.ts`:
+
+- `server/discover` is answered with the official DiscoverResult: `resultType: "complete"`, the capabilities,
+  `supportedVersions` leading with `2026-07-28` followed by the session revisions, the instructions,
+  `cacheScope: "public"` (the answer names nothing user-specific and resolves no connection — `conn=-` in the
+  log line is the same fact) and `ttlMs: 300000`. `serverInfo` is gone from this answer.
+- The shared methods gain the stateless fields only when the request carries the revision's stamp
+  (`params._meta` holding `io.modelcontextprotocol/protocolVersion`): tools/list and the three empty lists add
+  `resultType`, `cacheScope: "private"` (answered under a caller's key, so reusable only inside that same
+  authorization) and `ttlMs: 60000`; tools/call and ping add `resultType`. No stamp, no change: every
+  session-revision answer is byte-for-byte what it was, Claude's included — Claude never sends the stamp, and
+  its initialize negotiation and events read are untouched.
+- The initialize comment that claimed "ChatGPT negotiates 2025-06-18 or older" is corrected: round 7's log
+  line disproved it.
+
+The guard is in `src/substrate/gateway/mcp.test.ts`, "the discover answer and the stateless revision
+(round 8, 31 December 2026)": the discover answer's key set is pinned to exactly the official fields, so
+dropping any required field fails the suite; the answer is also pinned in the SSE framing ChatGPT was answered
+in; a stamped tools/list, ping, tool call and the three empty lists carry the revision's required fields; and
+the same calls unstamped are pinned to the old shapes, initialize's key set included at every session revision.
+Round 7's logging cases and the no-credential-in-logs case still pass. Suites: mcp 37, the gateway folder 367,
+connect and connections 402; the typecheck is clean.
+
+The proof is one Refresh click: pass means ChatGPT proceeds past discover — watch the `[mcp]` lines for what
+follows it (an initialize, or a stamped tools/list) and for a loaded tool list on the plugin page. Anything
+less is another hypothesis. The round 5 `iss` branch (`fix-mcp-tools-5-iss-2026-12-31`) remains separate and
+unmerged, as before, so each readout stays one variable at a time.
+
 ## Honest edges
 
 - The first keyed live use is Dave's own connect: the live checks are the address, the discovery documents, registration and the 401;

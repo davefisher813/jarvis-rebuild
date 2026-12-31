@@ -563,3 +563,85 @@ describe("the door's log line (round 7 observability, 31 December 2026)", () => 
     expect(mcpLines(cap.lines).some((l) => l.includes(`conn=${CONN}`))).toBe(true);
   });
 });
+
+// ROUND 8: THE DISCOVER ANSWER (31 December 2026). Round 7's log line read ChatGPT's one Refresh POST at last:
+//   [mcp] method=server/discover conn=- outcome=result framing=sse   (2026-12-31 01:49:20.089 EST,
+//   request vqv8r-1798699760089-2dda2c7b051e, answered 200 in 23ms, no follow-up request of any kind)
+// ChatGPT's connector is discovery-first: server/discover is its opening move, and it never sent initialize or
+// tools/list in any round. The method belongs to the stateless revision (official MCP schema, draft; published
+// as 2026-07-28) — it does not exist in 2025-11-25 at all, which is why seven rounds of initialize-first probes
+// never touched it. Against the official schema the door's discover answer was malformed: DiscoverResult
+// REQUIRES resultType, cacheScope and ttlMs alongside capabilities and supportedVersions, and the type carries
+// no serverInfo; the door omitted all three required fields and sent serverInfo instead. A client validating
+// against the schema refuses that answer whole — 200, a result, and silence. These cases pin the corrected
+// shape field by field, pin the stateless shape of the follow-up answers (keyed off the revision's per-request
+// _meta stamp, io.modelcontextprotocol/protocolVersion), and pin that no session-revision answer changed.
+describe("the discover answer and the stateless revision (round 8, 31 December 2026)", () => {
+  const META = { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} };
+
+  it("server/discover answers the official DiscoverResult: every required field, and no serverInfo", async () => {
+    const { deps, calls } = rig();
+    const out = await handleMcpRequest(mcp(rpc("server/discover", { _meta: META })), deps);
+    expect(out.status).toBe(200);
+    const r = (out.body as { result: Record<string, unknown> }).result;
+    // The official required set, nothing missing and nothing extra: a dropped required field fails here.
+    expect(Object.keys(r).sort()).toEqual(["cacheScope", "capabilities", "instructions", "resultType", "supportedVersions", "ttlMs"]);
+    expect(r.resultType).toBe("complete");
+    expect(r.cacheScope).toBe("public");
+    expect(r.ttlMs).toBe(300000);
+    expect(r.supportedVersions).toEqual(["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]);
+    expect(r.capabilities).toEqual({ tools: { listChanged: false }, extensions: { "io.modelcontextprotocol/events": {} } });
+    expect(typeof r.instructions).toBe("string");
+    expect("serverInfo" in r).toBe(false);
+    // Discover resolves no connection and calls no gateway method: it is metadata, answered as it stands.
+    expect(calls).toEqual([]);
+  });
+
+  it("the discover answer survives the SSE framing ChatGPT was answered in", async () => {
+    const out = await handleMcpRequest({ method: "POST", authorization: `Bearer ${TOKEN}`, bodyText: rpc("server/discover", { _meta: META }), origin: ORIGIN, accept: "application/json, text/event-stream" }, rig().deps);
+    expect(out.status).toBe(200);
+    expect(out.headers?.["content-type"]).toBe("text/event-stream");
+    let text = "";
+    for await (const f of out.stream!) text += f;
+    const answers = text.split("\n\n").filter((f) => f.startsWith("event: message\ndata: ")).map((f) => JSON.parse(f.slice("event: message\ndata: ".length))) as { result: Record<string, unknown> }[];
+    expect(answers).toHaveLength(1);
+    expect(answers[0]!.result.resultType).toBe("complete");
+    expect(answers[0]!.result.supportedVersions).toEqual(["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]);
+  });
+
+  it("a stateless-stamped tools/list, ping, tool call and empty list carry the revision's required fields", async () => {
+    const { deps } = rig();
+    const list = (await handleMcpRequest(mcp(rpc("tools/list", { _meta: META })), deps)).body as { result: Record<string, unknown> & { tools: unknown[] } };
+    expect(list.result.resultType).toBe("complete");
+    expect(list.result.cacheScope).toBe("private");
+    expect(list.result.ttlMs).toBe(60000);
+    expect(list.result.tools).toHaveLength(MCP_TOOLS.length);
+    expect(((await handleMcpRequest(mcp(rpc("ping", { _meta: META })), deps)).body as { result: unknown }).result).toEqual({ resultType: "complete" });
+    const call = (await handleMcpRequest(mcp(rpc("tools/call", { name: "checkin", arguments: {}, _meta: META })), deps)).body as { result: Record<string, unknown> };
+    expect(call.result.resultType).toBe("complete");
+    expect(call.result.isError).toBe(false);
+    const res = (await handleMcpRequest(mcp(rpc("resources/list", { _meta: META })), deps)).body as { result: Record<string, unknown> };
+    expect(res.result).toEqual({ resultType: "complete", resources: [], cacheScope: "private", ttlMs: 60000 });
+    const tpl = (await handleMcpRequest(mcp(rpc("resources/templates/list", { _meta: META })), deps)).body as { result: Record<string, unknown> };
+    expect(tpl.result).toEqual({ resultType: "complete", resourceTemplates: [], cacheScope: "private", ttlMs: 60000 });
+    const prm = (await handleMcpRequest(mcp(rpc("prompts/list", { _meta: META })), deps)).body as { result: Record<string, unknown> };
+    expect(prm.result).toEqual({ resultType: "complete", prompts: [], cacheScope: "private", ttlMs: 60000 });
+  });
+
+  it("no session-revision answer changed: the same calls without the stamp are byte-for-byte the old shapes", async () => {
+    const { deps } = rig();
+    const list = (await handleMcpRequest(mcp(rpc("tools/list")), deps)).body as { result: Record<string, unknown> };
+    expect(Object.keys(list.result)).toEqual(["tools"]);
+    expect(((await handleMcpRequest(mcp(rpc("ping")), deps)).body as { result: unknown }).result).toEqual({});
+    const call = (await handleMcpRequest(mcp(rpc("tools/call", { name: "checkin", arguments: {} })), deps)).body as { result: Record<string, unknown> };
+    expect("resultType" in call.result).toBe(false);
+    expect(((await handleMcpRequest(mcp(rpc("resources/list")), deps)).body as { result: unknown }).result).toEqual({ resources: [] });
+    // Initialize is a session-revision method in every revision that has it: the official 2025-11-25
+    // InitializeResult (capabilities, protocolVersion, serverInfo, optional instructions) defines no
+    // resultType, so even the newest session negotiation must not grow one.
+    for (const v of ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]) {
+      const init = (await handleMcpRequest(mcp(rpc("initialize", { protocolVersion: v, capabilities: {}, clientInfo: { name: "claude" } })), rig().deps)).body as { result: Record<string, unknown> };
+      expect(Object.keys(init.result).sort(), v).toEqual(["capabilities", "instructions", "protocolVersion", "serverInfo"]);
+    }
+  });
+});
