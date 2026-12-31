@@ -379,7 +379,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 describe("PersonDetail wears the same bar as every other Brain page (round 2)", () => {
-  it("a labelled back, the pencil in the round bar button, and the name as the bar's own title", () => {
+  it("a labelled back, the word Edit, and the name as the bar's own title", () => {
     const onBack = vi.fn();
     const onEdit = vi.fn();
     const { container } = render(<PersonDetail person={MOM} onEdit={onEdit} onBack={onBack} />);
@@ -389,8 +389,9 @@ describe("PersonDetail wears the same bar as every other Brain page (round 2)", 
     expect(onBack).toHaveBeenCalled();
     // The title the bar condenses into once the hero's name is gone, so the bar always says whose page it is.
     expect(container.querySelector(".pagebar .pagebar-title")!.textContent).toBe("Mom");
-    const edit = container.querySelector(".pagebar .barbtn")!;
-    expect(edit.getAttribute("aria-label")).toBe("Edit");
+    // A word, not a bare pencil (31 December 2026), as on a goal, a project and an area.
+    const edit = container.querySelector(".pagebar .nav-action-text")!;
+    expect(edit.textContent).toBe("Edit");
     fireEvent.click(edit);
     expect(onEdit).toHaveBeenCalled();
     // No hand-rolled bar left behind.

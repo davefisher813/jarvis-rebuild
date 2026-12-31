@@ -1,4 +1,5 @@
 import { PageHero } from "../core/CorePage";
+import { HeadAdd } from "../shared/LifeHeader";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import HealthNav, { type HealthView } from "./HealthNav";
 import { CATEGORIES, CATEGORY_LABEL, filterRecords, groupByDay, type DataCategory, type DataRecord, type RecordFilter } from "./records";
@@ -27,7 +28,7 @@ import ActionSheet, { PickSheet } from "../gym/ActionSheet";
 // untouched: the caller still toasts with an Undo that puts the record back.
 const CHEV = <div className="chev" />;
 
-export default function AllDataPage({ view, onView, records, filter, onFilter, today, scrollRef, onOpen, onDelete, onExport, pendingCount = 0 }: {
+export default function AllDataPage({ view, onView, records, filter, onFilter, today, scrollRef, onOpen, onDelete, onExport, onLog, pendingCount = 0 }: {
   view: HealthView;
   onView: (v: HealthView) => void;
   records: DataRecord[];
@@ -40,6 +41,8 @@ export default function AllDataPage({ view, onView, records, filter, onFilter, t
   /** Absent for a record whose editor carries its own delete. */
   onDelete: (r: DataRecord) => void;
   onExport: () => void;
+  /** Opens the loggers. The page that lists every record could not add one (31 December 2026): they stood on Health's first page alone. */
+  onLog?: () => void;
   pendingCount?: number;
 }) {
   const rows = useMemo(() => filterRecords(records, filter), [records, filter]);
@@ -73,7 +76,8 @@ export default function AllDataPage({ view, onView, records, filter, onFilter, t
   return (
     <>
       <HealthNav view={view} onView={onView} />
-      <PageHero className="hero-under-bar" title="All Data" lead="Every number HAiGEN keeps about your health." />
+      <PageHero className="hero-under-bar" title="All Data" lead="Every number HAiGEN keeps about your health."
+        acts={onLog && <HeadAdd label="Log Something" onClick={onLog} />} />
       <div className="pad-x">
         <input className="input" type="search" aria-label="Search records" placeholder="Search" value={filter.query} onChange={(e) => onFilter({ ...filter, query: e.target.value })} />
       </div>

@@ -1,0 +1,55 @@
+# Basic actions, every screen (order of 31 December 2026)
+
+The law is his, 28 December: a basic action never waits on other content, and is never only behind a swipe, a hold or an unsigned menu.
+Find the full list, add one, finish one, change it, take it back: each in sight, in plain words, on an empty account too. This sweep opened
+every page of the menu at 430 in a test copy, empty and with made-up records, pressed what stood on each, and tried those five on each kind
+of thing. What was missing was built. The workout pages and the date rules belong to other seats' landings of the same day and were left.
+
+## Batch 1
+
+**An area's page** (`brain/CategoryDetail.tsx`)
+- A tick took the line off the page and said nothing. It says "Task Completed" (or "Reminder Completed"), with Undo.
+- Move to Tomorrow had no way back. It has Undo.
+- A row under Coming Up did nothing when it was tapped, unless it was a workout. It opens the event's own sheet: Edit, Change the Day, Delete.
+- A finished task under This Week could not be opened, so a wrong finish could not be put right from there. It opens the task's sheet, which
+  offers Mark Not Done. A task under Repetitions opens too.
+
+**Contacts** (`people/PeopleFlow.tsx`, `people/screens/*`)
+- Delete stood at the foot of a form, behind two Edits, the second a bare pencil. The sheet a tap opens ends in Delete Contact, and so does
+  the row's menu, which also gained Edit. It is asked first (M050) and has Undo.
+- The contact's own page says Edit, a word, as a goal, a project and an area do.
+- An empty Contacts offered Add alone; bringing in a file was behind the head's menu, which is not drawn on an empty page. It has its line.
+
+**Decisions** (`decisions/DecisionsFlow.tsx`)
+- The page's pencil and three dots are the words Edit and More. More holds what it held.
+- The list ends in "N Recently Deleted", as Tasks, Goals, Projects and Contacts do (E1).
+
+**Schedule** (`schedule/ScheduleFlow.tsx`)
+- A repeating event's sheet offered Skip This Day alone. It also has Delete Every Day of It: asked first, says every day goes, with Undo.
+- The page ends in "N Recently Deleted" for events.
+
+**Finances** (`money/MoneyFlow.tsx`)
+- A tick on a task under Also Tagged Money has its Undo.
+- The page ends in "N Recently Deleted" for bills. A bill deleted from its own page counts as one (`data/useDeleted.ts`).
+
+## Batch 2
+
+- **An area, a money account, a Tracker account and a subscription wait in the Trash** for thirty days (`data/trash.ts` `TRASH_TYPES`). They had
+  the toast's Undo and nothing after it. Finances ends in one line for its bills and accounts, the Tracker in one for its accounts and
+  subscriptions, Areas in one for areas. Undo puts each back under the id it had, so nothing stands in both places. An area comes back
+  empty: what was filed under it stays unfiled, as M050 says of links. A payment is left out, because a receipt or a bill can be matched to
+  it and a copy put back whole would claim a match that is gone. The Tracker's sample rows are nobody's and are never kept.
+- **Health, All Data** listed every record and could not add one. Add is on its head and opens Log Something, on an empty account too.
+- One glass of water is "1 Glass".
+
+## For his word, not made
+
+- **A contact's Edit** opens the contact's page, and that page's Edit opens the form (detail B, signed 29 December). One Edit that opens the
+  form would save a tap. It is his pick to change.
+- The thirteen lines under "Left for him to rule" in `EASY-2026-12-28.md` stand as they are.
+
+## How it was checked
+
+Tests: `people/PeopleFlow.test.tsx`, `brain/CategoryDetail.test.tsx` ("what a tap can take back"), `schedule/ScheduleFlow.deleteSeries.test.tsx`.
+Each fix was also pressed in the built app at 430 with made-up records: open, do it, Undo, and the Trash. Not checked: his iPhone, and his
+own records signed in.

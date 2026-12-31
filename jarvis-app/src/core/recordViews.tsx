@@ -272,7 +272,9 @@ function weekdayless(b: string): string {
 
 /** THE SHEET ON ITS OWN, for a page that holds none of these services (the conversation). It reads the record, does what every task and
  *  event can have done to it (done, a new day, delete) with Undo, and hands Edit back as the kind and the id. */
-export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged }: {
+export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged, personActions }: {
+  /** What the page behind it can do with a contact (its page, delete), for the page that holds the way to do it. */
+  personActions?: (p: Person) => RecordAction[];
   open: RecordRef; onEdit: (ref: RecordRef) => void; onClose: () => void;
   /** A change this sheet made has landed (or its Undo has): the sheet closes before the write does, so a list behind it reads again on this. */
   onChanged?: () => void;
@@ -381,7 +383,7 @@ export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged }: {
       return j ? jobView(j, jobs?.proof[j.id] ?? null, d, { edit: () => onEdit(ref) }) : null;
     }
     const p = d.people.find((x) => x.id === ref.id);
-    return p ? personView(p, d, { edit }) : null;
+    return p ? personView(p, d, { edit, ...(personActions ? { actions: personActions } : {}) }) : null;
   };
   return <RecordSheet open={open} resolve={resolve} onClose={onClose} />;
 }
