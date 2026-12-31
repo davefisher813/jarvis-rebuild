@@ -9,6 +9,7 @@ import { addDays, addMinutes, daysBetween, fmtTime, isAllDay, minToHHMM, minutes
 import { leaveByOf, leadFor } from "../../schedule/leaveBy";
 import { lineCase, titleCase } from "../../shared/casing";
 import { againWords, type Again } from "../../shared/rhythm";
+import { holidaysIn } from "../../shared/holidays";
 import { mentions } from "../../people/mentions";
 import { shortDate, weekdayShortDate } from "../../shared/dateFormat";
 import { readWhen } from "../../paste/when";
@@ -227,20 +228,10 @@ async function oneEvent(w: World, words: string[], s: AskSpan | null, past: bool
 
 // ---- HOW FAR OFF A DAY IS ----
 
-const nth = (y: number, month: number, wd: number, n: number) => { const first = new Date(y, month, 1, 12); return new Date(y, month, 1 + ((wd - first.getDay() + 7) % 7) + (n - 1) * 7, 12); };
-const HOLIDAY: [RegExp, (y: number) => Date, string][] = [
-  [/\bchristmas eve\b/, (y) => new Date(y, 11, 24, 12), "Christmas Eve"], [/\b(?:christmas|xmas)\b/, (y) => new Date(y, 11, 25, 12), "Christmas"], [/\bnew year'?s? eve\b/, (y) => new Date(y, 11, 31, 12), "New Year’s Eve"],
-  [/\b(?:the )?new year'?s?(?: day)?\b/, (y) => new Date(y, 0, 1, 12), "New Year’s Day"], [/\bvalentine'?s?(?: day)?\b/, (y) => new Date(y, 1, 14, 12), "Valentine’s Day"], [/\b(?:st\.? |saint )patrick'?s?(?: day)?\b/, (y) => new Date(y, 2, 17, 12), "Saint Patrick’s Day"],
-  [/\bmother'?s day\b/, (y) => nth(y, 4, 0, 2), "Mother’s Day"], [/\bfather'?s day\b/, (y) => nth(y, 5, 0, 3), "Father’s Day"], [/\bjuneteenth\b/, (y) => new Date(y, 5, 19, 12), "Juneteenth"],
-  [/\b(?:the )?(?:4th|fourth) of july\b|\bjuly (?:4th|4|fourth)\b|\bindependence day\b/, (y) => new Date(y, 6, 4, 12), "July 4th"], [/\bmemorial day\b/, (y) => { const d = nth(y, 4, 1, 5); return d.getMonth() === 4 ? d : nth(y, 4, 1, 4); }, "Memorial Day"],
-  [/\blabor day\b/, (y) => nth(y, 8, 1, 1), "Labor Day"], [/\bhalloween\b/, (y) => new Date(y, 9, 31, 12), "Halloween"], [/\bveterans day\b/, (y) => new Date(y, 10, 11, 12), "Veterans Day"], [/\bthanksgiving\b/, (y) => nth(y, 10, 4, 4), "Thanksgiving"],
-  [/\bsuper bowl\b(?: sunday)?/, (y) => nth(y, 1, 0, 2), "Super Bowl Sunday"],
-];
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-/** A holiday by its name, the next time it comes round. */
-export function holiday(q: string, today: string): { day: string; name: string } | null {
-  for (const [re, on, name] of HOLIDAY) if (re.test(q)) { const y = Number(today.slice(0, 4)), here = iso(on(y)); return { day: here >= today ? here : iso(on(y + 1)), name }; }
-  return null;
+/** A holiday by its name, the next time it comes round (shared/holidays.ts). "Until the new year" is its first day. */
+function holiday(q: string, today: string): { day: string; name: string } | null {
+  const h = holidaysIn(q.replace(/\bnew year\b(?!['\u2019]?s?\s+(?:day|eve)|['\u2019])/g, "new year's day"), today)[0];
+  return h ? { day: h.iso, name: h.name } : null;
 }
 async function howFar(w: World): Promise<Read | null> {
   const { q } = w.ask, today = w.desk.today, day = /\b(?:what|which) day (?:of the week )?(?:is|does|will)\b|\bwhat day'?s?\b|\bwhen is\b|\bwhat (?:date|is the date)\b|\bfall on\b/.test(q);

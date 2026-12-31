@@ -11,6 +11,8 @@ export interface LastDone {
   saved: LastSaved | null;
   /** Every task and event the last turn put there, however many: "those are due Friday" is about all of them. */
   made: LastSaved[];
+  /** And every one this conversation put there in the last ten minutes, whatever was said since. It is never enough by itself to say which he means. */
+  lately: LastSaved[];
   /** `was`: the day and time it left. */
   moved: { id: string; title: string; was?: { date: string; start: string } } | null;
   /** What he said he spent, or came in: "actually that was 54" is about it. */
@@ -36,11 +38,15 @@ export function madeJustNow(msgs: readonly ChatMessage[], c: ProposalContent, no
   }) ?? null;
 }
 
+const puts = (c: ProposalContent) => c.kind === "save" || c.kind === "create_task" || c.kind === "correct" || (c.kind === "edit" && c.set.act !== "done");
+const itsOwn = (m: ChatMessage): LastSaved[] => (m.data.provenance?.refs ?? []).flatMap((r) => (r.kind === "task" || r.kind === "event" ? [{ id: r.id, of: r.kind, title: r.label } as LastSaved] : []));
+const once = (all: readonly LastSaved[]): LastSaved[] => [...new Map(all.map((x) => [x.id, x] as const)).values()];
+
 /** `msgs` ends with the line he has just said. */
 export function lastDone(msgs: readonly ChatMessage[], now: number): LastDone {
   const users = msgs.flatMap((m, i) => (m.data.role === "user" ? [i] : []));
   const end = users.at(-1) ?? msgs.length, start = users.at(-2) ?? -1;
-  const saved: LastSaved[] = [], made: LastSaved[] = [];
+  const saved: LastSaved[] = [], made: LastSaved[] = [], lately = msgs.slice(0, end).flatMap((m) => { const a = askOf(m), c = actOf(a?.act); return a?.state === "done" && c && now - a.at <= LAST_FOR_MS && puts(c) ? itsOwn(m) : []; });
   let moved: LastDone["moved"] = null, several = false, spent: LastDone["spent"] = null;
   for (const m of msgs.slice(start + 1, end)) {
     const a = askOf(m), c = actOf(a?.act), ref = m.data.provenance?.refs?.[0];
@@ -51,7 +57,7 @@ export function lastDone(msgs: readonly ChatMessage[], now: number): LastDone {
       moved = ref ? { id: ref.id, title: c.was.title, was: first ?? { date: c.on ?? c.was.date, start: c.was.start } } : null;
       continue;
     }
-    if (c.kind === "save" || c.kind === "create_task" || c.kind === "correct" || (c.kind === "edit" && c.set.act !== "done")) made.push(...(m.data.provenance?.refs ?? []).flatMap((r) => (r.kind === "task" || r.kind === "event" ? [{ id: r.id, of: r.kind, title: r.label } as LastSaved] : [])));
+    if (puts(c)) made.push(...itsOwn(m));
     if (ref && (ref.kind === "expense" || ref.kind === "transaction") && (c.kind === "save" || c.kind === "edit")) spent = { id: ref.id, title: ref.label };
     if (!ref || (ref.kind !== "task" && ref.kind !== "event")) continue;
     if (c.kind === "save") {
@@ -63,5 +69,5 @@ export function lastDone(msgs: readonly ChatMessage[], now: number): LastDone {
   }
   // A correction is about one thing. After several it is not known which, and it is not guessed.
   const ids = new Set(saved.map((s) => s.id));
-  return { saved: !several && ids.size === 1 ? saved.at(-1)! : null, made: [...new Map(made.map((x) => [x.id, x] as const)).values()], moved, spent };
+  return { saved: !several && ids.size === 1 ? saved.at(-1)! : null, made: once(made), lately: once(lately), moved, spent };
 }

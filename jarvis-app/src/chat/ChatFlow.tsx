@@ -6,6 +6,7 @@ import { fitForAI, FIT_PLAIN, FIT_STEPS, FIT_TOOLS, readNeverMind, readOffIt, re
 import { wholeLine, jobsIn, type Part } from "./wholeLine";
 import { spelled } from "./spelled";
 import { otherWay } from "./otherWay";
+import { datedFrom } from "../paste/when";
 import { toThePoint } from "./toThePoint";
 import { wantsDone } from "./alsoHeard";
 import { HEARD, type LineContext, type Refs } from "./oneThing";
@@ -103,6 +104,7 @@ import { clashWords, homeZone, repairFor, trueClashes } from "../schedule/realit
 import type { HoldVerdict } from "../core/picks";
 import { canShow, FILES_ROOM, goesByLink, lately, show, type SentFile } from "./pictures";
 import { takePasted } from "./pastedWords";
+import { changedSince } from "./heldSince";
 import ChatBox, { type ChatBoxHandle, type Sent } from "../box/ChatBox";
 import { chatBegun, fileOf, dropFile, type BoxFile } from "../box/keep";
 import { useCapturing } from "../box/capturing";
@@ -371,6 +373,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const spoke = useRef(false);
   // The words last pasted into the box. A line that holds them is not taken as his own command to save or move.
   const pastedWords = useRef<string | null>(null);
+  /** When he said the line that is going now, if it had been held. Null: he is saying it now. */
+  const heldAt = useRef<number | null>(null);
   /** The line that was being held and is going again: the first thing said now is its answer, and is said where it stands. */
   const inPlace = useRef<{ id: string; used: boolean } | null>(null);
   /** THE ANSWER AS IT IS WRITTEN (line 19 of his list of 26 December 2026; LiveAnswer.tsx): the judged sentences of the one on its way. Not a message. `wrote` is
@@ -491,9 +495,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     setMsgs(list);
     return list;
   }, [chat]);
-  useEffect(() => { void reload(); }, [reload]);
+  // Read in the background: with no signal and nothing kept on the phone, what is on screen stands until the next one gets through.
+  const reloadQuietly = useCallback(() => { reload().catch(() => {}); }, [reload]);
+  useEffect(() => { reloadQuietly(); }, [reloadQuietly]);
   // A line that changed anywhere is drawn as it stands: a card answered in Needs You, an Undo on another page, his agents' answer.
-  useEffect(() => chat.subscribe(() => void reload()), [chat, reload]);
+  useEffect(() => chat.subscribe(reloadQuietly), [chat, reloadQuietly]);
   // And anywhere else he has it open: said, answered or undone on his computer, it is so on his phone (item 13).
   useFreshLists([ENTITY_CHAT], reload);
   // Where he is on the page: at the foot, a little up, or far enough that the way back down is worth a button.
@@ -675,11 +681,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     putComposeDraft({ to: c.email, subject: c.subject, body: c.body });
     onCompose?.();
   };
+  /** The line going now was held, and what it would change was written after he said it (heldSince.ts): it is put to him, not done. */
+  const stale = (c: ProposalContent): Promise<boolean> => (heldAt.current === null ? Promise.resolve(false) : changedSince(c, heldAt.current, async (id) => (waitingStore && owner ? (await waitingStore.read(owner, id))?.serverTime : undefined)));
   /** A change from his line: done at once or put up as a card, by his own settings (ownRule.ts). Pasted words are never his own. */
   const put = async (c: ProposalContent, o: { own: boolean; tool?: ProposalTool; why?: string; over?: string }): Promise<Placed> => {
     making.current++;
     try {
-      const p = await asks.place(c, { ...o, own: o.own && !pastedWords.current, seed: seed() });
+      const p = await asks.place(c, { ...o, own: o.own && !pastedWords.current && !(await stale(c)), seed: seed() });
       spoke.current = true;
       if (p.state === "never") await say("jarvis", p.text, { kind: "records" });
       return p;
@@ -689,7 +697,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   /** Several jobs from one line of his: the outcome in his words, and a line of its own for each job (asks.ts, plan). */
   const planOf = async (text: string, jobs: PlanJob[], refs?: { kind: string; id: string; label: string }[]): Promise<void> => {
     making.current++;
-    try { spoke.current = true; await asks.plan({ title: outcomeOf(text), n: jobs.length }, outcomeOf(text), jobs, lineNow.current.id, refs); } finally { made_(); }
+    try { spoke.current = true; await asks.plan({ title: outcomeOf(text), n: jobs.length }, outcomeOf(text), await Promise.all(jobs.map(async (j) => (j.own && await stale(j.content) ? { ...j, own: false } : j))), lineNow.current.id, refs); } finally { made_(); }
   };
   /** Is this tool on? He can turn any of them off (Chat Tools). */
 
@@ -1477,6 +1485,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (!text || busy) return "held";
     if (say_) pastedWords.current = say_.pasted;
     if (o.held) pastedWords.current = o.held.l.pasted ? text : null;
+    heldAt.current = o.held ? Date.parse(o.held.l.saidAt) : null;
     if (o.doc) pastedWords.current = text;
     const pasted = !!pastedWords.current && text.includes(pastedWords.current);
     if (!pasted) pastedWords.current = null;
@@ -1548,7 +1557,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           await asks.words(to_.id, said_to, text);
           // One of his agents asked it: the answer is theirs.
           if (said_to.by) { spoke.current = true; await team.tell(said_to, { key: "", label: text, say: text }, to_.id); return "went"; }
-          if (said_to.fill !== undefined) return (await send(filledIn(said_to.fill, bare ?? text), undefined, { line: from })) === "held" ? "held" : "went";
+          if (said_to.fill !== undefined) return (await send(filledIn(todayISO(new Date(said_to.at)) === todayISO() ? said_to.fill : datedFrom(said_to.fill, todayISO(new Date(said_to.at))), bare ?? text), undefined, { line: from })) === "held" ? "held" : "went";
         }
         const whole = !o.held?.l.left && !o.doc, there = () => (inPlace.current?.used ? "there" as const : "went" as const);
         if (say_?.files.length) { const done = await withFiles(say_, { ...line, history }); if (done) { ended = done; return done; } }

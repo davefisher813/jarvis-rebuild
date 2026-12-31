@@ -115,16 +115,18 @@ describe("his own tasks save at once", () => {
     expect((await tasksRef!.listTasks())[0]!.data.personId).toBeUndefined();
   });
 
+  // The day named is three from now and not a Friday: on a Thursday, Friday is tomorrow, and this one failed every Thursday (31 December 2026).
   it("right after, \"the due date is Friday, not tomorrow\" changes those tasks with no card", async () => {
+    const later = plus(3), named = new Date(`${later}T12:00:00`).toLocaleDateString("en-US", { weekday: "long" });
     ai.available = false;
     await open("own-fix");
     await ask("I need to finish modules and meet with all the trainers tomorrow");
     await screen.findByText("Both Done");
     expect(new Set((await tasksRef!.listTasks()).map((t) => t.data.due))).toEqual(new Set([TOMORROW]));
-    await ask("The due date is this upcoming Friday, not tomorrow");
+    await ask(`The due date is this upcoming ${named}, not tomorrow`);
     await screen.findByText(/^Moved 2 Tasks to /);
     expect(screen.queryByRole("button", { name: "Not Now" })).toBeNull();
-    expect((await tasksRef!.listTasks()).map((t) => t.data.due)).toEqual([comingFriday, comingFriday]);
+    expect((await tasksRef!.listTasks()).map((t) => t.data.due)).toEqual([later, later]);
   });
 
   it("a change to a task he did not just add is still a card", async () => {

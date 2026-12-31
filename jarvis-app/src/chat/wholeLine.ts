@@ -29,7 +29,8 @@ import { oneOf, secondHalf, withIt, type Half } from "./sameThing";
 import { normalizeSpoken } from "../paste/spoken";
 import { onlyWhen, readWhen } from "../paste/when";
 import { toEach } from "./messageWords";
-import { BY_PHONE, blind, oneThing, type LineContext, type Read, type Refs, notice } from "./oneThing";
+import { readPutRight } from "./putRight";
+import { BY_PHONE, blind, oneThing, puttingRight, type LineContext, type Read, type Refs, notice } from "./oneThing";
 import { pointed } from "./pointing";
 import { wholly } from "./alsoDoes";
 import { manyNamed } from "./manyNamed";
@@ -129,10 +130,24 @@ function left(text: string): { head: string; rest: string } | null {
   return m && on(m[1]!) && !on(m[2]!) && text.endsWith(m[2]!) ? { head: text.slice(0, text.length - m[2]!.length).replace(/(?:\s*,\s*(?:and\s+)?|\s+(?:and|then)\s+)$/i, ""), rest: m[2]! } : null;
 }
 
+/** "The due date is Friday, not tomorrow, and call the printer Monday": the date put right, and the rest is a line of its own. */
+async function rightedDate(said: string, desk: Desk, c: LineContext): Promise<Part[] | null> {
+  for (const m of said.matchAll(/(?:\s*[,;.]\s*(?:(?:and|also|then)\s+)+|\s+(?:and|also|then)\s+|\s*[;.]\s+)(?=\S)/gi)) {
+    const head = said.slice(0, m.index), rest = said.slice(m.index + m[0].length), first = readPutRight(head, desk.today, false);
+    if (!first?.sure || !first.right || !/\s/.test(rest) || readPutRight(rest, desk.today, true)) continue;
+    const one = await puttingRight(head, desk, c);
+    if (one) return [{ text: head, read: one }, ...(await wholeLine(rest, desk, c))];
+  }
+  const read = await puttingRight(said, desk, c);
+  return read ? [{ text: said, read }] : null;
+}
 /** What he said, each thing by itself, in the order he said it. */
 export async function wholeLine(said_: string, desk: Desk, c: LineContext, asked_: string = said_): Promise<Part[]> {
   // What he means by the end of it. The words in the conversation are his, as he said them.
   const today = desk.today, names = (await desk.people()).map((p) => p.data.name), means = (s: string) => bornOn(plainly(finalMeaning(otherWay(toThePoint(namesBig(spelled(s), names), today)), today, names)), today), text = means(said_), asked = asked_ === said_ ? text : means(asked_);
+  // A date put right is read from his own words, before the half he says is wrong is taken out of them: it is what says which one he means.
+  const putRight = c.pin ? null : await rightedDate(spelled(said_), desk, c);
+  if (putRight) return putRight;
   const steps = readPlan(text, today);
   if (steps && steps.length > 1) { const chain = await chained(text, steps, desk, c); if (chain) return chain; }
   const noted = await notice(text, desk, c);

@@ -8,6 +8,7 @@
 // "w/" stays: a shorthand that is not a day, a time or a word a reader needs is his own spelling, and it stays in what he saves (paste/spoken.ts). Pure.
 
 import { clocksSaid } from "../paste/spoken";
+import { monthFirst } from "../paste/when";
 import { meantWord } from "./typos";
 
 /** Each word by itself, and nothing inside an address, a link, a tag or a hyphened name. */
@@ -104,5 +105,5 @@ export function spelled(line: string): string {
     .replace(AMOUNT, (all, words: string) => { const n = numberSaid(words); return n ? `$${n}` : all; });
   // An hour said as a word is an hour ("remind me at nine", "practice at like four, no, five thirty"), in the one place that knows which of them are (paste/spoken.ts).
   t = clocksSaid(t.replace(/\b(at|around|by|from|to|till|until)\s+like\s+(?=(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|half|\d)\b)/gi, "$1 ")).replace(/[^\S\n]{2,}/g, " ").replace(/\s+([,.;!?])/g, "$1").trim();
-  return t || line;
+  return monthFirst(t) || line;
 }

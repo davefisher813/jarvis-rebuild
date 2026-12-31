@@ -25,7 +25,8 @@ const REJECT_WORD = "(?:no|nope|nah|wrong|not (?:him|her|them|that one|that pers
 // "no," / "No." / "nope -" : the punctuation is what makes it a rejection, so "No meeting Friday" stays a capture.
 const REJECT = new RegExp(`^\\s*${REJECT_WORD}\\s*[,.:;!\\-]+\\s*(.*)$`, "is");
 const REJECT_ALONE = new RegExp(`^\\s*${REJECT_WORD}\\s*[.!]*\\s*$`, "i");
-const SAY = /^\s*(?:i meant|i mean|it should be|should be|should have been|should've been|change (?:it|that) to|make (?:it|that)|rename (?:it|that) to)\s*[,:]?\s+(.+)$/is;
+// "I meant to go Friday" is about him, and no name for what was just saved.
+const SAY = /^\s*(?:i meant(?!\s+to\s+(?!say|put|write|type)[a-z])|i mean|it should be|should be|should have been|should've been|change (?:it|that) to|make (?:it|that)|rename (?:it|that) to)\s*[,:]?\s+(.+)$/is;
 
 /** Does this line open like a correction? Cheap and synchronous, so the caller reads the contacts only when it does. */
 export function correctionLead(text: string): Lead | null {
