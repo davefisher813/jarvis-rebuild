@@ -7,8 +7,12 @@
 //             the page hands the key here once with the client's PKCE challenge.
 //   code      the key sealed with AES-GCM under a key derived from the service secret, bound to the client, its redirect address
 //             and the challenge, good for five minutes.
-//   token     opens the code only with the PKCE verifier, and answers with the key as the access token. No refresh: a replaced
-//             key answers 401 and the client signs in again.
+//   token     opens the code only with the PKCE verifier, and answers with the key as the access token, an expires_in, and a
+//             refresh token: the key sealed again under its own label, bound to the client, good for ninety days. The refresh
+//             grant hands back the same key (it does not age) and a fresh refresh token, and refuses a key that is no longer
+//             connected, so replacing or revoking a key in the app still ends every token minted for it. ChatGPT hides the
+//             tools of an OAuth connection that was issued no refresh token (see docs/catalog/AGENT-CONNECTOR-DOOR.md,
+//             31 December 2026), so the refresh token is not optional decoration; Claude takes one too and is unchanged by it.
 //
 // The secret is derived from the service role key with HMAC, so no new environment variable exists to be forgotten; a rotated
 // service key voids open codes and client ids, which costs one more sign-in.
@@ -17,6 +21,11 @@ import type { GatewayDeps, GatewayResponse } from "./handler";
 
 export const KEY_PREFIX = "jarvis_agent_";
 const CODE_SECONDS = 300;
+/** The access token is the assistant's own key and does not age; this is only the lifetime told to the client, after which it
+ *  uses its refresh token. A day keeps refreshes rare; the refresh grant below is the same door either way. */
+export const ACCESS_SECONDS = 86400;
+/** A refresh token's own life. Each refresh answers a fresh one, so a connection that is used at all never ages out. */
+const REFRESH_SECONDS = 90 * 86400;
 const CORS = { "access-control-allow-origin": "*" };
 const NO_STORE = { "cache-control": "no-store", pragma: "no-cache" };
 
@@ -51,8 +60,8 @@ async function hmac(secret: string, label: string, data: string): Promise<Uint8A
   const k = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(label + "\n" + data)));
 }
-async function aesKey(secret: string): Promise<CryptoKey> {
-  const raw = await hmac(secret, "haigen-mcp-oauth-v1", "code");
+async function aesKey(secret: string, purpose: "code" | "refresh" = "code"): Promise<CryptoKey> {
+  const raw = await hmac(secret, "haigen-mcp-oauth-v1", purpose);
   return crypto.subtle.importKey("raw", raw as BufferSource, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
 }
 function same(a: string, b: string): boolean {
@@ -101,6 +110,27 @@ async function unseal(secret: string, code: string): Promise<Sealed | null> {
   } catch { return null; }
 }
 
+interface SealedRefresh { k: string; i: string; e: number }
+
+/** A refresh token: the key sealed under the refresh label and its own prefix, bound to the client it was issued to. Stateless
+ *  like everything else here, so nothing can mark one spent; instead every refresh checks the key is still connected, and
+ *  replacing or revoking the key in the app ends all of them at once. */
+async function sealRefresh(secret: string, s: SealedRefresh): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await aesKey(secret, "refresh"), enc.encode(JSON.stringify(s))));
+  const out = new Uint8Array(iv.length + ct.length);
+  out.set(iv); out.set(ct, iv.length);
+  return "hgr_" + b64url(out);
+}
+async function unsealRefresh(secret: string, token: string): Promise<SealedRefresh | null> {
+  const raw = token.startsWith("hgr_") ? unb64url(token.slice(4)) : null;
+  if (!raw || raw.length < 29) return null;
+  try {
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, await aesKey(secret, "refresh"), raw.slice(12));
+    return JSON.parse(dec.decode(plain)) as SealedRefresh;
+  } catch { return null; }
+}
+
 async function s256(verifier: string): Promise<string> {
   return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(verifier))));
 }
@@ -112,7 +142,7 @@ const err = (status: number, error: string, description: string, extra: Record<s
 export function protectedResourceMetadata(origin: string, path = "/mcp"): GatewayResponse {
   return {
     status: 200,
-    body: { resource: `${origin}${path}`, authorization_servers: [origin], bearer_methods_supported: ["header"], scopes_supported: ["haigen"], resource_name: "HAiGEN" },
+    body: { resource: `${origin}${path}`, authorization_servers: [origin], bearer_methods_supported: ["header"], scopes_supported: ["haigen", "offline_access"], resource_name: "HAiGEN" },
     headers: CORS,
   };
 }
@@ -127,10 +157,10 @@ export function authorizationServerMetadata(origin: string): GatewayResponse {
       token_endpoint: `${origin}/oauth/token`,
       registration_endpoint: `${origin}/oauth/register`,
       response_types_supported: ["code"],
-      grant_types_supported: ["authorization_code"],
+      grant_types_supported: ["authorization_code", "refresh_token"],
       code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["none", "client_secret_post", "client_secret_basic"],
-      scopes_supported: ["haigen"],
+      scopes_supported: ["haigen", "offline_access"],
       service_documentation: `${origin}/connect`,
     },
     headers: CORS,
@@ -151,7 +181,7 @@ export async function register(bodyText: string, secret: string, now: () => Date
     status: 201,
     body: {
       client_id, client_id_issued_at: Math.floor(now().getTime() / 1000), redirect_uris: uris, ...(name ? { client_name: name } : {}),
-      grant_types: ["authorization_code"], response_types: ["code"], token_endpoint_auth_method: method,
+      grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: method,
       ...(method === "none" ? {} : { client_secret: await clientSecretFor(secret, client_id), client_secret_expires_at: 0 }),
     },
     headers: { ...CORS, ...NO_STORE },
@@ -197,8 +227,10 @@ export async function issueCode(bodyText: string, secret: string, deps: Pick<Gat
   return back({ code });
 }
 
-/** RFC 6749 4.1.3 with PKCE: the code and the verifier for the access token, which is the assistant's key. */
-export async function exchange(bodyText: string, contentType: string, authorization: string | null, secret: string, now: () => Date): Promise<GatewayResponse> {
+/** RFC 6749 4.1.3 with PKCE: the code and the verifier for the access token, which is the assistant's key. The answer also
+ *  carries a refresh token (see sealRefresh), and the refresh grant (6) hands the same key back with a fresh one. `deps` is
+ *  the token lookup, needed only by the refresh grant: a replaced or revoked key must not be renewable. */
+export async function exchange(bodyText: string, contentType: string, authorization: string | null, secret: string, now: () => Date, deps?: Pick<GatewayDeps, "rpc" | "sha256">): Promise<GatewayResponse> {
   let b: Record<string, string> = {};
   if (contentType.includes("application/json")) {
     try { b = JSON.parse(bodyText) as Record<string, string>; } catch { return err(400, "invalid_request", "Not JSON."); }
@@ -212,16 +244,29 @@ export async function exchange(bodyText: string, contentType: string, authorizat
       basicId = decodeURIComponent(id ?? ""); basicSecret = decodeURIComponent(sec ?? "");
     } catch { return err(401, "invalid_client", "Bad client credentials."); }
   }
-  if (b.grant_type !== "authorization_code") return err(400, "unsupported_grant_type", "Only authorization_code.");
+  const clientId = b.client_id || basicId;
+  const presented = b.client_secret || basicSecret;
+  if (b.grant_type === "refresh_token") {
+    const sealedR = typeof b.refresh_token === "string" ? await unsealRefresh(secret, b.refresh_token) : null;
+    if (!sealedR || sealedR.e < Math.floor(now().getTime() / 1000)) return err(400, "invalid_grant", "The refresh token is wrong or has expired.");
+    if (clientId && clientId !== sealedR.i) return err(400, "invalid_grant", "The refresh token was issued to another client.");
+    if (presented && !same(presented, await clientSecretFor(secret, sealedR.i))) return err(401, "invalid_client", "Bad client credentials.");
+    if (!deps) return err(503, "temporarily_unavailable", "Couldn't reach HAiGEN.");
+    const who = await deps.rpc("agent_resolve_token", { p_token_hash: await deps.sha256(sealedR.k) });
+    if (who.error) return err(503, "temporarily_unavailable", "Couldn't reach HAiGEN.");
+    if ((who.data as { status?: unknown } | null)?.status !== "connected") return err(400, "invalid_grant", "That key isn't connected any more.");
+    const fresh = await sealRefresh(secret, { k: sealedR.k, i: sealedR.i, e: Math.floor(now().getTime() / 1000) + REFRESH_SECONDS });
+    return { status: 200, body: { access_token: sealedR.k, token_type: "Bearer", scope: "haigen", expires_in: ACCESS_SECONDS, refresh_token: fresh }, headers: { ...CORS, ...NO_STORE } };
+  }
+  if (b.grant_type !== "authorization_code") return err(400, "unsupported_grant_type", "Only authorization_code and refresh_token.");
   const sealed = typeof b.code === "string" ? await unseal(secret, b.code) : null;
   if (!sealed || sealed.e < Math.floor(now().getTime() / 1000)) return err(400, "invalid_grant", "The code is wrong or has expired.");
-  const clientId = b.client_id || basicId;
   if (clientId && clientId !== sealed.i) return err(400, "invalid_grant", "The code was issued to another client.");
-  const presented = b.client_secret || basicSecret;
   if (presented && !same(presented, await clientSecretFor(secret, sealed.i))) return err(401, "invalid_client", "Bad client credentials.");
   if (b.redirect_uri && b.redirect_uri !== sealed.r) return err(400, "invalid_grant", "The return address doesn't match.");
   if (typeof b.code_verifier !== "string" || !/^[A-Za-z0-9._~-]{43,128}$/.test(b.code_verifier) || !same(await s256(b.code_verifier), sealed.c)) {
     return err(400, "invalid_grant", "The PKCE verifier doesn't match.");
   }
-  return { status: 200, body: { access_token: sealed.k, token_type: "Bearer", scope: "haigen" }, headers: { ...CORS, ...NO_STORE } };
+  const refresh = await sealRefresh(secret, { k: sealed.k, i: sealed.i, e: Math.floor(now().getTime() / 1000) + REFRESH_SECONDS });
+  return { status: 200, body: { access_token: sealed.k, token_type: "Bearer", scope: "haigen", expires_in: ACCESS_SECONDS, refresh_token: refresh }, headers: { ...CORS, ...NO_STORE } };
 }

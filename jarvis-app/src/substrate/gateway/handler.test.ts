@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { handleAgentRequest, type GatewayDeps, type RpcResult } from "./handler";
+import { handleAgentRequest, roomPage, ROOM_PAGE_BYTES, type GatewayDeps, type RpcResult } from "./handler";
 import { sha256Hex } from "../canonical";
 import { parseFlags } from "../flagList";
 
@@ -131,6 +131,85 @@ describe("the agent gateway handler", () => {
     expect((await handleAgentRequest(post({ protocol_version: 1, method: "draft.submit", params: { package_id: PKG, draft: { account_id: OWNER, to: ["a@example.test"], html: "<b>" } } }), drafter())).status).toBe(422);
     expect((await handleAgentRequest(post({ protocol_version: 1, method: "connection.revoke", params: { connection_id: CONN } }), rig().deps)).status).toBe(403);
     expect((await handleAgentRequest(post({ protocol_version: 1, method: "action.status", params: { action_id: CONN } }), rig().deps)).body).toMatchObject({ state: "confirmed" });
+  });
+
+  // THE READ PAGE IN BYTES (30 December 2026). The Room's messages may each be 50,000 characters (0090), so a count never
+  // bounded a response: checkin's waiting room has no limit in the database at all, and a room.read at its limit of 200 could
+  // answer with megabytes. That night the gateway's reads died mid-transfer at 32,768 bytes while posts and small answers
+  // arrived whole. Every hand-over of Room messages now fits ROOM_PAGE_BYTES, newest kept, the rest counted, never dropped
+  // silently. On the handler as it stood, each of these returned everything and counted nothing.
+  describe("the read page in bytes", () => {
+    const fat = (n: number, chars: number) => Array.from({ length: n }, (_, i) => ({
+      id: "70000000-0000-0000-0000-" + String(i).padStart(12, "0"),
+      at: new Date(Date.parse("2026-12-30T10:00:00Z") + i * 1000).toISOString(),
+      from: "Dot", body: "x".repeat(chars),
+    }));
+    const wire = (ms: unknown[]) => ms.reduce<number>((a, m) => a + new TextEncoder().encode(JSON.stringify(m)).length + 1, 0);
+    const tierFree = { agent_hub_tier: () => ({ data: { tier: "free" }, error: null }) };
+
+    it("room.read hands over the newest messages within the byte budget and counts the rest", async () => {
+      const all = fat(30, 2000);
+      const { deps } = rig({ ...tierFree, continuity_room_read: () => ({ data: { messages: all }, error: null }) });
+      const r = await handleAgentRequest(post({ protocol_version: 1, method: "room.read", params: { limit: 200 } }), deps);
+      expect(r.status).toBe(200);
+      const body = r.body as { messages: typeof all; more?: number };
+      expect(body.messages.length).toBeLessThan(30);
+      expect(body.messages.length + (body.more ?? 0)).toBe(30);
+      expect(body.messages.at(-1)).toEqual(all.at(-1));
+      expect(wire(body.messages)).toBeLessThanOrEqual(ROOM_PAGE_BYTES);
+    });
+    it("a read of small messages is untouched: everything, and no count of more", async () => {
+      const all = fat(5, 100);
+      const { deps } = rig({ ...tierFree, continuity_room_read: () => ({ data: { messages: all }, error: null }) });
+      const r = await handleAgentRequest(post({ protocol_version: 1, method: "room.read", params: {} }), deps);
+      expect(r.status).toBe(200);
+      expect((r.body as { messages: unknown[] }).messages).toEqual(all);
+      expect(r.body as Record<string, unknown>).not.toHaveProperty("more");
+    });
+    it("one message bigger than the whole budget is still handed over whole", async () => {
+      const all = fat(1, 60_000);
+      const { deps } = rig({ ...tierFree, continuity_room_read: () => ({ data: { messages: all }, error: null }) });
+      const r = await handleAgentRequest(post({ protocol_version: 1, method: "room.read", params: {} }), deps);
+      expect(r.status).toBe(200);
+      expect((r.body as { messages: unknown[] }).messages).toEqual(all);
+    });
+    it("a check-in's waiting room is paged the same way, and what is held back is counted in room_more", async () => {
+      const all = fat(30, 2000);
+      const { deps } = rig({ ...tierFree, continuity_checkin: () => ({ data: { agent: "Claude", room: all, inbox: null }, error: null }) });
+      const r = await handleAgentRequest(post({ protocol_version: 1, method: "checkin" }), deps);
+      expect(r.status).toBe(200);
+      const body = r.body as { room: typeof all; room_more?: number };
+      expect(body.room.length).toBeLessThan(30);
+      expect(body.room.length + (body.room_more ?? 0)).toBe(30);
+      expect(body.room.at(-1)).toEqual(all.at(-1));
+      expect(wire(body.room)).toBeLessThanOrEqual(ROOM_PAGE_BYTES);
+    });
+    // THE PERMANENCE GUARD (Dave, 30 December 2026: the fix is not done unless the build itself stops it coming back). However
+    // big the Room grows, a read's answer stays within the byte budget: the same wire size at 30 waiting messages as at 300,
+    // with everything not handed over counted. If a read ever goes back to answering the whole history, this fails.
+    it("the answer's size does not grow with the Room: 30 waiting messages and 300 answer within the same budget", async () => {
+      for (const n of [30, 300]) {
+        const all = fat(n, 2000);
+        const read = rig({ ...tierFree, continuity_room_read: () => ({ data: { messages: all }, error: null }) });
+        const r = await handleAgentRequest(post({ protocol_version: 1, method: "room.read", params: { limit: 200 } }), read.deps);
+        const body = r.body as { messages: typeof all; more?: number };
+        expect(body.messages.length + (body.more ?? 0)).toBe(n);
+        expect(wire(body.messages)).toBeLessThanOrEqual(ROOM_PAGE_BYTES);
+        const check = rig({ ...tierFree, continuity_checkin: () => ({ data: { agent: "Claude", room: all, inbox: null }, error: null }) });
+        const c = await handleAgentRequest(post({ protocol_version: 1, method: "checkin" }), check.deps);
+        const cbody = c.body as { room: typeof all; room_more?: number };
+        expect(cbody.room.length + (cbody.room_more ?? 0)).toBe(n);
+        expect(wire(cbody.room)).toBeLessThanOrEqual(ROOM_PAGE_BYTES);
+      }
+    });
+    it("roomPage itself: the count page is cut further when the messages are fat, and the cut is counted", () => {
+      const all = fat(200, 2000);
+      const page = roomPage(all, undefined);
+      expect(page.messages.length).toBeLessThan(20);
+      expect(page.messages.length + page.more).toBe(200);
+      expect(page.messages.at(-1)).toEqual(all.at(-1));
+      expect(wire(page.messages)).toBeLessThanOrEqual(ROOM_PAGE_BYTES);
+    });
   });
 
   // THE VYZN FEED (PHASE0-DESIGN.md D6; migration 0061). record.push is the one method an outside app has:

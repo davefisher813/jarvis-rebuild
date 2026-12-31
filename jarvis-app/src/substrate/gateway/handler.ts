@@ -270,10 +270,25 @@ export interface RoomWake { rang: true; messages: unknown[]; cursor: string; nee
  *  came, so no answer is that heavy on either database. `more` is how many are not in this answer: read them with room.read and confirm
  *  them with room.ack. Nothing is confirmed for anyone here. */
 export const ROOM_PAGE = 20;
+/** A page is also bounded in BYTES, not only in count (30 December 2026). A Room message may hold 50,000 characters (0090), so a
+ *  count alone bounds nothing: 200 of them is megabytes in one response, and tonight's reads died mid-transfer at 32,768 bytes
+ *  again and again while small answers to the same door arrived whole. 24,000 leaves room for the rest of the envelope under
+ *  that mark. The newest message is always handed over whole, even when it alone is over the budget: a page never holds nothing. */
+export const ROOM_PAGE_BYTES = 24_000;
+export function roomBytePage<T>(messages: T[], budget: number = ROOM_PAGE_BYTES): { messages: T[]; more: number } {
+  if (messages.length <= 1) return { messages, more: 0 };
+  const enc = new TextEncoder();
+  const sizes = messages.map((m) => enc.encode(JSON.stringify(m) ?? "").length + 1);
+  let total = sizes.reduce((a, b) => a + b, 0);
+  let drop = 0;
+  while (drop < messages.length - 1 && total > budget) { total -= sizes[drop]!; drop++; }
+  return drop ? { messages: messages.slice(drop), more: drop } : { messages, more: 0 };
+}
 export function roomPage<T>(messages: T[], waiting: unknown): { messages: T[]; more: number } {
   const shown = messages.length > ROOM_PAGE ? messages.slice(-ROOM_PAGE) : messages;
   const counted = typeof waiting === "number" && Number.isFinite(waiting) && waiting > 0 ? Math.floor(waiting) : 0;
-  return { messages: shown, more: counted + (messages.length - shown.length) };
+  const page = roomBytePage(shown);
+  return { messages: page.messages, more: counted + (messages.length - shown.length) + page.more };
 }
 
 /** The methods that never lead with the Room under 0083: the wait hands it over itself, an ack is the answer to it. */
@@ -308,7 +323,11 @@ async function takeRoom(deps: GatewayDeps, owner: string, conn: string): Promise
     const r = await deps.rpc("continuity_room_take", { p_owner: owner, p_connection: conn });
     const d = r.data as { messages?: unknown; cursor?: unknown } | null;
     if (r.error || !d || !Array.isArray(d.messages) || !d.messages.length || typeof d.cursor !== "string") return null;
-    return { rang: true, messages: d.messages, cursor: d.cursor };
+    // The same page as 0083's delivery: this fallback was the one hand-over never cut, so a database without 0083 could be
+    // handed the whole backlog at once. What is cut stays owed under 0080's own take only until the cursor moves; the cursor
+    // is the database's, over everything it handed over, exactly as before.
+    const page = roomPage(d.messages as unknown[], undefined);
+    return { rang: true, messages: page.messages, cursor: d.cursor, ...(page.more ? { more: page.more } : {}) };
   } catch {
     return null;
   }
@@ -531,8 +550,14 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
       // THE INTAKE LEADS (Dave, 24 December 2026): the first thing in what an assistant is handed, every time, before its own work. Read
       // after the check-in itself answered, so a refused connection learns nothing of his day, and it can never fail the check-in.
       const intake = await handOver(deps, owner, conn, p);
+      // THE CHECK-IN'S ROOM IS A PAGE TOO (30 December 2026). jarvis_hub_waiting hands over everything since the connection's
+      // cursor with no limit at all, and the cursor only moves when a check-in lands, so a connection whose answers keep dying
+      // in transit faces a bigger payload on every retry. The newest page is handed over and the rest is counted in room_more;
+      // nothing is lost to the Room itself: room.read reads by time, not by the check-in cursor.
+      const waiting = (out.body as { room?: unknown }).room;
+      const page = Array.isArray(waiting) ? roomBytePage(waiting) : null;
       // How receipt works, handed over at the first touch (Dot, 22 December: "My checkin does not advertise an ACK method or seat").
-      return { ...out, body: { intake, ...(out.body as Record<string, unknown>), receipt: ROOM_RECEIPT } };
+      return { ...out, body: { intake, ...(out.body as Record<string, unknown>), ...(page && page.more ? { room: page.messages, room_more: page.more } : {}), receipt: ROOM_RECEIPT } };
     }
     case "intake": {
       return { status: 200, body: { protocol_version: PROTOCOL_VERSION, intake: await handOver(deps, owner, conn, p) } };
@@ -574,7 +599,16 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
     case "room.read": {
       const r = await deps.rpc("continuity_room_read", { p_owner: owner, p_connection: conn, p_since: p.since ?? null, p_limit: p.limit ?? 50 });
       await markSeen(deps, owner, conn, newestAt((r.data as { messages?: unknown } | null)?.messages));
-      return answer(r, cid);
+      const out = answer(r, cid);
+      if (out.status !== 200) return out;
+      // A read is bounded in bytes as well as in count (30 December 2026): the limit caps the messages at 200, and one message
+      // may be 50,000 characters, so a lawful read could still answer with megabytes and die in transit, as tonight's did.
+      // The newest messages are handed over within ROOM_PAGE_BYTES and the rest is counted in `more`; the mark above moved
+      // over everything the function returned, exactly as a read at the limit already did.
+      const list = (r.data as { messages?: unknown } | null)?.messages;
+      if (!Array.isArray(list)) return out;
+      const page = roomBytePage(list);
+      return page.more ? { ...out, body: { ...(out.body as Record<string, unknown>), messages: page.messages, more: page.more } } : out;
     }
     case "room.wait":
       return fail("UNAVAILABLE", cid); // answered before the switch: it needs to know when the call began
