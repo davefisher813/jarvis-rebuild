@@ -9,7 +9,7 @@ export interface MailboxLike { state: string; last_sync_at?: string | null }
 export interface Coverage { always: string[]; onMiss: string[] }
 
 /** `accounts` null: mail could not be asked at all (signed out, offline, or the read failed). `searched`: the mail search itself answered. */
-export function coverageOf(unread: readonly string[], accounts: readonly MailboxLike[] | null, searched: boolean, today: string): Coverage {
+export function coverageOf(unread: readonly string[], accounts: readonly MailboxLike[] | null, searched: boolean, today: string, partial = false): Coverage {
   const always = unread.map((u) => `Couldn’t Read ${u}`), onMiss: string[] = [];
   if (accounts === null) onMiss.push("Mail Not Searched");
   else if (accounts.length === 0) onMiss.push("Mail Not Connected");
@@ -19,6 +19,7 @@ export function coverageOf(unread: readonly string[], accounts: readonly Mailbox
     if (off > 0) always.push(lineCase(`${off} ${off === 1 ? "mailbox" : "mailboxes"} not connected`));
     if (on.length > 0 && !searched) always.push("Mail Not Searched");
     else if (on.length > 0) {
+      if (partial) always.push("Some Saved Mail Not Checked");
       // The oldest read among his connected mailboxes is how far the search can be trusted to reach.
       const reads = on.map((a) => (a.last_sync_at ? a.last_sync_at.slice(0, 10) : ""));
       if (reads.some((r) => !r)) always.push("Mail Not Read Yet");

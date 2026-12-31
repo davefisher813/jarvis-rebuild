@@ -99,7 +99,7 @@ try {
   check("invoice finds the tasks, the note and the event", ["Send the invoice", "Invoice the printer", "Pay the plumber invoice", "Invoice wording", "Invoice review"].every((n) => res.invoice.includes(n)), res.invoice);
   const chips = await side.getByRole("group", { name: "Kind" }).getByRole("button").evaluateAll((all) => all.map((b) => ({ word: b.textContent, on: b.getAttribute("aria-pressed"), off: b.disabled, h: Math.round(b.getBoundingClientRect().height), right: Math.round(b.getBoundingClientRect().right) })));
   res.chips = chips;
-  check("the kinds are under the box, All picked", chips.map((c) => c.word).join(",") === "All,Tasks,Reminders,Events,Notes,People,Goals,Projects" && chips[0].on === "true" && chips.slice(1).every((c) => c.on === "false"), chips);
+  check("the kinds are under the box, All picked", chips.map((c) => c.word).join(",") === "All,Tasks,Reminders,Events,Notes,People,Goals,Projects,Email,Bills" && chips[0].on === "true" && chips.slice(1).every((c) => c.on === "false"), chips);
   check("a chip is 28 high and none runs off the menu", chips.every((c) => c.h >= 28 && c.right <= Math.min(width * 0.84, 360)), chips);
   check("a kind with nothing for these words takes no tap", chips.filter((c) => ["People", "Goals", "Projects"].includes(c.word)).every((c) => c.off), chips);
   await shot("3-invoice-all");

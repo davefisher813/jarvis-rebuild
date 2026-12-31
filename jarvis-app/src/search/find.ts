@@ -10,6 +10,8 @@
 import type { SearchInput } from "./search";
 import { nearWord, noteBlockText } from "./search";
 import type { NoteData } from "../notes/types";
+import { isPaid } from "../money/ledger/status";
+import type { BillData } from "../money/ledger/types";
 import { emailsOf } from "../people/contactMethods";
 import { linksOf } from "../decisions/types";
 import { effectiveDay } from "../decisions/scope";
@@ -25,6 +27,8 @@ export interface Doc {
   people?: string[];
   /** Already matched where it lives (mail, searched on the server): it is a hit even when the words here do not show why. */
   matched?: boolean;
+  /** A spelling fallback in saved mail must not outrank a literal result from another list. */
+  nearOnly?: boolean;
   /** When it was added and when it last changed, in milliseconds, where the record says. */
   made?: number; changed?: number;
   /** Finished (a ticked task, an achieved goal, a closed project) or in the Trash, and the day that happened. A deleted one is only
@@ -48,15 +52,15 @@ export interface Found {
 }
 
 interface WaitingLike { id: string; data: { title: string; waitingFor?: string; counterpartyDisplay?: string; said?: string; contactId?: string; followUpOn?: string; dueOn?: string; startedAt: string; status: string } }
-interface BillLike { id: string; data: { vendor: string; amountCents: number; dueDate?: string } }
+interface BillLike { id: string; data: Pick<BillData, "vendor" | "amountCents" | "dueDate" | "notes" | "paidAt" | "paidEvidence" | "paidNeedsReconfirm" | "autopay"> & { currency?: string } }
 interface ReceiptLike { id: string; data: { vendor: string; amountCents: number; transactionDate: string; category?: string } }
-interface MailLike { thread_id: string; subject: string; from_name: string; from_address: string; snippet: string; internal_date: string }
+interface MailLike { id?: string; account_id?: string; thread_id: string; subject: string; from_name: string; from_address: string; snippet: string; internal_date: string }
 interface SaidLike { id: string; data: { role: string; text: string; ts: string } }
 /** Something he told it that is about neither him nor one of his records ("the gate code is 4471"). */
 interface FactLike { id: string; data: { text: string; category?: string; status?: string; supersededBy?: string } }
 /** A copy kept in the Trash (data/trash.ts): the record as it was, and when it was deleted. */
 export interface TrashLike { id: string; entityType: string; data: Record<string, unknown>; deletedAt: string }
-export interface Sources extends SearchInput { facts?: readonly FactLike[]; waiting?: readonly WaitingLike[]; bills?: readonly BillLike[]; receipts?: readonly ReceiptLike[]; mail?: readonly MailLike[]; said?: readonly SaidLike[];
+export interface Sources extends SearchInput { facts?: readonly FactLike[]; waiting?: readonly WaitingLike[]; bills?: readonly BillLike[]; receipts?: readonly ReceiptLike[]; mail?: readonly MailLike[]; mailNear?: boolean; mailByMessage?: boolean; said?: readonly SaidLike[];
   /** Given only by a search that asked for what was deleted. The caller has taken private areas out of it too. */
   trash?: readonly TrashLike[] }
 
@@ -111,13 +115,23 @@ export function docsOf(s: Sources): Doc[] {
   for (const x of s.facts ?? []) if (x.data.category === "fact" && !x.data.supersededBy && x.data.status !== "archived") docs.push({ kind: "fact", id: x.id, label: x.data.text, fields: [], ...opt("date", day((x.data as { date?: string }).date)) });
   for (const w of s.waiting ?? []) docs.push({ kind: "waiting", id: w.id, label: w.data.title, fields: some([["Waiting For", w.data.waitingFor], ["From", w.data.counterpartyDisplay], ["What You Said", w.data.said]]),
     ...opt("date", day(w.data.followUpOn ?? w.data.dueOn ?? w.data.startedAt)), ...opt("people", ids(w.data.contactId)), ...times(w) });
-  for (const b of s.bills ?? []) docs.push({ kind: "bill", id: b.id, label: b.data.vendor, fields: [["Amount", money(b.data.amountCents)]], ...opt("date", day(b.data.dueDate)), ...times(b) });
+  for (const b of s.bills ?? []) {
+    const d = b.data, paid = isPaid(d);
+    const amount = d.currency && d.currency !== "USD" ? d.currency + " " + (d.amountCents / 100).toFixed(2) : money(d.amountCents);
+    docs.push({ kind: "bill", id: b.id, label: d.vendor, fields: some([
+      ["Amount", amount], ["Notes", d.notes], ["Due", d.dueDate], ["Payment", d.autopay ? "Autopay" : undefined],
+      ["Status", paid ? "Paid" : d.paidNeedsReconfirm ? "Needs Confirmation" : "Unpaid"],
+    ]), ...opt("date", day(d.dueDate)), ...times(b), ...(paid ? { state: "done" as const, ...opt("on", day(d.paidAt)) } : {}) });
+  }
   for (const r of s.receipts ?? []) docs.push({ kind: "receipt", id: r.id, label: r.data.vendor, fields: some([["Amount", money(r.data.amountCents)], ["Category", r.data.category]]), ...opt("date", day(r.data.transactionDate)), ...times(r) });
   const threads = new Set<string>();
   for (const m of s.mail ?? []) {
-    if (threads.has(m.thread_id)) continue;
-    threads.add(m.thread_id);
-    docs.push({ kind: "thread", id: m.thread_id, label: m.subject || "No Subject", matched: true, fields: some([["From", m.from_name || m.from_address], ["Email", m.snippet]]),
+    // Thread ids are scoped to a mailbox. The saved-mail screen opens a message by its row id.
+    const key = JSON.stringify([m.account_id, m.thread_id || m.id]);
+    if (threads.has(key)) continue;
+    threads.add(key);
+    docs.push({ kind: "thread", id: s.mailByMessage && m.id ? m.id : m.thread_id, label: m.subject || "No Subject", matched: true,
+      ...(s.mailNear ? { nearOnly: true } : {}), fields: some([["From", m.from_name || m.from_address], ["Address", m.from_name && m.from_address], ["Email", m.snippet]]),
       ...opt("date", day(m.internal_date)), ...opt("people", ids(byMail.get(m.from_address.trim().toLowerCase()))) });
   }
   for (const m of s.said ?? []) if (m.data.role === "user" && m.data.text.trim()) docs.push({ kind: "said", id: m.id, label: m.data.text.trim().split("\n")[0]!.slice(0, 90), fields: m.data.text.length > 90 || m.data.text.includes("\n") ? [["You Said", m.data.text]] : [], ...opt("date", day(m.data.ts)) });
@@ -158,9 +172,15 @@ interface PersonLike { id: string; data: { name: string; aliases?: string[] } }
 /** The contacts the words name. A whole name or alias, said as written, is that contact alone; short of that, every contact one of
  *  whose names (first, last, or an alias) is a word asked. `used` are the words that were the name. */
 export function namedIn(query: string, people: readonly PersonLike[]): { people: PersonLike[]; used: string[]; said: string } {
-  const q = " " + wordsOf(query).join(" ") + " ";
+  const queryWords = wordsOf(query);
+  const q = " " + queryWords.join(" ") + " ";
   const whole: { p: PersonLike; n: string }[] = [];
-  for (const p of people) for (const n of [p.data.name, ...(p.data.aliases ?? [])]) { const w = wordsOf(n).join(" "); if (w && q.includes(" " + w + " ")) whole.push({ p, n: w }); }
+  for (const p of people) for (const n of [p.data.name, ...(p.data.aliases ?? [])]) {
+    const parts = wordsOf(n), w = parts.join(" ");
+    // Every part must be an exact word. Never infer a contact link from a spelling correction.
+    const reordered = parts.length > 1 && new Set(parts).size === parts.length && parts.every((part) => queryWords.includes(part));
+    if (w && (q.includes(" " + w + " ") || reordered)) whole.push({ p, n: w });
+  }
   if (whole.length > 0) {
     // The longest name said wins: "Kim Lee" is not also every other Kim.
     const top = Math.max(...whole.map((x) => x.n.split(" ").length));
@@ -183,15 +203,26 @@ const KIND_ORDER = ["person", "task", "event", "waiting", "note", "decision", "p
 const snippet = (s: string): string => { const one = s.replace(/\s+/g, " ").trim(); if (one.length <= 72) return one; const cut = one.slice(0, 72), sp = cut.lastIndexOf(" "); return (sp > 36 ? cut.slice(0, sp) : cut) + "..."; };
 
 function score(doc: Doc, words: readonly string[], phrase: string, near: boolean): { score: number; line?: string } | null {
+  if (doc.nearOnly && !near) return null;
   const label = wordsOf(doc.label);
   const fields = doc.fields.map(([name, text]) => ({ name, text, words: wordsOf(text) }));
   const dates = dateWords(doc.date);
   let total = 0, inLabel = 0, real = 0;
   const per = fields.map(() => 0);
   for (const w of words) {
+    if ((w === "bill" && doc.kind === "bill") || ((w === "mail" || w === "email") && doc.kind === "thread")) {
+      total++; real++; continue;
+    }
     const l = sits(w, label, near);
     let f = 0;
-    fields.forEach((x, i) => { const v = sits(w, x.words, near); if (v) per[i]! += v; f = Math.max(f, v); });
+    fields.forEach((x, i) => {
+      // Match the value with or without the currency sign. A partial or similar amount is never evidence.
+      const amount = x.name === "Amount" && /^[$]?\d+(?:[.]\d{1,2})?$/.test(w);
+      const v = amount ? (Number(w.replace(/^[$]/, "")) === Number(x.text.replace(/^(?:[$]|[A-Z]{3} )/, "")) ? 2 : 0)
+        : sits(w, x.words, near && x.name !== "Address");
+      if (v) per[i]! += v;
+      f = Math.max(f, v);
+    });
     const d = sits(w, dates, false);
     // A word that is the NAME of a field it has ("dentist phone" finds the dentist and shows the phone). It counts only beside a real match.
     const n = !l && !f && !d ? fields.findIndex((x) => sits(w, wordsOf(x.name), false) === 2) : -1;
@@ -289,8 +320,10 @@ function answers(doc: Doc, ask: Asked): { on?: string; why?: string } | null {
 export function find(query: string, docs: readonly Doc[], people: readonly PersonLike[], o: { today?: string } = {}): Found {
   // What is in the Trash is deleted: only asking for what was deleted finds it.
   const live = docs.some((d) => d.state === "deleted") ? docs.filter((d) => d.state !== "deleted") : docs;
-  const plain = findWords(query, live, people);
   const ask = o.today ? readAsk(query, o.today) : null;
+  // Mail was requested for the words left after reading the date. It can
+  // only bypass scoring inside that date range, never in the plain fallback.
+  const plain = findWords(query, ask?.spans ? live.map((d) => d.matched ? { ...d, matched: false } : d) : live, people);
   if (!ask?.label) return plain;
   const fit = new Map<Doc, { on?: string; why?: string }>();
   for (const d of docs) { const a = answers(d, ask); if (a) fit.set(d, a); }

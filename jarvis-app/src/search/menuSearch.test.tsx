@@ -52,10 +52,10 @@ describe("the menu's search", () => {
     type(side, "invoice");
     await waitFor(() => expect(under("Your Things")).toHaveLength(5), { timeout: 8000 });
     const kinds = within(side.getByRole("group", { name: "Kind" })).getAllByRole("button");
-    expect(kinds.map((b) => b.textContent)).toEqual(["All", "Tasks", "Reminders", "Events", "Notes", "People", "Goals", "Projects"]);
-    expect(kinds.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false", "false", "false", "false", "false", "false", "false"]);
+    expect(kinds.map((b) => b.textContent)).toEqual(["All", "Tasks", "Reminders", "Events", "Notes", "People", "Goals", "Projects", "Email", "Bills"]);
+    expect(kinds.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false", "false", "false", "false", "false", "false", "false", "false", "false"]);
     // A kind with nothing for these words takes no tap: no chip is a dead end.
-    for (const none of ["People", "Goals", "Projects"]) expect(chip(side, none)).toBeDisabled();
+    for (const none of ["People", "Goals", "Projects", "Email", "Bills"]) expect(chip(side, none)).toBeDisabled();
     fireEvent.click(chip(side, "Tasks"));
     expect(chip(side, "Tasks")).toHaveAttribute("aria-pressed", "true");
     expect(under("Your Things").sort()).toEqual(["Invoice the printer", "Send the invoice"]);
@@ -83,7 +83,7 @@ describe("the menu's search", () => {
     // What is deleted is found no other way.
     type(side, "cancel the");
     await side.findByText("No Match in Your Things", {}, { timeout: 8000 });
-    // The menu does not read mail: a miss says so, on a line that searches it where it is read.
+    // With no mail session, a miss says so, on a line that searches it where it is read.
     expect(side.getByText("Mail Not Searched")).toBeInTheDocument();
     type(side, "deleted");
     fireEvent.click(await side.findByText("Cancel the gym", {}, { timeout: 8000 }));

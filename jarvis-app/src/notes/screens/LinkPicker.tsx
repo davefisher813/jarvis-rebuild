@@ -1,3 +1,4 @@
+import { reader } from "../../search/words";
 import { PageHero } from "../../core/CorePage";
 import { useState, type ReactNode } from "react";
 import { CalendarDays, ListChecks, FolderKanban, User, Target, Search, FileText } from "../../shared/icons";
@@ -65,18 +66,18 @@ export default function LinkPicker({
   // the Events section was hundreds of rows to scroll past. The list's own
   // search bar, the same control on the same chassis, over all five kinds.
   const [q, setQ] = useState("");
-  const query = q.trim().toLowerCase();
-  const hit = (s: string) => !query || s.toLowerCase().includes(query);
-  const empty =
-    events.length === 0 && tasks.length === 0 && projects.length === 0 &&
-    people.length === 0 && goals.length === 0;
+  const names = [...events, ...tasks, ...projects, ...people, ...goals, ...notes]
+    .map((row) => "title" in row ? row.title : "text" in row ? row.text : row.name);
+  const empty = !names.length;
+  const exact = reader(q, false);
+  const hit = names.some(exact) ? exact : reader(q, true);
   const ev = events.filter((e) => hit(e.title));
   const ts = tasks.filter((t) => hit(t.text));
   const pr = projects.filter((p) => hit(p.title));
   const pe = people.filter((p) => hit(p.name));
   const gl = goals.filter((g) => hit(g.title));
-  const nt = q.trim() ? notes.filter((n) => n.title.toLowerCase().includes(q.trim().toLowerCase())) : notes;
-  const noMatch = !empty && ev.length + ts.length + pr.length + pe.length + gl.length === 0;
+  const nt = notes.filter((n) => hit(n.title));
+  const noMatch = !empty && ev.length + ts.length + pr.length + pe.length + gl.length + nt.length === 0;
 
   return (
     <div className="screen ruled">

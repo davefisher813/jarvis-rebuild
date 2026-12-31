@@ -214,3 +214,34 @@ describe("what was not covered is said", () => {
     expect(foundAnswer(some, "passport", coverageOf([], [{ state: "connected", last_sync_at: null }], true, TODAY)).text).toBe(`${n} Found · Mail Not Read Yet`);
   });
 });
+
+describe("bills and authorized mail in the same search", () => {
+  const paid = { vendor: "Harbor Electric", amountCents: 7800, notes: "Garden office", paidAt: "2026-03-04", paidEvidence: { type: "user_confirmed" as const } };
+  const src = { ...SRC, mail: [], bills: [
+    { id: "paid", data: paid },
+    { id: "unconfirmed", data: { ...paid, vendor: "Harbor Storage", paidNeedsReconfirm: true } },
+    { id: "other", data: { vendor: "Garden Electric", amountCents: 78000, notes: "Cabin account" } },
+  ] };
+  const ids = (q: string) => find(q, docsOf(src), src.people).hits.map((h) => h.id);
+  it("finds reordered words across a single bill and never guesses an amount or payment", () => {
+    expect(ids("office elecrtic bill")).toEqual(["paid"]);
+    expect(ids("electric 78")).toEqual(["paid"]);
+    expect(ids("$780 electric")).toEqual(["other"]);
+    expect(ids("electric 78.10")).toEqual([]);
+    expect(ids("cabin harbor")).toEqual([]);
+    expect(ids("paid harbor")).toEqual(["paid"]);
+    expect(ids("bills")).toEqual(expect.arrayContaining(["paid", "unconfirmed", "other"]));
+  });
+  it("keeps two mailboxes distinct and opens the matching message in each", () => {
+    const mail = ["a", "b"].map((account_id) => ({ ...MAIL[0]!, account_id, id: "row-" + account_id }));
+    const docs = docsOf({ ...src, mail: [...mail, { ...mail[0]!, id: "earlier" }], mailByMessage: true });
+    expect(find("lee invoice kim", docs, src.people).hits.map((h) => h.id).sort()).toEqual(["row-a", "row-b"]);
+    expect(find("invoice yesterday", docs, src.people, { today: "2026-03-12" }).hits.some((h) => h.kind === "thread")).toBe(false);
+  });
+  it("shows only literal results before considering near matches in another list", () => {
+    const docs = docsOf({ ...src, mail: [MAIL[1]!], mailNear: true });
+    expect(find("garden", docs, src.people).hits.some((h) => h.kind === "thread")).toBe(false);
+    expect(find("inovice", docs, src.people).hits.some((h) => h.kind === "thread")).toBe(true);
+    expect(coverageOf([], [{ state: "connected", last_sync_at: "2026-03-12" }], true, "2026-03-12", true).always).toEqual(["Some Saved Mail Not Checked"]);
+  });
+});
