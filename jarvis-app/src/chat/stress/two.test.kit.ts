@@ -95,6 +95,13 @@ export const TWO: Scn[] = [
     ["lunch with Kim tuesday noon to 2", { add: [["event", /^lunch with kim$/i, { date: TUE, start: "12:00", end: "14:00" }]] }],
     ["practice tuesday from 5 until midnight", { add: [["event", /^practice$/i, { date: TUE, start: "17:00", end: "23:59" }]] }],
     ["shift tuesday 11pm-2am", { add: [ev(/^shift$/i, TUE, "23:00")], says: /2:00 AM/ }],
+    ["movie friday 11pm to 1:30am", { add: [ev(/^movie$/i, FRI, "23:00")], says: /1:30 AM/ }],
+    ["work friday from 6pm to 2am", { add: [ev(/^work$/i, FRI, "18:00")], says: /2:00 AM/ }],
+    ["party friday 8pm until 1am at Marco's", { add: [ev(/^party/i, FRI, "20:00")], says: /1:00 AM/ }],
+    ["game friday 7 to 9", { add: [["event", /^game$/i, { date: FRI, start: "19:00", end: "21:00" }]], never: /Ends at/ }],
+    ["camp tuesday 8 to 3", { add: [["event", /^camp$/i, { date: TUE, start: "08:00", end: "15:00" }]], never: /Ends at/ }],
+    ["class tuesday 10am to 11am", { add: [["event", /^class$/i, { date: TUE, start: "10:00", end: "11:00" }]], never: /Ends at/ }],
+    ["class tuesday 11 to 1", { add: [["event", /^class$/i, { date: TUE, start: "11:00", end: "13:00" }]], never: /Ends at/ }],
   ]),
   // Said twice.
   ...rows("VH", "The same expense twice", "none", [

@@ -49,7 +49,6 @@ export const OPEN = new Set<string>([
   "D45 off", "D45 unreachable", // 'separate tasks' with nothing shown: wrong write
   // No signal, clocks changing, and an AI that gets it wrong.
   "Q13 on", // seven approved, the app is killed after three, then opened: not saved
-  "T10 off", // a night game that ends after midnight: wrong words
   "X02 on", // the AI asks for one task twice: wrong write
   "X03 on", // the AI leaves two of seven out and says all seven: wrong words
   "X07 on", // 'yes add them' after six, the AI adds all six: not saved
@@ -58,7 +57,5 @@ export const OPEN = new Set<string>([
   "W03 off", "W03 unreachable", // one list, and add them all: wrong write
   "W04 off", "W04 unreachable", // one list, approved: wrong write
   "W05 off", "W05 unreachable", // add them all with nothing to point at: wrong write
-  "VG01 off", "VG01 unreachable", // it ends after midnight, and an event has one day here: the end is let go of and nothing says so
-  "VG06 off", "VG06 unreachable", // the same
   "WD02 off", "WD02 unreachable", // "day before confirm the appointment", with no "the": wrong write
 ]);

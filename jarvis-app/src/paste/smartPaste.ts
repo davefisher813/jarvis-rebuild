@@ -5,7 +5,9 @@
 // no confirm; correction happens after the fact via refile chips and undo
 // (locked principle 1, minimum taps).
 
-import { hourThere } from "./when";
+import { fmtTime } from "../schedule/calendar";
+import { normalizeSpoken } from "./spoken";
+import { readWhen, hourThere } from "./when";
 import { readsStamp } from "../ai/levelStore";
 import type { AIService } from "../ai/AIService";
 import { captureSystemPrompt, parseCapture, applyCapture, areaFor, billRecurrenceOf, CAPTURE_SCHEMA, type CaptureResult } from "../ai/capture";
@@ -651,7 +653,15 @@ export async function plannedFor(e_: ParsedEntity, deps: PasteDeps): Promise<Pla
   const reading = await readEntity({ ...e, confident: true }, deps, flagOn("memory_v1"));
   if (!reading) return null;
   reading.result = await settled(reading.result, deps);
-  return asPlanned(e, reading, reading.result.kind === "event" && !(e.date && (e.start || e.allDay)));
+  return pastMidnight(e, asPlanned(e, reading, reading.result.kind === "event" && !(e.date && (e.start || e.allDay))), deps.today ?? e.date ?? "");
+}
+
+/** "Game Friday 10pm to 1am": an event has one day here, so its end does not go on the clock. It goes on the event in words, and is on the receipt. */
+function pastMidnight(e: ParsedEntity, p: PlannedSave, today: string): PlannedSave {
+  const r = p.result, late = p.kind === "event" && r?.start && !r.end && !e.allDay ? readWhen(normalizeSpoken(e.raw).toLowerCase(), today).time?.late : undefined;
+  if (!late) return p;
+  const says = `Ends at ${fmtTime(late).time} ${fmtTime(late).ap}`;
+  return { ...p, write: { raw: e.raw, ...p.write, details: p.write?.details ? `${says}\n${p.write.details}` : says } };
 }
 
 async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[]): Promise<SavedEntity[]> {

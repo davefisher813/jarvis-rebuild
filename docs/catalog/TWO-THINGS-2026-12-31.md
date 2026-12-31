@@ -29,3 +29,9 @@ three, and its card said Working or Next for good. `chat/stress/killed.test.kit.
 The 212 scenarios: 162 right, from 154. What is left is mostly lists and "add them all", which Astra has.
 
 Not checked by any of this: the real AI, a signed-in account, his iPhone.
+
+## After it, the same evening
+
+- **Two people with one name** (`chat/twoPeople.ts`): "Jesse's number is 555-201-9999", with two of them in his contacts, was saved as a task by that name. He is asked which one, and what he picks is the same line with the
+  whole name in it. 7 of 23 lines were right before, 23 of 23 after (`chat/stress/same.test.kit.ts`).
+- **An event that ends after midnight** (`pastMidnight` in `paste/smartPaste.ts`): an event has one day here, so "game Friday 10pm to 1am" lost its end and nothing said so. It says "Ends at 1:00 AM" on the event and on the receipt now.
