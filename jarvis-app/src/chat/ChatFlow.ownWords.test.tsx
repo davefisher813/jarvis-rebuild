@@ -30,7 +30,7 @@ vi.mock("../substrate/flags", async (orig) => {
 
 // Every date is read off the clock (CLAUDE.md: a test must not hard-code a date).
 const plus = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return todayISO(d); };
-const FRIDAY = plus(6), TOMORROW = plus(1);
+const FRIDAY = plus(6);
 
 const LIST = ["Finish Modules for Lifetime", "Meet with All the Trainers", "Create a Game Plan for Pickleball",
   "Front Desk Process", "Workout App", "Screening and Intro", "Closing Leads Game Plan"];
@@ -115,16 +115,31 @@ describe("his own tasks save at once", () => {
     expect((await tasksRef!.listTasks())[0]!.data.personId).toBeUndefined();
   });
 
-  it("right after, \"the due date is Friday, not tomorrow\" changes those tasks with no card", async () => {
-    ai.available = false;
-    await open("own-fix");
-    await ask("I need to finish modules and meet with all the trainers tomorrow");
-    await screen.findByText("Both Done");
-    expect(new Set((await tasksRef!.listTasks()).map((t) => t.data.due))).toEqual(new Set([TOMORROW]));
-    await ask("The due date is this upcoming Friday, not tomorrow");
-    await screen.findByText(/^Moved 2 Tasks to /);
-    expect(screen.queryByRole("button", { name: "Not Now" })).toBeNull();
-    expect((await tasksRef!.listTasks()).map((t) => t.data.due)).toEqual([comingFriday, comingFriday]);
+  // On Thursday tomorrow IS Friday. Exercise both the move and the no-op on every run.
+  it.each([
+    { day: "Wednesday", weekday: 3, receipt: /^Moved 2 Tasks to / },
+    { day: "Thursday", weekday: 4, receipt: /Those Are Already That Way · Nothing Changed/ },
+  ])('on $day, "the due date is Friday, not tomorrow" resolves both tasks without a card', async ({ weekday, receipt }) => {
+    const now = new Date();
+    now.setDate(now.getDate() + (weekday - now.getDay() + 7) % 7);
+    now.setHours(12, 0, 0, 0);
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    try {
+      ai.available = false;
+      const tomorrow = plus(1), friday = plus(5 - weekday);
+      await open("own-fix-" + weekday);
+      await ask("I need to finish modules and meet with all the trainers tomorrow");
+      await screen.findByText("Both Done");
+      const before = await tasksRef!.listTasks();
+      expect(before.map((t) => t.data.due)).toEqual([tomorrow, tomorrow]);
+      await ask("The due date is this upcoming Friday, not tomorrow");
+      await screen.findByText(receipt);
+      expect(screen.queryByRole("button", { name: "Not Now" })).toBeNull();
+      const after = await tasksRef!.listTasks();
+      expect(after.map((t) => t.id).sort()).toEqual(before.map((t) => t.id).sort());
+      expect(after.map((t) => t.data.due)).toEqual([friday, friday]);
+      if (tomorrow === friday) expect(after).toEqual(before);
+    } finally { vi.useRealTimers(); }
   });
 
   it("a change to a task he did not just add is still a card", async () => {
