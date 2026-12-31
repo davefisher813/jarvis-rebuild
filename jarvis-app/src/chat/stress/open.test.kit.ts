@@ -68,9 +68,7 @@ export const OPEN = new Set<string>([
   "F04 off", "F04 unreachable", // a fact about Jesse: wrong write
   // No signal, clocks changing, and an AI that gets it wrong.
   "K09 off", // says the same expense twice: wrong write
-  "Q10 off", "Q10 on", // three things, the app is killed after the first, then opened: claimed, not saved
-  "Q11 off", "Q11 on", // three things, the app is killed while the plan is written, then opened: claimed, not saved
-  "Q13 off", "Q13 on", // seven approved, the app is killed after three, then opened: not saved
+  "Q13 on", // seven approved, the app is killed after three, then opened: not saved
   "T10 off", // a night game that ends after midnight: wrong words
   "T23 on", // an hour that has gone by today: wrong write
   "X02 on", // the AI asks for one task twice: wrong write

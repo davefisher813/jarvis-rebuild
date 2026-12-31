@@ -47,7 +47,7 @@ import { useFreshLists } from "../data/useFreshLists";
 import { COACH_THREAD } from "./coachThread";
 import { COACH_PRIVATE, COACH_UNREAD, coachInstructions, coachScene } from "../gym/coach";
 import { healthIsPrivate } from "../categories/privateAreas";
-import { actOf, askOf, canUndo, CARD_MS, didThings, filledIn, isOpen, jobsOf, keepAct, wasCutOff, type Ask, type AskOption } from "./ask";
+import { actOf, askOf, canUndo, CARD_MS, CUT_OFF_MS, didThings, filledIn, isOpen, jobsOf, keepAct, wasCutOff, type Ask, type AskOption } from "./ask";
 import AskLine, { PlanLine, type LineAct } from "./AskLine";
 import { useAsks } from "./useAsks";
 import { useIdeas } from "./useIdeas";
@@ -658,6 +658,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   useEffect(() => tools.store.subscribe(() => { const l = tools.store.limits; void asks.turnedOff((t) => t === "own" || l.allows(t, l.version)).catch(() => {}); }), [tools.store, asks]);
   const resumed = useRef<unknown>(null);
   useEffect(() => { if (!msgs.length || resumed.current === chat) return; resumed.current = chat; void asks.resume(msgs).catch(() => {}); }, [msgs, chat, asks]);
+  // One that still says "Working" and is not this phone's gets its minute, and is then looked at again: it was only ever looked at once, on opening.
+  const cutAt = Math.min(...msgs.flatMap((m) => { const a = askOf(m); return a?.state === "running" ? [a.at + CUT_OFF_MS] : []; }));
+  useEffect(() => {
+    if (!Number.isFinite(cutAt) || cutAt < Date.now()) return;
+    const t = setTimeout(() => { void chat.list().then((l) => asks.resume(l)).catch(() => {}); }, cutAt - Date.now() + 500);
+    return () => clearTimeout(t);
+  }, [cutAt, chat, asks]);
   const newestSeen = useRef<string | undefined>(undefined);
   const toFoot = () => { setFresh(false); endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }); };
   useEffect(() => {
