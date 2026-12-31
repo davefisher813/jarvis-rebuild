@@ -92,7 +92,10 @@ describe("the MCP door's handshake", () => {
     expect(out.status).toBe(200);
     const r = (out.body as { result: { protocolVersion: string; capabilities: unknown; serverInfo: { name: string } } }).result;
     expect(r.protocolVersion).toBe("2025-06-18");
-    expect(r.capabilities).toEqual({ tools: { listChanged: false }, extensions: { "io.modelcontextprotocol/events": {} } });
+    // In the shape of the revision negotiated: the events extension is a 2025-11-25 field, so an older
+    // negotiation is told tools only. (This assertion used to pin the extension at every version; that shape
+    // is what a strict per-revision scan refuses. See the ChatGPT guard below.)
+    expect(r.capabilities).toEqual({ tools: { listChanged: false } });
     expect(r.serverInfo.name).toBe("haigen");
     expect(calls.map((c) => c.fn)).toEqual(["agent_resolve_token", "agent_rate_take", "agent_capabilities"]);
     const odd = await handleMcpRequest(mcp(rpc("initialize", { protocolVersion: "1999-01-01" })), rig().deps);
@@ -262,5 +265,55 @@ describe("the connector sign-in (OAuth, PKCE, stateless)", () => {
   it("the tool schemas validate what the gateway validates", () => {
     const t = MCP_TOOLS.find((x) => x.name === "room_post")!;
     expect(validate({ body: "hi" }, PARAM_SCHEMAS[t.method]).ok).toBe(true);
+  });
+});
+
+// THE CHATGPT GUARD (Dave's standing rulings, 30 December 2026: the fix is permanent or it is not a fix; connections
+// are forever; no timing out). On 30 December 2026 ChatGPT connected to this door by OAuth, appeared in the chat, and
+// still exposed zero tools: its Refresh failed five times while Claude, on the same door, worked. The door's tools
+// carried neither of the two per-tool fields OpenAI's MCP build guide names for every tool (a human-readable title
+// and the safety annotations), and initialize named the 2025-11-25 events extension to clients that had negotiated
+// an older revision, whose shape does not define it. These cases fail if either ever comes back, so the scan can
+// never silently go back to a shape ChatGPT refuses.
+describe("the ChatGPT shape of the door (guard, 30 December 2026)", () => {
+  it("every tool carries a title and truthful annotations, in the list and on the wire", async () => {
+    for (const t of MCP_TOOLS) {
+      expect(typeof t.title, t.name).toBe("string");
+      expect(t.title.length, t.name).toBeGreaterThan(2);
+      expect(t.annotations, t.name).toBeDefined();
+      expect(typeof t.annotations.readOnlyHint, t.name).toBe("boolean");
+      expect(t.annotations.destructiveHint, t.name).toBe(false); // no tool deletes Dave's records; changes are his to approve
+      expect(t.annotations.openWorldHint, t.name).toBe(false); // every tool works inside HAiGEN alone
+    }
+    // The classification is the methods' own semantics, pinned by name so a new tool cannot drift in unclassified.
+    const byName = new Map(MCP_TOOLS.map((t) => [t.name, t]));
+    for (const read of ["capabilities", "intake", "room_read", "board", "resume", "rules_resolve", "inbox", "request_status", "action_status", "context_preview", "preflight", "review_link"]) {
+      expect(byName.get(read)!.annotations.readOnlyHint, read).toBe(true);
+    }
+    for (const write of ["checkin", "room_post", "room_wait", "room_ack", "wake_open", "request", "checkpoint", "stage", "proposal_submit", "draft_submit", "context_issue", "intake_answer"]) {
+      expect(byName.get(write)!.annotations.readOnlyHint, write).toBe(false);
+    }
+    const list = (await handleMcpRequest(mcp(rpc("tools/list")), rig().deps)).body as {
+      result: { tools: { name: string; title?: string; annotations?: { readOnlyHint: boolean } }[] };
+    };
+    expect(list.result.tools).toHaveLength(MCP_TOOLS.length);
+    for (const t of list.result.tools) {
+      expect(typeof t.title, t.name).toBe("string");
+      expect(t.annotations?.readOnlyHint, t.name).toBe(byName.get(t.name)!.annotations.readOnlyHint);
+    }
+  });
+
+  it("answers initialize in the shape of the revision negotiated, extensions only in the newest", async () => {
+    for (const v of ["2025-06-18", "2025-03-26", "2024-11-05"]) {
+      const out = await handleMcpRequest(mcp(rpc("initialize", { protocolVersion: v, capabilities: {}, clientInfo: { name: "chatgpt" } })), rig().deps);
+      expect(out.status).toBe(200);
+      const r = (out.body as { result: { protocolVersion: string; capabilities: Record<string, unknown> } }).result;
+      expect(r.protocolVersion).toBe(v);
+      expect(r.capabilities).toEqual({ tools: { listChanged: false } });
+      expect("extensions" in r.capabilities).toBe(false);
+    }
+    const newest = await handleMcpRequest(mcp(rpc("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "claude" } })), rig().deps);
+    const rn = (newest.body as { result: { capabilities: Record<string, unknown> } }).result;
+    expect(rn.capabilities).toEqual({ tools: { listChanged: false }, extensions: { "io.modelcontextprotocol/events": {} } });
   });
 });

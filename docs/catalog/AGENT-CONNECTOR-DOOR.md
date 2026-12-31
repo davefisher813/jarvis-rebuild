@@ -60,6 +60,34 @@ He never sees, copies or pastes it.
 3. HAiGEN opens. Sign in if it asks. Tap Dot. Tap Allow.
 4. In a chat, pick HAiGEN from the + menu.
 
+## The ChatGPT shape (30 December 2026)
+
+ChatGPT connected to this door by OAuth, appeared in the chat, and still exposed zero tools: its Refresh failed five
+times while Claude, on the same door, worked. Two defects, both in what the door says about itself, neither in the
+gateway behind it:
+
+- Every tool now carries a `title` and truthful `annotations` (`readOnlyHint`, `destructiveHint`, `openWorldHint`) —
+  the two per-tool fields OpenAI's MCP build guide names for every tool. The read-only set is read off each method's
+  own dispatch in `handler.ts`: no tool deletes Dave's records (a change to his things is a `request` he approves),
+  so none is destructive, and every tool works inside HAiGEN alone, so none is open-world. The hints grant nothing;
+  the gateway's authority check is unchanged.
+- `initialize` answers its capabilities in the shape of the revision negotiated. The events extension exists only in
+  2025-11-25; naming it to a client that negotiated an older revision (ChatGPT negotiates 2025-06-18 or older) hands
+  it a capabilities object its own revision does not define. Older clients are told tools only; the newest keeps the
+  extension, so Claude's events read is untouched.
+
+The guard is in `src/substrate/gateway/mcp.test.ts`, "the ChatGPT shape of the door (guard, 30 December 2026)": both
+cases fail on the pre-fix code and run in the normal suite, so the scan cannot silently go back to a shape ChatGPT
+refuses. Dave's rulings of the same night hold over this door: the fix is permanent or it is not a fix, a connection
+once made is forever (nothing here touches a key, a token or a connection row, so Claude's, Dot's and the new
+ChatGPT connection all stand), and discovery answers at once, in one response, with no stream to wait on.
+
+One thing that was NOT a defect: the consent page offered only "A New Assistant, ChatGPT" and no Dot. The page lists
+the signed-in account's own assistants (`ConnectAssistant.tsx` reads `agentHub` and offers every one not revoked);
+that browser session was signed in to HAiGEN as the test account, which has no assistants, so there was nothing else
+to offer. Signed in as Dave, Dot is on the list. A consequence worth knowing: that OAuth connection was made to the
+test account, not Dave's — reconnecting it signed in as Dave is a Dave-side step, not a code fix.
+
 ## Honest edges
 
 - The first keyed live use is Dave's own connect: the live checks are the address, the discovery documents, registration and the 401;
