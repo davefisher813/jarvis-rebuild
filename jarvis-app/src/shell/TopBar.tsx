@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from "react";
 import tile from "../shared/haigen-tile.png";
+import { barChanged } from "../shared/backBar";
 import { List, PencilSimple } from "../shared/filledIcons";
 import { LineGlyph } from "../shared/lineIcons";
 
@@ -41,7 +42,7 @@ export default function TopBar({ waiting, onMenu, onCapture, onNew, front, back,
   title?: string;
 }) {
   if (back) return <header className="shell-bar" onClick={toTop}>
-    <div className="shell-back">{back}</div>
+    <div className="shell-back" ref={barChanged}>{back}</div>
     <div className="shell-title">{title}</div>
     <div className="shell-ends"><CaptureButton onCapture={onCapture} /><MenuButton waiting={waiting} onMenu={onMenu} /></div>
   </header>;

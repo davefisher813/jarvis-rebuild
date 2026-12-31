@@ -353,6 +353,10 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
 - Every line on these pages is `gym/GymLine.tsx`: icon, name, facts, and the number he came for at the right. A sentence never opens on a digit (`gym/homeWords.ts`).
 - **The finish is a page that asks** (`gym/ReceiptSheet.tsx`): the plan beside what he did, filled where they differ. Nothing is written until Save Workout or a way to keep it; Keep Going goes back.
 - **Every main menu line opens its page and is the one line lit** (`shell/whereOpen.ts`, `shell/menuOpens.test.tsx`). A new page behind the menu names its place with `useNamesPlace`.
+- **Second pass (31 December 2026).** A workout left open is the page's one filled button, "Resume Pull Day", with what is logged under it; it is never "Start" with a small line above. A swap lists
+  the same main muscle first, leaves out the lift being swapped, and opens no keyboard over the list (`gym/libraryView.ts`, `sameMuscleFirst`). The set he is on is outlined in the best's gold
+  (`--wl-gold`), not the palette's signal, which is brown in light. A page's one Back finds its bar through `shared/backBar.ts`, so leaving a workout never leaves two. Every page behind
+  Training opens at its top and gives History its place back (`usePushDepth` in `GymFlow.tsx`): count a new one there.
 
 ## The ping system (Dave, 2026-12-24, through Alfred: "The ping system has to be flawless though. We really, really have to focus on that.")
 

@@ -160,8 +160,12 @@ describe("LAW: the workout colour code", () => {
 
   it("the page he logs on: gold is the set he is on and a new best, green a set that is saved, and every colour is a role", () => {
     const LIVE = read("styles/liveLog.css").replace(/\/\*[\s\S]*?\*\//g, "");
-    expect(background(LIVE, ".wl-marks u.n")).toBe("var(--hg-signal)");
-    expect(body(LIVE, ".wl-field")).toMatch(/border:\s*2px solid var\(--hg-signal\)/);
+    // AMENDED 31 December 2026: the set he is on wears the same gold as a new best. The palette's signal is #805616 in light, and brown is what
+    // he sent back on the 26th ("This should be more gold. That's brown.").
+    expect(LIVE).toContain("--wl-gold: var(--hl-best-ink);");
+    expect(LIVE, "the brown is gone from the page").not.toContain("--hg-signal");
+    expect(background(LIVE, ".wl-marks u.n")).toBe("var(--wl-gold)");
+    expect(body(LIVE, ".wl-field")).toMatch(/border:\s*2px solid var\(--wl-gold\)/);
     expect(colour(LIVE, ".wl-v.best"), "M091, the palette's achievement gold").toBe("var(--hl-best-ink)");
     expect(colour(LIVE, ".wl-ok")).toBe("var(--good)");
     expect(LIVE, "no colour of its own").not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);

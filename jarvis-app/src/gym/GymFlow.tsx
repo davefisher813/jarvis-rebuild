@@ -743,7 +743,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
     // which does resume, but the program page carries the Resume row that
     // says a session is waiting; Health's hero says it too (Push C).
     setOpenDayId(null);
-    if (parked) showToast({ message: "Paused · Resume from Health" });
+    if (parked) showToast({ message: "Paused · Resume from Training" });
   };
   const [loaded, setLoaded] = useState(false);
   /** The first load failed (network, sign-in). Until a load succeeds the
@@ -1181,16 +1181,21 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
     return () => { cancelled = true; };
   }, [metricsSvc]);
 
+  // EVERY PAGE COUNTS (31 December 2026). A workout from History, the program, the settings and the coach's desk were left out, so each opened
+  // as far down as the page before it was scrolled, and History came back somewhere else than where he left it.
+  const under = programOpen ? 1 : 0;
   usePushDepth(
     live
-      ? (openDayId ? (multiWeek ? 3 : 2) : 1)
+      ? (openDayId ? (multiWeek ? 3 : 2) : 1) + under
       : openDayId
-        ? (multiWeek ? 2 : 1)
-        : (historyOpen || libraryOpen) && liftDetailFor
-          ? 2
-          : (multiWeek && openWeekId) || historyOpen || libraryOpen || uploadOpen || liftDetailFor
-            ? 1
-            : 0,
+        ? (multiWeek ? 2 : 1) + under
+        : viewWorkout
+          ? (historyOpen ? 2 : 1) + (workoutDraft ? 1 : 0)
+          : (historyOpen || libraryOpen) && liftDetailFor
+            ? 2
+            : (multiWeek && openWeekId) || historyOpen || libraryOpen || uploadOpen || liftDetailFor || trainingSettings || desk
+              ? 1
+              : under,
   );
 
   const switchProgram = (id: string) => {
@@ -4060,8 +4065,11 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
     return shell(
       <TrainingHome onCoach={owner ? openCoach : undefined} backLabel={backLabel} onBack={onBack} kicker={weekdayLongDate(todayISO())} title={workoutTitle(leads.name)}
         lead={homeLead(leads, at(leads), { minutes: nextEst, when })}
-        lifts={homeLifts(leads, at(leads))} onDay={() => setOpenDayId(leads.id)} open={openLine}
-        start={{ label: `Start ${workoutTitle(leads.name)}`, onStart: () => requestStart(leads) }}
+        lifts={homeLifts(leads, at(leads))} onDay={() => setOpenDayId(leads.id)}
+        // ONE BUTTON, AND IT IS THE WORKOUT HE LEFT OPEN (31 December 2026): the filled button went on saying Start with a workout paused, and
+        // the way back to it was a small line above. There is one open workout at most, so Start waits until that one is finished.
+        {...(parkedLive ? { waiting: lineCase(parkedSets > 0 ? `${parkedSets} ${parkedSets === 1 ? "set" : "sets"} logged` : "nothing logged yet") } : {})}
+        start={openLine ? { label: openLine.title, onStart: openLine.onOpen } : { label: `Start ${workoutTitle(leads.name)}`, onStart: () => requestStart(leads) }}
         more={[
           { key: "program", icon: "calendar", title: programLabel, facts: [lineCase(`${days.length} ${days.length === 1 ? "day" : "days"}`)], onOpen: () => { setReorderTarget(null); setProgramOpen(true); } },
           ...more,

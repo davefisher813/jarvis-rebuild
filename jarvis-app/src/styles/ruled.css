@@ -2354,7 +2354,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 /* An unticked lift: the badge struck and its ring faded, the name struck (.fit-off); the words keep the one legible grey. */
 .sheet-scrim > .card .fit-no.off { color: var(--tx-3); text-decoration: line-through; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tx-4) 50%, transparent); background: transparent; }
 .sheet-scrim > .card .fit-time { margin-top: var(--s-2); }
-.sheet-scrim > .card .fit-time .chip.active { background: transparent; color: var(--tx-1); box-shadow: inset 0 0 0 1.5px var(--sys-red); }
+.sheet-scrim > .card .fit-time .chip.active { background: transparent; color: var(--tx-1); box-shadow: inset 0 0 0 1.5px var(--tx-1); }
 /* The fit line reads like a sentence, because it is one: the facts flow inline after "Fits:", the CSS's dot between
    them, the values bold white, the rest the grey. */
 .sheet-scrim > .card .fit-line { display: block; font-size: var(--t-sub); font-weight: var(--w-regular); color: var(--tx-3); margin-top: var(--s-2); line-height: 1.5; }
@@ -2799,8 +2799,9 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled .ex-search .xs-input,
 .sheet-scrim .ex-search .xs-input { width: 100%; background: var(--surface-2); border-radius: var(--r-md);
   padding: var(--s-2h) var(--s-3); font-size: calc(15px * var(--type-scale)); }
-.sheet-scrim .ex-search .xs-input { border: 0; outline: none; color: var(--tx-1); font-family: var(--f); }
-.sheet-scrim .ex-search .xs-input::placeholder { color: var(--tx-3); }
+/* Both scopes: the Exercises page's own search was left the browser's inset grey border and Arial (31 December 2026). */
+:is(.ruled, .sheet-scrim) .ex-search .xs-input { border: 0; outline: none; color: var(--tx-1); font-family: var(--f); }
+:is(.ruled, .sheet-scrim) .ex-search .xs-input::placeholder { color: var(--tx-3); }
 .ruled .ex-bar { display: flex; gap: var(--s-2); flex-wrap: wrap; margin-bottom: var(--s-2); }
 /* A control that is currently DOING something reads on, in the page's own
    reading hue. Not red: red is a verb here, never a state (LAW L1). */

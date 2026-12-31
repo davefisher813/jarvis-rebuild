@@ -580,7 +580,10 @@ export default function SessionScreen({
   // with the text scale, with how many buttons it is carrying, and with the
   // keyboard eating into the home-indicator inset, so it is measured rather
   // than written down. See shared/useBarClearance.ts.
-  const logbarRef = useBarClearance("logbar", [planComplete, current.skipped, cond]);
+  /** The whole workout, a page of its own behind the back button. Its bar is measured too: the ref used to be left on the log page's bar,
+   *  which measured nothing once that page was gone, and the whole workout ended in a screen of blank (430 wide, 31 December 2026). */
+  const [whole, setWhole] = useState(false);
+  const logbarRef = useBarClearance("logbar", [planComplete, current.skipped, cond, whole]);
 
   // D3-C in session: the day's own blocks, checked off as they happen.
   const warmBlocks = programDay?.warmUp ?? [];
@@ -841,7 +844,7 @@ export default function SessionScreen({
     const moved = turnIdx >= 0 && turnIdx !== idx;
     if (moved) onMove(turnIdx);
     setReceipt({
-      ids: jobs.map((j) => j.entry.id), ...(undoAccept ? { note: "Plan Moved" } : {}),
+      ids: jobs.map((j) => j.entry.id), ...(undoAccept ? { note: "Program Updated" } : {}),
       undo: () => { for (const [i, sets] of before) onSetLogged(sets, i); undoAccept?.(); if (moved) onMove(idx); endRest(); setReceipt(null); },
     });
     return true;
@@ -1030,23 +1033,25 @@ export default function SessionScreen({
    *  2026-09-26), and Skip is offered only while nothing is logged, since
    *  skipping discards the sets that were done. */
   const moreActions: SheetAction[] = [
+    // What he reaches for with a bar in front of him comes first; what the lift IS (its equipment, its muscles) is set once and stands
+    // last. Swap and History were under four setup lines (31 December 2026).
     ...(lastWorkForDrop && !cond ? [{ label: "Log a Drop", onClick: logDrop }] : []),
     ...(loadCalcFor(style) && !cond ? [{ label: loadCalcFor(style)!, onClick: () => setPlatesOpen(true) }] : []),
     // REST BY HAND (2026-10-17, defect J): with the rest preset Off nothing
     // ever started a timer. One line, four picks, the same deadline the
     // automatic rest writes.
     ...(!cond && restEndsAt == null ? [{ label: "Start Rest", onClick: () => setRestPickOpen(true) }] : []),
-    // WHAT IT LOADS WITH, WHAT IT TRAINS, WHAT IT IS PAIRED WITH: the lift's own facts, each a door (they were chips under the set).
+    { label: "Swap Exercise", onClick: () => setSwapOpen(true) },
+    ...(logged.length === 0 ? [{ label: "Skip This Exercise", onClick: onSkip }] : []),
+    ...(onOpenHistory ? [{ label: "Exercise History", onClick: onOpenHistory }] : []),
+    ...(!!onGroupToday && pickable.length >= 2 ? [{ label: pairLabel ? "Edit the Superset" : "Superset", onClick: () => setPickOpen(true) }] : []),
+    ...(onUpdateProgram ? [{ label: "Also Update the Program", onClick: onUpdateProgram }] : []),
+    // WHAT IT LOADS WITH AND WHAT IT TRAINS: the lift's own facts, each a door (they were chips under the set).
     ...(onSetLoad ? [{ label: `Equipment, ${style.equipment ? styleSummary(style) : "Not Set"}`, onClick: () => setLoadAt(idx) }] : []),
     ...(muscles && onSetMuscles ? [
-      { label: `Primary, ${muscles.primary.map((m) => MUSCLE_LABEL[m]).join(", ") || "Not Set"}`, onClick: () => setMuscleRole("primary") },
-      { label: `Secondary, ${muscles.secondary.map((m) => MUSCLE_LABEL[m]).join(", ") || "None"}`, onClick: () => setMuscleRole("secondary") },
+      { label: `Main Muscle, ${muscles.primary.map((m) => MUSCLE_LABEL[m]).join(", ") || "Not Set"}`, onClick: () => setMuscleRole("primary") },
+      { label: `Other Muscles, ${muscles.secondary.map((m) => MUSCLE_LABEL[m]).join(", ") || "None"}`, onClick: () => setMuscleRole("secondary") },
     ] : []),
-    ...(!!onGroupToday && pickable.length >= 2 ? [{ label: pairLabel ? "Edit the Superset" : "Superset", onClick: () => setPickOpen(true) }] : []),
-    ...(onOpenHistory ? [{ label: "Exercise History", onClick: onOpenHistory }] : []),
-    { label: "Swap Exercise", onClick: () => setSwapOpen(true) },
-    ...(onUpdateProgram ? [{ label: "Also Update the Program", onClick: onUpdateProgram }] : []),
-    ...(logged.length === 0 ? [{ label: "Skip This Exercise", onClick: onSkip }] : []),
   ];
   /** The Superset chip's two doors. Making a pair asks where it lives; a
    *  program pair asks the same on the way out; a pair made today is
@@ -1184,8 +1189,6 @@ export default function SessionScreen({
       .map((m) => live.exercises.findIndex((x) => x.exerciseId === m.id && !x.skipped)).filter((i) => i >= 0 && i !== idx)]
     : [idx];
   const online = useOnline();
-  /** The whole workout, a page of its own behind the back button. */
-  const [whole, setWhole] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   // Another lift, or the page behind, opens at its top.
   useEffect(() => { top.current?.closest(".app-scroll")?.scrollTo?.({ top: 0 }); }, [idx, whole]);
@@ -1416,7 +1419,7 @@ export default function SessionScreen({
 
   const page = whole ? (
     <WholeWorkout
-      title={workoutTitle(live.dayName)} back={back} onBack={onBack} onClose={() => setWhole(false)} closeTo={liftTitle(exercise.name)}
+      title={workoutTitle(live.dayName)} back={back} onBack={onBack} onClose={() => setWhole(false)} closeTo={liftTitle(exercise.name)} barRef={logbarRef}
       onFinish={() => leave(onFinish)} onPause={onPause ?? onBack} {...(onCancel ? { onCancel: () => setCancelAsk(true) } : {})}
       done={loggedTotal} total={plannedTotal} {...(finishMs != null ? { finish: clock(finishMs), budget: clock(live.startedAt + (live.budgetMin ?? 0) * 60_000) } : {})}
       lifts={live.exercises.map((e, i) => {
@@ -1690,6 +1693,7 @@ export default function SessionScreen({
         <LibraryPickSheet
           title="Swap For"
           library={library}
+          instead={exercise}
           kindFilter={exercise.kind}
           onAdopt={onAdopt}
           // The sheet closes BEFORE the swap writes: its receipt carries an

@@ -17,13 +17,15 @@ export const Doors = ({ title, doors }: { title: string; doors: Door[] }) => doo
 
 export const AskCoach = ({ onAsk }: { onAsk: () => void }) => <button type="button" className="see-all" onClick={onAsk}>Ask Coach</button>;
 
-export default function TrainingHome({ backLabel, onBack, kicker, title, lead, lifts, onDay, start, open, doors, more, onCoach, children }: {
+export default function TrainingHome({ backLabel, onBack, kicker, title, lead, lifts, onDay, start, waiting, open, doors, more, onCoach, children }: {
   backLabel: string; onBack: () => void;
   kicker?: string; title: string; lead: string;
   lifts?: HomeLift[];
   /** A lift opens the day it belongs to. */
   onDay?: () => void;
   start?: { label: string; onStart: () => void };
+  /** What is in the workout he left open, under the button that goes back to it. */
+  waiting?: string;
   /** A workout left open: it leads, because it is the one thing on this page with a clock behind it. */
   open?: Door | null;
   /** Ways to begin, when there is no program yet. */
@@ -42,7 +44,7 @@ export default function TrainingHome({ backLabel, onBack, kicker, title, lead, l
           {open && <GymLine icon={open.icon} title={open.title} facts={open.facts ?? []} right={open.right} on onOpen={open.onOpen} />}
           {lifts?.map((l) => <GymLine key={l.key} icon={l.pair ? "link" : "barbell"} title={l.name} facts={l.facts} right={l.right} {...(onDay ? { onOpen: onDay } : {})} />)}
         </div>
-        {start && <div className="gym-start"><button type="button" className="wl-btn go" onClick={start.onStart}>{start.label}</button></div>}
+        {start && <div className="gym-start"><button type="button" className="wl-btn go" onClick={start.onStart}>{start.label}</button>{waiting && <p className="gym-waiting"><span className="fact">Paused</span><span className="fact">{waiting}</span></p>}</div>}
         {children}
         {doors && <Doors title="Start With One" doors={doors} />}
         <Doors title="More" doors={more} />
