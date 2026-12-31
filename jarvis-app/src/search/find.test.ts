@@ -217,7 +217,7 @@ describe("what was not covered is said", () => {
 
 describe("bills and authorized mail in the same search", () => {
   const paid = { vendor: "Harbor Electric", amountCents: 7800, notes: "Garden office", paidAt: "2026-03-04", paidEvidence: { type: "user_confirmed" as const } };
-  const src = { ...SRC, mail: [], bills: [
+  const src: Sources = { ...SRC, mail: [], bills: [
     { id: "paid", data: paid },
     { id: "unconfirmed", data: { ...paid, vendor: "Harbor Storage", paidNeedsReconfirm: true } },
     { id: "other", data: { vendor: "Garden Electric", amountCents: 78000, notes: "Cabin account" } },
