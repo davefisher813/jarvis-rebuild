@@ -29,8 +29,9 @@ import { oneOf, secondHalf, withIt, type Half } from "./sameThing";
 import { normalizeSpoken } from "../paste/spoken";
 import { onlyWhen, readWhen } from "../paste/when";
 import { toEach } from "./messageWords";
+import { tookItBack } from "./justDone";
 import { readPutRight } from "./putRight";
-import { BY_PHONE, blind, oneThing, puttingRight, type LineContext, type Read, type Refs, notice } from "./oneThing";
+import { BY_PHONE, blind, aboutJustDone, oneThing, puttingRight, type LineContext, type Read, type Refs, notice } from "./oneThing";
 import { pointed } from "./pointing";
 import { wholly } from "./alsoDoes";
 import { manyNamed } from "./manyNamed";
@@ -145,9 +146,13 @@ async function rightedDate(said: string, desk: Desk, c: LineContext): Promise<Pa
 export async function wholeLine(said_: string, desk: Desk, c: LineContext, asked_: string = said_): Promise<Part[]> {
   // What he means by the end of it. The words in the conversation are his, as he said them.
   const today = desk.today, names = (await desk.people()).map((p) => p.data.name), means = (s: string) => bornOn(plainly(finalMeaning(otherWay(toThePoint(namesBig(spelled(s), names), today)), today, names)), today), text = means(said_), asked = asked_ === said_ ? text : means(asked_);
+  if (!c.pin && !c.about && tookItBack(spelled(said_))) return [{ text: said_, read: { kind: "answer", text: "Got it · Nothing was saved", talk: true } }];
   // A date put right is read from his own words, before the half he says is wrong is taken out of them: it is what says which one he means.
   const putRight = c.pin ? null : await rightedDate(spelled(said_), desk, c);
   if (putRight) return putRight;
+  // And so is what he says about what was just done: "undo the dentist", "I meant Marco", "make that a note" (justDone.ts).
+  const near = await aboutJustDone(spelled(said_), desk, c);
+  if (near) return [{ text: said_, read: near }];
   const steps = readPlan(text, today);
   if (steps && steps.length > 1) { const chain = await chained(text, steps, desk, c); if (chain) return chain; }
   const noted = await notice(text, desk, c);
@@ -213,12 +218,13 @@ export async function wholeLine(said_: string, desk: Desk, c: LineContext, asked
 }
 
 /** Everything sure in it, as jobs in their order, each keeping what it waits on. */
-export function jobsIn(parts: readonly Part[]): { jobs: PlanJob[]; refs: Refs } {
-  const jobs: PlanJob[] = [], refs: Refs = [];
+export function jobsIn(parts: readonly Part[]): { jobs: PlanJob[]; refs: Refs; undo: string[] } {
+  const jobs: PlanJob[] = [], refs: Refs = [], undo: string[] = [];
   for (const p of parts) if (p.read.kind === "do") {
     const at = jobs.length;
     jobs.push(...p.read.jobs.map((j) => (j.after === undefined ? j : { ...j, after: j.after + at })));
     refs.push(...(p.read.refs ?? []));
+    undo.push(...(p.read.undo ?? []));
   }
-  return { jobs, refs };
+  return { jobs, refs, undo };
 }

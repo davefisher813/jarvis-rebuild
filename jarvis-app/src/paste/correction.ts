@@ -16,7 +16,7 @@ import type { ScheduleService } from "../schedule/ScheduleService";
 export type Correction =
   | { kind: "person"; personId: string; name: string }
   | { kind: "unlink" }
-  | { kind: "retitle"; title: string }
+  | { kind: "retitle"; title: string; /** Whose it is changes with the name. Null: nobody's. */ personId?: string | null }
   | { kind: "unresolved" };
 
 export interface Lead { how: "reject" | "say"; rest: string }
@@ -26,7 +26,7 @@ const REJECT_WORD = "(?:no|nope|nah|wrong|not (?:him|her|them|that one|that pers
 const REJECT = new RegExp(`^\\s*${REJECT_WORD}\\s*[,.:;!\\-]+\\s*(.*)$`, "is");
 const REJECT_ALONE = new RegExp(`^\\s*${REJECT_WORD}\\s*[.!]*\\s*$`, "i");
 // "I meant to go Friday" is about him, and no name for what was just saved.
-const SAY = /^\s*(?:i meant(?!\s+to\s+(?!say|put|write|type)[a-z])|i mean|it should be|should be|should have been|should've been|change (?:it|that) to|make (?:it|that)|rename (?:it|that) to)\s*[,:]?\s+(.+)$/is;
+const SAY = /^\s*(?:i meant(?!\s+to\s+(?!say|put|write|type)[a-z])|i mean|it should be|should be|should have been|should've been|change (?:it|that) to|make (?:it|that)(?!\s+(?:work|happen|quick|fast|count|better|good|stop|easy|simple|short|shorter|longer|louder|pop|last|fit|right|up|out|so|rain|snow|home|there|back)\b)|rename (?:it|that) to)\s*[,:]?\s+(.+)$/is;
 
 /** Does this line open like a correction? Cheap and synchronous, so the caller reads the contacts only when it does. */
 export function correctionLead(text: string): Lead | null {
