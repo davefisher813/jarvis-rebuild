@@ -17,19 +17,21 @@ Wrong Day on the calendar. Said after two things, it moved the one that was righ
 - `chat/wholeLine.ts` reads it first, from his own words. The step that drops "not tomorrow" from a line used to run before it, and took the useful half away.
 - Only what is wrong ("it's not due tomorrow", "wrong day") asks "When Is It Due?".
 - On a Thursday, "Friday, not tomorrow" says that Friday is tomorrow and offers the Friday after.
+- With nothing said of a due date it can be news: "Kim's birthday is January 5, not January 6", "the game is Friday, not tomorrow". A task that only mentions it is never moved. It is read as news, or he is asked.
+- The day it is not can be one that has gone: "Friday, not yesterday" asks about the late one.
 - It never renames: "I meant for it to be due Friday" used to rename the task For It to Be Due Friday.
 
 ## Counts
 
-305 lines: 302 right, with the AI off and with it out of reach. 94 were written before the fix. The other 211 were written after it, in seven lots, each before it was run on them. How each lot did the first time, before
-anything it showed was fixed: 50 of 64, 19 of 28, 15 of 20, 16 of 21, 35 of 37, 6 of 6, 25 of 35. So words nobody has tried yet are read about three times in four with the AI off, and the rest are held or asked.
+310 lines: 307 right, with the AI off and with it out of reach. 94 were written before the fix. The other 216 were written after it, in eight lots, each before it was run on them. How each lot did the first time, before
+anything it showed was fixed: 50 of 64, 19 of 28, 15 of 20, 16 of 21, 35 of 37, 6 of 6, 25 of 35, 2 of 5. So words nobody has tried yet are read about three times in four with the AI off, and the rest are held or asked.
 
 The three that are wrong are not dates put right: "I'm away until Friday" is saved on Friday, "wrong number" is saved as a task, and "Friday works for me" moves what was just added.
 47 lines with a day in them that are about something else ("I have a date Friday") must never move anything. 46 hold.
 
 ## The stress lines are in every build
 
-`chat/stress/`: the 212 scenarios of December 29, the 305 above, the two pasted lists of December 29 with every name in them made up, and 42 ways to say a day at six doors. What is graded is the records, never the
+`chat/stress/`: the 212 scenarios of December 29, the 310 above, the two pasted lists of December 29 with every name in them made up, and 42 ways to say a day at six doors. What is graded is the records, never the
 words on the screen. `open.test.kit.ts` names the ones known to be wrong; they run and do not fail a build. Fix one, take it out, and it can never break again.
 `STRESS_ALL=1` runs each with the AI on, off and out of reach. `STRESS_ONLY=<pattern>` runs some. `STRESS_STRICT=1` names the open ones that are right now. `STRESS_OUT=<path>` writes what was said and saved.
 

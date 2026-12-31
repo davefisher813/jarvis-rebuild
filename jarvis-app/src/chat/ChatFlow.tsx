@@ -495,9 +495,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     setMsgs(list);
     return list;
   }, [chat]);
-  useEffect(() => { void reload(); }, [reload]);
+  // Read in the background: with no signal and nothing kept on the phone, what is on screen stands until the next one gets through.
+  const reloadQuietly = useCallback(() => { reload().catch(() => {}); }, [reload]);
+  useEffect(() => { reloadQuietly(); }, [reloadQuietly]);
   // A line that changed anywhere is drawn as it stands: a card answered in Needs You, an Undo on another page, his agents' answer.
-  useEffect(() => chat.subscribe(() => void reload()), [chat, reload]);
+  useEffect(() => chat.subscribe(reloadQuietly), [chat, reloadQuietly]);
   // And anywhere else he has it open: said, answered or undone on his computer, it is so on his phone (item 13).
   useFreshLists([ENTITY_CHAT], reload);
   // Where he is on the page: at the foot, a little up, or far enough that the way back down is worth a button.

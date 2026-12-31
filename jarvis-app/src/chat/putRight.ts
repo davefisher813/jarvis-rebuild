@@ -52,6 +52,9 @@ function whenOnly(s: string | undefined, today: string): string | null {
   return onlyWhen(/^\d{1,2}(?::\d{2})?$/.test(l) ? `at ${l}` : l, today) ? t : null;
 }
 
+/** The day it is not can be one that has gone: "Friday, not yesterday". */
+const wrongOnly = (s: string | undefined, today: string): string | null => whenOnly(s, today) ?? (/^\s*yesterday[.,!\s]*$/i.test(s ?? "") ? "yesterday" : null);
+
 type Who = Pick<PutRight, "of" | "name" | "sure">;
 /** What he is putting right: "it", "the due date", "the due date for the report", "the report's deadline". Any other name is only a name. */
 function who(s: string): Who | null {
@@ -168,10 +171,10 @@ export function readPutRight(raw: string, today: string, after: boolean): PutRig
   if (till) return { right: till, wrong: null, of: "due", sure: false };
   // "From tomorrow to Friday."
   const from = new RegExp(`^${PUT}\\s+(\\S.*?)\\s+from\\s+(\\S.*?)\\s+to\\s+(\\S.*)$`, "i").exec(t);
-  if (from) { const w = who(from[1]!), a = whenOnly(from[2], today), b = whenOnly(from[3], today); if (w && a && b) return { ...w, sure: w.sure || sure, right: b, wrong: a }; }
+  if (from) { const w = who(from[1]!), a = wrongOnly(from[2], today), b = whenOnly(from[3], today); if (w && a && b) return { ...w, sure: w.sure || sure, right: b, wrong: a }; }
   // "Friday, not tomorrow", with the wrong one last.
   const last = /^(\S.*?)[,;.\s-]+(?:and\s+|but\s+)?(?:not|instead\s+of|rather\s+than)\s+(?:due\s+)?(?:(?:on|by|for|at)\s+)?(\S.*)$/i.exec(t);
-  const cut = last && whenOnly(last[2], today);
+  const cut = last && wrongOnly(last[2], today);
   if (last && cut) { const s = says(last[1]!, today, true); if (s) return out(s, cut); }
   // "Not tomorrow, Friday", "it's not due tomorrow, it's due Friday", "I don't need it tomorrow, I need it Friday".
   const first = new RegExp(`^(?:(\\S.*?)${ISNT}|()(?:not)|()i\\s+(?:don|didn)['\u2019]?t\\s+(?:need|want|mean)(?:\\s+${IT})?)\\s+(due\\s+)?(?:(?:on|by|for|at|until|till|before)\\s+)?(\\S.*)$`, "i").exec(t);
@@ -180,7 +183,7 @@ export function readPutRight(raw: string, today: string, after: boolean): PutRig
     if (!w) return gist(t, today, after);
     const mine: Who = { ...w, ...(first[4] ? { of: "due" as const } : {}), sure: w.sure || sure };
     for (let n = words.length; n > 0; n -= 2) {
-      const wrong = whenOnly(words.slice(0, n).join(""), today);
+      const wrong = wrongOnly(words.slice(0, n).join(""), today);
       // "It's not till Friday" is the day it is.
       if (wrong && n === words.length && /\b(?:until|till|before)\s+$/i.test(first[0].slice(0, first[0].length - first[5]!.length))) return { ...mine, right: wrong, wrong: null };
       // Two days with a mark between them are two: "not tomorrow, Friday".

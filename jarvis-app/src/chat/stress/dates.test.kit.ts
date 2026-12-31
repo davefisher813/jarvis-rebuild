@@ -161,3 +161,13 @@ const UNSEEN = ["due date should be friday bro not tomorrow", "I think it's actu
 const UNSEEN_NEVER = ["Friday is a due date for a lot of things", "the date for the party is Friday", "I'm meeting Kim Friday not tomorrow", "wrong again, it rained Friday", "Kim is due in Friday", "the flight is Friday, not tomorrow", "they changed the date of the game to Friday", "we moved the dinner to Friday", "it was a bad Friday", "Friday is the due date for the taxes"];
 export const LAST_LOT: Scn[] = [...UNSEEN.map((line, i) => ({ id: `Y${String(i + 1).padStart(2, "0")}`, g: "Never shown", t: line, ...none, turns: ["buy cones tomorrow", line], add: [cones(FRI)] })),
   ...UNSEEN_NEVER.map((line, i) => ({ id: `Z${String(i + 1).padStart(2, "0")}`, g: "Never shown, must never move it", t: line, ...none, turns: ["buy cones tomorrow", line], add: [cones(TOM)], never: /Moved|Already on/, anyNew: true as const }))];
+
+// 8. FOUND ON READING THE FIX AGAIN: a fact that shares a word with something of his, and a wrong day that has gone.
+const PAST = "2026-12-25";
+export const REREAD: Scn[] = [
+  { id: "AA1", g: "Read again", t: "a birthday, and a task that says birthday", seed: list(["Buy Kim's birthday gift", TOM]), turns: ["Kim's birthday is January 5, not January 6"], add: [["brain_memory", /birthday/i]], ask: true, never: /Moved/ },
+  { id: "AA2", g: "Read again", t: "a fact about a thing, and a task about it", seed: list(["Email the league about the game", TOM]), turns: ["the game is Friday, not tomorrow"], anyNew: true, never: /Moved/ },
+  { id: "AA3", g: "Read again", t: "one that is late", seed: list(["Buy cones", PAST], ["Call the printer", MON]), turns: ["the due date is Friday, not yesterday", { tap: /Buy Cones/i }], change: [cones(FRI)] },
+  { id: "AA4", g: "Read again", t: "a late one said by its date, and only that one is offered", seed: list(["Buy cones", PAST], ["Call the printer", MON]), turns: ["the due date is Friday, not December 25"], says: /buy cones/i, never: /call the printer|Moved/i },
+  { id: "AA5", g: "Read again", t: "half a name: asked", seed: list(["Finish the monthly report", MON]), turns: ["the report is due Friday, not tomorrow"], change: [task(/report/i, { due: FRI })], ask: true },
+];

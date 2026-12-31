@@ -230,7 +230,9 @@ function justWhen(text: string, today: string): string | null {
 export async function puttingRight(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
   const today = desk.today, p = c.pin || c.about ? null : readPutRight(text, today, c.last.made.length > 0);
   if (!p || readComesBack(text) || (p.name && !p.sure && !p.wrong) || (!p.right && !p.wrong && !c.last.made.length)) return null;
-  const wrong = p.wrong ? when(p.wrong, today) : null, right = p.right ? when(p.right, today) : null, weekday = p.wrong ? /^(?:on\s+)?(?:sun|mon|tues|wednes|thurs|fri|satur)day$/i.test(p.wrong.trim()) : false;
+  // The day it is not can be one that has gone, and a late one is on it.
+  const gone = !p.wrong ? null : /^yesterday$/i.test(p.wrong) ? addDays(today, -1) : readWhen(lower(p.wrong), today).day, was = typeof gone === "string" ? gone : gone?.past ? gone.iso : null;
+  const wrong = p.wrong ? { ...when(p.wrong, today), ...(was ? { day: was } : {}) } : null, right = p.right ? when(p.right, today) : null, weekday = p.wrong ? /^(?:on\s+)?(?:sun|mon|tues|wednes|thurs|fri|satur)day$/i.test(p.wrong.trim()) : false;
   // Up past midnight, "tomorrow" is the day he called tomorrow before he stopped (when.ts, sameNight).
   const days = wrong?.day ? [wrong.day, ...(desk.now < "05:00" && /\b(?:tomorrow|tonight|today)\b/i.test(p.wrong!) ? [addDays(wrong.day, -1)] : [])] : [];
   const onDay = (d: string | undefined | null) => !!d && (days.includes(d) || (weekday && Math.abs(daysBetween(d, wrong!.day!)) === 7));
@@ -276,6 +278,13 @@ export async function puttingRight(text: string, desk: Desk, c: LineContext): Pr
   if (p.name) {
     const q = p.name.replace(/^(?:the|my|our)\s+/i, ""), named_ = whichNamed(q, tasks, (t) => t.data.text), evs = p.of === "due" ? [] : eventsNamed(q, events, today);
     const hits: Row[] = [...named_.map((h): Row => ({ of: "task", t: h.row })), ...evs.map((h): Row => ({ of: "event", ev: h.ev }))], on = hits.filter(fits), of = on.length ? on : hits;
+    // "Kim's birthday is January 5, not January 6" and "the game is Friday, not tomorrow" can be news, and a task that only mentions it is not it. With nothing said of a due
+    // date it has to be the thing itself, on the day he says is wrong. On some other day it is read as whatever else he said, and one that only mentions it is asked.
+    if (!p.sure && p.of === "any") {
+      if (!on.length) return null;
+      const itself = (r: Row) => !!namedBy(q, title(r))?.exact || !!namedBy(q, title(r).split(/\s(?:about|for|to|at|on|before|after|from|re|regarding|because)\s/i)[0]!)?.sure;
+      if (on.length === 1 && !itself(on[0]!)) return ask(on);
+    }
     if (of.length === 1) return act(of);
     if (of.length) return ask(of);
     if (!p.sure || !p.right || !/^\p{L}/u.test(q)) return null;
@@ -302,6 +311,8 @@ export async function puttingRight(text: string, desk: Desk, c: LineContext): Pr
   if (rest.length) return ask([...rest, ...made.filter((r) => r.of === "task" && !dayOf(r.t))]);
   // Nothing of his is on that day. One thing just added with no day at all is what he is giving a day to; on some other day, he is asked.
   if (made.length) return made.length === 1 && made[0]!.of === "task" && !dayOf(made[0]!.t) ? act(made) : ask(made);
+  // "I said Friday not Thursday", said of nothing he was just doing, can be about anything he said to anyone.
+  if (p.of !== "due" && !lately.length && /^(?:\W*\w+[,\s]+){0,2}i\s+(?:said|meant)\b/i.test(text.trim())) return null;
   return p.sure ? tell(`Nothing on Your List Is ${p.of === "due" ? "Due" : "on"} ${wrong.day ? weekdayShortDate(wrong.day) : "Then"}\n${NOTHING}`) : null;
 }
 function otherHalf(ev: EventItem, word: string) {
