@@ -20,6 +20,17 @@ describe("a paused workout", () => {
     fireEvent.click(screen.getByRole("button", { name: "Resume Pull Day" }));
     expect(go).toHaveBeenCalledOnce();
   });
+  it("Start is one tap, and his time is the button under it", () => {
+    const start = vi.fn(), time = vi.fn();
+    render(<TrainingHome backLabel="Health" onBack={() => {}} title="Pull Day" lead="Four exercises." lifts={[]} more={[]} start={{ label: "Start Pull Day", onStart: start, onTime: time }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Start Pull Day" }));
+    expect([start.mock.calls.length, time.mock.calls.length]).toEqual([1, 0]);
+    fireEvent.click(screen.getByRole("button", { name: "Short on Time" }));
+    expect(time).toHaveBeenCalledOnce();
+    const flow = src("GymFlow.tsx");
+    expect(flow, "Training").toContain("onStart: () => startDay(leads)");
+    expect(flow, "the day's own page").toContain('className="wl-btn go" onClick={() => startDay(openDay)}');
+  });
   it("one back: a page drawn before the bar returns moves its own into it", () => {
     const App = ({ bar }: { bar: boolean }) => <><div>{bar && <TopBar waiting={0} onMenu={() => {}} onCapture={() => {}} back={<span />} />}</div><main><BackPill label="Health" onClick={() => {}} /></main></>;
     const { container, rerender } = render(<App bar={false} />);

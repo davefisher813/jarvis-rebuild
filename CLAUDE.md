@@ -357,6 +357,7 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
   the same main muscle first, leaves out the lift being swapped, and opens no keyboard over the list (`gym/libraryView.ts`, `sameMuscleFirst`). The set he is on is outlined in the best's gold
   (`--wl-gold`), not the palette's signal, which is brown in light. A page's one Back finds its bar through `shared/backBar.ts`, so leaving a workout never leaves two. Every page behind
   Training opens at its top and gives History its place back (`usePushDepth` in `GymFlow.tsx`): count a new one there.
+- **Start is one tap** (31 December 2026, "Whatever is best", on pictures of both). A Start button on a page opens his first set; the sheet that fits a workout to his time is Short on Time, under it.
 
 ## The ping system (Dave, 2026-12-24, through Alfred: "The ping system has to be flawless though. We really, really have to focus on that.")
 

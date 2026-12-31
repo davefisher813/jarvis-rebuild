@@ -178,6 +178,7 @@ html .wl-lift.done .core-line-glyph.core-line-glyph.core-line-glyph.core-line-gl
 .gym-lines .core-line.wl-lift { border-bottom: 1px solid var(--hg-border); }
 .gym-start { padding: var(--s-5) var(--screen-x) 0; }
 .gym-start .wl-btn { width: 100%; min-height: 60px; font-size: calc(18px * var(--type-scale)); }
+.gym-start .gym-time { margin-top: var(--s-3); min-height: 48px; font-size: calc(16px * var(--type-scale)); }
 .gym-start + .gym-start { padding-top: var(--s-3); }
 .gym-waiting { margin: var(--s-2h) 0 0; text-align: center; color: var(--hg-secondary); font-size: calc(15px * var(--type-scale)); }
 .gym-waiting .fact { color: inherit; }
