@@ -478,6 +478,30 @@ function SeededDueToday() {
   return cid ? <CategoryDetail categoryId={cid} onBack={() => {}} /> : null;
 }
 
+// The basic-actions sweep, 31 December 2026: a tick here took the line off the page and said nothing, and a coming event did nothing at all.
+describe("CategoryDetail, what a tap can take back", () => {
+  it("a tick says so and its Undo puts the task back", async () => {
+    const seen: { message: string; onAction?: () => void }[] = [];
+    const stop = subscribeToast((x) => { if (x) seen.push(x); });
+    try {
+      render(<NotesProvider userId="tick-undo"><SeededDueToday /></NotesProvider>);
+      fireEvent.click(await screen.findByRole("checkbox", { name: "Mark done" }));
+      await waitFor(() => expect(seen.at(-1)?.message).toBe("Task Completed"));
+      expect((await snoozed!.svc.task(snoozed!.id))?.done).toBe(true);
+      seen.at(-1)!.onAction!();
+      await waitFor(async () => expect((await snoozed!.svc.task(snoozed!.id))?.done).toBe(false));
+    } finally { stop(); }
+  });
+
+  it("a coming event opens its own sheet", async () => {
+    render(<NotesProvider userId="ev-open"><SeededRepeating /></NotesProvider>);
+    fireEvent.click(await screen.findByText("Practice"));
+    const sheet = await screen.findByRole("dialog");
+    expect(sheet).toHaveTextContent("Practice");
+    expect(sheet).toHaveTextContent("Edit");
+  });
+});
+
 describe("CategoryDetail snooze (BRAIN-F-02)", () => {
   it("Tomorrow lands on the next local day under Asia/Tokyo", async () => {
     const prevTz = process.env.TZ;

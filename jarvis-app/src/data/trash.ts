@@ -7,6 +7,9 @@ import { ENTITY_GOAL } from "../life/types";
 import { ENTITY_PERSON } from "../people/types";
 import { ENTITY_DECISION } from "../decisions/types";
 import { ENTITY_MONEY_BILL } from "../money/ledger/types";
+import { ENTITY_ACCOUNT } from "../money/types";
+import { ENTITY_MONEY_ACCOUNT, ENTITY_MONEY_SUB } from "../money/tracker";
+import { ENTITY_CATEGORY } from "../categories/types";
 import { ENTITY_CHAT } from "../chat/types";
 
 // DELETED, AND STILL HIS TO TAKE BACK (M050 "Confirm > Move to trash > Restore available"; Dave, 22 December 2026: where a pick and the
@@ -17,7 +20,12 @@ import { ENTITY_CHAT } from "../chat/types";
 export const TRASH_DAYS = 30;
 /** How long after the app opens the Trash is looked over once (`tidy`). Well past the first screen: nothing he sees waits on it. */
 export const TRASH_TIDY_MS = 20_000;
-export const TRASH_TYPES: readonly string[] = [ENTITY_TASK, ENTITY_EVENT, ENTITY_PROJECT, ENTITY_GOAL, ENTITY_MONEY_BILL, ENTITY_PERSON, ENTITY_DECISION];
+export const TRASH_TYPES: readonly string[] = [ENTITY_TASK, ENTITY_EVENT, ENTITY_PROJECT, ENTITY_GOAL, ENTITY_MONEY_BILL, ENTITY_PERSON, ENTITY_DECISION,
+  // An area, an account and a subscription had the toast's Undo and nothing after it (31 December 2026, the basic-actions sweep). A payment
+  // is not here: a receipt or a bill can be matched to it, and a copy put back whole would claim a match that is no longer there.
+  ENTITY_CATEGORY, ENTITY_ACCOUNT, ENTITY_MONEY_ACCOUNT, ENTITY_MONEY_SUB];
+/** The Tracker's made-up sample rows are nobody's, so taking them out is not a delete of his. */
+const isSample = (d: ItemData): boolean => (d as { sample?: unknown }).sample === true;
 
 export interface TrashEntry { id: string; entityType: string; data: ItemData; deletedAt: string }
 
@@ -186,7 +194,7 @@ export function withTrash(store: Store, client: SupabaseClient | null, ownerId: 
   store.delete = async (owner, id) => {
     const was = owner === ownerId && quiet === 0 ? await store.read(owner, id).catch(() => null) : null;
     await del(owner, id);
-    if (was && TRASH_TYPES.includes(was.entityType)) void trash.keep({ id, entityType: was.entityType, data: was.data, deletedAt: new Date().toISOString() });
+    if (was && TRASH_TYPES.includes(was.entityType) && !isSample(was.data)) void trash.keep({ id, entityType: was.entityType, data: was.data, deletedAt: new Date().toISOString() });
   };
   store.create = async (owner, type, data, id) => {
     const made = await create(owner, type, data, id);
