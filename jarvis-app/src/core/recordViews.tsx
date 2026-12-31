@@ -305,7 +305,14 @@ export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged }: {
   const toggle = async (id: string) => {
     const before = await tasks.task(id);
     if (!before) return;
-    if (!(await attemptWrite(async () => { if (!(await tasks.toggleDone(id))) throw new Error("not written"); }))) return;
+    // Completing is a SET, not a flip (Dave's six taps, 30 December 2026; see
+    // TasksFlow.onToggle): an open task goes through completeTask, which
+    // cannot reopen what is already finished. Only a task read as finished
+    // reopens, through the flip.
+    if (!(await attemptWrite(async () => {
+      if (!before.done) { if (!(await tasks.completeTask(id)).ok) throw new Error("not written"); }
+      else if (!(await tasks.toggleDone(id))) throw new Error("not written");
+    }))) return;
     say(before.done ? "Task Reopened" : "Task Completed", () => attemptWrite(() => tasks.restoreCompletion(id, before)));
   };
   // CHANGE THE DAY, AND DELETE (E2, 28 December 2026: the sheet opened from a receipt had neither, so "I tapped my thing" had three

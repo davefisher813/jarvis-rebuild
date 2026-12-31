@@ -963,7 +963,18 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   const attachableTasks = taskItems
     .filter((t) => !t.data.done || dayEvents.some((e) => holdsTasks(e) && e.data.taskIds?.includes(t.id)))
     .map((t) => ({ id: t.id, text: t.data.text, category: t.data.category ?? "", done: t.data.done, due: t.data.due ?? null, projectId: t.data.projectId }));
-  const onToggleAttached = async (id: string) => { await attemptWrite(() => tasksSvc.toggleDone(id)); await reloadTasks(); };
+  // Completing is a SET, not a flip (Dave's six taps, 30 December 2026; see
+  // TasksFlow.onToggle): an open task goes through completeTask, which cannot
+  // reopen what is already finished; only a task read as finished reopens.
+  const settleToggle = async (id: string) => {
+    const t = await tasksSvc.task(id);
+    await attemptWrite(async () => {
+      if (t && !t.done) { if (!(await tasksSvc.completeTask(id)).ok) throw new Error("not written"); }
+      else if (!(await tasksSvc.toggleDone(id))) throw new Error("not written");
+    });
+    await reloadTasks();
+  };
+  const onToggleAttached = settleToggle;
 
   // BLENDING (Dave, 2026-08-21). Attaching a task to a block already worked;
   // it was just buried six fields deep in an editor. The offer now comes to
@@ -1103,7 +1114,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     return { id: made as string, text, category: "", suggested: false, overdue: false, due: selected };
   };
 
-  const onToggleTask = async (id: string) => { await attemptWrite(() => tasksSvc.toggleDone(id)); await reloadTasks(); };
+  const onToggleTask = settleToggle;
 
   // THE WHOLE ROW IS THE DOOR (Dave 2026-09-15: "I want all rows clickable.
   // How is the first thing that renders on the app not clickable?"). An
@@ -1744,7 +1755,10 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   const tickFromRecord = async (id: string) => {
     const before = await tasksSvc.task(id);
     if (!before) return;
-    const ok = await attemptWrite(async () => { if (!(await tasksSvc.toggleDone(id))) throw new Error("not written"); });
+    const ok = await attemptWrite(async () => {
+      if (!before.done) { if (!(await tasksSvc.completeTask(id)).ok) throw new Error("not written"); }
+      else if (!(await tasksSvc.toggleDone(id))) throw new Error("not written");
+    });
     await reloadTasks();
     if (ok) showToast({
       message: before.done ? "Task Reopened" : "Task Completed",

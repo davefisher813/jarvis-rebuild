@@ -162,22 +162,44 @@ export class TasksService {
     return newId;
   }
 
+  // ONE COMPLETION IN FLIGHT PER TASK (Dave, 30 December 2026, on his phone:
+  // "I had to click the done box 6 times for this to clear"). A completion is
+  // a read, a beat, then a write, so a second tap that lands while the first
+  // is still underway used to run the whole thing again against state the
+  // first had not finished changing: on a plain task the second flip reopened
+  // what the first had just finished, and on a repeating task two calls that
+  // both read the un-rolled row could roll it twice. Every completion verb
+  // (toggleDone, completeTask) now goes through this: a call for a task whose
+  // completion is already underway JOINS it and takes its answer, so one tap
+  // or six land exactly one completion. A tap that comes after the first has
+  // settled is a new call and behaves as it always did.
+  private completionInFlight = new Map<string, Promise<unknown>>();
+  private async oneCompletion<T>(id: string, run: () => Promise<T>): Promise<T> {
+    const existing = this.completionInFlight.get(id) as Promise<T> | undefined;
+    if (existing) return existing;
+    const p = run();
+    this.completionInFlight.set(id, p);
+    try { return await p; } finally { if (this.completionInFlight.get(id) === p) this.completionInFlight.delete(id); }
+  }
+
   // The flip: a ring tap. Open becomes finished (or rolls, if it repeats);
   // finished becomes open. This is the right verb for a ring, whose whole
   // meaning is "the other state". It is the WRONG verb for anything that means
   // "make this finished" (the sheet's Mark Done, issue 102): that is
   // completeTask below, which cannot reopen what is already finished.
   async toggleDone(id: string): Promise<boolean> {
-    const t = await this.getTask(id);
-    if (!t) return false;
-    if (!t.done) return (await this.finish(id, t)).ok;
-    // Reopen. A write the store refused (false: the row went missing or the
-    // write lost) is not a reopen; "queued" and true both mean it is written
-    // or will be on reconnect.
-    const written = await this.store.update(this.ownerId, id, { done: false });
-    if (written === false) return false;
-    this.onEvent({ type: "entity.updated", entityType: ENTITY_TASK, entityId: id });
-    return true;
+    return this.oneCompletion(id, async () => {
+      const t = await this.getTask(id);
+      if (!t) return false;
+      if (!t.done) return (await this.finish(id, t)).ok;
+      // Reopen. A write the store refused (false: the row went missing or the
+      // write lost) is not a reopen; "queued" and true both mean it is written
+      // or will be on reconnect.
+      const written = await this.store.update(this.ownerId, id, { done: false });
+      if (written === false) return false;
+      this.onEvent({ type: "entity.updated", entityType: ENTITY_TASK, entityId: id });
+      return true;
+    });
   }
 
   // MARK DONE IS A SET, NOT A FLIP (issue 102). The sheet used to call
@@ -197,14 +219,16 @@ export class TasksService {
   // ok is false only when nothing was written: the task is gone, or the store
   // refused the write. `changed` is false when there was nothing to do.
   async completeTask(id: string): Promise<{ ok: boolean; rolled: boolean; changed: boolean; nextDue?: string }> {
-    const t = await this.getTask(id);
-    if (!t) return { ok: false, rolled: false, changed: false };
-    if (t.done) return { ok: true, rolled: false, changed: false };
-    const today = todayISO();
-    if (t.recurrence && t.lastDone === today && !!t.due && t.due > today) {
-      return { ok: true, rolled: true, changed: false, nextDue: t.due };
-    }
-    return this.finish(id, t);
+    return this.oneCompletion(id, async () => {
+      const t = await this.getTask(id);
+      if (!t) return { ok: false, rolled: false, changed: false };
+      if (t.done) return { ok: true, rolled: false, changed: false };
+      const today = todayISO();
+      if (t.recurrence && t.lastDone === today && !!t.due && t.due > today) {
+        return { ok: true, rolled: true, changed: false, nextDue: t.due };
+      }
+      return this.finish(id, t);
+    });
   }
 
   // The completion itself, shared by the flip and the set so the two cannot

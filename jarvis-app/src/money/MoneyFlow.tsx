@@ -1080,8 +1080,16 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
                     key={t.id}
                     item={t}
                     today={today}
-                    onToggle={(id) => void (async () => {
-                      if (!(await attemptWrite(async () => { if (!(await tasksSvc.toggleDone(id))) throw new Error("not written"); }))) return;
+                    onToggle={(id) => (async () => {
+                      // Completing is a SET, not a flip (Dave's six taps, 30
+                      // December 2026; see TasksFlow.onToggle). The promise is
+                      // returned, not voided, so the row's tick can hold until
+                      // this write settles.
+                      const t = await tasksSvc.task(id);
+                      if (!(await attemptWrite(async () => {
+                        if (t && !t.done) { if (!(await tasksSvc.completeTask(id)).ok) throw new Error("not written"); }
+                        else if (!(await tasksSvc.toggleDone(id))) throw new Error("not written");
+                      }))) return;
                       await reload();
                     })()}
                     onOpen={onOpenTask}

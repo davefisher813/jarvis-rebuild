@@ -910,7 +910,17 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
           steps={tasks
             .filter((t) => t.data.projectId === detail.id)
             .map((t) => ({ id: t.id, text: t.data.text, done: !!t.data.done, due: t.data.due ?? null, category: t.data.category }))}
-          onToggleStep={async (id) => { await attemptWrite(async () => { if (!(await tasksSvc.toggleDone(id))) throw new Error("not written"); }); await reload(); }}
+          onToggleStep={async (id) => {
+            // Completing is a SET, not a flip (Dave's six taps, 30 December
+            // 2026; see TasksFlow.onToggle): an open step goes through
+            // completeTask; only a step read as finished reopens.
+            const t = await tasksSvc.task(id);
+            await attemptWrite(async () => {
+              if (t && !t.done) { if (!(await tasksSvc.completeTask(id)).ok) throw new Error("not written"); }
+              else if (!(await tasksSvc.toggleDone(id))) throw new Error("not written");
+            });
+            await reload();
+          }}
           onOpenStep={(id) => setSheet({ kind: "editStep", id })}
           onDeleteStep={(id) => void deleteStep(id, false)}
           onAddStep={() => setSheet({ kind: "newStep", projectId: detail.id })}
