@@ -50,6 +50,22 @@ of thing. What was missing was built. The workout pages and the date rules belon
 - **An unconnected Email** put its one button half a page below the words it answers. It stands under them.
 - Contacts' file line says Import from File, the words its menu already used.
 
+## Batch 4, every pop-up closes two ways (the check owed since 22 December)
+
+- **The handle was five pixels tall, and it was all that answered.** Most pop-ups draw the handle over a title line, and a finger on the
+  title pulled nothing. A pop-up is now pulled down from anywhere across its top 44 pixels, from its title, or from any part that has
+  nothing to scroll: a "..." menu goes down by its rows, and its Cancel goes with it (`shared/useTouchMoves.ts`). A list still scrolls, a
+  field still selects, and a pop-up holding unsaved words still refuses and settles back.
+- **Six had no handle at all**: every "..." menu of two or more actions, File to Brain As, a mailbox's status, the two "why is this here"
+  sheets in Email, and Linked Item.
+- **Schedule Something Here** had no button that closed it. Done is on its bar.
+- The rule is a test: `laws/sheetCloses.test.ts`. A new pop-up without a handle, or without a button that says the way out, fails.
+
+The three states Duet asked for on 23 December (Working, Failed, Changed Since) are drawn on today's cards and were looked at in light and
+dark: the button reads Working and takes no second tap; a failure names what did not happen, says nothing was changed and offers Try Again;
+a change that went stale says so and offers Look Again. The pictures A and B of the chat screen are not owed: his later picks settled it
+(the conversation is the app, the day as its first message, the New Chat page).
+
 ## For his word, not made
 
 - **A contact's Edit** opens the contact's page, and that page's Edit opens the form (detail B, signed 29 December). One Edit that opens the
@@ -58,6 +74,6 @@ of thing. What was missing was built. The workout pages and the date rules belon
 
 ## How it was checked
 
-Tests: `people/PeopleFlow.test.tsx`, `brain/CategoryDetail.test.tsx` ("what a tap can take back"), `schedule/ScheduleFlow.deleteSeries.test.tsx`.
+Tests: `laws/sheetCloses.test.ts`, `shared/useTouchMoves.test.tsx`, `people/PeopleFlow.test.tsx`, `brain/CategoryDetail.test.tsx` ("what a tap can take back"), `schedule/ScheduleFlow.deleteSeries.test.tsx`.
 Each fix was also pressed in the built app at 430 with made-up records: open, do it, Undo, and the Trash. Not checked: his iPhone, and his
 own records signed in.

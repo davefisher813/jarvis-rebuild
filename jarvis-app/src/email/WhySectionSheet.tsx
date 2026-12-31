@@ -86,6 +86,7 @@ export default function WhySectionSheet({ row, overrides, movedAt = null, now = 
   return createPortal(
     <div className="sheet-scrim" onClick={onClose}>
       <div className="card" role="dialog" aria-label={WHY_SECTION} onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-handle" />
         {/* Where the message sits, as every row sheet names its row; the dialog's name says what this is. */}
         <div className="grp"><div className="eyebrow">{whyIn(SECTION_NAME[why.key])}</div></div>
         <div className="list-card-ruled">
