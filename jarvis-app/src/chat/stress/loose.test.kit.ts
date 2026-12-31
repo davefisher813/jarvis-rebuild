@@ -1,0 +1,30 @@
+// TYPED FAST AND SAID OUT LOUD (31 December 2026): slips of the thumb, what a phone hears wrong, numbers in words, no punctuation. Written with the right
+// answer first and run once before any of it was looked at. Every name is made up.
+import type { Exp, Scn } from "./run.test.kit";
+const SUN = "2026-12-27", MON = "2026-12-28", TUE = "2026-12-29", WED = "2026-12-30", THU = "2026-12-31", FRI = "2027-01-01", SAT = "2027-01-02";
+const task = (name: RegExp, f: Record<string, unknown> = {}): Exp => ["task", name, { done: false, ...f }];
+const ev = (name: RegExp, date: string, start: string, f: Record<string, unknown> = {}): Exp => ["event", name, { date, start, ...f }];
+const rem = (name: RegExp, date: string, time: string): Exp => ["task", name, { reminder: { time, startDate: date } }];
+const rows = (id: string, g: string, all: [string, Partial<Scn>][]): Scn[] => all.map(([line, x], i) => ({ id: `${id}${String(i + 1).padStart(2, "0")}`, g, t: line, ways: ["off", "unreachable"], seed: "none", turns: [line], ...x }));
+const DEN = /^dentist$/i, PRINT = /^call the printer$/i, CONES = /^buy cones$/i;
+export const LOOSE: Scn[] = [
+  ...rows("YA", "Slips of the thumb", [
+    ["dentist tuesdya at 3pm", { add: [ev(DEN, TUE, "15:00")] }], ["dentist tommorow at 3pm", { add: [ev(DEN, SUN, "15:00")] }], ["dentist wensday at 3pm", { add: [ev(DEN, WED, "15:00")] }], ["remnd me to call the printer tomorrow at 9am", { add: [rem(PRINT, SUN, "09:00")] }],
+    ["dentist teusday 3 pm", { add: [ev(DEN, TUE, "15:00")] }], ["dentist tues 3p", { add: [ev(DEN, TUE, "15:00")] }], ["dentist thrusday at 11 am", { add: [ev(DEN, THU, "11:00")] }], ["buy cones tmrw", { add: [task(CONES, { due: SUN })] }], ["buy cones by firday", { add: [task(CONES, { due: FRI })] }], ["dentist mon @ 330pm", { add: [ev(DEN, MON, "15:30")] }],
+    ["dentist satruday at noon", { add: [ev(DEN, SAT, "12:00")] }], ["dentist tuesday at 3;30pm", { add: [ev(DEN, TUE, "15:30")] }], ["ad buy cones to my list", { add: [task(CONES)] }], ["add buy cones to my lsit", { add: [task(CONES)] }], ["dentist tuesday 3pmm", { add: [ev(DEN, TUE, "15:00")] }],
+  ]),
+  ...rows("YB", "Said out loud", [
+    ["dentist tuesday at three", { add: [ev(DEN, TUE, "15:00")] }], ["dentist tuesday at three thirty", { add: [ev(DEN, TUE, "15:30")] }], ["dentist tuesday at half past three", { add: [ev(DEN, TUE, "15:30")] }], ["dentist tuesday at quarter to four", { add: [ev(DEN, TUE, "15:45")] }], ["dentist tuesday at nine fifteen in the morning", { add: [ev(DEN, TUE, "09:15")] }],
+    ["um dentist tuesday at 3 pm", { add: [ev(DEN, TUE, "15:00")] }], ["uh remind me to uh call the printer tomorrow at nine am", { add: [rem(PRINT, SUN, "09:00")] }], ["dentist tuesday at 3 o'clock", { add: [ev(DEN, TUE, "15:00")] }], ["dentist on tuesday the twenty ninth at three pm", { add: [ev(DEN, TUE, "15:00")] }], ["dentist january fifth at two pm", { add: [ev(DEN, "2027-01-05", "14:00")] }],
+    ["i have a dentist appointment on tuesday at three pm", { add: [ev(/^dentist(?: appointment)?$/i, TUE, "15:00")] }], ["set up a dentist appointment for tuesday at three pm", { add: [ev(/^dentist(?: appointment)?$/i, TUE, "15:00")] }], ["practice from five to six thirty on tuesday", { add: [ev(/^practice$/i, TUE, "17:00", { end: "18:30" })] }], ["i spent forty two dollars on gas", { add: [["money_tx", /gas/i, { amountCents: 4200 }]] }], ["i spent twelve fifty on lunch", { add: [["money_tx", /lunch/i, { amountCents: 1250 }]] }],
+    ["i spent a hundred and twenty on cones", { add: [["money_tx", /cones/i, { amountCents: 12000 }]] }], ["note to self the gate code is on the fridge", { add: [["note", /gate code|fridge/i, {}]] }], ["remind me in twenty minutes to call the printer", { add: [rem(PRINT, "2026-12-26", "18:05")] }], ["remind me in an hour and a half to call the printer", { add: [rem(PRINT, "2026-12-26", "19:15")] }], ["wake me up at six thirty tomorrow", { add: [["task", /wake/i, { reminder: { time: "06:30", startDate: SUN } }]] }],
+  ]),
+  ...rows("YC", "No punctuation", [
+    ["dentist tuesday at 3 pm haircut thursday at 11 am", { add: [ev(DEN, TUE, "15:00"), ev(/^haircut$/i, THU, "11:00")] }], ["buy cones call the printer", { add: [task(CONES), task(PRINT)] }], ["remind me to call the printer tomorrow at 9 am and remind me to buy cones monday at 10 am", { add: [rem(PRINT, SUN, "09:00"), rem(CONES, MON, "10:00")] }],
+    ["i need to buy cones and i need to call the printer and i need to order jerseys", { add: [task(CONES), task(PRINT), task(/^order jerseys$/i)] }], ["tomorrow i need to buy cones and call the printer", { add: [task(CONES, { due: SUN }), task(PRINT, { due: SUN })] }], ["dentist tuesday at 3 pm and i need to call the printer before that", { add: [ev(DEN, TUE, "15:00"), task(/^call the printer/i, {})] }],
+  ]),
+  ...rows("YD", "How long, and how often", [
+    ["dentist tuesday at 3pm for 45 minutes", { add: [ev(DEN, TUE, "15:00", { end: "15:45" })] }], ["dentist tuesday at 3pm for an hour and a half", { add: [ev(DEN, TUE, "15:00", { end: "16:30" })] }], ["practice every tuesday and thursday at 5pm until march", { add: [["event", /^practice$/i, { start: "17:00", recurrence: "weekly" }]], anyNew: true }], ["take my vitamins every morning at 8", { add: [["task", /vitamins/i, { reminder: { time: "08:00" } }]] }], ["pay rent on the 1st of every month", { add: [["task", /pay rent/i, {}]], anyNew: true }],
+    ["dentist in two weeks at 3pm", { add: [ev(DEN, "2027-01-09", "15:00")], ask: true }], ["dentist a week from tuesday at 3pm", { add: [ev(DEN, "2027-01-05", "15:00")] }], ["dentist first tuesday of february at 3pm", { add: [ev(DEN, "2027-02-02", "15:00")] }], ["call the printer end of the week", { add: [task(PRINT, {})], ask: true }], ["trip from friday to sunday", { add: [["event", /trip/i, { date: FRI }]], ask: true, anyNew: true }],
+  ]),
+];

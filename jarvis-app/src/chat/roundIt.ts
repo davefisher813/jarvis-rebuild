@@ -41,6 +41,15 @@ const says = (iso: string, today: string): string => {
   return iso > today && iso < addDays(today, 7) ? WEEK[d.getUTCDay()]! : `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 };
 
+/** "Dentist Tuesday at 3 pm haircut Thursday at 11 am": two things with their own day and hour, and nothing said between them. */
+const RUN_ON = re(`(\\d\\s*[ap]\\.?m\\.?)\\s+(?=(?!(?:and|then|to|until|till|for|with|at|on|in|every|each|or|so|because|if|but|not|instead|sharp|eastern|central|pacific|est|edt|today|tonight|tomorrow|this|next|(?:sun|mon|tues|wednes|thurs|fri|satur)day)\\b)(?:[a-z][\\w'\\u2019]*\\s+){1,5}?(?:on\\s+)?(?:today|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)\\s+(?:at\\s+)?\\d{1,2}(?::\\d{2})?\\s*[ap]\\.?m)`);
+/** "Buy cones call the printer": two things to do, run together. The second says what it is about with "the" or "my", and the first is only a word or two long. */
+const RUN_JOBS = /^((?:buy|order|pay|wash|print|fix|clean|sign|mail|return|pack|renew|book|pick\s+up|drop\s+off)\s+(?:(?:the|my|some)\s+)?[a-z]+)\s+(?=(?:call|email|text|pay|order|buy|wash|print|fix|clean|sign|mail|return|renew|book|pick\s+up|drop\s+off)\s+(?:the|my)\s+[a-z])/i;
+/** "Tomorrow I need to buy cones and call the printer": the day is for all of it. */
+const DAY_I = re(`^(?:(?:on|for)\\s+)?(${DAY})[,\\s]+(i\\s+${HARD}(?:need|have|got|gotta|must|should)\\s+(?:to\\s+)?)(?=${DOES}\\b)`);
+/** "I need to call the printer before that": before what he has just said, so on its day. */
+const BEFORE_THAT = re(`(\\b${DOES}\\b[^,.;\\d]{2,50}?)\\s+(?:before|after)\\s+(?:that|then)(?=[.!]*$)`);
+
 export function roundIt(line: string, today: string): string {
   const own = line.trim();
   if (!own || own.length > 600 || /\n/.test(own)) return line;
@@ -59,6 +68,12 @@ export function roundIt(line: string, today: string): string {
     const first = THEN_MINE.exec(t), last = first ? null : THEN_THEIRS.exec(t);
     if (first && bare(first[1]!)) t = t.slice(first[0].length).replace(/^i['\u2019]ll\s+|^i\s+will\s+/i, "I need to ");
     else if (last && bare(last[2]!)) t = last[1]!;
+  }
+  if (!readQuestion(t) && !MESSAGE.test(t)) {
+    for (let i = 0; i < 4 && RUN_ON.test(t); i++) t = t.replace(RUN_ON, "$1, ");
+    t = t.replace(RUN_JOBS, "$1, ").replace(DAY_I, "$1: ");
+    const that = BEFORE_THAT.exec(t), on = that && daysIn(t.slice(0, that.index).toLowerCase(), today, true).at(-1);
+    if (that && on) t = `${t.slice(0, that.index)}${that[1]!} ${says(on.iso, today)}`;
   }
   if (!readQuestion(t)) for (let i = 0; i < 3; i++) {
     const m = COUNTED.exec(t), from = m && daysIn(t.slice(0, m.index).toLowerCase(), today, true).at(-1);
