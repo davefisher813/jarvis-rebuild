@@ -25,7 +25,9 @@ He never sees, copies or pastes it.
     named for the platform). His device makes the key exactly as the Hub's Connect With a Key does (`hub/agentKey.ts`) and sets only
     its hash through the key door (0079). The key goes to `/oauth/code` once.
   - Code: the key sealed with AES-GCM, bound to the client, its redirect address and the PKCE challenge, five minutes.
-  - Token: opened only with the PKCE verifier; the access token is the assistant's key. No refresh token.
+  - Token: opened only with the PKCE verifier; the access token is the assistant's key. Since 31 December 2026 the answer
+    also carries a refresh token and a lifetime, and the refresh grant hands the same key back (see "The missing refresh
+    token" below). Before that there was no refresh token, and ChatGPT hid the connection's tools for it.
   - The secret is derived from the service role key with HMAC: no new environment variable.
 - `api/agent.ts`: the door is branches of the existing route (the function budget allows no new file). `vercel.json` rewrites `/mcp`,
   `/oauth/register`, `/oauth/token`, `/oauth/code`, `/oauth/describe` and the two `/.well-known` documents to it with `?door=`. With no
@@ -87,6 +89,45 @@ the signed-in account's own assistants (`ConnectAssistant.tsx` reads `agentHub` 
 that browser session was signed in to HAiGEN as the test account, which has no assistants, so there was nothing else
 to offer. Signed in as Dave, Dot is on the list. A consequence worth knowing: that OAuth connection was made to the
 test account, not Dave's — reconnecting it signed in as Dave is a Dave-side step, not a code fix.
+
+## The missing refresh token (31 December 2026)
+
+Round 1 landed and ChatGPT's Refresh still failed — three more times on the live build (05:23 UTC in two cloud browsers,
+05:29 UTC on Dave's phone), "Couldn't update the app. Try again.", no tools ever. So the hunt moved to what round 1 never
+exercised: the real HTTP door with ChatGPT's own stored token, and the token's life after the first exchange.
+
+What was ruled out, over HTTPS against the live build, with a known-good key: the discovery documents (both correct), the
+401 and its sign-in pointer, initialize (200, tools capability only), the initialized notification (202), tools/list
+(200, 41 tools), and every tool schema in that list. The door's MCP half was healthy end to end. What was NOT healthy was
+the sign-in's other half: the token answer was `{access_token, token_type, scope}` — no refresh token, no lifetime — the
+metadata offered only the authorization_code grant, and a live POST of `grant_type=refresh_token` answered 400
+`unsupported_grant_type`, "Only authorization_code."
+
+That is the defect. ChatGPT hides an OAuth connection's tools when the provider issues no refresh token: OpenAI's help
+centre tells builders to confirm their provider "is configured to issue refresh tokens" to maintain connectivity, and
+builders report the tools "immediately hidden... even before the token expiry", the same server working in Claude — which
+is exactly this door's history: the connection completed on 30 December, the very first callback already said "We
+couldn't confirm the connection", and no tool ever appeared, in Read Only or Help Me mode, before or after round 1.
+
+The fix, in `oauth.ts`, stateless like the rest of the door:
+
+- A refresh token is the key sealed a second time, under its own key label and an `hgr_` prefix, bound to the client it
+  was issued to, good for ninety days. A code cannot be spent as one, nor one as a code.
+- The code exchange now answers `expires_in` (a day; the key itself does not age) and a refresh token. The refresh grant
+  unseals, checks the client and any presented secret, checks the key is still connected through the same token lookup
+  the gateway uses, and answers the SAME access token with a fresh refresh token. Replacing or revoking a key in the app
+  therefore still ends every token minted for it; no existing connection's key or token changes, so Claude's and Dot's
+  connections are untouched, and Claude's flow gains two fields it ignores.
+- The metadata offers the refresh grant and the `offline_access` scope, in both discovery documents and registration.
+
+The guard is in `src/substrate/gateway/mcp.test.ts`, "the refresh token (ChatGPT guard, 31 December 2026)": the
+documents offer the grant and the scope; the exchange answers a refresh token and the refresh grant chains the same key;
+another client's, a forged, an expired, or a dead key's refresh token is refused. All three fail on the pre-fix code.
+
+One consequence, stated plainly: the ChatGPT connection made on 30 December holds no refresh token and cannot be handed
+one after the fact. Once this lands, that one connection needs a single reconnect in ChatGPT to be issued one — the
+repair of a connection that never worked, not a breakage of one that did. Signing that reconnect in as Dave (not the
+test account) also puts it on the right account, where Dot can be picked.
 
 ## Honest edges
 

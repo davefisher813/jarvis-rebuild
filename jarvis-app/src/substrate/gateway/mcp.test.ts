@@ -3,7 +3,7 @@ import { handleAgentRequest, type GatewayDeps, type RpcResult } from "./handler"
 import { handleMcpRequest, jsonSchemaOf, MCP_TOOLS } from "./mcp";
 import { AGENT_METHODS, PARAM_SCHEMAS } from "./protocol";
 import {
-  authorizationServerMetadata, clientIdFor, describeRequest, exchange, issueCode, protectedResourceMetadata, readClientId, redirectAllowed, register,
+  ACCESS_SECONDS, authorizationServerMetadata, clientIdFor, describeRequest, exchange, issueCode, protectedResourceMetadata, readClientId, redirectAllowed, register,
 } from "./oauth";
 import { validate } from "../schema";
 import { sha256Hex } from "../canonical";
@@ -217,7 +217,10 @@ describe("the connector sign-in (OAuth, PKCE, stateless)", () => {
     const form = (over: Record<string, string>) => new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: CLAUDE, client_id, code_verifier: verifier, ...over }).toString();
     const tok = await exchange(form({}), "application/x-www-form-urlencoded", null, SECRET, now);
     expect(tok.status).toBe(200);
-    expect(tok.body).toEqual({ access_token: TOKEN, token_type: "Bearer", scope: "haigen" });
+    // The answer used to be exactly these three fields. Since 31 December 2026 it also carries expires_in and a
+    // refresh token: ChatGPT hides the tools of an OAuth connection issued none (see the refresh guard below).
+    expect(tok.body).toMatchObject({ access_token: TOKEN, token_type: "Bearer", scope: "haigen", expires_in: ACCESS_SECONDS });
+    expect((tok.body as { refresh_token?: string }).refresh_token).toMatch(/^hgr_/);
     expect(tok.headers?.["cache-control"]).toBe("no-store");
 
     // The key it hands back opens the MCP door.
@@ -265,6 +268,78 @@ describe("the connector sign-in (OAuth, PKCE, stateless)", () => {
   it("the tool schemas validate what the gateway validates", () => {
     const t = MCP_TOOLS.find((x) => x.name === "room_post")!;
     expect(validate({ body: "hi" }, PARAM_SCHEMAS[t.method]).ok).toBe(true);
+  });
+});
+
+// THE REFRESH GUARD (31 December 2026, round 2). Round 1 fixed the tools' shape and the handshake, landed, and ChatGPT's
+// Refresh STILL failed three times on the live build (05:23 and 05:29 UTC, two browsers and Dave's phone) while the live
+// door answered a known-good key perfectly over HTTPS: initialize 200, notification 202, tools/list 200 with 41 tools.
+// What was left was the sign-in's other half: the token answer carried no refresh token and no lifetime, and the metadata
+// offered no refresh grant. ChatGPT hides an OAuth connection's tools when no refresh token comes back — reported by
+// several builders ("all tools are immediately hidden... even before the token expiry", the same server fine in Claude)
+// and stated in OpenAI's own help: the provider must be configured to issue refresh tokens, with offline_access listed.
+// These cases fail if the refresh token ever goes missing again.
+describe("the refresh token (ChatGPT guard, 31 December 2026)", () => {
+  const CLAUDE = "https://claude.ai/api/mcp/auth_callback";
+  const verifier = "v".repeat(20) + "-._~" + "w".repeat(30);
+  const challenge = async () => {
+    const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+    return btoa(String.fromCharCode(...d)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  };
+  /** The whole sign-in, ending in the token answer. */
+  async function signIn(deps: GatewayDeps) {
+    const reg = await register(JSON.stringify({ redirect_uris: [CLAUDE] }), SECRET, now);
+    const client_id = (reg.body as { client_id: string }).client_id;
+    const issued = await issueCode(JSON.stringify({ client_id, redirect_uri: CLAUDE, state: "s", code_challenge: await challenge(), code_challenge_method: "S256", key: TOKEN }), SECRET, deps, now);
+    const code = new URL((issued.body as { redirect: string }).redirect).searchParams.get("code")!;
+    const form = new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: CLAUDE, client_id, code_verifier: verifier }).toString();
+    const tok = await exchange(form, "application/x-www-form-urlencoded", null, SECRET, now, deps);
+    return { client_id, code, tok };
+  }
+
+  it("the sign-in documents offer the refresh grant and the offline_access scope", async () => {
+    const asm = authorizationServerMetadata(ORIGIN).body as { grant_types_supported: string[]; scopes_supported: string[] };
+    expect(asm.grant_types_supported).toContain("refresh_token");
+    expect(asm.scopes_supported).toContain("offline_access");
+    expect((protectedResourceMetadata(ORIGIN).body as { scopes_supported: string[] }).scopes_supported).toContain("offline_access");
+    const reg = await register(JSON.stringify({ redirect_uris: [CLAUDE] }), SECRET, now);
+    expect((reg.body as { grant_types: string[] }).grant_types).toContain("refresh_token");
+  });
+
+  it("the code exchange answers a refresh token and a lifetime, and the refresh grant hands the same key back, chained", async () => {
+    const { deps } = rig();
+    const { client_id, tok } = await signIn(deps);
+    expect(tok.status).toBe(200);
+    const first = tok.body as { access_token: string; expires_in: number; refresh_token: string };
+    expect(first.access_token).toBe(TOKEN);
+    expect(first.expires_in).toBe(ACCESS_SECONDS);
+    expect(first.refresh_token).toMatch(/^hgr_/);
+    const again = (rt: string) => exchange(new URLSearchParams({ grant_type: "refresh_token", refresh_token: rt, client_id }).toString(), "application/x-www-form-urlencoded", null, SECRET, now, deps);
+    const second = await again(first.refresh_token);
+    expect(second.status).toBe(200);
+    const secondBody = second.body as { access_token: string; refresh_token: string };
+    expect(secondBody.access_token).toBe(TOKEN); // the same key: no connection is ever rotated out from under a client
+    expect(secondBody.refresh_token).toMatch(/^hgr_/);
+    expect((await again(secondBody.refresh_token)).status).toBe(200);
+  });
+
+  it("a refresh token is refused for another client, forged, expired, or once its key is no longer connected", async () => {
+    const { deps } = rig();
+    const { client_id, code, tok } = await signIn(deps);
+    const rt = (tok.body as { refresh_token: string }).refresh_token;
+    const use = (over: Record<string, string>, d: GatewayDeps = deps, at: () => Date = now) =>
+      exchange(new URLSearchParams({ grant_type: "refresh_token", refresh_token: rt, client_id, ...over }).toString(), "application/x-www-form-urlencoded", null, SECRET, at, d);
+    expect((await use({ client_id: "hgc_other.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" })).status).toBe(400);
+    const at = rt.length - 10, forged = rt.slice(0, at) + (rt[at] === "A" ? "B" : "A") + rt.slice(at + 1);
+    expect((await use({ refresh_token: forged })).status).toBe(400);
+    const later = () => new Date(now().getTime() + 91 * 86400 * 1000);
+    expect((await use({}, deps, later)).status).toBe(400);
+    expect((await use({}, rig({ status: "revoked" }).deps)).status).toBe(400);
+    expect((await use({}, rig({ unknownKey: true }).deps)).status).toBe(400);
+    // The two sealed shapes are not interchangeable: a code is not a refresh token, and a refresh token is not a code.
+    expect((await use({ refresh_token: code })).status).toBe(400);
+    const asCode = new URLSearchParams({ grant_type: "authorization_code", code: rt, redirect_uri: CLAUDE, client_id, code_verifier: verifier }).toString();
+    expect((await exchange(asCode, "application/x-www-form-urlencoded", null, SECRET, now, deps)).status).toBe(400);
   });
 });
 

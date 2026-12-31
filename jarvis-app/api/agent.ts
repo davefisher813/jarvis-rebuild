@@ -152,7 +152,7 @@ export default async function handler(req: Request): Promise<Response> {
       : req.method === "OPTIONS" ? { status: 204, body: null, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "authorization, content-type" } }
       : req.method !== "POST" ? { status: 405, body: { error: "invalid_request" }, headers: { allow: "POST" } }
       : door === "register" ? await register(bodyText, service, now)
-      : door === "token" ? await exchange(bodyText, req.headers.get("content-type") ?? "", req.headers.get("authorization"), service, now)
+      : door === "token" ? await exchange(bodyText, req.headers.get("content-type") ?? "", req.headers.get("authorization"), service, now, deps)
       : door === "describe" ? await describeRequest(bodyText, service)
       : await issueCode(bodyText, service, deps, now);
     // The door, the status and the protocol method only. Never a body, a key, a code or a verifier.
