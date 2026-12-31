@@ -45,11 +45,15 @@ export function replacePlan(plans:Plan[],past:Plan[]|undefined,plan:Plan,now:str
 export function parsePlan(text:string):Lift[] {
   return text.trim().split(/[;\n]+/).filter(x=>x.trim()).map(line=>{
     const [day="",name="",sets="",reps="",load="",unit="",rest="",step="",equipment="",cue="",swaps="",demo=""]=line
-      .replace(/^(\w+)\s*:?\s+(.+?)\s+(\d+)\s*(?:x|sets? of|by)\s*(\d+(?:-\d+)?)\s*(?:reps? )?(?:at )?([\d.]+)\s*(kg|lb|pounds?|kilos?)\s*(?:rest )?(\d+)\s*(?:s|seconds?)?$/i,"$1,$2,$3,$4,$5,$6,$7")
+      .replace(/^(\w+)\s*:?\s+(.+?)\s+(\d+)\s*(?:x|sets? of|by)\s*(\d+(?:-\d+)?)\s*(?:reps? )?(?:at )?([\d.]+)\s*(kg|lbs?|pounds?|kilos?)(?:,?\s*(?:rest )?(\d+)\s*(?:s|sec|seconds?)?)?\.?$/i,"$1,$2,$3,$4,$5,$6,$7")
       .split(/[,\t]/).map(s=>s.trim());
     const [low="",high=low]=reps.split("-");
-    return {day,name,sets:+sets,low:+low,high:+high,load:load?+load:-1,unit:unit.toLowerCase().replace(/^pounds?$/,"lb").replace(/^kilos?$/,"kg"),
-      rest:rest?+rest:-1,step:+step||0,equipment,cue,swaps,demo,...classify(name)};
+    const u=unit.toLowerCase().replace(/^(?:pounds?|lbs)$/,"lb").replace(/^kilos?$/,"kg");
+    // A lift said in the page's own example words was marked not ready: it names no weight step, and a rest is often left out too. Both open
+    // on the usual number, in their own boxes, for the coach to change (31 December 2026).
+    const whole=!!(name&&sets&&reps&&load&&u);
+    return {day,name,sets:+sets,low:+low,high:+high,load:load?+load:-1,unit:u,
+      rest:rest?+rest:whole?90:-1,step:+step||(whole?u==="kg"?2.5:5:0),equipment,cue,swaps,demo,...classify(name)};
   });
 }
 const valid=(v:number,min:number,max:number)=>Number.isFinite(v)&&v>=min&&v<=max;

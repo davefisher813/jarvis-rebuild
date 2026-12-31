@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft } from "./icons";
+import { onBarChange } from "./backBar";
 import { useNavOrigin } from "../shell/navOrigin";
 
 // THE ONE BACK CONTROL (Dave 2026-10-18: "We don't need both of these. The labeled one should take place of the regular one
@@ -15,7 +16,11 @@ export default function BackPill({ label, onClick, className = "nav-back", disab
   // ONE BACK, IN THE ONE BAR (23 December 2026; the standard-pattern audit: two back buttons stood stacked on every inside page). Inside the app a
   // page's own back stands in the shell's top bar, in the place of the way to the conversation. Without that bar it is drawn where it is.
   const [bar, setBar] = useState<Element | null>(null);
-  useLayoutEffect(() => { if (className === "nav-back") setBar(document.querySelector(".shell-back")); }, [className]);
+  useLayoutEffect(() => {
+    if (className !== "nav-back") return;
+    setBar(document.querySelector(".shell-back"));
+    return onBarChange(setBar);
+  }, [className]);
   // Opened straight from the menu, a page that lives inside another place says where he came from, not that place's name. The page's own
   // back still runs first, as it does for every jump (navOrigin's useLeaveVia), and then the shell goes there.
   const nav = useNavOrigin();

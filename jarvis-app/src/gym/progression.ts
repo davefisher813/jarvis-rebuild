@@ -581,7 +581,7 @@ export function suggestFor(history: Workout[], ex: Exercise, opts: SuggestOption
     // RULE 1: HOLD AND ADD REPS.
     kind = "hold";
     next = weighted ? { w: load, r: high } : { r: high };
-    verdict = hard ? "Marked Hard" : `Below the Top of ${rangeWord}`;
+    verdict = hard ? "Marked Hard" : `Not Every Set at ${high} Yet`; // "Below the Top of 3 to 5" had to be worked out (31 December 2026)
     target = weighted ? `Hold ${trim(load)}, Add Reps to ${high}` : `Add Reps to ${high}`;
     addSet = hard && allTop && planSets < 5;
   }

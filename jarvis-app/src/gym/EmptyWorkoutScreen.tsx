@@ -62,6 +62,8 @@ export default function EmptyWorkoutScreen({ speech, library, classStore, histor
   // goes straight to making one.
   const openAdd = () => (library.length > 0 ? setPickOpen(true) : setNewName(""));
 
+  const addLook = speech ? "wl-btn wl-wide" : "btn btn-block btn-primary btn-launch btn-lg";
+
   return (
     <div className="screen ruled health-ruled screen-session">
       {speech&&<WorkoutMic label="Say Your Set" {...speech} index={-1} />}
@@ -73,8 +75,9 @@ export default function EmptyWorkoutScreen({ speech, library, classStore, histor
       <div className="empty-state empty-compact">
         <div className="empty-icon"><BarbellGlyph /></div>
         <div className="empty-title">Let&rsquo;s Get to Work</div>
-        <div className="empty-sub">Add Exercises as You Go, No Program Needed</div>
-        <button type="button" className="btn btn-primary btn-launch btn-lg btn-block" onClick={openAdd}>
+        <div className="empty-sub">Say a set and it writes the workout, or add an exercise first.</div>
+        {/* One filled button, the one that listens; without a mic, adding is it (31 December 2026). */}
+        <button type="button" className={addLook} onClick={openAdd}>
           <Plus className="ic" aria-hidden="true" />Add Exercise
         </button>
       </div>

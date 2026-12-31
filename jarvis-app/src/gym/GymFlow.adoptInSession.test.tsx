@@ -69,7 +69,7 @@ describe("GymFlow: a starter adopted from the session's Add Exercise", () => {
     // header chip opens the muscle sheet; Chest, Done writes the class store.
     fireEvent.click(screen.getByRole("button", { name: /^Back to Bench Press/ }));
     openMore();
-    fireEvent.click(screen.getByRole("button", { name: /^Primary, / }));
+    fireEvent.click(screen.getByRole("button", { name: /^Main Muscle, / }));
     fireEvent.click(await screen.findByRole("button", { name: "Chest" }));
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect((readGymSettings().classByKey?.["ek-bench"] as { primary: string[] } | undefined)?.primary).toEqual(["chest"]));

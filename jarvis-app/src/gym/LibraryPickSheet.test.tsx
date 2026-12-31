@@ -245,4 +245,19 @@ describe("LibraryPickSheet lists the default view", () => {
     fireEvent.click(screen.getByRole("button", { name: /Use .*Anyway/ }));
     expect(onFreeText).toHaveBeenCalledWith("Zercher Squat");
   });
+
+  // SWAP IS MADE BETWEEN SETS (31 December 2026). For Deadlift it opened on Chest, with the keyboard up over the list.
+  it("a swap leads with what trains the same muscle, leaves the lift itself out, and opens on the list, not the keyboard", () => {
+    render(<LibraryPickSheet onAdopt={() => {}} title="Swap For" library={[entry(1, { name: "Deadlift", exerciseKey: "dl" }), entry(2)]} kindFilter="weight_reps" instead={{ exerciseKey: "dl", name: "Deadlift" }} onPick={() => {}} onCancel={() => {}} />);
+    expect(document.querySelector(".sheet-list .eyebrow")).toHaveTextContent("Back");
+    expect(screen.queryByText("Deadlift")).toBeNull();
+    expect(screen.getByText("Lift 2")).toBeInTheDocument();
+    expect(screen.getByLabelText("Search Exercises")).not.toHaveFocus();
+  });
+  it("a lift with no key of its own is swapped the same way, and the list is not emptied by it", () => {
+    render(<LibraryPickSheet onAdopt={() => {}} title="Swap For" library={[entry(2)]} instead={{ name: "Bench Press" }} onPick={() => {}} onCancel={() => {}} />);
+    expect(document.querySelector(".sheet-list .eyebrow")).toHaveTextContent("Chest");
+    expect(screen.queryByText("Bench Press")).toBeNull();
+    expect(screen.getByText("Lift 2")).toBeInTheDocument();
+  });
 });

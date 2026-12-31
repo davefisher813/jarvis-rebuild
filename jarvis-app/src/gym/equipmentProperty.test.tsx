@@ -126,8 +126,8 @@ describe("the logging view and its exercise list", () => {
     renderScreen();
     // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the facts about the lift are in More, off the page he logs on.
     openMore();
-    expect(screen.getByRole("button", { name: "Primary, Chest" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Secondary, Shoulders, Triceps" }));
+    expect(screen.getByRole("button", { name: "Main Muscle, Chest" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Other Muscles, Shoulders, Triceps" }));
     expect(screen.getByText("Secondary", { selector: ".sheet-bar-title" })).toBeInTheDocument();
   });
 

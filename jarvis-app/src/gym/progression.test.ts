@@ -26,7 +26,7 @@ describe("rule 1: hold the load and add reps inside the range", () => {
     const s = suggestFor([bench("2026-10-10", 275, [8, 7, 6])], plan())!;
     expect(s.kind).toBe("hold");
     expect(s.next).toEqual({ w: 275, r: 8 });
-    expect(s.reason).toEqual(["Last Time 275 × 8, 7, 6", "Below the Top of 6 to 8", "Hold 275, Add Reps to 8"]);
+    expect(s.reason).toEqual(["Last Time 275 × 8, 7, 6", "Not Every Set at 8 Yet", "Hold 275, Add Reps to 8"]);
     expect(s.expect).toBeUndefined();
   });
 
@@ -297,7 +297,7 @@ describe("applySuggestion", () => {
     const stepped = applySuggestion(plan(), suggestFor([bench("2026-10-01", 275, [8, 8, 8])], plan(), { smallestJump: 5 })!);
     const hold = suggestFor([bench("2026-10-08", 280, [7, 7, 6])], stepped, { smallestJump: 5 })!;
     expect(hold.kind).toBe("hold");
-    expect(hold.reason).toEqual(["Last Time 280 × 7, 7, 6", "Below the Top of 6 to 8", "Hold 280, Add Reps to 8"]);
+    expect(hold.reason).toEqual(["Last Time 280 × 7, 7, 6", "Not Every Set at 8 Yet", "Hold 280, Add Reps to 8"]);
     // A jump over 7 percent of the load widens the range by three instead of
     // stepping; the widened range is what the plan keeps.
     const light = plan({ sets: [{ id: "p1", w: 30, r: 6 }, { id: "p2", w: 30, r: 8 }] });

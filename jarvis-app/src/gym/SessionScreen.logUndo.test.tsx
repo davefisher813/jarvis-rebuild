@@ -123,7 +123,7 @@ describe("the accept rides the set's receipt", () => {
     renderKept({ live: fresh(), exercise: plan, dayExercises: [plan], programDay: { id: "d1", name: "Push", exercises: [plan] }, history: [allTop], onSetLogged, onAcceptSuggestion });
     const back = logStep();
     expect(onAcceptSuggestion).toHaveBeenCalledTimes(1);
-    expect(back.closest(".wl-set")).toHaveTextContent("Plan Moved");
+    expect(back.closest(".wl-set")).toHaveTextContent("Program Updated");
     // No second receipt for the move: one action, one line.
     expect(showToast).not.toHaveBeenCalled();
     expect(restorePlan).not.toHaveBeenCalled();
@@ -137,7 +137,7 @@ describe("the accept rides the set's receipt", () => {
     const onAcceptSuggestion = vi.fn(() => null);
     renderKept({ live: fresh(), exercise: plan, dayExercises: [plan], programDay: { id: "d1", name: "Push", exercises: [plan] }, history: [allTop], onSetLogged, onAcceptSuggestion });
     const toast = logStep();
-    expect(toast.closest(".wl-set")).not.toHaveTextContent("Plan Moved");
+    expect(toast.closest(".wl-set")).not.toHaveTextContent("Program Updated");
     fireEvent.click(toast);
     expect(onSetLogged).toHaveBeenCalledWith([], 0);
   });
