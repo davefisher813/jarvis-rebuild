@@ -47,7 +47,6 @@ export const OPEN = new Set<string>([
   "D22 off", "D22 unreachable", // one line with two things, then 'make those separate tasks': wrong write
   "D44 off", "D44 unreachable", // 'add them all' with nothing shown: wrong write
   "D45 off", "D45 unreachable", // 'separate tasks' with nothing shown: wrong write
-  "F04 off", "F04 unreachable", // a fact about Jesse: wrong write
   // No signal, clocks changing, and an AI that gets it wrong.
   "Q13 on", // seven approved, the app is killed after three, then opened: not saved
   "T10 off", // a night game that ends after midnight: wrong words
