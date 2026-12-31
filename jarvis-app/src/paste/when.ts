@@ -794,7 +794,7 @@ export function matchStretch(lower: string, today: string): { from: string; thro
 /** Nothing in it but when: "tomorrow", "at 5 on friday", "8", "6 to 8". */
 export function onlyWhen(lower: string, today: string): boolean {
   let left = lower;
-  const time = matchTime(left, true), clock = /^(?:at\s+|around\s+)?\d{1,2}(?::[0-5]\d)?\s*(?:am|pm)?\b/.exec(left);
+  const time = matchTime(left, true), clock = /^(?:at\s+|around\s+)?\d{1,2}(?::[0-5]\d)?\s*(?:am|pm)?\b(?!\/\d)/.exec(left);
   if (time) left = left.replace(time.text, " "); else if (clock) left = left.replace(clock[0], " ");
   for (const d of daysIn(left, today, true)) left = left.replace(d.text, " ");
   return !/[a-z0-9]/.test(left.replace(/\b(?:at|on|from|for|and|again|too|also|the|in)\b/g, " "));

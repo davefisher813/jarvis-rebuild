@@ -102,7 +102,7 @@ export async function seed(over: { marcos?: number; people?: boolean; plain?: tr
     await waiting.create({ title: "January field time", waitingFor: "January field time", counterpartyDisplay: "Kim Lee", contactId: who.get("Kim Lee"), status: "resolved", startedAt: "2026-12-15T12:00:00Z", resolvedAt: "2026-12-22T15:00:00Z", evidence: { kind: "reply", at: "2026-12-22T15:00:00Z", from: "Kim Lee", words: "January works, Tuesdays and Thursdays are yours" } } as never);
   });
 }
-export async function open(way: Way, o: { when?: string; seed?: Parameters<typeof seed>[0] | false; store?: Store; keep?: boolean; power?: { eventAdd: "free" | "ask" | "never"; eventMove: "free" | "ask" | "never" }; room?: { client: object }; /** The conversation the app opens on, and not one of his separate chats. */ main?: true } = {}) {
+export async function open(way: Way, o: { when?: string; seed?: Parameters<typeof seed>[0] | false; store?: Store; keep?: boolean; power?: { eventAdd: "free" | "ask" | "never"; eventMove: "free" | "ask" | "never" }; room?: { client: object }; /** The conversation the app opens on, and not one of his separate chats. */ main?: true; user?: string } = {}) {
   if (!o.keep) { cleanup(); localStorage.clear(); forgetCapture(); resetToasts(); }
   at(o.when ?? NIGHT);
   wrote = []; watching = false; kinds.clear(); names.clear(); db.client = o.room?.client ?? {};
@@ -111,7 +111,7 @@ export async function open(way: Way, o: { when?: string; seed?: Parameters<typeo
   if (way === "unreachable") { ai.complete.mockRejectedValue(new TypeError("Failed to fetch")); ai.completeTurn.mockRejectedValue(new TypeError("Failed to fetch")); }
   // A model that says nothing worth hearing: whatever is right on the screen, the app got right by itself.
   else { ai.complete.mockResolvedValue("(the model)"); ai.completeTurn.mockResolvedValue({ text: "(the model)", toolCalls: [], stop: "end_turn" }); }
-  user = `battery-${way}-${++n}`;
+  user = o.user ?? `battery-${way}-${++n}`;
   // His own level (his ruling of the five calls: his own events save right away), as his account holds it (power.ts).
   writeMirror(powerKey(user), { value: o.power ?? { eventAdd: "free", eventMove: "free" }, updatedAt: 0 });
   const store = o.store ?? new Store(new Watched()), app = () => <NotesProvider userId={user} store={store}><Grab /><ChatFlow onOpen={() => {}} onCompose={() => {}} {...(o.main ? { main: true, thread: null } : {})} /></NotesProvider>;
