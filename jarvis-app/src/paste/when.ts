@@ -643,6 +643,8 @@ export interface ClockHints {
   today: string;
   /** The day it lands on; none said is today's. */
   date?: string | null;
+  /** The day was said, in the line or by the part before it. A said day is his: the clock now may not move its hour to the other half. */
+  namedDay?: boolean;
   /** The clock now, HH:MM. */
   now?: string;
   /** The thing said just before it on the same day ended then; the next one starts then. */
@@ -680,7 +682,10 @@ export function settle(hit: TimeHit, lower: string, h: ClockHints): TimeHit {
   const ordered = (h.after && one((s) => s >= h.after!)) || (h.before && one((s) => s < h.before!));
   if (ordered) return ordered;
   const date = h.date ?? h.today;
-  const ahead = h.now && date === h.today ? one((s) => s > h.now!) : null;
+  // THE CLOCK NOW SETTLES ONLY A DAY NOBODY NAMED (30 December 2026: "dentist appt 12/30 at 9", said in the small hours, was saved at
+  // 9 PM because 9 AM had just gone). With no day said the reading stands on today by default, so the half still ahead is the one he
+  // means. A day he named is his: its bare hour stays open, the likelier half standing and the other riding along, never flipped in silence.
+  const ahead = h.now && date === h.today && !h.namedDay ? one((s) => s > h.now!) : null;
   if (ahead) return ahead;
   const hour = Number(hit.hhmm.slice(0, 2)) % 12;
   const habit = habitHalf(lower, hour, h.habit);

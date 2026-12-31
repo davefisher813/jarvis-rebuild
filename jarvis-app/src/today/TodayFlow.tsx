@@ -971,10 +971,24 @@ export default function TodayFlow({
     return moved ? { moved, projectId: pid } : null;
   };
 
+  // ONE TOGGLE IN FLIGHT PER TASK (Dave, 30 December 2026: "I had to click
+  // the done box 6 times for this to clear"). Same guard as TasksFlow's: a
+  // second entry while the first is underway is dropped, and completing is a
+  // SET through completeTask, never a flip, so a re-tap cannot reopen what
+  // the first tap finished. Only a task read as finished reopens.
+  const toggleInFlight = useRef(new Set<string>());
   const onToggleTask = async (id: string) => {
+    if (toggleInFlight.current.has(id)) return;
+    toggleInFlight.current.add(id);
+    try { await onToggleTaskInner(id); } finally { toggleInFlight.current.delete(id); }
+  };
+  const onToggleTaskInner = async (id: string) => {
     const before = await tasks.task(id);
     const comeback = before ? backOnTrackMessage(before, today) : null;
-    const ok = await attemptWrite(() => tasks.toggleDone(id));
+    const ok = await attemptWrite(async () => {
+      if (before && !before.done) { if (!(await tasks.completeTask(id)).ok) throw new Error("not written"); return true; }
+      return tasks.toggleDone(id);
+    });
     await reload();
     if (!ok) return;
     if (before && !before.done) setPromptCtx({ completedTaskId: id });

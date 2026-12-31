@@ -490,7 +490,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   const lost = named || repeat || soon ? null : noDayIn(asks, today);
   const doing_ = remindLead || sureOpener(t), noDay = lost && (lost.why === "never" || (when.time && !(doing_ && (lost.why === "past" || apart(lost))))) ? lost : when.time && !named && !repeat && !soon && !doing_ && when.day?.past ? { text: when.day.text, at: when.day.at, why: "past" as const } : null;
   // AM OR PM NOBODY SAID is settled from the sentence, the clock now and his own calendar before it is ever called open (when.ts).
-  const timeHit = heard ? settle(heard, lower, { today, date: named ?? ctx.day, ...(repeat ? {} : { now: ctx.now, after: ctx.after, before: ctx.before }), habit: ctx.habit }) : null;
+  const timeHit = heard ? settle(heard, lower, { today, date: named ?? ctx.day, namedDay: named != null || ctx.day != null, ...(repeat ? {} : { now: ctx.now, after: ctx.after, before: ctx.before }), habit: ctx.habit }) : null;
   const time = timeHit?.hhmm ?? null;
   // The day: the one he named, the one the sentence is on, or the first a repeat lands on.
   // A repeat with days of its own starts on one of them: "practice every Tuesday starting January 1st" is not on that Friday.

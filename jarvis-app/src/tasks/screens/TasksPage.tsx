@@ -323,7 +323,25 @@ export function TaskRow({
     setLocalDone(true);
     setBurst(true);
     setTimeout(() => setBurst(false), 650);
-    setTimeout(() => { pendingDone.current = false; setLocalDone(false); onToggle?.(item.id); }, 600);
+    // THE CHECK HOLDS UNTIL THE WRITE SETTLES (Dave, 30 December 2026: "I had
+    // to click the done box 6 times for this to clear"). This used to clear
+    // the optimistic tick at the same 600ms mark it fired the toggle, but the
+    // toggle is a read, a write and a reload: on his phone the tick filled,
+    // emptied again while the row still stood there, and read as a tap that
+    // did not take -- so he tapped again, and the extra tap flipped the task
+    // back open. Now the tick stays filled and further taps are refused until
+    // the caller's write has settled (by then the row has either moved to
+    // Done or, on a refused write, the tick clearing is the truth). A hung
+    // write cannot hold the row hostage: the guard lets go after 15s.
+    setTimeout(() => {
+      let cleared = false;
+      const clear = () => { if (cleared) return; cleared = true; pendingDone.current = false; setLocalDone(false); };
+      const guard = setTimeout(clear, 15000);
+      Promise.resolve(onToggle?.(item.id) as unknown).then(
+        () => { clearTimeout(guard); clear(); },
+        () => { clearTimeout(guard); clear(); },
+      );
+    }, 600);
   };
 
   // UP-CORE-15 (2026-09-05): SWIPE RIGHT COMPLETES. A whole-row gesture beats

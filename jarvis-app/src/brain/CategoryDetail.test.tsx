@@ -253,7 +253,12 @@ describe("CategoryDetail check guard (BRAIN-F-12)", () => {
     try {
       render(<NotesProvider userId="cg1"><SeededOpenTask /></NotesProvider>);
       await screen.findByText("Email Sam");
+      // The completion verb an open task uses is completeTask since
+      // 30 December 2026 (a SET, not a flip; Dave's six taps). Both verbs are
+      // stubbed to fail: the guard under test is that a failed check says so,
+      // whichever verb carries the write.
       tasksRef!.toggleDone = () => Promise.reject(new Error("offline"));
+      tasksRef!.completeTask = () => Promise.reject(new Error("offline"));
       fireEvent.click(document.querySelector(".task-check-tap") as HTMLElement);
       await waitFor(() => expect(seen).toContain(WRITE_FAILED_MESSAGE));
       expect(screen.getByText("Email Sam")).toBeInTheDocument();
