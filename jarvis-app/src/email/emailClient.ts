@@ -13,6 +13,7 @@
 import { callCommand, failure, isCommandErrorCode, type CommandFailure, type CommandResult, type RpcClient } from "../substrate/commands/errors";
 import { apiUrl } from "../shared/apiBase";
 import { b64urlDecodeBytes } from "../connections/google/map";
+import { reader } from "../search/words";
 import type { SignatureFields, SignatureImage } from "./signature";
 
 export type { RpcClient, CommandFailure, CommandResult };
@@ -112,7 +113,13 @@ export interface MessageDetail {
 export interface ReplyHeadersOf { message_id?: string; in_reply_to?: string; references?: string[]; reply_to?: string }
 
 export interface InboxPage { rows: InboxRow[]; cached_total: number; page: number }
-export interface CachedSearch { rows: InboxRow[]; coverage: "cached"; q: string; window: number }
+export interface CachedSearch {
+  rows: InboxRow[]; coverage: "cached"; q: string; window: number;
+  /** Only spelling matches, to be set aside if another source has a literal answer. */
+  near?: true;
+  /** A result limit was reached or a supporting read did not answer. */
+  partial?: true;
+}
 
 // ---- the cache, through the session ---------------------------------------
 
@@ -135,8 +142,57 @@ export function readMessage(client: RpcClient, id: string): Promise<CommandResul
   return callCommand<MessageDetail>(client, "email_message_read", { p_message: id });
 }
 
-export function searchCached(client: RpcClient, q: string, accounts: string[] | null = null): Promise<CommandResult<CachedSearch>> {
-  return callCommand<CachedSearch>(client, "email_search_cached", { p_q: q, p_accounts: accounts, p_limit: SEARCH_LIMIT });
+// The cache RPC reads a literal phrase, including saved bodies. Keep those hits.
+// For other word orders, ask the same RPC for the longest word and check the
+// other words on that message alone. If that word was misspelled, the next
+// longest can still find the message. A single misspelled word keeps its first
+// letter (search/words). At most two extra reads, both under the original scope.
+const CANDIDATE_LIMIT = 200; // email_search_cached's own ceiling
+export async function searchCached(client: RpcClient, q: string, accounts: string[] | null = null, current = () => true): Promise<CommandResult<CachedSearch>> {
+  const read = async (text: string, limit: number): Promise<CommandResult<CachedSearch>> => {
+    const r = await callCommand<CachedSearch>(client, "email_search_cached", { p_q: text, p_accounts: accounts, p_limit: limit });
+    if (!r.ok) return r;
+    if (!Array.isArray(r.value?.rows)) return failure("UNAVAILABLE");
+    const rows = accounts === null ? r.value.rows : r.value.rows.filter((m) => accounts.includes(m.account_id));
+    return { ok: true, value: { ...r.value, rows, ...(r.value.rows.length >= limit ? { partial: true } : {}) } };
+  };
+  const phrase = await read(q, SEARCH_LIMIT);
+  if (!phrase.ok || !phrase.value.window || phrase.value.rows.length >= SEARCH_LIMIT) return phrase;
+  const terms = [...new Set(q.trim().toLowerCase().split(/\s+/).filter(Boolean))].sort((a, b) => b.length - a.length);
+  const first = terms[0];
+  if (!first) return phrase;
+  const single = terms.length === 1;
+  // Addresses, short words and numbers standing alone are always literal.
+  if (single && (phrase.value.rows.length || first.length < 4 || !/^\p{L}+$/u.test(first))) return phrase;
+
+  let partial = false;
+  const exact = [...phrase.value.rows], near: InboxRow[] = [];
+  // A selective prefix reaches older messages in a large cache. Fall back
+  // to the fixed initial if the slip was in the prefix itself.
+  const letters = Array.from(first);
+  const probes = single ? [letters.slice(0, Math.ceil(letters.length / 2)).join(""), letters[0]!] : terms.slice(0, 2);
+  for (const term of probes) {
+    if (!current()) break;
+    const got = await read(term, CANDIDATE_LIMIT);
+    if (!got.ok) { partial = true; break; }
+    partial ||= !!got.value.partial;
+    // An exact word can be in the body, which stays on the server. A
+    // prefix is only a lead and can never count as the word itself.
+    const rest = terms.filter((w) => w !== term);
+    const literal = reader(rest.join(" "), false);
+    const close = rest.map((w) => ({ w, reads: reader(w, true) }));
+    for (const m of got.value.rows) {
+      const text = [m.from_name, m.subject, m.snippet].join(" ");
+      const address = m.from_address.toLowerCase();
+      if (literal(text + " " + address)) exact.push(m);
+      else if (close.every(({ w, reads }) => address.includes(w) || reads(text))) near.push(m);
+    }
+    if (exact.length || (single && near.length)) break;
+  }
+  const rows = mergeRows([], exact.length ? exact : near);
+  return { ok: true, value: { ...phrase.value, rows: rows.slice(0, SEARCH_LIMIT),
+    ...(!exact.length && near.length ? { near: true } : {}),
+    ...(partial || rows.length > SEARCH_LIMIT ? { partial: true } : {}) } };
 }
 
 export interface RuleShape { sender_exact: string; account_id: string; category_id: string }

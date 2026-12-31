@@ -336,6 +336,42 @@ describe("M2: the message", () => {
 });
 
 describe("M8: search", () => {
+  it("keeps saved matches in any order and with a typo after Gmail answers the unmodified phrase", async () => {
+    const r = rig();
+    mount(r);
+    await waitFor(() => expect(subjects().length).toBe(4));
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    const box = screen.getByPlaceholderText("Search Mail");
+    for (const q of ["due Miller", "Milelr"]) {
+      fireEvent.change(box, { target: { value: q } });
+      fireEvent.keyDown(box, { key: "Enter" });
+      await waitFor(() => expect(document.querySelector(".email-cover")).toHaveTextContent("GmailSaved MailAll Accounts1 Message"));
+      expect(subjects()).toEqual(["m2"]);
+      expect(r.posts.filter((p) => p.path.endsWith("/api/email/search")).at(-1)?.body).toEqual({ q });
+    }
+  });
+
+  it("drops near matches when Gmail has an exact result and ignores an older late response", async () => {
+    let finish!: (v: unknown) => void;
+    const pending = new Promise((resolve) => { finish = resolve; });
+    const r = rig({ rpc: { email_search_cached: (a) => {
+      if (a.p_q === "previous") return pending;
+      return { rows: a.p_q === "m" ? [rows[1]] : [], window: 4 };
+    } }, routes: (path) => path.endsWith("/api/email/search") ? { status: 200, body: { rows: [rows[2]], covered: [DAVE, WORK], failed: [], next_page: null } } : undefined });
+    mount(r);
+    await waitFor(() => expect(subjects().length).toBe(4));
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    const box = screen.getByPlaceholderText("Search Mail");
+    for (const q of ["previous", "Milelr"]) {
+      fireEvent.change(box, { target: { value: q } });
+      fireEvent.keyDown(box, { key: "Enter" });
+    }
+    await waitFor(() => expect(subjects()).toEqual(["m1"]));
+    await act(async () => { finish({ rows: [rows[3]], window: 4 }); await pending; });
+    expect(r.posts.filter((p) => p.path.endsWith("/api/email/search")).map((p) => p.body)).toEqual([{ q: "Milelr" }]);
+    expect(subjects()).toEqual(["m1"]);
+  });
+
   it("answers from saved mail first, labelled, then from Gmail with its coverage, and a result opens and comes back to the query", async () => {
     const r = rig({ routes: (path, body) => path.endsWith("/api/email/search") ? { status: 200, body: { ok: true, q: `"${body.q}"`, rows: [rows[0]], covered: [DAVE], failed: [{ email: WORK, code: "UNAVAILABLE" }], next_page: null, coverage: "provider" } } : undefined });
     mount(r);

@@ -2,7 +2,7 @@
 // shapes, the one order with its tiebreak, a merge that never duplicates,
 // and the server's codes carried through as the command vocabulary.
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { apiPost, gmailLink, inboxPage, mergeRows, newestFirst, setBuiltSignature, setSignature, type InboxRow, type RpcClient } from "./emailClient";
+import { apiPost, gmailLink, inboxPage, mergeRows, newestFirst, searchCached, setBuiltSignature, setSignature, type InboxRow, type RpcClient } from "./emailClient";
 
 const row = (id: string, iso: string, extra: Partial<InboxRow> = {}): InboxRow => ({
   id, account_id: "a", account: "dave@example.test", provider_id: id, thread_id: id, internal_date: iso, from_address: "x@y.test", from_name: "",
@@ -10,6 +10,53 @@ const row = (id: string, iso: string, extra: Partial<InboxRow> = {}): InboxRow =
 });
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("saved mail search", () => {
+  const mail = [
+    row("invoice", "2026-10-03T10:00:00Z", { from_name: "Billing Office", subject: "Delivery invoice 2348", snippet: "Boxes arriving Friday" }),
+    row("other", "2026-10-02T10:00:00Z", { account_id: "b", subject: "Delivery note 2348", snippet: "Boxes arriving Friday" }),
+    row("meeting", "2026-10-01T10:00:00Z", { subject: "Meeting agenda", snippet: "Scheduled Thursday" }),
+  ];
+  const lookup = async (q: string, scope: string[] | null = null, messages = mail) => {
+    const calls: Record<string, unknown>[] = [];
+    const client: RpcClient = { rpc: async (fn, args) => {
+      expect(fn).toBe("email_search_cached");
+      const a = args as Record<string, unknown>;
+      calls.push(a);
+      const rows = messages.filter((m) => [m.from_address, m.from_name, m.subject, m.snippet, m.id === "meeting" ? "Hidden body text" : ""]
+        .some((x) => x.toLowerCase().includes(String(a.p_q).toLowerCase()))).slice(0, Number(a.p_limit));
+      return { data: { rows, window: messages.length, coverage: "cached", q: a.p_q }, error: null };
+    } };
+    const got = await searchCached(client, q, scope);
+    expect(got.ok).toBe(true);
+    for (const args of calls) expect(args.p_accounts).toEqual(scope);
+    expect(calls.length).toBeLessThanOrEqual(3);
+    if (!got.ok) throw Error(got.code);
+    return { ...got.value, ids: got.value.rows.map((m) => m.id), calls };
+  };
+  it("matches words on one message in any order, including the sender, and preserves the literal body search", async () => {
+    expect((await lookup("Friday delivery billing")).ids).toEqual(["invoice"]);
+    expect((await lookup("Friday agenda")).ids).toEqual([]);
+    expect((await lookup("hidden body text")).ids).toEqual(["meeting"]);
+    expect((await lookup("Friday delivery", ["b"])).ids).toEqual(["other"]);
+    expect((await lookup("Friday delivery", [])).ids).toEqual([]);
+  });
+  it("forgives transpositions but keeps the initial, address, account scope and reference number", async () => {
+    expect(await lookup("invioce")).toMatchObject({ ids: ["invoice"], near: true });
+    expect(await lookup("delviery friday", ["a"])).toMatchObject({ ids: ["invoice"], near: true });
+    expect((await lookup("x@n.test")).calls).toHaveLength(1);
+    expect((await lookup("x@n.test")).ids).toEqual([]);
+    expect((await lookup("xelivery")).ids).toEqual([]);
+    expect((await lookup("delivery 2349")).ids).toEqual([]);
+  });
+  it("keeps only literal matches when one exists and flags clipped searches", async () => {
+    const result = await lookup("invioce", null, [...mail, row("literal", mail[0]!.internal_date, { subject: "Invioce" })]);
+    expect(result.ids).toEqual(["literal"]);
+    expect(result.near).toBeUndefined();
+    const many = Array.from({ length: 201 }, (_, i) => ({ ...mail[0]!, id: String(i) }));
+    expect((await lookup("invioce", null, many)).partial).toBe(true);
+  });
+});
 
 describe("E20: the Gmail link", () => {
   it("is exact for the account and a hex thread id", () => {

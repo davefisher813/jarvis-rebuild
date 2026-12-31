@@ -1,8 +1,7 @@
 // SEARCH (docs/jarvis-unified, slice 05; IMPLEMENTATION-SPEC.md 08 E03, 09
-// M8, 11, 13). The person's words, literally: saved mail answers at once and
-// is labelled as saved mail; Gmail is asked through the server with the same
-// words quoted, in one account or all, and its answer replaces the saved hits
-// with the coverage said out loud (which accounts answered, which did not).
+// M8, 11, 13). Saved mail also looks for reordered words and spelling slips.
+// Gmail is asked through the server with the person's exact words quoted.
+// A saved match that Gmail did not find stays labelled as such.
 // A transport failure keeps the saved hits and says Gmail was not reached;
 // it never renders "No matching mail". Results are chronological. No
 // natural language, no inference, no ranking.
@@ -15,7 +14,7 @@ import type { Category } from "../categories/types";
 import MailRow from "./MailRow";
 import {
   ALL_ACCOUNTS, ALL_CHIP, AREAS_LABEL, COVER_CACHED, COVER_GMAIL, EMAIL_TITLE, EMPTY_SEARCH, LOADING_MORE, MORE_FROM_GMAIL, SAVED_MAIL_ONLY, SEARCHING_GMAIL, SEARCH_FAILED,
-  SEARCH_LABEL, SEARCH_PLACEHOLDER, SEARCH_RESULTS_FLOOR, DIDNT_ANSWER, accountsWord, messagesWord,
+  SEARCH_LABEL, SEARCH_PLACEHOLDER, SEARCH_RESULTS_FLOOR, DIDNT_ANSWER, accountsWord, messagesWord, INCOMPLETE_SEARCH, SAVED_SEARCH_FAILED, LOADED_SO_FAR, RETRY,
 } from "./copy";
 import { mergeRows, searchCached, searchGmail, type EmailAccount, type InboxRow, type RpcClient } from "./emailClient";
 import EmptyState from "./EmptyState";
@@ -28,6 +27,10 @@ export interface SearchState {
   rows: InboxRow[];
   /** What the rows came from, and how far it reached. */
   coverage: "none" | "cached" | "provider";
+  includesSaved?: boolean;
+  near?: boolean;
+  partial?: boolean;
+  cacheFailed?: boolean;
   covered: string[];
   failed: { email: string; code: string }[];
   window: number;
@@ -67,11 +70,17 @@ export default function SearchScreen({ client, token, accounts, labels, offline,
     const my = ++seq.current;
     if (!text) { onState({ ...EMPTY_SEARCH_STATE, scope }); return; }
     const scopeIds = scope ? live.filter((a) => a.address === scope).map((a) => a.id) : null;
-    onState((s) => ({ ...s, q: text, scope, searching: true, transportFailed: null, next: null }));
-    const cached = await searchCached(client, text, scopeIds);
+    if (scopeIds && !scopeIds.length) {
+      onState({ ...EMPTY_SEARCH_STATE, q: text, scope, cacheFailed: true });
+      return;
+    }
+    onState({ ...EMPTY_SEARCH_STATE, q: text, scope, searching: true });
+    const cached = await searchCached(client, text, scopeIds, () => seq.current === my);
     if (seq.current !== my) return;
     const cachedRows = cached.ok ? cached.value.rows : [];
-    onState((s) => ({ ...s, rows: cachedRows, coverage: "cached", window: cached.ok ? cached.value.window : 0, covered: [], failed: [] }));
+    const near = cached.ok && !!cached.value.near;
+    onState((s) => ({ ...s, rows: cachedRows, coverage: "cached", window: cached.ok ? cached.value.window : 0, near,
+      partial: cached.ok && !!cached.value.partial, cacheFailed: !cached.ok }));
     if (!token || offline) { onState((s) => ({ ...s, searching: false })); return; }
     const provider = await searchGmail(token, text, scope);
     if (seq.current !== my) return;
@@ -80,16 +89,28 @@ export default function SearchScreen({ client, token, accounts, labels, offline,
       return;
     }
     const p = provider.value;
-    const union = p.covered.length === live.length || scope ? p.rows : mergeRows(cachedRows, p.rows);
-    onState((s) => ({ ...s, rows: union, coverage: "provider", covered: p.covered, failed: p.failed, next: p.next_page, searching: false }));
+    const providerRows = scope ? p.rows.filter((m) => m.account === scope) : p.rows;
+    const union = near && providerRows.length ? providerRows : mergeRows(cachedRows, providerRows);
+    onState((s) => ({ ...s, rows: union, coverage: "provider", includesSaved: union.length > providerRows.length, near: near && !providerRows.length,
+      covered: p.covered, failed: p.failed, next: p.next_page, searching: false }));
   }, [client, token, offline, live, onState]);
+
+  // A search interrupted by leaving the page can be resumed on return.
+  useEffect(() => {
+    if (state.searching) void run(state.q, state.scope);
+    return () => { ++seq.current; };
+  }, []);
 
   const more = async () => {
     if (!state.next || !token || offline) return;
-    onState((s) => ({ ...s, searching: true }));
+    const my = ++seq.current;
+    onState((s) => ({ ...s, searching: true, transportFailed: null }));
     const page = await searchGmail(token, state.q, null, state.next);
+    if (seq.current !== my) return;
     if (!page.ok) { onState((s) => ({ ...s, searching: false, transportFailed: lineFor(page) })); return; }
-    onState((s) => ({ ...s, rows: mergeRows(s.rows, page.value.rows), next: page.value.next_page, searching: false }));
+    const incoming = state.scope ? page.value.rows.filter((m) => m.account === state.scope) : page.value.rows;
+    onState((s) => ({ ...s, ...(s.near && incoming.length ? { rows: incoming, near: false, includesSaved: false } : { rows: mergeRows(s.rows, incoming) }),
+      next: page.value.next_page, searching: false }));
   };
 
   // Typing searches saved mail and Gmail after a short pause; Enter searches now.
@@ -97,30 +118,40 @@ export default function SearchScreen({ client, token, accounts, labels, offline,
     if (draft.trim() === state.q) return;
     const t = setTimeout(() => void run(draft, state.scope), 400);
     return () => clearTimeout(t);
-  }, [draft]);
+  }, [draft, state.q, state.scope]);
 
   const shown = categoryId ? state.rows.filter((r) => categoryOf(r) === categoryId) : state.rows;
+  const retry = !!(state.transportFailed || state.cacheFailed || state.failed.length);
+  const clear = () => { setDraft(""); onCategory(null); onState({ ...EMPTY_SEARCH_STATE, scope: state.scope }); };
   // 2026-10-05: the coverage line is FACTS, never one string joined by middle dots ("Gmail · All Accounts · Didn't
   // Answer · work@... · 1 Message"). The source and the account are small caps (a label, the way the inbox row
   // draws its account), what was reached or not is the one grey or amber, and the count is a white number. A line
   // whose job is to show every fact, so it wraps rather than ellipsizing (see EmailFacts `wrap`).
   const coverFacts: EmailFact[] = (() => {
     if (!state.q) return [];
+    const issue = state.transportFailed || state.failed.length;
+    const limits: EmailFact[] = state.cacheFailed ? [{ text: SAVED_SEARCH_FAILED.title, tone: issue ? "date" : "red" }]
+      : state.partial ? [{ text: INCOMPLETE_SEARCH.title, tone: issue ? "date" : "warn" }] : [];
     if (state.coverage === "provider") {
       const who = state.scope ? state.scope : state.failed.length ? `${accountsWord(state.covered.length)} Covered` : ALL_ACCOUNTS;
       return [
         { text: COVER_GMAIL, tone: "date" },
+        ...(state.includesSaved ? [{ text: COVER_CACHED, tone: "date" as const }] : []),
         { text: who },
-        ...(state.failed.length ? [{ text: `${DIDNT_ANSWER} ${state.failed.map((f) => f.email).join(", ")}`, tone: "warn" as const }] : []),
+        ...(state.failed.length ? [{ text: `${DIDNT_ANSWER} ${state.failed.map((f) => f.email).join(", ")}`, tone: state.transportFailed ? "date" as const : "warn" as const }] : []),
+        ...limits,
+        ...(state.transportFailed ? [{ text: state.transportFailed, tone: "red" as const }] : []),
         { text: messagesWord(state.rows.length), strong: true },
       ];
     }
     if (state.coverage === "cached") {
       // Gmail not reached is an error (red), saved mail only is a limit (amber), searching is the one grey.
-      const why: EmailFact | null = state.transportFailed ? { text: state.transportFailed, tone: "red" } : offline || !token ? { text: SAVED_MAIL_ONLY, tone: "warn" } : state.searching ? { text: SEARCHING_GMAIL } : null;
+      const why: EmailFact | null = state.transportFailed ? { text: state.transportFailed, tone: "red" }
+        : offline || !token ? { text: SAVED_MAIL_ONLY, tone: limits.length ? "date" : "warn" }
+        : state.searching ? { text: SEARCHING_GMAIL } : null;
       return [
-        { text: COVER_CACHED, tone: "date" },
-        { text: `${messagesWord(state.window)} Searched`, strong: true },
+        ...(state.cacheFailed ? [] : [{ text: COVER_CACHED, tone: "date" as const }, { text: `${messagesWord(state.window)} Searched`, strong: true }]),
+        ...limits,
         ...(why ? [why] : []),
       ];
     }
@@ -133,7 +164,12 @@ export default function SearchScreen({ client, token, accounts, labels, offline,
         <div className="pad-x">
           <input className="msg-input msg-search" placeholder={SEARCH_PLACEHOLDER} value={draft} autoFocus enterKeyHint="search"
             aria-label={SEARCH_PLACEHOLDER}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              // Invalidate old responses immediately, including during debounce.
+              ++seq.current;
+              setDraft(e.target.value);
+              onState({ ...EMPTY_SEARCH_STATE, scope: state.scope });
+            }}
             onKeyDown={(e) => { if (e.key === "Enter") void run(draft, state.scope); }} />
         </div>
         {live.length > 1 && (
@@ -156,11 +192,11 @@ export default function SearchScreen({ client, token, accounts, labels, offline,
 
       {coverFacts.length > 0 && <div className="email-cover" aria-live="polite"><EmailFacts wrap facts={coverFacts} /></div>}
 
-      {state.q && !state.searching && state.transportFailed && state.rows.length === 0 && (
-        <EmptyState copy={SEARCH_FAILED} onAction={() => void run(draft, state.scope)} />
+      {state.q && !state.searching && (state.transportFailed || state.cacheFailed) && state.rows.length === 0 && (
+        <EmptyState copy={state.cacheFailed ? SAVED_SEARCH_FAILED : SEARCH_FAILED} onAction={() => void run(draft, state.scope)} />
       )}
-      {state.q && !state.searching && !state.transportFailed && shown.length === 0 && state.coverage !== "none" && (
-        <EmptyState copy={EMPTY_SEARCH} onAction={() => { setDraft(""); onCategory(null); onState({ ...EMPTY_SEARCH_STATE, scope: state.scope }); }} />
+      {state.q && !state.searching && !state.transportFailed && !state.cacheFailed && shown.length === 0 && state.coverage !== "none" && (
+        <EmptyState copy={state.partial || state.failed.length ? INCOMPLETE_SEARCH : EMPTY_SEARCH} onAction={clear} />
       )}
 
       {shown.length > 0 && (
@@ -168,14 +204,14 @@ export default function SearchScreen({ client, token, accounts, labels, offline,
           <div className="list-flat">
             {shown.map((r) => <MailRow key={r.id} row={r} accountLabel={labels[r.account] ?? ""} now={now} onOpen={onOpen} onContact={onContact} />)}
           </div>
-          {state.next ? (
-            <ListFloor>
-              <>
-                <div>{SEARCH_RESULTS_FLOOR}</div>
-                <button className="quiet-action" disabled={state.searching} onClick={() => void more()}>{state.searching ? LOADING_MORE : MORE_FROM_GMAIL}</button>
-              </>
-            </ListFloor>
-          ) : <ListFloor>{SEARCH_RESULTS_FLOOR}</ListFloor>}
+          <ListFloor>
+            {state.next || retry || state.partial || state.searching ? <>
+              <div>{LOADED_SO_FAR}</div>
+              {state.next ? <button className="quiet-action" disabled={state.searching} onClick={() => void more()}>{state.searching ? LOADING_MORE : MORE_FROM_GMAIL}</button>
+                : !state.searching && (retry ? <button className="quiet-action" onClick={() => void run(draft, state.scope)}>{RETRY}</button>
+                  : <button className="quiet-action" onClick={clear}>{EMPTY_SEARCH.action}</button>)}
+            </> : SEARCH_RESULTS_FLOOR}
+          </ListFloor>
         </div>
       )}
       <div className="screen-foot" />
