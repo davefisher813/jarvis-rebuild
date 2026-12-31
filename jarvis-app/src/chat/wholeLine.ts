@@ -38,6 +38,7 @@ import { manyNamed } from "./manyNamed";
 import { finalMeaning, namesBig, plainly } from "./finalMeaning";
 import { otherWay } from "./otherWay";
 import { spelled } from "./spelled";
+import { whichOf } from "./twoPeople";
 import { roundIt } from "./roundIt";
 import { toThePoint } from "./toThePoint";
 import { BEFORE, bringAlong, minutesAhead, remindBefore } from "./remindBefore";
@@ -154,6 +155,9 @@ export async function wholeLine(said_: string, desk: Desk, c: LineContext, asked
   // And so is what he says about what was just done: "undo the dentist", "I meant Marco", "make that a note" (justDone.ts).
   const near = await aboutJustDone(spelled(said_), desk, c);
   if (near) return [{ text: said_, read: near }];
+  // "Jesse's number is 555-201-9999", with two of them in his contacts: whose it is is his to say (twoPeople.ts).
+  const two = c.pin || c.about ? null : whichOf(text, await desk.people());
+  if (two) return [{ text, read: two }];
   const steps = readPlan(text, today);
   if (steps && steps.length > 1) { const chain = await chained(text, steps, desk, c); if (chain) return chain; }
   const noted = await notice(text, desk, c);
