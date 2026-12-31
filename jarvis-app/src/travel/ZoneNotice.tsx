@@ -3,7 +3,7 @@ import { useUserId } from "../data/NotesProvider";
 import AlertWords from "../shared/AlertWords";
 import { LineGlyph } from "../shared/lineIcons";
 import SwipeAway from "../shared/SwipeAway";
-import { onZone, zoneOwed, zoneTold, zoneVersion } from "./calendarZone";
+import { onZone, zoneOwed, zoneTold, zoneUntold, zoneVersion } from "./calendarZone";
 import { zoneName } from "./zones";
 
 // HIS PHONE IS ON ANOTHER CLOCK, SAID ONCE (the travel pass, line 33 of his 34, 27 December 2026). When the phone's time zone is not the
@@ -27,7 +27,7 @@ export default function ZoneNotice({ onFullDay }: { onFullDay: () => void }) {
   if (!change) return null;
   const told = () => zoneTold(owner);
   return (
-    <SwipeAway id="zone" sign={change.to} label="Your Phone's Time Zone" onAway={told} className="email-note quiet" role="status" data-zone={change.to}>
+    <SwipeAway id="zone" sign={change.to} label="Your Phone's Time Zone" onAway={told} onBack={() => zoneUntold(owner, change)} className="email-note quiet" role="status" data-zone={change.to}>
       <LineGlyph name="clock" />
       <AlertWords text={zoneSays(change.to)} />
       <button type="button" className="quiet-action" onClick={() => { told(); onFullDay(); }}>{ZONE_DOOR}</button>

@@ -66,6 +66,15 @@ dark: the button reads Working and takes no second tap; a failure names what did
 a change that went stale says so and offers Look Again. The pictures A and B of the chat screen are not owed: his later picks settled it
 (the conversation is the app, the day as its first message, the New Chat page).
 
+## Batch 5, a notice swiped away by a slip
+
+- A notice that was swiped, or closed by its Dismiss, went without a word and stayed away for a day. The app's own line now says Notice
+  Dismissed, with Undo, and Undo sets it back exactly as it stood (`shared/noticeAway.ts` `putAway` answers the way back, `saidAway` says it).
+- It covers the connection, sync, offline, problem, workout and time zone notices, Email's bulk outcome, and the Tracker's two sample cards.
+- No Undo, on purpose: a toast (it is the Undo), and the word above the chat box, which is over by itself.
+- Not done: the conversation's What Needs You line (its files belong to the corrections work; what it names is in Needs You), and Today's
+  suggestion cards, which keep their own rules for how long a dismissal lasts.
+
 ## For his word, not made
 
 - **A contact's Edit** opens the contact's page, and that page's Edit opens the form (detail B, signed 29 December). One Edit that opens the
@@ -74,6 +83,6 @@ a change that went stale says so and offers Look Again. The pictures A and B of 
 
 ## How it was checked
 
-Tests: `laws/sheetCloses.test.ts`, `shared/useTouchMoves.test.tsx`, `people/PeopleFlow.test.tsx`, `brain/CategoryDetail.test.tsx` ("what a tap can take back"), `schedule/ScheduleFlow.deleteSeries.test.tsx`.
+Tests: `laws/sheetCloses.test.ts`, `shared/useTouchMoves.test.tsx`, `shared/SwipeAway.test.tsx`, `people/PeopleFlow.test.tsx`, `brain/CategoryDetail.test.tsx` ("what a tap can take back"), `schedule/ScheduleFlow.deleteSeries.test.tsx`.
 Each fix was also pressed in the built app at 430 with made-up records: open, do it, Undo, and the Trash. Not checked: his iPhone, and his
 own records signed in.
