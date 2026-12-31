@@ -102,7 +102,21 @@ function TaskRow({ t, u, parent, today, burstSize = "small", onToggle, onOpen }:
     pending.current = true;
     setLocalDone(true);
     fireBurst();
-    setTimeout(() => { pending.current = false; setLocalDone(false); onToggle?.(); }, 600);
+    // THE CHECK HOLDS UNTIL THE WRITE SETTLES (Dave, 30 December 2026: "I had
+    // to click the done box 6 times for this to clear"). Same defect as the
+    // Tasks row's tapCheck, which see: the tick used to empty again at 600ms
+    // while the write was still travelling, and the re-tap it invited flipped
+    // the task back open. The tick now holds, and taps are refused, until the
+    // caller's write settles; a hung write lets go after 15s.
+    setTimeout(() => {
+      let cleared = false;
+      const clear = () => { if (cleared) return; cleared = true; pending.current = false; setLocalDone(false); };
+      const guard = setTimeout(clear, 15000);
+      Promise.resolve(onToggle?.() as unknown).then(
+        () => { clearTimeout(guard); clear(); },
+        () => { clearTimeout(guard); clear(); },
+      );
+    }, 600);
   };
   const dist = u && today ? distanceFor(t.data, today) : null;
   // TRACE-02 (2026-09-07): the checklist rollup, display only. Same numbers

@@ -460,14 +460,35 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     return moved ? { moved, projectId: pid } : null;
   };
 
+  // ONE TOGGLE IN FLIGHT PER TASK (Dave, 30 December 2026: "I had to click
+  // the done box 6 times for this to clear"). A second entry while the first
+  // is still reading, writing and reloading is dropped, never queued: queued
+  // it would run against the state the first one just changed and undo it.
+  // The service joins concurrent calls too (TasksService.oneCompletion);
+  // this guard covers the whole flow, reload included.
+  const toggleInFlight = useRef(new Set<string>());
   const onToggle = async (id: string) => {
+    if (toggleInFlight.current.has(id)) return;
+    toggleInFlight.current.add(id);
+    try { await onToggleInner(id); } finally { toggleInFlight.current.delete(id); }
+  };
+  const onToggleInner = async (id: string) => {
     const before = await svc.task(id);
     // Back On Track: completing a recurring task after a real gap gets the
     // comeback line instead of the stock toast. The old run still counts.
     const comeback = before ? backOnTrackMessage(before, today) : null;
-    // The ring is a flip by design; a flip the store refused (false) is a
-    // failure, said once, never a success toast over nothing (issue 102).
-    const ok = await attemptWrite(async () => { if (!(await svc.toggleDone(id))) throw new Error("not written"); });
+    // COMPLETING IS A SET, NOT A FLIP (issue 102's rule, extended to the ring
+    // by Dave's six taps, 30 December 2026). The ring used to call toggleDone
+    // both ways, so any second tap that landed before the reload -- and the
+    // row's own tick had already emptied, inviting one -- flipped the task
+    // back open. An open task now goes through completeTask, which cannot
+    // reopen what is already finished; only a task read as finished reopens,
+    // through the flip, which is that tap's whole meaning. A write the store
+    // refused is a failure, said once, never a success toast over nothing.
+    const ok = await attemptWrite(async () => {
+      if (before && !before.done) { if (!(await svc.completeTask(id)).ok) throw new Error("not written"); }
+      else if (!(await svc.toggleDone(id))) throw new Error("not written");
+    });
     await reload();
     if (!ok) return;
     touchActivity(); // completing things is being HERE (Where You Were)

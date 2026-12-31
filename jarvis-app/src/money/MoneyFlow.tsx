@@ -1081,7 +1081,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
                     key={t.id}
                     item={t}
                     today={today}
-                    onToggle={(id) => void toggleWithUndo(tasksSvc, id, reload)}
+                    onToggle={(id) => toggleWithUndo(tasksSvc, id, reload)}
                     onOpen={onOpenTask}
                     onDelete={(id) => void deleteTagged(id)}
                     dueFact

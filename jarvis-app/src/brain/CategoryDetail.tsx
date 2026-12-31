@@ -1400,6 +1400,11 @@ export default function CategoryDetail({
     if (t?.data.reminder) {
       const done = isDone(t.data.reminder, today);
       await attemptWrite(() => (done ? tasksSvc.untickReminder(id) : tasksSvc.tickReminder(id, today)));
+    } else if (t && !t.data.done) {
+      // Completing is a SET, not a flip (Dave's six taps, 30 December 2026;
+      // see TasksFlow.onToggle): a re-tap cannot reopen what the first tap
+      // finished. Only a row already finished flips back open.
+      await attemptWrite(async () => { if (!(await tasksSvc.completeTask(id)).ok) throw new Error("not written"); });
     } else {
       await attemptWrite(() => tasksSvc.toggleDone(id));
     }
@@ -1639,7 +1644,7 @@ export default function CategoryDetail({
               kicker={t.data.reminder && rem ? `${fmtTime(rem).time} ${fmtTime(rem).ap}` : null}
               parent={(() => { const par = parentForTask(parentIdx, t); return par && par.kind !== "category" ? par : null; })()}
               inArea={categoryId}
-              onToggle={(id) => void toggle(id)}
+              onToggle={(id) => toggle(id)}
               onOpen={onOpenTask}
               onDelete={(id) => void deleteTask(id)}
               onSnooze={t.data.reminder ? undefined : (id) => void snoozeTask(id)}

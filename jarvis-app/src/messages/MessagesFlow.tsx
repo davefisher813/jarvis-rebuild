@@ -4296,7 +4296,14 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                         <><div className="task-check-tap" role="checkbox" aria-checked={!!t.data.done}
                           aria-label={t.data.done ? `Mark ${t.data.text} not done` : `Mark ${t.data.text} done`}
                           onClick={() => void (async () => {
-                            const ok = await attemptWrite(() => tasks.toggleDone(t.id));
+                            // Completing is a SET, not a flip (Dave's six
+                            // taps, 30 December 2026; see TasksFlow.onToggle):
+                            // an open task goes through completeTask, which
+                            // cannot reopen what is already finished.
+                            const ok = await attemptWrite(async () => {
+                              if (!t.data.done) { if (!(await tasks.completeTask(t.id)).ok) throw new Error("not written"); return true; }
+                              return tasks.toggleDone(t.id);
+                            });
                             if (!ok) return;
                             const ts = await tasks.listTasks();
                             setThreadTasks(ts.filter((x) => x.data.fromThread === thread.id));

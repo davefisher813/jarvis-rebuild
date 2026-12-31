@@ -7,7 +7,10 @@ import { showToast } from "../shared/toast";
 export async function toggleWithUndo(svc: TasksService, id: string, reload: () => Promise<void>): Promise<void> {
   const before = await svc.task(id).catch(() => null);
   const ok = await attemptWrite(async () => {
-    if (!before || !(await svc.toggleDone(id))) throw new Error("Task not written");
+    if (!before) throw new Error("Task not found");
+    // Set completion for open rows. Only a deliberate reopen is a flip.
+    const saved = before.done ? await svc.toggleDone(id) : (await svc.completeTask(id)).ok;
+    if (!saved) throw new Error("Task not written");
   });
   if (ok && before) showToast({
     message: before.done ? "Task Reopened" : "Task Completed",
