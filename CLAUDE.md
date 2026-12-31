@@ -58,6 +58,8 @@ the ones a future session would otherwise get wrong.
   every page, says so and has Undo. A row that names a record opens that record's sheet, done or not. Edit and More are words in a page's bar,
   never a bare pencil or dots. A repeating event's sheet has Delete Every Day of It beside Skip This Day. A list of records ends in its Trash, and
   areas, money accounts and subscriptions wait there too; a payment does not, because a match to it would not survive the copy.
+- **Every pop-up closes two ways** (31 December 2026): pulled down from its top or its title, or by any part with nothing to scroll, and by a
+  button that says so. A new sheet draws `.sheet-handle` (or a bar) and a Cancel, Done or Close; `laws/sheetCloses.test.ts` fails one that does not.
 - **A locked screen says the kind, never his words, for a server ping too** (fine:52; `public/sw.js` `plainWords`). The page leaves his one
   switch where the worker can read it (`shared/alertRules.ts` `tellWorker`). Unreadable is private. Nothing in there may stop the alert.
 - **An event sheet field is wired at every screen that opens the sheet** (`laws/sheetFields.test.ts`); the Time Zone row (fine:37,

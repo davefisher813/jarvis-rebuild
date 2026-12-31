@@ -100,6 +100,7 @@ export default function AccountStatusSheet({ account, view, status, now = new Da
   return createPortal(
     <div className="sheet-scrim" onClick={onClose}>
       <div className="card" role="dialog" aria-label={`${STATUS_SHEET_TITLE} ${account.address}`} onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-handle" />
         {/* The mailbox it is about, as every row sheet names its row (RowActionSheet's title); the dialog's name says what it is. */}
         <div className="grp"><div className="eyebrow">{account.address}</div></div>
         <div className="list-card-ruled">
