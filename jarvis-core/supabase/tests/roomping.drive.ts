@@ -55,6 +55,15 @@ const deps: GatewayDeps = {
 const gw = (key: string, method: string, params: unknown = {}) =>
   handleAgentRequest({ method: "POST", authorization: `Bearer ${key}`, bodyText: JSON.stringify({ protocol_version: 1, method, params }) }, deps);
 
+// This driver is the receiver. A cursor or an SSE write never confirms receipt.
+// Confirm only what we parsed, after timing it, so an earlier leg cannot replay
+// into a later one when the walk takes longer than the replay window.
+async function acknowledge(key: string, ids: string[]) {
+  if (!ids.length) return;
+  const ack = await gw(key, "room.ack", { ids });
+  if ((ack.body as { acked?: number }).acked !== ids.length) throw new Error("Room receipt count did not match the messages read");
+}
+
 /** Dave posts as himself, signed in, through room_post (0078), in his own session. Resolves when the row is committed. */
 async function davePosts(body: string): Promise<void> {
   const sql = `select room_post($rp$${body}$rp$, null, null)`;
@@ -76,7 +85,8 @@ async function timeOne(key: string, post: () => Promise<void>, after = 1500) {
   const out = await waited;
   const answered = process.hrtime.bigint();
   await posting;
-  const b = out.body as { rang?: boolean; messages?: { body: string }[] };
+  const b = out.body as { rang?: boolean; messages?: { id: string; body: string }[] };
+  await acknowledge(key, (b.messages ?? []).map((m) => m.id));
   return { rang: b.rang === true, body: b.messages?.[0]?.body ?? "", fromCommit: ms(committed, answered), fromPost: ms(started, answered) };
 }
 
@@ -142,13 +152,13 @@ async function main() {
     const posting = pause(1500).then(async () => { await davePosts("Through the stream."); committed = process.hrtime.bigint(); });
     // With 0083 the stream first hands over what this seat is owed and has not acknowledged (nothing is lost across a restart),
     // then the new post. Read past what was owed; the time is the new post's.
-    type Ev = { method: string; params: { data: { body: string }; _meta: Record<string, unknown> } };
+    type Ev = { method: string; params: { data: { id: string; body: string }; _meta: Record<string, unknown> } };
     const owed: string[] = [];
     let ev: Ev;
     for (;;) {
       ev = JSON.parse((await it.next()).value.replace(/^event: message\ndata: /, "")) as Ev;
       if (ev.method !== "notifications/events/event" || ev.params.data.body === "Through the stream.") break;
-      owed.push(ev.params.data.body);
+      owed.push(ev.params.data.id);
     }
     const got = process.hrtime.bigint();
     say("stream_owed_first", owed.length);
@@ -158,6 +168,7 @@ async function main() {
     say("stream_sub_id", ev.params._meta["io.modelcontextprotocol/subscriptionId"]);
     say("stream_ms", Math.round(ms(committed, got)));
     await it.return?.(undefined);
+    await acknowledge(DUET, [...new Set([...owed, ev.params.data.id])]);
     // events/poll: from now, then what came after.
     const poll = (cursor: string | null) => handleMcpRequest({ method: "POST", authorization: `Bearer ${DUET}`, origin: "https://haigen.test",
       bodyText: JSON.stringify({ jsonrpc: "2.0", id: 8, method: "events/poll", params: { name: "room.message", arguments: {}, cursor } }) }, deps);
