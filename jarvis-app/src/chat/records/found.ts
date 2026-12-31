@@ -9,6 +9,7 @@ import { readWhy, whyAnswer } from "../rules";
 import type { Read, Refs } from "../oneThing";
 import type { ChatMessage } from "../ChatService";
 import { docsOf, find, type Hit } from "../../search/find";
+import { flagOn } from "../../substrate/flags";
 import { coverageOf } from "../../search/coverage";
 import { lineCase, titleCase } from "../../shared/casing";
 import { shortDate, weekdayShortDate } from "../../shared/dateFormat";
@@ -62,7 +63,7 @@ async function putAway(w: World): Promise<(m: ChatMessage) => boolean> {
 
 async function search(w: World, words: string, opts: { mail?: boolean; kinds?: readonly string[] } = {}): Promise<{ hits: Hit[]; gaps: string[]; ask?: { said: string; people: { id: string; name: string }[] } }> {
   const [{ src, unread }, lines, gone, mail] = await Promise.all([w.everything(), hisLines(w), putAway(w), opts.mail && w.mail ? w.mail(words).catch(() => null) : null]);
-  const f = find(words, docsOf({ ...src, said: lines.filter((m) => tells(m) && !gone(m)), ...(mail ? { mail: mail.rows } : {}) }), src.people), cover = coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, w.desk.today);
+  const f = find(words, docsOf({ ...src, said: lines.filter((m) => tells(m) && !gone(m)), ...(mail ? { mail: mail.rows, mailNear: !!mail.near, mailByMessage: flagOn("email_intake_v1") } : {}) }), src.people), cover = coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, w.desk.today, mail?.partial);
   return { hits: f.hits.filter((h) => h.kind !== "category" && (!opts.kinds || opts.kinds.includes(h.kind))), gaps: [...cover.always.filter((x) => opts.mail || !/^Mail/.test(x)), ...(opts.mail ? cover.onMiss : [])], ...(f.ask ? { ask: f.ask } : {}) };
 }
 
@@ -83,10 +84,10 @@ export async function searched(w: World): Promise<Read | null> {
   const kind = namesHisOwn(words) ? await shelf({ ...w, ask: readQuestion(words) }) : null;
   if (kind) return kind.kind === "unsure" && kind.otherwise ? kind.otherwise : kind;
   const [{ src, unread }, lines, gone, mail] = await Promise.all([w.everything(), hisLines(w), putAway(w), w.mail ? w.mail(words).catch(() => null) : null]);
-  const f = find(words, docsOf({ ...src, said: lines.filter((m) => tells(m) && !gone(m)), ...(mail ? { mail: mail.rows } : {}) }), src.people);
+  const f = find(words, docsOf({ ...src, said: lines.filter((m) => tells(m) && !gone(m)), ...(mail ? { mail: mail.rows, mailNear: !!mail.near, mailByMessage: flagOn("email_intake_v1") } : {}) }), src.people);
   // Two of his people fit the name: neither one's records are shown until he says which, by a tap.
   if (f.ask) return whichOne(w, f.ask);
-  const a = foundAnswer(f, words, coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, w.desk.today));
+  const a = foundAnswer(f, words, coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, w.desk.today, mail?.partial));
   return { kind: "answer", text: a.text, ...(a.refs.length ? { refs: a.refs } : {}) };
 }
 const whichOne = (w: World, ask: { said: string; people: { id: string; name: string }[] }): Read =>

@@ -3,6 +3,10 @@ import { useCategories, useOptionalDecisions, useOptionalFiles, useOptionalGoals
 import { WaitingService } from "../substrate/waiting/WaitingService";
 import { inPrivateArea, withoutPrivate } from "../categories/privateAreas";
 import { todayISO } from "../tasks/grouping";
+import { useOptionalSession } from "../auth/AuthProvider";
+import { supabase } from "../auth/supabaseClient";
+import { flagOn } from "../substrate/flags";
+import { searchMail, type MailFound } from "../chat/searchMail";
 import { coverageOf } from "./coverage";
 import { docsOf, find, readAsk, type Doc, type Sources, type TrashLike } from "./find";
 import { openedLately } from "./opened";
@@ -53,11 +57,11 @@ export function useEverything(): (fresh?: boolean) => Promise<Everything> {
   const tasks = useTasks(), schedule = useSchedule(), cats = useCategories(), notes = useOptionalNotes(), people = useOptionalPeople(), projects = useOptionalProjects();
   const goals = useOptionalGoals(), decisions = useOptionalDecisions(), strands = useOptionalStrands(), told = useOptionalBrainMemory(), files = useOptionalFiles(), money = useOptionalMoney(), ledger = useOptionalLedger();
   const store = useStore(), uid = useUserId();
-  const held = useRef<{ at: number; all: Promise<Everything> } | null>(null);
+  const held = useRef<{ owner: string | null; at: number; all: Promise<Everything> } | null>(null);
   // `fresh`: a question asked in the conversation reads now, so what he saved a moment ago is found. Typing reuses the held read.
   return useCallback((fresh?: boolean) => {
     let h = held.current;
-    if (fresh || !h || Date.now() - h.at > 20_000) h = held.current = { at: Date.now(), all: (async () => {
+    if (fresh || !h || h.owner !== uid || Date.now() - h.at > 20_000) h = held.current = { owner: uid, at: Date.now(), all: (async () => {
       const unread: string[] = [];
       const read = <T,>(what: string, p: Promise<T[]> | undefined): Promise<T[]> => (p ? p.catch(() => { unread.push(what); return [] as T[]; }) : Promise.resolve([]));
       const stamps: Promise<Map<string, Stamp>> = store && uid
@@ -93,10 +97,12 @@ const asFound = (h: { kind: string; id: string; label: string; line?: string; da
 /** Everything of his the words find, best first, as he types: read once when he starts, then matched here with no wait and no AI. A time
  *  or a state in the words is read as one ("invoice last week", "done", "deleted"); the Trash is read only when he asks for what was
  *  deleted, and held like the rest. What could not be read is said, never drawn as nothing. */
-export function useFindEverything(): (words: string, fresh?: boolean) => Promise<Looked> {
-  const everything = useEverything(), trash = useOptionalTrash();
-  const bin = useRef<{ at: number; all: Promise<TrashLike[] | null> } | null>(null);
-  return useCallback(async (words: string, fresh?: boolean) => {
+export function useFindEverything(): (words: string, fresh?: boolean, onLocal?: (result: Looked) => void) => Promise<Looked> {
+  const everything = useEverything(), trash = useOptionalTrash(), uid = useUserId();
+  const session = useOptionalSession();
+  const client = uid && session?.user?.id === uid ? supabase : null;
+  const bin = useRef<{ owner: string | null; at: number; all: Promise<TrashLike[] | null> } | null>(null);
+  return useCallback(async (words: string, fresh?: boolean, onLocal?: (result: Looked) => void) => {
     if (words.trim().length < 2) return { hits: [], notes: [], onMiss: [] };
     const today = todayISO();
     // `fresh`: he tapped Try Again on a list that could not be read, so every list is read now, the Trash with them.
@@ -104,18 +110,27 @@ export function useFindEverything(): (words: string, fresh?: boolean) => Promise
     const { src, unread, hidden } = await everything(fresh);
     let deleted: TrashLike[] = [];
     const missed = [...unread];
-    if (readAsk(words, today).state === "deleted") {
+    const ask = readAsk(words, today);
+    if (ask.state === "deleted") {
       let b = bin.current;
-      if (!b || Date.now() - b.at > 20_000) b = bin.current = { at: Date.now(), all: trash ? trash.list().then((l) => l as TrashLike[], () => null) : Promise.resolve(null) };
+      if (!b || b.owner !== uid || Date.now() - b.at > 20_000) b = bin.current = { owner: uid, at: Date.now(), all: trash ? trash.list().then((l) => l as TrashLike[], () => null) : Promise.resolve(null) };
       const got = await b.all;
       if (got) deleted = openTrash(got, hidden ?? new Set()); else { missed.push("the Trash"); bin.current = null; }
     }
-    const found = find(words, docsOf({ ...src, trash: deleted }), src.people, { today });
-    // The menu's search reads his records on this phone; mail is asked in the conversation, and a miss says so.
-    const cover = coverageOf(missed, null, false, today);
-    if (found.ask) return { hits: found.ask.people.map((p) => ({ kind: "person", id: p.id, label: p.name })), ask: found.ask.said, notes: cover.always, onMiss: cover.onMiss };
-    return { hits: found.hits.map(asFound), ...(found.read ? { read: found.read } : {}), notes: cover.always, onMiss: cover.onMiss };
-  }, [everything, trash]);
+    const result = (mail?: MailFound): Looked => {
+      const docs = docsOf({ ...src, trash: deleted, ...(mail ? { mail: mail.rows, mailNear: !!mail.near, mailByMessage: flagOn("email_intake_v1") } : {}) });
+      const found = find(words, docs, src.people, { today });
+      const cover = coverageOf(missed, mail?.accounts ?? null, mail?.searched ?? false, today, mail?.partial);
+      if (found.ask) return { hits: found.ask.people.map((p) => ({ kind: "person", id: p.id, label: p.name })), ask: found.ask.said, notes: cover.always, onMiss: cover.onMiss };
+      return { hits: found.hits.map(asFound), ...(found.read ? { read: found.read } : {}), notes: cover.always, onMiss: cover.onMiss };
+    };
+    // Show local hits while the signed-in cache answers. A menu keystroke never queries Gmail.
+    const local = result();
+    if (!client || local.ask || ask.state || ask.words.length < 2) return local;
+    if (local.hits.length) onLocal?.({ ...local, onMiss: [] });
+    const mail = await searchMail(client, ask.words).catch(() => null);
+    return mail ? result(mail) : local;
+  }, [everything, trash, uid, client]);
 }
 
 /** WHAT IS RECENT, BEFORE A LETTER IS TYPED (Dave, 28 December 2026: "Everything should be EASY for users."; E4). The last five things added and

@@ -299,7 +299,12 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
     setWhole(false);
     if (words.length < 2) { setThings({ of: "", looked: null }); setKind("all"); return; }
     let on = true;
-    const t = setTimeout(() => { const now = readNow.current; readNow.current = false; void find(words, now).then((looked) => { if (on) setThings({ of: words, looked }); }, () => { if (on) setThings({ of: words, looked: { hits: [], notes: ["Couldn’t Read Your Things"], onMiss: [] } }); }); }, 120);
+    const draw = (looked: Looked) => { if (on) setThings({ of: words, looked }); };
+    const t = setTimeout(() => {
+      const now = readNow.current;
+      readNow.current = false;
+      void find(words, now, draw).then(draw, () => draw({ hits: [], notes: ["Couldn’t Read Your Things"], onMiss: [] }));
+    }, 120);
     return () => { on = false; clearTimeout(t); };
   }, [words, find, asked]);
   // Lines whose name has a word starting so, then lines known by such a word, then the letters anywhere: "ai" leads with AI, not Email.
@@ -336,11 +341,10 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
       // The rest are listed here, in the menu: a list is never handed to the conversation.
       ...(fit.length > shown.length ? [{ lines: [{ key: "see-all", label: `See All ${fit.length}`, mark: lineMark("search"), open: () => setWhole(true) }] }] : []),
       ...(looked && !fit.length && (kind !== "all" || !found.length) ? [{ title: kind === "all" ? "No Match in Your Things" : `No ${KIND_CHIPS.find(([k]) => k === kind)![1]} Match`, lines: [] }] : []),
-      // WHAT THE SEARCH DID NOT COVER (search/coverage.ts), each with what mends it: a list that could not be read is read again; mail,
-      // which the menu does not read, is searched in the conversation.
+      // A failed read can be retried. A disconnected mailbox leads to Email, where it can be connected.
       ...(looked && (looked.notes.length || (!looked.hits.length && looked.onMiss.length)) ? [{ lines: [
         ...looked.notes.map((n) => ({ key: "note-" + n, label: n, mark: lineMark("warning"), fact: "Try Again", open: () => { readNow.current = true; setThings({ of: "", looked: null }); setAsked((a) => a + 1); } })),
-        ...(looked.hits.length ? [] : looked.onMiss.map((n) => ({ key: "miss-" + n, label: n, mark: lineMark("mail"), fact: "Search Mail", open: led(go(() => doors.ask("Search for " + q.trim()))) }))),
+        ...(looked.hits.length ? [] : looked.onMiss.map((n) => ({ key: "miss-" + n, label: n, mark: lineMark("mail"), fact: "Open Email", open: led(go(() => doors.place("messages"))) }))),
       ] }] : []),
       { lines: [{ key: "search", label: `Ask HAiGEN About “${q.trim()}”`, mark: lineMark("chat"), open: led(go(() => doors.ask(`What do you know about ${q.trim()}?`))) }] }]
     : [...(recent?.length ? [{ title: "Recent Searches", lines: [...recent.map((w) => ({ key: "recent-" + w, label: w, mark: lineMark("clock"), open: () => setQ(w) })),
