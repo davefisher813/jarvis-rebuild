@@ -3871,12 +3871,11 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
         <div className="pad-x"><div className="card list-card-ruled"><div className="empty-state">
           <div className="empty-icon"><Mail className="ic cat-fg-teal" /></div>
           <div className="empty-title">Connect Your Email</div>
-        </div></div></div>
-        <div className="pad-x conn-action">
+          {/* Under its own words (31 December 2026): it stood at the foot of the screen, half a page below what it answers. */}
           {configured
-            ? <button className="btn btn-primary btn-block" onClick={connect}>Connect Google</button>
-            : <button className="btn btn-primary btn-block" onClick={onOpenConnections}>Open Connections</button>}
-        </div>
+            ? <button className="btn btn-primary" onClick={connect}>Connect Google</button>
+            : <button className="btn btn-primary" onClick={onOpenConnections}>Open Connections</button>}
+        </div></div></div>
         {error && <div className="pad-x conn-error">{error}</div>}
       </div>
     );
