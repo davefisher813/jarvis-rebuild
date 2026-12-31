@@ -52,7 +52,7 @@ export function roundIt(line: string, today: string): string {
     t = thing[1] && !daysIn(rest.toLowerCase(), today).length ? `${rest.replace(/[.!]+$/, "")} ${thing[1]}` : rest;
   }
   // "Add milk too": as well as what is there, and no part of its name.
-  t = t.replace(/^((?:please\s+)?(?:add|put)\s+\S.*?)\s+(?:too|also|as\s+well)(?=[.!]*$)/i, "$1");
+  t = t.replace(/^((?:please\s+)?(?:add|put)\s+(?!.*\b(?:sun|mon|tues|wednes|thurs|fri|satur)days?\b)\S.*?)\s+(?:too|also|as\s+well)(?=[.!]*$)/i, "$1");
   t = t.replace(WHAT_A, "").replace(HOW_I_AM, "").replace(CANT_FORGET, "").replace(DAY_CALL, "$1$3 $2");
   if (!MESSAGE.test(t) && !readQuestion(t)) {
     const bare = (s: string) => !/\d/.test(s) && !daysIn(s.toLowerCase(), today).length && !onlyWhen(s.toLowerCase(), today);
