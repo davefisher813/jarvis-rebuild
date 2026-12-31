@@ -194,6 +194,57 @@ than merely Claude-untested.
 The readout, unchanged from before: Dave hears the connector is fixed only when Tyrion's tools actually load
 through it, a check-in and a Room post landing through the connector. Anything less is another hypothesis.
 
+## Round 7: observability only — one log line per message (31 December 2026)
+
+Round 6 landed on main as `12f62563` and is live. The terminal probe against production is perfect: initialize
+answers 200 in SSE with an `Mcp-Session-Id`, notifications/initialized answers 202, tools/list answers 200 in
+SSE carrying all 41 tools. And ChatGPT still fails. The Vercel runtime logs, read against two live Refresh
+clicks on 31 December 2026, show the same shape as round 6's evidence, against the NEW responses:
+
+- Refresh click one: POST /mcp at 01:33:05.442 EST, answered 200 in 1.8s, request id
+  `5ngfl-1798698785442-ce7406ae3a1b`. No follow-up request of any kind.
+- Refresh click two: POST /mcp at 01:33:13.642 EST, answered 200 in 56ms, request id
+  `dhr74-1798698793642-7da89c0cd470`. No follow-up request of any kind.
+
+So the session id and the SSE framing were not the missing piece either — or not the only one. What the logs
+still could not say is the thing now needed most: WHICH JSON-RPC method that single POST carried, which
+connection its bearer resolved to, and whether the 200's payload was a result or a JSON-RPC error. The route
+logged only the door's name and the HTTP status, and an HTTP 200 from this door can carry either a result or an
+error object. That blind spot is what round 7 removes. It changes no behavior.
+
+The change, in `src/substrate/gateway/mcp.ts` with one block in `api/agent.ts`:
+
+- One structured line per JSON-RPC message handled, in the route's own style so Vercel log search finds it:
+  `[mcp] method=tools/list conn=<uuid> outcome=result tools=41 framing=sse`. A line carries the method name
+  (`unknown` when the body cannot be parsed as a message), the outcome — result, error (with the JSON-RPC code
+  and message), notification, unauthorized, or stream — the framing the answer went back in, and, where they
+  apply: for initialize, the protocol revision asked for, the client's name, and whether a session id was
+  issued; for tools/list, the number of tools returned; for tools/call, the tool's name and the gateway's own
+  status, so a gateway refusal inside a JSON-RPC result is visible as one.
+- The connection id is not looked up for the log's sake. The deps handed to the gateway are tapped, so the id
+  is seen as the gateway's own `agent_resolve_token` answers go by: same calls, same order, same answers. A
+  message the door answers without the gateway (tools/list, ping) never resolves a key, and its line says
+  `conn=-` rather than inventing one. Nothing else about the credential is ever logged: not the key, not a
+  prefix of it, not its hash. Client-supplied words (the asked revision, the client name) are logged only in a
+  strict safe shape, and an error message is quoted with its quotes stripped. The logger cannot throw.
+- The token door gets its own line in `api/agent.ts`: `[oauth] grant_type=<kind> outcome=<success|failure>
+  status=<n>`. The grant kind is the one word of that request that is not a secret; codes, tokens and
+  verifiers are never logged.
+
+The guard is in `src/substrate/gateway/mcp.test.ts`, "the door's log line (round 7 observability,
+31 December 2026)": an initialize line names the method, the resolved connection, the revision, the client and
+the minted session; a tools/list line carries the tool count and the framing, in JSON and in SSE; an error
+line carries the JSON-RPC code and message; a notification logs as a notification; a tool call names the tool
+and the gateway's status; and no captured line, across initialize, tools/list, tool calls and a parse failure,
+contains the raw bearer key — that case fails if the key string ever appears in a log line. The gateway,
+connect and connections suites pass, and the typecheck is clean.
+
+The readout for this round is a single Refresh click read against the new lines: the `[mcp]` line for
+ChatGPT's one POST will say which method it carried, which connection it resolved to, and what it was answered
+with. Whatever that line says is where round 8 starts; until it is read, there is no new hypothesis. The
+round 5 `iss` branch (`fix-mcp-tools-5-iss-2026-12-31`) remains separate and unmerged, as before, so each
+readout stays one variable at a time.
+
 ## Honest edges
 
 - The first keyed live use is Dave's own connect: the live checks are the address, the discovery documents, registration and the 401;

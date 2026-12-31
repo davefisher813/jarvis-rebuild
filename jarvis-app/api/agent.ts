@@ -157,6 +157,18 @@ export default async function handler(req: Request): Promise<Response> {
       : await issueCode(bodyText, service, deps, now);
     // The door, the status and the protocol method only. Never a body, a key, a code or a verifier.
     console.log("[agent]", door, done.status);
+    // Round 7 (31 December 2026): the token door's own line — which grant was asked for and whether it was answered.
+    // The grant kind is the one word of the request that is not a secret; codes, tokens and verifiers are never logged.
+    if (door === "token") {
+      let grant = "unknown";
+      try {
+        const raw: unknown = (req.headers.get("content-type") ?? "").includes("application/json")
+          ? (JSON.parse(bodyText) as { grant_type?: unknown } | null)?.grant_type
+          : new URLSearchParams(bodyText).get("grant_type");
+        if (raw === "authorization_code" || raw === "refresh_token") grant = raw;
+      } catch { /* an unparseable body is the exchange's answer to give, not the log's */ }
+      console.log("[oauth]", `grant_type=${grant}`, done.status < 400 ? "outcome=success" : "outcome=failure", `status=${done.status}`);
+    }
     if (done.stream) {
       // The MCP door's events/stream (THE PING): one SSE frame per Room message, written the moment the held wait answers.
       const frames = done.stream;

@@ -13,7 +13,9 @@
 // hands it here once, with the client's PKCE challenge; the code that comes back is that key sealed (AES-GCM, five minutes),
 // and only the client holding the PKCE verifier can open it at the token endpoint. The access token IS the assistant's key.
 // Nothing is stored on the server but the key's hash, which the key door (0079) already keeps. Nothing here logs a body, a key,
-// a code or a verifier.
+// a code or a verifier. Since round 7 (31 December 2026) the door logs ONE line per JSON-RPC message — the method, the
+// connection the bearer resolved to, and the outcome — because a bare HTTP 200 from this door can still carry a JSON-RPC
+// error, and the route's status-only line could not tell the two apart (see noteMcp below).
 
 import type { Schema } from "../schema";
 import { handleAgentRequest, type GatewayDeps, type GatewayRequest, type GatewayResponse } from "./handler";
@@ -217,6 +219,55 @@ function newSessionId(): string {
 const rpcError = (id: RpcId, code: number, message: string) => ({ jsonrpc: "2.0", id, error: { code, message } });
 const ok = (id: RpcId, result: unknown) => ({ jsonrpc: "2.0", id, result });
 
+// ROUND 7 OBSERVABILITY (31 December 2026). Rounds 1-6 made this door answer a terminal probe perfectly, and ChatGPT's
+// real client still failed its Refresh: exactly one POST here, an HTTP 200 back, no follow-up of any kind, and
+// "Couldn't update the app." The route logged only the door and the HTTP status, so nobody could say WHICH JSON-RPC
+// method that one POST carried, which connection its bearer resolved to, or whether the 200's payload was a result or
+// a JSON-RPC error. This line is that readout, one per message handled:
+//   [mcp] method=tools/list conn=<uuid> outcome=result tools=41 framing=sse
+// conn is the connection id the gateway's own token lookup resolved during this request, watched as it goes by (the
+// rpc tap in handleMcpRequest) — never the key, never even its hash. A message the door answers without the gateway
+// (tools/list, ping) never resolves a key, and its line says conn=- rather than inventing one. Client-supplied words
+// (the asked protocol revision, the client name) are logged only in a strict safe shape, and an error message is
+// quoted with its quotes stripped. The line is observability only: it changes no answer, and it must never throw.
+const safeWord = (v: unknown): string => {
+  const s = typeof v === "string" ? v : "";
+  return /^[A-Za-z0-9._~+/-]{1,64}$/.test(s) ? s : "unknown";
+};
+const safeMsg = (v: unknown): string => String(v ?? "").replace(/["\r\n]+/g, "'").slice(0, 120);
+
+interface McpLogFields {
+  method: string;
+  conn?: string | null;
+  outcome: "result" | "error" | "notification" | "unauthorized" | "stream";
+  protocol?: string;
+  client?: string;
+  tools?: number;
+  tool?: string;
+  gatewayStatus?: number;
+  toolError?: boolean;
+  session?: boolean;
+  framing: string;
+  code?: number;
+  msg?: string;
+}
+function noteMcp(f: McpLogFields): void {
+  try {
+    const parts = [`method=${f.method}`, `conn=${f.conn ?? "-"}`, `outcome=${f.outcome}`];
+    if (f.protocol !== undefined) parts.push(`protocol=${f.protocol}`);
+    if (f.client !== undefined) parts.push(`client=${f.client}`);
+    if (f.tools !== undefined) parts.push(`tools=${f.tools}`);
+    if (f.tool !== undefined) parts.push(`tool=${f.tool}`);
+    if (f.gatewayStatus !== undefined) parts.push(`gateway_status=${f.gatewayStatus}`);
+    if (f.toolError) parts.push("tool_error=true");
+    if (f.session) parts.push("session=issued");
+    parts.push(`framing=${f.framing}`);
+    if (f.code !== undefined) parts.push(`code=${f.code}`);
+    if (f.msg !== undefined) parts.push(`msg="${safeMsg(f.msg)}"`);
+    console.log("[mcp]", parts.join(" "));
+  } catch { /* a log line must never break the door */ }
+}
+
 /** One account may hold two HAiGEN connectors, one per assistant, only if their addresses differ: /mcp and /mcp/duet are the same door. */
 export function unauthorized(origin: string, path = ""): GatewayResponse {
   return {
@@ -368,16 +419,39 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
   // No server-sent stream: every answer comes back on the POST that asked.
   if (req.method !== "POST") return { status: 405, body: rpcError(null, -32000, "Method not allowed."), headers: { ...CORS, allow: "POST, OPTIONS" } };
 
+  // Round 7: the framing this POST will be answered in, and the connection its bearer resolves to. The connection is
+  // not looked up for the log's sake — the deps handed down are tapped, so the id is simply seen as the gateway's own
+  // agent_resolve_token answers go by. Same calls, same order, same answers; the tap only remembers.
+  const framing = wantsEventStream(req.accept) ? "sse" : "json";
+  let connId: string | null = null;
+  const tapped: GatewayDeps = {
+    ...deps,
+    rpc: async (fn, args) => {
+      const r = await deps.rpc(fn, args);
+      if (fn === "agent_resolve_token" && !r.error) {
+        const id = (r.data as { connection_id?: unknown } | null)?.connection_id;
+        if (typeof id === "string") connId = id;
+      }
+      return r;
+    },
+  };
+
   const auth = req.authorization ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   if (!token.startsWith(AGENT_KEY_PREFIX) || token.length < AGENT_KEY_PREFIX.length + 32) return unauthorized(req.origin, req.path);
   const bearer = `Bearer ${token}`;
 
   let parsed: unknown;
-  try { parsed = JSON.parse(req.bodyText); } catch { return { status: 400, body: rpcError(null, -32700, "Parse error."), headers: CORS }; }
+  try { parsed = JSON.parse(req.bodyText); } catch {
+    noteMcp({ method: "unknown", outcome: "error", code: -32700, msg: "Parse error.", framing });
+    return { status: 400, body: rpcError(null, -32700, "Parse error."), headers: CORS };
+  }
   const batch = Array.isArray(parsed);
   const messages = (batch ? parsed : [parsed]) as RpcMessage[];
-  if (!messages.length) return { status: 400, body: rpcError(null, -32600, "Invalid request."), headers: CORS };
+  if (!messages.length) {
+    noteMcp({ method: "unknown", outcome: "error", code: -32600, msg: "Invalid request.", framing });
+    return { status: 400, body: rpcError(null, -32600, "Invalid request."), headers: CORS };
+  }
 
   const answers: unknown[] = [];
   /** Set when an initialize in this POST succeeds: its answer carries the id, on whichever framing is used. */
@@ -385,19 +459,32 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
   for (const m of messages) {
     if (!m || typeof m !== "object" || m.jsonrpc !== "2.0" || typeof m.method !== "string") {
       answers.push(rpcError(null, -32600, "Invalid request."));
+      noteMcp({ method: "unknown", conn: connId, outcome: "error", code: -32600, msg: "Invalid request.", framing });
       continue;
     }
     const isNote = !("id" in m) || m.id === undefined;
     const id = (m.id ?? null) as RpcId;
     const params = (m.params && typeof m.params === "object" ? m.params : {}) as Record<string, unknown>;
-    if (isNote) continue; // notifications/initialized and the like: nothing to answer.
+    if (isNote) { // notifications/initialized and the like: nothing to answer.
+      noteMcp({ method: safeWord(m.method), conn: connId, outcome: "notification", framing });
+      continue;
+    }
 
+    // Round 7: what this one message did, for the log line written after the switch. The answer itself is read back
+    // out of `answers`; the two things it cannot say (which tool was called, what the gateway answered it) are kept here.
+    const mark = answers.length;
+    const hadSession = sessionId !== null;
+    let callTool: string | undefined;
+    let callStatus: number | undefined;
     switch (m.method) {
       case "initialize": {
         // The key is asked about once here, so a replaced or revoked key sends the client back through sign-in at once.
         // It is also an assistant coming in: what it calls next leads with what matters (entry.ts). The probe itself is read by nobody.
-        const probe = await viaGateway("capabilities", {}, bearer, deps, { quietRoom: true, connecting: true });
-        if (authFailed(probe)) return unauthorized(req.origin, req.path);
+        const probe = await viaGateway("capabilities", {}, bearer, tapped, { quietRoom: true, connecting: true });
+        if (authFailed(probe)) {
+          noteMcp({ method: "initialize", conn: connId, outcome: "unauthorized", protocol: safeWord(params.protocolVersion), client: safeWord((params.clientInfo as { name?: unknown } | undefined)?.name), framing });
+          return unauthorized(req.origin, req.path);
+        }
         sessionId = newSessionId();
         const asked = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
         const negotiated = (MCP_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_VERSIONS[0];
@@ -421,10 +508,15 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
         answers.push(ok(id, { tools: MCP_TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations })) }));
         break;
       case "tools/call": {
+        callTool = safeWord(params.name);
         const tool = typeof params.name === "string" ? TOOL_BY_NAME.get(params.name) : undefined;
         if (!tool) { answers.push(rpcError(id, -32602, "Unknown tool.")); break; }
-        const out = await viaGateway(tool.method, params.arguments ?? {}, bearer, deps);
-        if (authFailed(out)) return unauthorized(req.origin, req.path);
+        const out = await viaGateway(tool.method, params.arguments ?? {}, bearer, tapped);
+        callStatus = out.status;
+        if (authFailed(out)) {
+          noteMcp({ method: "tools/call", conn: connId, outcome: "unauthorized", tool: callTool, gatewayStatus: callStatus, framing });
+          return unauthorized(req.origin, req.path);
+        }
         // What somebody said comes first, then what matters to him.
         const lead = [roomLead(out.body), intakeLead(out.body)].filter(Boolean).join("\n\n");
         answers.push(ok(id, { content: [...(lead ? [{ type: "text", text: lead }] : []), { type: "text", text: JSON.stringify(out.body) }], isError: out.status >= 400 }));
@@ -437,21 +529,43 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
         answers.push(ok(id, { resultType: "complete", events: [ROOM_EVENT] }));
         break;
       case "events/poll": {
-        const polled = await pollRoom(params, bearer, deps);
-        if (polled === "auth") return unauthorized(req.origin, req.path);
+        const polled = await pollRoom(params, bearer, tapped);
+        if (polled === "auth") {
+          noteMcp({ method: "events/poll", conn: connId, outcome: "unauthorized", framing });
+          return unauthorized(req.origin, req.path);
+        }
         answers.push(polled.error ? rpcError(id, polled.error.code, polled.error.message) : ok(id, polled.result));
         break;
       }
       case "events/stream": {
         // One subscription per POST, answered as a stream; never inside a batch.
         if (batch) { answers.push(rpcError(id, -32600, "Stream one subscription per request.")); break; }
-        return streamRoom(id, params, bearer, deps, req.origin, req.path);
+        const streamed = streamRoom(id, params, bearer, tapped, req.origin, req.path);
+        // An unknown event name is answered at once, as a plain JSON-RPC error; anything else is the stream itself.
+        const atOnce = streamed instanceof Promise ? null : (streamed.body as { error?: { code: number; message: string } } | null)?.error;
+        if (atOnce) noteMcp({ method: "events/stream", conn: connId, outcome: "error", code: atOnce.code, msg: atOnce.message, framing: "json" });
+        else noteMcp({ method: "events/stream", conn: connId, outcome: "stream", framing: "sse" });
+        return streamed;
       }
       case "resources/list": answers.push(ok(id, { resources: [] })); break;
       case "resources/templates/list": answers.push(ok(id, { resourceTemplates: [] })); break;
       case "prompts/list": answers.push(ok(id, { prompts: [] })); break;
       default:
         answers.push(rpcError(id, -32601, "Method not found."));
+    }
+    // Round 7: the line for this message, read off the answer the switch just pushed. A tools/call's JSON-RPC answer
+    // is always a result; what the gateway made of the call rides along as gateway_status and tool_error.
+    const answer = (answers.length > mark ? answers[answers.length - 1] : undefined) as { error?: { code: number; message: string }; result?: { tools?: unknown[] } } | undefined;
+    if (answer?.error) {
+      noteMcp({ method: safeWord(m.method), conn: connId, outcome: "error", code: answer.error.code, msg: answer.error.message, ...(callTool !== undefined ? { tool: callTool } : {}), framing });
+    } else if (answer) {
+      noteMcp({
+        method: safeWord(m.method), conn: connId, outcome: "result", framing,
+        ...(m.method === "initialize" ? { protocol: safeWord(params.protocolVersion), client: safeWord((params.clientInfo as { name?: unknown } | undefined)?.name), session: sessionId !== null && !hadSession } : {}),
+        ...(m.method === "tools/list" && Array.isArray(answer.result?.tools) ? { tools: answer.result.tools.length } : {}),
+        ...(callTool !== undefined ? { tool: callTool } : {}),
+        ...(callStatus !== undefined ? { gatewayStatus: callStatus, toolError: callStatus >= 400 } : {}),
+      });
     }
   }
   if (!answers.length) return { status: 202, body: null, headers: CORS };

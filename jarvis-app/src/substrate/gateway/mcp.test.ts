@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { handleAgentRequest, type GatewayDeps, type RpcResult } from "./handler";
 import { handleMcpRequest, jsonSchemaOf, MCP_TOOLS } from "./mcp";
 import { AGENT_METHODS, PARAM_SCHEMAS } from "./protocol";
@@ -469,5 +469,97 @@ describe("the session id and the SSE framing (ChatGPT guard, 31 December 2026)",
     const call = await handleMcpRequest(mcp(rpc("tools/call", { name: "checkin", arguments: {} })), deps);
     expect(call.status).toBe(200);
     expect((call.body as { result: { isError: boolean } }).result.isError).toBe(false);
+  });
+});
+
+// ROUND 7 OBSERVABILITY (31 December 2026). Rounds 1-6 left one blind spot: the route logged only the door and the
+// HTTP status, so a 200 that carried a JSON-RPC error looked exactly like a 200 that carried a result, and nobody
+// could say which method ChatGPT's single Refresh POST had carried or which connection it belonged to. The door now
+// writes one [mcp] line per message: the method, the connection the bearer resolved to, the outcome (with the error
+// code and message when it is an error), the tool count on a list, and the framing. These cases pin the line's shape
+// — and that no line ever carries the key itself.
+describe("the door's log line (round 7 observability, 31 December 2026)", () => {
+  function logged() {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => { lines.push(args.map(String).join(" ")); });
+    return { lines, restore: () => spy.mockRestore() };
+  }
+  const mcpLines = (lines: string[]) => lines.filter((l) => l.startsWith("[mcp]"));
+
+  it("an initialize line names the method, the connection the key resolved to, the revision, the client and the session it minted", async () => {
+    const cap = logged();
+    try {
+      await handleMcpRequest(mcp(rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "openai-mcp" } })), rig().deps);
+    } finally { cap.restore(); }
+    const line = mcpLines(cap.lines).find((l) => l.includes("method=initialize"));
+    expect(line).toBeDefined();
+    expect(line).toContain(`conn=${CONN}`);
+    expect(line).toContain("outcome=result");
+    expect(line).toContain("protocol=2025-06-18");
+    expect(line).toContain("client=openai-mcp");
+    expect(line).toContain("session=issued");
+    expect(line).toContain("framing=json");
+  });
+
+  it("a tools/list line carries the tool count and the framing the client was answered in, and says conn=- for a key the door never had to resolve", async () => {
+    const cap = logged();
+    try {
+      await handleMcpRequest(mcp(rpc("tools/list")), rig().deps);
+      const sse = await handleMcpRequest({ method: "POST", authorization: `Bearer ${TOKEN}`, bodyText: rpc("tools/list"), origin: ORIGIN, accept: "application/json, text/event-stream" }, rig().deps);
+      if (sse.stream) for await (const _f of sse.stream) { /* drain, as the route does */ }
+    } finally { cap.restore(); }
+    const lists = mcpLines(cap.lines).filter((l) => l.includes("method=tools/list"));
+    expect(lists).toHaveLength(2);
+    expect(lists[0]).toContain("outcome=result");
+    expect(lists[0]).toContain(`tools=${MCP_TOOLS.length}`);
+    expect(lists[0]).toContain("conn=-");
+    expect(lists[0]).toContain("framing=json");
+    expect(lists[1]).toContain("framing=sse");
+    expect(lists[1]).toContain(`tools=${MCP_TOOLS.length}`);
+  });
+
+  it("an error line carries the JSON-RPC code and message, a notification is a notification, and a tool call names the tool and the gateway's answer", async () => {
+    const cap = logged();
+    try {
+      const { deps } = rig();
+      await handleMcpRequest(mcp(rpc("sampling/createMessage")), deps);
+      await handleMcpRequest(mcp(rpc("notifications/initialized", undefined, null)), deps);
+      await handleMcpRequest(mcp(rpc("tools/call", { name: "checkin", arguments: {} })), deps);
+      await handleMcpRequest(mcp(rpc("tools/call", { name: "nope", arguments: {} })), deps);
+    } finally { cap.restore(); }
+    const lines = mcpLines(cap.lines);
+    const refused = lines.find((l) => l.includes("method=sampling/createMessage"));
+    expect(refused).toContain("outcome=error");
+    expect(refused).toContain("code=-32601");
+    expect(refused).toContain('msg="Method not found."');
+    const note = lines.find((l) => l.includes("method=notifications/initialized"));
+    expect(note).toContain("outcome=notification");
+    const call = lines.find((l) => l.includes("method=tools/call") && l.includes("tool=checkin"));
+    expect(call).toContain("outcome=result");
+    expect(call).toContain(`conn=${CONN}`);
+    expect(call).toContain("gateway_status=200");
+    expect(call).not.toContain("tool_error=true");
+    const unknown = lines.find((l) => l.includes("method=tools/call") && l.includes("tool=nope"));
+    expect(unknown).toContain("outcome=error");
+    expect(unknown).toContain("code=-32602");
+  });
+
+  it("no log line ever carries the key: the raw bearer string appears in none of them", async () => {
+    const cap = logged();
+    try {
+      const { deps } = rig();
+      await handleMcpRequest(mcp(rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "openai-mcp" } })), deps);
+      await handleMcpRequest(mcp(rpc("tools/list")), deps);
+      await handleMcpRequest(mcp(rpc("tools/call", { name: "room_post", arguments: { body: "On it." } })), deps);
+      await handleMcpRequest(mcp(rpc("tools/call", { name: "checkin", arguments: {} })), deps);
+      await handleMcpRequest(mcp("{not json"), deps);
+    } finally { cap.restore(); }
+    expect(cap.lines.length).toBeGreaterThan(0);
+    for (const line of cap.lines) {
+      expect(line).not.toContain(TOKEN);
+      expect(line).not.toContain(`Bearer ${TOKEN}`);
+    }
+    // The connection id is the only identity a line may carry, and it does.
+    expect(mcpLines(cap.lines).some((l) => l.includes(`conn=${CONN}`))).toBe(true);
   });
 });
