@@ -129,6 +129,61 @@ one after the fact. Once this lands, that one connection needs a single reconnec
 repair of a connection that never worked, not a breakage of one that did. Signing that reconnect in as Dave (not the
 test account) also puts it on the right account, where Dot can be picked.
 
+## Rounds 3 and 4: the door proven healthy, and what is left (31 December 2026)
+
+Round 2 landed (bfb52658) and the proof still failed: the plugin was deleted and re-added fresh, consent signed in as
+Dave with Dot picked, the plugin page showed Connected — and Refresh failed three more times, zero tools, with "We
+couldn't confirm the connection" right after Allow. The Dec-30 caching theory died with the re-add. So the hunt went
+over the server twice more:
+
+- Round 3, direct probes against production: both discovery documents serve the round-2 metadata; a forged refresh
+  token answers 400 invalid_grant (the refresh branch is live); dynamic registration works; driving /mcp with a
+  genuine agent key answers initialize 200 at protocol revisions 2025-06-18, 2025-03-26 and 2025-11-25, tools/list
+  200 with 41 tools, tools/call 200. The OAuth access token is the assistant's key verbatim (oauth.ts `exchange()`),
+  so there is no second token format for the two doors to disagree about. Tool schemas are valid under JSON Schema
+  draft-07 and 2020-12. No server-side defect found, and no branch was made.
+- Round 4, the whole ChatGPT shape, exercised as ChatGPT exercises it: a genuine flow from the terminal — register,
+  the PKCE code exchange carrying the `resource` parameter, the token exchange, an immediate refresh in three
+  variants, then initialize and tools/list with the OAuth-issued token — under all three client-auth methods (none,
+  client_secret_post, client_secret_basic). 200 at every step, the same key back every time. The tool payload was
+  audited against OpenAI's published connector rules: the dotted-name suspicion is dead (the door already maps
+  `room.post` to `room_post`; every name matches `^[a-zA-Z0-9_-]+$`, unique, no collisions after normalization),
+  titles and descriptions present on all 41, annotations explicit and truthful. ChatGPT-shaped replays (SSE-only and
+  JSON-only Accept, a GET on /mcp, the initialized notification, batched requests) answer exactly as the plain probes
+  do. No server-side defect found, and no branch was made.
+
+What that leaves, ranked by the evidence: a documented ChatGPT-platform failure with this exact signature — OAuth and
+/token succeed, the plugin page shows Connected, and ChatGPT never sends a single POST /mcp, so no tools ever load,
+and deleting and recreating the app does not cure it (an OpenAI developer-community report matches it point for
+point). And one decisive experiment still unrun: the door's own request log during a single Refresh attempt would
+show whether ChatGPT reaches /token, /mcp, or nothing at all. Those logs sit behind a Vercel team-access approval
+only Dave can click.
+
+## Round 5: the iss experiment (31 December 2026)
+
+The round-4 audit found exactly one place where the door takes a spec fallback instead of the primary path: RFC
+9207's `iss`. The metadata never advertised `authorization_response_iss_parameter_supported`, and the authorize
+answer carried no `iss`, so a client that supports the parameter must use its per-connection callback
+(`https://chatgpt.com/connector/oauth/{id}`) instead of the stable one. Registration accepts both callbacks, and
+round 4's simulated flow over the stable redirect succeeded end to end — so this is NOT a proven defect. It is a
+labeled, one-variable experiment: spec-positive, and neutral for Claude, whose connector does not depend on the
+fallback.
+
+- `authorizationServerMetadata` now advertises `authorization_response_iss_parameter_supported: true`.
+- `issueCode` takes the request origin (api/agent.ts passes the same value the metadata advertises as `issuer`) and
+  every answer that goes back to the client — the code, and the access_denied refusal alike — carries `iss` set to
+  that exact issuer string. The outright refusals sent before a return address is validated are not redirects and
+  carry none, as they must not.
+- Nothing else changed: no tool names, no grant behavior, no token formats, no consent flow.
+
+The guard is in `src/substrate/gateway/mcp.test.ts`, "the iss answer (RFC 9207 experiment, 31 December 2026)": the
+flag in the metadata, `iss` on a successful answer equal to the metadata's issuer, and `iss` on the refusal. All
+three fail on the pre-fix code — proven by running the file with the fix stashed: 24 passed, exactly those 3 failed.
+
+The readout is a plugin reconnect plus Refresh once this lands. If the tools load, the fallback was the break. If
+they still do not, the iss variable is dead too and the evidence points inside ChatGPT's connector handling — and
+the Vercel log look above is the only experiment left on this side.
+
 ## Honest edges
 
 - The first keyed live use is Dave's own connect: the live checks are the address, the discovery documents, registration and the 401;

@@ -157,6 +157,9 @@ export function authorizationServerMetadata(origin: string): GatewayResponse {
       token_endpoint: `${origin}/oauth/token`,
       registration_endpoint: `${origin}/oauth/register`,
       response_types_supported: ["code"],
+      // RFC 9207: the authorize answer carries iss, so the metadata says so. Round 5's experiment (31 December 2026):
+      // see docs/catalog/AGENT-CONNECTOR-DOOR.md.
+      authorization_response_iss_parameter_supported: true,
       grant_types_supported: ["authorization_code", "refresh_token"],
       code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["none", "client_secret_post", "client_secret_basic"],
@@ -199,8 +202,11 @@ export async function describeRequest(bodyText: string, secret: string): Promise
   return { status: 200, body: { client_name: client.n || null, redirect_host: new URL(redirect).hostname }, headers: NO_STORE };
 }
 
-/** The consent page's answer: a sealed code for an allowed key, or a refusal handed back to the client. */
-export async function issueCode(bodyText: string, secret: string, deps: Pick<GatewayDeps, "rpc" | "sha256">, now: () => Date): Promise<GatewayResponse> {
+/** The consent page's answer: a sealed code for an allowed key, or a refusal handed back to the client. Every answer that
+ *  goes back (the code, and the access_denied refusal) carries iss, the issuer the metadata names (RFC 9207), so a client
+ *  that supports the parameter can check the answer is this server's and use its stable callback. The outright refusals
+ *  (bad client, bad return address) are not redirects and carry none, as they must not. */
+export async function issueCode(bodyText: string, secret: string, deps: Pick<GatewayDeps, "rpc" | "sha256">, now: () => Date, origin: string): Promise<GatewayResponse> {
   let b: Record<string, unknown>;
   try { b = JSON.parse(bodyText) as Record<string, unknown>; } catch { return err(400, "invalid_request", "Not JSON."); }
   const client = typeof b.client_id === "string" ? await readClientId(secret, b.client_id) : null;
@@ -209,6 +215,7 @@ export async function issueCode(bodyText: string, secret: string, deps: Pick<Gat
   if (!client.r.includes(redirect) || !redirectAllowed(redirect)) return err(400, "invalid_request", "The return address doesn't match.");
   const back = (params: Record<string, string>) => {
     const u = new URL(redirect);
+    u.searchParams.set("iss", origin);
     for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
     if (typeof b.state === "string" && b.state) u.searchParams.set("state", b.state);
     return { status: 200, body: { redirect: u.toString() }, headers: NO_STORE };

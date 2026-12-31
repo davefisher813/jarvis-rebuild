@@ -205,7 +205,7 @@ describe("the connector sign-in (OAuth, PKCE, stateless)", () => {
     const reg = await register(JSON.stringify({ redirect_uris: [CLAUDE] }), SECRET, now);
     const client_id = (reg.body as { client_id: string }).client_id;
     const code_challenge = await challenge();
-    const issued = await issueCode(JSON.stringify({ client_id, redirect_uri: CLAUDE, state: "s-1", code_challenge, code_challenge_method: "S256", key: TOKEN }), SECRET, deps, now);
+    const issued = await issueCode(JSON.stringify({ client_id, redirect_uri: CLAUDE, state: "s-1", code_challenge, code_challenge_method: "S256", key: TOKEN }), SECRET, deps, now, ORIGIN);
     expect(issued.status).toBe(200);
     expect(calls).toEqual([{ fn: "agent_resolve_token", args: { p_token_hash: await sha256Hex(TOKEN) } }]);
     const back = new URL((issued.body as { redirect: string }).redirect);
@@ -243,12 +243,12 @@ describe("the connector sign-in (OAuth, PKCE, stateless)", () => {
     const client_id = await clientIdFor(SECRET, { r: [CLAUDE], n: "" });
     const code_challenge = await challenge();
     const base = { client_id, redirect_uri: CLAUDE, state: "s", code_challenge, code_challenge_method: "S256" };
-    expect((await issueCode(JSON.stringify({ ...base, key: TOKEN }), SECRET, rig({ unknownKey: true }).deps, now)).status).toBe(400);
-    expect((await issueCode(JSON.stringify({ ...base, key: TOKEN }), SECRET, rig({ status: "revoked" }).deps, now)).status).toBe(400);
-    expect((await issueCode(JSON.stringify({ ...base, code_challenge: "short", key: TOKEN }), SECRET, rig().deps, now)).status).toBe(400);
-    expect((await issueCode(JSON.stringify({ ...base, code_challenge_method: "plain", key: TOKEN }), SECRET, rig().deps, now)).status).toBe(400);
-    expect((await issueCode(JSON.stringify({ ...base, redirect_uri: "https://evil.example/cb", key: TOKEN }), SECRET, rig().deps, now)).status).toBe(400);
-    const denied = await issueCode(JSON.stringify({ ...base, deny: true }), SECRET, rig().deps, now);
+    expect((await issueCode(JSON.stringify({ ...base, key: TOKEN }), SECRET, rig({ unknownKey: true }).deps, now, ORIGIN)).status).toBe(400);
+    expect((await issueCode(JSON.stringify({ ...base, key: TOKEN }), SECRET, rig({ status: "revoked" }).deps, now, ORIGIN)).status).toBe(400);
+    expect((await issueCode(JSON.stringify({ ...base, code_challenge: "short", key: TOKEN }), SECRET, rig().deps, now, ORIGIN)).status).toBe(400);
+    expect((await issueCode(JSON.stringify({ ...base, code_challenge_method: "plain", key: TOKEN }), SECRET, rig().deps, now, ORIGIN)).status).toBe(400);
+    expect((await issueCode(JSON.stringify({ ...base, redirect_uri: "https://evil.example/cb", key: TOKEN }), SECRET, rig().deps, now, ORIGIN)).status).toBe(400);
+    const denied = await issueCode(JSON.stringify({ ...base, deny: true }), SECRET, rig().deps, now, ORIGIN);
     const u = new URL((denied.body as { redirect: string }).redirect);
     expect(u.searchParams.get("error")).toBe("access_denied");
     expect(u.searchParams.get("code")).toBeNull();
@@ -258,7 +258,7 @@ describe("the connector sign-in (OAuth, PKCE, stateless)", () => {
     const reg = await register(JSON.stringify({ redirect_uris: [CLAUDE], token_endpoint_auth_method: "client_secret_basic" }), SECRET, now);
     const { client_id, client_secret } = reg.body as { client_id: string; client_secret: string };
     expect(client_secret).toMatch(/^hgs_/);
-    const issued = await issueCode(JSON.stringify({ client_id, redirect_uri: CLAUDE, state: "s", code_challenge: await challenge(), key: TOKEN }), SECRET, rig().deps, now);
+    const issued = await issueCode(JSON.stringify({ client_id, redirect_uri: CLAUDE, state: "s", code_challenge: await challenge(), key: TOKEN }), SECRET, rig().deps, now, ORIGIN);
     const code = new URL((issued.body as { redirect: string }).redirect).searchParams.get("code")!;
     const body = new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: CLAUDE, code_verifier: verifier }).toString();
     expect((await exchange(body, "application/x-www-form-urlencoded", "Basic " + btoa(`${client_id}:${client_secret}`), SECRET, now)).status).toBe(200);
@@ -290,7 +290,7 @@ describe("the refresh token (ChatGPT guard, 31 December 2026)", () => {
   async function signIn(deps: GatewayDeps) {
     const reg = await register(JSON.stringify({ redirect_uris: [CLAUDE] }), SECRET, now);
     const client_id = (reg.body as { client_id: string }).client_id;
-    const issued = await issueCode(JSON.stringify({ client_id, redirect_uri: CLAUDE, state: "s", code_challenge: await challenge(), code_challenge_method: "S256", key: TOKEN }), SECRET, deps, now);
+    const issued = await issueCode(JSON.stringify({ client_id, redirect_uri: CLAUDE, state: "s", code_challenge: await challenge(), code_challenge_method: "S256", key: TOKEN }), SECRET, deps, now, ORIGIN);
     const code = new URL((issued.body as { redirect: string }).redirect).searchParams.get("code")!;
     const form = new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: CLAUDE, client_id, code_verifier: verifier }).toString();
     const tok = await exchange(form, "application/x-www-form-urlencoded", null, SECRET, now, deps);
@@ -390,5 +390,53 @@ describe("the ChatGPT shape of the door (guard, 30 December 2026)", () => {
     const newest = await handleMcpRequest(mcp(rpc("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "claude" } })), rig().deps);
     const rn = (newest.body as { result: { capabilities: Record<string, unknown> } }).result;
     expect(rn.capabilities).toEqual({ tools: { listChanged: false }, extensions: { "io.modelcontextprotocol/events": {} } });
+  });
+});
+
+// THE ISS EXPERIMENT (31 December 2026, round 5). Rounds 3 and 4 proved this door healthy against production: direct
+// probes, a genuine simulated ChatGPT flow (register, PKCE code exchange with the resource parameter, token exchange,
+// refresh in three variants, initialize, tools/list — all 200, 41 tools), and a full audit of the tool payload against
+// OpenAI's published rules. ChatGPT still loads zero tools and says "We couldn't confirm the connection" after Allow.
+// The audit found exactly one place where the door takes a spec fallback instead of the primary path: RFC 9207's iss.
+// The metadata never advertised authorization_response_iss_parameter_supported and the authorize answer carried no
+// iss, so a client that supports the parameter must fall back to its per-connection callback instead of the stable
+// one. This is NOT a proven defect — registration accepts both callbacks and the simulated flow over the stable
+// redirect succeeded — so this round is a labeled experiment, one variable: the metadata advertises the parameter
+// and every answer that goes back to the client (the code, and the access_denied refusal) carries iss, the exact
+// issuer string the metadata names. Claude's connector does not depend on the fallback, so it is untouched by this.
+// The readout is a plugin reconnect plus Refresh once this lands. These cases fail if iss ever goes missing again.
+describe("the iss answer (RFC 9207 experiment, 31 December 2026)", () => {
+  const CLAUDE = "https://claude.ai/api/mcp/auth_callback";
+  const verifier = "v".repeat(20) + "-._~" + "w".repeat(30);
+  const challenge = async () => {
+    const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+    return btoa(String.fromCharCode(...d)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  };
+
+  it("the metadata says the iss parameter comes with the answer", () => {
+    const asm = authorizationServerMetadata(ORIGIN).body as { issuer: string; authorization_response_iss_parameter_supported?: boolean };
+    expect(asm.authorization_response_iss_parameter_supported).toBe(true);
+    expect(asm.issuer).toBe(ORIGIN);
+  });
+
+  it("a successful authorize answer carries iss, the issuer the metadata names", async () => {
+    const client_id = await clientIdFor(SECRET, { r: [CLAUDE], n: "Claude" });
+    const issued = await issueCode(JSON.stringify({ client_id, redirect_uri: CLAUDE, state: "s-1", code_challenge: await challenge(), code_challenge_method: "S256", key: TOKEN }), SECRET, rig().deps, now, ORIGIN);
+    expect(issued.status).toBe(200);
+    const back = new URL((issued.body as { redirect: string }).redirect);
+    expect(back.searchParams.get("iss")).toBe(ORIGIN);
+    expect(back.searchParams.get("iss")).toBe((authorizationServerMetadata(ORIGIN).body as { issuer: string }).issuer);
+    expect(back.searchParams.get("code")).toBeTruthy();
+    expect(back.searchParams.get("state")).toBe("s-1");
+  });
+
+  it("an error answer carries iss too: the Not Now refusal goes back named as this server's", async () => {
+    const client_id = await clientIdFor(SECRET, { r: [CLAUDE], n: "" });
+    const denied = await issueCode(JSON.stringify({ client_id, redirect_uri: CLAUDE, state: "s", code_challenge: await challenge(), deny: true }), SECRET, rig().deps, now, ORIGIN);
+    expect(denied.status).toBe(200);
+    const back = new URL((denied.body as { redirect: string }).redirect);
+    expect(back.searchParams.get("error")).toBe("access_denied");
+    expect(back.searchParams.get("iss")).toBe(ORIGIN);
+    expect(back.searchParams.get("code")).toBeNull();
   });
 });
