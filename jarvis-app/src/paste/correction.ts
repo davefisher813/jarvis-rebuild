@@ -26,12 +26,15 @@ const REJECT_WORD = "(?:no|nope|nah|wrong|not (?:him|her|them|that one|that pers
 const REJECT = new RegExp(`^\\s*${REJECT_WORD}\\s*[,.:;!\\-]+\\s*(.*)$`, "is");
 const REJECT_ALONE = new RegExp(`^\\s*${REJECT_WORD}\\s*[.!]*\\s*$`, "i");
 // "I meant to go Friday" is about him, and no name for what was just saved.
+const FEELS = /^\s*(?:it\s+should\s+be|should\s+be|should(?:['\u2019]ve|\s+have)\s+been|make\s+(?:it|that))\s+(?:(?:an?|the|really|pretty|so|very|super|extra|more|too)\s+)*(?:warm|cold|hot|cool|fun|good|great|best|better|fine|ok(?:ay)?|nice|easy|hard|quick|fast|short|shorter|long|longer|big|small|loud|quiet|busy|rough|tough|worth\s+it|awesome|amazing|perfect|special|simple|interesting|done|over|there|here|home|soon|enough|safe|ready)(?:\s+(?:one|day|time|out|then|tomorrow|today|tonight|by\s+then))*[.!\s]*$/i;
 const SAY = /^\s*(?:i meant(?!\s+to\s+(?!say|put|write|type)[a-z])|i mean|it should be|should be|should have been|should've been|change (?:it|that) to|make (?:it|that)(?!\s+(?:work|happen|quick|fast|count|better|good|stop|easy|simple|short|shorter|longer|louder|pop|last|fit|right|up|out|so|rain|snow|home|there|back)\b)|rename (?:it|that) to)\s*[,:]?\s+(.+)$/is;
 
 /** Does this line open like a correction? Cheap and synchronous, so the caller reads the contacts only when it does. */
 export function correctionLead(text: string): Lead | null {
   const t = (text ?? "").trim();
   if (!t || t.length > 140 || t.includes("\n")) return null;
+  // "It should be warm", "make it a good one": how it will be, and not what it is called.
+  if (FEELS.test(t)) return null;
   const say = SAY.exec(t);
   if (say) return { how: "say", rest: say[1]!.trim() };
   if (REJECT_ALONE.test(t)) return { how: "reject", rest: "" };

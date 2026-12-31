@@ -86,5 +86,10 @@ export const CLOCK: Scn[] = [
   { id: "DS06", g: "The clocks change", t: "every night at 2:30 keeps its hour", ...none, when: "2027-03-13T17:00:00", turns: ["remind me every day at 2:30am to check the pump"], add: [["task", /check the pump/i, { reminder: { time: "02:30" } }]] },
   { id: "DS07", g: "The clocks change", t: "an ordinary night", ...none, turns: ["remind me in 3 hours to check the pump"], add: [rem(/check the pump/i, "2026-12-26", "20:45")] },
 ];
-export const ALL = [...TAKEN, ...NAMES, ...KINDS, ...BACK, ...MORE, ...APART, ...SECOND, ...THIRD, ...LAST, ...CLOCK];
+/** A fourth lot: what comes next in a real conversation, with people and things of his around, and none of it about what was just done. Run once before it was looked at. */
+export const FOURTH: Scn[] = [
+  ...["no, Kim is coming too", "it's at 7 right?", "Kim said the gym is closed", "I meant to tell you Kim called", "it's Kim's birthday Friday", "sorry, one more thing, buy tape", "make it a good one", "not Marco, he's away", "the other day was fun", "wait what time is practice", "it should be warm", "change the filter", "swap shifts with Marco", "it's in my calendar", "keep the receipts", "bring back milk", "add milk back to the list", "that's Marco's number", "wrong size cones, return them", "fix the net", "the same day as the game", "a note from Kim came", "take Marco off the list", "forget what Marco said", "I need to do that thing for Kim"].map((line, i): Scn => ({ id: `DT${String(i + 1).padStart(2, "0")}`, g: G.never, t: line, seed: "plain", ways: ["off", "unreachable"], turns: ["dentist tuesday at 3pm", line], add: [DEN], anyNew: true, never: /Undone|Fixed|Renamed/ })),
+  ...many("DU", G.never, ["note: ideas for camp food"], ["it's at the camp", "no beans", "that's a lot of food", "I said no beans", "not beans, rice", "put it in the fridge", "it's Marco's idea"], { add: [["note", /camp food/i, {}]], anyNew: true, never: /Undone|Fixed|Renamed/ }),
+];
+export const ALL = [...TAKEN, ...NAMES, ...KINDS, ...BACK, ...MORE, ...APART, ...SECOND, ...THIRD, ...LAST, ...CLOCK, ...FOURTH];
 void TOM;
