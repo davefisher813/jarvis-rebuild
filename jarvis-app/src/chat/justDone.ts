@@ -143,7 +143,7 @@ export function putName(title: string, r: { to: string; from?: string; spelled?:
 }
 
 /** "Add buy cones, actually never mind": all of it is taken back before it was ever done. "Tell Kim never mind" and "I'll never forget it" are not that. */
-const TOOK = /^(\S.*?\S)(?:\s*[,;.\u2026\u2013\u2014-]+\s*((?:(?:actually|no|oh|wait|ugh|eh|nah|well|ok|okay|you\s+know\s+what|on\s+second\s+thoughts?)[,.\s]+)*)|\s+((?:(?:actually|no|oh|wait|ugh|nah|you\s+know\s+what)[,.\s]+)+)|\s+(?=never\s*mind|nvm))(?:never\s*mind(?:\s+(?:that|it))?|nvm|(?:scratch|strike|cancel)\s+that|forget\s+(?:it|that|i\s+(?:said|asked)(?:\s+(?:that|anything|it))?)|don['\u2019]?t\s+(?:do\s+(?:that|it)|bother|worry\s+about\s+(?:it|that)))[.!\s]*$/i;
+const TOOK = /^(\S.*?\S)(?:\s*[,;.\u2026\p{Pd}]+\s*((?:(?:actually|no|oh|wait|ugh|eh|nah|well|ok|okay|you\s+know\s+what|on\s+second\s+thoughts?)[,.\s]+)*)|\s+((?:(?:actually|no|oh|wait|ugh|nah|you\s+know\s+what)[,.\s]+)+)|\s+(?=never\s*mind|nvm))(?:never\s*mind(?:\s+(?:that|it))?|nvm|(?:scratch|strike|cancel)\s+that|forget\s+(?:it|that|i\s+(?:said|asked)(?:\s+(?:that|anything|it))?)|don['\u2019]?t\s+(?:do\s+(?:that|it)|bother|worry\s+about\s+(?:it|that)))[.!\s]*$/iu;
 export function tookItBack(raw: string): boolean {
   const m = raw.length < 200 && !/[\n?]/.test(raw.trim()) ? TOOK.exec(raw.trim()) : null;
   return !!m && /\s/.test(m[1]!) && !/^(?:please\s+)?(?:tell|text|email|message|say|ask|note|write|reply|send|remember|remind(?!\s+me\b))\b/i.test(m[1]!) && !/\b(?:don['\u2019]?t|never|can['\u2019]?t|won['\u2019]?t|to|not|let['\u2019]?s|i['\u2019]?ll)$/i.test(m[1]!);
