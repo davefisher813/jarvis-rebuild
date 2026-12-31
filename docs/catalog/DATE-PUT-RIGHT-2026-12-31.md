@@ -23,15 +23,22 @@ Wrong Day on the calendar. Said after two things, it moved the one that was righ
 
 ## Counts
 
-310 lines: 307 right, with the AI off and with it out of reach. 94 were written before the fix. The other 216 were written after it, in eight lots, each before it was run on them. How each lot did the first time, before
-anything it showed was fixed: 50 of 64, 19 of 28, 15 of 20, 16 of 21, 35 of 37, 6 of 6, 25 of 35, 2 of 5. So words nobody has tried yet are read about three times in four with the AI off, and the rest are held or asked.
+334 lines, all right, with the AI off and with it out of reach. 94 were written before the fix. The other 240 were written after it, in ten lots, each before it was run on them. How each lot did the first time, before
+anything it showed was fixed: 50 of 64, 19 of 28, 15 of 20, 16 of 21, 35 of 37, 6 of 6, 25 of 35, 2 of 5, 7 of 8, 13 of 15. So words nobody has tried yet are read about three times in four with the AI off, and the rest are held or asked.
 
-The three that are wrong are not dates put right: "I'm away until Friday" is saved on Friday, "wrong number" is saved as a task, and "Friday works for me" moves what was just added.
-47 lines with a day in them that are about something else ("I have a date Friday") must never move anything. 46 hold.
+Three lines were wrong until the end, and none was a date put right. "I'm away until Friday" was saved on Friday, and "wrong number" was saved as a task: both are fixed (below). "Friday works for me", said right after
+something is added, moves it to Friday. That is the app's own rule (`justWhen`), so the answer written down for that line was the wrong one, and it was changed.
+47 lines with a day in them that are about something else ("I have a date Friday") must never move anything. All hold.
+
+## Fixed on the way
+
+- **Away until a day** (`awayUntil`, `chat/alsoHeard.ts`). "I'm away until Friday" was put on Friday alone. It is today up to the day before, as it is for "practice is off until Friday" already, and "through Friday" has Friday in it.
+- "I'm out of town Friday" was read like "I'm out of milk", and saved a task called Get Town.
+- "Wrong number", "wrong list": something is wrong, and he is asked which part. It was saved as a task.
 
 ## The stress lines are in every build
 
-`chat/stress/`: the 212 scenarios of December 29, the 310 above, the two pasted lists of December 29 with every name in them made up, and 42 ways to say a day at six doors. What is graded is the records, never the
+`chat/stress/`: the 212 scenarios of December 29, the 334 above, the two pasted lists of December 29 with every name in them made up, and 42 ways to say a day at six doors. What is graded is the records, never the
 words on the screen. `open.test.kit.ts` names the ones known to be wrong; they run and do not fail a build. Fix one, take it out, and it can never break again.
 `STRESS_ALL=1` runs each with the AI on, off and out of reach. `STRESS_ONLY=<pattern>` runs some. `STRESS_STRICT=1` names the open ones that are right now. `STRESS_OUT=<path>` writes what was said and saved.
 

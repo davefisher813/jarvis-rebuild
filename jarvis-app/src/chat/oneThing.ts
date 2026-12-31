@@ -68,7 +68,7 @@ import { clearing } from "./reminderPile";
 import { decisionWords, inboxTitle } from "./handled";
 import { onlyDay } from "./carriedOn";
 import { NOT_THEN } from "./finalMeaning";
-import { aScrap, cancelSpan, cantCome, dayOff, halfRead, isTold, justTold, offSpan, onItsDate, PASSED, noteNamed, ranOut, somebodyOff, wantsDone, whereabouts } from "./alsoHeard";
+import { aScrap, awayUntil, cancelSpan, cantCome, dayOff, halfRead, isTold, justTold, offSpan, onItsDate, PASSED, noteNamed, ranOut, somebodyOff, wantsDone, whereabouts } from "./alsoHeard";
 import { readChatter } from "./chatter";
 import { readPutRight } from "./putRight";
 import { cancelOf, filedAs, keepAs, moveOf, repeatMove, ringTask, trackOf } from "./build";
@@ -278,13 +278,11 @@ export async function puttingRight(text: string, desk: Desk, c: LineContext): Pr
   if (p.name) {
     const q = p.name.replace(/^(?:the|my|our)\s+/i, ""), named_ = whichNamed(q, tasks, (t) => t.data.text), evs = p.of === "due" ? [] : eventsNamed(q, events, today);
     const hits: Row[] = [...named_.map((h): Row => ({ of: "task", t: h.row })), ...evs.map((h): Row => ({ of: "event", ev: h.ev }))], on = hits.filter(fits), of = on.length ? on : hits;
-    // "Kim's birthday is January 5, not January 6" and "the game is Friday, not tomorrow" can be news, and a task that only mentions it is not it. With nothing said of a due
-    // date it has to be the thing itself, on the day he says is wrong. On some other day it is read as whatever else he said, and one that only mentions it is asked.
-    if (!p.sure && p.of === "any") {
-      if (!on.length) return null;
-      const itself = (r: Row) => !!namedBy(q, title(r))?.exact || !!namedBy(q, title(r).split(/\s(?:about|for|to|at|on|before|after|from|re|regarding|because)\s/i)[0]!)?.sure;
-      if (on.length === 1 && !itself(on[0]!)) return ask(on);
-    }
+    // "Kim's birthday is January 5, not January 6" can be news. With nothing said of a due date it is about something of his only on the day he says is wrong.
+    if (!p.sure && p.of === "any" && !on.length) return null;
+    // "The game is Friday, not tomorrow", "Marco's deadline is Friday": one that only mentions it is asked, never moved.
+    const itself = (r: Row) => !!namedBy(q, title(r))?.exact || !!namedBy(q, title(r).split(/\s(?:about|for|to|at|on|before|after|from|re|regarding|because)\s/i)[0]!)?.sure;
+    if (of.length === 1 && !itself(of[0]!)) return ask(of);
     if (of.length === 1) return act(of);
     if (of.length) return ask(of);
     if (!p.sure || !p.right || !/^\p{L}/u.test(q)) return null;
@@ -1497,6 +1495,8 @@ async function reading(text: string, desk: Desk, c: LineContext, asked: string):
   // "Note the score of the game" says what the note is about, and not yet what it says.
   const noted = c.part ? null : /^(?:please\s+)?(?:note|write\s+down|jot\s+down|record|log)\s+((?:the|my|our)\s+(?:final\s+)?(?:score|time|result|count|number|total|weight|name|address|date|temperature|mileage|reading)s?\b.*?)[.!]*$/i.exec(text.trim());
   if (noted && !/\b(?:is|was|are|were|:)\b/i.test(noted[1]!)) return { kind: "question", title: titleCase(`what was ${noted[1]!}?`), fill: `note: ${noted[1]} was `, lines: ["Nothing saved yet"] };
+  const till = c.part ? null : awayUntil(text, e, desk.today) ?? awayUntil(tidyAsk(asked), e, desk.today), days = till && (await c.planned({ ...till, raw: text }));
+  if (days) return doing({ kind: "save", plan: [days.plan], ...(days.names ? { names: days.names } : {}) });
   const needed = await ranOut(tidyAsk(asked), text, desk, c);
   if (needed) return needed;
   const there = c.part ? null : whereabouts(text, desk.today);

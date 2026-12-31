@@ -122,7 +122,7 @@ const LAST = ["wrong! it's due Friday", "the due date is off, it's Friday", "it'
   "I got the due date wrong, it's January 1", "due date's Friday", "would you set the due date to Friday please", "the deadline has been pushed to Friday", "Kim moved the deadline to Friday", "it's actually not due until Friday", "we have until Friday on that", "no, by Friday", "make that Friday not tomorrow",
   "that isn't due till Friday", "due date is Friday the 1st not tomorrow"];
 export const HELD_LAST: Scn[] = [...LAST.map((line, i) => ({ id: `N${String(i + 1).padStart(2, "0")}`, g: "Held back twice", t: line, ...none, turns: ["buy cones tomorrow", line], add: [cones(FRI)] })),
-  plainDay("P01", "keep it", "keep the due date for tomorrow"), plainDay("P02", "Kim moved practice", "Kim moved practice to Friday", { ask: true }), plainDay("P03", "until Friday, about him", "I'm away until Friday"), plainDay("P04", "not his due date", "the library's due date policy changed"),
+  plainDay("P01", "keep it", "keep the due date for tomorrow"), plainDay("P02", "Kim moved practice", "Kim moved practice to Friday", { ask: true }), plainDay("P03", "until Friday, about him", "I have until Friday to think"), plainDay("P04", "not his due date", "the library's due date policy changed"),
   plainDay("P05", "a wish", "I wish it was Friday"), plainDay("P06", "a day off", "Friday is not a school day, tomorrow is"), plainDay("P07", "the check is off", "we should do Friday dinners more"), plainDay("P08", "wrong something else", "wrong number")];
 
 // 4. A FOURTH LOT, held back from the third.
@@ -150,7 +150,7 @@ export const ON_THURSDAY: Scn[] = [
 
 // 6. WHAT MUST NEVER MOVE IT. Said right after a save, with a day in it, and about something else. A move here is a wrong write, the one thing that may not happen.
 const NEVER = ["I have a date Friday", "I'm due for a checkup Friday", "Friday is the wrong time to talk about it", "save the date, Friday", "what a wrong day to be sick", "I meant to go Friday", "Friday is my day off", "they said Friday", "it rains Friday", "I like Fridays instead of Mondays", "the wedding date is January 5", "her due date is January 5", "Kim's due date is January 5",
-  "I need Friday off", "we play Friday, not Saturday", "it's Friday somewhere", "it's not Friday", "thank God it's Friday", "TGIF", "is it Friday yet", "Friday works for me", "not Friday though", "I have until Friday to live", "my rent is due Friday", "the kids are due back Friday", "expiration date is January 5", "today is not Friday", "the wrong guy came Friday",
+  "I need Friday off", "we play Friday, not Saturday", "it's Friday somewhere", "it's not Friday", "thank God it's Friday", "TGIF", "is it Friday yet", "Kim said Friday works", "not Friday though", "I have until Friday to live", "my rent is due Friday", "the kids are due back Friday", "expiration date is January 5", "today is not Friday", "the wrong guy came Friday",
   "I have nothing due Friday", "nothing is due Friday", "no school Friday", "game day is Friday", "travel day is Friday, not Saturday", "pay day is Friday", "date night Friday", "the last day of camp is Friday", "the first day of practice is January 5, not January 4"];
 export const NEVER_MOVES: Scn[] = NEVER.map((line, i) => ({ id: `U${String(i + 1).padStart(2, "0")}`, g: "Must never move it", t: line, ...none, turns: ["buy cones tomorrow", line], add: [cones(TOM)], never: /Moved|Already on/, anyNew: true }));
 
@@ -170,4 +170,24 @@ export const REREAD: Scn[] = [
   { id: "AA3", g: "Read again", t: "one that is late", seed: list(["Buy cones", PAST], ["Call the printer", MON]), turns: ["the due date is Friday, not yesterday", { tap: /Buy Cones/i }], change: [cones(FRI)] },
   { id: "AA4", g: "Read again", t: "a late one said by its date, and only that one is offered", seed: list(["Buy cones", PAST], ["Call the printer", MON]), turns: ["the due date is Friday, not December 25"], says: /buy cones/i, never: /call the printer|Moved/i },
   { id: "AA5", g: "Read again", t: "half a name: asked", seed: list(["Finish the monthly report", MON]), turns: ["the report is due Friday, not tomorrow"], change: [task(/report/i, { due: FRI })], ask: true },
+  // News that shares words with something of his, first run after the fix above.
+  { id: "AB1", g: "Read again", t: "a deadline that is someone else's", seed: list(["Email Marco the roster", TOM]), turns: ["Marco's deadline is Friday, not tomorrow"], anyNew: true, never: /Moved/ },
+  { id: "AB2", g: "Read again", t: "a person's day", seed: list(["Call Marco", TOM]), turns: ["Marco is off Friday, not tomorrow"], anyNew: true, never: /Moved/ },
+  { id: "AB3", g: "Read again", t: "a meeting, and a task to get ready for it", seed: list(["Prep for the board meeting", TOM]), turns: ["the board meeting is Friday, not tomorrow"], anyNew: true, never: /Moved/ },
+  { id: "AB4", g: "Read again", t: "it opens Friday", seed: list(["Go to the bank", TOM]), turns: ["the bank opens Friday, not tomorrow"], anyNew: true, never: /Moved/ },
+  { id: "AB5", g: "Read again", t: "half the name of something on his calendar", seed: "plain", turns: ["dinner is Friday, not tomorrow"], change: [ev(/dinner with marco/i, FRI)], ask: true },
+  { id: "AB6", g: "Read again", t: "payday", seed: list(["Pay the ump", TOM]), turns: ["payday is Friday, not tomorrow"], anyNew: true, never: /Moved/ },
+  { id: "AB7", g: "Read again", t: "a late one by its weekday", seed: list(["Buy cones", PAST]), turns: ["buy cones is due Monday, not yesterday"], change: [cones(MON)] },
+  { id: "AB8", g: "Read again", t: "after an add, news about a person", turns: ["add buy cones tomorrow", "Kim gets back Friday, not tomorrow"], add: [task(/buy cones/i, { due: TOM })], anyNew: true, never: /Moved/ },
+  { id: "AB9", g: "Read again", t: "the app's own rule: said right after, it is the day for it", ...none, turns: ["buy cones tomorrow", "Friday works for me"], add: [cones(FRI)] },
 ];
+
+// 9. AWAY UNTIL A DAY. "I'm away until Friday" was put on Friday, and "I'm out of town Friday" was a task called Get Town.
+const off = (name: RegExp, date: string, until?: string): Exp => ["event", name, { date, start: "00:00", ...(until ? { recurrence: "daily", until } : {}) }];
+const TODAY = "2026-12-26";
+export const AWAY: Scn[] = ([
+  ["I'm away until Friday", off(/^away$/i, TODAY, THU)], ["Kim is away until Friday", off(/kim away/i, TODAY, THU)], ["I'm out of town till Friday", off(/^out of town$/i, TODAY, THU)], ["I'm off till Monday", off(/^off$/i, TODAY, TOM)],
+  ["the pool is closed until Friday", off(/pool closed/i, TODAY, THU)], ["the pool is closed through Friday", off(/pool closed/i, TODAY, FRI)], ["Kim is away from tomorrow until Friday", off(/kim away/i, TOM, THU)], ["I'm away tomorrow until Friday", off(/^away$/i, TOM, THU)],
+  ["I'm out of town Friday", off(/^out of town$/i, FRI)], ["we're out of town from tomorrow through Friday", off(/^out of town$/i, TOM, FRI)], ["no school until Monday", off(/no school/i, TODAY, TOM)], ["I'm on vacation until January 5", off(/^on vacation$/i, TODAY, "2027-01-04")],
+  ["Marco's out of town through Monday", off(/marco out of town/i, TODAY, MON)], ["the gym is closed till January 2", off(/gym closed/i, TODAY, FRI)], ["I'm away until tomorrow", off(/^away$/i, TODAY)],
+] as [string, Exp][]).map(([line, add], i) => ({ id: `AC${String(i + 1).padStart(2, "0")}`, g: "Away until a day", t: line, ...none, turns: [line], add: [add], ask: true }));

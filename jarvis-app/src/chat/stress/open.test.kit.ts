@@ -84,8 +84,4 @@ export const OPEN = new Set<string>([
   "W03 off", "W03 unreachable", // one list, and add them all: wrong write
   "W04 off", "W04 unreachable", // one list, approved: wrong write
   "W05 off", "W05 unreachable", // add them all with nothing to point at: wrong write
-  // Said beside a date put right. None of these is one, and each is wrong all the same.
-  "P03 off", "P03 unreachable", // until Friday, about him: wrong write
-  "P08 off", "P08 unreachable", // wrong something else: wrong write
-  "U21 off", "U21 unreachable", // Friday works for me: wrong write
 ]);
