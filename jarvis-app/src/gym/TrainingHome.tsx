@@ -23,7 +23,7 @@ export default function TrainingHome({ backLabel, onBack, kicker, title, lead, l
   lifts?: HomeLift[];
   /** A lift opens the day it belongs to. */
   onDay?: () => void;
-  /** Start opens the first set, one tap (Dave, 31 December 2026: "Whatever is best"). `onTime` is the sheet that fits it to his time. */
+  /** Start opens the first set, one tap (31 December 2026). `onTime` is the sheet that fits it to his time. */
   start?: { label: string; onStart: () => void; onTime?: (() => void) | undefined };
   /** What is in the workout he left open, under the button that goes back to it. */
   waiting?: string;
