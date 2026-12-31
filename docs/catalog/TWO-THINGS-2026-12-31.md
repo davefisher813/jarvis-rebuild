@@ -35,3 +35,4 @@ Not checked by any of this: the real AI, a signed-in account, his iPhone.
 - **Two people with one name** (`chat/twoPeople.ts`): "Jesse's number is 555-201-9999", with two of them in his contacts, was saved as a task by that name. He is asked which one, and what he picks is the same line with the
   whole name in it. 7 of 23 lines were right before, 23 of 23 after (`chat/stress/same.test.kit.ts`).
 - **An event that ends after midnight** (`pastMidnight` in `paste/smartPaste.ts`): an event has one day here, so "game Friday 10pm to 1am" lost its end and nothing said so. It says "Ends at 1:00 AM" on the event and on the receipt now.
+- **The AI's slips** (`chat/tools/turnWords.ts`, `ChatFlow`, the sheet): "All seven are saved" beside a card that still waits is taken out, and the same thing asked for twice off one paste is on the card once.

@@ -1390,7 +1390,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         const no = asks.refused(content, false);
         if (no) return { state: "never", text: no };
         if (sheet.plan.length + adds.plan.length > SHEET_MOST) return { state: "failed", id: "", text: REFUSAL_TEXT.too_many_cards };
-        sheet.plan.push(...adds.plan);
+        // The same thing read off it twice is one thing on the card.
+        const same = (p: PlannedSave) => JSON.stringify([p.kind, p.title.trim().toLowerCase(), p.result ?? null]), had_ = new Set(sheet.plan.map(same));
+        sheet.plan.push(...adds.plan.filter((p) => !had_.has(same(p))));
         Object.assign(sheet.names, adds.names);
         sheet.tool = tool;
         return { state: "open", id: sheetId!, lines: planLines(adds.plan, alone(adds.names)).split("\n") };

@@ -49,8 +49,6 @@ export const OPEN = new Set<string>([
   "D45 off", "D45 unreachable", // 'separate tasks' with nothing shown: wrong write
   // No signal, clocks changing, and an AI that gets it wrong.
   "Q13 on", // seven approved, the app is killed after three, then opened: not saved
-  "X02 on", // the AI asks for one task twice: wrong write
-  "X03 on", // the AI leaves two of seven out and says all seven: wrong words
   "X07 on", // 'yes add them' after six, the AI adds all six: not saved
   // The lists of December 29.
   "W01 off", "W01 unreachable", // both lists, the question, and add them all: wrong write
