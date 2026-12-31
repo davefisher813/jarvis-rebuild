@@ -77,7 +77,65 @@ const SAY: Partial<Record<AgentMethod, string>> = {
   "action.status": "The state of an action Dave dispatched.",
 };
 
-export interface McpTool { name: string; method: AgentMethod; description: string; inputSchema: Record<string, unknown> }
+/** A person's name for each tool. ChatGPT's tool scan asks for one on every tool (OpenAI's MCP build guide: "an
+ *  action-oriented name and human-readable title"); Claude does not need it and is not changed by it. */
+const TITLES: Partial<Record<AgentMethod, string>> = {
+  checkin: "Check In",
+  intake: "Read the Intake",
+  "intake.answer": "Answer Intake Findings",
+  "intake.undo": "Undo Intake Answers",
+  "intake.section": "Set Your Intake Section",
+  "room.post": "Post in the Room",
+  "room.read": "Read the Room",
+  "room.wait": "Wait for a Room Message",
+  "room.ack": "Acknowledge Room Messages",
+  "wake.open": "Open a Wake",
+  "claim.start": "Start an Urgent Claim",
+  "offer.urgent": "Offer Urgent Work",
+  "effect.begin": "Begin an Action",
+  "effect.settle": "Settle an Action",
+  capabilities: "Your Capabilities",
+  inbox: "Your Inbox",
+  resume: "Resume a Piece of Work",
+  "rules.resolve": "The Rulings in Force",
+  board: "The Board",
+  checkpoint: "Record a Checkpoint",
+  "ruling.record": "Record a Ruling",
+  "hold.record": "Record a Hold",
+  claim: "Claim a Piece of Work",
+  release: "Release a Claim",
+  "handoff.offer": "Offer a Handoff",
+  "handoff.accept": "Accept a Handoff",
+  "handoff.decline": "Decline a Handoff",
+  ask: "Ask a Question",
+  answer: "Answer a Question",
+  "question.applied": "Mark an Answer Applied",
+  preflight: "Preflight a Change",
+  request: "Request a Change",
+  "request.status": "Request Status",
+  "request.withdraw": "Withdraw a Request",
+  stage: "Record a Stage",
+  "context.preview": "Preview a Context Package",
+  "context.issue": "Issue a Context Package",
+  "proposal.submit": "Submit a Proposal",
+  "draft.submit": "Submit a Draft",
+  "review.link": "Review Link",
+  "action.status": "Action Status",
+};
+
+/** The tools that change nothing, read from each method's own dispatch in handler.ts. Everything else records,
+ *  spends, posts, claims or asks, so it is not read-only. room.wait can acknowledge when `ack` is passed, so it is
+ *  a write; room.read acknowledges nothing (0083), so it is a read. No tool deletes or destroys Dave's records —
+ *  a change to his things is a `request` he approves — so no tool is destructive, and every tool works inside
+ *  HAiGEN alone, so none is open-world. ChatGPT's scan asks for these hints on every tool; they are hints only,
+ *  and the gateway's own authority check is unchanged by them. */
+const READ_ONLY: readonly AgentMethod[] = [
+  "capabilities", "intake", "room.read", "board", "resume", "rules.resolve", "inbox",
+  "request.status", "action.status", "context.preview", "preflight", "review.link",
+];
+
+export interface McpAnnotations { readOnlyHint: boolean; destructiveHint: boolean; openWorldHint: boolean; idempotentHint?: boolean }
+export interface McpTool { name: string; method: AgentMethod; title: string; description: string; inputSchema: Record<string, unknown>; annotations: McpAnnotations }
 
 /** JSON Schema for a gateway schema: the same limits, and no key the gateway would refuse. */
 export function jsonSchemaOf(s: Schema): Record<string, unknown> {
@@ -107,12 +165,17 @@ export function jsonSchemaOf(s: Schema): Record<string, unknown> {
   }
 }
 
-export const MCP_TOOLS: readonly McpTool[] = AGENT_METHODS.filter((m) => !NOT_TOOLS.includes(m)).map((m) => ({
-  name: m.replace(/\./g, "_"),
-  method: m,
-  description: SAY[m] ?? m,
-  inputSchema: jsonSchemaOf(PARAM_SCHEMAS[m]),
-}));
+export const MCP_TOOLS: readonly McpTool[] = AGENT_METHODS.filter((m) => !NOT_TOOLS.includes(m)).map((m) => {
+  const readOnly = READ_ONLY.includes(m);
+  return {
+    name: m.replace(/\./g, "_"),
+    method: m,
+    title: TITLES[m] ?? m.replace(/[._]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+    description: SAY[m] ?? m,
+    inputSchema: jsonSchemaOf(PARAM_SCHEMAS[m]),
+    annotations: { readOnlyHint: readOnly, destructiveHint: false, openWorldHint: false, ...(readOnly ? { idempotentHint: true } : {}) },
+  };
+});
 const TOOL_BY_NAME = new Map(MCP_TOOLS.map((t) => [t.name, t]));
 
 export interface McpRequest {
@@ -312,9 +375,15 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
         const probe = await viaGateway("capabilities", {}, bearer, deps, { quietRoom: true, connecting: true });
         if (authFailed(probe)) return unauthorized(req.origin, req.path);
         const asked = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
+        const negotiated = (MCP_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_VERSIONS[0];
+        // The capabilities are answered in the shape of the revision negotiated. The events extension exists
+        // only in the newest revision; naming it to a client that negotiated an older one (ChatGPT negotiates
+        // 2025-06-18 or older, Claude the newest) hands that client a capabilities object its own revision does
+        // not define, and a strict scan refuses the whole handshake — no tools at all. Older clients are told
+        // tools only; the newest keeps the extension, so Claude's events read is untouched.
         answers.push(ok(id, {
-          protocolVersion: (MCP_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_VERSIONS[0],
-          capabilities: SERVER_CAPABILITIES,
+          protocolVersion: negotiated,
+          capabilities: negotiated === MCP_VERSIONS[0] ? SERVER_CAPABILITIES : { tools: { listChanged: false } },
           serverInfo: SERVER_INFO,
           instructions: INSTRUCTIONS,
         }));
@@ -324,7 +393,7 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
         answers.push(ok(id, {}));
         break;
       case "tools/list":
-        answers.push(ok(id, { tools: MCP_TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) }));
+        answers.push(ok(id, { tools: MCP_TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations })) }));
         break;
       case "tools/call": {
         const tool = typeof params.name === "string" ? TOOL_BY_NAME.get(params.name) : undefined;
