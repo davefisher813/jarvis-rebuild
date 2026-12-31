@@ -46,6 +46,7 @@ export default function SectionWhySheet({ summary, onClose }: { summary: Section
   return createPortal(
     <div className="sheet-scrim" onClick={onClose}>
       <div className="card" role="dialog" aria-label={WHY_SECTION} onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-handle" />
         <div className="grp"><div className="eyebrow">{whyIn(SECTION_NAME[summary.key])}</div></div>
         <div className="list-card-ruled">
           {rows.map(([label, facts], i) => (
