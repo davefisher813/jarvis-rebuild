@@ -186,12 +186,34 @@ export interface McpRequest {
   origin: string;
   /** The door's own path when it is not /mcp ("/mcp/duet"), so its discovery document names the same address. */
   path?: string;
+  /** The request's Accept header, verbatim. A client that offers text/event-stream is answered in SSE frames
+   *  (the streamable HTTP transport's other legal shape); a client that accepts only JSON gets plain JSON. */
+  accept?: string | null;
 }
 
 type RpcId = string | number | null;
 interface RpcMessage { jsonrpc?: unknown; id?: RpcId; method?: unknown; params?: unknown }
 
 const CORS = { "access-control-allow-origin": "*", "access-control-expose-headers": "www-authenticate, mcp-session-id" };
+
+/** Does this client accept a server-sent-events answer? OpenAI's MCP client sends `Accept: application/json,
+ *  text/event-stream` and, the Vercel logs of 31 December 2026 show, takes its one 200 and still cannot use a
+ *  plain JSON body in that mode: it ends the refresh with "Couldn't update the app" and never calls again. The
+ *  streamable HTTP transport's answer to that Accept is SSE framing, so a client that offers the type gets it.
+ *  A client that accepts only application/json (Claude's connector among them) is answered exactly as before. */
+export function wantsEventStream(accept: string | null | undefined): boolean {
+  if (!accept) return false;
+  return accept.split(",").some((part) => part.split(";")[0]!.trim().toLowerCase() === "text/event-stream");
+}
+
+/** The session id an initialize answer carries (Mcp-Session-Id). OpenAI's client will not proceed without one.
+ *  It is a label, not a credential and not state: the door stays stateless, later requests are accepted with or
+ *  without the header, and the bearer key remains the only thing that is ever checked. */
+function newSessionId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 const rpcError = (id: RpcId, code: number, message: string) => ({ jsonrpc: "2.0", id, error: { code, message } });
 const ok = (id: RpcId, result: unknown) => ({ jsonrpc: "2.0", id, result });
 
@@ -358,6 +380,8 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
   if (!messages.length) return { status: 400, body: rpcError(null, -32600, "Invalid request."), headers: CORS };
 
   const answers: unknown[] = [];
+  /** Set when an initialize in this POST succeeds: its answer carries the id, on whichever framing is used. */
+  let sessionId: string | null = null;
   for (const m of messages) {
     if (!m || typeof m !== "object" || m.jsonrpc !== "2.0" || typeof m.method !== "string") {
       answers.push(rpcError(null, -32600, "Invalid request."));
@@ -374,6 +398,7 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
         // It is also an assistant coming in: what it calls next leads with what matters (entry.ts). The probe itself is read by nobody.
         const probe = await viaGateway("capabilities", {}, bearer, deps, { quietRoom: true, connecting: true });
         if (authFailed(probe)) return unauthorized(req.origin, req.path);
+        sessionId = newSessionId();
         const asked = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
         const negotiated = (MCP_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_VERSIONS[0];
         // The capabilities are answered in the shape of the revision negotiated. The events extension exists
@@ -430,6 +455,17 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
     }
   }
   if (!answers.length) return { status: 202, body: null, headers: CORS };
-  return { status: 200, body: batch ? answers : answers[0], headers: CORS };
+  const headers = { ...CORS, ...(sessionId ? { "mcp-session-id": sessionId } : {}) };
+  if (wantsEventStream(req.accept)) {
+    // The same answers, framed as the transport's SSE shape: one `event: message` frame per JSON-RPC answer,
+    // each data line the very object the JSON path would have sent. Nothing streams or is held open; the
+    // frames are the whole response, written on this POST and done.
+    const framed = answers;
+    async function* frames(): AsyncGenerator<string> {
+      for (const a of framed) yield `event: message\ndata: ${JSON.stringify(a)}\n\n`;
+    }
+    return { status: 200, body: null, stream: frames(), headers: { ...headers, "content-type": "text/event-stream", "cache-control": "no-cache" } };
+  }
+  return { status: 200, body: batch ? answers : answers[0], headers };
 }
 

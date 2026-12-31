@@ -392,3 +392,82 @@ describe("the ChatGPT shape of the door (guard, 30 December 2026)", () => {
     expect(rn.capabilities).toEqual({ tools: { listChanged: false }, extensions: { "io.modelcontextprotocol/events": {} } });
   });
 });
+
+describe("the session id and the SSE framing (ChatGPT guard, 31 December 2026)", () => {
+  // The Vercel logs of the 1:15 AM refresh settle where the failure lives: ChatGPT (user-agent openai-mcp/1.0.0)
+  // sent exactly ONE POST /mcp, was answered 200 in 40ms, showed "Couldn't update the app. Try again" and never
+  // called again — no second POST, no tools/list, no token refresh. It reaches the door and cannot use what comes
+  // back. Two things its client needs that a plain JSON answer does not give it: an Mcp-Session-Id on the
+  // initialize answer, and SSE framing when its Accept offers text/event-stream. Both are added Claude-neutral:
+  // the id is a label, never asked for again, and a JSON-only client is answered byte-for-byte as before.
+  const SSE_ACCEPT = "application/json, text/event-stream";
+  const mcpA = (bodyText: string, accept: string | null) => ({ method: "POST", authorization: `Bearer ${TOKEN}`, bodyText, origin: ORIGIN, accept });
+  async function drain(stream: AsyncIterable<string> | undefined): Promise<string> {
+    expect(stream, "an SSE answer is a stream").toBeDefined();
+    let text = "";
+    for await (const f of stream!) text += f;
+    return text;
+  }
+  function sseAnswers(text: string): unknown[] {
+    return text.split("\n\n").filter((f) => f.startsWith("event: message\ndata: ")).map((f) => JSON.parse(f.slice("event: message\ndata: ".length)));
+  }
+
+  it("initialize carries an Mcp-Session-Id header; no other answer mints one", async () => {
+    const out = await handleMcpRequest(mcp(rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "chatgpt" } })), rig().deps);
+    expect(out.status).toBe(200);
+    const sid = out.headers?.["mcp-session-id"];
+    expect(typeof sid).toBe("string");
+    expect(sid!.length).toBeGreaterThanOrEqual(16);
+    const list = await handleMcpRequest(mcp(rpc("tools/list")), rig().deps);
+    expect(list.headers?.["mcp-session-id"]).toBeUndefined();
+  });
+
+  it("an SSE-accepting initialize and tools/list are answered in SSE frames carrying the same JSON-RPC answers as the JSON path", async () => {
+    const initBody = rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "chatgpt" } });
+    const asJson = await handleMcpRequest(mcp(initBody), rig().deps);
+    const asSse = await handleMcpRequest(mcpA(initBody, SSE_ACCEPT), rig().deps);
+    expect(asSse.status).toBe(200);
+    expect(asSse.headers?.["content-type"]).toBe("text/event-stream");
+    expect(typeof asSse.headers?.["mcp-session-id"]).toBe("string");
+    expect(sseAnswers(await drain(asSse.stream))).toEqual([asJson.body]);
+
+    const listBody = rpc("tools/list");
+    const listJson = await handleMcpRequest(mcp(listBody), rig().deps);
+    const listSse = await handleMcpRequest(mcpA(listBody, SSE_ACCEPT), rig().deps);
+    expect(listSse.status).toBe(200);
+    expect(listSse.headers?.["content-type"]).toBe("text/event-stream");
+    const answers = sseAnswers(await drain(listSse.stream)) as { result: { tools: unknown[] } }[];
+    expect(answers).toEqual([listJson.body]);
+    expect(answers[0]!.result.tools).toHaveLength(MCP_TOOLS.length);
+  });
+
+  it("frames every answer of a batch, one event each", async () => {
+    const out = await handleMcpRequest(mcpA(`[${rpc("ping", undefined, 1)},${rpc("tools/list", undefined, 2)}]`, SSE_ACCEPT), rig().deps);
+    expect(out.status).toBe(200);
+    const answers = sseAnswers(await drain(out.stream)) as { id: number }[];
+    expect(answers.map((a) => a.id)).toEqual([1, 2]);
+  });
+
+  it("a JSON-only client gets the plain JSON answer, exactly as before", async () => {
+    const plain = await handleMcpRequest(mcp(rpc("tools/list")), rig().deps);
+    const jsonOnly = await handleMcpRequest(mcpA(rpc("tools/list"), "application/json"), rig().deps);
+    expect(jsonOnly.stream).toBeUndefined();
+    expect(jsonOnly.body).toEqual(plain.body);
+    expect(jsonOnly.headers).toEqual(plain.headers);
+    expect(jsonOnly.headers?.["content-type"]).toBeUndefined();
+  });
+
+  it("the session id is never required: later calls work with no session header at all", async () => {
+    const { deps } = rig();
+    const init = await handleMcpRequest(mcp(rpc("initialize", { protocolVersion: "2025-06-18" })), deps);
+    expect(init.status).toBe(200);
+    // McpRequest carries no session header, which is the point: the door never asks for the id back,
+    // and the bearer key stays the only credential it checks.
+    const list = await handleMcpRequest(mcp(rpc("tools/list")), deps);
+    expect(list.status).toBe(200);
+    expect((list.body as { result: { tools: unknown[] } }).result.tools).toHaveLength(MCP_TOOLS.length);
+    const call = await handleMcpRequest(mcp(rpc("tools/call", { name: "checkin", arguments: {} })), deps);
+    expect(call.status).toBe(200);
+    expect((call.body as { result: { isError: boolean } }).result.isError).toBe(false);
+  });
+});

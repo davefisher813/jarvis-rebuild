@@ -129,6 +129,71 @@ one after the fact. Once this lands, that one connection needs a single reconnec
 repair of a connection that never worked, not a breakage of one that did. Signing that reconnect in as Dave (not the
 test account) also puts it on the right account, where Dot can be picked.
 
+## Rounds 3 and 4: the server proven healthy, and the one fallback (31 December 2026)
+
+Round 2 landed (bfb52658, live) and the proof still failed: plugin deleted and re-added fresh, signed in as Dave,
+Dot picked, "Connected on Dec 31, 2026 / Dave's HAiGEN account (Primary)", and Refresh still failed, zero tools.
+The Dec-30 caching theory died with that re-add. Two audit rounds followed. Round 3 probed production end to end
+and found no server-side defect: discovery documents correct, a forged refresh token refused, initialize and
+tools/list (41 tools) and tools/call all 200 with a genuine key at every protocol revision. Round 4 went further:
+a genuine simulated ChatGPT flow from the terminal (dynamic registration, PKCE code exchange with the resource
+parameter, token exchange, refresh in three variants, initialize, tools/list) succeeded under all three client
+auth methods, and a full audit of the 41 tool names and schemas against OpenAI's published connector rules passed.
+One place the door takes a spec fallback instead of the primary path: the authorization server metadata does not
+advertise `authorization_response_iss_parameter_supported`, and the code answer carries no `iss`, so ChatGPT must
+use its per-connector callback instead of the stable one (RFC 9207). Registration accepts both, and the simulated
+flow over the stable redirect succeeded, so this is not a proven defect. It exists as its own one-variable
+experiment on branch `fix-mcp-tools-5-iss-2026-12-31` (round 5). It is NOT part of the round 6 fix below: Alfred
+lands them one at a time so each readout stays clean.
+
+## Round 6: the log evidence, the session id and the SSE framing (31 December 2026)
+
+What changed the picture was the door's own request log. The Vercel runtime logs for jarvis-rebuild, read on
+31 December 2026 at about 1:15 AM EST, timed against a live Refresh click:
+
+- On "Refresh tools", ChatGPT (user-agent `openai-mcp/1.0.0`) sent exactly ONE request: POST /mcp at
+  01:15:37.41 EST, answered 200 in 40ms, request id `2hgtz-1798697587387-5a4be5f7c31a`. ChatGPT's screen then
+  showed "Couldn't update the app. Try again". NO follow-up request arrived: no second POST, no tools/list as a
+  separate call, no /oauth/token (no refresh attempt).
+- The earlier full reconnect (about 01:00 AM EST) shows the same pattern: register 201, code 200, token 200,
+  then /mcp 200s, and tools never loaded.
+
+So ChatGPT reaches the door and gets a 200, then rejects or cannot use what comes back, at the /mcp protocol
+step itself. Rounds 3 and 4 had already proven the payloads spec-legal for generic clients. The two classic ways
+OpenAI's MCP client differs from a generic client: it expects the initialize response to carry an
+`Mcp-Session-Id` header and will not proceed without one, and it expects POST responses framed as SSE
+(text/event-stream) when it sends `Accept: application/json, text/event-stream`, and cannot consume a plain JSON
+body in that mode. Before this fix the door did neither: initialize and tools/list answered 200 with
+Content-Type application/json and the CORS headers only (the name `mcp-session-id` appeared in the CORS
+allow/expose lists, but the header itself was never set), the body was the plain JSON-RPC object (an array for a
+batch), and the Accept header was never even read. One more finding from the same read: the door's log line
+(`api/agent.ts`) records the door's name and the status only; the JSON-RPC method is not logged per hit, which
+is why the logs show a 200 and nothing about which call it answered. This fix does not change the logging.
+
+The fix, in `src/substrate/gateway/mcp.ts`, with one line in `api/agent.ts` passing the request's Accept header
+through, both halves Claude-neutral:
+
+- A successful initialize answer now carries an `Mcp-Session-Id` header with an opaque random id. It is a
+  label, not state and not a credential: the door stays stateless, later requests are accepted with or without
+  the header, and the bearer key remains the only thing that is ever checked. No key, token or connection row
+  changes, so Claude's and Dot's connections stand exactly as Dave's rulings require.
+- When the request's Accept includes text/event-stream, the POST's answers are framed as SSE, per the
+  streamable HTTP transport: Content-Type text/event-stream, and each JSON-RPC answer delivered as one
+  `event: message` / `data:` frame whose data is the very object the JSON path would have sent. Nothing is held
+  open; the frames are the whole response. When the client accepts only application/json, the answer is the
+  plain JSON response, unchanged in shape: Claude's connector sees exactly what it saw before.
+
+The guard is in `src/substrate/gateway/mcp.test.ts`, "the session id and the SSE framing (ChatGPT guard,
+31 December 2026)": initialize returns a session id header and no other answer mints one; an SSE-accepting
+initialize and tools/list get SSE-framed 200s whose data frames parse to the same JSON-RPC results as the JSON
+path; a batch frames one event per answer; a JSON-only client gets the unchanged JSON response; requests with
+no session header still work after initialize. The three new-behavior tests fail on the pre-fix code (proven by
+stashing the fix); the two pinning tests pass both ways, which is what makes the change Claude-neutral rather
+than merely Claude-untested.
+
+The readout, unchanged from before: Dave hears the connector is fixed only when Tyrion's tools actually load
+through it, a check-in and a Room post landing through the connector. Anything less is another hypothesis.
+
 ## Honest edges
 
 - The first keyed live use is Dave's own connect: the live checks are the address, the discovery documents, registration and the 401;

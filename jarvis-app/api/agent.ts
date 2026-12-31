@@ -146,7 +146,7 @@ export default async function handler(req: Request): Promise<Response> {
     const second = url.searchParams.get("as") === "duet" || url.pathname.replace(/\/+$/, "").endsWith("/mcp/duet");
     const bodyText = req.method === "POST" ? await req.text() : "";
     const done = door === "mcp"
-      ? await handleMcpRequest({ method: req.method, authorization: req.headers.get("authorization"), bodyText, origin, ...(second ? { path: "/mcp/duet" } : {}) }, deps)
+      ? await handleMcpRequest({ method: req.method, authorization: req.headers.get("authorization"), bodyText, origin, accept: req.headers.get("accept"), ...(second ? { path: "/mcp/duet" } : {}) }, deps)
       : door === "prm" ? protectedResourceMetadata(origin, second ? "/mcp/duet" : "/mcp")
       : door === "asm" ? authorizationServerMetadata(origin)
       : req.method === "OPTIONS" ? { status: 204, body: null, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "authorization, content-type" } }
