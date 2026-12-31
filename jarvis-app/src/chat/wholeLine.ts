@@ -38,6 +38,7 @@ import { manyNamed } from "./manyNamed";
 import { finalMeaning, namesBig, plainly } from "./finalMeaning";
 import { otherWay } from "./otherWay";
 import { spelled } from "./spelled";
+import { roundIt } from "./roundIt";
 import { toThePoint } from "./toThePoint";
 import { BEFORE, bringAlong, minutesAhead, remindBefore } from "./remindBefore";
 import { readPlan, scoped, tellWords, type PlanStep } from "./plan";
@@ -145,7 +146,7 @@ async function rightedDate(said: string, desk: Desk, c: LineContext): Promise<Pa
 /** What he said, each thing by itself, in the order he said it. */
 export async function wholeLine(said_: string, desk: Desk, c: LineContext, asked_: string = said_): Promise<Part[]> {
   // What he means by the end of it. The words in the conversation are his, as he said them.
-  const today = desk.today, names = (await desk.people()).map((p) => p.data.name), means = (s: string) => bornOn(plainly(finalMeaning(otherWay(toThePoint(namesBig(spelled(s), names), today)), today, names)), today), text = means(said_), asked = asked_ === said_ ? text : means(asked_);
+  const today = desk.today, names = (await desk.people()).map((p) => p.data.name), means = (s: string) => bornOn(plainly(finalMeaning(otherWay(roundIt(toThePoint(namesBig(spelled(s), names), today), today)), today, names)), today), text = means(said_), asked = asked_ === said_ ? text : means(asked_);
   if (!c.pin && !c.about && tookItBack(spelled(said_))) return [{ text: said_, read: { kind: "answer", text: "Got it · Nothing was saved", talk: true } }];
   // A date put right is read from his own words, before the half he says is wrong is taken out of them: it is what says which one he means.
   const putRight = c.pin ? null : await rightedDate(spelled(said_), desk, c);

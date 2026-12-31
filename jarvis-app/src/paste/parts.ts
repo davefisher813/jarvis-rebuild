@@ -87,8 +87,10 @@ export const THEIR_NEWS = (text: string): boolean => { const m = THEY_DID.exec(t
 const WANTS_THAT = /^(?:wants|needs|owes)\s+(?:the|an?|his|her|their|my|our|me|us|some|more|new|\$?\d)\b/i;
 /** "He needs the roster by Friday": what somebody wants of him, and when. */
 const THEY_NEED = /^(?:he|she|they|(?:my|the|our)\s+\S+|[A-Z][\w'\u2019-]*)\s+(?:(?:still|also|really)\s+)*(?:needs?|wants?|owes?)\s+\S/i;
+/** "Show me tomorrow": asked, with no question in it. */
+const SHOW_ME = /^(?:please\s+)?(?:show|read)\s+me\s+(?!how\b)\S/i;
 /** "Whats Thursday look like" is a question by itself, wherever in the sentence it stands. */
-const asksIt = (raw: string): boolean => readQuestion(bare(raw).replace(/\?+$/, "").replace(/^(what|when|where|who|how)s\b/i, "$1's"));
+const asksIt = (raw: string): boolean => SHOW_ME.test(bare(raw)) || readQuestion(bare(raw).replace(/\?+$/, "").replace(/^(what|when|where|who|how)s\b/i, "$1's"));
 const NAME = /^[A-Za-z][\w'\u2019.-]*(?:\s+[A-Za-z][\w'\u2019.-]*){0,2}$/;
 /** The part of a first thing that its neighbours share: "lessons with", "remind me to call". */
 const SHARED = /^(.*?\b(?:with|for|call|text|email|message|see|train|pick up|drop off)\s+)([A-Za-z][\w'\u2019.-]*(?:\s+[A-Z][\w'\u2019.-]*)*)$/i;
@@ -152,12 +154,14 @@ function stands(raw: string, today: string, before: string | undefined, seam = "
   return EVENT_WORD.test(lower) && (/^(?:i|we)\b|^there\b/.test(lower) || (/^(?:an?|the|my|our)\s/.test(lower) && !!(w.day || w.repeat)));
 }
 
+/** "And add buy cones", behind a question about his own things: only ever said to the app. "What do I need to add and put away" asks one thing. */
+const ORDERS = /^(?:please\s+)?(?:add|put|save|log|note|jot|mark|cancel|delete|schedule)\b(?!\s+(?:it|that|this|them|those|her|him)\b)\s*:?\s+\S/i, CAN_I = /^(?:how|why|should|can|could|would|did|have\s+i|may)\b|\b(?:(?:do|should|can|could|must|did)\s+i\s+(?:need|have|want|got)?\s*to|(?:should|can|could|must|did)\s+i)\b/i;
 /** A question and something else in one breath: "what's tomorrow look like? Remind me to call Kim", "who am I waiting on and what's due today".
  *  A verb that only follows a question is the question's ("what do I need to buy and pick up"), so an order has to say it is one. */
 function withQuestions(line: string, today: string): Said[] | null {
   const parts: Said[] = [];
   for (const p of cutAtSeams(plainMeridiem(line.trim()))) {
-    const last = parts[parts.length - 1], order = REMIND.test(bare(p.text)) || (FRESH.test(p.seam) && stands(p.text, today, undefined));
+    const last = parts[parts.length - 1], order = REMIND.test(bare(p.text)) || (FRESH.test(p.seam) && stands(p.text, today, undefined)) || (!!last && ORDERS.test(bare(p.text)) && !CAN_I.test(bare(parts[0]!.text)) && asksIt(last.text));
     if (!last || asksIt(p.text) || order) parts.push({ ...p }); else last.text += p.seam + p.text;
   }
   return parts.length > 1 && parts.length <= 8 && parts.some((p) => asksIt(p.text)) ? parts.map((p) => ({ ...p, text: p.text.trim() })) : null;
@@ -199,6 +203,7 @@ function toldList(text: string, today: string): Said[] | null {
 export function splitParts(line: string, today: string): Said[] | null {
   if (OPEN.test(line) || ON_RECORD.test(line.trim())) return null;
   if (readQuestion(line)) return withQuestions(line, today);
+  if (SHOW_ME.test(line.trim())) { const both = withQuestions(line, today); if (both) return both; }
   const text = plainMeridiem(line.trim()).replace(/\?+$/, "");
   // "Tomorrow: call Kim, buy milk, pay rent" names the list first. Everything after the colon is its own line on it.
   const list = /^([^:]{2,60}[^:\d]):\s+(\S.*)$/.exec(text);
