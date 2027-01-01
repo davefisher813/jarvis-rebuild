@@ -350,9 +350,10 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // SHELL-F-21: which account the Money tab should open.
   const accountIntent = useOneShot<string>();
   const receiptIntent = useOneShot<{ kind: "receipt" | "file"; id: string }>();
+  const waitingIntent = useOneShot<string>();
   const trashIntent = useOneShot<string>();
   // Every intent the shell owns, for the one place that cancels them all.
-  const allIntents = [remindersIntent, brainIntent, gymIntent, workoutIntent, routineBlockIntent, taskIntent, projectIntent, eventIntent, goalIntent, personIntent, noteIntent, mailIntent, draftIntent, composeIntent, chatAskIntent, chatQuestionIntent, decisionIntent, factIntent, accountIntent, receiptIntent, trashIntent];
+  const allIntents = [remindersIntent, brainIntent, gymIntent, workoutIntent, routineBlockIntent, taskIntent, projectIntent, eventIntent, goalIntent, personIntent, noteIntent, mailIntent, draftIntent, composeIntent, chatAskIntent, chatQuestionIntent, decisionIntent, factIntent, accountIntent, receiptIntent, waitingIntent, trashIntent];
   // Going back closes whatever the jump opened, so the tab you return to is
   // the tab, not the tab with a stranger's sheet still on top of it.
   clearAllRef.current = () => { for (const i of allIntents) i.clear(); };
@@ -389,7 +390,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       if (targetId === "task") goLife("tasks", "tasks");
       else if (targetId === "event") setActive("schedule");
       else if (targetId === "note") setActive("notes");
-      else if (targetId === "waiting" || targetId === "thread") setActive("messages");
+      else if (targetId === "waiting") goLife("tasks", "tasks", "waiting");
+      else if (targetId === "thread") setActive("messages");
       else if (targetId === "bill" || targetId === "account" || targetId === "receipt" || targetId === "file") setActive("money");
       else { brainIntent.fire(targetId === "person" ? "contacts" : "decisions"); setActive("brain"); }
     }
@@ -932,7 +934,12 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     capture: () => openCapture("type"),
     setting: (r) => open(() => { setMoreRoute(r); setActive("more"); }, r === "settings" ? undefined : "Settings"),
     note: navigateToNote,
-    record: (kind, id) => { if (kind === "category") open(() => { brainIntent.fire(id); setActive("brain"); }, "Brain"); else void navigateToEntity(kind, id); },
+    record: (kind, id) => {
+      if (kind === "category") open(() => { brainIntent.fire(id); setActive("brain"); }, "Brain");
+      // Open the same sheet All Tasks uses. Only a record with a thread can then offer Open in Email.
+      else if (kind === "waiting") open(() => { waitingIntent.fire(id); goLife("tasks", "tasks", "waiting"); });
+      else void navigateToEntity(kind, id);
+    },
   };
 
   /** A page he asked the conversation for by name (chat/doors.ts), opened the way its line in the sidebar opens it. */
@@ -1112,7 +1119,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
         {active === "today" && dayFlow(undefined)}
         {active === "needs" && dayFlow(dayDoors)}
         {active === "chat" && dayFlow(undefined, true)}
-        {active === "life" && <LifeFlow list={lifeList} listAt={lifeAt} segment={lifeSegment} segmentNav={lifeNav} taskOpenId={taskIntent.value} taskNonce={taskIntent.nonce} onTaskOpened={taskIntent.clear} startOpenId={startIntent.value} startNonce={startIntent.nonce} onStartConsumed={startIntent.clear} projectOpenId={projectIntent.value} projectNonce={projectIntent.nonce} onProjectOpened={projectIntent.clear} goalOpenId={goalIntent.value} goalNonce={goalIntent.nonce} onGoalOpened={goalIntent.clear} onOpenNote={navigateToNote} onWhatNow={openFocus} onOpenDecision={(id) => void navigateToEntity("decision", id)} onGoEmail={(threadId) => jump(() => { mailIntent.fire(threadId); setActive("messages"); })} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenCategory={(id) => { setAreaFromLife(true); void navigateToEntity("category", id); }} onOpenPlace={() => { setRemFromTasks(true); remindersIntent.fire(true); setActive("today"); }} />}
+        {active === "life" && <LifeFlow waitingIntent={waitingIntent} list={lifeList} listAt={lifeAt} segment={lifeSegment} segmentNav={lifeNav} taskOpenId={taskIntent.value} taskNonce={taskIntent.nonce} onTaskOpened={taskIntent.clear} startOpenId={startIntent.value} startNonce={startIntent.nonce} onStartConsumed={startIntent.clear} projectOpenId={projectIntent.value} projectNonce={projectIntent.nonce} onProjectOpened={projectIntent.clear} goalOpenId={goalIntent.value} goalNonce={goalIntent.nonce} onGoalOpened={goalIntent.clear} onOpenNote={navigateToNote} onWhatNow={openFocus} onOpenDecision={(id) => void navigateToEntity("decision", id)} onGoEmail={(threadId) => jump(() => { mailIntent.fire(threadId); setActive("messages"); })} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenCategory={(id) => { setAreaFromLife(true); void navigateToEntity("category", id); }} onOpenPlace={() => { setRemFromTasks(true); remindersIntent.fire(true); setActive("today"); }} />}
         {active === "schedule" && <ScheduleFlow core onEditRoutine={goToRoutine} openId={eventIntent.value} openNonce={eventIntent.nonce} onOpenConsumed={eventIntent.clear} onNavigate={(kind, id) => void navigateToEntity(kind, id)} onFocus={openFocus} />}
         {active === "brain" && <BrainFlow openKey={brainIntent.value} openNonce={brainIntent.nonce} onKeyConsumed={brainIntent.clear} routineBlockId={routineBlockIntent.value} onRoutineBlockConsumed={routineBlockIntent.clear} personOpenId={personIntent.value} personNonce={personIntent.nonce} onPersonConsumed={personIntent.clear} decisionOpenId={decisionIntent.value} decisionNonce={decisionIntent.nonce} onDecisionConsumed={decisionIntent.clear} factOpenId={factIntent.value} factNonce={factIntent.nonce} onFactConsumed={factIntent.clear} onOpenNote={navigateToNote} onOpenNotes={() => jump(() => setActive("notes"))} onOpenProject={(id) => void navigateToEntity("project", id)} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenMoney={() => jump(() => setActive("money"))} autoOpenGym={gymIntent.value === true} gymNonce={gymIntent.nonce} onGymConsumed={gymIntent.clear} openWorkoutId={workoutIntent.value} workoutNonce={workoutIntent.nonce} onWorkoutConsumed={workoutIntent.clear} healthLogKey={healthLogIntent.value} healthLogNonce={healthLogIntent.nonce} onHealthLogConsumed={healthLogIntent.clear} />}
         {active === "notes" && <NotesFlow seed={seedDemo} onChrome={(c) => setNotesChrome(c.tabBar)} onNavigate={navigateToEntity} openId={noteIntent.value} openNonce={noteIntent.nonce} onOpenConsumed={noteIntent.clear} />}

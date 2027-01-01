@@ -1,3 +1,4 @@
+import type { OneShot } from "../shell/intents";
 import { recordReads } from "../ai/whatItSees";
 import SettingsGuest from "../more/SettingsGuest";
 import { useDeleted } from "../data/useDeleted";
@@ -86,9 +87,10 @@ import { ENTITY_TASK } from "../notes/types";
 const EMPTY: Partitioned = { all: [], today: [], tomorrow: [], overdue: [], nodate: [], email: [], done: [] };
 type SheetState = { mode: "new"; initial?: Partial<TaskDraft> } | { mode: "edit"; id: string; initial: TaskDraft; source?: import("../shared/provenance").Source } | null;
 
-export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, startNonce, onStartConsumed, openFilter, filterNonce, onFilterApplied, onOpenNote, onGoEmail, onOpenEntity, onWhatNow, title, segments, host, onCover, all, goTo, onOpenPlace }: {
+export default function TasksFlow({ waitingIntent, openId, openNonce, onOpenConsumed, startId, startNonce, onStartConsumed, openFilter, filterNonce, onFilterApplied, onOpenNote, onGoEmail, onOpenEntity, onWhatNow, title, segments, host, onCover, all, goTo, onOpenPlace }: {
   /** ALL TASKS (Dave, 28 December 2026: "And where is the full task list"). The flow draws the one page that holds every task, in one
    *  list, with no view picked for him (screens/AllTasksPage.tsx). goTo opens it at one group, once (the menu's Waiting On). */
+  waitingIntent?: OneShot<string>;
   all?: boolean; goTo?: "waiting" | null; onOpenPlace?: (to: "reminders") => void;
   /** THE TASKS PAGE FOLDS (remodel stage 2b, Alfred's audit item 10: "Done work is While You Were Away, what is waiting on Dave is
    *  Needs You, and anything else is a question for the talk bar"). Hosted, this flow draws no list: only a task's sheet and the
@@ -299,6 +301,12 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
   const waitingSvc = useMemo(() => (all && store && owner ? new WaitingService(store, owner) : null), [all, store, owner]);
   const [waiting, setWaiting] = useState<WaitingItem[]>([]);
   const [waitingOpen, setWaitingOpen] = useState<string | null>(null);
+  const waitingId = waitingIntent?.value, waitingConsumed = waitingIntent?.clear;
+  useEffect(() => {
+    if (!waitingId) return;
+    setWaitingOpen(waitingId);
+    waitingConsumed?.();
+  }, [waitingId, waitingIntent?.nonce, waitingConsumed]);
   const [waitingAdd, setWaitingAdd] = useState(false);
   // The Trash, opened from the foot of All Tasks as a guest of it: its Back says All Tasks and lands where he was.
   const [trashOpen, setTrashOpen] = useState(false);

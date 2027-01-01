@@ -6,12 +6,13 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import { NotesProvider, useOptionalNotes, useSchedule, useTasks, useLedger, useMoney, useOptionalFiles } from "../data/NotesProvider";
+import { NotesProvider, useOptionalNotes, useSchedule, useTasks, useLedger, useMoney, useOptionalFiles, useStore } from "../data/NotesProvider";
 import { AppearanceProvider } from "../appearance/AppearanceProvider";
 import { AuthProvider } from "../auth/AuthProvider";
 import AppShell from "../shell/AppShell";
 import { todayISO } from "../tasks/grouping";
 import { openedLately } from "./opened";
+import { WaitingService } from "../substrate/waiting/WaitingService";
 import { FIRST_SHOWN } from "./kinds";
 
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
@@ -20,10 +21,10 @@ beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
 let tasks: ReturnType<typeof useTasks>, schedule: ReturnType<typeof useSchedule>, notes: ReturnType<typeof useOptionalNotes>;
-let ledger: ReturnType<typeof useLedger>, money: ReturnType<typeof useMoney>, files: ReturnType<typeof useOptionalFiles>;
-function Grab() { ledger = useLedger(); money = useMoney(); files = useOptionalFiles(); tasks = useTasks(); schedule = useSchedule(); notes = useOptionalNotes(); return null; }
+let store: ReturnType<typeof useStore>, ledger: ReturnType<typeof useLedger>, money: ReturnType<typeof useMoney>, files: ReturnType<typeof useOptionalFiles>;
+function Grab() { store = useStore(); ledger = useLedger(); money = useMoney(); files = useOptionalFiles(); tasks = useTasks(); schedule = useSchedule(); notes = useOptionalNotes(); return null; }
 const open = (user: string) => render(<AppearanceProvider><AuthProvider><NotesProvider userId={user}><Grab /><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
-const menu = async () => { fireEvent.click(await screen.findByRole("button", { name: /^Menu/ }, { timeout: 8000 })); return within(await screen.findByRole("dialog")); };
+const menu = async () => { fireEvent.click(await screen.findByRole("button", { name: /^Menu/ }, { timeout: 8000 })); return within(await screen.findByRole("dialog", { name: "Everything in HAiGEN" })); };
 type Side = Awaited<ReturnType<typeof menu>>;
 const box = (side: Side) => side.getByLabelText("Search Everything");
 const type = (side: Side, words: string) => fireEvent.change(box(side), { target: { value: words } });
@@ -140,6 +141,20 @@ describe("the menu's search", () => {
     expect(within(file).getByRole("button", { name: "Open" })).toBeEnabled();
     expect((await ledger.listReceipts()).map((r) => r.data.amountCents).sort()).toEqual([1225, 1975]);
   }, 60_000);
+
+  it("opens manual Waiting items from search without a mailbox or a write", async () => {
+    const user = "u-search-waiting";
+    open(user);
+    const waiting = new WaitingService(store!, user);
+    const id = await waiting.create({ title: "Revised Estimate", waitingFor: "An estimate", counterpartyDisplay: "Supplier", status: "open", startedAt: new Date().toISOString() });
+    const side = await menu();
+    type(side, "revised");
+    fireEvent.click(await side.findByText("Revised Estimate", {}, { timeout: 8000 }));
+    expect(await screen.findByRole("button", { name: "Mark Handled" }, { timeout: 15000 })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Edit" })).toBeEnabled();
+    expect(screen.queryByText("Open in Email")).not.toBeInTheDocument();
+    expect((await waiting.get(id))?.data.status).toBe("open");
+  }, 40_000);
 
   it("lists every hit in the menu: past the first page, See All opens the rest where they stand", async () => {
     open("u-search-3");
