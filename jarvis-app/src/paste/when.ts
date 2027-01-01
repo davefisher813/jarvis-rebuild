@@ -230,7 +230,7 @@ export function sameNight(text: string, today: string, now?: string, swapped?: (
   // A short day can sit on either side of its clock. A time elsewhere in the sentence must not turn "sat" or "sun" into a day.
   const clock = String.raw`(?:\d{1,2}(?::\d{2})?\s*[ap]\.?m?\b|\d{1,2}:\d{2}\b|noon\b|midnight\b|at\s+\d{1,2}\b)`;
   const name = String.raw`(?:${full}|${ABBREV[i]}(?=,?\s+(?:at\s+)?${clock})|(?<=\b${clock},?\s+(?:on\s+)?(?:this\s+)?)${ABBREV[i]})`;
-  return text.replace(new RegExp(`(?<!\\b(?:next|last|every|each|other|past|coming|until|through|to|and)\\s+)(?<!(?<!\\b(?:what|how)\\s+)\\babout\\s+)\\b(?:on\\s+)?(?:this\\s+)?${name}(?:\\s+(morning|afternoon|evening|night))?\\b(?!['\u2019]?s\\b|\\s+(?:and|through|to|next)\\b)`, "gi"),
+  return text.replace(new RegExp(`(?<!\\b(?:next|last|every|each|other|past|coming|until|through|to|and)\\s+)(?<!(?<!\\b(?:what|how)\\s+)\\babout\\s+)\\b(?:on\\s+)?(?:this\\s+)?${name}(?:\\s+(morning|afternoon|evening|night))?\\b(?!s\\b|['\u2019]s\\s*$|\\s+(?:and|through|to|next)\\b)`, "gi"),
     (his: string, part?: string) => { const ours = !part ? "today" : /night/i.test(part) ? "tonight" : `this ${part.toLowerCase()}`; swapped?.(his, ours); return ours; });
 }
 
