@@ -9,7 +9,7 @@
 // the words for each kind. Nothing here decides anything a rule or the
 // person did not.
 
-import { callCommand, type CommandResult, type RpcClient } from "../substrate/commands/errors";
+import { callCommand, failure, type CommandResult, type RpcClient } from "../substrate/commands/errors";
 import type { CandidateCard } from "../substrate/commands/captures";
 import type { PrepareContext } from "../substrate/destinations/types";
 import { MODULE_OF } from "../substrate/destinations/types";
@@ -70,8 +70,14 @@ export function localCandidate(kind: CaptureKind, row: Pick<InboxRow, "id" | "ac
   };
 }
 
-export function candidatesFor(client: RpcClient, messageIds: string[], includeDismissed = false): Promise<CommandResult<Candidate[]>> {
-  return callCommand<Candidate[]>(client, "candidates_for", { p_messages: messageIds, p_include_dismissed: includeDismissed });
+export async function candidatesFor(client: RpcClient, messageIds: string[], includeDismissed = false): Promise<CommandResult<Candidate[]>> {
+  const result = await callCommand<Candidate[]>(client, "candidates_for", { p_messages: messageIds, p_include_dismissed: includeDismissed });
+  // Optional cards must never take a readable message down with them. A failed read
+  // also must not clear the cards already on the page like a successful empty list.
+  if (!result.ok) return result;
+  const requested = new Set(messageIds);
+  return Array.isArray(result.value) && result.value.every((row) => row && requested.has(row.message_id))
+    ? result : failure("UNAVAILABLE");
 }
 
 export interface Proposed { candidate_id: string; revision: number; status: CandidateStatus; payload_hash: string; replay: boolean; refreshed?: boolean; stale_marked: number }
