@@ -349,9 +349,10 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const factIntent = useOneShot<string>();
   // SHELL-F-21: which account the Money tab should open.
   const accountIntent = useOneShot<string>();
+  const receiptIntent = useOneShot<{ kind: "receipt" | "file"; id: string }>();
   const trashIntent = useOneShot<string>();
   // Every intent the shell owns, for the one place that cancels them all.
-  const allIntents = [remindersIntent, brainIntent, gymIntent, workoutIntent, routineBlockIntent, taskIntent, projectIntent, eventIntent, goalIntent, personIntent, noteIntent, mailIntent, draftIntent, composeIntent, chatAskIntent, chatQuestionIntent, decisionIntent, factIntent, accountIntent, trashIntent];
+  const allIntents = [remindersIntent, brainIntent, gymIntent, workoutIntent, routineBlockIntent, taskIntent, projectIntent, eventIntent, goalIntent, personIntent, noteIntent, mailIntent, draftIntent, composeIntent, chatAskIntent, chatQuestionIntent, decisionIntent, factIntent, accountIntent, receiptIntent, trashIntent];
   // Going back closes whatever the jump opened, so the tab you return to is
   // the tab, not the tab with a stranger's sheet still on top of it.
   clearAllRef.current = () => { for (const i of allIntents) i.clear(); };
@@ -389,7 +390,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       else if (targetId === "event") setActive("schedule");
       else if (targetId === "note") setActive("notes");
       else if (targetId === "waiting" || targetId === "thread") setActive("messages");
-      else if (targetId === "bill" || targetId === "account") setActive("money");
+      else if (targetId === "bill" || targetId === "account" || targetId === "receipt" || targetId === "file") setActive("money");
       else { brainIntent.fire(targetId === "person" ? "contacts" : "decisions"); setActive("brain"); }
     }
     // Schedule as a view (remodel stage 5, audit item 15): HAiGEN opens it when he asks for his week.
@@ -405,23 +406,15 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       brainIntent.fire("knows");
       setActive("brain");
     }
-    // UP-CORE-05 (2026-09-05): the two routes a provenance line needs and
-    // navigateToEntity did not have. An email source opens the thread it
-    // names; a file source lands where its files live (FileScope has exactly
-    // one value today, files/types.ts: "money", so the Money tab IS the
-    // file's page, and a second scope needs a map here).
     else if (kind === "email") { mailIntent.fire(targetId); setActive("messages"); }
     // A workout the coach answered from: its own Session Summary, inside the Health area that holds it.
     else if (kind === "workout") { void categories.list().then((l) => { const h = l.find((c) => effectiveKind(c.data) === "health"); if (h) { workoutIntent.fire(targetId); brainIntent.fire(h.id); setActive("brain"); } }); }
     else if (kind === "healthItem") { healthLogIntent.fire(targetId); setActive("brain"); }
-    else if (kind === "file") { setActive("money"); }
-    // MONEY LEDGER: a bill opens its own page in Money (the id rides the same
-    // one-shot an account does); no id is the Money tab itself.
-    // "money" is what the AI Hub's Open It sends for a captured bill or receipt
-    // (hub/hubClient destinationKindOf), and it had no branch, so the tap set a
-    // Back pill and opened nothing (2026-10-04). A bill's id opens its page; a
-    // receipt's lands on the Money tab, where Receipts live.
-    else if (kind === "bill" || kind === "money" || kind === "receipt") { if (targetId) accountIntent.fire(targetId); setActive("money"); }
+    else if (kind === "receipt" || kind === "file") {
+      if (targetId) receiptIntent.fire({ kind, id: targetId });
+      setActive("money");
+    }
+    else if (kind === "account" || kind === "bill" || kind === "money") { if (targetId) accountIntent.fire(targetId); setActive("money"); }
     // LIFE_AREAS_TAB_HANDOFF (2026-09-16): the Areas tab opens a category's
     // own page the same way a search hit always has (SHELL-F-21) -- this was
     // missing from the shared function itself, so wiring the Areas tab to
@@ -1126,7 +1119,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
 
         {active === "messages" && flagOn("email_intake_v1") && <EmailFlow briefAI={ai} openId={mailIntent.value} openNonce={mailIntent.nonce} onOpenConsumed={mailIntent.clear} focus={emailFocusIntent.value} focusNonce={emailFocusIntent.nonce} onFocusConsumed={emailFocusIntent.clear} onOpenConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenModule={(m) => jump(() => { if (m === "Money") setActive("money"); else if (m === "Tasks") { setThread(null); chatQuestionIntent.fire("What's open?"); setActive("chat"); } else if (m === "Schedule") setActive("schedule"); })} />}
         {active === "messages" && !flagOn("email_intake_v1") && <MessagesFlow ai={ai} demoMail={seedDemo} openThreadId={mailIntent.value} threadNonce={mailIntent.nonce} onThreadConsumed={mailIntent.clear} openDraftId={draftIntent.value} draftNonce={draftIntent.nonce} onDraftConsumed={draftIntent.clear} composeNonce={composeIntent.nonce} onComposeConsumed={composeIntent.clear} onOpenConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenTask={(id) => void navigateToEntity("task", id)} />}
-        {active === "money" && <MoneyFlow inTabBar onOpenTask={(id) => void navigateToEntity("task", id)} onOpenEntity={(k, id) => void navigateToEntity(k, id)} openAccountId={accountIntent.value} openNonce={accountIntent.nonce} onOpenConsumed={accountIntent.clear} />}
+        {active === "money" && <MoneyFlow inTabBar onOpenTask={(id) => void navigateToEntity("task", id)} onOpenEntity={(k, id) => void navigateToEntity(k, id)} receiptIntent={receiptIntent} openAccountId={accountIntent.value} openNonce={accountIntent.nonce} onOpenConsumed={accountIntent.clear} />}
         {agents && <HubFlow initialScreen="room" front={{ onConnect: () => jump(() => { brainIntent.fire("aihub"); setActive("brain"); }) }} onBack={() => setWithAgents(false)} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} />}
         {active === "chat" && !agents && <ChatFlow
           key={thread ?? "main"}

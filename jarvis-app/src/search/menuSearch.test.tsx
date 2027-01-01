@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import { NotesProvider, useOptionalNotes, useSchedule, useTasks } from "../data/NotesProvider";
+import { NotesProvider, useOptionalNotes, useSchedule, useTasks, useLedger, useMoney, useOptionalFiles } from "../data/NotesProvider";
 import { AppearanceProvider } from "../appearance/AppearanceProvider";
 import { AuthProvider } from "../auth/AuthProvider";
 import AppShell from "../shell/AppShell";
@@ -20,7 +20,8 @@ beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
 let tasks: ReturnType<typeof useTasks>, schedule: ReturnType<typeof useSchedule>, notes: ReturnType<typeof useOptionalNotes>;
-function Grab() { tasks = useTasks(); schedule = useSchedule(); notes = useOptionalNotes(); return null; }
+let ledger: ReturnType<typeof useLedger>, money: ReturnType<typeof useMoney>, files: ReturnType<typeof useOptionalFiles>;
+function Grab() { ledger = useLedger(); money = useMoney(); files = useOptionalFiles(); tasks = useTasks(); schedule = useSchedule(); notes = useOptionalNotes(); return null; }
 const open = (user: string) => render(<AppearanceProvider><AuthProvider><NotesProvider userId={user}><Grab /><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
 const menu = async () => { fireEvent.click(await screen.findByRole("button", { name: /^Menu/ }, { timeout: 8000 })); return within(await screen.findByRole("dialog")); };
 type Side = Awaited<ReturnType<typeof menu>>;
@@ -109,6 +110,36 @@ describe("the menu's search", () => {
     type(side, "packing");
     await waitFor(() => expect(under("Your Things")).toEqual(["Camp Packing List"]), { timeout: 8000 });
   }, 40_000);
+
+  it("opens the matching account, receipt, stored attachment and loose file from their search results", async () => {
+    open("u-search-finances");
+    const today = todayISO();
+    const pdf = (name: string) => files!.create({ name, path: "p/" + name, bytes: 42, mime: "application/pdf", scope: "money", addedAt: today });
+    const attached = await pdf("Oakleaf.pdf");
+    await pdf("Bayberry.pdf");
+    await money.create({ name: "Greenleaf Checking", kind: "cash", balance: 100 });
+    await ledger.addReceipt({ vendor: "Maple Books", amount: "19.75", transactionDate: today, attachmentFileId: attached }, "manual", today);
+    await ledger.addReceipt({ vendor: "Pine Stationery", amount: "12.25", transactionDate: today }, "manual", today);
+    async function follow(words: string, title: string) {
+      const side = await menu();
+      type(side, words);
+      fireEvent.click(await side.findByText(title, {}, { timeout: 8000 }));
+    }
+    await follow("pine", "Pine Stationery");
+    expect(await screen.findByLabelText("Vendor", {}, { timeout: 15000 })).toHaveValue("Pine Stationery");
+    expect(screen.getByLabelText("Amount")).toHaveValue("12.25");
+    fireEvent.click(screen.getByText("Cancel"));
+    await follow("greenleaf", "Greenleaf Checking");
+    expect(await screen.findByLabelText("Account name")).toHaveValue("Greenleaf Checking");
+    fireEvent.click(screen.getByText("Cancel"));
+    await follow("oakleaf", "Oakleaf.pdf");
+    expect(await screen.findByLabelText("Vendor")).toHaveValue("Maple Books");
+    fireEvent.click(screen.getByText("Cancel"));
+    await follow("bayberry", "Bayberry.pdf");
+    const file = await screen.findByRole("dialog", { name: "Bayberry.pdf" });
+    expect(within(file).getByRole("button", { name: "Open" })).toBeEnabled();
+    expect((await ledger.listReceipts()).map((r) => r.data.amountCents).sort()).toEqual([1225, 1975]);
+  }, 60_000);
 
   it("lists every hit in the menu: past the first page, See All opens the rest where they stand", async () => {
     open("u-search-3");

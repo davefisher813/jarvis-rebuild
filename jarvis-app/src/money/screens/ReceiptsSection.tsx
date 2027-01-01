@@ -4,6 +4,8 @@ import { useAI } from "../../ai/useAI";
 import { attemptWrite } from "../../shared/guard";
 import { useDeleteAsk } from "../../shared/useDeleteAsk";
 import { showToast } from "../../shared/toast";
+import RowActionSheet from "../../shared/RowActionSheet";
+import type { OneShot } from "../../shell/intents";
 import MoneyRow from "../MoneyRow";
 import { lineCase, titleCase } from "../../shared/casing";
 import { todayISO } from "../../tasks/grouping";
@@ -37,6 +39,7 @@ const emptyDraft = (today: string): ReceiptDraft => ({ vendor: "", amount: "", d
 type SheetState =
   | { kind: "new"; draft: ReceiptDraft; attachment: Attachment | null }
   | { kind: "detail"; id: string }
+  | { kind: "file"; id: string }
   | null;
 
 // ONE COLOURED FACT A LINE (Astra law 4). A receipt whose vendor and day stand under two totals says that, in the warning colour, and
@@ -46,7 +49,9 @@ function stateFact(all: Receipt[], r: Receipt) {
   return r.data.linkedTransactionId ? <span className="fact good">Matched</span> : null;
 }
 
-export default function ReceiptsSection() {
+export type ReceiptIntent = OneShot<{ kind: "receipt" | "file"; id: string }>;
+
+export default function ReceiptsSection({ intent }: { intent?: ReceiptIntent } = {}) {
   const ledger = useOptionalLedger();
   const filesSvc = useOptionalFiles();
   const fileStore = useFileStore();
@@ -54,6 +59,7 @@ export default function ReceiptsSection() {
   const ai = useAI();
   const today = todayISO();
 
+  const [ready, setReady] = useState(false);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [files, setFiles] = useState<UserFile[]>([]);
   const [txs, setTxs] = useState<TrackerTx[]>([]);
@@ -72,6 +78,7 @@ export default function ReceiptsSection() {
     setFiles(fs);
     setTxs(t.txs);
     setBudgets(t.budgets);
+    setReady(true);
   }, [ledger, filesSvc, tracker]);
   useEffect(() => { void load(); }, [load]);
   useLedgerEvents([ENTITY_MONEY_RECEIPT, ENTITY_MONEY_TX, ENTITY_FILE], load);
@@ -95,6 +102,20 @@ export default function ReceiptsSection() {
 
   const rows = useMemo(() => newestFirst(receipts), [receipts]);
   const loose = useMemo(() => legacyFiles(files, receipts), [files, receipts]);
+  // A stored attachment belongs to its receipt, including additional copies. Loose files need
+  // an explicit tap with a resolved URL so a mobile browser can open them without a blocked popup.
+  const target = intent?.value, consumed = intent?.clear;
+  useEffect(() => {
+    if (!ready || !target) return;
+    const { kind, id } = target;
+    const match = receipts.find((r) => kind === "receipt" ? r.id === id
+      : r.data.attachmentFileId === id || r.data.alsoFileIds?.includes(id));
+    if (match) setSheet({ kind: "detail", id: match.id });
+    else if (kind === "file" && loose.some((f) => f.id === id)) setSheet({ kind: "file", id });
+    else showToast({ error: true, message: kind === "file" ? "File Unavailable" : "Receipt Unavailable" });
+    consumed?.();
+  }, [target, intent?.nonce, consumed, ready, receipts, loose]);
+  const file = sheet?.kind === "file" ? loose.find((f) => f.id === sheet.id) : undefined;
   const categories = useMemo(
     () => categoryChoices({ txs, receipts, budgetNames: budgets.flatMap((b) => Object.keys(b.data.allocations)) }),
     [txs, receipts, budgets],
@@ -343,6 +364,8 @@ export default function ReceiptsSection() {
         </>
       )}
 
+      {file && <RowActionSheet title={file.data.name} onCancel={() => setSheet(null)}
+        actions={[{ label: "Open", onPick: () => openFile(file) }]} />}
       {sheet?.kind === "new" && (
         <ReceiptSheet
           initial={sheet.draft}
@@ -357,7 +380,7 @@ export default function ReceiptsSection() {
         />
       )}
       {open && (
-        <ReceiptDetailSheet
+        <ReceiptDetailSheet key={open.id}
           receipt={open}
           linked={open.data.linkedTransactionId ? txs.find((t) => t.id === open.data.linkedTransactionId) : undefined}
           categories={categories}

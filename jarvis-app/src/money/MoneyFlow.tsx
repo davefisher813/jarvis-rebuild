@@ -29,7 +29,7 @@ import { isPaid } from "./ledger/status";
 import { DEFAULT_CURRENCY, ENTITY_MONEY_BILL, isBillRecurrence, type Bill } from "./ledger/types";
 import { dismissSuggestion, isSuggestionDismissed, suggestionKey } from "./suggestionMemory";
 import TrackerScreen from "./screens/TrackerScreen";
-import ReceiptsSection from "./screens/ReceiptsSection";
+import ReceiptsSection, { type ReceiptIntent } from "./screens/ReceiptsSection";
 import MatchesCard from "./screens/MatchesCard";
 import type { TaskItem } from "../tasks/TasksService";
 import { showToast } from "../shared/toast";
@@ -231,7 +231,7 @@ type BillSheetState =
   // prefilled from what the picture said and nothing is written until Save.
   | { kind: "paid"; initial: BillDraft; paidOn: string; fileId: string };
 
-export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, openAccountId, openNonce, onOpenConsumed }: {
+export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, receiptIntent, openAccountId, openNonce, onOpenConsumed }: {
   /** The way back to More, when Money is opened from there; a Money pinned in the tab bar has nowhere to go back to. */
   onBack?: () => void;
   inTabBar?: boolean;
@@ -245,6 +245,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
   // shell's own comment admitted (AppShell.tsx:380-382). An account opens the
   // way a tap on its row opens it: its own sheet. Same one-shot shape as
   // every other intent (shell/intents.ts).
+  receiptIntent?: ReceiptIntent;
   openAccountId?: string; openNonce?: number; onOpenConsumed?: () => void } = {}) {
   const svc = useMoney();
   const tasksSvc = useTasks();
@@ -890,7 +891,9 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
     </div></div>
   );
 
-  const receiptsSection = <ReceiptsSection />;
+  useEffect(() => {
+    if (receiptIntent?.value || openAccountId) setTracker(false);
+  }, [receiptIntent?.value, receiptIntent?.nonce, openAccountId, openNonce]);
 
   // Back from the tracker re-reads: the row under it says this month's net
   // and the tracker is where that number changes.
@@ -965,7 +968,6 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
         )}
           {trackerRow}
           <MatchesCard />
-          {receiptsSection}
         </>
       ) : (
         <>
@@ -1168,14 +1170,11 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
           )}
 
           {trackerRow}
-
-          {receiptsSection}
-
-          {deletedBills.line}
-
-          <div className="screen-foot" />
         </>
       )}
+      {/* Keep the same sheet mounted while the first account read changes the page from empty to full. */}
+      <ReceiptsSection intent={receiptIntent} />
+      {!nothingYet && <>{deletedBills.line}<div className="screen-foot" /></>}
       {sheet.kind !== "closed" && (
         <AccountSheet mode={sheet.kind === "new" ? "new" : "edit"} initial={editing?.data} onSave={save}
           onDelete={sheet.kind === "edit" ? () => askAccount(sheet.id, editing?.data) : undefined}
