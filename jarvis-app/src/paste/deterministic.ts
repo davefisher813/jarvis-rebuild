@@ -455,7 +455,8 @@ const DAY_LONG = /\b(?:(?:the|a|an?\s+extra)\s+days?\s+off|half[\s-]days?|early\
 const LASTS = /\b(?:vacation|trip|camp|holidays?|retreat|(?:spring|winter|summer|fall|christmas)\s+break|tour|cruise|pto|time off)\b/i;
 
 // One line, one verdict.
-/** "Remind me at 9pm to call mom about Friday's practice": the hour is tonight's, and the day is which practice. It was set for 9 PM on Friday. */
+/** "Remind me at 9pm to call mom about Friday's practice": the hour is tonight's, and the day is which practice. It was set for 9 PM on Friday.
+ *  "Email Josh about Friday's game" has no day at all: it was due that Friday, and was named Email Josh About Game (1 January 2027). */
 const WHOSE_DAY = /(?<=\b(?:about|regarding|re:?)\s+(?:(?:this|next|last)\s+)?)(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)['\u2019]s(?=\s+[a-z])/g;
 /** "Remind me at 9 that the roster is due Monday": when is 9, and the rest is what he is told then, whole. It was kept as "That the Roster". */
 const TOLD = /^(?:please\s+)?remind\s+me\s+(\S.*?)\s+that\s+(\S+\s+\S.*)$/i;
@@ -468,7 +469,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   const lower = t.toLowerCase();
   const remindLead = REMIND_RE.test(t);
   const told = remindLead ? TOLD.exec(t) : null, clause = told && isWhenOnly(told[1]!) ? told[2]!.replace(/[.!]+$/, "") : null, asks = clause ? `remind me ${told![1]!.toLowerCase()}` : lower;
-  const first = readWhen(asks, today), when = first.time && first.day ? readWhen(asks.replace(WHOSE_DAY, (d) => "_".repeat(d.length)), today) : first;
+  const first = readWhen(asks, today), when = first.day ? readWhen(asks.replace(WHOSE_DAY, (d) => "_".repeat(d.length)), today) : first;
   const repeat = when.repeat;
   /** The repeat, when it is one something here can hold. */
   const rule = repeat && !repeat.odd ? repeat : null;

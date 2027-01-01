@@ -41,3 +41,9 @@ export const LOOSER: Scn[] = [
     ["the third game is tuesday at 3pm", { add: [ev(/third game/i, TUE, "15:00")] }], ["call the printer before that game", { add: [task(/call the printer before that game/i)], ask: true }], ["practice tuesday 5pm bring the cones", { add: [ev(/practice/i, TUE, "17:00")], anyNew: true }],
   ]),
 ];
+/** A day that says which one it is about, and a day it is to be done on. */
+export const ABOUT: Scn[] = rows("ZC", "About a day", [
+  ["email Josh about Friday's game", { add: [task(/^email josh about friday['\u2019]s game$/i, { due: null })] }], ["call Kim about tomorrow's practice", { add: [task(/^call kim about tomorrow['\u2019]s practice$/i, { due: null })] }], ["ask Marco about Monday's film", { add: [task(/^ask marco about monday['\u2019]s film$/i, { due: null })] }],
+  ["email Josh about Friday's game tomorrow", { add: [task(/^email josh about friday['\u2019]s game$/i, { due: SUN })] }], ["tomorrow email Josh about Friday's game", { add: [task(/^email josh about friday['\u2019]s game$/i, { due: SUN })] }], ["remind me tomorrow at 9am to email Josh about Friday's game", { add: [rem(/email josh about friday['\u2019]s game/i, SUN, "09:00")] }],
+  ["buy cones for Friday's game", { add: [task(/buy cones/i)], ask: true }], ["email Josh about the game Friday", { add: [task(/email josh about the game/i)], ask: true }], ["email Josh about the roster by Friday", { add: [task(/^email josh about the roster$/i, { due: FRI })] }],
+]);

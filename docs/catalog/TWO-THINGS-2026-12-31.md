@@ -39,3 +39,6 @@ Not checked by any of this: the real AI, a signed-in account, his iPhone.
 - **Typed fast and said out loud** (`slips` in `chat/spelled.ts`, and `chat/roundIt.ts`): "dentist mon @ 330pm", "3;30pm", "ad buy cones to my list", "Tuesday the twenty ninth", "I spent twelve fifty on lunch", two
   things run together with nothing between them, "tomorrow I need to buy cones and call the printer". `chat/stress/loose.test.kit.ts`: 40 of the first 51 lines were right before. Of 26 more, 24 were right the first time they were run. The other two
   were the answer written for them and not the app: a week said out of order goes on to the next one (`weekInOrder`), and a place stays in an event's name.
+- **A day that says which one** (`WHOSE_DAY` in `paste/deterministic.ts`): "email Josh about Friday's game" was named Email Josh About Game and was due that Friday. It keeps its words now and has no day, unless he gives one. 9 of 9 lines.
+- **The tests in 2027**: ten of them were written for 2026 and failed from January 1. They are set in the year they are about. Two showed something real: a mail deadline with no day in it ("sometime soon") read as due on January 1 and 2, and "about Friday",
+  said just after midnight on a Friday, was named About Today.
