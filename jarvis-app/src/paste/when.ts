@@ -223,13 +223,24 @@ function rawDays(lower: string, today: string, hasTime: boolean): Raw[] {
  *  twelve on a Thursday, is asked on Wednesday night. A bare weekday is otherwise the next one. His own words are kept as he said them; only
  *  the reading of the day changes. */
 // "Email Josh about Friday" is what it is about, and not when: at ten past midnight on a Friday it was saved as Email Josh About Today (1 January 2027).
-export function sameNight(text: string, today: string, now?: string): string {
+export function sameNight(text: string, today: string, now?: string, swapped?: (his: string, ours: string) => void): string {
   if (!now || now >= "05:00") return text;
   const name = "sunday monday tuesday wednesday thursday friday saturday".split(" ")[dow(today)]!;
   // The short name counts only in front of a time ("oil change wed 8am"): on its own "sat" and "sun" are words, not days (30 December 2026).
   const short = `${name.slice(0, 3)}(?:s|nes|rs|urs)?(?=,?\\s+(?:at\\s+)?(?:\\d{1,2}(?::\\d{2})?\\s*[ap]\\.?m?\\b|\\d{1,2}:\\d{2}|noon\\b)|,?\\s+at\\s+\\d)`;
-  return text.replace(new RegExp(`(?<!\\b(?:next|last|every|each|other|past|coming|until|through|to|and)\\s+)(?<!(?<!\\b(?:what|how)\\s+)\\babout\\s+)\\b(?:on\\s+)?(?:this\\s+)?(?:${name}|${short})(?:\\s+(morning|afternoon|evening|night))?\\b(?!['\u2019]?s\\b|\\s+(?:and|through|to|next)\\b)`, "gi"),
-    (_all, part?: string) => (!part ? "today" : /night/i.test(part) ? "tonight" : `this ${part.toLowerCase()}`));
+  return text.replace(new RegExp(`(?<!\\b(?:next|last|every|each|other|past|coming|until|through|to|and)\\s+)(?<!(?<!\\b(?:what|how)\\s+)\\babout\\s+)\\b(?:on\\s+)?(?:this\\s+)?(?:${name}|${short})(?:\\s+(morning|afternoon|evening|night))?\\b(?!s\\b|['\u2019]s\\s*$|\\s+(?:and|through|to|next)\\b)`, "gi"),
+    (his: string, part?: string) => { const ours = !part ? "today" : /night/i.test(part) ? "tonight" : `this ${part.toLowerCase()}`; swapped?.(his, ours); return ours; });
+}
+
+/** THE DAY IS READ OUR WAY AND KEPT HIS (1 January 2027). "Today" is only how the line is read after midnight: what is saved says the day he said, so "email
+ *  Josh re Friday" is never Email Josh Re Today. Where he said "today" himself it is left alone, for there is no telling the two apart. */
+export function hisDayBack(title: string, said: string, today: string, now?: string): string {
+  const swaps: [string, string][] = [];
+  sameNight(said, today, now, (his, ours) => swaps.push([his, ours]));
+  return swaps.reduce((out, [his, ours]) => {
+    const re = new RegExp(`\\b${ours}\\b`, "i");
+    return re.test(said) ? out : out.replace(re, (is) => (/^[A-Z]/.test(is) ? his.replace(/(^|\s)([a-z])/g, (_m, gap: string, c: string) => gap + c.toUpperCase()) : his));
+  }, title);
 }
 
 const THROUGH = /^\s*(?:-|\u2013|to|through|thru|until|till|and through)\s*(?:the\s+)?$/;
