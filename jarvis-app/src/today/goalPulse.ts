@@ -101,13 +101,13 @@ export function movedLine(titles: string[]): string | null {
 
 export interface DismissStore { read(): string | null; write(v: string): void }
 
-const KEY = "jarvis.goalnudge.dismissed.v1";
+export const GOAL_NUDGE_KEY = "jarvis.goalnudge.dismissed.v1";
 const QUIET_DAYS = 3;
 
 function localStore(): DismissStore {
   return {
-    read: () => { try { return localStorage.getItem(KEY); } catch { return null; } },
-    write: (v) => { try { localStorage.setItem(KEY, v); } catch { /* private mode */ } },
+    read: () => { try { return localStorage.getItem(GOAL_NUDGE_KEY); } catch { return null; } },
+    write: (v) => { try { localStorage.setItem(GOAL_NUDGE_KEY, v); } catch { /* private mode */ } },
   };
 }
 

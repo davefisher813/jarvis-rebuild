@@ -32,7 +32,8 @@ function theClock(w: World): Read | null {
   const now = w.desk.at, { q, raw } = w.ask, said = readClock(raw, now) ?? readClock(q, now);
   if (said) return answered([said]);
   const long = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-  if (/\b(?:date|day(?: of the week)?)\b.*\b(?:is it|today|again)\b|\b(?:today is|today's) (?:date|the)\b|^(?:what (?:is )?)?(?:the |today's )?(?:date|day)(?: today)?$|\bknow (?:what (?:day|the date)|the (?:date|day|time))\b/.test(q) && q.split(" ").length <= 9 && !/\b(?:due|have|my|for)\b/.test(q)) return answered([/\btime\b/.test(q) ? readClock("what time is it", now) : long]);
+  // Only the day itself: "rest day today" and "note: today is the big one" are things he says, and were answered with the date (1 January 2027).
+  if (/\b(?:date|day(?: of the week)?)\b.*\b(?:is it|again)\b|(?:^|\b(?:the|what|which|today's)\s+)(?:date|day(?: of the week)?)(?:\s+(?:is|it is|was))?\s+today\b|\b(?:today is|today's) (?:the )?(?:date|what|which)\b|\b(?:today is|today's) the \d{1,2}(?:st|nd|rd|th)?(?: right)?$|^(?:what (?:is )?)?(?:the |today's )?(?:date|day)(?: today)?$|\bknow (?:what (?:day|the date)|the (?:date|day|time))\b/.test(q) && q.split(" ").length <= 9 && !/\b(?:due|have|my|for)\b/.test(q)) return answered([/\btime\b/.test(q) ? readClock("what time is it", now) : long]);
   if (MONTH.test(q)) return answered([now.toLocaleDateString("en-US", { month: "long", year: "numeric" })]);
   if (YEAR.test(q)) return answered([String(now.getFullYear())]);
   const d = IS_IT.exec(q);

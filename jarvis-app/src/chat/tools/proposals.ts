@@ -264,10 +264,11 @@ export class ProposalStore {
 // Drawn from the content alone, as lines of text: the question first, then the facts of the change, one to a line. A line is never a run of
 // facts joined by a separator (the catalog draws those as spans), and nothing is cut: a task's words show whole, however long.
 
-/** "Fri, Oct 30", and the year when it is not this one: a card must not show 2025 and 2026 as the same day. */
+/** "Fri, Oct 30", and the year only where the day could be taken for another year's: a card must not show 2025 and 2026 as the same day, and a bill due on
+ *  January 2 is not "Sat, Jan 2, 2027" on New Year's Eve (1 January 2027). Within six months either way the nearest day of that name is the one meant. */
 function dayLabel(iso: string, now: Date): string {
-  const year = Number(iso.slice(0, 4));
-  return year === now.getFullYear() ? weekdayShortDate(iso) : `${weekdayShortDate(iso)}, ${year}`;
+  const year = Number(iso.slice(0, 4)), off = Math.abs(new Date(`${iso}T12:00:00`).getTime() - now.getTime()) / 86_400_000;
+  return year === now.getFullYear() || off <= 183 ? weekdayShortDate(iso) : `${weekdayShortDate(iso)}, ${year}`;
 }
 
 const only = (text: string): CardRow => [{ text }];

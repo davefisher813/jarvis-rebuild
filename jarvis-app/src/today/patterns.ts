@@ -85,10 +85,10 @@ export function patternObservation(checkin: CheckinMap | undefined, _todayIso: s
 
 // Dismissal memory: a dismissed observation stays gone for 7 days, so the same
 // insight never nags. Stored per observation id, survives across days.
-const DISMISS_KEY = "jarvis.pattern.dismissed";
+export const PATTERN_KEY = "jarvis.pattern.dismissed";
 
 export function readPatternDismissals(): Record<string, string> {
-  try { return JSON.parse(localStorage.getItem(DISMISS_KEY) || "{}") as Record<string, string>; } catch { return {}; }
+  try { return JSON.parse(localStorage.getItem(PATTERN_KEY) || "{}") as Record<string, string>; } catch { return {}; }
 }
 
 export function isPatternDismissed(id: string, todayIso: string, dismissals: Record<string, string> = readPatternDismissals()): boolean {
@@ -102,7 +102,7 @@ export function dismissPattern(id: string, todayIso: string): () => boolean {
   const d = readPatternDismissals(), before = d[id];
   try {
     d[id] = todayIso;
-    localStorage.setItem(DISMISS_KEY, JSON.stringify(d));
+    localStorage.setItem(PATTERN_KEY, JSON.stringify(d));
   } catch { /* private mode */ }
   return () => {
     const current = readPatternDismissals();

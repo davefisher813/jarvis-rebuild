@@ -6,7 +6,7 @@
 
 import type { TaskItem } from "./TasksService";
 
-const DISMISS_KEY = "jarvis.momentum.v1";
+export const CHAIN_KEY = "jarvis.momentum.v1";
 export const QUIET_AFTER = 2;
 
 function storage(): Storage | null {
@@ -23,7 +23,7 @@ export function chainQuietToday(today: string): boolean {
   const s = storage();
   if (!s) return false;
   try {
-    const d = JSON.parse(s.getItem(DISMISS_KEY) || "null") as DismissShape | null;
+    const d = JSON.parse(s.getItem(CHAIN_KEY) || "null") as DismissShape | null;
     return !!d && d.date === today && d.n >= QUIET_AFTER;
   } catch {
     return false;
@@ -34,9 +34,9 @@ export function dismissChain(today: string): void {
   const s = storage();
   if (!s) return;
   try {
-    const d = JSON.parse(s.getItem(DISMISS_KEY) || "null") as DismissShape | null;
+    const d = JSON.parse(s.getItem(CHAIN_KEY) || "null") as DismissShape | null;
     const next: DismissShape = d && d.date === today ? { date: today, n: d.n + 1 } : { date: today, n: 1 };
-    s.setItem(DISMISS_KEY, JSON.stringify(next));
+    s.setItem(CHAIN_KEY, JSON.stringify(next));
   } catch { /* quieting is best effort */ }
 }
 

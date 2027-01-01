@@ -224,14 +224,25 @@ function rawDays(lower: string, today: string, hasTime: boolean): Raw[] {
  *  twelve on a Thursday, is asked on Wednesday night. A bare weekday is otherwise the next one. His own words are kept as he said them; only
  *  the reading of the day changes. */
 // "Email Josh about Friday" is what it is about, and not when: at ten past midnight on a Friday it was saved as Email Josh About Today (1 January 2027).
-export function sameNight(text: string, today: string, now?: string): string {
+export function sameNight(text: string, today: string, now?: string, swapped?: (his: string, ours: string) => void): string {
   if (!now || now >= "05:00") return text;
   const i = dow(today), full = WEEKDAYS[i]!;
   // A short day can sit on either side of its clock. A time elsewhere in the sentence must not turn "sat" or "sun" into a day.
   const clock = String.raw`(?:\d{1,2}(?::\d{2})?\s*[ap]\.?m?\b|\d{1,2}:\d{2}\b|noon\b|midnight\b|at\s+\d{1,2}\b)`;
   const name = String.raw`(?:${full}|${ABBREV[i]}(?=,?\s+(?:at\s+)?${clock})|(?<=\b${clock},?\s+(?:on\s+)?(?:this\s+)?)${ABBREV[i]})`;
   return text.replace(new RegExp(`(?<!\\b(?:next|last|every|each|other|past|coming|until|through|to|and)\\s+)(?<!(?<!\\b(?:what|how)\\s+)\\babout\\s+)\\b(?:on\\s+)?(?:this\\s+)?${name}(?:\\s+(morning|afternoon|evening|night))?\\b(?!['\u2019]?s\\b|\\s+(?:and|through|to|next)\\b)`, "gi"),
-    (_all, part?: string) => (!part ? "today" : /night/i.test(part) ? "tonight" : `this ${part.toLowerCase()}`));
+    (his: string, part?: string) => { const ours = !part ? "today" : /night/i.test(part) ? "tonight" : `this ${part.toLowerCase()}`; swapped?.(his, ours); return ours; });
+}
+
+/** THE DAY IS READ OUR WAY AND KEPT HIS (1 January 2027). "Today" is only how the line is read after midnight: what is saved says the day he said, so "email
+ *  Josh re Friday" is never Email Josh Re Today. Where he said "today" himself it is left alone, for there is no telling the two apart. */
+export function hisDayBack(title: string, said: string, today: string, now?: string): string {
+  const swaps: [string, string][] = [];
+  sameNight(said, today, now, (his, ours) => swaps.push([his, ours]));
+  return swaps.reduce((out, [his, ours]) => {
+    const re = new RegExp(`\\b${ours}\\b`, "i");
+    return re.test(said) ? out : out.replace(re, (is) => (/^[A-Z]/.test(is) ? his.replace(/(^|\s)([a-z])/g, (_m, gap: string, c: string) => gap + c.toUpperCase()) : his));
+  }, title);
 }
 
 const THROUGH = /^\s*(?:-|\u2013|to|through|thru|until|till|and through)\s*(?:the\s+)?$/;
@@ -492,6 +503,8 @@ export interface TimeHit {
   hhmm: string;
   text: string;
   end?: string;
+  /** "10pm to 1am": when it ends the next morning. An event has one day here, so it is no `end`, and it is not let go of either. */
+  late?: string;
   /** The other half of the clock, when nothing in the words says which. */
   other?: { hhmm: string; end?: string };
   /** "At 8am and 8pm": the rest of them, in the order he said them. */
@@ -536,7 +549,7 @@ function rangeHit(m: RegExpMatchArray, lower: string): TimeHit | null {
   if (h1 < 1 || h1 > 12 || h2 < 1 || h2 > 12) return null;
   /** The end is the first time the clock reads it after the start, where nobody said. */
   const endFrom = (start: number) => { const e = at(h2, m2, a2 ?? "am"); return a2 ? e : [e, e + 720].find((x) => x > start) ?? e + 1440; };
-  const hit = (start: number) => { const end = endFrom(start); return { hhmm: hm(start), ...(end > start && end < 1440 ? { end: hm(end) } : {}) }; };
+  const hit = (start: number) => { const end = endFrom(start); const next = a2 === "am" && start >= 720 ? at(h2, m2, "am") : end >= 1440 && a1 ? end - 1440 : null; return { hhmm: hm(start), ...(end > start && end < 1440 ? { end: hm(end) } : next !== null ? { late: hm(next) } : {}) }; };
   const text = m[0].trim();
   if (a1) return { ...hit(at(h1, m1, a1)), text };
   if (a2) {

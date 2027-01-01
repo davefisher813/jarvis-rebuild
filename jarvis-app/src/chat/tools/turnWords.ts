@@ -43,6 +43,10 @@ const WHEN_CHANGING: RegExp[] = [
   /\b(?:it'?s|that'?s|is)\s+(?:now\s+)?(?:done|complete|completed|on your (?:list|calendar|schedule))\b/i,
 ];
 
+// "All seven are saved", "everything's on your list", "both have been added": how many, and then that it is so. In answer to a question it can be true, so it
+// is a claim only in a turn that was to change something, or beside a card that still waits for him (the stress bench, 31 December 2026).
+const ALL_ARE = new RegExp(`\\b(?:all(?:\\s+(?:of\\s+(?:them|those|it)|(?:the\\s+)?(?:\\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\\s+[a-z]+){0,2}))?|both|everything|they|those)(?:\\s+(?:is|are|were)|\\s+(?:has|have)\\s+been|['\u2019](?:s|re))\\s+(?:(?:now|just|also|already|all)\\s+)*(?:${DONE_VERBS}|on\\s+your\\s+(?:list|calendar|schedule))\\b(?!\\s+(?:a|the)\\s+card)`, "i");
+
 // A promise of a card that is not there: "I put it on a card", "tap Move Task to confirm" when nothing is waiting.
 const CARD_POINTER = /\b(?:tap|press)\b[^.!?]*\b(?:confirm|button|card|approve)\b|\bcard\b[^.!?]*\b(?:below|above|waiting|ready|button|tap|confirm)\b|\b(?:i|we)(?:'ve|\s+have)?\s+(?:put|placed|lined up|set up|made|created|drafted|prepared)\b[^.!?]*\bcard\b/i;
 
@@ -64,6 +68,8 @@ function claimIn(sentence: string, strict: boolean, cardWaiting: boolean): boole
     if (NEGATIVE_BEFORE.test(sentence.slice(0, m.index)) || NOTHING_AFTER.test(sentence.slice(m.index + m[0].length))) continue;
     return true;
   }
+  const all = strict ? ALL_ARE.exec(sentence) : null;
+  if (all && !NEGATIVE_BEFORE.test(sentence.slice(0, all.index))) return true;
   return strict && !cardWaiting && CARD_POINTER.test(sentence);
 }
 
@@ -116,7 +122,7 @@ export function withoutClaims(text: string, cards: CardTally, strict: boolean): 
   const pieces = text.match(PIECES) ?? [];
   // Everything it asked for is made, so saying so is true. A card it points at is not there any more.
   const all = cards.made > 0 && cards.waiting === 0 && !cards.failed;
-  const kept = pieces.filter((p) => /^\n+$/.test(p) || !(all ? NOT_OURS.test(p) || CARD_POINTER.test(p) : claimIn(p, strict, cards.waiting > 0)));
+  const kept = pieces.filter((p) => /^\n+$/.test(p) || !(all ? NOT_OURS.test(p) || CARD_POINTER.test(p) : claimIn(p, strict, cards.waiting > 0) || (cards.waiting > 0 && ALL_ARE.test(p))));
   return kept.length === pieces.length ? { text, screened: false } : { text: kept.join("").trim(), screened: true };
 }
 
