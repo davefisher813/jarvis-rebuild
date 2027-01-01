@@ -67,6 +67,7 @@ export default function RequestSheet({ request: r, card, busy = false, error, on
         </Group>
       )}
       {r.reason && <Note>{REQUEST_WORDS.why(r.reason)}</Note>}
+      <Note>{r.alternative?.trim() ? "Alternative · " + r.alternative.trim() : "Decline to Leave Things as They Are"}</Note>
       {card && !card.ok && <Note>{REQUEST_WORDS.cannot[card.why]}</Note>}
       {error && <ErrorLine text={error} />}
       <div className="notice-clear-row">

@@ -276,7 +276,7 @@ export interface WorkQuestion {
 /** An agent's request to change something of his (0076): the exact payload under its hash, kept until his card decides it. */
 export interface WorkRequest {
   id: string; request_id: string; operation: "task.create" | "task.update" | "decision.capture"; payload: unknown; payload_hash: string;
-  work_item_id: string | null; work_title: string | null; agent: string; reason: string | null;
+  work_item_id: string | null; work_title: string | null; agent: string; reason: string | null; alternative?: string | null;
   status: "pending" | "approved" | "done" | "failed" | "declined" | "stale" | "cancelled" | "undone";
   stale_reason: "expired" | "revoked" | "ruling" | "held" | "changed" | "never" | null;
   created_at: string; expires_at: string; decided_at: string | null; settled_at: string | null; result: unknown; failure: string | null;

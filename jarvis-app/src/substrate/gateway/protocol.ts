@@ -469,6 +469,7 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
       request_id: { type: "string", min: 1, max: 128 },
       work_item_id: uuid,
       reason: text(1000),
+      alternative: text(1000),
       operation: { type: "string", enum: ["task.create", "task.update", "decision.capture"] },
       payload: {
         type: "union",
@@ -500,7 +501,7 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
         ],
       },
     },
-    optional: ["work_item_id", "reason"],
+    optional: ["work_item_id", "reason", "alternative"],
   },
   "request.status": { type: "object", fields: { request_id: { type: "string", min: 1, max: 128 } } },
   stage: {

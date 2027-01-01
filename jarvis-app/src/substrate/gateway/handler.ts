@@ -522,7 +522,7 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
     case "request": {
       const r = await deps.rpc("continuity_request", {
         p_owner: owner, p_connection: conn,
-        p_request: { request_id: p.request_id, operation: p.operation, payload: p.payload, ...(p.work_item_id ? { work_item_id: p.work_item_id } : {}), ...(p.reason ? { reason: p.reason } : {}) },
+        p_request: { request_id: p.request_id, operation: p.operation, payload: p.payload, ...(p.work_item_id ? { work_item_id: p.work_item_id } : {}), ...(p.reason ? { reason: p.reason } : {}), ...(p.alternative ? { alternative: p.alternative } : {}) },
       });
       return answer(r, cid, 202);
     }

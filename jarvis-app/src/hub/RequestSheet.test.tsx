@@ -61,7 +61,7 @@ const fns = (calls: Array<{ fn: string }>) => calls.map((c) => c.fn);
 
 describe("an agent's request waits on his card", () => {
   it("leads Waiting on You in its own words, and opens to the exact change, who asked, the work and why", async () => {
-    const { client } = rig({ items: [], holds: [], rulings: [], requests: [request()] });
+    const { client } = rig({ items: [], holds: [], rulings: [], requests: [request({ alternative: "Keep the current booking" })] });
     mount(client);
     const row = await screen.findByText("Book the Hotel");
     expect(row.closest("[data-request]")?.textContent).toContain("Add a Task");
@@ -73,6 +73,7 @@ describe("an agent's request waits on his card", () => {
     expect(sheet.textContent).toContain("Summer Trip");
     expect(sheet.textContent).toMatch(/Due /);
     expect(sheet.textContent).toContain("Why: The Rate Goes Up Friday");
+    expect(sheet.textContent).toContain("Alternative · Keep the current booking");
     expect(screen.getByRole("button", { name: "Decline" })).toBeInTheDocument();
   });
 
