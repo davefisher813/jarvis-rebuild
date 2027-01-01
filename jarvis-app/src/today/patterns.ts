@@ -109,7 +109,7 @@ export function dismissPattern(id: string, todayIso: string): () => boolean {
     if (current[id] && current[id] !== todayIso && current[id] !== before) return false;
     if (before) current[id] = before;
     else delete current[id];
-    try { localStorage.setItem(DISMISS_KEY, JSON.stringify(current)); } catch { /* restore the visible card even without storage */ }
+    try { localStorage.setItem(PATTERN_KEY, JSON.stringify(current)); } catch { /* restore the visible card even without storage */ }
     return true;
   };
 }
