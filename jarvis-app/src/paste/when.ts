@@ -490,6 +490,8 @@ export interface TimeHit {
   hhmm: string;
   text: string;
   end?: string;
+  /** "10pm to 1am": when it ends the next morning. An event has one day here, so it is no `end`, and it is not let go of either. */
+  late?: string;
   /** The other half of the clock, when nothing in the words says which. */
   other?: { hhmm: string; end?: string };
   /** "At 8am and 8pm": the rest of them, in the order he said them. */
@@ -534,7 +536,7 @@ function rangeHit(m: RegExpMatchArray, lower: string): TimeHit | null {
   if (h1 < 1 || h1 > 12 || h2 < 1 || h2 > 12) return null;
   /** The end is the first time the clock reads it after the start, where nobody said. */
   const endFrom = (start: number) => { const e = at(h2, m2, a2 ?? "am"); return a2 ? e : [e, e + 720].find((x) => x > start) ?? e + 1440; };
-  const hit = (start: number) => { const end = endFrom(start); return { hhmm: hm(start), ...(end > start && end < 1440 ? { end: hm(end) } : {}) }; };
+  const hit = (start: number) => { const end = endFrom(start); const next = a2 === "am" && start >= 720 ? at(h2, m2, "am") : end >= 1440 && a1 ? end - 1440 : null; return { hhmm: hm(start), ...(end > start && end < 1440 ? { end: hm(end) } : next !== null ? { late: hm(next) } : {}) }; };
   const text = m[0].trim();
   if (a1) return { ...hit(at(h1, m1, a1)), text };
   if (a2) {

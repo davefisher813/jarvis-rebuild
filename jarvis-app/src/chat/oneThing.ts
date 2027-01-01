@@ -10,6 +10,7 @@
 // something to tap, and "unsure" goes to the AI. `otherwise` is what stands in for the AI when it cannot be asked.
 //
 // It writes nothing and says nothing. Every record comes from the desk (desk.ts), so it is tested with plain rows.
+import { readQuestion } from "../capture/intent";
 import type { ChatMessage } from "./ChatService";
 import type { AnswerCard } from "./types";
 import type { AskOption } from "./ask";
@@ -355,7 +356,42 @@ function moveTask(t: TaskItem, words: string, desk: Desk): Read | null {
 
 /** What he says about what was just done (justDone.ts): the one he means is a line of the last few minutes that says it was done, and it is that line that is put
  *  right or taken back. Null: he is not on about any of them, and it is read as a new line. */
+/** MORE FOR THE NOTE HE JUST MADE (31 December 2026): "add pizza to that note", "add pizza to it", and then "and salad". The note is the one the last few
+ *  minutes made or wrote in; "that note" with none just done is the last one shown. "Add buy cones to my list" is still his list. */
+const TO_NOTE = /^(?:please\s+)?(?:(?:add|put|write|stick|throw|include)\s+(?:in\s+)?(\S.*?)\s+(?:to|in|on|into|onto)\s+(?:(that|this|the)\s+(?:same\s+)?note|(it|that|there))(?:\s+(?:too|also|as\s+well|please))?|(?:add|put|write)\s+(?:to|in|on)\s+(?:(that|this|the)\s+note|(it|that|there))\s*[:,]?\s+(\S.*?))[.!]*$/i;
+const MORE_FOR = /^(?:and|also|plus)\s+(?:(?:add|put)\s+)?(\S.*?)(?:\s+(?:too|also|as\s+well))?[.!]*$|^(?:add|put)\s+(\S.*?)\s+(?:too|also|as\s+well)[.!]*$/i;
+async function moreForNote(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
+  const m = TO_NOTE.exec(text.trim()), more = m ? null : MORE_FOR.exec(text.trim()), named = !!(m?.[2] ?? m?.[4]), words = (m?.[1] ?? m?.[6] ?? more?.[1] ?? more?.[2] ?? "").trim();
+  if (!words || /^(?:it|that|this|them|a|the)$/i.test(words) || readQuestion(text)) return null;
+  const now = Date.parse(c.history.at(-1)?.data.ts ?? "") || Date.now(), turn = new Set(lastTurn(c.history).map((x) => x.id));
+  const done = c.history.slice(0, -1).flatMap((x) => { const a = askOf(x), act = actOf(a?.act); return a?.state === "done" && act && now - a.at <= LAST_FOR_MS ? [{ here: turn.has(x.id), act, refs: x.data.provenance?.refs ?? [] }] : []; });
+  // "And salad" is more of it only right after something went into a note. "That note" is the last one, whatever was done since.
+  const near = more ? done.filter((d) => d.here && d.act.kind === "add_to_note") : named ? done : done.filter((d) => d.here);
+  const refs = [...new Map((more || named ? near.flatMap((d) => d.refs.filter((r) => r.kind === "note")) : near.flatMap((d) => d.refs)).map((r) => [r.id, r] as const)).values()];
+  const it = named ? refs.at(-1) ?? lastShown(c.history, ["note"])[0] : refs.length === 1 ? refs[0] : undefined;
+  if (it?.kind !== "note") return null;
+  // An order, or a thing with its own day or hour, said after it is a thing of its own.
+  if (more && (sureTask(words) || readWhen(lower(words), desk.today).time)) return null;
+  const note = (await desk.notes()).find((n) => n.id === it.id && !n.data.deletedAt);
+  return note ? doing({ kind: "add_to_note", id: note.id, title: note.data.title || "Untitled", lines: [capital(words)] }) : null;
+}
+
+/** "Spent 42 on gas", said again a minute later: the same one, or another of the same. He is asked, and "another 42 on gas" says it. */
+async function spentAgain(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
+  const two = /\b(?:another|again|a\s+second)\b/i.test(text), said = text.replace(/\b(?:another|a\s+second)\s+(?=\$?\d)/i, "").replace(/\s+again(?=[.!]*$)/i, ""), e = classifyLine(said, desk.today, c.ctx);
+  if (!e.expense) return null;
+  const now = Date.parse(c.history.at(-1)?.data.ts ?? "") || Date.now(), key = (x: { amountCents: number; merchant: string }) => `${x.amountCents}|${x.merchant.trim().toLowerCase()}`;
+  const had = c.history.slice(0, -1).some((x) => { const a = askOf(x), act = actOf(a?.act); return a?.state === "done" && now - a.at <= LAST_FOR_MS && act?.kind === "save" && act.plan.some((p) => p.result?.expense && key(p.result.expense) === key(e.expense!) && (p.result.date ?? desk.today) === (e.date ?? desk.today)); });
+  if (!had && said === text) return null;
+  const got = await c.planned(e);
+  if (!got) return null;
+  const act: ProposalContent = { kind: "save", plan: [got.plan], ...(got.names ? { names: got.names } : {}) };
+  return !had || two ? { kind: "do", jobs: [mine(act)] } : { kind: "choose", title: "Already Saved a Moment Ago", lines: [`${got.plan.title} · Nothing Saved Twice`], options: [{ key: "again", label: "Save Another", act: keepAct(act) }] };
+}
+
 export async function aboutJustDone(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
+  const more = c.pin || c.about ? null : (await moreForNote(text, desk, c)) ?? (await spentAgain(text, desk, c));
+  if (more) return more;
   const r = c.pin || c.about ? null : readJustDone(text);
   if (!r || (r.do !== "undo" && readComesBack(text))) return null;
   const now = Date.parse(c.history.at(-1)?.data.ts ?? "") || Date.now(), told = c.history.slice(0, -1);

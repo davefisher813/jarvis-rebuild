@@ -17,3 +17,15 @@ export function unfinished(boxKey: string): TurnMark | null {
     return m && typeof m.id === "string" && typeof m.text === "string" && typeof m.at === "number" ? m : null;
   } catch { return null; }
 }
+
+// WHAT WAS BEING DONE WHEN THIS PHONE PUT THE APP AWAY. A change that says "Working" may be his other device's, so for a minute it is left alone (ask.ts,
+// CUT_OFF_MS). One this phone began in a sitting that is over is nobody's, and it goes on at once.
+const DOING = "haigen.doing.v1";
+let sitting = Math.random().toString(36).slice(2);
+const doing = (): Record<string, string> => { try { const v = JSON.parse(localStorage.getItem(DOING) ?? "{}") as Record<string, string>; return v && typeof v === "object" ? v : {}; } catch { return {}; } };
+const keep = (v: Record<string, string>) => { try { if (Object.keys(v).length) localStorage.setItem(DOING, JSON.stringify(v)); else localStorage.removeItem(DOING); } catch { /* private mode: it waits its minute */ } };
+export function beginDoing(id: string): void { keep(Object.fromEntries([...Object.entries(doing()).slice(-40), [id, sitting]])); }
+export function endDoing(id: string): void { const { [id]: _over, ...rest } = doing(); keep(rest); }
+export const leftDoing = (id: string): boolean => { const was = doing()[id]; return !!was && was !== sitting; };
+/** The app is opened again: for the tests that kill it, since a page that is loaded again does this by itself. */
+export function newSitting(): void { sitting = Math.random().toString(36).slice(2); }

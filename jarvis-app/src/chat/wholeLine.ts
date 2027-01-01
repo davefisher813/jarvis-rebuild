@@ -38,6 +38,8 @@ import { manyNamed } from "./manyNamed";
 import { finalMeaning, namesBig, plainly } from "./finalMeaning";
 import { otherWay } from "./otherWay";
 import { spelled } from "./spelled";
+import { whichOf } from "./twoPeople";
+import { roundIt } from "./roundIt";
 import { toThePoint } from "./toThePoint";
 import { BEFORE, bringAlong, minutesAhead, remindBefore } from "./remindBefore";
 import { readPlan, scoped, tellWords, type PlanStep } from "./plan";
@@ -145,7 +147,7 @@ async function rightedDate(said: string, desk: Desk, c: LineContext): Promise<Pa
 /** What he said, each thing by itself, in the order he said it. */
 export async function wholeLine(said_: string, desk: Desk, c: LineContext, asked_: string = said_): Promise<Part[]> {
   // What he means by the end of it. The words in the conversation are his, as he said them.
-  const today = desk.today, names = (await desk.people()).map((p) => p.data.name), means = (s: string) => bornOn(plainly(finalMeaning(otherWay(toThePoint(namesBig(spelled(s), names), today)), today, names)), today), text = means(said_), asked = asked_ === said_ ? text : means(asked_);
+  const today = desk.today, names = (await desk.people()).map((p) => p.data.name), means = (s: string) => bornOn(plainly(finalMeaning(otherWay(roundIt(toThePoint(namesBig(spelled(s), names), today), today)), today, names)), today), text = means(said_), asked = asked_ === said_ ? text : means(asked_);
   if (!c.pin && !c.about && tookItBack(spelled(said_))) return [{ text: said_, read: { kind: "answer", text: "Got it · Nothing was saved", talk: true } }];
   // A date put right is read from his own words, before the half he says is wrong is taken out of them: it is what says which one he means.
   const putRight = c.pin ? null : await rightedDate(spelled(said_), desk, c);
@@ -153,6 +155,9 @@ export async function wholeLine(said_: string, desk: Desk, c: LineContext, asked
   // And so is what he says about what was just done: "undo the dentist", "I meant Marco", "make that a note" (justDone.ts).
   const near = await aboutJustDone(spelled(said_), desk, c);
   if (near) return [{ text: said_, read: near }];
+  // "Jesse's number is 555-201-9999", with two of them in his contacts: whose it is is his to say (twoPeople.ts).
+  const two = c.pin || c.about ? null : whichOf(text, await desk.people());
+  if (two) return [{ text, read: two }];
   const steps = readPlan(text, today);
   if (steps && steps.length > 1) { const chain = await chained(text, steps, desk, c); if (chain) return chain; }
   const noted = await notice(text, desk, c);
