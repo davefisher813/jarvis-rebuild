@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import PendingMark from "../../shared/PendingMark";
 import { WholeDayChip, WholeDayWords, useRowChipWords } from "./rowChip";
 import { AreaAbove } from "../../core/picks";
 import { catColor } from "../../shared/categories";
@@ -169,6 +170,7 @@ export default function ProposedRow({
               </div>
             )}
           </div>
+          <PendingMark id={block.taskId} what={title} />
           <RowMenuDoor menu={rowMenu} what={title} />
         </div>
       </div>
@@ -251,6 +253,7 @@ export function HeldProposalRow({ block, onOpen, onAccept, onDrop, onComplete, p
           it, so nothing is squeezed to make room for a time or a verb. */}
       <div className="block-held-col">
       <span className="block-held-t">{title}</span>
+      <PendingMark id={block.taskId} what={title} />
       {plain && <WholeDayChip category={block.category} words={heldWords} />}
       {!plain && <span className="facts block-held-facts">
         <span className="fact date">{fmtTime(block.start).time} {fmtTime(block.start).ap}</span>
