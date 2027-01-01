@@ -61,7 +61,7 @@ export const PING_WORDS = {
     message: "That Message Is No Longer in the Room",
     question: "That Question Is No Longer Waiting",
     request: "That Request Is No Longer Waiting",
-    digest: "Report Already Reviewed",
+    digest: "That Report Is No Longer Waiting",
     trouble: "That Is No Longer Waiting on You",
   },
   unread: {
