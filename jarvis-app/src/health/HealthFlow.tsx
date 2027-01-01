@@ -301,6 +301,7 @@ export default function HealthFlow({
     case "share":
       return (
         <ShareLineScreen
+          owner={svc.sharingOwner}
           grants={grants}
           // HMN-F-22 (2026-09-05): a failed grant write left the switch
           // looking flipped with nothing behind it. It says so and reloads,

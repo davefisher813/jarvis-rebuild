@@ -1,3 +1,4 @@
+import LiveSharing from "../../sharing/LiveSharing";
 import { useState } from "react";
 import { PageHero } from "../../core/CorePage";
 import { FormSheet, Group, Note, Row } from "../../shared/FormSheet";
@@ -23,8 +24,9 @@ import BackPill from "../../shared/BackPill";
 // that literally.
 const PREVIEW_MAX = 5;
 export default function ShareLineScreen({
-  grants, onToggle, previewFor, onOpenWhatTheySee, onBack, backLabel = "Health",
+  owner, grants, onToggle, previewFor, onOpenWhatTheySee, onBack, backLabel = "Health",
 }: {
+  owner?: string;
   grants: ConsentGrant[];
   onToggle: (category: HealthCategoryId, granted: boolean) => void;
   /** The entries that would cross if this category were on, newest first, as they would read. */
@@ -45,7 +47,7 @@ export default function ShareLineScreen({
         <BackPill label={backLabel} onClick={onBack} />
         <div className="nav-title" />
       </div>
-      <PageHero className="hero-under-bar" title="The Share Line" lead="Nothing crosses to your parent until you turn it on, and you can turn it off any time." />
+      <PageHero className="hero-under-bar" title="The Share Line" lead="Turn on an area, then choose which entries to share with your parent." />
 
       <div className="sh2 sh2-quiet"><span className="t">Areas</span></div>
       <div className="pad-x"><div className="card list-card-ruled">
@@ -89,6 +91,7 @@ export default function ShareLineScreen({
       {/* THE OFFER. Every health screen ends in an action, never a dead
           end: here it is the direct check on the promise above. */}
       <div className="pad-x"><button className="btn btn-secondary btn-block" onClick={onOpenWhatTheySee}>See What They See</button></div>
+      {owner && <div className="pad-x"><LiveSharing key={JSON.stringify(grants)} owner={owner} audience="parent" /></div>}
       <div className="screen-foot" />
       {asking && (
         <FormSheet title={"Share " + HEALTH_CATEGORY_LABEL[asking]} saveLabel="Share" onCancel={() => setAsking(null)}
@@ -99,7 +102,7 @@ export default function ShareLineScreen({
               : lines.slice(0, PREVIEW_MAX).map((l, i) => <Row key={i} lead={<KindGlyph kind="health" />} label={l} />)}
           </Group>
           {lines.length > PREVIEW_MAX && <Note>{`And ${lines.length - PREVIEW_MAX} More`}</Note>}
-          <Note>New ones cross too, until you turn this off</Note>
+          <Note>New entries stay private until you choose them</Note>
         </FormSheet>
       )}
     </div>

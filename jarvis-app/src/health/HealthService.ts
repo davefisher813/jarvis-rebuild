@@ -56,6 +56,8 @@ export class HealthService {
 
   // ---- The Share Line ----
 
+  get sharingOwner() { return this.ownerId; }
+
   async getConsent(): Promise<ConsentGrant[]> {
     const items = await this.store.listForUser(this.ownerId, ENTITY_HEALTH_CONSENT);
     const item = items[0];

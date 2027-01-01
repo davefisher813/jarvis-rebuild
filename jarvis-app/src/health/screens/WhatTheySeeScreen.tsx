@@ -57,12 +57,12 @@ export default function WhatTheySeeScreen({
         <BackPill label={backLabel} onClick={onBack} />
         <div className="nav-title" />
       </div>
-      <PageHero className="hero-under-bar" title="What They See" lead="This is the exact screen your parent gets, with nothing hidden from you." />
+      <PageHero className="hero-under-bar" title="What They See" lead="Preview the areas you enabled and check Parent Sharing for the entries each person can see." />
 
       {grantedCats.length === 0 ? (
         <div className="empty-state">
           <div className="empty-title">Nothing Shared Yet</div>
-          <div className="empty-sub">Turn on a category and it shows up here first, exactly as your parent will see it</div>
+          <div className="empty-sub">Turn on an area to preview its entries here</div>
         </div>
       ) : (
         <>

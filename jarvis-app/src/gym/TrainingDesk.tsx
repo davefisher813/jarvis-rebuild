@@ -1,3 +1,4 @@
+import LiveSharing from "../sharing/LiveSharing";
 import { KindGlyph } from "../shared/anatomy";
 import { CoreSection, PageHero } from "../core/CorePage";
 import GymLine from "./GymLine";
@@ -136,9 +137,11 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
     if(book.consent?.[pair(s.plan)]?.shares===false){select(p?.id??"");go("consent");return}
     ask({plan:s.plan,session:s});
   }
-  function accept(){
-    if(!incoming)return;
-    const {plan,session}=incoming;
+  function accept(source=incoming){
+    if(!source)return;
+    const {plan,session}=source;
+    if(session&&!session.signed&&book.logs.some(row=>row.id===session.id)){warn("This session is already signed");return}
+    if(plans.some(row=>row.id===plan.id&&!same(row,plan))){warn("This plan belongs to a different pair");return}
     if(session&&!session.signed&&live){warn("Finish your active session first.");return}
     if(session?.signed&&!plans.some(v=>same(v,plan))){warn("This log does not match a client on this device");return}
     if(session?.signed&&book.logs.some(l=>l.id===session.id)){warn("Already in history.");return}
@@ -148,16 +151,19 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
     if(session&&!session.signed){pick(plan.lifts.findIndex(x=>x.day===session.day));go("sign")}
     else go(session?"coach":"client");
   }
+  function handedOff(){
+    ask(undefined);
+    if(offer?.session&&!offer.session.signed&&book.coaching&&live?.id===offer.session.id){
+      if(update({held:[offer.session,...(book.held??[]).filter(h=>h.id!==offer.session?.id)],live:undefined,rest:0,coaching:false}))go("coach");
+    }
+  }
   async function send(){
     if(!offer)return;
     const file=new File([JSON.stringify({version:definition,...offer})],"HAiGEN-training.json",{type:"application/json"});
     try{
       if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});tell("Handed to your share sheet · Delivery isn’t verified.")}
       else{const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);tell("File prepared · Send it only to the named recipient.")}
-      ask(undefined);
-      if(offer.session&&!offer.session.signed&&book.coaching&&live?.id===offer.session.id){
-        if(update({held:[offer.session,...(book.held??[]).filter(h=>h.id!==offer.session?.id)],live:undefined,rest:0,coaching:false}))go("coach");
-      }
+      handedOff();
     }catch{warn("Sharing didn’t finish · Check before trying again.")}
   }
   const old=draft&&plans.find(t=>same(t,draft));
@@ -221,14 +227,19 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
     {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
     {offer&&<section><h2 className="core-h2">Share with {offer.session?.signed?offer.plan.coach:offer.plan.client}?</h2>
       {offer.session?<Strip s={offer.session}/>:offer.plan.lifts.map((l,i)=><p key={i}>{l.day} · {l.name} · {target(l)}</p>)}
-      <p>The file includes names, the dated plan and cues{offer.session?", these sets, authors and signature status":""}. Choose only this person in the share sheet.</p>
+      <p>Sharing includes names, the dated plan and cues{offer.session?", these sets, authors and signature status":""}. Check the account or choose only this person in the file share sheet.</p>
       <button className="btn btn-secondary" onClick={()=>void send()}>Approve and Share</button><button className="chip" onClick={()=>ask(undefined)}>Cancel</button>
     </section>}
+    {(front||offer||floor&&page==="session")&&<LiveSharing key={owner} owner={owner} audience="coach" offer={offer}
+      live={floor&&live&&page==="session"?{plan:live.plan,session:live}:undefined}
+      review={pack=>{ask(undefined);accept(pack)}} sent={link=>{tell("Shared with "+link.peer);handedOff()}}
+      renderPackage={({plan,session})=>session?<Strip s={session}/>:plan.lifts.map((l,i)=>
+        <p key={i}>{l.day} · {l.name} · {target(l)}{l.cue?" · "+l.cue:""}</p>)}/>}
     {front&&<>
       {incoming&&<section><h2 className="core-h2">{incoming.plan.coach} → {incoming.plan.client}</h2>
         <p>{monthDay(incoming.plan.date)} · Check the sender. Files are self-reported.</p>
         {incoming.session?<Strip s={incoming.session}/>:incoming.plan.lifts.map((l,i)=><p key={i}>{l.day} · {l.name} · {target(l)}</p>)}
-        <button className="btn btn-secondary" onClick={accept}>Keep on This Device</button><button className="chip" onClick={()=>receive(undefined)}>Decline</button></section>}
+        <button className="btn btn-secondary" onClick={()=>accept()}>Keep on This Device</button><button className="chip" onClick={()=>receive(undefined)}>Decline</button></section>}
       {live&&<button className="btn btn-primary btn-block" onClick={()=>{setFloor(!!book.coaching);pick(live.plan.lifts.findIndex(x=>x.day===live.day));hear(null);go("session")}}>Resume {live.day} · {live.plan.client}</button>}
       {coach&&
         <button className={"btn btn-block "+(live?"btn-secondary":"btn-primary")} onClick={()=>{if(draft||update({draft:blank()}))go("edit")}}>{draft?"Resume Draft":"New Plan"}</button>}
@@ -254,7 +265,7 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
     {front&&<>
       {!coach&&<details open={!p}><summary>What a Coach Sees</summary>
         <section>Example · Squat<br/>Asked 3 × 8 · Done 2 × 8</section>
-        Only files you choose to send include the plan, actual sets, names and signed date. Private notes and other sessions stay here. You can train without sharing.
+        Only entries you choose to send include the plan, actual sets, names and signed date. Private notes and other sessions stay here. You can train without sharing.
         {plans.map(roster)}</details>}
       {/* REVOCATION (10/10 item 24, Astra: "Revocation stops new access"). The answer given once at the first session can be taken back
           here. It stops the next send, which is the only door a session leaves by; a file already sent is a copy the coach holds, and
