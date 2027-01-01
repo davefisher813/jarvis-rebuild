@@ -150,7 +150,16 @@ export class LearnedRulesService {
     const since = prior?.at ? now - Date.parse(prior.at) : null;
     if (prior && prior.to === to && (since === null || since <= PAIR_WITHIN_MS)) {
       if (since !== null && since < 0) return null;
-      if (conversationId && prior.conversationId ? prior.conversationId === conversationId : since !== null && since < SEPARATE_MS) return null;
+      if (conversationId || prior.conversationId) {
+        // A legacy timestamp cannot establish a second named conversation.
+        // Keep the latest observation of the same thread for the rolling month.
+        if (!conversationId) return null;
+        if (!prior.conversationId || prior.conversationId === conversationId || since === null || !Number.isFinite(since)) {
+          pending[key] = { to, evidence: [evidenceLine], at: new Date(now).toISOString(), conversationId };
+          await this.writePending(pending);
+          return null;
+        }
+      } else if (since !== null && since < SEPARATE_MS) return null;
       const today = new Date(now).toDateString();
       if ((await this.list()).some((r) => inferred(r.data) && new Date(r.data.createdAt).toDateString() === today)) return null;
       delete pending[key];

@@ -23,7 +23,7 @@ export default function AccountPage({ onBack, onEditProfile, onNoticed, onSignOu
     setRegistering(true);
     const ok = await tryPasskey("register");
     setRegistering(false);
-    showToast(ok ? { message: "Passkey Ready" } : { error: true, message: "Passkey not added · Try again or use email" });
+    showToast(ok ? { message: "Passkey Ready" } : { error: true, message: "Passkey Not Added · Try Again or Use Email" });
   };
   const svc = useProfile();
   const [p, setP] = useState<ProfileData | null>(null);

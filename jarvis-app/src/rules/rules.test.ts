@@ -288,3 +288,13 @@ it("does not pair a conversation outside 30 days", async () => {
   await svc.recordCorrection("voice","mail","cut","1","one",later(0),"a");
   expect(await svc.recordCorrection("voice","mail","cut","1","two",later(31*1440),"b")).toBeNull();
 });
+
+it("starts named evidence afresh after a legacy observation and keeps a thread's most recent correction", async () => {
+  const { svc } = rig();
+  const record = (day: number, id?: string) =>
+    svc.recordCorrection("voice", "mail", "shorter", "1", "day " + day, later(day * 1440), id);
+  await record(0);
+  expect(await record(2, "one")).toBeNull();
+  expect(await record(29, "one")).toBeNull();
+  expect((await record(33, "two"))?.data.evidence).toEqual(["day 29", "day 33"]);
+});

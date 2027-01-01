@@ -31,6 +31,7 @@ import { planShort, shortSet, targetLine, formatSet, planChip, planChipText } fr
 import { applySuggestion, type Suggestion } from "./progression";
 import { receiptFor, lastSessionFor, type Receipt } from "./prs";
 import { effectiveKind } from "../categories/kinds";
+import { healthIsPrivate } from "../categories/privateAreas";
 import type { Goal } from "../life/types";
 import { liftMeasureState, trainingMeasureState, type LiftMeasure, type TrainingMeasure } from "./goalMeasures";
 import type { MetricDef, MetricLog } from "./metrics";
@@ -931,6 +932,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
   // C tag route) -- a gym goal tags these, silently, so it surfaces in
   // Bigger Picture under Health with zero new grouping UI (catalog build
   // notes). D9/D11: goals and metrics for the lift detail screen.
+  const [canDiscussWorkout, allowDiscussion] = useState(false);
   const [healthCategoryIds, setHealthCategoryIds] = useState<string[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
   /** The goals have been read at least once (the equipment cleanup waits on
@@ -1107,6 +1109,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
       const list = await categoriesSvc.list();
       if (cancelled) return;
       setCategories(list.map((c) => ({ id: c.id, name: c.data.name })));
+      allowDiscussion(!healthIsPrivate(list));
       setHealthCategoryIds(list.filter((c) => effectiveKind(c.data) === "health").map((c) => c.id));
     })();
     return () => { cancelled = true; };
@@ -2629,7 +2632,12 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
         backLabel={workoutFromOutside ? backLabel : historyOpen ? "History" : homeLabel}
         onBack={() => { setViewWorkout(null); if (workoutFromOutside) { setWorkoutFromOutside(false); onBack(); } }}
         onEdit={() => { if (saved()) { setViewWorkout(w); setWorkoutDraft(w.data.exercises); } }}
-        {...(owner ? { onTalk: () => { if (saved()) askAbout(owner, { kind: "workout", id: w.id, label: `${workoutTitle(w.data.dayName)}, ${monthDay(w.data.date)}` }); } } : {})}
+        {...(owner && canDiscussWorkout && categoriesSvc ? { onTalk: async () => {
+          const areas = await categoriesSvc.list().catch(() => null);
+          if (!areas) { showToast({ error: true, message: "Couldn’t Check Privacy · Try Again" }); return; }
+          if (healthIsPrivate(areas)) { allowDiscussion(false); showToast({ message: "Health Is Private" }); return; }
+          if (saved()) askAbout(owner, { kind: "workout", id: w.id, label: `${workoutTitle(w.data.dayName)}, ${monthDay(w.data.date)}` });
+        } } : {})}
         onNote={async (note) => {
           if (!saved()) return false;
           const ok = await attemptWrite(() => svc.updateWorkout(w.id, { note }));
