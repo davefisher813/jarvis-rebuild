@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { useOptionalChat, useOptionalNotes, useTrash } from "../data/NotesProvider";
 import { KIND_FINANCES, KIND_REMINDER, KIND_TRACKER, ofKind } from "../data/useDeleted";
-import { ENTITY_NOTE, type NoteData } from "../notes/types";
+import { ENTITY_NOTE } from "../notes/types";
 import { TRASH_DAYS, type TrashEntry } from "../data/trash";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import LoadFailed from "../shared/LoadFailed";
 import RowActionSheet from "../shared/RowActionSheet";
 import { attemptWrite } from "../shared/guard";
-import type { LineIcon } from "../shared/lineIcons";
+import { deletedNotes, kindOf, nameOf } from "../data/trashLabels";
 import { showToast } from "../shared/toast";
 import { lineCase } from "../shared/casing";
 import { shortDateFromMs } from "../shared/dateFormat";
@@ -22,26 +22,12 @@ import { Card, Foot, Head, Row, Wrap } from "./kit";
 // the notes' own (un-delete, delete for good), so there is one place to look and neither copy can disagree with the other.
 //
 // OPENED FROM ONE LIST (E1), it stands on that list's kind of thing, with everything else one tap away at its foot.
-const KIND: Record<string, { word: string; icon: LineIcon; name: string }> = {
-  task: { word: "Task", icon: "task", name: "text" }, event: { word: "Event", icon: "calendar", name: "title" },
-  project: { word: "Project", icon: "project", name: "title" }, goal: { word: "Goal", icon: "goal", name: "title" },
-  money_bill: { word: "Bill", icon: "receipt", name: "vendor" }, person: { word: "Contact", icon: "account", name: "name" },
-  decision_record: { word: "Decision", icon: "check", name: "decision" },
-  category: { word: "Area", icon: "project", name: "name" }, account: { word: "Account", icon: "money", name: "name" },
-  money_account: { word: "Tracker Account", icon: "money", name: "name" }, money_sub: { word: "Subscription", icon: "receipt", name: "merchantName" },
-  // A message he deleted from a conversation (26 December 2026). A whole chat he deletes is still deleted for good, as it always was.
-  chat_message: { word: "Message", icon: "words", name: "text" },
-  [ENTITY_NOTE]: { word: "Note", icon: "words", name: "title" },
-};
 /** What a list calls its own deleted things, for the head when the Trash was opened from that list. */
 const MANY: Record<string, string> = {
   task: "Tasks", [KIND_REMINDER]: "Reminders", event: "Events", project: "Projects", goal: "Goals", money_bill: "Bills", person: "Contacts",
   category: "Areas", [KIND_FINANCES]: "Bills and Accounts", [KIND_TRACKER]: "Accounts and Subscriptions",
   decision_record: "Decisions", chat_message: "Messages", [ENTITY_NOTE]: "Notes",
 };
-const kindOf = (e: TrashEntry) => KIND[e.entityType] ?? { word: "Item", icon: "trash" as LineIcon, name: "title" };
-const nameOf = (e: TrashEntry) => { const v = e.data[kindOf(e).name]; const one = typeof v === "string" ? v.trim().split("\n")[0]! : ""; return one ? (one.length > 90 ? one.slice(0, 88).trimEnd() + "…" : one) : `Untitled ${kindOf(e).word}`; };
-
 export default function TrashPage({ onBack, back = "System", kind }: { onBack: () => void; back?: string; /** The one kind a list opened it on. */ kind?: string }) {
   const trash = useTrash();
   const chat = useOptionalChat();
@@ -53,8 +39,7 @@ export default function TrashPage({ onBack, back = "System", kind }: { onBack: (
   const load = useCallback(async () => {
     try {
       const [kept, gone] = await Promise.all([trash.list(), notes ? notes.listNotes({ includeDeleted: true }) : Promise.resolve([])]);
-      const deleted: TrashEntry[] = gone.flatMap((n) => { const at = (n.data as unknown as NoteData).deletedAt; return at ? [{ id: n.id, entityType: ENTITY_NOTE, data: n.data, deletedAt: new Date(at).toISOString() }] : []; });
-      setAll([...kept, ...deleted].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt)));
+      setAll([...kept, ...deletedNotes(gone)].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt)));
       setFailed(false);
     } catch { setFailed(true); }
   }, [trash, notes]);

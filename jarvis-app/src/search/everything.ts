@@ -1,6 +1,7 @@
 import { useCallback, useRef } from "react";
 import { useCategories, useOptionalDecisions, useOptionalFiles, useOptionalGoals, useOptionalLedger, useOptionalMoney, useOptionalNotes, useOptionalPeople, useOptionalProjects, useOptionalStrands, useOptionalBrainMemory, useOptionalTrash, useSchedule, useStore, useTasks, useUserId } from "../data/NotesProvider";
 import { WaitingService } from "../substrate/waiting/WaitingService";
+import { deletedNotes } from "../data/trashLabels";
 import { inPrivateArea, withoutPrivate } from "../categories/privateAreas";
 import { todayISO } from "../tasks/grouping";
 import { useOptionalSession } from "../auth/AuthProvider";
@@ -53,24 +54,26 @@ export interface Everything { src: Sources; unread: string[];
 /** ONE READ FOR ONE SEARCH (10/10 item 17): the conversation's "search X" and the sidebar's as-you-type list read the same lists through
  *  here and are ranked by the same finder, so they cannot disagree. As he types, a read is held for 20 seconds so a word typed letter by
  *  letter reads once; the conversation asks for a fresh one. */
-export function useEverything(): (fresh?: boolean) => Promise<Everything> {
+export function useEverything(): (fresh?: boolean, withDeleted?: boolean) => Promise<Everything> {
   const tasks = useTasks(), schedule = useSchedule(), cats = useCategories(), notes = useOptionalNotes(), people = useOptionalPeople(), projects = useOptionalProjects();
   const goals = useOptionalGoals(), decisions = useOptionalDecisions(), strands = useOptionalStrands(), told = useOptionalBrainMemory(), files = useOptionalFiles(), money = useOptionalMoney(), ledger = useOptionalLedger();
-  const store = useStore(), uid = useUserId();
-  const held = useRef<{ owner: string | null; at: number; all: Promise<Everything> } | null>(null);
+  const store = useStore(), uid = useUserId(), trash = useOptionalTrash();
+  const held = useRef<{ owner: string | null; at: number; withDeleted: boolean; all: Promise<Everything> } | null>(null);
   // `fresh`: a question asked in the conversation reads now, so what he saved a moment ago is found. Typing reuses the held read.
-  return useCallback((fresh?: boolean) => {
+  return useCallback((fresh = false, withDeleted = false) => {
     let h = held.current;
-    if (fresh || !h || h.owner !== uid || Date.now() - h.at > 20_000) h = held.current = { owner: uid, at: Date.now(), all: (async () => {
-      const unread: string[] = [];
+    if (fresh || !h || h.withDeleted !== withDeleted || h.owner !== uid || Date.now() - h.at > 20_000) h = held.current = { owner: uid, withDeleted, at: Date.now(), all: (async () => {
+      const unread: string[] = withDeleted && !trash ? ["the Trash"] : [];
       const read = <T,>(what: string, p: Promise<T[]> | undefined): Promise<T[]> => (p ? p.catch(() => { unread.push(what); return [] as T[]; }) : Promise.resolve([]));
       const stamps: Promise<Map<string, Stamp>> = store && uid
         ? Promise.all(STAMPED.map((type) => store.listForUser(uid, type).catch(() => []))).then((lists) => new Map(lists.flat().map((i): [string, Stamp] => [i.id, { ...(i.createdAt !== undefined ? { createdAt: i.createdAt } : {}), serverTime: i.serverTime }])))
         : Promise.resolve(new Map<string, Stamp>());
-      const [t0, e0, n, p0, pr0, a, g0, c, d0, f0, st, facts, bills0, receipts0, waiting0, when] = await Promise.all([read("Tasks", tasks.listTasks()), read("Your Schedule", schedule.listEvents()), read("Notes", notes?.listNotes()),
+      const [t0, e0, notesRead, p0, pr0, a, g0, c, d0, f0, st, facts, bills0, receipts0, waiting0, when, copies] = await Promise.all([read("Tasks", tasks.listTasks()), read("Your Schedule", schedule.listEvents()), read("Notes", notes?.listNotes({ includeDeleted: withDeleted })),
         read("Contacts", people?.list()), read("Projects", projects?.list()), read("Accounts", money?.list()), read("Goals", goals?.list()), read("Areas", cats.list()), read("Decisions", decisions?.list()),
         read("Files", files?.list("money")), read("What HAiGEN Knows", strands?.list()), read("What HAiGEN Knows", told?.list()), read("Bills", ledger?.listBills()), read("Receipts", ledger?.listReceipts()),
-        read("Waiting", store && uid ? new WaitingService(store, uid).list() : undefined), stamps]);
+        read("Waiting", store && uid ? new WaitingService(store, uid).list() : undefined), stamps,
+        withDeleted ? read("the Trash", trash?.list()) : []]);
+      const n = withDeleted ? notesRead.filter((row) => !row.data.deletedAt) : notesRead;
       const t = stamped(t0, when), e = stamped(e0, when), p = stamped(p0, when), pr = stamped(pr0, when), g = stamped(g0, when), d = stamped(d0, when), f = stamped(f0, when);
       const bills = stamped(bills0, when), receipts = stamped(receipts0, when), waiting = stamped(waiting0, when);
       // Private areas stay out of search, as they always have.
@@ -78,17 +81,33 @@ export function useEverything(): (fresh?: boolean) => Promise<Everything> {
       const open = withoutPrivate(all);
       const kept = new Set([open.tasks, open.events, open.notes, open.people, open.projects, open.goals, open.categories, open.decisions].flatMap((l) => l.map((x) => x.id)));
       const hidden = new Set([all.tasks, all.events, all.notes, all.people, all.projects, all.goals, all.categories, all.decisions].flatMap((l) => l.map((x) => x.id)).filter((id) => !kept.has(id)));
-      return { src: { ...open, facts, bills, receipts, waiting }, unread: [...new Set(unread)], hidden };
+      const deleted = withDeleted ? openTrash([...copies, ...deletedNotes(notesRead)], hidden) : undefined;
+      return { src: { ...open, facts, bills, receipts, waiting, ...(deleted ? { trash: deleted } : {}) }, unread: [...new Set(unread)], hidden };
     })() };
     return h.all;
-  }, [tasks, schedule, cats, notes, people, projects, goals, decisions, strands, told, files, money, ledger, store, uid]);
+  }, [tasks, schedule, cats, notes, people, projects, goals, decisions, strands, told, files, money, ledger, store, uid, trash]);
 }
 
 /** A copy in the Trash stays out when the record was in a private area, or hung off something that is. */
-function openTrash(rows: readonly TrashLike[], hidden: ReadonlySet<string>): TrashLike[] {
-  const off = (v: unknown): boolean => typeof v === "string" && hidden.has(v);
-  return rows.filter((r) => !inPrivateArea(r.data) && !off(r.data.projectId) && !off(r.data.eventId) && !off(r.data.goalId) && !off(r.data.personId) && !off(r.data.linkedId)
-    && !(Array.isArray(r.data.links) && (r.data.links as { id?: unknown }[]).some((l) => off(l?.id))));
+export function openTrash(rows: readonly TrashLike[], hidden: ReadonlySet<string>): TrashLike[] {
+  // A deleted private area is no longer in the live list. Suppress it, its contents and indirect
+  // links regardless of the order in which the records were deleted.
+  const blocked = new Set(hidden);
+  const links = new Map<string, string[]>();
+  for (const { id, entityType, data } of rows) {
+    if ((entityType === "category" && data.private === true) || inPrivateArea(data)) blocked.add(id);
+    const targets = [data.category, data.projectId, data.eventId, data.goalId, data.personId, data.linkedId,
+      ...[data.categoryIds, data.tags].flatMap((v) => Array.isArray(v) ? v : []),
+      ...(Array.isArray(data.links) ? data.links.map((l) => l?.id) : [])];
+    for (const ref of targets) if (typeof ref === "string" && ref) {
+      const list = links.get(ref) ?? [];
+      list.push(id);
+      links.set(ref, list);
+    }
+  }
+  // Set iteration visits newly added ids once, including through cycles.
+  for (const id of blocked) for (const linked of links.get(id) ?? []) blocked.add(linked);
+  return rows.filter((r) => !blocked.has(r.id));
 }
 
 const asFound = (h: { kind: string; id: string; label: string; line?: string; date?: string; on?: string; state?: "done" | "deleted"; reminder?: true }): Found =>
@@ -98,29 +117,18 @@ const asFound = (h: { kind: string; id: string; label: string; line?: string; da
  *  or a state in the words is read as one ("invoice last week", "done", "deleted"); the Trash is read only when he asks for what was
  *  deleted, and held like the rest. What could not be read is said, never drawn as nothing. */
 export function useFindEverything(): (words: string, fresh?: boolean, onLocal?: (result: Looked) => void) => Promise<Looked> {
-  const everything = useEverything(), trash = useOptionalTrash(), uid = useUserId();
+  const everything = useEverything(), uid = useUserId();
   const session = useOptionalSession();
   const client = uid && session?.user?.id === uid ? supabase : null;
-  const bin = useRef<{ owner: string | null; at: number; all: Promise<TrashLike[] | null> } | null>(null);
   return useCallback(async (words: string, fresh?: boolean, onLocal?: (result: Looked) => void) => {
     if (words.trim().length < 2) return { hits: [], notes: [], onMiss: [] };
     const today = todayISO();
-    // `fresh`: he tapped Try Again on a list that could not be read, so every list is read now, the Trash with them.
-    if (fresh) bin.current = null;
-    const { src, unread, hidden } = await everything(fresh);
-    let deleted: TrashLike[] = [];
-    const missed = [...unread];
     const ask = readAsk(words, today);
-    if (ask.state === "deleted") {
-      let b = bin.current;
-      if (!b || b.owner !== uid || Date.now() - b.at > 20_000) b = bin.current = { owner: uid, at: Date.now(), all: trash ? trash.list().then((l) => l as TrashLike[], () => null) : Promise.resolve(null) };
-      const got = await b.all;
-      if (got) deleted = openTrash(got, hidden ?? new Set()); else { missed.push("the Trash"); bin.current = null; }
-    }
+    const { src, unread } = await everything(fresh, ask.state === "deleted");
     const result = (mail?: MailFound): Looked => {
-      const docs = docsOf({ ...src, trash: deleted, ...(mail ? { mail: mail.rows, mailNear: !!mail.near, mailByMessage: flagOn("email_intake_v1") } : {}) });
+      const docs = docsOf({ ...src, ...(mail ? { mail: mail.rows, mailNear: !!mail.near, mailByMessage: flagOn("email_intake_v1") } : {}) });
       const found = find(words, docs, src.people, { today });
-      const cover = coverageOf(missed, mail?.accounts ?? null, mail?.searched ?? false, today, mail?.partial);
+      const cover = coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, today, mail?.partial);
       if (found.ask) return { hits: found.ask.people.map((p) => ({ kind: "person", id: p.id, label: p.name })), ask: found.ask.said, notes: cover.always, onMiss: cover.onMiss };
       return { hits: found.hits.map(asFound), ...(found.read ? { read: found.read } : {}), notes: cover.always, onMiss: cover.onMiss };
     };
@@ -130,7 +138,7 @@ export function useFindEverything(): (words: string, fresh?: boolean, onLocal?: 
     if (local.hits.length) onLocal?.({ ...local, onMiss: [] });
     const mail = await searchMail(client, ask.words).catch(() => null);
     return mail ? result(mail) : local;
-  }, [everything, trash, uid, client]);
+  }, [everything, client]);
 }
 
 /** WHAT IS RECENT, BEFORE A LETTER IS TYPED (Dave, 28 December 2026: "Everything should be EASY for users."; E4). The last five things added and

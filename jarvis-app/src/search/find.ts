@@ -7,6 +7,7 @@
 // else is never returned for it, however well its words fit, and two contacts fitting the name are asked about before either one's
 // records are shown. Each hit carries the exact line that matched, with the field it came from, and its day. Private areas never get
 // here: the caller builds the records through `withoutPrivate`. Pure: no reads, no clock, no AI.
+import { kindOf as trashKind, nameOf as trashName } from "../data/trashLabels";
 import type { SearchInput } from "./search";
 import { nearWord, noteBlockText } from "./search";
 import type { NoteData } from "../notes/types";
@@ -78,9 +79,6 @@ const times = (x: object): { made?: number; changed?: number } => {
   const r = x as { createdAt?: unknown; serverTime?: unknown }, real = (v: unknown): number | undefined => (typeof v === "number" && v > 1e11 ? v : undefined);
   return { ...opt("made", real(r.createdAt)), ...opt("changed", real(r.serverTime)) };
 };
-/** What a copy in the Trash was, and the field that held its name (settings/TrashPage.tsx reads the same fields). */
-const TRASHED: Record<string, [kind: string, name: string]> = { task: ["task", "text"], event: ["event", "title"], project: ["project", "title"], goal: ["goal", "title"], money_bill: ["bill", "vendor"], person: ["person", "name"], decision_record: ["decision", "decision"], chat_message: ["said", "text"] };
-
 /** Every record as one shape. The caller has already taken private areas out. */
 export function docsOf(s: Sources): Doc[] {
   const byMail = new Map<string, string>();
@@ -137,8 +135,12 @@ export function docsOf(s: Sources): Doc[] {
   for (const m of s.said ?? []) if (m.data.role === "user" && m.data.text.trim()) docs.push({ kind: "said", id: m.id, label: m.data.text.trim().split("\n")[0]!.slice(0, 90), fields: m.data.text.length > 90 || m.data.text.includes("\n") ? [["You Said", m.data.text]] : [], ...opt("date", day(m.data.ts)) });
   // What is in the Trash, each under the name it had. They are found only by a search that asks for what was deleted (`find`).
   for (const x of s.trash ?? []) {
-    const [kind, name] = TRASHED[x.entityType] ?? ["", ""], said = kind ? x.data[name] : undefined, label = typeof said === "string" ? said.trim().split("\n")[0]!.slice(0, 90) : "";
-    if (label) docs.push({ kind, id: x.id, label, fields: [], state: "deleted", ...opt("on", dayOfMs(Date.parse(x.deletedAt))), ...opt("area", typeof x.data.category === "string" && x.data.category ? x.data.category : undefined) });
+    const { kind } = trashKind(x);
+    const label = trashName(x);
+    const fields: [string, string][] = kind === "note" && Array.isArray(x.data.blocks)
+      ? some([["Note", noteBlockText(x.data as unknown as NoteData)]]) : [];
+    docs.push({ kind, id: x.id, label, fields, state: "deleted", ...(kind === "task" && x.data.reminder ? { reminder: true as const } : {}),
+      ...opt("on", dayOfMs(Date.parse(x.deletedAt))), ...opt("area", typeof x.data.category === "string" && x.data.category ? x.data.category : undefined) });
   }
   return docs;
 }

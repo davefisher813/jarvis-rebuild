@@ -3,7 +3,9 @@
 // that asked for it: "last week" and "done" found nothing. Every day here is worked out from the clock, never written down.
 import { describe, it, expect, beforeEach } from "vitest";
 import { docsOf, find, readAsk, dayOfMs, type Sources } from "./find";
-import { recentOf } from "./everything";
+import { deletedNotes } from "../data/trashLabels";
+import { TRASH_TYPES } from "../data/trash";
+import { openTrash, recentOf } from "./everything";
 import { ofKind } from "./kinds";
 import { noteOpened, openedLately } from "./opened";
 import { todayISO } from "../tasks/grouping";
@@ -144,5 +146,41 @@ describe("what is recent, before a letter is typed", () => {
   it("a store that counts instead of keeping time says nothing about when", () => {
     expect(dayOfMs(7)).toBeUndefined();
     expect(recentOf(docsOf({ ...SRC, tasks: [{ id: "c", data: { text: "Counted", done: false }, createdAt: 3, serverTime: 4 }] } as unknown as Sources), []).added.map((h) => h.id)).not.toContain("c");
+  });
+});
+
+describe("the Trash that both searches read", () => {
+  const deletedAt = new Date(noon(today)).toISOString();
+  const copy = (entityType: string, id: string, data: Record<string, unknown>) => ({ entityType, id, data, deletedAt });
+
+  it("finds every restorable kind, a reminder and a deleted note by their own names", () => {
+    const notes = deletedNotes([
+      { id: "n", data: { title: "Packing list", blocks: [{ type: "text", text: "winter gloves" }], deletedAt: noon(today) } },
+      { id: "live", data: { title: "Keep" } }, { id: "gone", data: { deletedAt: null } },
+    ]);
+    const trash = [
+      ...TRASH_TYPES.map((k) => copy(k, k, { name: "General", merchantName: "Market" })),
+      copy("task", "r", { text: "Refill", reminder: { time: "12:00" } }), ...notes,
+    ];
+    const all = docsOf({ ...SRC, trash });
+    const seen = find("deleted", all, [], { today }).hits;
+    expect(seen).toHaveLength(TRASH_TYPES.length + 2);
+    expect(seen.every((h) => h.kind !== "item")).toBe(true);
+    expect(seen.find((h) => h.id === "money_sub")).toMatchObject({ kind: "subscription", label: "Market" });
+    expect(seen.find((h) => h.id === "money_account")).toMatchObject({ kind: "account", label: "General" });
+    expect(seen.find((h) => h.id === "r")).toMatchObject({ reminder: true });
+    expect(find("gloves deleted today", all, [], { today }).hits[0]).toMatchObject({ kind: "note", id: "n", label: "Packing list", on: today });
+    expect(find("gloves", all, [], { today }).hits).toEqual([]);
+  });
+
+  it("leaves out deleted private areas, records under them and chains of links in any order", () => {
+    const bin = [
+      copy("task", "linked", { eventId: "event" }), copy("event", "event", { projectId: "project" }),
+      copy("project", "project", { category: "private" }), copy("note", "n", { category: "private" }),
+      copy("person", "p", { categoryIds: ["private"] }), copy("decision_record", "d", { links: [{ id: "p" }] }),
+      copy("category", "private", { private: true }), copy("note", "b", { category: "still-private" }),
+      copy("note", "open", { category: "visible" }),
+    ];
+    for (const rows of [bin, [...bin].reverse()]) expect(openTrash(rows, new Set(["still-private"])).map((r) => r.id)).toEqual(["open"]);
   });
 });

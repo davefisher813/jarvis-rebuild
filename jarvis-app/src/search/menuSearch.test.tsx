@@ -90,6 +90,27 @@ describe("the menu's search", () => {
     await screen.findByRole("heading", { level: 1, name: "Trash" }, { timeout: 15000 });
   }, 60_000);
 
+  it("finds a deleted note only on request, then finds the same note in the live list immediately after Restore", async () => {
+    open("u-search-restore");
+    await waitFor(() => expect(notes).toBeTruthy());
+    const id = (await notes!.createNote("Camp Packing List", ""))!;
+    await notes!.trashNote(id);
+    let side = await menu();
+    type(side, "packing");
+    await side.findByText("No Match in Your Things", {}, { timeout: 8000 });
+    type(side, "deleted packing");
+    fireEvent.click(await side.findByText("Camp Packing List", {}, { timeout: 8000 }));
+    fireEvent.click(await screen.findByText("Camp Packing List", {}, { timeout: 8000 }));
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    await screen.findByText("Nothing in the Trash");
+    expect((await notes!.listNotes()).map((n) => n.id)).toEqual([id]);
+    side = await menu();
+    type(side, "deleted packing");
+    await side.findByText("No Match in Your Things", {}, { timeout: 8000 });
+    type(side, "packing");
+    await waitFor(() => expect(under("Your Things")).toEqual(["Camp Packing List"]), { timeout: 8000 });
+  }, 40_000);
+
   it("lists every hit in the menu: past the first page, See All opens the rest where they stand", async () => {
     open("u-search-3");
     await waitFor(() => expect(tasks).toBeTruthy(), { timeout: 8000 });
