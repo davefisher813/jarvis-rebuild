@@ -3,6 +3,7 @@ import { getWeather, morningFact, eventFact, WEATHER_EMOJI, readCoords, writeCoo
 import NoticeCard from "../today/NoticeCard";
 import { CloudGlyph } from "../shared/glyphs";
 import { showToast } from "../shared/toast";
+import { cardAway } from "../shared/cardAway";
 
 // The Weather Fact renderers (addendum item 4). Self-contained: they read
 // the cache, fetch when it is stale, and render NOTHING on mild days, with
@@ -184,7 +185,7 @@ export function WeatherOfferRow({ form = "card", weight }: { form?: "card" | "ro
       // ROW-TAP (Dave 2026-09-15: "I want all rows clickable"): nothing to
       // open, so the body asks for location, the same safe verb as the pill.
       onOpen={grant}
-      onDismiss={dismiss}
+      onDismiss={() => cardAway(OFFER_KEY, dismiss, () => setState("offer"))}
     />
   );
 }

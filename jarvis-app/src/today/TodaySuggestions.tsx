@@ -14,8 +14,9 @@ import type { Derived } from "../brain/derive";
 import { supabase } from "../auth/supabaseClient";
 import { haptics } from "../shared/haptics";
 import { showToast } from "../shared/toast";
+import { cardAway } from "../shared/cardAway";
 import { attemptWrite } from "../shared/guard";
-import { patternObservation, isPatternDismissed, dismissPattern, appendHabit, type PatternObservation } from "./patterns";
+import { patternObservation, isPatternDismissed, dismissPattern, appendHabit, PATTERN_KEY, type PatternObservation } from "./patterns";
 import { planningPatternObservation, readDurationCorrections } from "./planningPatterns";
 import { routineBlockCandidate } from "./routinePatterns";
 import { addDays } from "../schedule/calendar";
@@ -291,17 +292,26 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
   const dismiss = (idx: number) => {
     haptics.selection();
     emit({ type: "suggestion.dismissed", props: { kind: "ai" } });
-    if (cache) persist({ ...cache, dismissed: [...cache.dismissed, idx] });
+    if (cache) cardAway(null, () => persist({ ...cache, dismissed: [...cache.dismissed, idx] }), () => {
+      const now = readCache(today) ?? cache;
+      persist({ ...now, dismissed: now.dismissed.filter((i) => i !== idx) });
+    });
   };
+  /** A moment goes back to the day's set where it stood. */
+  const putMoment = (all: Derived[], m: Derived) => setMoments((cur) => (cur.some((x) => x.derivation === m.derivation) ? cur : all.filter((x) => x.derivation === m.derivation || cur.some((y) => y.derivation === x.derivation))));
 
   const dismissThis = () => {
     haptics.selection();
     if (pattern) {
-      dismissPattern(pattern.id, today); setPattern(null); emit({ type: "suggestion.dismissed", props: { kind: "pattern" } });
+      const all = moments;
+      emit({ type: "suggestion.dismissed", props: { kind: "pattern" } });
       // A moment that won the first row is also in the day's set, and a set that still held it would deal the same card again as
       // the next one in the queue, so waving it off has to take it out of the set too.
-      const gone = pattern.moment?.derivation;
-      if (gone) setMoments((cur) => cur.filter((x) => x.derivation !== gone));
+      const gone = pattern.moment;
+      cardAway(PATTERN_KEY, () => {
+        dismissPattern(pattern.id, today); setPattern(null);
+        if (gone) setMoments((cur) => cur.filter((x) => x.derivation !== gone.derivation));
+      }, () => { setPattern(pattern); if (gone) putMoment(all, gone); });
     }
     else if (aiPick) dismiss(aiPick.i);
   };
@@ -352,8 +362,11 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
   const dismissMoment = (m: Derived) => {
     haptics.selection();
     emit({ type: "suggestion.dismissed", props: { kind: "brain-moment" } });
-    dismissPattern("brain-" + m.derivation, today);
-    setMoments((cur) => cur.filter((x) => x.derivation !== m.derivation));
+    const all = moments;
+    cardAway(PATTERN_KEY, () => {
+      dismissPattern("brain-" + m.derivation, today);
+      setMoments((cur) => cur.filter((x) => x.derivation !== m.derivation));
+    }, () => putMoment(all, m));
   };
 
   const acceptPattern = async () => {
@@ -533,7 +546,7 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
         tone="cat-fg-slate"
         title="Couldn't Check Today's Suggestions"
         foot={aiError.reason ? <div className="pad-x"><div className="notice-why">{aiError.reason}</div></div> : undefined}
-        onDismiss={() => setAiError(null)}
+        onDismiss={() => cardAway(null, () => setAiError(null), () => setAiError(aiError))}
         dismissButton
       />
     );

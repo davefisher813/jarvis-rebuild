@@ -57,10 +57,12 @@ export function owedToday(owner: string, h: Pick<Handing, "about" | "sign">, tod
   const was = read(owner).had?.[h.about];
   return !(was && was.sign === h.sign && was.day === today);
 }
-/** He has had it: he answered it, swiped it, or went on with something else. Only the last thirty are kept. */
-export function handed(owner: string, h: Pick<Handing, "about" | "sign">, today: string): void {
-  const k = read(owner), had = Object.entries({ ...(k.had ?? {}), [h.about]: { sign: h.sign, day: today } }).sort((a, b) => a[1].day.localeCompare(b[1].day)).slice(-30);
+/** He has had it: he answered it, swiped it, or went on with something else. Only the last thirty are kept. Answers the way back, for a
+ *  swipe that was a slip: what was known of this one thing before, and his switch and the rest as they are by then. */
+export function handed(owner: string, h: Pick<Handing, "about" | "sign">, today: string): () => void {
+  const k = read(owner), was = k.had?.[h.about], had = Object.entries({ ...(k.had ?? {}), [h.about]: { sign: h.sign, day: today } }).sort((a, b) => a[1].day.localeCompare(b[1].day)).slice(-30);
   write(owner, { off: k.off, had: Object.fromEntries(had) });
+  return () => { const now = read(owner), { [h.about]: _gone, ...rest } = now.had ?? {}; write(owner, { ...now, had: was ? { ...rest, [h.about]: was } : rest }); };
 }
 
 /** When his newest own line in a thread was said, for the line in the conversation: only his own send ends an open, never a thread

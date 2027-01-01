@@ -31,8 +31,8 @@ export function putAway(id: string, sign = ""): () => void {
   save({ ...away, [id]: { sign, at: Date.now() } });
   return () => { const { [id]: _now, ...rest } = away; save(was ? { ...rest, [id]: was } : rest); };
 }
-/** The one line after a notice is dismissed. */
-export const saidAway = (back: () => void): void => showToast({ message: "Notice Dismissed", actionLabel: "Undo", onAction: back });
+/** The one line after a notice, or a card (shared/cardAway.ts), is dismissed. */
+export const saidAway = (back: () => void, message = "Notice Dismissed"): void => showToast({ message, actionLabel: "Undo", onAction: back });
 /** These notices' trouble is over: if it happens again it is a new notice. */
 export function noticesOver(over: (id: string) => boolean): void {
   const left = Object.entries(away).filter(([id]) => !over(id));

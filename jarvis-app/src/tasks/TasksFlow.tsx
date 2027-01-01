@@ -56,10 +56,11 @@ import { saveTaskEdit } from "./saveTaskEdit";
 import { todayISO } from "./grouping";
 import { nextFreeSlot, addMinutes, addDays } from "../schedule/calendar";
 import { showToast } from "../shared/toast";
+import { cardAway } from "../shared/cardAway";
 import { attemptWrite } from "../shared/guard";
 import { heldText, savedToastText } from "../shared/saved";
 import { flagOn } from "../substrate/flags";
-import { setAsideCandidates, firstStepCandidate, isFirstStepDismissed, dismissFirstStep, backOnTrackMessage, slidingLine, SLIDING_TAG } from "./lifecycle";
+import { setAsideCandidates, firstStepCandidate, isFirstStepDismissed, dismissFirstStep, FS_DISMISS_KEY, backOnTrackMessage, slidingLine, SLIDING_TAG } from "./lifecycle";
 import { useCategoryEstimates, useTaskEstimate } from "../schedule/useTaskEstimate";
 import FilingSheet from "../ai/FilingSheet";
 import { useAI } from "../ai/useAI";
@@ -595,9 +596,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
   };
 
   const fsDismiss = () => {
-    if (fsTask) dismissFirstStep(fsTask.id, today);
-    setFsStep(null);
-    setFsHidden(true);
+    cardAway(FS_DISMISS_KEY, () => { if (fsTask) dismissFirstStep(fsTask.id, today); setFsStep(null); setFsHidden(true); }, () => { setFsStep(fsStep); setFsHidden(false); });
     emit({ type: "suggestion.dismissed", props: { kind: "first_step" } });
   };
 

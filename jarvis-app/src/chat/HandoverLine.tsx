@@ -78,14 +78,14 @@ export default function HandoverLine({ hold, said, open, onUp }: {
   // The line says what the list says now. The thing done or gone, the line goes with it.
   const line = showing && h && h.about === showing.about ? h : null;
   useEffect(() => { if (showing && !line) show(null); }, [showing, line]);
-  const up = !!line, tell = useRef(onUp);
+  const up = !!line, tell = useRef(onUp), back = useRef(() => {});
   tell.current = onUp;
   useEffect(() => { tell.current?.(up); }, [up]);
   if (!line) return null;
-  const away = () => { handed(owner, line, today); show(null); };
+  const away = () => { const undo = handed(owner, line, today); back.current = () => { undo(); show(line); }; show(null); };
   const go = () => { handed(owner, line, today); show(null); open(); };
   return (
-    <SwipeAway id={"handover:" + line.about} sign={line.sign} label="What Needs You" onAway={away} className="email-note quiet" role="status" data-handover="" data-lane={line.lane}>
+    <SwipeAway id={"handover:" + line.about} sign={line.sign} label="What Needs You" onAway={away} onBack={() => back.current()} className="email-note quiet" role="status" data-handover="" data-lane={line.lane}>
       <LineGlyph name="task" />
       <span className="handover-says">
         {count > 0 && <>{needsSays(count)} </>}{count > 1 ? "Start with " : ""}<span className="said-name" {...pressable(go)}>{titleCase(line.title)}</span>{line.why && <>{line.holds ? ": " : ", "}{line.why}</>}.

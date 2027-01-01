@@ -12,6 +12,8 @@ vi.mock("../data/NotesProvider", () => ({ useUserId: () => "u-hand" }));
 import HandoverLine from "./HandoverLine";
 import { handoverOn, owedToday, setHandover, setHandoverOn, type Handing } from "../deliver/handover";
 import { todayISO } from "../tasks/grouping";
+import ToastHost from "../shared/ToastHost";
+import { hideToast } from "../shared/toast";
 
 const LEAD: Handing = { about: "task:1", sign: "Pay the Electrician", kind: "task", title: "pay the electrician", why: "2 Days Late", lane: "handover" };
 const CLOCK: Handing = { about: "question:9", sign: "123", kind: "decision", title: "Which Venue for Saturday", why: "Answer by Dec 27", lane: "interrupt" };
@@ -108,6 +110,19 @@ describe("one line when he opens the conversation", () => {
     vi.useRealTimers();
     expect(line()).toBeNull();
     expect(owedToday("u-hand", LEAD, todayISO())).toBe(false);
+  });
+  it("swiped away by a slip, Undo brings the line back and it is owed again", () => {
+    vi.useFakeTimers();
+    draw(); act(() => setHandover(LEAD));
+    fireEvent.click(screen.getByText("Dismiss"));
+    render(<ToastHost />);
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(line()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(line()).toHaveTextContent("Start with Pay the Electrician");
+    expect(owedToday("u-hand", LEAD, todayISO())).toBe(true);
+    act(() => hideToast());
+    vi.useRealTimers();
   });
   it("the thing done while the line is up: the line goes with it", () => {
     draw(); act(() => setHandover(LEAD));

@@ -29,7 +29,7 @@ import PendingReviews from "../chat/PendingReviews";
 import YourDay from "./YourDay";
 import TodayPage from "./TodayPage";
 import MailNotices, { type MailActResult } from "./MailNotices";
-import ReportFlow, { reportSeen, markReportSeen } from "../review/ReportPage";
+import ReportFlow, { reportSeen, markReportSeen, REPORT_SEEN_KEY } from "../review/ReportPage";
 import { monthName as monthTitle } from "../review/report";
 import { useOptionalSeal, useOptionalLedger, useOptionalGym, useOptionalMetrics, useOptionalTracker } from "../data/NotesProvider";
 import { healthBrief } from "./healthBrief";
@@ -59,7 +59,7 @@ import { FIX_LABEL, fixFor, type ConnectionFix } from "../connections/connection
 import { useConnectionFix, useWarmReconnect } from "../connections/useConnectionFix";
 import { useIncidentLedger } from "../connections/useConnectionAnnouncements";
 import { bannerModels, incidentNotice } from "../connections/incidentView";
-import { chainQuietToday, dismissChain, nextBest, chainReason } from "../tasks/momentum";
+import { chainQuietToday, dismissChain, nextBest, chainReason, CHAIN_KEY } from "../tasks/momentum";
 import { distanceFor, type Distance } from "../tasks/grouping";
 import { AUTOMATION_LABEL, tuningAllows, tuningScope, tuningWeight, tuningsFrom, type TuningChoice } from "../rules/tuning";
 import { leadFor } from "../schedule/leaveBy";
@@ -111,7 +111,7 @@ import { rankProjects, closable, projectPaceParts, projectProgress } from "../bi
 import { doneToday, promisesNoDay } from "./stackLife";
 import { commitmentsOf } from "../chat/commitments";
 import { useVerifiedWork, type ProofClient } from "./verifiedWork";
-import { movesCount, goalsMovedToday, movedLine, untouchedGoal, openWorkOf, dismissGoalNudge } from "./goalPulse";
+import { movesCount, goalsMovedToday, movedLine, untouchedGoal, openWorkOf, dismissGoalNudge, GOAL_NUDGE_KEY } from "./goalPulse";
 import SkeletonScreen from "../shared/SkeletonScreen";
 import type { Recurrence } from "../notes/types";
 import { useAI } from "../ai/useAI";
@@ -154,6 +154,7 @@ import { requestUnsubscribe } from "../messages/unsubscribeAction";
 import { evidenceFromThread } from "../messages/notificationScan";
 import { addEmailMeetingOnce } from "../messages/emailSchedule";
 import { showToast } from "../shared/toast";
+import { cardAway } from "../shared/cardAway";
 import { noteScreenChange } from "../shared/screenChange";
 import { attemptWrite } from "../shared/guard";
 import RemindersStrip from "./RemindersStrip";
@@ -173,8 +174,8 @@ import { stripPick, snoozeTime, snoozeFrom } from "../tasks/reminders";
 import { remindersToIcs, saveIcsFile } from "../tasks/ics";
 import type { ReminderInfo } from "../notes/types";
 import { saveTaskEdit } from "../tasks/saveTaskEdit";
-import { unfinished, retrySweep, undoSweep, readReceipt, setAsideCandidate, markOffered, liveMoved, liveFailed, dismissSweepCard, sweepCardDismissed, type SweepReceipt } from "../tasks/autoSweep";
-import { restorableSpot, clearSpot, dismissSpot, spotAgo, type WorkSpot } from "../restore/whereYouWere";
+import { unfinished, retrySweep, undoSweep, readReceipt, setAsideCandidate, markOffered, liveMoved, liveFailed, dismissSweepCard, sweepCardDismissed, OFFERED_KEY, SWEEP_DISMISSED_KEY, type SweepReceipt } from "../tasks/autoSweep";
+import { restorableSpot, clearSpot, dismissSpot, spotAgo, SPOT_AWAY_KEY, type WorkSpot } from "../restore/whereYouWere";
 import { readLive, isStillActive, type LiveSession } from "../gym/liveSession";
 import { liveCard, type LiveCard } from "../gym/liveCard";
 import { readFifteen, writeFifteen, clearFifteen, isStillLive, fifteenFace, extended, type LiveFifteen } from "./liveFifteen";
@@ -183,9 +184,9 @@ import { isQuiet, goQuiet, localQuietStore } from "../shared/quietFor";
 
 // "All its work is done" is an observation, not a verdict: a project he is
 // deliberately holding open can refuse the Close It offer for a few days.
-const closeOfferStore = localQuietStore("jarvis.closeoffer.dismissed.v1");
+const CLOSE_OFFER_KEY = "jarvis.closeoffer.dismissed.v1", closeOfferStore = localQuietStore(CLOSE_OFFER_KEY);
 // UP-CORE-03 (2026-09-05): the evening-before card, waved off per person.
-const birthdayStore = localQuietStore("jarvis.birthday.dismissed.v1");
+const BIRTHDAY_KEY = "jarvis.birthday.dismissed.v1", birthdayStore = localQuietStore(BIRTHDAY_KEY);
 // What the drafted message has to carry. Handed to Messages Drafting as its
 // `about`, which the sheet has accepted since it was built and no caller
 // ever passed (BRAIN-F-24).
@@ -3222,7 +3223,7 @@ export default function TodayFlow({
       // this visit's UI state only, exactly like the live-gym card: the plan
       // really is behind the clock either way, so a stored silence would be
       // the app hiding a fact from him for the rest of the day.
-      onDismiss={() => setReflowHidden(true)}
+      onDismiss={() => cardAway(null, () => setReflowHidden(true), () => setReflowHidden(false))}
     />
   );
 
@@ -3240,7 +3241,7 @@ export default function TodayFlow({
       // the standard word and the visible control is the offer the card
       // exists to make. Before this the one visible verb was "Leave", which
       // is the button for doing nothing.
-      onDismiss={() => setOverflowOffer(null)}
+      onDismiss={() => cardAway(null, () => setOverflowOffer(null), () => setOverflowOffer(overflowOffer))}
       action={{
         label: "Set Aside",
         onClick: () => void (async () => {
@@ -3365,7 +3366,7 @@ export default function TodayFlow({
           // ROW-TAP (Dave 2026-09-15: "I want all rows clickable"): the body
           // opens the session, like the pill.
           onOpen={() => onRestoreSpot?.("gym", gymCatId ?? "")}
-          onDismiss={() => setGymDismissed(true)}
+          onDismiss={() => cardAway(null, () => setGymDismissed(true), () => setGymDismissed(false))}
         />
       );
   })() : null;
@@ -3428,7 +3429,7 @@ export default function TodayFlow({
         title={unfinishedNow.length === 1 ? "1 Unfinished Task" : `${unfinishedNow.length} Unfinished Tasks`}
         sub="Choose a New Day for Each"
         onOpen={() => setUnfinishedOpen(true)}
-        onDismiss={() => { dismissSweepCard(today); setSweepDismissTick((n) => n + 1); }}
+        onDismiss={() => cardAway(SWEEP_DISMISSED_KEY, () => { dismissSweepCard(today); setSweepDismissTick((n) => n + 1); }, () => setSweepDismissTick((n) => n + 1))}
       />
     ) : null,
     // THE FAILED SWEEP IS NOT A CARD HERE ANY MORE (issue 106 V2). It was a ranked notice at the top of this stream; it is the
@@ -3539,7 +3540,7 @@ export default function TodayFlow({
         // Quiet for DISMISS_DAYS, not forever: the old markOffered list had
         // no expiry, so one dismissal meant this task could never be flagged
         // again however long it kept sliding (Law 2).
-        onDismiss={() => { markOffered(sweepCand.id, today); setSweepDismissTick((n) => n + 1); }}
+        onDismiss={() => cardAway(OFFERED_KEY, () => { markOffered(sweepCand.id, today); setSweepDismissTick((n) => n + 1); }, () => setSweepDismissTick((n) => n + 1))}
       />
     ) : null,
     // ONE THING, ONE ROW (Dave 2026-08-30, from a screenshot of Your Move
@@ -3576,7 +3577,7 @@ export default function TodayFlow({
         // LAW 2: this card had no dismiss at all -- its swipe rail was
         // empty, so the only exits were taking it or waiting out twelve
         // hours, and every visit longer than five minutes ago re-armed it.
-        onDismiss={() => { dismissSpot(spot); setSpot(null); }}
+        onDismiss={() => cardAway(SPOT_AWAY_KEY, () => { dismissSpot(spot); setSpot(null); }, () => setSpot(spot))}
       />
     ) : null,
     // S5-Q31: unconditional, unlike the spot card above -- no five-minute
@@ -3611,7 +3612,7 @@ export default function TodayFlow({
         // keeping open had no way to say so -- the card returned every day
         // until he closed something he did not want closed. Quiet for three
         // days, the same window every other dismissal here uses.
-        onDismiss={() => { goQuiet(finishedProject.project.id, today, closeOfferStore); setSweepDismissTick((n) => n + 1); }}
+        onDismiss={() => cardAway(CLOSE_OFFER_KEY, () => { goQuiet(finishedProject.project.id, today, closeOfferStore); setSweepDismissTick((n) => n + 1); }, () => setSweepDismissTick((n) => n + 1))}
       />
     ) : null,
     // UP-CORE-18 (2026-09-05): the deadline that is close enough to be
@@ -3635,7 +3636,7 @@ export default function TodayFlow({
         // ROW-TAP (Dave 2026-09-15: "I want all rows clickable"): the body
         // opens the project too.
         onOpen={() => onOpenProject?.(dueProject.project.id)}
-        onDismiss={() => { goQuiet(dueProject.project.id, today, closeOfferStore); setSweepDismissTick((n) => n + 1); }}
+        onDismiss={() => cardAway(CLOSE_OFFER_KEY, () => { goQuiet(dueProject.project.id, today, closeOfferStore); setSweepDismissTick((n) => n + 1); }, () => setSweepDismissTick((n) => n + 1))}
       />
     ) : null,
     // UP-CORE-09 (2026-09-05): KEEP GOING. One row slides into the slot the
@@ -3660,7 +3661,7 @@ export default function TodayFlow({
         // ROW-TAP (Dave 2026-09-15: "I want all rows clickable"): the body
         // opens the task.
         onOpen={() => void onOpenTask(momentum.task.id)}
-        onDismiss={() => { dismissChain(today); setMomentum(null); }}
+        onDismiss={() => cardAway(CHAIN_KEY, () => { dismissChain(today); setMomentum(null); }, () => setMomentum(momentum))}
       />
     ) : null,
     // UP-CORE-03 (2026-09-05): THE NIGHT BEFORE. The birthday row on Today
@@ -3684,7 +3685,7 @@ export default function TodayFlow({
         // ROW-TAP (Dave 2026-09-15: "I want all rows clickable"): the body
         // opens the person; texting stays on the pill.
         onOpen={onOpenPerson ? () => onOpenPerson(tomorrowBirthday.id) : undefined}
-        onDismiss={() => { goQuiet(tomorrowBirthday.id, today, birthdayStore); setBirthdayDismissTick((n) => n + 1); }}
+        onDismiss={() => cardAway(BIRTHDAY_KEY, () => { goQuiet(tomorrowBirthday.id, today, birthdayStore); setBirthdayDismissTick((n) => n + 1); }, () => setBirthdayDismissTick((n) => n + 1))}
       />
     ) : null,
     // PICK 3: THE GOAL NOTHING TODAY TOUCHES. Not a scolding and not a
@@ -3730,7 +3731,7 @@ export default function TodayFlow({
         // ROW-TAP (Dave 2026-09-15: "I want all rows clickable"): the body
         // opens the goal.
         onOpen={() => onGoBigger?.(untouched.id)}
-        onDismiss={() => { dismissGoalNudge(untouched.id, today); setGoalNudgeTick((n) => n + 1); }}
+        onDismiss={() => cardAway(GOAL_NUDGE_KEY, () => { dismissGoalNudge(untouched.id, today); setGoalNudgeTick((n) => n + 1); }, () => setGoalNudgeTick((n) => n + 1))}
       />
     ) : null,
   ].filter(Boolean);
@@ -4427,7 +4428,7 @@ export default function TodayFlow({
       // sat there every day until he gave in. Dismiss marks the same month
       // seen -- "I have dealt with this" is the same fact either way -- and
       // next month's report is a new card.
-      onDismiss={() => { markReportSeen(reportMonth); setReportMonth(null); }}
+      onDismiss={() => cardAway(REPORT_SEEN_KEY, () => { markReportSeen(reportMonth); setReportMonth(null); }, () => setReportMonth(reportMonth))}
     />
   ) : null;
   // ONE PROBLEM ROW, NOT TWO RANKED NOTICES (issue 106 V2, approved by Dave 2026-10-13: "ONE slim amber row below the greeting,

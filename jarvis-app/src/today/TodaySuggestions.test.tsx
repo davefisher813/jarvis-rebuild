@@ -4,10 +4,13 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider } from "../data/NotesProvider";
 import { AIService } from "../ai/AIService";
+import { hideToast, takeLastUndo } from "../shared/toast";
 import TodaySuggestions from "./TodaySuggestions";
 import { emit, eventLog } from "../events";
 import { setCategoryRegistry } from "../shared/categories";
 import { todayISO } from "../ai/useAIContext";
+
+beforeEach(() => hideToast());
 
 // The suggestion card: at most ONE row, never echoing a visible Up Next
 // task. It renders headless inside Today's Heads Up stream (2026-08-19),
@@ -38,6 +41,8 @@ describe("TodaySuggestions", () => {
     // dismissing from the corner reveals the next candidate
     fireEvent.click(screen.getByLabelText("Dismiss"));
     await waitFor(() => expect(screen.queryByText("Email Sam the Q3 Plan")).not.toBeInTheDocument());
+    expect(takeLastUndo()).toBe("Dismissed");
+    await waitFor(() => expect(screen.getByText("Email Sam the Q3 Plan")).toBeInTheDocument());
   });
 });
 
@@ -287,6 +292,10 @@ describe("TodaySuggestions the whole day's moments (S4-Q21)", () => {
     expect(screen.queryByText(/Your Tasks Get Done Between/)).not.toBeInTheDocument();
     // One left: no queue to count.
     expect(container.querySelector(".sh2")).toBeNull();
+    // A slip: Undo puts the first one back at the front, with the queue it had.
+    expect(takeLastUndo()).toBe("Dismissed");
+    await waitFor(() => expect(screen.getByText(/Your Tasks Get Done Between/)).toBeInTheDocument());
+    expect(container.querySelector(".sh2 .n")!.textContent).toBe("1 of 2");
   });
 
   it("accepting the shown moment writes the strand and brings the next one up", async () => {
