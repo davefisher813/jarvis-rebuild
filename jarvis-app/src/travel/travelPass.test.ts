@@ -166,8 +166,10 @@ describe("nothing shifts by a day at midnight or when the clocks change", () => 
   it.each(ZONES)("with the phone in %s: every day of the year follows the one before, and the days the clocks change are days like any other", (zone) => {
     fly(zone);
     let day = `${YEAR}-01-01`;
-    for (let i = 0; i < 366; i++) { const next = addDays(day, 1); expect(daysBetween(day, next), day).toBe(1); expect(next > day).toBe(true); day = next; }
+    for (let i = 0, days = daysBetween(day, `${YEAR + 1}-01-02`); i < days; i++) { const next = addDays(day, 1); expect(daysBetween(day, next), day).toBe(1); expect(next > day).toBe(true); day = next; }
     expect(day).toBe(`${YEAR + 1}-01-02`);
+    // 2028 has a day more than 2027.
+    expect(daysBetween(`${YEAR}-01-01`, `${YEAR + 1}-01-01`)).toBe(new Date(Date.UTC(YEAR, 1, 29)).getUTCMonth() === 1 ? 366 : 365);
     for (const change of [NY_SPRING, NY_FALL, LONDON_SPRING, LONDON_FALL]) {
       expect(addDays(addDays(change, -1), 1)).toBe(change);
       expect(daysBetween(addDays(change, -1), addDays(change, 1))).toBe(2);
