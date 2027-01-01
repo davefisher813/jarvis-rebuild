@@ -541,7 +541,7 @@ export default function ReportFlow({ onBack, backLabel, onOpenTask, month, live,
       message: "Task Dropped",
       actionLabel: "Undo",
       onAction: async () => {
-        if (data) await attemptWrite(() => tasksSvc.recreateFrom(data));
+        if (data) await attemptWrite(() => tasksSvc.recreateFrom(data, c.id));
         await load();
       },
     });

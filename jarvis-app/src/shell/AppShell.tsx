@@ -102,6 +102,7 @@ import { usePlaceOpen, placesOpen } from "./whereOpen";
 import { RECORD_CHECK_MS, destinationAsked, explicitDestinationAtBoot, keepPlace, returnPlace, useSpotOpen, type Kept, type LifeList, type OpenRecord, type Place } from "./lastPlace";
 import { useSessionOpen } from "../gym/sessionChrome";
 import { attemptWrite } from "../shared/guard";
+import { moveWithUndo } from "../tasks/moveWithUndo";
 import { useAppearance, type Appearance } from "../appearance/AppearanceProvider";
 import { SETTING_APPEARANCE, SETTING_DONE_CLEARING, SETTING_EMAIL_TASKS, SETTING_FEEDBACK } from "../data/SettingsService";
 import { useFeedback } from "../encourage/FeedbackProvider";
@@ -706,8 +707,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     if (!t || t.done) return;
     const to = addDays(todayISO(), 1);
     if (t.due === to) return; // already there: pressing again is not a second slip
-    const ok = await attemptWrite(() => tasks.setDue(taskId, to));
-    if (ok) showToast({ message: `Moved ${t.text} to Tomorrow` });
+    await moveWithUndo(tasks, taskId, to, `Moved ${t.text} to Tomorrow`, undefined, t);
   };
 
   // S1-04 (2026-09-04): "A notification tap lands nowhere." AppShell is the

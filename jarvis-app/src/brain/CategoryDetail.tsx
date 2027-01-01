@@ -56,6 +56,7 @@ import { fmtTime, addMinutes, addDays, eventsForDate } from "../schedule/calenda
 import { comingUpFor, gymDoorOn, type UpcomingRow } from "./comingUp";
 import { FIFTEEN } from "../tasks/rightNow";
 import { attemptWrite } from "../shared/guard";
+import { moveWithUndo } from "../tasks/moveWithUndo";
 import { unfileArea, refileArea, type Unfiled } from "../categories/unfile";
 import { buildParentIndex, parentForTask } from "../life/parent";
 import { sheetEvents } from "../schedule/sheetEvents";
@@ -1441,7 +1442,7 @@ export default function CategoryDetail({
         message: "Task Deleted",
         actionLabel: "Undo",
         onAction: async () => {
-          await attemptWrite(() => tasksSvc.recreateFrom(t));
+          await attemptWrite(() => tasksSvc.recreateFrom(t, id));
           await reload();
         },
       });
@@ -1453,10 +1454,7 @@ export default function CategoryDetail({
     // anywhere east of Greenwich. "Moved to tomorrow" then moved nothing.
     // addDays steps with setDate and formats from local getters.
     const tomorrow = addDays(today, 1);
-    const before = await tasksSvc.task(id);
-    const ok = await attemptWrite(() => tasksSvc.setDue(id, tomorrow));
-    await reload();
-    if (ok && before) showToast({ message: "Moved to Tomorrow", actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasksSvc.restoreMove(id, before)); await reload(); } });
+    await moveWithUndo(tasksSvc, id, tomorrow, "Moved to Tomorrow", reload);
   };
   // THE LEARNED DAY'S ONE MOVE (Dave's pick, 2026-09-26). Up to three of
   // this area's undated open tasks, oldest first as the list stands, take

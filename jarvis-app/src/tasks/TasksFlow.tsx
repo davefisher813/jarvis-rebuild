@@ -58,6 +58,7 @@ import { todayISO } from "./grouping";
 import { nextFreeSlot, addMinutes, addDays } from "../schedule/calendar";
 import { showToast } from "../shared/toast";
 import { attemptWrite } from "../shared/guard";
+import { moveWithUndo } from "./moveWithUndo";
 import { heldText, savedToastText } from "../shared/saved";
 import { flagOn } from "../substrate/flags";
 import { setAsideCandidates, firstStepCandidate, isFirstStepDismissed, dismissFirstStep, backOnTrackMessage, slidingLine, SLIDING_TAG } from "./lifecycle";
@@ -822,27 +823,13 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
   };
 
   // Push a task to tomorrow without opening the editor.
-  const onSnooze = async (id: string) => {
-    const before = await svc.task(id); // M057: the date it had, and the slip count with it
-    const ok = await attemptWrite(() => svc.setDue(id, tomorrow));
-    await reload();
-    if (ok) showToast({
-      message: "Moved to Tomorrow",
-      ...(before ? { actionLabel: "Undo", onAction: async () => { await attemptWrite(() => svc.restoreMove(id, before)); await reload(); } } : {}),
-    });
-  };
+  const onSnooze = (id: string) => moveWithUndo(svc, id, tomorrow, "Moved to Tomorrow", reload);
 
-  // CHANGE THE DAY, from the record's sheet (E2, 28 December 2026): any day, or none, in one place on every kind. Tomorrow is the same
-  // move the swipe makes, in the same words.
-  const onSetDay = async (id: string, iso: string) => {
-    if (iso === tomorrow) { await onSnooze(id); return; }
-    const before = await svc.task(id);
-    const ok = await attemptWrite(async () => { if (!(await svc.setDue(id, iso || null))) throw new Error("not written"); });
-    await reload();
-    if (ok) showToast({
-      message: !iso ? "Date Removed" : iso === today ? "Moved to Today" : "Moved to " + weekdayShortDate(iso),
-      ...(before ? { actionLabel: "Undo", onAction: async () => { await attemptWrite(() => svc.restoreMove(id, before)); await reload(); } } : {}),
-    });
+  // The sheet and the swipe use the same write and the same way back.
+  const onSetDay = (id: string, iso: string) => {
+    if (iso === tomorrow) return onSnooze(id);
+    const message = !iso ? "Date Removed" : iso === today ? "Moved to Today" : "Moved to " + weekdayShortDate(iso);
+    return moveWithUndo(svc, id, iso || null, message, reload);
   };
   // SEVERAL AT ONCE, TO ONE DAY (E18): one write each, one toast, one Undo that puts every one of them back where it was.
   const onDayMany = async (ids: string[], iso: string) => {

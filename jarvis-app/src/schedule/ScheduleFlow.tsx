@@ -56,6 +56,7 @@ import type { EventItem, EventData } from "./types";
 import { showToast } from "../shared/toast";
 import { catColor } from "../shared/categories";
 import { attemptWrite } from "../shared/guard";
+import { moveWithUndo } from "../tasks/moveWithUndo";
 import PlanDaySheet from "./screens/PlanDaySheet";
 import { readDraft, writeDraft, acceptInto, seedFrom, editDraft, liveBlocks, plannedTaskIds as draftClaims } from "../dayloop/dayLoop";
 import { aiPlanDay } from "./planDayAI";
@@ -1414,13 +1415,8 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   };
 
   /** A task opened from the calendar, given a new due day or none, with an Undo that puts back the day it had. */
-  const onTaskDay = async (id: string, iso: string) => {
-    const before = await tasksSvc.task(id);
-    if (!before) return;
-    const ok = await attemptWrite(async () => { if (!(await tasksSvc.setDue(id, iso || null))) throw new Error("not written"); });
-    await reloadTasks();
-    if (ok) showToast({ message: iso ? "Moved to " + weekdayShortDate(iso) : "Date Removed", actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasksSvc.restoreMove(id, before)); await reloadTasks(); } });
-  };
+  const onTaskDay = (id: string, iso: string) =>
+    moveWithUndo(tasksSvc, id, iso || null, iso ? "Moved to " + weekdayShortDate(iso) : "Date Removed", reloadTasks);
   /** An event that does not repeat, put on another day at its own time, with an Undo that puts it back. */
   const onMoveDay = async (id: string, iso: string) => {
     const before = await svc.event(id);
