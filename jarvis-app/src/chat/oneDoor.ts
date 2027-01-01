@@ -78,8 +78,12 @@ export function foundAnswer(f: FoundAll, query: string, cover: Coverage = { alwa
   if (f.hits.length === 0) return { text: [lineCase(`Nothing matching "${query}"`), ...cover.always, ...cover.onMiss].join(" · "), refs: [] };
   const order: string[] = [];
   for (const h of f.hits) if (!order.includes(h.kind)) order.push(h.kind);
-  const refs = order.flatMap((k) => f.hits.filter((h) => h.kind === k)).map((h): Ref => ({ kind: h.kind, id: h.id, label: h.label, ...(h.area ? { area: h.area } : {}),
-    ...(h.line ? { sub: h.line } : {}), ...(h.date ? { when: shortDate(h.date) } : {}) }));
+  const refs = order.flatMap((k) => f.hits.filter((h) => h.kind === k)).map((h): Ref => {
+    const day = h.on ?? h.date;
+    // A deleted row can only be opened in Trash. Never give it a live record's action.
+    return { kind: h.state === "deleted" ? "trash" : h.kind, id: h.id, label: h.label, ...(h.area ? { area: h.area } : {}),
+      ...(h.line ? { sub: h.line } : {}), ...(day ? { when: shortDate(day) } : {}) };
+  });
   return { text: [f.hits.length === 1 ? "1 Found" : `${f.hits.length} Found`, ...cover.always].join(" · "), refs };
 }
 

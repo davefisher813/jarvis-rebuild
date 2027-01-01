@@ -8,7 +8,7 @@ import { asksHandled } from "../handled";
 import { readWhy, whyAnswer } from "../rules";
 import type { Read, Refs } from "../oneThing";
 import type { ChatMessage } from "../ChatService";
-import { docsOf, find, type Hit } from "../../search/find";
+import { docsOf, find, mailQuery, readAsk, searchAsk, type Hit } from "../../search/find";
 import { flagOn } from "../../substrate/flags";
 import { coverageOf } from "../../search/coverage";
 import { lineCase, titleCase } from "../../shared/casing";
@@ -81,10 +81,18 @@ export async function searched(w: World): Promise<Read | null> {
   const words = /^\s*(?:search|look up|find my)\b/i.test(w.ask.raw) ? readFind(w.ask.raw) : null;
   if (!words) return null;
   // "Look up receipts from Target" says which of his things to look in.
-  const kind = namesHisOwn(words) ? await shelf({ ...w, ask: readQuestion(words) }) : null;
+  const today = w.desk.today;
+  const filter = readAsk(words, today);
+  const kind = !filter.label && namesHisOwn(words) ? await shelf({ ...w, ask: readQuestion(words) }) : null;
   if (kind) return kind.kind === "unsure" && kind.otherwise ? kind.otherwise : kind;
-  const [{ src, unread }, lines, gone, mail] = await Promise.all([w.everything(), hisLines(w), putAway(w), w.mail ? w.mail(words).catch(() => null) : null]);
-  const f = find(words, docsOf({ ...src, said: lines.filter((m) => tells(m) && !gone(m)), ...(mail ? { mail: mail.rows, mailNear: !!mail.near, mailByMessage: flagOn("email_intake_v1") } : {}) }), src.people);
+  const [{ src, unread }, lines, gone] = await Promise.all([w.everything(filter.state === "deleted"), hisLines(w), putAway(w)]);
+  const ask = searchAsk(words, today, src.people);
+  const query = mailQuery(ask);
+  const said = lines.filter((m) => tells(m) && !gone(m));
+  const local = find(words, docsOf({ ...src, said }), src.people, { today });
+  if (local.ask) return whichOne(w, local.ask);
+  const mail = query && w.mail ? await w.mail(query).catch(() => null) : null;
+  const f = mail?.rows.length ? find(words, docsOf({ ...src, said, mail: mail.rows, mailNear: !!mail.near, mailByMessage: flagOn("email_intake_v1") }), src.people, { today }) : local;
   // Two of his people fit the name: neither one's records are shown until he says which, by a tap.
   if (f.ask) return whichOne(w, f.ask);
   const a = foundAnswer(f, words, coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, w.desk.today, mail?.partial));

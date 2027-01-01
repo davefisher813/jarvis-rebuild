@@ -349,8 +349,9 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const factIntent = useOneShot<string>();
   // SHELL-F-21: which account the Money tab should open.
   const accountIntent = useOneShot<string>();
+  const trashIntent = useOneShot<string>();
   // Every intent the shell owns, for the one place that cancels them all.
-  const allIntents = [remindersIntent, brainIntent, gymIntent, workoutIntent, routineBlockIntent, taskIntent, projectIntent, eventIntent, goalIntent, personIntent, noteIntent, mailIntent, draftIntent, composeIntent, chatAskIntent, chatQuestionIntent, decisionIntent, factIntent, accountIntent];
+  const allIntents = [remindersIntent, brainIntent, gymIntent, workoutIntent, routineBlockIntent, taskIntent, projectIntent, eventIntent, goalIntent, personIntent, noteIntent, mailIntent, draftIntent, composeIntent, chatAskIntent, chatQuestionIntent, decisionIntent, factIntent, accountIntent, trashIntent];
   // Going back closes whatever the jump opened, so the tab you return to is
   // the tab, not the tab with a stranger's sheet still on top of it.
   clearAllRef.current = () => { for (const i of allIntents) i.clear(); };
@@ -375,6 +376,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     // UP-MIND-02 (2026-09-05): a Chat answer can cite an email thread, and
     // the shell already knows how to open one: the same one-shot Today's
     // mail notices ride. Without this branch a cited thread chip did nothing.
+    if (kind === "trash") { trashIntent.fire(targetId); setMoreRoute("trash"); setActive("more"); return; }
     if (kind === "thread") { mailIntent.fire(targetId); draftIntent.clear(); setActive("messages"); return; }
     if (kind === "waiting") { emailFocusIntent.fire({ kind: "waiting", id: targetId }); setActive("messages"); return; }
     if (kind === "task") { taskIntent.fire(targetId); goLife("tasks"); }
@@ -1145,6 +1147,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
         {active === "more" && (
           <MoreFlow
             openRoute={moreRoute}
+            trashIntent={trashIntent}
             onRouteConsumed={() => setMoreRoute(null)}
           />
         )}

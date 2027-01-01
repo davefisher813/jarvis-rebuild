@@ -100,8 +100,7 @@ describe("the menu's search", () => {
     await side.findByText("No Match in Your Things", {}, { timeout: 8000 });
     type(side, "deleted packing");
     fireEvent.click(await side.findByText("Camp Packing List", {}, { timeout: 8000 }));
-    fireEvent.click(await screen.findByText("Camp Packing List", {}, { timeout: 8000 }));
-    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Restore" }, { timeout: 8000 }));
     await screen.findByText("Nothing in the Trash");
     expect((await notes!.listNotes()).map((n) => n.id)).toEqual([id]);
     side = await menu();

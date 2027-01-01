@@ -317,7 +317,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   // Return lists every hit where it stands and puts the keyboard away. It never leaves the menu for the conversation.
   const search = () => { if (q.trim()) { keepSearch(owner, q); setWhole(true); (document.activeElement as HTMLElement | null)?.blur?.(); } };
   /** A hit opens its own record, and is remembered as opened (search/opened.ts). What is in the Trash opens the Trash, where it is put back. */
-  const openHit = (h: Found) => led(go(() => { if (h.state === "deleted") doors.setting("trash"); else { noteOpened(owner, h.kind, h.id); doors.record(h.kind, h.id); } }))();
+  const openHit = (h: Found) => led(go(() => { if (h.state === "deleted") doors.record("trash", h.id); else { noteOpened(owner, h.kind, h.id); doors.record(h.kind, h.id); } }))();
   const today = todayISO();
   const looked = things.of === words ? things.looked : null;
   const lead = looked?.read?.n ?? 0, fit = (looked?.hits ?? []).filter((h) => ofKind(h, kind));

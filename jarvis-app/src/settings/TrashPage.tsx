@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { OneShot } from "../shell/intents";
 import { useOptionalChat, useOptionalNotes, useTrash } from "../data/NotesProvider";
 import { KIND_FINANCES, KIND_REMINDER, KIND_TRACKER, ofKind } from "../data/useDeleted";
 import { ENTITY_NOTE } from "../notes/types";
@@ -28,7 +29,7 @@ const MANY: Record<string, string> = {
   category: "Areas", [KIND_FINANCES]: "Bills and Accounts", [KIND_TRACKER]: "Accounts and Subscriptions",
   decision_record: "Decisions", chat_message: "Messages", [ENTITY_NOTE]: "Notes",
 };
-export default function TrashPage({ onBack, back = "System", kind }: { onBack: () => void; back?: string; /** The one kind a list opened it on. */ kind?: string }) {
+export default function TrashPage({ onBack, back = "System", kind, target }: { target?: OneShot<string>; onBack: () => void; back?: string; /** The one kind a list opened it on. */ kind?: string }) {
   const trash = useTrash();
   const chat = useOptionalChat();
   const notes = useOptionalNotes();
@@ -53,6 +54,15 @@ export default function TrashPage({ onBack, back = "System", kind }: { onBack: (
   };
   const forever = async (e: TrashEntry) => { if (isNote(e)) await notes?.deleteNote(e.id); else await trash.gone(e); };
   useEffect(() => { void load(); }, [load]);
+  // A hit opens the exact row's Restore action. A stale link must never open a namesake.
+  const targetId = target?.value, clearTarget = target?.clear;
+  useEffect(() => {
+    if (!targetId || !all || failed) return;
+    const row = all.find((e) => e.id === targetId);
+    setActing(row ?? null);
+    if (!row) showToast({ error: true, message: "That Item Is No Longer in the Trash" });
+    clearTarget?.();
+  }, [all, failed, targetId, target?.nonce, clearTarget]);
   const run = async (what: () => Promise<void>, said: string) => {
     if (!(await attemptWrite(what))) return;
     showToast({ message: said });

@@ -33,13 +33,14 @@ export function useElsewhere(client: RpcClient | null, ai: Pick<AIService, "avai
   now.current = { ai, google, agents };
   return useCallback((o) => {
     const once = <T,>(read: () => Promise<T>): (() => Promise<T>) => { let held: Promise<T> | null = null; return () => (held ??= read()); };
+    const live = once(() => everything(true)), withTrash = once(() => everything(true, true));
     const mail = (words: string) => searchMail(client, words), hidden = once(async () => healthIsPrivate(await cats.list().catch(() => [])));
     const inbox = once(async () => { if (!client) return null; const r = await inboxPage(client, { limit: 60 }).catch(() => null); return r?.ok ? r.value.rows : null; });
     const apis = () => (now.current.google?.apis("mail") ?? []).map((a) => a.api), theirs = client ? askedOf(client) : null;
     return {
       needs: () => needsNow(), agents: once(async () => (await now.current.agents?.().catch(() => [])) ?? []), ...(theirs ? { flags: theirs.flags, looked: theirs.looked, room: theirs.said, asked: theirs.asked } : {}),
       ...o, mail, inbox, learned, ticked: () => readSamples(), allSaid: once(() => allChat.list().catch(() => [])),
-      everything: once(() => everything(true)),
+      everything: (withDeleted) => withDeleted ? withTrash() : live(),
       lastMail: async (email) => {
         const found = await mail(email), row = found.rows.filter((r) => r.from_address.toLowerCase() === email.toLowerCase()).sort((a, b) => b.internal_date.localeCompare(a.internal_date))[0];
         if (row) return { at: row.internal_date, subject: row.subject, threadId: row.thread_id };

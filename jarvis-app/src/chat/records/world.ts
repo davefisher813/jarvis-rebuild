@@ -24,7 +24,7 @@ export interface Elsewhere {
   about?: AboutRecord | null;
   pin?: string;
   /** Every list one search reads (search/everything.ts), private areas already out. */
-  everything: () => Promise<Everything>;
+  everything: (withDeleted?: boolean) => Promise<Everything>;
   mail?: (words: string) => Promise<MailFound>;
   /** The newest message from this address, and when. */
   lastMail?: (email: string) => Promise<{ at: string; subject: string; threadId: string } | null>;

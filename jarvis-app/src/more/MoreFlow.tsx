@@ -30,6 +30,7 @@ import DesignPicksPage from "../picks/DesignPicksPage";
 import CategoriesFlow from "../categories/CategoriesFlow";
 import SetupStepsPage from "../settings/SetupStepsPage";
 import TourPage from "../settings/TourPage";
+import type { OneShot } from "../shell/intents";
 import TrashPage from "../settings/TrashPage";
 import SystemPage from "../settings/SystemPage";
 import SubscriptionPage from "../settings/SubscriptionPage";
@@ -51,6 +52,7 @@ import { backendConfigured } from "../data/store";
 export default function MoreFlow({
   onSignOut: signOutProp,
   openRoute,
+  trashIntent,
   onRouteConsumed,
   onArrange: arrangeProp,
   onArrangeSidebar: sidebarProp,
@@ -62,6 +64,7 @@ export default function MoreFlow({
   // Deep-link intent from elsewhere in the shell (e.g. Email's Open
   // Connections button). Consumed once.
   openRoute?: MoreRoute | null;
+  trashIntent?: OneShot<string>;
   onRouteConsumed?: () => void;
   /** Two sheets of Needs You that are set from here (Arrange Needs You, AI Permissions). */
   onArrange?: (() => void) | undefined;
@@ -155,7 +158,7 @@ export default function MoreFlow({
   if (route === "support") return <SupportPage onBack={() => setRoute("about")} />;
   // Backup and Advanced are one page; an old deep link to either lands on it.
   if (route === "system" || route === "advanced" || route === "backup") return <SystemPage back={top} onBack={home} onLearningLab={() => setRoute("learninglab")} onAbout={() => go("about", "system")} onDesignPicks={() => setRoute("designpicks")} onTrash={() => go("trash", "system")} onAppearance={() => go("appearance", "system")} onArrangeSidebar={onArrangeSidebar} />;
-  if (route === "trash") { const b = backOf("trash"); return <TrashPage back={b.label} onBack={b.run} {...(guest?.kind ? { kind: guest.kind } : {})} />; }
+  if (route === "trash") { const b = backOf("trash"); return <TrashPage target={trashIntent} back={b.label} onBack={b.run} {...(guest?.kind ? { kind: guest.kind } : {})} />; }
   if (route === "designpicks") return <DesignPicksPage onBack={() => setRoute("system")} />;
   if (route === "learninglab") return <LearningLabPage onBack={() => setRoute("system")} />;
 

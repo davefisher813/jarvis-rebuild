@@ -50,6 +50,35 @@ beforeEach(() => { cleanup(); tasks = null; chat = null; ai.available = false; a
   mail.accounts.mockReset().mockResolvedValue({ ok: true, value: [] }); mail.search.mockReset().mockResolvedValue({ ok: true, value: { rows: [], coverage: "cached", q: "", window: 0 } }); });
 
 describe("one search, in the conversation", () => {
+  it("searches deleted notes only on request and links the original id to Trash without writing", async () => {
+    await open();
+    const id = (await notes!.createNote("Packing List", ""))!;
+    await notes!.trashNote(id);
+    await notes!.createNote("Packing Ideas", "");
+    await type("search deleted notes");
+    await screen.findByText("1 Found", {}, { timeout: 5000 });
+    const [hit] = rows();
+    expect(hit).toHaveTextContent("Packing List");
+    expect(hit).toHaveTextContent(shortDate(TODAY));
+    fireEvent.click(hit!);
+    expect(goTo).toHaveBeenCalledWith("trash", id);
+    expect((await notes!.listNotes()).map((r) => r.id)).not.toContain(id);
+    expect(mail.search).not.toHaveBeenCalled();
+    expect(ai.complete).not.toHaveBeenCalled();
+  });
+
+  it("filters by the day of completion even when the due date differs", async () => {
+    await open();
+    const id = (await tasks!.createTask("Check the meter", { due: addDays(TODAY, -7) }))!;
+    await tasks!.toggleDone(id);
+    await tasks!.createTask("Check the meter again");
+    await type("search done meter");
+    await screen.findByText("1 Found", {}, { timeout: 5000 });
+    expect(rows()[0]).toHaveTextContent("Check the meter");
+    expect(rows()[0]).toHaveTextContent("Done");
+    expect((await tasks!.listTasks()).filter((r) => r.data.done).map((r) => r.id)).toEqual([id]);
+  });
+
   it("the hit, the exact line that matched with its field, and its day; the record opens in one tap and its page in two", async () => {
     await open();
     const day = addDays(TODAY, 3);
