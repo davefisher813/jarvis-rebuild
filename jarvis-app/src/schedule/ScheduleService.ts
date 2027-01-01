@@ -171,6 +171,12 @@ export class ScheduleService {
   // 2026-09-29: a rescheduled appointment, reviewed and applied to the event
   // it changes, is also THAT event's answer for the new detection, so the next
   // open does not offer to add it a second time. Appends; never edits clientId.
+  async moveBooking(id: string, bookingId: string, when: Pick<EventData, "date" | "start" | "end">): Promise<boolean> {
+    const event = await this.event(id);
+    if (event?.bookingId !== bookingId) return false;
+    return this.patch(id, when);
+  }
+
   async linkEmailIds(id: string, ids: string[]): Promise<boolean> {
     const e = await this.get(id);
     if (!e) return false;

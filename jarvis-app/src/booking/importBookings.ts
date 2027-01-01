@@ -110,7 +110,12 @@ export async function importBookings(
     const m = mapBooking(b);
     if (!m) continue;
     live.add(m.bookingId);
-    if (byId.has(m.bookingId)) continue;
+    const prior = byId.get(m.bookingId);
+    if (prior) {
+      if (prior.data.date !== m.date || prior.data.start !== m.start || prior.data.end !== m.end)
+        await schedule.moveBooking(prior.id, m.bookingId, { date: m.date, start: m.start, end: m.end });
+      continue;
+    }
     const made = await schedule.createEvent(m.title, {
       date: m.date,
       start: m.start,

@@ -26,6 +26,7 @@ import { ownerMailbox, sendRaw } from "./_google";
 // instead of promising an email that is not coming.
 
 export interface ReceiptJob {
+  sequence?: number;
   ownerId: string;
   bookingId: string;
   typeName: string;
@@ -82,6 +83,7 @@ async function send(job: ReceiptJob & { reason?: string }, build: Build): Promis
     hostZone: job.hostZone,
     hostEmail: mailbox.email,
     bookingId: job.bookingId,
+    sequence: job.sequence,
     ...(job.reason ? { reason: job.reason } : {}),
     ...(job.cancelUrl ? { cancelUrl: job.cancelUrl } : {}),
   });

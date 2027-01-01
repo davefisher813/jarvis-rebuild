@@ -124,6 +124,7 @@ async function cancel(req: Request, c: { t3: string; key: string; owner: string 
   let told = false;
   if (row.requester_email && Number.isFinite(startMs) && Number.isFinite(endMs)) {
     told = await sendBookingCancellation({
+      sequence: Math.floor(Date.now() / 1000) + 1,
       ownerId: c.owner,
       bookingId: row.id,
       typeName: row.bookable_types?.name || "Meeting",

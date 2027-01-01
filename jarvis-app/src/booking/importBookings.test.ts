@@ -148,3 +148,15 @@ describe("cancelBooking", () => {
     await expect(cancelBooking("bk-1", "", answering({}), async () => null)).rejects.toBeTruthy();
   });
 });
+
+it("moves the guest's existing event under the same id without losing host notes", async () => {
+  const schedule = svc();
+  await importBookings(schedule, server([B1]), tok, NOW);
+  const [prior] = await schedule.listEvents();
+  await importBookings(schedule, server([{ ...B1, startMs: B2.startMs, endMs: B2.endMs }]), tok, NOW);
+  const all = await schedule.listEvents();
+  expect(all).toHaveLength(1);
+  expect(all[0]!.id).toBe(prior!.id);
+  expect(all[0]!.data.date).not.toBe(prior!.data.date);
+  expect(all[0]!.data.notes).toBe(prior!.data.notes);
+});

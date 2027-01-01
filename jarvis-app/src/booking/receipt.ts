@@ -77,6 +77,7 @@ export interface IcsInput {
   guestEmail: string;
   guestName: string;
   stampMs?: number;
+  sequence?: number;
   /** PUBLISH by default. CANCEL takes the event back off the calendar, and
    *  only works against the same uid with a higher sequence. */
   cancel?: boolean;
@@ -101,7 +102,7 @@ export function buildIcs(i: IcsInput): string {
     "BEGIN:VEVENT",
     "UID:" + i.uid,
     // A client only replaces what it already holds when the sequence advances.
-    "SEQUENCE:" + (i.cancel ? "1" : "0"),
+    "SEQUENCE:" + (i.sequence ?? (i.cancel ? 1 : 0)),
     "DTSTAMP:" + icsStamp(i.stampMs ?? Date.now()),
     "DTSTART:" + icsStamp(i.startMs),
     "DTEND:" + icsStamp(i.endMs),
@@ -135,6 +136,7 @@ const timeIn = (ms: number, zone: string): string =>
   new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit" }).format(new Date(ms));
 
 export interface ReceiptInput {
+  sequence?: number;
   typeName: string;
   startMs: number;
   endMs: number;
@@ -204,6 +206,7 @@ export function buildReceipt(i: ReceiptInput & { bookingId: string; guestEmail: 
   const { subject, body } = receiptWords(i);
   const ics = buildIcs({
     uid: icsUid(i.bookingId),
+    sequence: i.sequence,
     startMs: i.startMs,
     endMs: i.endMs,
     summary: `${i.typeName} with ${i.guestName}`,
@@ -230,6 +233,7 @@ export function buildCancellation(i: ReceiptInput & { bookingId: string; guestEm
   const { subject, body } = cancelWords(i);
   const ics = buildIcs({
     uid: icsUid(i.bookingId),
+    sequence: i.sequence,
     startMs: i.startMs,
     endMs: i.endMs,
     summary: `${i.typeName} with ${i.guestName}`,

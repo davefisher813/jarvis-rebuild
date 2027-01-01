@@ -56,6 +56,15 @@ export function whenLine(b: CancelFace): string | null {
 export default function PublicCancelPage({ bookingId, fetchImpl = fetch }: { bookingId: string; fetchImpl?: typeof fetch }) {
   const [phase, setPhase] = useState<Phase>({ k: "loading" });
   const [busy, setBusy] = useState(false);
+  const [slots, setSlots] = useState<{ startMs: number; endMs: number }[] | null>(null);
+  const [choice, choose] = useState<number>();
+  const [receipt, showReceipt] = useState<string>();
+  const [moved, setMoved] = useState(false);
+  const tell = (sent?: boolean) => showReceipt(sent === undefined ? undefined : sent ? "Email receipt sent" : "Email receipt unavailable");
+  const headers = (booking: CancelFace) => ({
+    "content-type": "application/json", "X-Guest-Timezone": localZone(),
+    ...(booking.startMs === null ? {} : { "If-Match": '"' + booking.startMs + '"' }),
+  });
   const [err, setErr] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -72,6 +81,39 @@ export default function PublicCancelPage({ bookingId, fetchImpl = fetch }: { boo
   }, [bookingId, fetchImpl]);
   useEffect(() => { void load(); }, [load]);
 
+  const reschedule = async (startMs?: number) => {
+    if (phase.k !== "standing" || busy) return;
+    setBusy(true);
+    setErr(null);
+    showReceipt(undefined);
+    try {
+      if (startMs === undefined) {
+        const r = await fetchImpl(`/api/book?cancel=${encodeURIComponent(bookingId)}&times=1`);
+        if (!r.ok) throw new Error();
+        const body = await r.json();
+        if (!Array.isArray(body.slots)) throw new Error();
+        setSlots(body.slots);
+        choose(undefined);
+        return;
+      }
+      const r = await fetchImpl("/api/book", { method: "PATCH", headers: headers(phase.booking),
+        body: JSON.stringify({ cancel: bookingId, startMs }) });
+      if (r.status === 409) {
+        setSlots(null);
+        await load();
+        setErr("Booking changed · Check the times again");
+        return;
+      }
+      const answer = await r.json();
+      if (!r.ok || !answer.moved || answer.startMs !== startMs || !Number.isFinite(answer.endMs)) throw new Error();
+      setPhase({ k: "standing", booking: { ...phase.booking, startMs, endMs: answer.endMs } });
+      setSlots(null);
+      setMoved(true);
+      tell(answer.told);
+    } catch { setErr("Could not verify the time · Check this booking again"); }
+    finally { setBusy(false); }
+  };
+
   const cancel = async () => {
     if (phase.k !== "standing" || busy) return;
     setBusy(true);
@@ -79,11 +121,12 @@ export default function PublicCancelPage({ bookingId, fetchImpl = fetch }: { boo
     try {
       const r = await fetchImpl("/api/book", {
         method: "DELETE",
-        headers: { "content-type": "application/json" },
+        headers: headers(phase.booking),
         body: JSON.stringify({ cancel: bookingId }),
       });
       if (!r.ok) { setErr("Could not cancel that booking."); return; }
-      const body = (await r.json()) as { already?: boolean };
+      const body = (await r.json()) as { already?: boolean; told?: boolean };
+      tell(body.told);
       setPhase({ k: "off", booking: phase.booking, justNow: body.already !== true });
     } catch {
       setErr("Could not reach the booking service.");
@@ -121,6 +164,7 @@ export default function PublicCancelPage({ bookingId, fetchImpl = fetch }: { boo
             : "This meeting was already off, so there is nothing left to do."} />
         </div>
         <Meeting name={b.name} when={when} />
+        {receipt && <p role="status">{receipt}</p>}
         <div className="screen-foot" />
       </div>
     );
@@ -128,13 +172,28 @@ export default function PublicCancelPage({ bookingId, fetchImpl = fetch }: { boo
 
   return (
     <div className="screen ruled bk-page">
-      <div className="pagehead"><PageHero title="Cancel This Booking" lead="The hour goes back on offer and the meeting comes off their calendar." /></div>
+      <div className="pagehead"><PageHero title={moved ? "Booking Rescheduled" : "Cancel This Booking"} lead={moved ? "Your new time is confirmed." : "The hour goes back on offer and the meeting comes off their calendar."} /></div>
       <Meeting name={b.name} when={when} zone={localZone()} />
       <div className="core-sect bk-form">
         {err && <div className="input-error">{err}</div>}
+        {receipt && <p role="status">{receipt}</p>}
+        <p className="input-hint">Cancellation releases this time immediately, while rescheduling holds it until the new time is confirmed.</p>
+        {slots ? <>
+          {slots.length ? <label>Available Times
+            <select className="input" value={choice ?? ""} disabled={busy} onChange={e => choose(Number(e.target.value) || undefined)}>
+              <option value="">Choose a New Time</option>
+              {slots.map(s => <option key={s.startMs} value={s.startMs}>{whenLine({ ...b, ...s })}</option>)}
+            </select>
+          </label> : <p role="status">No other times available</p>}
+          {!!slots.length && <button type="button" className="btn btn-primary btn-block" disabled={!choice || busy}
+            onClick={() => void reschedule(choice)}>{busy ? "Saving…" : "Confirm New Time"}</button>}
+          <button type="button" className="btn btn-secondary btn-block" disabled={busy} onClick={() => setSlots(null)}>Keep Current Time</button>
+        </> : <>
+        <button type="button" className="btn btn-secondary btn-block" disabled={busy} onClick={() => void reschedule()}>Reschedule</button>
         <button type="button" className="btn btn-primary btn-block" onClick={() => void cancel()} disabled={busy}>
-          {busy ? "Cancelling…" : "Cancel It"}
+          {busy ? "Working…" : "Cancel It"}
         </button>
+        </>}
       </div>
       <div className="screen-foot" />
     </div>

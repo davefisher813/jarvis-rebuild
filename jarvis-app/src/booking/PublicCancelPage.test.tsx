@@ -125,3 +125,21 @@ describe("PublicCancelPage", () => {
     expect(String((f as unknown as ReturnType<typeof vi.fn>).mock.calls[0]![0])).toBe(`/api/book?cancel=${ID}`);
   });
 });
+
+it("keeps the meeting until the guest confirms a replacement and distinguishes an unsent receipt", async () => {
+  const next = { startMs: START + 86400000, endMs: END + 86400000 };
+  const f = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => init?.method === "PATCH"
+    ? res({ moved: true, ...next, told: false })
+    : res(String(url).includes("times=") ? { slots: [next] } : { booking: STANDING }));
+  render(<PublicCancelPage bookingId={ID} fetchImpl={f} />);
+  fireEvent.click(await screen.findByText("Reschedule"));
+  fireEvent.change(await screen.findByRole("combobox"), { target: { value: String(next.startMs) } });
+  expect(f).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByText("Confirm New Time"));
+  expect(await screen.findByText("Booking Rescheduled")).toBeInTheDocument();
+  expect(screen.getByText("Email receipt unavailable")).toBeInTheDocument();
+  const init = f.mock.calls[2]![1]!;
+  expect(init.method).toBe("PATCH");
+  expect(new Headers(init.headers).get("If-Match")).toBe('"' + START + '"');
+  expect(JSON.parse(String(init.body))).toEqual({ cancel: ID, startMs: next.startMs });
+});
