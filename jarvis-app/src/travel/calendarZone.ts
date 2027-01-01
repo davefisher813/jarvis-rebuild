@@ -118,3 +118,11 @@ export function zoneTold(owner: string): void {
   put(`${SEEN}.${owner}`, JSON.stringify({ zone: seen.zone } satisfies Seen));
   tell();
 }
+
+/** Swiped away by a slip, and taken back: he is owed the word again, unless the phone has moved on since. */
+export function zoneUntold(owner: string, change: ZoneChange): void {
+  const seen = readSeen(owner);
+  if (!seen || seen.owed || seen.zone !== change.to) return;
+  put(`${SEEN}.${owner}`, JSON.stringify({ zone: seen.zone, owed: { from: change.from } } satisfies Seen));
+  tell();
+}

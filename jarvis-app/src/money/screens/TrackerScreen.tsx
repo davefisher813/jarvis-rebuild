@@ -1,7 +1,7 @@
 import { useRecentlyDeleted } from "../../shared/RecentlyDeleted";
 import { KIND_TRACKER } from "../../data/useDeleted";
 import type { SampleRows } from "../TrackerService";
-import { isAway, putAway, useAway } from "../../shared/noticeAway";
+import { isAway, putAway, saidAway, useAway } from "../../shared/noticeAway";
 import { SAMPLE_TX_COUNT } from "../trackerSeed";
 import { KindGlyph, RowMark } from "../../shared/anatomy";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -173,7 +173,7 @@ export default function TrackerScreen({ onBack, openNew }: {
           title="Try It With Sample Data"
           sub={`${SAMPLE_TX_COUNT} Made-Up Transactions`}
           action={{ label: seeding ? "Adding…" : "Add", onClick: () => void runSeed() }}
-          onOpen={() => void runSeed()} onDismiss={() => putAway("money.seed")} dismissButton />
+          onOpen={() => void runSeed()} onDismiss={() => saidAway(putAway("money.seed"))} dismissButton />
         </div>
       )}
       {hasSample && !isAway("money.sample") && (
@@ -182,7 +182,7 @@ export default function TrackerScreen({ onBack, openNew }: {
           title="This Is Sample Data"
           sub="None of It Is Yours"
           action={{ label: "Remove", onClick: () => void takeSampleOut() }}
-          onOpen={() => setTab("transactions")} onDismiss={() => putAway("money.sample")} dismissButton />
+          onOpen={() => setTab("transactions")} onDismiss={() => saidAway(putAway("money.sample"))} dismissButton />
         </div>
       )}
       {failed && !loaded && <LoadFailed what="Your Tracker" onRetry={() => void reload()} />}

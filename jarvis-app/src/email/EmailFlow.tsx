@@ -1579,9 +1579,9 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
       {client && listOpen && rows.length > 0 && chipOn && visible.length === 0 && (
         <EmptyState copy={EMPTY_FILTER} onAction={() => setChip(null)} />
       )}
-      {inbox && bulkBlocked && <SwipeAway id="mail.bulk" sign={bulkBlocked} label={bulkBlocked} onAway={() => setBulkBlocked(null)} className="email-note"><LineGlyph name="warning" /><AlertWords text={bulkBlocked} /></SwipeAway>}
+      {inbox && bulkBlocked && <SwipeAway id="mail.bulk" sign={bulkBlocked} label={bulkBlocked} onAway={() => setBulkBlocked(null)} onBack={() => setBulkBlocked(bulkBlocked)} className="email-note"><LineGlyph name="warning" /><AlertWords text={bulkBlocked} /></SwipeAway>}
       {inbox && bulkNote && (
-        <SwipeAway id="mail.bulk.outcome" label={attentionLine(bulkNote.attention.length)} onAway={() => setBulkNote(null)} className="email-note email-bulk-note" role="status">
+        <SwipeAway id="mail.bulk.outcome" label={attentionLine(bulkNote.attention.length)} onAway={() => setBulkNote(null)} onBack={() => setBulkNote(bulkNote)} className="email-note email-bulk-note" role="status">
           <LineGlyph name="warning" />
           <div className="email-bulk-lines">
             <AlertWords text={[...(bulkNote.done ? [doneLine(bulkNote.op, bulkNote.done)] : []), attentionLine(bulkNote.attention.length)].join(" · ")} />
