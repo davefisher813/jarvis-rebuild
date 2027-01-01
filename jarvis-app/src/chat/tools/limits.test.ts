@@ -29,3 +29,23 @@ it("does not run a blocked read or deliver a result revoked in flight", async ()
   expect((await request()).state).toBe("refused");
   expect(get).toHaveBeenCalledTimes(1);
 });
+
+it("reserves the fifth account slot and refuses a sixth, even on another device", async () => {
+  const ends = Date.now() + 100000;
+  let count = 4;
+  const server = vi.fn(async (_owner: string, op: string) => {
+    const token = op === "reserve" && count < 5 ? "slot-" + (++count) : null;
+    if (op === "release") count--;
+    return { ok: true as const, grant: "mine", count, ends, token, paused: false, reports: [] };
+  });
+  const first = new ToolLimits("phone", "me", server), second = new ToolLimits("desk", "me", server);
+  await Promise.all([first.syncGrant(), second.syncGrant()]);
+  expect(first.reserve(first.version)).toBe(true);
+  const slot = await first.take(first.version, "move");
+  expect(slot).toBeTruthy();
+  expect(second.reserve(second.version)).toBe(true);
+  expect(await second.take(second.version, "complete")).toBeNull();
+  expect(second.remaining).toBe(0);
+  await slot?.release();
+  expect(first.remaining).toBe(1);
+});

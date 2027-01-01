@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { inboxAccount, hasAccount, type Digest, type DigestLink } from "../chat/tools/inboxAccount";
+import { inboxAccount, hasAccount, type Digest, type DigestLink } from "../data/inboxAccount";
 import { goToAsk } from "../chat/askOpen";
 import type { ChatMessage } from "../chat/ChatService";
 import { takeThing, useOwedThing } from "../push/pingOwed";
 import { KindGlyph } from "../shared/anatomy";
+import { amountsHidden } from "../money/amountView";
 import { showToast } from "../shared/toast";
 
 export function useMorning(owner: string | null, refreshGrant: () => void) {
@@ -51,12 +52,13 @@ export function MorningReport({ report, history, ack }: { report: Digest; histor
   const { day, incident, changes, issues } = report;
   const row = (link: DigestLink, i: number) => {
     const kind = link.kind ?? "chat";
-    const title = kind === "chat" ? history.find(m => m.id === link.id)?.data.text.split("\n")[0] : "";
+    const title = kind === "chat" && !amountsHidden() ? history.find(m => m.id === link.id)?.data.text.split("\n")[0] : "";
     const label = title || kindName[kind] + " " + (i + 1);
-    const words = <><KindGlyph kind={kind === "chat" ? "assistant" : "insight"} /><span className="hg-line-words">{label}</span></>;
     return kind === "chat"
-      ? <button className="hg-line" key={link.id} onClick={() => goToAsk(link.id, link.thread ?? null)}>{words}</button>
-      : <a className="hg-line" key={link.id} href={`/?open=hub&what=${kind}&id=${encodeURIComponent(link.id)}`}>{words}</a>;
+      ? <button className="hg-line" key={link.id} onClick={() => goToAsk(link.id, link.thread ?? null)}>
+          <KindGlyph kind="assistant" /><span className="hg-line-words">{label}</span></button>
+      : <a className="hg-line" key={link.id} href={`/?open=hub&what=${kind}&id=${encodeURIComponent(link.id)}`}>
+          <KindGlyph kind="insight" /><span className="hg-line-words">{label}</span></a>;
   };
   return <details className="hg-group" id={"digest-" + report.id}>
     <summary>Morning Report · {new Date(day + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}</summary>

@@ -2,7 +2,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { MorningReport } from "./MorningReport";
-import type { Digest } from "../chat/tools/inboxAccount";
+import type { Digest } from "../data/inboxAccount";
 
 const report: Digest = { id: "report", day: "2027-01-01", published: true, incident: null, changes: [], issues: [] };
 it("shows zero changes and never treats opening a report as acknowledgment", () => {

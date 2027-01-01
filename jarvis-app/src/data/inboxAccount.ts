@@ -1,4 +1,4 @@
-import { supabase } from "../../auth/supabaseClient";
+import { supabase } from "../auth/supabaseClient";
 
 export type DigestLink = { id: string; thread?: string | null; kind?: "chat" | "trouble" | "question" | "request" };
 export type Digest = { id: string; day: string; published: boolean; changes: DigestLink[]; issues: DigestLink[];

@@ -54,9 +54,10 @@ export const chatToolsOn = (): boolean => flagOn("chat_tools_v1");
 
 // One store per signed-in user, for as long as the page lives.
 const stores = new Map<string, ProposalStore>();
+import { hasAccount, inboxAccount } from "../../data/inboxAccount";
 export function storeFor(userId: string): ProposalStore {
   let s = stores.get(userId);
-  if (!s) { s = new ProposalStore(undefined, undefined, new ToolLimits("haigen.tools." + encodeURIComponent(userId) + ".v1", userId)); stores.set(userId, s); }
+  if (!s) { s = new ProposalStore(undefined, undefined, new ToolLimits("haigen.tools." + encodeURIComponent(userId) + ".v1", userId, hasAccount(userId) ? inboxAccount : undefined)); stores.set(userId, s); }
   return s;
 }
 
@@ -126,9 +127,7 @@ export function useChatTools(ai: AIService) {
     const sync = () => store.invalidate();
     const refresh = () => { void store.limits.syncGrant().then(ok => { if (ok) sync(); }); };
     refresh();
-    window.addEventListener("focus", refresh);
-    const stop = watchLimits(sync);
-    return () => { stop(); window.removeEventListener("focus", refresh); };
+    return watchLimits(sync, refresh);
   }, [store]);
   const impls = useMemo(() => {
     // Everything said, in every conversation: the line being answered is not something he said before.

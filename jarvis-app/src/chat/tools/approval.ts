@@ -45,6 +45,11 @@ export async function approveAndRun(store: ProposalStore, id: string, shownHash:
     return { ok: false, reason: "changed", message: REFUSED_WORDS.changed };
   }
   const content = verdict.proposal.content;
+  // Always reserve the local slot before asking for the account-wide slot.
+  if (freeVersion !== undefined && !store.limits.reserve(freeVersion)) {
+    store.finish(id, false);
+    return { ok: false, reason: "changed", message: REFUSED_WORDS.changed };
+  }
   const reservation = freeVersion === undefined ? undefined : await store.limits.take(freeVersion,
     content.kind === "create_task" ? "add" : content.kind === "update_task" && content.change.done ? "complete" : "move");
   if (freeVersion !== undefined && !reservation) {

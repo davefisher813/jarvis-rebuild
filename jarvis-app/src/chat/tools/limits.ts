@@ -1,4 +1,4 @@
-import { hasAccount, inboxAccount, type InboxAction } from "./inboxAccount";
+import type { inboxAccount, InboxAction } from "../../data/inboxAccount";
 import { TOOL_NAMES, type ToolName } from "./registry";
 import { fromTheFirstNine } from "./toolGroups";
 
@@ -12,14 +12,14 @@ export class ToolLimits {
   private grantId: string | null = null;
   private paused = false;
   private generation = 0;
-  constructor(private key?: string, private owner?: string) { this.refresh(); }
+  constructor(private key?: string, private owner?: string, private account?: typeof inboxAccount) { this.refresh(); }
 
   async syncGrant(op: "read" | "allow" | "revoke" = "read"): Promise<boolean> {
-    const owner = this.owner;
-    if (!owner || !hasAccount(owner)) return op === "read" ? false : this.grantInbox(op === "allow");
+    const owner = this.owner, account = this.account;
+    if (!owner || !account) return op === "read" ? false : this.grantInbox(op === "allow");
     const request = ++this.generation;
     if (op === "revoke") { this.grantId = null; this.grantInbox(false); }
-    const r = await inboxAccount(owner, op);
+    const r = await account(owner, op);
     if (!r || request !== this.generation) return false;
     this.refresh();
     const changed = this.grantId !== r.grant || this.paused !== r.paused;
@@ -32,14 +32,14 @@ export class ToolLimits {
   // No network or a stale grant falls back to the approval card. Recheck
   // the local switches after the server round-trip as well.
   async take(version: number, action: InboxAction): Promise<{ release: () => Promise<void> } | null> {
-    const owner = this.owner;
-    if (!owner || !hasAccount(owner)) return this.reserve(version) ? { release: async () => {} } : null;
-    if (!this.grantId || !this.remaining || this.version !== version) return null;
-    const result = await inboxAccount(owner, "reserve", this.grantId, action);
+    const owner = this.owner, account = this.account;
+    if (!owner || !account) return { release: async () => {} };
+    if (!this.grantId || this.paused || this.version !== version) return null;
+    const result = await account(owner, "reserve", this.grantId, action);
     if (!result?.token) { await this.syncGrant(); return null; }
     const token = result.token;
-    const release = async () => { await inboxAccount(owner, "release", token); await this.syncGrant(); };
-    if (this.version !== version || !this.remaining || this.grantId !== result.grant ||
+    const release = async () => { await account(owner, "release", token); await this.syncGrant(); };
+    if (this.version !== version || this.paused || !this.ends || this.grantId !== result.grant ||
         !this.save(this.disabled, this.until, result.count ?? 5, false)) { await release(); return null; }
     return { release };
   }
@@ -70,7 +70,7 @@ export class ToolLimits {
   }
   get remaining() {
     this.refresh();
-    if (hasAccount(this.owner) && (!this.grantId || this.paused)) return 0;
+    if (this.account && (!this.grantId || this.paused)) return 0;
     return Date.now() < this.until ? Math.max(0, 5 - this.count) : 0;
   }
   /** When the free inbox grant ends; 0 with none live. */
@@ -105,7 +105,11 @@ export class ToolLimits {
   }
 }
 
-export function watchLimits(refresh: () => void) {
+export function watchLimits(refresh: () => void, focus?: () => void) {
   window.addEventListener("storage", refresh);
-  return () => window.removeEventListener("storage", refresh);
+  if (focus) window.addEventListener("focus", focus);
+  return () => {
+    window.removeEventListener("storage", refresh);
+    if (focus) window.removeEventListener("focus", focus);
+  };
 }
