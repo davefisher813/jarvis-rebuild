@@ -2,6 +2,7 @@ import { holdReload } from "../shared/reloadWhenSafe";
 import { isProviderError } from "../ai/providerFailure";
 import { KindGlyph, kindOf } from "../shared/anatomy";
 import { LEAVE_IT } from "./smallTalk";
+import { readJustDone } from "./justDone";
 import { fitForAI, FIT_PLAIN, FIT_STEPS, FIT_TOOLS, readNeverMind, readOffIt, readTakeBack, readUndo } from "./readLine";
 import { wholeLine, jobsIn, type Part } from "./wholeLine";
 import { spelled } from "./spelled";
@@ -1042,6 +1043,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const under = askOf(job), justDone = !!under && canUndo(under, Date.now()) && (Date.now() - under.at < JUST_NOW_MS || (!!of && !/\b(?:delete|remove|erase|cancel)\b/i.test(text)));
     // Under a change, "delete it" is about the thing and not the change, and so is "cancel it" of an event: both are asked about on a card.
     const did = under ? actOf(under.act) : null, changed = did?.kind === "move_event" || did?.kind === "edit" ? !!readOffIt(text) || (did.kind === "move_event" || did.of === "event" ? /^\W*(?:\w+,?\s+)?(?:cancel|delete|remove|erase)\s+(?:it|that)\b/i : /^\W*(?:\w+,?\s+)?(?:delete|remove|erase)\s+(?:it|that)\b/i).test(text) : false;
+    // "Put it back", right after an Undo, is the change he took back and wants after all (justDone.ts).
+    if (readJustDone(text)?.do === "redo" && [...near].reverse().map(askOf).find((a) => a?.state === "done" || a?.state === "undone")?.state === "undone") return false;
     // "That last change, undo it" is "undo that last change" (toThePoint.ts, otherWay.ts).
     if (!readUndo(text) && !readUndo(otherWay(toThePoint(spelled(text), todayISO()))) && !(justDone && !changed && (readTakeBack(text) || readNeverMind(text)))) return false;
     // The newest thing done, here or on another page. One from hours ago is not undone on three words.
@@ -1085,10 +1088,12 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const carry = async (l: Line, parts: readonly Part[]): Promise<Part[]> => {
     let wrong: { e: unknown } | null = null;
     const safe = async (f: () => Promise<unknown>) => { try { await f(); } catch (e) { wrong ??= { e }; } };
-    const { jobs, refs } = jobsIn(parts), one = jobs.length === 1 ? jobs[0]! : null;
+    const { jobs, refs, undo } = jobsIn(parts), one = jobs.length === 1 ? jobs[0]! : null;
     // SEVERAL THINGS HE SAID ARE SEVERAL JOBS: each its own line, its own permission and its own receipt, and one that fails leaves the rest standing.
     if (one) await safe(() => put(one.content, { own: one.own, ...(one.tool ? { tool: one.tool } : {}), ...(one.over ? { over: one.over } : {}) }));
     else if (jobs.length) await safe(() => planOf(l.text, jobs, refs));
+    // What it takes the place of goes back once the new one stands, so nothing is lost in between.
+    if (!wrong) for (const id of undo) await safe(async () => { spoke.current = true; await asks.undo(id); });
     // "Thanks" beside something done is answered by the thing done, and two of them by one reply.
     const more = parts.some((p) => p.read.kind !== "talk" && !(p.read.kind === "answer" && p.read.talk)), reply = more ? undefined : parts.find((p) => p.read.kind === "answer");
     for (const part of parts) await safe(async () => {

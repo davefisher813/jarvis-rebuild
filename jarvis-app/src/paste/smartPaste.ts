@@ -5,6 +5,7 @@
 // no confirm; correction happens after the fact via refile chips and undo
 // (locked principle 1, minimum taps).
 
+import { hourThere } from "./when";
 import { readsStamp } from "../ai/levelStore";
 import type { AIService } from "../ai/AIService";
 import { captureSystemPrompt, parseCapture, applyCapture, areaFor, billRecurrenceOf, CAPTURE_SCHEMA, type CaptureResult } from "../ai/capture";
@@ -635,8 +636,16 @@ export async function contextFor(deps: Pick<PasteDeps, "people" | "projects" | "
   };
 }
 
+/** An hour that is not there the night the clocks change is the one it comes to (when.ts, hourThere). One that repeats keeps its hour for all the other nights. */
+function onTheClock(e: ParsedEntity): ParsedEntity {
+  const r = e.reminder, day = r?.startDate ?? e.date, at = (t: string) => (day && /^\d{2}:\d{2}$/.test(t) ? hourThere(day, t) : t);
+  if (r?.time && r.repeat?.kind === "once" && at(r.time) !== r.time) return { ...e, reminder: { ...r, time: at(r.time) } };
+  return e.kind === "event" && e.start && !e.allDay && !e.recurrence && at(e.start) !== e.start ? { ...e, start: at(e.start) } : e;
+}
+
 /** One thing already read from his words, as it would be saved. Nothing is written and no model is asked: the caller knows whether it is sure. */
-export async function plannedFor(e: ParsedEntity, deps: PasteDeps): Promise<PlannedSave | null> {
+export async function plannedFor(e_: ParsedEntity, deps: PasteDeps): Promise<PlannedSave | null> {
+  const e = onTheClock(e_);
   const stated = statedPlan(e.raw, deps), lane = stated ?? await laneOf(e, deps);
   if (lane) return lane;
   const reading = await readEntity({ ...e, confident: true }, deps, flagOn("memory_v1"));

@@ -222,12 +222,13 @@ function rawDays(lower: string, today: string, hasTime: boolean): Raw[] {
 /** JUST AFTER MIDNIGHT THE DAY HE NAMES IS THE ONE THAT HAS BEGUN (26 December 2026): "am I free Thursday afternoon", asked at two minutes past
  *  twelve on a Thursday, is asked on Wednesday night. A bare weekday is otherwise the next one. His own words are kept as he said them; only
  *  the reading of the day changes. */
+// "Email Josh about Friday" is what it is about, and not when: at ten past midnight on a Friday it was saved as Email Josh About Today (1 January 2027).
 export function sameNight(text: string, today: string, now?: string): string {
   if (!now || now >= "05:00") return text;
   const name = "sunday monday tuesday wednesday thursday friday saturday".split(" ")[dow(today)]!;
   // The short name counts only in front of a time ("oil change wed 8am"): on its own "sat" and "sun" are words, not days (30 December 2026).
   const short = `${name.slice(0, 3)}(?:s|nes|rs|urs)?(?=,?\\s+(?:at\\s+)?(?:\\d{1,2}(?::\\d{2})?\\s*[ap]\\.?m?\\b|\\d{1,2}:\\d{2}|noon\\b)|,?\\s+at\\s+\\d)`;
-  return text.replace(new RegExp(`(?<!\\b(?:next|last|every|each|other|past|coming|until|through|to|and)\\s+)\\b(?:on\\s+)?(?:this\\s+)?(?:${name}|${short})(?:\\s+(morning|afternoon|evening|night))?\\b(?!['\u2019]?s\\b|\\s+(?:and|through|to|next)\\b)`, "gi"),
+  return text.replace(new RegExp(`(?<!\\b(?:next|last|every|each|other|past|coming|until|through|to|and)\\s+)(?<!(?<!\\b(?:what|how)\\s+)\\babout\\s+)\\b(?:on\\s+)?(?:this\\s+)?(?:${name}|${short})(?:\\s+(morning|afternoon|evening|night))?\\b(?!['\u2019]?s\\b|\\s+(?:and|through|to|next)\\b)`, "gi"),
     (_all, part?: string) => (!part ? "today" : /night/i.test(part) ? "tonight" : `this ${part.toLowerCase()}`));
 }
 
@@ -704,6 +705,10 @@ export function settle(hit: TimeHit, lower: string, h: ClockHints): TimeHit {
 const SOON_RE = new RegExp(`\\b(?:in\\s+(?:about\\s+|like\\s+)?(?:(half an hour|half hour)|(${HOW_MANY})\\s*(hours?|hrs?|hr|h|minutes?|mins?|min|m)(\\s+and\\s+a\\s+half)?(?:\\s+(?:and\\s+)?(\\d{1,2})\\s*(?:minutes?|mins?|min|m))?)(?:\\s+from\\s+now)?|(${HOW_MANY})\\s*(hours?|hrs?|hr|minutes?|mins?|min)\\s+from\\s+now)\\b`);
 const TOOK = /\b(?:miles?|mi|km|k|laps?|reps?|sets?|pages?|ran|did|took|done|ready|finish(?:ed|ing)?|complet(?:e|ed|ing)|wrap(?:ped)? up)\b/;
 const MORE_SOON = new RegExp(`^\\s*(?:,\\s*(?:and\\s+)?|and\\s+|&\\s*)(?:(?:then|again)\\s+)*(?:in\\s+)?(${HOW_MANY})\\s*(hours?|hrs?|minutes?|mins?)\\b`);
+const localOf = (d: Date) => ({ date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, hhmm: `${pad(d.getHours())}:${pad(d.getMinutes())}` });
+const clockIn = (day: string, hhmm: string, mins: number) => localOf(new Date(new Date(`${day}T${hhmm}:00`).getTime() + mins * 60_000));
+/** The night the clocks go forward has no 2:30. What was asked for then is an hour on, where it would ring anyway, and it is said so. */
+export const hourThere = (day: string, hhmm: string): string => { const d = localOf(new Date(`${day}T${hhmm}:00`)); return d.date === day ? d.hhmm : hhmm; };
 export function matchSoon(lower: string, today: string, now: string | undefined): (TimeHit & { date: string }) | null {
   const m = now ? SOON_RE.exec(lower) : null;
   if (!m) return null;
@@ -717,8 +722,9 @@ export function matchSoon(lower: string, today: string, now: string | undefined)
   const n = said ? countOf(said) : 0;
   const mins = m[1] ? 30 : /^h/.test(unit!) ? Math.round(n * 60) + (m[4] ? 30 : 0) + +(m[5] ?? 0) : Math.round(n);
   if (!mins || mins >= 1440) return null;
-  const then = minsOf(now!) + mins, day = Math.floor(then / 1440), rest = more.map((x) => minsOf(now!) + x).filter((x) => x > then && Math.floor(x / 1440) === day);
-  return { hhmm: hm(then % 1440), ...(rest.length ? { more: rest.map((x) => hm(x % 1440)) } : {}), text: lower.slice(m.index, end), date: addDays(today, day) };
+  // Counted as time goes by and not on the face of the clock: three hours from 11:30 PM is 3:30 the night the clocks go forward, and 1:30 the night they go back.
+  const then = clockIn(today, now!, mins), rest = more.filter((x) => x > mins).map((x) => clockIn(today, now!, x)).filter((x) => x.date === then.date);
+  return { hhmm: then.hhmm, ...(rest.length ? { more: rest.map((x) => x.hhmm) } : {}), text: lower.slice(m.index, end), date: then.date };
 }
 
 /** Everything one line says about when. The settling of AM and PM is the caller's, who knows the day and the calendar. */
