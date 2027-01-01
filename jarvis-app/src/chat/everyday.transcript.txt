@@ -10635,3 +10635,20 @@
 > email the team regarding Tuesday
   + task Email the Team Regarding Tuesday
   “Saved: Email the Team Regarding Tuesday Done Undo Open Task”
+
+## Search With a Time or a State
+
+*> search practice December
+  “1 Found Team Practice Dec 28”
+
+> search events from last week
+  “Nothing Matching "Events from Last Week" · Mail Not Searched”
+
+> search deleted notes
+  “Nothing Matching "Deleted Notes" · Mail Not Searched”
+
+> search call today
+  “1 Found Call the plumber Dec 26 Added”
+
+> search events January 2027
+  “Nothing Matching "Events January 2027" · Mail Not Searched”

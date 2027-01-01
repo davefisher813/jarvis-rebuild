@@ -52,6 +52,25 @@ beforeEach(() => { cleanup(); tasks = null; chat = null; ai.available = false; a
   mail.accounts.mockReset().mockResolvedValue({ ok: true, value: [] }); mail.search.mockReset().mockResolvedValue({ ok: true, value: { rows: [], coverage: "cached", q: "", window: 0 } }); });
 
 describe("one search, in the conversation", () => {
+  it("finds all events in the named month, including both on the same day", async () => {
+    await open();
+    await sched!.createEvent("Dinner with Marco", { date: "2026-12-27", start: "19:00" });
+    await sched!.createEvent("Team Practice", { date: "2026-12-28", start: "17:00" });
+    await sched!.createEvent("Session with Kim", { date: "2026-12-27", start: "10:00" });
+    await notes!.createNote("December Plans", "");
+    await type("search events December 2026");
+    await screen.findByText("3 Found", {}, { timeout: 5000 });
+    const hits = rows();
+    expect(hits).toHaveLength(3);
+    expect(hits[0]).toHaveTextContent("Team Practice");
+    // Equal-day records use saved timestamps, which can tie on a fast test machine.
+    for (const title of ["Dinner with Marco", "Session with Kim"]) {
+      const hit = hits.slice(1).find((el) => within(el).queryByText(title));
+      expect(hit).toHaveTextContent(shortDate("2026-12-27"));
+    }
+    expect(ai.complete).not.toHaveBeenCalled();
+  });
+
   it("searches deleted notes only on request and links the original id to Trash without writing", async () => {
     await open();
     const id = (await notes!.createNote("Packing List", ""))!;
