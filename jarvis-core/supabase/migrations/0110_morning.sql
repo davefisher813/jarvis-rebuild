@@ -18,6 +18,8 @@ create table if not exists catalog_digest (
   published timestamptz, acknowledged timestamptz,
   incident text check (incident in ('retry','missing','unread'))
 );
+alter table catalog_grant add column if not exists last_day date;
+alter table catalog_digest add column if not exists attempted_at timestamptz;
 alter table catalog_grant enable row level security;
 alter table catalog_digest enable row level security;
 revoke all on table catalog_grant,catalog_digest from public,anon,authenticated;
@@ -85,25 +87,36 @@ revoke all on function catalog_report(uuid,timestamptz,timestamptz) from public,
 
 create or replace function catalog_clock(p_now timestamptz default now())
 returns void language plpgsql security definer set search_path = public,pg_temp as $$
-declare g catalog_grant; d catalog_digest; day_here date; due_here timestamptz; report jsonb; delivery owner_ping;
+declare g catalog_grant; d catalog_digest; day_here date; pending_day date; due_here timestamptz; report jsonb; delivery owner_ping;
 begin
   for g in select * from catalog_grant where ends>p_now for update skip locked loop
     day_here:=(p_now at time zone g.zone)::date;
     if (p_now at time zone g.zone)::time < time '07:00' then day_here:=day_here-1; end if;
-    due_here:=(day_here + time '07:00') at time zone g.zone;
-    if due_here<=p_now and due_here>=g.starts then
-      insert into catalog_digest(owner_id,report_day,due) values(g.owner_id,day_here,due_here) on conflict do nothing;
+    -- A stopped scheduler can miss several mornings. Recover each local
+    -- day in order, including a 23 or 25 hour day, without a burst of pings.
+    pending_day:=coalesce(g.last_day+1,(g.starts at time zone g.zone)::date);
+    while pending_day<=day_here loop
+      due_here:=(pending_day + time '07:00') at time zone g.zone;
+      if due_here<=p_now and due_here>=g.starts then
+        insert into catalog_digest(owner_id,report_day,due) values(g.owner_id,pending_day,due_here) on conflict do nothing;
+      end if;
+      pending_day:=pending_day+1;
+    end loop;
+    if g.last_day is null or g.last_day<day_here then
+      update catalog_grant set last_day=day_here where owner_id=g.owner_id;
     end if;
     for d in select * from catalog_digest where owner_id=g.owner_id and acknowledged is null
         and due>=g.starts and due<=p_now for update loop
-      if d.published is null and (d.attempts=0 or (d.attempts=1 and p_now>=d.due+interval '5 minutes')) then
+      if d.published is null and (d.attempts=0 or (d.attempts=1 and p_now>=coalesce(d.attempted_at,d.due)+interval '5 minutes')) then
         begin
           report:=catalog_report(g.owner_id,greatest(g.starts,((d.report_day-1)+time '07:00') at time zone g.zone),d.due);
           update catalog_digest set changes=report->'changes',issues=report->'issues',published=p_now,
-            incident=null,attempts=attempts+1 where id=d.id;
-          perform owner_ping_owe(g.owner_id,'digest',d.id,p_now);
+            incident=null,attempted_at=p_now,attempts=attempts+1 where id=d.id;
+          if d.report_day=day_here then
+            perform owner_ping_owe(g.owner_id,'digest',d.id,p_now);
+          end if;
         exception when others then
-          update catalog_digest set attempts=attempts+1,incident=case when attempts=0 then 'retry' else 'missing' end where id=d.id;
+          update catalog_digest set attempted_at=p_now,attempts=attempts+1,incident=case when attempts=0 then 'retry' else 'missing' end where id=d.id;
         end;
       elsif d.published is not null then
         select * into delivery from owner_ping where owner_id=d.owner_id and kind='digest' and source_id=d.id for update;
@@ -126,6 +139,11 @@ begin
       end if;
     end loop;
   end loop;
+  -- A lapsed or renewed grant must not strand a failed report forever.
+  -- Keep its one incident reviewable without scheduling work for the old grant.
+  update catalog_digest stale set incident='missing'
+    where stale.published is null and stale.acknowledged is null and stale.incident is distinct from 'missing'
+      and not exists(select 1 from catalog_grant current_grant where current_grant.owner_id=stale.owner_id and stale.due>=current_grant.starts and current_grant.ends>p_now);
   delete from catalog_digest where acknowledged<=p_now-interval '8760 hours';
 end $$;
 revoke all on function catalog_clock(timestamptz) from public,anon,authenticated;
@@ -139,7 +157,7 @@ begin
   if p_do='allow' then
     if not exists(select 1 from pg_timezone_names where name=p_zone) then raise exception 'Unknown time zone'; end if;
     insert into catalog_grant(owner_id,zone,starts,ends) values(me,p_zone,now(),now()+interval '720 hours')
-      on conflict(owner_id) do update set id=excluded.id, zone=excluded.zone, starts=excluded.starts, ends=excluded.ends, writes='{}';
+      on conflict(owner_id) do update set id=excluded.id, zone=excluded.zone, starts=excluded.starts, ends=excluded.ends, writes='{}', last_day=null;
   elsif p_do='revoke' then
     delete from catalog_grant where owner_id=me;
   elsif p_do='ack' then

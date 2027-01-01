@@ -71,10 +71,61 @@ begin
   assert r#>>'{changes,0,id}'=t::text,r::text;
   -- A clock restart before 7 AM must still notice the prior local report.
   delete from catalog_digest where owner_id=a;
-  update catalog_grant set starts=due_at-interval '1 minute',ends=due_at+interval '24 hours' where owner_id=a;
+  update catalog_grant set last_day=null,starts=due_at-interval '1 minute',ends=due_at+interval '24 hours' where owner_id=a;
   perform catalog_clock(due_at+interval '19 hours');
   assert (select count(*)=1 from catalog_digest where owner_id=a and report_day='2027-03-14' and incident='unread');
   perform catalog_inbox(a,'revoke');
   assert not exists(select 1 from catalog_grant where owner_id=a);
+end $$;
+rollback;
+
+-- A restart across the autumn time change recovers each missing day.
+begin;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000a',true);
+do $$
+declare a uuid:=auth.uid(); due_at timestamptz:='2027-11-07 12:00:00Z'; u uuid;
+begin
+  perform catalog_inbox(a,'allow','America/New_York');
+  update catalog_grant set starts=due_at-interval '26 hours',ends=due_at+interval '2 days' where owner_id=a;
+  insert into item(owner_id,entity_type,data) values (a,'chat_message',jsonb_build_object('role','jarvis',
+    'provenance',jsonb_build_object('ask',jsonb_build_object('act','{}','state','done',
+      'at',extract(epoch from due_at-interval '24 hours 45 minutes')*1000)))) returning id into u;
+  perform catalog_clock(due_at);
+  perform catalog_clock(due_at+interval '30 seconds');
+  assert (select count(*)=2 from catalog_digest where owner_id=a);
+  assert (select due=due_at-interval '25 hours' and incident='unread' from catalog_digest where owner_id=a and report_day='2027-11-06');
+  assert (select due=due_at and changes#>>'{0,id}'=u::text from catalog_digest where owner_id=a and report_day='2027-11-07');
+  assert (select count(*)=1 from owner_ping where owner_id=a and kind='digest');
+end $$;
+rollback;
+
+-- Inject a generation failure after a late start. A retry is owed five
+-- minutes after the actual attempt, even when the clock itself was late.
+begin;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000a',true);
+create function pg_temp.reject_publication() returns trigger language plpgsql as $$
+begin raise exception 'simulated unavailable publisher'; end $$;
+create trigger fail_publish before update of published on catalog_digest for each row execute function pg_temp.reject_publication();
+do $$
+declare a uuid:=auth.uid(); due_at timestamptz:='2027-11-07 12:00:00Z'; d uuid;
+begin
+  perform catalog_inbox(a,'allow','America/New_York');
+  update catalog_grant set starts=due_at-interval '1 hour',ends=due_at+interval '2 days' where owner_id=a;
+  perform catalog_clock(due_at+interval '11 minutes');
+  select id into strict d from catalog_digest where owner_id=a;
+  perform catalog_clock(due_at+interval '15 minutes 59 seconds');
+  assert (select attempts=1 and incident='retry' from catalog_digest where id=d);
+  perform catalog_clock(due_at+interval '16 minutes');
+  perform catalog_clock(due_at+interval '30 minutes');
+  assert (select attempts=2 and incident='missing' from catalog_digest where id=d);
+  assert not exists(select 1 from owner_ping where source_id=d);
+  assert (catalog_inbox(a,'ack',null,d)->>'ok')::boolean;
+  perform catalog_clock(due_at+interval '24 hours');
+  select id into strict d from catalog_digest where owner_id=a and acknowledged is null;
+  assert (select incident='retry' from catalog_digest where id=d);
+  perform catalog_inbox(a,'revoke');
+  perform catalog_clock(due_at+interval '24 hours 1 minute');
+  assert (select attempts=1 and incident='missing' from catalog_digest where id=d);
+  assert (catalog_inbox(a,'ack',null,d)->>'ok')::boolean;
 end $$;
 rollback;
