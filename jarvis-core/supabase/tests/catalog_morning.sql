@@ -28,14 +28,26 @@ begin
   assert exists(select 1 from catalog_digest where id=d and published=due_at and changes='[]' and attempts=1);
   assert (select count(*) from owner_ping where source_id=d)=1;
   assert owner_ping_words(a,'digest',d)->>'url' like '%digest%';
-  update owner_ping set state='failed' where source_id=d;
+  -- Exercise the actual closed-app worker and its failure callback.
+  insert into push_device(owner_id,endpoint,p256dh,auth) values(a,'https://device.example.test/push','fixture','fixture');
+  update owner_ping set created_at=now() where source_id=d;
+  r:=owner_ping_take();
+  assert exists(select 1 from jsonb_array_elements(r) j where j->>'kind'='digest' and j->>'url' like '%'||d::text),r::text;
+  assert (select tries=1 and taken_at='infinity' from owner_ping where source_id=d);
+  perform owner_ping_settle((select id from owner_ping where source_id=d),'failed');
+  assert (select state='failed' from owner_ping where source_id=d);
+  assert (catalog_inbox(a,'read')->>'paused')::boolean;
   perform catalog_clock(due_at+interval '4 minutes');
   assert (select incident='retry' and attempts=1 from catalog_digest where id=d);
   perform catalog_clock(due_at+interval '5 minutes');
   assert (select attempts=2 from catalog_digest where id=d);
   assert (select state='due' from owner_ping where source_id=d);
-  update owner_ping set state='failed' where source_id=d;
+  perform owner_ping_take();
+  assert (select tries=2 and taken_at='infinity' from owner_ping where source_id=d);
+  perform owner_ping_settle((select id from owner_ping where source_id=d),'failed');
   perform catalog_clock(due_at+interval '6 minutes');
+  perform owner_ping_take();
+  assert (select tries=2 and state='failed' from owner_ping where source_id=d);
   assert (select incident='missing' and attempts=2 from catalog_digest where id=d);
   update owner_ping set state='sent' where source_id=d;
   perform catalog_clock(due_at+interval '11 hours');
@@ -51,6 +63,17 @@ begin
   insert into item(owner_id,entity_type,data) values(a,'chat_message','{"role":"jarvis","text":"private","provenance":{"ask":{"state":"open"}}}');
   r:=catalog_report(a,due_at-interval '23 hours',due_at);
   assert jsonb_array_length(r->'changes')=3 and jsonb_array_length(r->'issues')>=1 and r::text not like '%never copy%',r::text;
+  -- Exact target id, even when the message has its own deduplication key.
+  insert into item(owner_id,entity_type,data) values (a,'chat_message',jsonb_build_object(
+    'role','jarvis','clientId','not-the-row-id','provenance',jsonb_build_object('ask',jsonb_build_object(
+      'back','{}','state','done','at',extract(epoch from due_at+interval '1 second')*1000)))) returning id into t;
+  r:=catalog_report(a,due_at-interval '23 hours',due_at+interval '1 second');
+  assert r#>>'{changes,0,id}'=t::text,r::text;
+  -- A clock restart before 7 AM must still notice the prior local report.
+  delete from catalog_digest where owner_id=a;
+  update catalog_grant set starts=due_at-interval '1 minute',ends=due_at+interval '24 hours' where owner_id=a;
+  perform catalog_clock(due_at+interval '19 hours');
+  assert (select count(*)=1 from catalog_digest where owner_id=a and report_day='2027-03-14' and incident='unread');
   perform catalog_inbox(a,'revoke');
   assert not exists(select 1 from catalog_grant where owner_id=a);
 end $$;

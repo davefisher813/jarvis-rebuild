@@ -46,7 +46,9 @@ create or replace function catalog_delivery()
 returns trigger language plpgsql security definer set search_path = public,pg_temp as $$
 begin
   if new.state='due' and new.tries>old.tries then
-    new.taken_at := now()+interval '5 minutes';
+    -- Only catalog_clock may reopen this delivery. The generic worker
+    -- must never retake a digest even if the minute job starts late.
+    new.taken_at := 'infinity'::timestamptz;
   elsif new.state='due' and new.taken_at is null and new.code is not null then
     new.state:='failed';
   end if;
@@ -62,13 +64,13 @@ revoke all on function catalog_delivery() from public,anon,authenticated;
 create or replace function catalog_report(p_owner uuid, p_from timestamptz, p_due timestamptz)
 returns jsonb language sql stable security definer set search_path = public,pg_temp as $$
   with messages as (
-    select coalesce(nullif(data->>'clientId',''),id::text) id, data->>'chat' thread,
+    select id::text id, data->>'chat' thread,
            data#>>'{provenance,ask,state}' state, data->'provenance' p, catalog_resolved(data) at
     from item where entity_type='chat_message' and owner_id=p_owner and data->>'role'='jarvis'
       and data->>'receipt' is distinct from 'true'
   ), recent as (
     select id, thread, at from messages where at>p_from and at<=p_due and
-      ((state='done' and (p->'ask' ? 'act' or p->'ask' ? 'undo')) or p#>>'{operation,state}'='saved')
+      ((state='done' and (p->'ask' ?| array['act','undo','back'])) or p#>>'{operation,state}'='saved')
     order by at desc,id limit 3
   ), waiting as (
     select 'chat' kind,id,thread from messages where state='open' and p#>>'{ask,quiet}' is distinct from 'true'
@@ -87,6 +89,7 @@ declare g catalog_grant; d catalog_digest; day_here date; due_here timestamptz; 
 begin
   for g in select * from catalog_grant where ends>p_now for update skip locked loop
     day_here:=(p_now at time zone g.zone)::date;
+    if (p_now at time zone g.zone)::time < time '07:00' then day_here:=day_here-1; end if;
     due_here:=(day_here + time '07:00') at time zone g.zone;
     if due_here<=p_now and due_here>=g.starts then
       insert into catalog_digest(owner_id,report_day,due) values(g.owner_id,day_here,due_here) on conflict do nothing;
@@ -111,6 +114,9 @@ begin
             update owner_ping set state='due',taken_at=null,code=null where id=delivery.id;
             update catalog_digest set attempts=2,incident='retry' where id=d.id;
           else
+            if delivery.state='due' and d.attempts=2 then
+              update owner_ping set state='failed',code='NO_ANSWER' where id=delivery.id;
+            end if;
             update catalog_digest set incident=case when attempts=2 then 'missing' else 'retry' end where id=d.id;
           end if;
         end if;
@@ -137,14 +143,21 @@ begin
   elsif p_do='revoke' then
     delete from catalog_grant where owner_id=me;
   elsif p_do='ack' then
-    update catalog_digest set acknowledged=now(),incident=null where id=p_id and owner_id=me and acknowledged is null;
+    update catalog_digest set acknowledged=now(),incident=null where id=p_id and owner_id=me and acknowledged is null
+      and (published is not null or incident='missing');
     if not found then return '{"ok":false}'; end if;
   elsif p_do not in ('reserve','read','release') then raise exception 'Unknown operation'; end if;
   select * into g from catalog_grant where owner_id=me and ends>now() for update;
   today:=(now() at time zone g.zone)::date;
+  if (now() at time zone g.zone)::time < time '07:00' then today:=today-1; end if;
   due_here:=(today+time '07:00') at time zone g.zone;
-  paused:=exists(select 1 from catalog_digest where owner_id=me and acknowledged is null
-    and (incident is not null or published is null or due<=now()-interval '12 hours'))
+  -- Do not leave a write window between a failed push and the next tick.
+  -- A delivery intentionally held by notification preferences counts as
+  -- published in the app. A lost delivery does not.
+  paused:=exists(select 1 from catalog_digest d where d.owner_id=me and d.acknowledged is null
+    and (d.incident is not null or d.published is null or d.due<=now()-interval '12 hours'
+      or not exists(select 1 from owner_ping p where p.owner_id=me and p.kind='digest' and p.source_id=d.id
+        and (p.state in ('sent','got') or (p.state='skipped' and p.code in ('QUIET','KIND'))))))
     or (due_here between g.starts and now() and not exists(select 1 from catalog_digest where owner_id=me and report_day=today));
   if p_do='reserve' then
     if g.id is null or g.id is distinct from p_id or paused or p_action is null or p_action not in ('add','move','complete')
