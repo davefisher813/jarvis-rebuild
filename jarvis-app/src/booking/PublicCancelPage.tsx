@@ -185,15 +185,12 @@ export default function PublicCancelPage({ bookingId, fetchImpl = fetch }: { boo
               {slots.map(s => <option key={s.startMs} value={s.startMs}>{whenLine({ ...b, ...s })}</option>)}
             </select>
           </label> : <p role="status">No other times available</p>}
-          {!!slots.length && <button type="button" className="btn btn-primary btn-block" disabled={!choice || busy}
-            onClick={() => void reschedule(choice)}>{busy ? "Saving…" : "Confirm New Time"}</button>}
           <button type="button" className="btn btn-secondary btn-block" disabled={busy} onClick={() => setSlots(null)}>Keep Current Time</button>
-        </> : <>
-        <button type="button" className="btn btn-secondary btn-block" disabled={busy} onClick={() => void reschedule()}>Reschedule</button>
-        <button type="button" className="btn btn-primary btn-block" onClick={() => void cancel()} disabled={busy}>
-          {busy ? "Working…" : "Cancel It"}
-        </button>
-        </>}
+        </> : <button type="button" className="btn btn-secondary btn-block" disabled={busy} onClick={() => void reschedule()}>Reschedule</button>}
+        {(!slots || slots.length > 0) && <button type="button" className="btn btn-primary btn-block"
+          onClick={() => void (slots ? reschedule(choice) : cancel())} disabled={busy || (!!slots && !choice)}>
+          {busy ? "Working…" : slots ? "Confirm New Time" : "Cancel It"}
+        </button>}
       </div>
       <div className="screen-foot" />
     </div>
