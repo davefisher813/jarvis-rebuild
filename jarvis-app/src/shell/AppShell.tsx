@@ -609,10 +609,14 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       const back = firstBoot.current ? await comeBackRef.current(areasNow) : null;
       if (!on) return;
       clearTimeout(limit);
+      // A tap may already have opened its page during the reads above.
+      // Check again after awaiting a saved record, including on a late boot.
       if (firstBoot.current) {
-        setActive("chat");
+        if (!explicitDestinationAtBoot()) {
+          setActive("chat");
+          if (back) walkBackRef.current(back);
+        }
         firstBoot.current = false;
-        if (back) walkBackRef.current(back);
       }
       setReady(true);
     })();
@@ -622,11 +626,13 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   useEffect(() => {
     if (!bootLate || ready) return;
     if (firstBoot.current) {
-      setActive("chat");
+      if (!explicitDestinationAtBoot()) {
+        setActive("chat");
+        // On a late boot only use the place the phone already holds.
+        const back = comeBackLate();
+        if (back) walkBackRef.current(back);
+      }
       firstBoot.current = false;
-      // A return on a boot that ran late: the place the phone holds, and nothing is asked of a server that is not answering.
-      const back = comeBackLate();
-      if (back) walkBackRef.current(back);
     }
     setReady(true);
   }, [bootLate, ready]);

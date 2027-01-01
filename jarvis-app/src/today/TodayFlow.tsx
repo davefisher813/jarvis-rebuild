@@ -871,6 +871,8 @@ export default function TodayFlow({
   // every events change. They are gone; the door is not coming back here, and
   // onOpenNote is now the event page's.
 
+  const needsPage = !!home && !jobsOnly;
+  const profileRead = useRef(0);
   // TODAY-F-14 (2026-09-05): a rejection anywhere in here used to be dropped
   // (the effect below never caught it) and setLoading(false) was the last
   // line, so a first launch with no signal, or any throw in the heal or the
@@ -888,11 +890,21 @@ export default function TodayFlow({
       await schedule.healPlanDuplicates(tmrw, null);
       // The importer's own copy of an appointment another door wrote (#3).
       await schedule.healTwinEvents();
-      const [te, tm, tk, prof, all, capRule, durations, lb] = await Promise.all([
+      // A greeting must not hold a report or a decision behind a stalled
+      // profile read. Full Day still waits for yesterday’s planning input.
+      const request = ++profileRead.current;
+      const details = profile.get().then(prof => {
+        if (profileRead.current !== request) return;
+        setName(prof?.name ?? "");
+        const y = new Date(today + "T12:00:00");
+        y.setDate(y.getDate() - 1);
+        setPrevMood(prof?.checkin?.[todayISO(y)]?.mood);
+      });
+      if (needsPage) void details.catch(() => { /* the greeting works without a name */ });
+      const [te, tm, tk, all, capRule, durations, lb] = await Promise.all([
         schedule.eventsOn(today),
         schedule.eventsOn(tmrw),
         tasks.listTasks(),
-        profile.get(),
         schedule.listDisplayEvents(),
         // S4-Q26 (2026-09-04): read through the rules list, not the
         // profile field, so deleting the row in What JARVIS Learned
@@ -902,6 +914,7 @@ export default function TodayFlow({
         // Best effort: a ledger that cannot be read costs the bill card its
         // ledger bills, never the day.
         ledgerSvc ? ledgerSvc.listBills().catch(() => null) : Promise.resolve(null),
+        needsPage ? undefined : details,
       ]);
       if (lb) setLedgerBills(lb);
       // create() pre-announces, so this is a no-op in the normal case; see
@@ -916,21 +929,15 @@ export default function TodayFlow({
       setTaskItems(unifiedEmail ? onceById(tk) : tk);
       setAllEvents(all);
       setDayRead(true);
-      setName(prof?.name ?? "");
       setPlanCap(capRule ? Number(capRule.data.to) || undefined : undefined);
       setEstimates(learnedDurations(durations, Date.now()));
-      // Yesterday's evening mood sizes today's plan (Phase 2). Noon anchor keeps
-      // the date subtraction clear of any midnight or DST edge.
-      const y = new Date(today + "T12:00:00");
-      y.setDate(y.getDate() - 1);
-      setPrevMood(prof?.checkin?.[todayISO(y)]?.mood);
     } catch {
       showToast({ error: true, message: "Couldn't Load Today · Check Your Connection", actionLabel: "Retry", onAction: () => { void reload(); } });
     } finally {
       setLoading(false);
       if (unifiedEmail) setMailTick((n) => n + 1);
     }
-  }, [schedule, tasks, profile, rulesSvc, ledgerSvc, today, tmrw, unifiedEmail]);
+  }, [schedule, tasks, profile, rulesSvc, ledgerSvc, today, tmrw, unifiedEmail, needsPage]);
 
   useEffect(() => { reload(); }, [reload]);
   // THE REPAINT TODAY NEVER GOT (Dave 2026-08-30: "things aren't clearing").
