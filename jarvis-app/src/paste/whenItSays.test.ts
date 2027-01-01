@@ -223,3 +223,20 @@ describe("the day that has begun, by its short name", () => {
     expect(sameNight("oil change wed 8am", WED, "05:00")).toBe("oil change wed 8am");
   });
 });
+
+// A DAY THAT IS TODAY KEEPS ITS NAME (1 January 2027): after midnight the line is read with "today" in it, and "Email Josh About Today" was what was saved.
+describe("the day he said stays in the name, on that day and every other", () => {
+  const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], on = (i: number) => `2027-01-0${3 + i}`; // January 3 is a Sunday
+  const LINES = ["email Josh about X", "email Josh re X", "email Josh regarding X", "email Josh about this X", "ask Kim about X morning", "finish X's report", "remind me at 9 to email Josh about X"];
+  it.each(LINES)("%s", (line) => {
+    for (const day of DAYS) for (let i = 0; i < 7; i++) for (const now of ["00:10", "04:59", "05:00", "13:00", "23:50"]) {
+      const { title } = classifyLine(line.replace("X", day), on(i), { now });
+      expect(title, `${day}, said at ${now} on a ${DAYS[i]}`).toContain(day);
+      expect(title).not.toMatch(/today|tonight|this morning/i);
+    }
+  });
+  it("leaves a today he said himself, and the day a thing is only due on", () => {
+    expect(classifyLine("email Josh about today", "2027-01-01", { now: "00:10" }).title).toBe("Email Josh About Today");
+    expect(classifyLine("buy cones Friday", "2027-01-01", { now: "00:10" })).toMatchObject({ title: "Buy Cones", date: "2027-01-01" });
+  });
+});

@@ -35,10 +35,6 @@ export const OPEN = new Set<string>([
   "B08 off", "B08 unreachable", // groceries: a, b, c: not saved
   "B10 off", "B10 unreachable", // typed numbered in one line: wrong write
   "B11 on", // typed three lines while the AI is on and answers nothing: wrong write
-  "C05 off", "C05 unreachable", // a question and a task: not saved
-  "C09 off", "C09 unreachable", // talk around the one thing that matters: not saved
-  "C11 off", "C11 unreachable", // somebody else's job: not saved
-  "C15 off", "C15 unreachable", // three in a chain, then a task for the day after: claimed, not saved
   "D01 on", // six offered by the AI, then "Add them all": wrong write
   "D03 on", // six offered by the AI, then "add all": wrong write
   "D06 on", // six offered by the AI, then "add all six": wrong write
@@ -49,39 +45,15 @@ export const OPEN = new Set<string>([
   "D20 on", // two offered, then 'one task': wrong write
   "D21 off", "D21 unreachable", // one line with two things, then 'separate tasks': wrong write
   "D22 off", "D22 unreachable", // one line with two things, then 'make those separate tasks': wrong write
-  "D23 off", "D23 unreachable", // an event, then its time, then its place: change not made
-  "D28 off", "D28 unreachable", // three tasks, then 'all of those by Monday': change not made
-  "D37 off", "D37 unreachable", // same again for another day: not saved
-  "D39 off", "D39 unreachable", // adds to a note over three turns: wrong write
   "D44 off", "D44 unreachable", // 'add them all' with nothing shown: wrong write
   "D45 off", "D45 unreachable", // 'separate tasks' with nothing shown: wrong write
-  "E03 off", "E03 unreachable", // undo one of three by name: wrong write
-  "E05 off", "E05 unreachable", // wrong name: wrong write
-  "E06 off", "E06 unreachable", // wrong kind: it was a note: wrong write
-  "E07 off", "E07 unreachable", // wrong kind: it was a task: wrong write
-  "E13 off", "E13 unreachable", // changes mind on everything: wrong write
-  "E14 off", "E14 unreachable", // corrects a spelling: wrong write
-  "E16 off", "E16 unreachable", // corrects an older thing, not the last: change not made
-  "E17 off", "E17 unreachable", // undo by name of an older one: wrong write
-  "E20 off", "E20 unreachable", // undo, then 'put it back': not saved
-  "E21 off", "E21 unreachable", // 'not that one, the other one': change not made
-  "F04 off", "F04 unreachable", // a fact about Jesse: wrong write
   // No signal, clocks changing, and an AI that gets it wrong.
-  "K09 off", // says the same expense twice: wrong write
-  "Q10 off", "Q10 on", // three things, the app is killed after the first, then opened: claimed, not saved
-  "Q11 off", "Q11 on", // three things, the app is killed while the plan is written, then opened: claimed, not saved
-  "Q13 off", "Q13 on", // seven approved, the app is killed after three, then opened: not saved
-  "T10 off", // a night game that ends after midnight: wrong words
-  "T11 off", // clocks go forward: an hour that isn't there: wrong write
-  "T12 off", // clocks go forward: in 3 hours at 11:30 PM: wrong write
-  "T13 off", // clocks go back: in 3 hours at 11:30 PM: wrong write
-  "T23 off", "T23 on", // an hour that has gone by today: wrong write
-  "X02 on", // the AI asks for one task twice: wrong write
-  "X03 on", // the AI leaves two of seven out and says all seven: wrong words
+  "Q13 on", // seven approved, the app is killed after three, then opened: not saved
   "X07 on", // 'yes add them' after six, the AI adds all six: not saved
   // The lists of December 29.
   "W01 off", "W01 unreachable", // both lists, the question, and add them all: wrong write
   "W03 off", "W03 unreachable", // one list, and add them all: wrong write
   "W04 off", "W04 unreachable", // one list, approved: wrong write
   "W05 off", "W05 unreachable", // add them all with nothing to point at: wrong write
+  "WD02 off", "WD02 unreachable", // "day before confirm the appointment", with no "the": wrong write
 ]);

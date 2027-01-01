@@ -39,6 +39,7 @@ describe("BookingPage", () => {
   // The toast store replays its current toast to a new subscriber, so a toast
   // left by the last test would otherwise read as this test's.
   beforeEach(() => { localStorage.clear(); resetToasts(); });
+  afterEach(() => { vi.useRealTimers(); });
   it("turns availability on, toggles a day and a duration, and offers to publish when no link exists yet", () => {
     render(<BookingPage onBack={() => {}} />);
     fireEvent.click(screen.getByRole("switch", { name: "Available for Booking" }));
@@ -139,6 +140,8 @@ describe("BookingPage", () => {
   });
 
   it("marks a day off, reading it back in words before it saves", async () => {
+    // Said from that same year: from any other, the day says its year too.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-01T12:00:00") });
     const saveDaysOffImpl = vi.fn(async (d: string[]) => d);
     render(<BookingPage onBack={() => {}} {...noDays} saveDaysOffImpl={saveDaysOffImpl} />);
     fireEvent.click(await screen.findByRole("button", { name: "Add a Day Off" }));

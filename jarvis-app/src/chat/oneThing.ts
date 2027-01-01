@@ -10,10 +10,11 @@
 // something to tap, and "unsure" goes to the AI. `otherwise` is what stands in for the AI when it cannot be asked.
 //
 // It writes nothing and says nothing. Every record comes from the desk (desk.ts), so it is tested with plain rows.
+import { readQuestion } from "../capture/intent";
 import type { ChatMessage } from "./ChatService";
 import type { AnswerCard } from "./types";
 import type { AskOption } from "./ask";
-import { actOf, askOf, keepAct } from "./ask";
+import { actOf, askOf, canUndo, keepAct } from "./ask";
 import type { PlanJob } from "./asks";
 import type { Desk } from "./desk";
 import type { Prior } from "./answers";
@@ -22,7 +23,7 @@ import { nameWords, peopleSaid } from "./records/who";
 import { namesHisOwn } from "./records/question";
 import { TOLD, WRONG } from "./records/sameAsk";
 import type { AboutRecord } from "./aboutRecord";
-import { onList, type LastDone } from "./lastDone";
+import { LAST_FOR_MS, onList, type LastDone } from "./lastDone";
 import type { ProposalContent } from "./tools/proposals";
 import type { DeletedOf } from "./tools/changes";
 import { DELETED_WORD, clashesOf, deletionOf as deleteTasks, eventFacts } from "./tools/changes";
@@ -71,6 +72,7 @@ import { NOT_THEN } from "./finalMeaning";
 import { aScrap, awayUntil, cancelSpan, cantCome, dayOff, halfRead, isTold, justTold, offSpan, onItsDate, PASSED, noteNamed, ranOut, somebodyOff, wantsDone, whereabouts } from "./alsoHeard";
 import { readChatter } from "./chatter";
 import { readPutRight } from "./putRight";
+import { putName, readJustDone } from "./justDone";
 import { cancelOf, filedAs, keepAs, moveOf, repeatMove, ringTask, trackOf } from "./build";
 import { alertFor } from "./alertFor";
 import { doesToWhat, gapped, onlyPoints, restored, thatDay, vague } from "./itThat";
@@ -86,7 +88,8 @@ import { goneNamed, goneSays, goneThings, readGetBack, restoreOf, type Gone } fr
 export type Refs = { kind: string; id: string; label: string; area?: string; sub?: string; when?: string; as?: "reminder" }[];
 export type Read =
   /** Sure. Each job goes by his settings, with its own receipt. */
-  | { kind: "do"; jobs: PlanJob[]; refs?: Refs }
+  /** `undo`: lines of this conversation it takes the place of, taken back by their own way back once it is done. With no jobs, that is all of it. */
+  | { kind: "do"; jobs: PlanJob[]; refs?: Refs; undo?: string[] }
   /** From his records, or a plain word from the app. `records`: false for talk, which is not an answer to a question. */
   | { kind: "answer"; text: string; card?: AnswerCard; refs?: Refs; /** Everything it showed, in order, when that is more than it draws. */ shown?: Refs; talk?: true; who?: string;
       /** He said to open it, so it opens (chat/doors.ts). */ open?: { kind: string; id: string }; /** What his assistants flagged, when the answer is those: "clear them" is about these, each as it stood when it was shown. */ flags?: readonly RaisedRef[] }
@@ -229,7 +232,9 @@ function justWhen(text: string, today: string): string | null {
  *  a few lines ago, it is still the one when nothing else of his is on that day. Anything else is asked, by name, and nothing is changed until he says. */
 export async function puttingRight(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
   const today = desk.today, p = c.pin || c.about ? null : readPutRight(text, today, c.last.made.length > 0);
-  if (!p || readComesBack(text) || (p.name && !p.sure && !p.wrong) || (!p.right && !p.wrong && !c.last.made.length)) return null;
+  // "The dentist is actually at 4pm": with the dentist put there a few minutes ago, that is where it goes. Of anything else, it is read as it always was.
+  const changed = !!p?.name && /\b(?:actually|really|supposed\s+to\s+be)\b/i.test(text) && whichNamed(p.name.replace(/^(?:the|my|our)\s+/i, ""), c.last.lately, (x) => x.title).filter((h) => h.exact || h.sure).length === 1;
+  if (!p || readComesBack(text) || (p.name && !p.sure && !p.wrong && !changed) || (!p.right && !p.wrong && !c.last.made.length)) return null;
   // The day it is not can be one that has gone, and a late one is on it.
   const gone = !p.wrong ? null : /^yesterday$/i.test(p.wrong) ? addDays(today, -1) : readWhen(lower(p.wrong), today).day, was = typeof gone === "string" ? gone : gone?.past ? gone.iso : null;
   const wrong = p.wrong ? { ...when(p.wrong, today), ...(was ? { day: was } : {}) } : null, right = p.right ? when(p.right, today) : null, weekday = p.wrong ? /^(?:on\s+)?(?:sun|mon|tues|wednes|thurs|fri|satur)day$/i.test(p.wrong.trim()) : false;
@@ -347,6 +352,125 @@ function moveTask(t: TaskItem, words: string, desk: Desk): Read | null {
   }
   if (r && r.time) return doing(remindAt(t, { time: single ? from.start : effectiveTime(r, movedFrom(r, { date: to.date, time: r.time }, desk.today, desk.now)), date: to.date }, desk));
   return doing({ kind: "edit", of: "task", items: [{ id: t.id, title: t.data.text }], set: { act: "due", due: to.date } });
+}
+
+/** What he says about what was just done (justDone.ts): the one he means is a line of the last few minutes that says it was done, and it is that line that is put
+ *  right or taken back. Null: he is not on about any of them, and it is read as a new line. */
+/** MORE FOR THE NOTE HE JUST MADE (31 December 2026): "add pizza to that note", "add pizza to it", and then "and salad". The note is the one the last few
+ *  minutes made or wrote in; "that note" with none just done is the last one shown. "Add buy cones to my list" is still his list. */
+const TO_NOTE = /^(?:please\s+)?(?:(?:add|put|write|stick|throw|include)\s+(?:in\s+)?(\S.*?)\s+(?:to|in|on|into|onto)\s+(?:(that|this|the)\s+(?:same\s+)?note|(it|that|there))(?:\s+(?:too|also|as\s+well|please))?|(?:add|put|write)\s+(?:to|in|on)\s+(?:(that|this|the)\s+note|(it|that|there))\s*[:,]?\s+(\S.*?))[.!]*$/i;
+const MORE_FOR = /^(?:and|also|plus)\s+(?:(?:add|put)\s+)?(\S.*?)(?:\s+(?:too|also|as\s+well))?[.!]*$|^(?:add|put)\s+(\S.*?)\s+(?:too|also|as\s+well)[.!]*$/i;
+async function moreForNote(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
+  const m = TO_NOTE.exec(text.trim()), more = m ? null : MORE_FOR.exec(text.trim()), named = !!(m?.[2] ?? m?.[4]), words = (m?.[1] ?? m?.[6] ?? more?.[1] ?? more?.[2] ?? "").trim();
+  if (!words || /^(?:it|that|this|them|a|the)$/i.test(words) || readQuestion(text)) return null;
+  const now = Date.parse(c.history.at(-1)?.data.ts ?? "") || Date.now(), turn = new Set(lastTurn(c.history).map((x) => x.id));
+  const done = c.history.slice(0, -1).flatMap((x) => { const a = askOf(x), act = actOf(a?.act); return a?.state === "done" && act && now - a.at <= LAST_FOR_MS ? [{ here: turn.has(x.id), act, refs: x.data.provenance?.refs ?? [] }] : []; });
+  // "And salad" is more of it only right after something went into a note. "That note" is the last one, whatever was done since.
+  const near = more ? done.filter((d) => d.here && d.act.kind === "add_to_note") : named ? done : done.filter((d) => d.here);
+  const refs = [...new Map((more || named ? near.flatMap((d) => d.refs.filter((r) => r.kind === "note")) : near.flatMap((d) => d.refs)).map((r) => [r.id, r] as const)).values()];
+  const it = named ? refs.at(-1) ?? lastShown(c.history, ["note"])[0] : refs.length === 1 ? refs[0] : undefined;
+  if (it?.kind !== "note") return null;
+  // An order, or a thing with its own day or hour, said after it is a thing of its own.
+  if (more && (sureTask(words) || readWhen(lower(words), desk.today).time)) return null;
+  const note = (await desk.notes()).find((n) => n.id === it.id && !n.data.deletedAt);
+  return note ? doing({ kind: "add_to_note", id: note.id, title: note.data.title || "Untitled", lines: [capital(words)] }) : null;
+}
+
+/** "Spent 42 on gas", said again a minute later: the same one, or another of the same. He is asked, and "another 42 on gas" says it. */
+async function spentAgain(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
+  const two = /\b(?:another|again|a\s+second)\b/i.test(text), said = text.replace(/\b(?:another|a\s+second)\s+(?=\$?\d)/i, "").replace(/\s+again(?=[.!]*$)/i, ""), e = classifyLine(said, desk.today, c.ctx);
+  if (!e.expense) return null;
+  const now = Date.parse(c.history.at(-1)?.data.ts ?? "") || Date.now(), key = (x: { amountCents: number; merchant: string }) => `${x.amountCents}|${x.merchant.trim().toLowerCase()}`;
+  const had = c.history.slice(0, -1).some((x) => { const a = askOf(x), act = actOf(a?.act); return a?.state === "done" && now - a.at <= LAST_FOR_MS && act?.kind === "save" && act.plan.some((p) => p.result?.expense && key(p.result.expense) === key(e.expense!) && (p.result.date ?? desk.today) === (e.date ?? desk.today)); });
+  if (!had && said === text) return null;
+  const got = await c.planned(e);
+  if (!got) return null;
+  const act: ProposalContent = { kind: "save", plan: [got.plan], ...(got.names ? { names: got.names } : {}) };
+  return !had || two ? { kind: "do", jobs: [mine(act)] } : { kind: "choose", title: "Already Saved a Moment Ago", lines: [`${got.plan.title} · Nothing Saved Twice`], options: [{ key: "again", label: "Save Another", act: keepAct(act) }] };
+}
+
+export async function aboutJustDone(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
+  const more = c.pin || c.about ? null : (await moreForNote(text, desk, c)) ?? (await spentAgain(text, desk, c));
+  if (more) return more;
+  const r = c.pin || c.about ? null : readJustDone(text);
+  if (!r || (r.do !== "undo" && readComesBack(text))) return null;
+  const now = Date.parse(c.history.at(-1)?.data.ts ?? "") || Date.now(), told = c.history.slice(0, -1);
+  const did = told.flatMap((m) => { const a = askOf(m), act = actOf(a?.act); return a && act && (a.state === "done" || a.state === "undone") && now - a.at <= LAST_FOR_MS ? [{ id: m.id, a, act, refs: m.data.provenance?.refs ?? [] }] : []; });
+  const turn = new Set(lastTurn(c.history).map((m) => m.id)), last = did.filter((d) => turn.has(d.id)), fresh = last.filter((d) => d.a.state === "done"), one = fresh.length === 1 && fresh[0]!.refs.length === 1 ? fresh[0]! : null;
+  const before = [...told].reverse().find((m) => m.data.role === "user")?.data.text.trim() ?? "";
+  switch (r.do) {
+    case "redo": {
+      const end = did.at(-1);
+      if (end?.a.state !== "undone") return null;
+      // What was taken back together comes back together.
+      const all = end.a.plan ? did.filter((d) => d.a.state === "undone" && d.a.plan?.id === end.a.plan!.id && Math.abs(d.a.at - end.a.at) < 60_000) : [end];
+      return { kind: "do", jobs: all.map((d) => mine(d.act)) };
+    }
+    case "undo": {
+      const rows = did.filter((d) => canUndo(d.a, now) && (!r.added || d.act.kind === "save" || d.act.kind === "create_task")).flatMap((d) => d.refs.map((ref) => ({ d, ref }))), hits = whichNamed(r.name.replace(/^(?:the|my|our)\s+/i, ""), rows, (x) => x.ref.label), ids = new Set(hits.map((h) => h.row.ref.id));
+      if (!hits.length) return /^\W*(?:\w+[,\s]+)?undo\b/i.test(text) ? tell(`${titleCase(r.name.replace(/^(?:the|my|our)\s+/i, ""))} Wasn't Changed Just Now\n${NOTHING}`) : null;
+      if (ids.size > 1) return tell(`Which One? · ${[...new Set(hits.map((h) => h.row.ref.label))].slice(0, CHOOSE).join(" or ")}\n${NOTHING}`);
+      // The newest thing done to it. One of several saved on one line goes by its own card, and the others stay.
+      const { d, ref } = hits.at(-1)!.row;
+      return d.refs.length === 1 ? { kind: "do", jobs: [], undo: [d.id] } : reading(`delete ${ref.label}`, desk, { ...c, asSaid: true }, `delete ${ref.label}`);
+    }
+    case "kind": {
+      const ref = one?.refs[0], is = ref?.kind === "strand" || ref?.kind === "memory" ? "fact" : ref?.kind;
+      if (!one || !ref || !canUndo(one.a, now) || !["task", "event", "note", "fact"].includes(is!) || r.to === "reminder" || r.to === "fact" || !(one.act.kind === "save" || one.act.kind === "create_task" || one.act.kind === "remember")) return null;
+      if (is === r.to) return tell(lineCase(`${ref.label} is a ${r.to} already`) + `\n${NOTHING}`, [ref]);
+      const said = one.a.plan ? ref.label : before.replace(/^(?:please\s+)?(?:note|task|to-?do|event)\s*[:,-]\s*/i, "") || ref.label, back = [one.id];
+      if (r.to === "note") return { kind: "do", jobs: [mine(filedAs("note", is === "task" ? ref.label : said))], undo: back };
+      const e = classifyLine(said, desk.today, c.ctx), day = e.date ?? (is === "task" ? (await desk.tasks()).find((t) => t.id === ref.id)?.data.due : is === "event" ? (await desk.events()).find((x) => x.id === ref.id)?.data.date : null) ?? undefined, title = is === "note" && e.title ? e.title : ref.label;
+      if (r.to === "event" && !day) return { kind: "question", title: "When Is It?", fill: `${ref.label} `, lines: ["Nothing Changed Yet"] };
+      const got = await c.planned(r.to === "event" ? { ...e, kind: "event", title, date: day!, start: e.start ?? "00:00", ...(e.start ? {} : { allDay: true }), confident: true } : { ...e, kind: "task", title, ...(day ? { date: day } : {}), start: undefined, end: undefined, allDay: undefined, confident: true });
+      return got ? { kind: "do", jobs: [mine({ kind: "save", plan: [got.plan], ...(got.names ? { names: got.names } : {}) })], undo: back } : null;
+    }
+    case "name": {
+      // "Sorry, the haircut", under a change to the dentist: the haircut is the other one, and never the dentist's new name.
+      const it = one?.refs[0], also = r.loose || r.from ? whichNamed(r.to.replace(/^(?:the|my|our)\s+/i, ""), did.flatMap((d) => d.refs).filter((x) => x.kind === it?.kind && x.id !== it?.id), (x) => x.label) : [];
+      if (it && one && ["move_event", "edit", "cancel_events", "delete_tasks"].includes(one.act.kind) && new Set(also.map((h) => h.row.id)).size === 1 && (!r.from || namedBy(r.from, it.label))) return aboutJustDone(`not that one, ${also[0]!.row.label}`, desk, c);
+      // "Change trash to Wednesday" is a day for it, and no name.
+      if (onlyWhen(lower(r.to), desk.today)) return null;
+      const people = await desk.people(), names = people.flatMap((p) => [p.data.name, ...(p.data.aliases ?? [])]), seen = new Set<string>();
+      const rows = [...fresh, ...(r.from || r.spelled ? did.filter((d) => d.a.state === "done").reverse() : [])].flatMap((d) => d.refs).filter((x) => (x.kind === "task" || x.kind === "event" || x.kind === "note") && !seen.has(x.id) && !!seen.add(x.id));
+      const fits = rows.flatMap((x) => { const to = putName(x.label, r, names) ?? (r.loose && !r.known && /^\p{Lu}/u.test(r.to) ? putName(x.label, { to: r.to, spelled: true, loose: true }, names) : null); return to ? [{ x, ...to }] : []; }), near = fits.filter((f) => fresh.some((d) => d.refs.some((y) => y.id === f.x.id))), at = near.length === 1 ? near[0]! : fits.length === 1 ? fits[0]! : null;
+      if (!at) return null;
+      if (at.x.kind === "note") return doing({ kind: "edit", of: "note", items: [{ id: at.x.id, title: at.x.label }], set: { act: "rename", to: at.title } });
+      const of = at.x.kind as "task" | "event", was = of === "task" ? (await desk.tasks()).find((t) => t.id === at.x.id)?.data.personId : (await desk.events()).find((e) => e.id === at.x.id)?.data.personId;
+      // Whose it is goes with the name. Two people who answer to it name nobody.
+      const who = people.filter((p) => namePatterns(p.data.name).some((re) => re.test(at.title))), old = people.find((p) => p.id === was), moved = who.length === 1 ? who[0]! : null;
+      const person = (moved?.id ?? null) !== (was ?? null) && (moved || (old && namePatterns(old.data.name).some((re) => re.test(at.wrong)))) ? { id: moved?.id ?? null } : null;
+      return doing({ kind: "correct", id: at.x.id, of, title: at.x.label, fix: { kind: "retitle", title: at.title, ...(person ? { personId: person.id } : {}) }, said: text });
+    }
+    case "other": {
+      // One he cancelled or deleted has nothing left to point at, and what it was is on the change itself.
+      const sole = fresh.length === 1 ? fresh[0]! : null, gone = sole?.act.kind === "cancel_events" && sole.act.events.length === 1 ? { kind: "event", id: sole.act.events[0]!.id, label: sole.act.events[0]!.was.title } : sole?.act.kind === "delete_tasks" && sole.act.tasks.length === 1 ? { kind: "task", id: sole.act.tasks[0]!.id, label: sole.act.tasks[0]!.was.text } : null;
+      const one = sole && (sole.refs.length === 1 || gone) ? sole : null, x = gone ?? one?.refs[0];
+      if (!one || !x || !canUndo(one.a, now) || !["move_event", "edit", "cancel_events", "delete_tasks"].includes(one.act.kind)) return null;
+      const rows = [...new Map([...did.flatMap((d) => d.refs), ...lastShown(told, ["task", "event"], true)].filter((y) => y.kind === x.kind && y.id !== x.id).map((y) => [y.id, y] as const)).values()];
+      const them = r.name ? whichNamed(r.name.replace(/^(?:the|my|our)\s+/i, ""), rows, (y) => y.label).map((h) => h.row) : rows;
+      if (!them.length) return null;
+      if (them.length > 1) return { kind: "choose", title: "Which One?", lines: ["Nothing Changed Yet"], options: them.slice(0, CHOOSE).map((y) => ({ key: y.id, label: y.label, say: `not that one, ${y.label}`, pin: "" })) };
+      // The same order, with the other one where this one was.
+      const said = [...before.matchAll(/[\p{L}\p{N}'\u2019]+/gu)], own = new Set(meaning(x.label)), hit = said.filter((w) => meaning(w[0]).some((k) => own.has(k))), it = said.find((w) => /^(?:it|that|this)$/i.test(w[0]));
+      const a = hit[0] ?? it, z = hit.at(-1) ?? it;
+      if (!a || !z) return null;
+      const line = `${before.slice(0, a.index)}${them[0]!.label}${before.slice(z.index! + z[0].length)}`, got = await reading(line, desk, { ...c, asSaid: true }, line);
+      return got.kind === "do" ? { ...got, undo: [...(got.undo ?? []), one.id] } : null;
+    }
+    case "place": {
+      const x = one?.refs[0];
+      if (x?.kind !== "event" || onlyWhen(lower(r.to), desk.today) || /\b(?:hours?|minutes?|mins?|days?|weeks?|months?)\b|\d\s*[ap]\.?m\b/i.test(r.to)) return null;
+      return doing({ kind: "edit", of: "event", items: [{ id: x.id, title: x.label }], set: { act: "place", to: capital(r.to) } });
+    }
+    case "again": {
+      const about = c.last.moved ? { of: "event", id: c.last.moved.id } : c.last.saved ? { of: c.last.saved.of, id: c.last.saved.id } : null;
+      const day = !about ? null : about.of === "event" ? (await desk.events()).find((e) => e.id === about.id)?.data.date : (await desk.tasks()).find((t) => t.id === about.id)?.data.due;
+      if (!about || !day) return null;
+      const to = addDays(day, r.days);
+      return oneMore(about, `${Number(to.slice(5, 7))}/${Number(to.slice(8))}/${to.slice(0, 4)}`, text, desk, c);
+    }
+  }
 }
 
 /** "No, Josh Rudd", "I meant the cleats", said right after a save: about that save (paste/correction.ts). */
@@ -1247,6 +1371,14 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
           { key: "move", label: `Move It to ${clockOf(x.start)}`, ...(repeats(ev) ? { sub: `Just ${weekdayShortDate(x.date)}` } : {}), act: keepAct(moveOf(ev, to, repeats(ev) ? { scope: "one", on: x.date } : undefined)) },
           { key: "both", label: "Add a Second One", sub: slotWords({ date: x.date, start: x.start }), act: keepAct({ kind: "save", plan: [got.plan], ...(got.names ? { names: got.names } : {}) }) }] };
       }
+    }
+    // "Remind me today at 3pm", at 5:45: that hour rings nobody. When he wants it is his to say.
+    const ring = x.reminder;
+    if (ring?.time && ring.repeat?.kind === "once" && ring.startDate === desk.today && ring.time < desk.now && !x.alsoOn?.length) {
+      const next = addDays(desk.today, 1), got = await c.planned({ ...x, reminder: { ...ring, startDate: next }, ...(x.date ? { date: next } : {}) }), task = await c.planned({ ...x, reminder: undefined, date: desk.today });
+      if (got && task) return { kind: "choose", title: `${clockOf(ring.time)} Has Passed`, lines: [titleCase(x.title), "Nothing saved yet"], options: [
+        { key: "next", label: `Remind Me Tomorrow at ${clockOf(ring.time)}`, act: keepAct({ kind: "save", plan: [got.plan], ...(got.names ? { names: got.names } : {}) }) },
+        { key: "task", label: "Add It as a Task for Today", act: keepAct({ kind: "save", plan: [task.plan], ...(task.names ? { names: task.names } : {}) }) }] };
     }
     // "8am and 8pm", "the 1st and 15th": one thing he said, and a record for each time it comes round.
     const got: NonNullable<Awaited<ReturnType<LineContext["planned"]>>>[] = [];

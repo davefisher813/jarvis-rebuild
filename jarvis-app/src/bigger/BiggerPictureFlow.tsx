@@ -40,7 +40,7 @@ import { holdLine } from "../projects/shape";
 import { openWorkOf } from "../today/goalPulse";
 import GoalDetailPage from "./GoalDetailPage";
 import { relatedProjectsForGoal, nextActionOf, isLinkDismissed, dismissLink } from "./related";
-import { stalledCandidate, dismissProjStep } from "./stalled";
+import { stalledCandidate, dismissProjStep, PROJ_STEP_KEY } from "./stalled";
 import { readSamples } from "../shared/timeSense";
 import { usePushDepth } from "../shared/pushNav";
 import { emit } from "../events";
@@ -49,6 +49,7 @@ import { useAIContext } from "../ai/useAIContext";
 import { identityToText } from "../ai/context";
 import { firstStepPrompt, parseFirstStep } from "../tasks/firstStep";
 import { showToast } from "../shared/toast";
+import { cardAway } from "../shared/cardAway";
 import { editSavedAt, removeSavedAt } from "./savings";
 import { todayISO } from "../tasks/grouping";
 import { TargetGlyph, FolderOpenGlyph } from "../shared/glyphs";
@@ -366,9 +367,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
   };
   const projStepDismiss = () => {
     if (!stalled) return;
-    dismissProjStep(stalled.id, today);
-    setProjStep(null);
-    setDismissTick((n) => n + 1);
+    cardAway(PROJ_STEP_KEY, () => { dismissProjStep(stalled.id, today); setProjStep(null); setDismissTick((n) => n + 1); }, () => { setProjStep(projStep); setDismissTick((n) => n + 1); });
     emit({ type: "suggestion.dismissed", props: { kind: "proj_step" } });
   };
 

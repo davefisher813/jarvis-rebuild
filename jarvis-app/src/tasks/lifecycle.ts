@@ -78,7 +78,7 @@ export function slidingLine(t: TaskItem, today: string): string | null {
 
 // Dismissal memory (same shape as pattern dismissals): a dismissed First Step
 // offer stays gone for 7 days per task.
-const FS_DISMISS_KEY = "jarvis.firststep.dismissed";
+export const FS_DISMISS_KEY = "jarvis.firststep.dismissed";
 
 export function isFirstStepDismissed(taskId: string, todayIso: string): boolean {
   try {

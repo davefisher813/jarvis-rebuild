@@ -107,6 +107,9 @@ function says(s: string, today: string, alone: boolean): (Who & { right: string 
     const right = is.index ? whenOnly(t.slice(is.index + is[0].length), today) : null, w = right ? who(t.slice(0, is.index)) : null;
     if (w && right) return { ...w, ...(is[1] ? { of: "due" as const } : {}), right };
   }
+  // "All of those by Monday", "both by Friday".
+  const by = new RegExp(`^(${IT})\\s+(?:due\\s+)?(?:by|on|for|before)\\s+(.+)$`, "i").exec(t), bd = by && alone ? whenOnly(by[2], today) : null;
+  if (bd) return { of: "any", sure: false, right: bd };
   const noted = new RegExp(`^${OWNED}(${DATE})\\s+(.+)$`, "i").exec(t), n = noted && whenOnly(noted[2], today);
   return n ? { of: /due|dead/i.test(noted![1]!) ? "due" : "any", sure: true, right: n } : null;
 }
@@ -196,7 +199,7 @@ export function readPutRight(raw: string, today: string, after: boolean): PutRig
     }
     return gist(t, today, after);
   }
-  const s = says(t, today, sure || (led && after));
+  const s = says(t, today, sure || (led && after) || (after && /^(?:both|all|those|these|them)\b/i.test(t)));
   // "The due date you have" is no name of anything of his, and the small words say it is about the date.
   return s && !(s.name && (!smallGone(s.name) || whenOnly(smallGone(s.name), today))) ? out(s, null) : gist(t, today, after) ?? (gripe ? { right: null, wrong: null, of: "any", sure: true } : null);
 }

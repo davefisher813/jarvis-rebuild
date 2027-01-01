@@ -11,13 +11,13 @@ import { nextActionOf } from "./related";
 
 export interface DismissStore { read(): string | null; write(v: string): void }
 
-const KEY = "jarvis.projstep.dismissed";
+export const PROJ_STEP_KEY = "jarvis.projstep.dismissed";
 const QUIET_DAYS = 7;
 
 function localStore(): DismissStore {
   return {
-    read: () => { try { return localStorage.getItem(KEY); } catch { return null; } },
-    write: (v) => { try { localStorage.setItem(KEY, v); } catch { /* private mode */ } },
+    read: () => { try { return localStorage.getItem(PROJ_STEP_KEY); } catch { return null; } },
+    write: (v) => { try { localStorage.setItem(PROJ_STEP_KEY, v); } catch { /* private mode */ } },
   };
 }
 

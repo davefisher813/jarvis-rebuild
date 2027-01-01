@@ -4,6 +4,7 @@ import { addDays, occursOn } from "../schedule/calendar";
 import { Mail, Clock, CalendarClock, CornerUpLeft, CalendarCheck, BellRing, PenLine, CalendarPlus, ShieldAlert, Share, Send, Wallet, Copy, CircleSlash, FileText } from "../shared/icons";
 import NoticeCard from "./NoticeCard";
 import { showToast } from "../shared/toast";
+import { saidAway } from "../shared/noticeAway";
 import { haptics } from "../shared/haptics";
 import {
   loadMailSnapshot, mailNotices, residualLine, loadDismissed, dismissNotice, setDismissed, findThread,
@@ -576,7 +577,7 @@ export default function MailNotices({
               label: choices[0].label,
               onClick: () => { haptics.selection(); setSnoozed(snoozeNotice(n.key, choices[0]!.at, today)); },
             } : undefined}
-            onDismiss={() => { haptics.selection(); setHidden(dismissNotice(n.key, today)); }}
+            onDismiss={() => { haptics.selection(); setHidden(dismissNotice(n.key, today)); saidAway(() => unmarkDone(n.key), "Dismissed"); }}
             onDelete={onDelete ? () => remove(n) : undefined}
             onOpen={onOpenThread ? () => onOpenThread(n.threadId) : undefined}
             foot={

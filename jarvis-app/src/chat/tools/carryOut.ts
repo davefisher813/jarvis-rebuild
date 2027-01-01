@@ -237,8 +237,8 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
       const now = await own.read(c.of, c.id) as (TaskData & EventData) | null;
       if (!now) return failed(c.of === "task" ? "That task is gone · Nothing was changed" : "That Event Is Gone · Nothing Was Changed");
       const words = c.of === "task" ? "text" : "title", title = c.of === "task" ? now.text : now.title;
-      const change: Record<string, unknown> = c.fix.kind === "retitle" ? { [words]: c.fix.title } : { personId: c.fix.kind === "person" ? c.fix.personId : null };
-      const was: Record<string, unknown> = c.fix.kind === "retitle" ? { [words]: title } : { personId: now.personId ?? null };
+      const change: Record<string, unknown> = c.fix.kind === "retitle" ? { [words]: c.fix.title, ...(c.fix.personId !== undefined ? { personId: c.fix.personId } : {}) } : { personId: c.fix.kind === "person" ? c.fix.personId : null };
+      const was: Record<string, unknown> = c.fix.kind === "retitle" ? { [words]: title, ...(c.fix.personId !== undefined ? { personId: now.personId ?? null } : {}) } : { personId: now.personId ?? null };
       if (!await own.fields(c.of, c.id, change)) return failed("Couldn't Save · Check Your Connection");
       const name = c.fix.kind === "retitle" ? c.fix.title : title;
       return done(own, {

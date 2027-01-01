@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { APPROVAL_MS, CANCEL_LABEL, ProposalStore, cardLines, confirmLabel, contentHash, plain, subjectOf, type ProposalContent } from "./proposals";
 
 // WHAT THE PERSON IS ASKED TO APPROVE (chat box order, 2026-10-24): "hash-bound, 5-minute expiry, single use", and "any edit invalidates".
@@ -266,6 +266,9 @@ describe("setting a card aside, and finishing one", () => {
 describe("what the card says", () => {
   // The examples below compare dates in the same calendar year.
   const shownAt = new Date("2026-10-26T12:00:00");
+  // The cards here are for October 2026, so they are drawn in it: once it is another year, each of their days says its own.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-26T12:00:00") }); });
+  afterEach(() => { vi.useRealTimers(); });
   it("a new task: the question, the exact words, then each fact on its own line", () => {
     expect(cardLines(addTask, shownAt)).toEqual(["Add this task?", "Call the plumber", "Due Fri, Oct 30", "High Priority", "About Marco"]);
     expect(cardLines({ kind: "create_task", text: "Pay rent" })).toEqual(["Add this task?", "Pay rent"]);
@@ -299,9 +302,20 @@ describe("what the card says", () => {
   it("says the year when a date is not this one: a card must not show 2025 and 2026 as the same day", () => {
     const now = new Date("2026-10-26T12:00:00");
     expect(cardLines({ kind: "create_task", text: "Renew", due: "2026-10-30" }, now)).toContain("Due Fri, Oct 30");
-    expect(cardLines({ kind: "create_task", text: "Renew", due: "2027-01-08" }, now)).toContain("Due Fri, Jan 8, 2027");
+    expect(cardLines({ kind: "create_task", text: "Renew", due: "2027-10-30" }, now)).toContain("Due Sat, Oct 30, 2027");
     expect(cardLines({ kind: "create_task", text: "Renew", due: "2025-10-31" }, now)).toContain("Due Fri, Oct 31, 2025");
     expect(cardLines({ ...moveTask, basis: { text: "Call the plumber", due: "2025-10-29", done: false, priority: null } }, now)).toContain("Due Fri, Oct 30 (was Wed, Oct 29, 2025)");
+  });
+
+  it("New Year's Eve and New Year's Day put no year on a day a week or a season off, either way across the line (1 January 2027)", () => {
+    const due = (on: string, now: string) => cardLines({ kind: "create_task", text: "Renew", due: on }, new Date(now)).find((l) => l.startsWith("Due"));
+    expect(due("2027-01-02", "2026-12-31T23:50:00")).toBe("Due Sat, Jan 2");
+    expect(due("2026-12-31", "2027-01-01T00:10:00")).toBe("Due Thu, Dec 31");
+    expect(due("2026-10-30", "2027-01-01T00:10:00")).toBe("Due Fri, Oct 30");
+    expect(due("2027-03-15", "2026-12-31T20:00:00")).toBe("Due Mon, Mar 15");
+    // Close to a year off, the day of that name this side of the line is the one he would take it for.
+    expect(due("2027-12-30", "2026-12-31T20:00:00")).toBe("Due Thu, Dec 30, 2027");
+    expect(due("2025-12-31", "2027-01-01T00:10:00")).toBe("Due Wed, Dec 31, 2025");
   });
 
   it("a repeating task's tick says what a tick does to it: done for today, and the date it moves to", () => {
