@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useOptionalChat, useOptionalNotes, useTrash } from "../data/NotesProvider";
-import { KIND_REMINDER, ofKind } from "../data/useDeleted";
+import { KIND_FINANCES, KIND_REMINDER, KIND_TRACKER, ofKind } from "../data/useDeleted";
 import { ENTITY_NOTE, type NoteData } from "../notes/types";
 import { TRASH_DAYS, type TrashEntry } from "../data/trash";
 import LargeTitleNav from "../shared/LargeTitleNav";
@@ -27,6 +27,8 @@ const KIND: Record<string, { word: string; icon: LineIcon; name: string }> = {
   project: { word: "Project", icon: "project", name: "title" }, goal: { word: "Goal", icon: "goal", name: "title" },
   money_bill: { word: "Bill", icon: "receipt", name: "vendor" }, person: { word: "Contact", icon: "account", name: "name" },
   decision_record: { word: "Decision", icon: "check", name: "decision" },
+  category: { word: "Area", icon: "project", name: "name" }, account: { word: "Account", icon: "money", name: "name" },
+  money_account: { word: "Tracker Account", icon: "money", name: "name" }, money_sub: { word: "Subscription", icon: "receipt", name: "merchantName" },
   // A message he deleted from a conversation (26 December 2026). A whole chat he deletes is still deleted for good, as it always was.
   chat_message: { word: "Message", icon: "words", name: "text" },
   [ENTITY_NOTE]: { word: "Note", icon: "words", name: "title" },
@@ -34,6 +36,7 @@ const KIND: Record<string, { word: string; icon: LineIcon; name: string }> = {
 /** What a list calls its own deleted things, for the head when the Trash was opened from that list. */
 const MANY: Record<string, string> = {
   task: "Tasks", [KIND_REMINDER]: "Reminders", event: "Events", project: "Projects", goal: "Goals", money_bill: "Bills", person: "Contacts",
+  category: "Areas", [KIND_FINANCES]: "Bills and Accounts", [KIND_TRACKER]: "Accounts and Subscriptions",
   decision_record: "Decisions", chat_message: "Messages", [ENTITY_NOTE]: "Notes",
 };
 const kindOf = (e: TrashEntry) => KIND[e.entityType] ?? { word: "Item", icon: "trash" as LineIcon, name: "title" };
@@ -78,7 +81,7 @@ export default function TrashPage({ onBack, back = "System", kind }: { onBack: (
         <div className="empty-state">
           <div className="empty-icon cat-fg-slate"><Trash2 className="ic" /></div>
           <div className="empty-title">Nothing in the Trash</div>
-          <div className="empty-sub">Deleted Tasks, Events, Notes, Projects, Goals, Bills, Contacts, Decisions and Messages Show Here</div>
+          <div className="empty-sub">Deleted Tasks, Events, Notes, Areas, Contacts, Accounts and the Rest Show Here</div>
         </div>
       )}
       {/* Opened on one list's kind with none of that kind in it: it says so, and the whole Trash is the one next step. */}

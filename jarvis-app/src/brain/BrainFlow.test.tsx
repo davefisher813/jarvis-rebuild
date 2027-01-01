@@ -250,7 +250,7 @@ describe("BrainFlow person deep link (BRAIN-F-04)", () => {
     await screen.findByText("Contacts");
     fireEvent.click(screen.getByText("Link Marco"));
     // The person's own card: Edit is on the card, never on the list.
-    await waitFor(() => expect(screen.getByLabelText("Edit")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Edit", { selector: ".nav-action-text" })).toBeInTheDocument());
 
     // Back out of the card (the same labelled back every Brain page wears, round 2: it says where it goes), then out of Contacts,
     // then open Contacts by hand.
@@ -263,7 +263,7 @@ describe("BrainFlow person deep link (BRAIN-F-04)", () => {
 
     // The list, not Marco's card.
     await waitFor(() => expect(screen.getByRole("button", { name: "Add Person" })).toBeInTheDocument());
-    expect(screen.queryByLabelText("Edit")).not.toBeInTheDocument();
+    expect(screen.queryByText("Edit", { selector: ".nav-action-text" })).not.toBeInTheDocument();
   });
 });
 

@@ -42,6 +42,7 @@ export default function LinkedItemSheet({ candidates, current, onPick, onCancel 
   return createPortal(
     <div className="sheet-scrim" onClick={onCancel}>
       <div className="card link-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-handle" />
         <div className="grp"><div className="eyebrow">Linked Item</div></div>
         {!empty && (
           <div className="sub-bar">

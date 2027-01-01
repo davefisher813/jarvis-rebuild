@@ -11,6 +11,7 @@ import { shortDate } from "../shared/dateFormat";
 
 export interface RecordEntry {
   key: string; // stable render key (task id + timestamp)
+  id: string; // the task itself, so a finished line opens it
   text: string;
   when: string; // "Today" / "Yesterday" / "Thursday" / "Aug 2"
 }
@@ -91,7 +92,7 @@ export function categoryRecord(
     // Two tasks that share a title and were finished the same day read as one row repeated (the list is names, not ids).
     const when = whenLabel(s.t, todayIso);
     if (recent.some((r) => r.text === text && r.when === when)) continue;
-    recent.push({ key: `${s.id}:${s.t}`, text, when });
+    recent.push({ key: `${s.id}:${s.t}`, id: s.id!, text, when });
   }
 
   let insight: string | null = null;

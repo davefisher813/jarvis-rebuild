@@ -1264,6 +1264,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
       // clickable"): the drafted step is for this task, so the row opens it.
       onOpen={() => void openRecord(fsTask.id)}
       onDismiss={fsDismiss}
+      dismissButton
     />
   ) : null;
 

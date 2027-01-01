@@ -13,8 +13,8 @@
 // hands it here once, with the client's PKCE challenge; the code that comes back is that key sealed (AES-GCM, five minutes),
 // and only the client holding the PKCE verifier can open it at the token endpoint. The access token IS the assistant's key.
 // Nothing is stored on the server but the key's hash, which the key door (0079) already keeps. Nothing here logs a body, a key,
-// a code or a verifier. Since round 7 (31 December 2026) the door logs ONE line per JSON-RPC message — the method, the
-// connection the bearer resolved to, and the outcome — because a bare HTTP 200 from this door can still carry a JSON-RPC
+// a code or a verifier. Since round 7 (31 December 2026) the door logs ONE line per JSON-RPC message, the method, the
+// connection the bearer resolved to, and the outcome, because a bare HTTP 200 from this door can still carry a JSON-RPC
 // error, and the route's status-only line could not tell the two apart (see noteMcp below).
 
 import type { Schema } from "../schema";
@@ -26,15 +26,15 @@ export const AGENT_KEY_PREFIX = "jarvis_agent_";
 export const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
 /** The stateless revision (official MCP schema: draft, published as 2026-07-28). It has no initialize handshake:
  *  a client opens with server/discover and stamps every later request's params._meta with
- *  io.modelcontextprotocol/protocolVersion. It is deliberately NOT in MCP_VERSIONS — those are the session
- *  revisions initialize negotiates — but discover advertises it, and a request carrying its _meta stamp is
+ *  io.modelcontextprotocol/protocolVersion. It is deliberately NOT in MCP_VERSIONS, those are the session
+ *  revisions initialize negotiates, but discover advertises it, and a request carrying its _meta stamp is
  *  answered in its shape (see stateless() below). */
 export const STATELESS_VERSION = "2026-07-28";
 const STATELESS_META_VERSION = "io.modelcontextprotocol/protocolVersion";
 /** Cache hints the stateless revision requires on discover and on its list-shaped results (the schema's
  *  CacheableResult: cacheScope and ttlMs are required fields there, not decoration). Discover's answer names
- *  nothing user-specific — the same capabilities and instructions for every caller, and no connection is
- *  resolved to build it — so its scope is honestly "public"; a list answered under a caller's key is "private",
+ *  nothing user-specific, the same capabilities and instructions for every caller, and no connection is
+ *  resolved to build it, so its scope is honestly "public"; a list answered under a caller's key is "private",
  *  reusable only inside that same authorization. */
 const DISCOVER_TTL_MS = 300_000;
 const LIST_TTL_MS = 60_000;
@@ -49,7 +49,7 @@ function stateless(params: Record<string, unknown>): boolean {
 }
 
 /** A list-shaped answer: the bare list for the session revisions, and the stateless revision's full shape when
- *  the request carries its stamp — resultType, cacheScope and ttlMs are all REQUIRED fields of its list results
+ *  the request carries its stamp, resultType, cacheScope and ttlMs are all REQUIRED fields of its list results
  *  (ListToolsResult, ListResourcesResult, ListPromptsResult, ListResourceTemplatesResult in the draft schema). */
 function listResult(params: Record<string, unknown>, key: string, items: unknown[]): Record<string, unknown> {
   return stateless(params) ? { resultType: "complete", [key]: items, cacheScope: "private", ttlMs: LIST_TTL_MS } : { [key]: items };
@@ -157,8 +157,8 @@ const TITLES: Partial<Record<AgentMethod, string>> = {
 
 /** The tools that change nothing, read from each method's own dispatch in handler.ts. Everything else records,
  *  spends, posts, claims or asks, so it is not read-only. room.wait can acknowledge when `ack` is passed, so it is
- *  a write; room.read acknowledges nothing (0083), so it is a read. No tool deletes or destroys Dave's records —
- *  a change to his things is a `request` he approves — so no tool is destructive, and every tool works inside
+ *  a write; room.read acknowledges nothing (0083), so it is a read. No tool deletes or destroys Dave's records,
+ *  a change to his things is a `request` he approves, so no tool is destructive, and every tool works inside
  *  HAiGEN alone, so none is open-world. ChatGPT's scan asks for these hints on every tool; they are hints only,
  *  and the gateway's own authority check is unchanged by them. */
 const READ_ONLY: readonly AgentMethod[] = [
@@ -256,7 +256,7 @@ const ok = (id: RpcId, result: unknown) => ({ jsonrpc: "2.0", id, result });
 // a JSON-RPC error. This line is that readout, one per message handled:
 //   [mcp] method=tools/list conn=<uuid> outcome=result tools=41 framing=sse
 // conn is the connection id the gateway's own token lookup resolved during this request, watched as it goes by (the
-// rpc tap in handleMcpRequest) — never the key, never even its hash. A message the door answers without the gateway
+// rpc tap in handleMcpRequest), never the key, never even its hash. A message the door answers without the gateway
 // (tools/list, ping) never resolves a key, and its line says conn=- rather than inventing one. Client-supplied words
 // (the asked protocol revision, the client name) are logged only in a strict safe shape, and an error message is
 // quoted with its quotes stripped. The line is observability only: it changes no answer, and it must never throw.
@@ -450,7 +450,7 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
   if (req.method !== "POST") return { status: 405, body: rpcError(null, -32000, "Method not allowed."), headers: { ...CORS, allow: "POST, OPTIONS" } };
 
   // Round 7: the framing this POST will be answered in, and the connection its bearer resolves to. The connection is
-  // not looked up for the log's sake — the deps handed down are tapped, so the id is simply seen as the gateway's own
+  // not looked up for the log's sake, the deps handed down are tapped, so the id is simply seen as the gateway's own
   // agent_resolve_token answers go by. Same calls, same order, same answers; the tap only remembers.
   const framing = wantsEventStream(req.accept) ? "sse" : "json";
   let connId: string | null = null;
@@ -521,10 +521,10 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
         // The capabilities are answered in the shape of the revision negotiated. The events extension exists
         // only in the newest session revision; naming it to a client that negotiated an older one hands that
         // client a capabilities object its own revision does not define, and a strict scan refuses the whole
-        // handshake — no tools at all. Older clients are told tools only; the newest keeps the extension, so
+        // handshake, no tools at all. Older clients are told tools only; the newest keeps the extension, so
         // Claude's events read is untouched. (An earlier version of this note said ChatGPT negotiates
         // 2025-06-18 or older. Round 7's log line disproved that: on Refresh, ChatGPT's connector never sends
-        // initialize at all — it opens with server/discover, the stateless revision's method, and stops there.
+        // initialize at all, it opens with server/discover, the stateless revision's method, and stops there.
         // See the discover case below.)
         answers.push(ok(id, {
           protocolVersion: negotiated,
@@ -559,7 +559,7 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
         break;
       }
       case "server/discover":
-        // The stateless revision's opening move, and — round 7's log line proved — the ONLY request ChatGPT's
+        // The stateless revision's opening move, and, round 7's log line proved, the ONLY request ChatGPT's
         // Refresh sends. Its answer is the official DiscoverResult (modelcontextprotocol schema, draft;
         // byte-identical in 2026-07-28): the required fields are resultType, capabilities, supportedVersions,
         // cacheScope and ttlMs, and the type carries no serverInfo. Until round 8 this answer omitted

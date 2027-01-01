@@ -57,7 +57,12 @@ html[data-accents] .area-ruled .core-title {font-size:30px}
 .training-past {margin-block:var(--s-2);font-size:var(--t-sub)}
 .training-best {color:var(--hl-best-ink)}
 .training-alert,.training-desk [role=alert] {color:var(--tone-critical-ink)}
-.training-desk textarea {border-inline-start:3px solid var(--tone-creative)}
+.training-acts {display:flex;flex-wrap:wrap;gap:var(--s-2);margin-block:var(--s-2)}
+.training-desk .training-pair:has(> .training-acts) {align-items:end}
+.training-desk .training-pair > .training-acts {margin-block:0;flex-wrap:nowrap}
+.training-desk .core-h2 {margin-block:var(--s-5) var(--s-2)}
+.training-desk .training-say {margin-block:var(--s-2);color:var(--hg-secondary);font-size:calc(15px * var(--type-scale));line-height:1.5}
+.training-desk :is(.chip,.btn):disabled {opacity:.45}
 html[data-accents] .quietHome .approval .note {color:inherit}
 html[data-accents] .quietHome .approval .action:not(.main) {background:transparent;border-color:currentColor;color:inherit}
 html[data-accents] .quietHome .secondary-decision {padding-block:var(--s-3);border-block-end:1px solid var(--hg-border)}

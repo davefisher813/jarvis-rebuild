@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import type { ProgramDay, Workout } from "./types";
 import type { RackConfig } from "./ramp";
 import { own } from "../shared/rowDoor";
-import { planChip } from "./measures";
+import { planChip, planShort } from "./measures";
 import { estimateDay, leverOffers, trimTargets, type FitPlan, type LeverKey, type LeverOffer } from "./fit";
 
 // THE FIT SHEET, D5 (Training Catalog V2, approved 2026-08-31). "Starting a
@@ -86,11 +86,12 @@ export default function FitSheet({ day, history, rack, defaultBudgetMin, onStart
     if (o.key === "trim") return { name: "Trim Accessories First", subs: ["If Time Runs Short", o.sub], on: o.on };
     return { name: liftTitle(o.name), subs: [o.sub, ...(o.note ? [o.note] : [])], on: o.on };
   };
-  /** The plan under a lift's name: "275 Lb × 5", "8 Reps", or the block's clock. */
+  /** The plan under a lift's name: "3 Sets · 275 × 5, 5, 3", "3 Sets · 8 Reps", or the block's clock. */
   const planLine = (e: ProgramDay["exercises"][number]) => {
-    if (e.cond) return "Clock";
-    const c = planChip(e);
-    return c.target ? lineCase(c.target) : lineCase(`${c.count} ${c.noun}`);
+    if (e.cond) return ["Clock"];
+    // Every lift says its numbers when the program has them: one read "135 Lb × 8" and its neighbours "3 Sets" (31 December 2026).
+    const c = planChip(e), marks = planShort(e);
+    return [lineCase(`${c.count} ${c.noun}`), ...(marks ? [marks] : c.target ? [lineCase(c.target)] : [])];
   };
   const picked = doable.filter((e) => !(plan.skip ?? []).includes(e.id)).length;
   /** The board's order: Keep Warm-Up & Cool-Down first, Trim next, the rest after. */
@@ -140,7 +141,7 @@ export default function FitSheet({ day, history, rack, defaultBudgetMin, onStart
                   <span className={"fit-no" + (on ? "" : " off")} aria-hidden="true">{i + 1}</span>
                   <div className="row-grow">
                     <div className={"conn-name truncate" + (on ? "" : " fit-off")}>{liftTitle(e.name)}</div>
-                    <div className="conn-meta">{planLine(e)}</div>
+                    <div className="conn-meta">{planLine(e).map((f) => <span className="fact" key={f}>{f}</span>)}</div>
                   </div>
                 </div>
               );
@@ -150,7 +151,7 @@ export default function FitSheet({ day, history, rack, defaultBudgetMin, onStart
 
         <div className="pad-x fit-time">
           <div className="grp xs-grp"><div className="eyebrow">How Long Do You Have</div></div>
-          {/* ONE SELECTED STATE: the picked length wears a red outline, nothing is filled. */}
+          {/* ONE SELECTED STATE: the picked length wears an outline in ink, nothing is filled. */}
           <div className="chip-row chip-wrap-row">
             {chips.map((b) => (
               <div key={b} className={"chip" + (budget === b ? " active" : "")} role="button" tabIndex={0}

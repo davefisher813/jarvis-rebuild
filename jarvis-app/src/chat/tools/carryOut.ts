@@ -86,6 +86,9 @@ export interface OwnWrites {
 
 const failed = (message: string): Executed => ({ ok: false, message });
 const OFFLINE = "Couldn't Save · Check Your Connection";
+/** A look at the record that failed says nothing about the record. It is never called gone (undefined: not reached. null: it is not there). */
+const NOT_REACHED = "Couldn\u2019t Reach It · Nothing Was Changed";
+const seen = (own: OwnWrites, of: StepKind, id: string): Promise<unknown> => own.read(of, id).catch(() => undefined);
 const at = (hhmm: string) => { const t = fmtTime(hhmm); return `${t.time} ${t.ap}`; };
 const dayOf = (s: { date: string; start: string }) => slotWords(s).split(",").slice(0, 2).join(",");
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : one + "s"}`;
@@ -115,7 +118,8 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
       let why = "";
       for (const t of c.tasks) {
         // Exactly what the card showed: one that changed while it waited is left where it is.
-        const now = await own.read("task", t.id).catch(() => null) as TaskData | null;
+        const now = await seen(own, "task", t.id) as TaskData | null | undefined;
+        if (now === undefined) { why = NOT_REACHED; continue; }
         if (!now) { why = "That task is gone · Nothing was changed"; continue; }
         if (!sameTask(taskFacts(now), t.was)) { why = "That task changed since this card was drawn · Nothing was changed"; continue; }
         try { await own.drop("task", t.id); gone.push({ id: t.id, data: now }); } catch { why = "Couldn't delete that · Nothing was deleted"; break; }
@@ -182,7 +186,8 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
       const gone: { id: string; data: EventData }[] = [];
       let why = "Not Saved · Check the Event";
       for (const e of c.events) {
-        const now = await own.read("event", e.id).catch(() => null) as EventData | null;
+        const now = await seen(own, "event", e.id) as EventData | null | undefined;
+        if (now === undefined) { why = NOT_REACHED; continue; }
         if (!now) { why = "That Event Is Gone · Nothing Was Changed"; continue; }
         if (!sameEvent(eventFacts(now), e.was)) { why = "That Event Changed Since the Card · Nothing Was Changed"; continue; }
         try { await own.drop("event", e.id); gone.push({ id: e.id, data: now }); } catch { break; }
@@ -280,7 +285,9 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
       const kind = c.of === "reminder" ? "task" : c.of;
       // Back already (his other phone, or a second tap): that is what was asked for.
       const here = kind === "person" || kind === "decision" ? null : await own.read(kind, c.id).catch(() => null) as { deletedAt?: unknown } | null;
-      if (!(here && !here.deletedAt) && !await own.unTrash(c.of, c.id).catch(() => false)) return failed(`That ${RESTORED_WORD[c.of]} Is Not in the Trash Now · Nothing Was Changed`);
+      const back = here && !here.deletedAt ? true : await own.unTrash(c.of, c.id).catch(() => undefined);
+      if (back === undefined) return failed(NOT_REACHED);
+      if (!back) return failed(`That ${RESTORED_WORD[c.of]} Is Not in the Trash Now · Nothing Was Changed`);
       return done(own, { receipt: `Put Back: ${c.title}`, toast: `Put Back: ${c.title}`, refs: [rings(ref(kind, c.id, c.title), c.of === "reminder")],
         steps: [{ act: "trash", of: c.of, id: c.id, name: c.title }], back: `Undone · ${c.title} Is Deleted Again` });
     }
@@ -342,7 +349,8 @@ async function edit(c: Extract<AppChange, { kind: "edit" }>, own: OwnWrites): Pr
   const made: { id: string; name: string; was: Record<string, unknown>; rings: boolean }[] = [], missed: typeof c.items = [], already: string[] = [];
   let why = "", next: string | undefined;
   for (const item of c.items) {
-    const now = await own.read(c.of, item.id).catch(() => null) as (TaskData & EventData) | null;
+    const now = await seen(own, c.of, item.id) as (TaskData & EventData) | null | undefined;
+    if (now === undefined) { why = NOT_REACHED; continue; }
     if (!now) { why = GONE[c.of]; continue; }
     const name = c.of === "task" ? now.text : c.of === "expense" ? (now as unknown as { merchant: string }).merchant : c.of === "bill" ? (now as unknown as { vendor: string }).vendor : now.title || "Untitled";
     if (name !== item.title) { why = `That ${EDIT_NOUN[c.of]} Changed Since · Nothing Was Changed`; continue; }
@@ -366,7 +374,8 @@ async function edit(c: Extract<AppChange, { kind: "edit" }>, own: OwnWrites): Pr
 
 /** How often an event comes back, from its next day on. What has been keeps the way it had, so a season of practices is not rewritten. */
 async function comeBack(item: { id: string; title: string }, set: Extract<RecordSet, { act: "repeat" }>, own: OwnWrites): Promise<Executed> {
-  const now = await own.read("event", item.id).catch(() => null) as EventData | null;
+  const now = await seen(own, "event", item.id) as EventData | null | undefined;
+  if (now === undefined) return failed(NOT_REACHED);
   if (!now) return failed(GONE.event);
   if (now.title !== item.title) return failed("That Event Changed Since · Nothing Was Changed");
   const series = await own.repeatFrom(item.id, set).catch(() => null);
@@ -382,7 +391,8 @@ async function comeBack(item: { id: string; title: string }, set: Extract<Record
 /** One day of a repeat, changed by itself ("Thursday's practice is at Lincoln Park instead"): it leaves the repeat for that day and stands on its own
  *  with the change in it, as "Just This One" does on the calendar. The rest stay as they were. */
 async function editOne(c: Extract<AppChange, { kind: "edit" }>, day: string, own: OwnWrites): Promise<Executed> {
-  const item = c.items[0]!, now = await own.read("event", item.id).catch(() => null) as EventData | null, set = c.set;
+  const item = c.items[0]!, now = await seen(own, "event", item.id) as EventData | null | undefined, set = c.set;
+  if (now === undefined) return failed(NOT_REACHED);
   if (!now) return failed(GONE.event);
   if (now.title !== item.title) return failed("That Event Changed Since · Nothing Was Changed");
   const title = set.act === "rename" ? set.to : now.title;

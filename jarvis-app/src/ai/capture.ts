@@ -9,6 +9,8 @@ import type { ScheduleService } from "../schedule/ScheduleService";
 import { newConnection, type NotesService } from "../notes/NotesService";
 import { suggestCategory } from "../schedule/memory";
 import { todayISO as isoOf } from "../schedule/calendar";
+import { noDayIn } from "../paste/noDay";
+import { readWhen } from "../paste/when";
 import type { Recurrence, RepeatRule } from "../notes/types";
 import type { LedgerService } from "../money/ledger/LedgerService";
 import { fileManualBill, noteFor } from "../money/ledger/emailBill";
@@ -189,6 +191,9 @@ export function localParse(text: string, today: string): CaptureResult {
   const lower = t.toLowerCase();
   const timeMatch = lower.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/) || lower.match(/\b(\d{1,2}):(\d{2})\b/);
   const hasDay = DAY_WORD.test(lower);
+  // A day said some other way ("New Year's Day at 6pm", "January 5 at 3pm") was put on today. One with no date to it stays in his words.
+  const day = hasDay ? null : readWhen(lower, today).day;
+  if (timeMatch && !hasDay && (day?.past || (!day && noDayIn(lower, today)))) return { kind: "task", title: t };
   if (timeMatch || hasDay) {
     let start: string | undefined;
     if (timeMatch) {
@@ -199,7 +204,7 @@ export function localParse(text: string, today: string): CaptureResult {
       if (ap === "am" && h === 12) h = 0;
       start = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
     }
-    return { kind: "event", title: t, date: dayToISO(lower, today), start: start ?? "09:00" };
+    return { kind: "event", title: t, date: day?.iso ?? dayToISO(lower, today), start: start ?? "09:00" };
   }
   return { kind: "task", title: t };
 }

@@ -16,11 +16,8 @@ import { shortDate } from "../../shared/dateFormat";
 import { todayISO } from "../../tasks/grouping";
 import { addDays } from "../../schedule/calendar";
 import { MessageSquare } from "../../shared/icons";
-import PageHeader, { BarAction } from "../../shared/PageHeader";
+import PageHeader from "../../shared/PageHeader";
 
-const EDIT = (
-  <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z" /></svg>
-);
 
 // A promise's deadline, and an open task's due date, wear the same window a
 // reminder's day and a project's due date wear (§AM, R8): past is late
@@ -222,7 +219,8 @@ export default function PersonDetail({
         title={name}
         back={backLabel}
         onBack={onBack}
-        actions={<BarAction label="Edit" onClick={onEdit}>{EDIT}</BarAction>}
+        // EDIT IS THE WORD, AS ON A GOAL, A PROJECT AND AN AREA (31 December 2026, the basic-actions sweep): it was a bare pencil here.
+        actions={<button type="button" className="nav-action-text" onClick={onEdit}>Edit</button>}
         hero={
           // D3 A, signed 22 December 2026: the name large, what they are to him under it, their portrait beside it.
           <PageHero title={name}

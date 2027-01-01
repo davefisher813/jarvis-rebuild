@@ -4,7 +4,7 @@ import GymLine from "./GymLine";
 import { countOf } from "./homeWords";
 import WorkoutMic from "./WorkoutMic";
 import {spokenWorkout} from "./spokenWorkout";
-import { useState,useEffect,useRef } from "react";
+import { useState,useEffect,useRef,type ReactNode } from "react";
 import { useDictation,spokenInto } from "../shared/useDictation";
 import BackPill from "../shared/BackPill";
 import { monthDay } from "../money/bills";
@@ -44,11 +44,12 @@ function Strip({s,want}:{s:Session;want?:string}){
       <div>{!a.length?"No sets logged":a.map((v,j)=><div key={j}>{v.name} · {shown(v.load,x.unit,want??x.unit)} × {v.reps} · {v.author}</div>)}</div>
     </div>)}</>;
 }
-function InputVoice({text,change}:{text:string;change:(s:string)=>void}){
+function InputVoice({text,change,children}:{text:string;change:(s:string)=>void;children?:ReactNode}){
   const base=useRef<string|null>(null);
   const mic=useDictation({onText:(words,end)=>change(spokenInto(base,text,words,end))});
   return <><textarea className="input" rows={3} aria-label="Training entry" value={text} onChange={e=>{base.current=null;change(e.target.value)}}/>
-    {mic.supported&&<button className="chip" disabled={mic.status==="transcribing"} onClick={()=>mic.status==="listening"?mic.stop():mic.start()}>{mic.status==="listening"?"Stop Listening":"Speak"}</button>}
+    <div className="training-acts">{mic.supported&&<button className="chip" disabled={mic.status==="transcribing"} onClick={()=>mic.status==="listening"?mic.stop():mic.start()}>{mic.status==="listening"?"Stop Listening":"Speak"}</button>}
+    {children}</div>
     {mic.error&&<p role="alert">{mic.error}</p>}</>;
 }
 function Entry({x,save,until,skip,heard,busy}:{heard:{words:string}|null;busy:boolean;x:Lift;save:(name:string,load:number,reps:number)=>void;until:number;skip:()=>void}){
@@ -313,24 +314,34 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
       <p className="conn-meta">Training files stay in this browser. Keep a copy before clearing site data.</p>
     </>}
     {page==="edit"&&draft&&<>
-      <div className="training-pair">{(["coach","client","date"] as const).map(k=><label key={k}>{k==="coach"?"Coach":k==="client"?"Client":"Starts"}<input className="input" type={k==="date"?"date":"text"} value={draft[k]} onChange={e=>edit({[k]:e.target.value})}/></label>)}</div>
-      <button className="chip" aria-pressed={draft.lighter} onClick={()=>edit({lighter:!draft.lighter})}>{draft.lighter?"Lighter Week":"Standard Week"}</button>
-      {book.copies.map((copy,i)=><button key={i} className="chip" onClick={()=>edit({lifts:[...draft.lifts,...parsePlan(copy.map(x=>[x.day,x.exercise==="Custom movement"?"":x.exercise,x.sets,x.low+"-"+x.high,x.load,x.unit,x.rest,x.step].join(",")).join("\n"))]})}>Add Template {i+1}</button>)}
-      <p>Say “Monday Squat 3 by 8 at 90 pounds rest 60 seconds” or paste one row per lift.</p>
-      <p>Day, exercise, sets, reps, load, unit, rest seconds, increment, equipment, cue, alternatives separated by |, demo URL.</p>
-      <InputVoice text={source} change={s=>{write(s);update({source:s})}}/>
-      <label className="chip">Read Sheet<input hidden type="file" accept=".csv,.tsv,.txt" onChange={async e=>{
-        const f=e.target.files?.[0];if(f&&f.size<50000){const value=await f.text();write(value);update({source:value})}else warn("Choose a smaller text sheet.");
-      }}/></label>
-      <button className="chip" onClick={()=>{if(update({draft:{...draft,lifts:[...draft.lifts,...parsePlan(source||",").map(x=>x.unit?x:{...x,unit:want(draft.client)})]},source:""}))write("")}}>Add Rows</button>
+      {/* A PAGE A COACH CAN FILL IN (31 December 2026): who, when, then the lifts, each said the way he would say it. It opened on a list of
+          twelve column names to type in order. Those are for a sheet, so they stand with the sheet. */}
+      <h2 className="core-h2">Who and When</h2>
+      <div className="training-pair">{(["client","coach"] as const).map(k=><label key={k}>{k==="coach"?"Coach":"Client"}<input className="input" type="text" value={draft[k]} onChange={e=>edit({[k]:e.target.value})}/></label>)}</div>
+      <div className="training-pair"><label>Starts<input className="input" type="date" value={draft.date} onChange={e=>edit({date:e.target.value})}/></label>
+        <div className="training-acts" role="group" aria-label="Kind of Week">{[false,true].map(l=><button key={String(l)} className="chip" aria-pressed={draft.lighter===l} onClick={()=>edit({lighter:l})}>{l?"Lighter":"Standard"}</button>)}</div></div>
+      <h2 className="core-h2">Add Lifts</h2>
+      <p className="training-say">One lift to a line, like “Monday Squat 3 by 8 at 90 pounds”. Say the rest too, or it starts at 90 seconds.</p>
+      <InputVoice text={source} change={s=>{write(s);update({source:s})}}>
+        <button className="chip" disabled={!source.trim()} onClick={()=>{if(update({draft:{...draft,lifts:[...draft.lifts,...parsePlan(source).map(x=>x.unit?x:{...x,unit:want(draft.client)})]},source:""}))write("")}}>Add to the Week</button>
+        <button className="chip" onClick={()=>edit({lifts:[...draft.lifts,...parsePlan(",").map(x=>({...x,unit:want(draft.client)}))]})}>Fill One In</button>
+        {book.copies.map((copy,i)=><button key={i} className="chip" onClick={()=>edit({lifts:[...draft.lifts,...parsePlan(copy.map(x=>[x.day,x.exercise==="Custom movement"?"":x.exercise,x.sets,x.low+"-"+x.high,x.load,x.unit,x.rest,x.step].join(",")).join("\n"))]})}>Add Template {i+1}</button>)}
+      </InputVoice>
+      <details><summary>Use a Spreadsheet</summary>
+        <p className="training-say">Paste the rows above or open the file. The columns, in this order:</p>
+        <p className="training-say">Day, exercise, sets, reps, weight, unit, rest in seconds, weight step, equipment, cue, alternatives, demo link.</p>
+        <label className="chip">Open a Sheet<input hidden type="file" accept=".csv,.tsv,.txt" onChange={async e=>{
+          const f=e.target.files?.[0];if(f&&f.size<50000){const value=await f.text();write(value);update({source:value})}else warn("Choose a smaller text sheet.");
+        }}/></label></details>
       {draft.lifts.map((x,i)=>{
         const group=draft.lifts.map((v,j)=>v.name===x.name&&v.unit===x.unit?j:-1).filter(j=>j>=0);
         function patch(patch:Partial<Lift>,all=false){edit({lifts:draft!.lifts.map((v,j)=>j===i||all&&group.includes(j)?{...v,...patch}:v)})}
-        return <section key={i}><strong>Row {i+1} · {ready(x)?"Ready":"Check values and units"}</strong>
-          {!library(x.name)&&<div className="training-alert">Custom or ambiguous · Check the name</div>}
+        return <section key={i}><strong>{x.name.trim()||"Lift "+(i+1)}{x.day.trim()?" · "+x.day:""}</strong>
+          {!ready(x)&&<div className="training-alert">Fill in the empty boxes</div>}
+          {!library(x.name)&&<p className="training-say">This name is new, so check how it’s spelled.</p>}
           {group.length>1&&group[0]===i&&!library(x.name)&&<label>Resolve rows {group.map(j=>j+1).join(", ")} · {unitWord(x.unit)}
             <input className="input" defaultValue={x.name} onBlur={e=>patch({name:e.target.value,...classify(e.target.value)},true)}/></label>}
-          <div className="training-pair">{FIELD.map(([k,label])=>{
+          {(()=>{const box=([k,label]:(typeof FIELD)[number])=>{
             const picks:[string,string][]|null=k==="unit"?[["lb","Lb"],["kg","Kg"]]:k==="steps"?[["2","2 Logs"],["1","1 Log"]]:k==="kind"?[["","Unclassified"],...JOINTS.map(j=>[JOINT_LABEL[j],JOINT_LABEL[j]] as [string,string])]
               :k==="muscle"?[["","Unclassified"],...MUSCLE_GROUPS.map(m=>[m,MUSCLE_LABEL[m]] as [string,string])]:null;
             return <label key={k}>{label}
@@ -340,7 +351,10 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
               value={typeof x[k]==="number"&&Number(x[k])<0?"":x[k]??""} onChange={e=>{
                 const v=e.target.value;
                 patch({[k]:typeof x[k]==="number"?(v===""?-1:+v):v,...(k==="name"?classify(v):{})});
-              }}/>}</label>})}</div>
+              }}/>}</label>};
+          // What makes a set, with the rest and the step it opened on in plain sight, then what a coach adds when there is something to add.
+          return <><div className="training-pair">{FIELD.slice(0,9).map(box)}</div>
+            <details><summary>More About This Lift</summary><div className="training-pair">{FIELD.slice(9).map(box)}</div></details></>;})()}
           {(()=>{
             // M085: what this client did with this lift, open beside the numbers being written.
             const done=standing(book.logs.filter(l=>same(l.plan,draft))).sort((a,b)=>doneAt(b).localeCompare(doneAt(a))).map(l=>({l,sets:l.actual.filter(a=>a.name===x.name)})).filter(r=>r.sets.length).slice(0,3);
@@ -348,9 +362,10 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
               const was=l.plan.lifts[sets[0]!.index]!;
               return <p key={l.id}>{stamp(doneAt(l))} · Asked {target(was,want(draft.client))} · Done {shown(sets[0]!.load,was.unit,want(draft.client))} × {sets.map(a=>a.reps).join(", ")}</p>})}</div>:null;
           })()}
-          <button className="chip" onClick={()=>edit({lifts:draft.lifts.filter((_,j)=>j!==i)})}>Remove Row</button></section>;
+          <button className="chip" onClick={()=>edit({lifts:draft.lifts.filter((_,j)=>j!==i)})}>Remove This Lift</button></section>;
       })}
-      <button className="btn btn-secondary" disabled={!draft.client.trim()||!draft.coach.trim()||!draft.date||!draft.lifts.length||!draft.lifts.every(ready)} onClick={()=>go("preview")}>Review Week</button>
+      {!(draft.client.trim()&&draft.coach.trim()&&draft.lifts.length)&&<p className="training-say">It’s ready to review once it has a client, a coach and one lift.</p>}
+      <button className="btn btn-primary btn-block" disabled={!draft.client.trim()||!draft.coach.trim()||!draft.date||!draft.lifts.length||!draft.lifts.every(ready)} onClick={()=>go("preview")}>Review Week</button>
     </>}
     {page==="preview"&&draft&&<>
       <h2 className="core-h2">{draft.client} · {monthDay(draft.date)}</h2>

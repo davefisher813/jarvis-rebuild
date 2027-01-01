@@ -75,6 +75,7 @@ export default function RowActionSheet({
   return createPortal(
     <div className="sheet-scrim" onClick={onCancel}>
       <div className="card" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-handle" />
         {title && <div className="grp"><div className="eyebrow">{title}</div></div>}
         {head}
         <div className="action-sheet">

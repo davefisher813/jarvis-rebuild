@@ -118,8 +118,8 @@ describe("his own tasks save at once", () => {
   // On Thursday tomorrow IS Friday. Exercise both the move and the no-op on every run.
   it.each([
     { day: "Wednesday", weekday: 3, receipt: /^Moved 2 Tasks to / },
-    { day: "Thursday", weekday: 4, receipt: /Those Are Already That Way · Nothing Changed/ },
-  ])('on $day, "the due date is Friday, not tomorrow" resolves both tasks without a card', async ({ weekday, receipt }) => {
+    { day: "Thursday", weekday: 4, receipt: /Is Tomorrow/ },
+  ])('on $day, "the due date is Friday, not tomorrow" moves only when the two days differ', async ({ weekday, receipt }) => {
     const now = new Date();
     now.setDate(now.getDate() + (weekday - now.getDay() + 7) % 7);
     now.setHours(12, 0, 0, 0);
@@ -134,12 +134,27 @@ describe("his own tasks save at once", () => {
       expect(before.map((t) => t.data.due)).toEqual([tomorrow, tomorrow]);
       await ask("The due date is this upcoming Friday, not tomorrow");
       await screen.findByText(receipt);
-      expect(screen.queryByRole("button", { name: "Not Now" })).toBeNull();
+      if (tomorrow === friday) await screen.findByRole("button", { name: /Move Them to / });
+      else expect(screen.queryByRole("button", { name: "Not Now" })).toBeNull();
       const after = await tasksRef!.listTasks();
       expect(after.map((t) => t.id).sort()).toEqual(before.map((t) => t.id).sort());
       expect(after.map((t) => t.data.due)).toEqual([friday, friday]);
       if (tomorrow === friday) expect(after).toEqual(before);
     } finally { vi.useRealTimers(); }
+  });
+
+  // The day named is three from now, whatever the weekday: on a Thursday, Friday is tomorrow, and this one failed every Thursday (31 December 2026).
+  it("right after, naming a day three away instead of tomorrow changes those tasks with no card", async () => {
+    const later = plus(3), named = new Date(`${later}T12:00:00`).toLocaleDateString("en-US", { weekday: "long" });
+    ai.available = false;
+    await open("own-fix");
+    await ask("I need to finish modules and meet with all the trainers tomorrow");
+    await screen.findByText("Both Done");
+    expect(new Set((await tasksRef!.listTasks()).map((t) => t.data.due))).toEqual(new Set([plus(1)]));
+    await ask(`The due date is this upcoming ${named}, not tomorrow`);
+    await screen.findByText(/^Moved 2 Tasks to /);
+    expect(screen.queryByRole("button", { name: "Not Now" })).toBeNull();
+    expect((await tasksRef!.listTasks()).map((t) => t.data.due)).toEqual([later, later]);
   });
 
   it("a change to a task he did not just add is still a card", async () => {

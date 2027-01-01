@@ -382,6 +382,10 @@ async function readEntity(e: ParsedEntity, deps: PasteDeps, loop: boolean): Prom
     // The lane is closed (no store, or an ambiguous name). Read the line
     // the way this pipeline read it before these lanes existed.
     result = { kind: "task", title: titleCase(e.title) };
+  } else if (e.noDay) {
+    // A day no date can be put to ("February 29", "next month at noon"; noDay.ts). No day is guessed for it here or by the model: it is kept in his
+    // own words, with those words in it, until he gives it one.
+    result = { kind: "task", title: titleCase(e.title) };
   } else if (e.confident) {
     const kind = e.kind;
     if (e.clocks) {

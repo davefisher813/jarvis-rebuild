@@ -11,6 +11,8 @@ import { useMoney, useTasks, useProfile, useCategories, useOptionalGoals, useTra
 import { effectiveKind } from "../categories/kinds";
 import { ACCOUNT_META, ACCOUNT_KINDS, ENTITY_ACCOUNT, MINUS, formatMoney, kindRestated, listHasCents, totalBalance, isLiability, signedBalance, type Account, type AccountData, type AccountKind } from "./types";
 import { useFreshLists } from "../data/useFreshLists";
+import { useRecentlyDeleted } from "../shared/RecentlyDeleted";
+import { KIND_FINANCES } from "../data/useDeleted";
 import { ENTITY_TASK, type Recurrence } from "../notes/types";
 import {
   loadEnvelopes, forgetLocalEnvelopes, cleanEnvelopes, setAsideTotal, leftToSpend, leftSub, shortLine,
@@ -427,6 +429,8 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
   // The tracker's transactions too (2026-09-26): the Tracker row carries
   // this month's net, so an import or an edit on another device repaints it.
   useFreshLists([ENTITY_ACCOUNT, ENTITY_TASK, ENTITY_MONEY_TX, ENTITY_MONEY_BILL], reload);
+  // The page's last line, and the Trash it opens, standing on its bills and its accounts (E1, E6).
+  const deletedBills = useRecentlyDeleted(KIND_FINANCES, "Finances", `${bills.length}:${ledgerBills?.length ?? 0}:${accounts.length}`, () => void reload());
 
   // SHELL-F-21: the account the shell was asked to open, once the list it
   // lives in has arrived. Held until then rather than opening an empty sheet;
@@ -471,7 +475,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
     showToast({
       message: "Account Deleted",
       actionLabel: "Undo",
-      onAction: async () => { if (gone) await attemptWrite(() => svc.create(gone)); await reload(); },
+      onAction: async () => { if (gone) await attemptWrite(() => svc.create(gone, id)); await reload(); },
     });
     return true;
   };
@@ -890,6 +894,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
 
   // Back from the tracker re-reads: the row under it says this month's net
   // and the tracker is where that number changes.
+  if (deletedBills.page) return deletedBills.page;
   if (tracker) return <TrackerScreen openNew={tracker === "expense"} onBack={() => { setTracker(false); void reload(); }} />;
 
   // THE PAGE WITH NOTHING ON IT (28 December 2026, Dave: "Everything should be EASY for users."). It used to be asked of accounts,
@@ -1165,6 +1170,8 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
           {trackerRow}
 
           {receiptsSection}
+
+          {deletedBills.line}
 
           <div className="screen-foot" />
         </>

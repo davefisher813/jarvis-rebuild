@@ -44,7 +44,7 @@ describe("FitSheet: the board's order and marks", () => {
     const bench = screen.getByRole("checkbox", { name: /Bench, doing today/ });
     expect(bench.querySelector(".fit-no")).toHaveTextContent("1");
     expect(bench.querySelector(".fit-no")).not.toHaveClass("off");
-    expect(bench.querySelector(".conn-meta")).toHaveTextContent("275 Lb × 5");
+    expect(bench.querySelector(".conn-meta")).toHaveTextContent("3 Sets275 × 5"); // both, on every lift (31 December 2026)
     expect(screen.getByRole("checkbox", { name: /Dips, doing today/ }).querySelector(".fit-no")).toHaveTextContent("2");
   });
 

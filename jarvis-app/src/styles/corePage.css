@@ -173,3 +173,8 @@ html[data-theme] .email-note.quiet:has(> .core-line-glyph) .quiet-action.quiet-a
 /* SESSION SUMMARY (gym/SessionSummary.tsx, 24 December 2026): the set strips stand on the page, not in a card, and a best is the one gold word. */
 html[data-theme][data-palette] .core-lines > .card.sbs { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; margin: 0; }
 .core-best { color: var(--hl-gold-ink); font-size: 12px; font-weight: 600; margin-left: var(--s-1); white-space: nowrap; }
+
+/* A NOTICE THAT STANDS ON THE PAGE HIDES ITS TRAY AT REST (31 December 2026). Inside a ruled card styles/ruled.css hides what a swipe uncovers
+   until the row moves; a notice outside one is see-through too, and its Dismiss was drawn over its own words. */
+.notice-swipe:not(.card *):not(:has(> [style*="translateX"]:not([style*="translateX(0px)"]))) > :is(.notice-dismiss, .notice-alt, .notice-delete, .task-done-rail) { visibility: hidden; }
+html[data-theme] .screen .notice-swipe:not(.card *):has(> [style*="translateX"]:not([style*="translateX(0px)"])) > .notice-card { background-color: var(--bg); }

@@ -21,6 +21,8 @@ import { lineCase } from "../../shared/casing";
 import { BRAIN_ROLES } from "../../ai/brainMemory";
 import { brainRoleLabel, brainRolesOf, isUnsorted } from "../../brain/manual/triage";
 import LoadFailed from "../../shared/LoadFailed";
+import { CoreDoor } from "../../core/CorePage";
+import { lineMark } from "../../shared/lineIcons";
 
 const CHEV = (
   <div className="chev" />
@@ -35,7 +37,7 @@ const PEOPLE = (
 // REMEMBER IS A LINE IN THE MENU, AND A STAR ONLY WHILE IT IS TRUE (2026-10-05, the perfect bar, as on every task, event and
 // decision row): an empty outline star on every contact was a control nobody asked for. The filled star marks a remembered
 // person in the gutter; the long press offers Remember and Forget.
-function PersonRow({ p, onOpen }: { p: Person; onOpen: (id: string) => void }) {
+function PersonRow({ p, onOpen, onEdit, onDelete }: { p: Person; onOpen: (id: string) => void; onEdit?: (id: string) => void; onDelete?: (id: string) => void }) {
   const remember = useRemember("person", p.id, p.data.name);
   const phone = primaryPhone(p.data), email = p.data.email;
   // THE QUICKEST THING TO DO WITH A PERSON (the standard audit; Apple's Contacts): write to them. It opens his own Messages or Mail and sends nothing.
@@ -44,7 +46,9 @@ function PersonRow({ p, onOpen }: { p: Person; onOpen: (id: string) => void }) {
   const actions: RowAction[] = [
     { label: "Open", onPick: () => onOpen(p.id) },
     ...(write ? [{ label: write.label, onPick: write.run }] : []),
+    ...(onEdit ? [{ label: "Edit", onPick: () => onEdit(p.id) }] : []),
     ...(remember ? [{ label: remember.on ? "Forget" : "Remember", onPick: () => void remember.run() }] : []),
+    ...(onDelete ? [{ label: "Delete", destructive: true, onPick: () => onDelete(p.id) }] : []),
   ];
   const rowMenu = useRowMenu({ title: p.data.name, actions, swipeEnabled: false });
   return (
@@ -83,6 +87,8 @@ export default function PeopleListPage({
   onConfirmFlag,
   onClearFlag,
   onOpen,
+  onEditPerson,
+  onDeletePerson,
   onAdd,
   onImportFile,
   repairs = [],
@@ -106,6 +112,9 @@ export default function PeopleListPage({
   onConfirmFlag?: (id: string) => void;
   onClearFlag?: (id: string) => void;
   onOpen: (id: string) => void;
+  /** The row's menu: the form, and the delete, which is asked first. */
+  onEditPerson?: (id: string) => void;
+  onDeletePerson?: (id: string) => void;
   onAdd: () => void;
   onImportFile?: (file: File) => void;
   // A NUMBER THAT ENDED UP IN THE NOTES (People handoff, 2026-09-16). The
@@ -257,6 +266,7 @@ export default function PeopleListPage({
       {people.length === 0 && loadFailed ? (
         <LoadFailed what="Your People" onRetry={() => onRetryLoad?.()} />
       ) : people.length === 0 ? (
+        <>
         <div className="empty-state empty-compact">
           <div className="empty-icon cat-fg-teal">{PEOPLE}</div>
           <div className="empty-title">No One Here Yet</div>
@@ -264,6 +274,9 @@ export default function PeopleListPage({
           {/* ONE DOOR (the round 2 review, D9): the head's Add Person fills this; a second filled button
               here said the same thing. */}
         </div>
+        {/* The empty page says a file will do, so it holds the way to pick one (31 December 2026): it stood behind the head's More alone. */}
+        {onImportFile && <div className="core-tools core-tools-under"><CoreDoor mark={lineMark("file")} onClick={() => fileRef.current?.click()}>Import from File</CoreDoor></div>}
+        </>
       ) : (
         <>
         {/* THE PERSON ROW (the area page's, 2026-09-02): the avatar in the
@@ -284,7 +297,7 @@ export default function PeopleListPage({
               {CHEV}
             </div>
           )}
-          {shown.map((p) => <PersonRow key={p.id} p={p} onOpen={onOpen} />)}
+          {shown.map((p) => <PersonRow key={p.id} p={p} onOpen={onOpen} onEdit={onEditPerson} onDelete={onDeletePerson} />)}
         </div></div>
         </>
       )}

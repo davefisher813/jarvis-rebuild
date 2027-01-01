@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { useCategories, useTasks, useSchedule, useNotes, useProjects, usePeople } from "../data/NotesProvider";
-import type { Category } from "./types";
+import { ENTITY_CATEGORY, type Category } from "./types";
 import CategoriesPage from "./screens/CategoriesPage";
 import CategorySheet, { type CategoryDraft } from "./screens/CategorySheet";
 import { attemptWrite } from "../shared/guard";
 import { unfileArea, refileArea, type Unfiled } from "./unfile";
 import { showToast } from "../shared/toast";
+import { useRecentlyDeleted } from "../shared/RecentlyDeleted";
+import { titleCase } from "../shared/casing";
 
 type SheetState = { kind: "closed" } | { kind: "new" } | { kind: "edit"; id: string };
 
@@ -57,6 +59,8 @@ export default function CategoriesFlow({ onBack, back }: { onBack: () => void; /
   // the name and none of the links. The two-tap arming in the sheet is the
   // real protection; this adds the missing guard (a failed delete used to
   // close the sheet silently, which reads as success) and the receipt.
+  // The list's last line, and the Trash it opens, standing on areas (E1, E6).
+  const deleted = useRecentlyDeleted(ENTITY_CATEGORY, "Areas", list, () => void reload());
   const onDelete = async () => {
     if (sheet.kind !== "edit") return;
     const id = sheet.id;
@@ -73,7 +77,7 @@ export default function CategoriesFlow({ onBack, back }: { onBack: () => void; /
     setSheet({ kind: "closed" });
     await reload();
     showToast({
-      message: name ? name + " deleted" : "Area Deleted",
+      message: name ? `${titleCase(name)} Deleted` : "Area Deleted",
       actionLabel: "Undo",
       onAction: async () => {
         if (gone) await attemptWrite(() => categories.restore(id, gone));
@@ -83,9 +87,11 @@ export default function CategoriesFlow({ onBack, back }: { onBack: () => void; /
     });
   };
 
+  if (deleted.page) return deleted.page;
   return (
     <>
       <CategoriesPage
+        foot={deleted.line}
         categories={list}
         onEdit={(id) => setSheet({ kind: "edit", id })}
         onAdd={() => setSheet({ kind: "new" })}

@@ -54,6 +54,12 @@ the ones a future session would otherwise get wrong.
   through the gate, his tap only.
 - **A contact is read in the one sheet first** (detail B, 29 December 2026; `core/recordViews.tsx` `RecordDoor` in `PeopleFlow` and
   `CategoryDetail`). Record of that landing and of every pick that could not go in, with its reason: `docs/catalog/SELECTIONS-2026-12-29.md`.
+- **The basic-actions sweep** (31 December 2026; record `docs/catalog/BASIC-ACTIONS-2026-12-31.md`). Every tick and every move of a day, on
+  every page, says so and has Undo. A row that names a record opens that record's sheet, done or not. Edit and More are words in a page's bar,
+  never a bare pencil or dots. A repeating event's sheet has Delete Every Day of It beside Skip This Day. A list of records ends in its Trash, and
+  areas, money accounts and subscriptions wait there too; a payment does not, because a match to it would not survive the copy.
+- **Every pop-up closes two ways** (31 December 2026): pulled down from its top or its title, or by any part with nothing to scroll, and by a
+  button that says so. A new sheet draws `.sheet-handle` (or a bar) and a Cancel, Done or Close; `laws/sheetCloses.test.ts` fails one that does not.
 - **A locked screen says the kind, never his words, for a server ping too** (fine:52; `public/sw.js` `plainWords`). The page leaves his one
   switch where the worker can read it (`shared/alertRules.ts` `tellWorker`). Unreadable is private. Nothing in there may stop the alert.
 - **An event sheet field is wired at every screen that opens the sheet** (`laws/sheetFields.test.ts`); the Time Zone row (fine:37,
@@ -353,6 +359,11 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
 - Every line on these pages is `gym/GymLine.tsx`: icon, name, facts, and the number he came for at the right. A sentence never opens on a digit (`gym/homeWords.ts`).
 - **The finish is a page that asks** (`gym/ReceiptSheet.tsx`): the plan beside what he did, filled where they differ. Nothing is written until Save Workout or a way to keep it; Keep Going goes back.
 - **Every main menu line opens its page and is the one line lit** (`shell/whereOpen.ts`, `shell/menuOpens.test.tsx`). A new page behind the menu names its place with `useNamesPlace`.
+- **Second pass (31 December 2026).** A workout left open is the page's one filled button, "Resume Pull Day", with what is logged under it; it is never "Start" with a small line above. A swap lists
+  the same main muscle first, leaves out the lift being swapped, and opens no keyboard over the list (`gym/libraryView.ts`, `sameMuscleFirst`). The set he is on is outlined in the best's gold
+  (`--wl-gold`), not the palette's signal, which is brown in light. A page's one Back finds its bar through `shared/backBar.ts`, so leaving a workout never leaves two. Every page behind
+  Training opens at its top and gives History its place back (`usePushDepth` in `GymFlow.tsx`): count a new one there.
+- **Start is one tap** (31 December 2026, "Whatever is best", on pictures of both). A Start button on a page opens his first set; the sheet that fits a workout to his time is Short on Time, under it.
 
 ## The ping system (Dave, 2026-12-24, through Alfred: "The ping system has to be flawless though. We really, really have to focus on that.")
 
@@ -454,6 +465,11 @@ small talk bar at the bottom of the old pages is not his design and it goes. Eve
 - **A line is read for what it is before it can be filed** (Dave, 22 December 2026; `chat/readLine.ts`, first in `send` and in Quick Capture): a delete is a card and never
   a task, nonsense is asked about, what the app cannot do asks for the missing pieces, the clock and any day's schedule are answered in code with the AI on or off, and no turn
   ends in silence. Every prompt carries the clock (`ai/clock.ts`). A short real line ("Milk", "Marco 5pm") must still save with no question; `chat/readLine.test.ts` holds both.
+- **A day it can't read is asked for, and no signal is never "gone"** (Duet's stress test, 30 December 2026). Words that name a day the reader can't date (`paste/noDay.ts`: February 29 in 2027, "next month", "yesterday") never leave
+  the line to fall to today or tomorrow: an event asks "What Day?", a task keeps his words undated. Named days are worked out once, in `shared/holidays.ts`. A record that can't be looked up is not a record that isn't there
+  (`CachedAdapter.read`, `seen` in `chat/tools/carryOut.ts`), and a line that waited for signal is a card when its record changed since he said it (`chat/heldSince.ts`). Record: `docs/catalog/DAYS-AND-NO-SIGNAL-2026-12-30.md`.
+- **A date put right changes the one that was wrong, and nothing else** (31 December 2026). "The due date is Friday, not tomorrow", in any words (`chat/putRight.ts`): the day he says is wrong says which one he means. When that is not plain he is asked by
+  name and nothing moves. `chat/stress/` runs some 560 lines against the saved records in every build; one that is right may never be put in `open.test.kit.ts` to make a build pass. Record: `docs/catalog/DATE-PUT-RIGHT-2026-12-31.md`.
 - **A question gets an answer, never an explainer and never a hang** (Dave, 23 December 2026, 12:27 AM: "What the fucn is rhis", "It's just froze", "Why does it even exist"). The "To HAiGEN · Your Space" line
   and its panel (`TargetLine`, his pick c of 18 December) are deleted by his later word: nothing stands under the thread but the talk bar. A request that never answers is timed out as the network failing
   (`limitedFetch`, jarvis-core), what is said is drawn before it is saved (`ChatService.append`), a turn past 15 s says so with Try Again, and a card up never turns Send off. `chat/ChatFlow.freeze.test.tsx` holds all of it.

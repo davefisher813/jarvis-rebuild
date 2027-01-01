@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { lineMark } from "../shared/lineIcons";
 import { weekdayLongDate, weekdayShortDate } from "../shared/dateFormat";
 import LoadFailed from "../shared/LoadFailed";
@@ -33,7 +34,9 @@ export function laterEvents(events: EventItem[], today: string): EventItem[] {
     .sort((a, b) => a.data.date.localeCompare(b.data.date) || (a.data.start ?? "").localeCompare(b.data.start ?? ""));
 }
 
-export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenEvent, onOpenPlanner, onNew, onRemove, onDesignPicks, onBooking, loadFailed, onRetryLoad }: {
+export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenEvent, onOpenPlanner, onNew, onRemove, onDesignPicks, onBooking, loadFailed, onRetryLoad, foot }: {
+  /** The page's last line: its own Recently Deleted, when there is something in it. */
+  foot?: ReactNode;
   /** The first read failed and nothing is held: the page says so with Retry, where it said the day was open. */
   loadFailed?: boolean;
   onRetryLoad?: () => void;
@@ -95,6 +98,7 @@ export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenE
           ))}
         </CoreSection>
       )}
+      {!failed && foot}
     </CorePage>
   );
 }

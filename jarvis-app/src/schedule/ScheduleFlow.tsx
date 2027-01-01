@@ -81,6 +81,7 @@ import { repeatRows } from "./repeats";
 import { overlapsOn, overlapLine, copyDay, carriedFields, durationOf, type Overlap } from "./dayEdit";
 import { lineCase, titleCase } from "../shared/casing";
 import { useFreshLists } from "../data/useFreshLists";
+import { useRecentlyDeleted } from "../shared/RecentlyDeleted";
 import { recordSpot } from "../restore/whereYouWere";
 import { ENTITY_EVENT } from "./types";
 import { ENTITY_TASK } from "../notes/types";
@@ -305,6 +306,8 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   // something else happened to trigger a reload. Events only here; the task
   // refresh has its own reloader below (SCHED-F-16).
   useFreshLists([ENTITY_EVENT], reload);
+  // The page's last line, and the Trash it opens, standing on events (E1, E6).
+  const deletedEvents = useRecentlyDeleted(core ? ENTITY_EVENT : null, "Schedule", allEvents, () => void reload());
 
 
   useEffect(() => {
@@ -936,6 +939,14 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
       return;
     }
     if (!(await askDelete({ name: titleCase(e.title), goes: deleteGoes(false) }))) return; // M050
+    const ok = await attemptWrite(() => svc.deleteEvent(id));
+    await reload();
+    if (ok) offerUndoEvent(e, id);
+  };
+
+  const onDeleteSeries = async (id: string) => {
+    const e = await svc.event(id);
+    if (!e || !(await askDelete({ name: titleCase(e.title), goes: deleteGoes(true, "series"), verb: "Delete Every Day" }))) return; // M050
     const ok = await attemptWrite(() => svc.deleteEvent(id));
     await reload();
     if (ok) offerUndoEvent(e, id);
@@ -1737,6 +1748,9 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
         ...(onNavigate ? [{ label: notedEvents.has(e.id) ? "Open Notes" : "Add Notes", icon: "words" as const, onRun: () => void openEventNote(e) }] : []),
         { label: "Duplicate", icon: "layers", onRun: () => void duplicateEvent(e.id) },
         { label: repeats ? "Skip This Day" : "Delete Event", icon: "trash", onRun: () => void onDeleteEventRow(e.id, occurrence) },
+        // ONE THAT REPEATS CAN BE ENDED FROM ITS SHEET TOO (31 December 2026, the basic-actions sweep): the sheet offered the one day alone,
+        // and stopping the whole thing was at the foot of the editor behind Apply To. It is asked first, says every day goes, and has Undo.
+        ...(repeats ? [{ label: "Delete Every Day of It", icon: "trash" as const, onRun: () => void onDeleteSeries(e.id) }] : []),
       ],
       doors: () => ref.id === record?.ref.id ? noteDoors() : [],
     }, occurrence);
@@ -1779,6 +1793,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     }
   }
 
+  if (deletedEvents.page) return deletedEvents.page;
   if (picksOpen) return <DesignPicksPage back="Schedule" onBack={() => setPicksOpen(false)} />;
   if (bookingOpen) return <SettingsGuest route="booking" back="Schedule" onLeave={() => setBookingOpen(false)} />;
 
@@ -1790,6 +1805,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
           onOpenEvent={(id, date) => openRecord({ kind: "event", id }, date)}
           onOpenPlanner={(date, m) => { setSelected(date); syncView(date); setMode(m); setPlanner(true); }}
           onNew={() => setSheet({ mode: "new" })} onRemove={(id, d) => void onDeleteEventRow(id, d)} onDesignPicks={() => setPicksOpen(true)} onBooking={() => setBookingOpen(true)}
+          foot={deletedEvents.line}
           loadFailed={loadFailed} onRetryLoad={() => { setLoading(true); void reload(); }} />
       ) : (
       <SchedulePage
