@@ -36,3 +36,6 @@ Not checked by any of this: the real AI, a signed-in account, his iPhone.
   whole name in it. 7 of 23 lines were right before, 23 of 23 after (`chat/stress/same.test.kit.ts`).
 - **An event that ends after midnight** (`pastMidnight` in `paste/smartPaste.ts`): an event has one day here, so "game Friday 10pm to 1am" lost its end and nothing said so. It says "Ends at 1:00 AM" on the event and on the receipt now.
 - **The AI's slips** (`chat/tools/turnWords.ts`, `ChatFlow`, the sheet): "All seven are saved" beside a card that still waits is taken out, and the same thing asked for twice off one paste is on the card once.
+- **Typed fast and said out loud** (`slips` in `chat/spelled.ts`, and `chat/roundIt.ts`): "dentist mon @ 330pm", "3;30pm", "ad buy cones to my list", "Tuesday the twenty ninth", "I spent twelve fifty on lunch", two
+  things run together with nothing between them, "tomorrow I need to buy cones and call the printer". `chat/stress/loose.test.kit.ts`: 40 of the first 51 lines were right before. Of 26 more, 24 were right the first time they were run. The other two
+  were the answer written for them and not the app: a week said out of order goes on to the next one (`weekInOrder`), and a place stays in an event's name.

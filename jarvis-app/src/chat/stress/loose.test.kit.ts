@@ -28,3 +28,16 @@ export const LOOSE: Scn[] = [
     ["dentist in two weeks at 3pm", { add: [ev(DEN, "2027-01-09", "15:00")], ask: true }], ["dentist a week from tuesday at 3pm", { add: [ev(DEN, "2027-01-05", "15:00")] }], ["dentist first tuesday of february at 3pm", { add: [ev(DEN, "2027-02-02", "15:00")] }], ["call the printer end of the week", { add: [task(PRINT, {})], ask: true }], ["trip from friday to sunday", { add: [["event", /trip/i, { date: FRI }]], ask: true, anyNew: true }],
   ]),
 ];
+/** A second lot, run once before it was looked at: more of the same, and what only looks like a slip. */
+export const LOOSER: Scn[] = [
+  ...rows("ZA", "Slips and sounds", [
+    ["haircut thrsday 11;15am", { add: [ev(/^haircut$/i, THU, "11:15")] }], ["haircut @ 11am thursday", { add: [ev(/^haircut$/i, THU, "11:00")] }], ["haircut thursday @11", { add: [ev(/^haircut$/i, THU, "11:00")] }], ["haircut friday the first at ten am", { add: [ev(/^haircut$/i, FRI, "10:00")] }], ["haircut saturday the second at ten am", { add: [ev(/^haircut$/i, SAT, "10:00")] }],
+    ["paid sixty for cones", { add: [["money_tx", /cones/i, { amountCents: 6000 }]] }], ["spent nine ninety nine on coffee", { add: [["money_tx", /coffee/i, { amountCents: 999 }]], ask: true }], ["spent twenty five on gas", { add: [["money_tx", /gas/i, { amountCents: 2500 }]] }], ["spent eighteen seventy five on lunch", { add: [["money_tx", /lunch/i, { amountCents: 1875 }]] }], ["spent two hundred and fifty on jerseys", { add: [["money_tx", /jerseys/i, { amountCents: 25000 }]] }],
+    ["practice monday at 5pm dentist tuesday at 3pm game friday at 7pm", { add: [ev(/^practice$/i, MON, "17:00"), ev(DEN, TUE, "15:00"), ev(/^game$/i, FRI, "19:00")] }], ["monday i have to call the printer and order jerseys", { add: [task(PRINT, { due: MON }), task(/^order jerseys$/i, { due: MON })] }], ["tomorrow i gotta pay the printer", { add: [task(/^pay the printer$/i, { due: SUN })] }],
+  ]),
+  ...rows("ZB", "No slip", [
+    ["ad for the camp is due friday", { add: [task(/ad for the camp/i, { due: FRI })], anyNew: true }], ["spent two days on the roster", { add: [], ask: true, never: /\$/ }], ["spent one hour on film", { add: [], ask: true, never: /\$/ }], ["paid Marco back", { add: [], ask: true, anyNew: true }], ["email me @ noon", { add: [], ask: true, anyNew: true }],
+    ["dentist tuesday at 3pm with Marco", { add: [ev(/^dentist with marco$/i, TUE, "15:00")] }], ["lunch tuesday 12pm to 1pm", { add: [ev(/^lunch$/i, TUE, "12:00", { end: "13:00" })] }], ["practice tuesday at 5pm at Main Street field", { add: [ev(/^practice/i, TUE, "17:00")] }], ["fix the net call box", { add: [task(/fix the net call box/i)] }], ["buy paint pay phone", { add: [task(/buy paint pay phone/i)] }],
+    ["the third game is tuesday at 3pm", { add: [ev(/third game/i, TUE, "15:00")] }], ["call the printer before that game", { add: [task(/call the printer before that game/i)], ask: true }], ["practice tuesday 5pm bring the cones", { add: [ev(/practice/i, TUE, "17:00")], anyNew: true }],
+  ]),
+];
