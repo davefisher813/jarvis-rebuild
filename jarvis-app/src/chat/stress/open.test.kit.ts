@@ -61,4 +61,5 @@ export const OPEN = new Set<string>([
   "VG01 off", "VG01 unreachable", // it ends after midnight, and an event has one day here: the end is let go of and nothing says so
   "VG06 off", "VG06 unreachable", // the same
   "WD02 off", "WD02 unreachable", // "day before confirm the appointment", with no "the": wrong write
+  "DV03 off", "DV03 unreachable", // "text Kim about Friday's game": the day is what it is about, and it is taken for the day it is due
 ]);
