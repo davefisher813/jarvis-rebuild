@@ -1,3 +1,4 @@
+import { MorningReport, useMorning } from "./MorningReport";
 import { receiptFresh } from "../data/receiptQueue";
 import { PageHero } from "../core/CorePage";
 import { HomeDoor } from "./Remodel";
@@ -84,6 +85,10 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   const chat = useChat();
   const store = owner ? storeFor(owner) : null;
   const enabled = chatToolsOn() && !!store;
+  const refreshGrant = useCallback(() => {
+    if (store) void store.limits.syncGrant().then(ok => { if (ok) store.invalidate(); });
+  }, [store]);
+  const morning = useMorning(owner, refreshGrant);
   const [panel, setPanel] = useState<"tools" | "arrange" | null>(null);
   // When It Interrupts You left Settings (Dave's W18 ruling, adopted 26 December 2026: "Never in Settings: ... notification or check-in rhythm
   // controls") and opens from the page it is about, with Arrange Needs You beside it.
@@ -164,17 +169,18 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   const next = upcoming[0]?.data;
   const leave = next && leaveByOf(next);
   const greet = greetingFor(now).replace(/ [A-Z]/, s => s.toLowerCase());
-  const quiet = !clash && !grantSoon && !needing && !parked;
+  const quiet = !clash && !grantSoon && !needing && !parked && !morning.reports.length;
   // What an all-clear cannot vouch for: mail that is not connected or not read lately, assistants that could not be read.
   const [unread, setUnread] = useState(false);
   const doubt = cannotVouch({ mail: mail ?? null, assistantsUnread: unread }, now.getTime());
   const close = () => setPanel(null);
-  const line = needing ? needsSays(needing) : doubt.length ? "Nothing needs you that HAiGEN can see. " + doubt.join(" ") : "Nothing needs you right now.";
+  const line = needing ? needsSays(needing) : morning.reports.length ? "Your morning report needs review." : doubt.length ? "Nothing needs you that HAiGEN can see. " + doubt.join(" ") : "Nothing needs you right now.";
   const status = error ? "Couldn’t load the conversation" : !history ? "Loading…" : "";
   const parts: Record<DayPart, ReactNode> = {
     needs: !quiet && <section className="sect" id="needs-you" aria-label="Waiting on You">{/* First on the page, the page's own name is its heading; saying Needs You twice said nothing (25 December 2026). */ order[0] !== "needs" && <h2>Waiting on You</h2>}
       {clash && <button className="hg-line" onClick={() => event(clash.second.id)}><KindGlyph kind="event" /><span className="hg-line-words">{clashTitle}<span className="detail">{clash.drive && clash.leaveBy ? `Leave by ${clock(clash.leaveBy)} · ${clash.drive} Min Drive` : `Starts at ${clock(clash.second.data.start)}`}</span></span></button>}
       {grantSoon && <button className="hg-line" onClick={() => setPanel("tools")}><KindGlyph kind="assistant" /><span className="hg-line-words">Free Inbox Changes End Soon<span className="detail">{new Date(grantEnds).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}</span></span></button>}
+      {morning.reports.map(report => <MorningReport key={report.id} report={report} history={history ?? []} ack={morning.ack} />)}
       {parked}
       {needs?.(8, { above, onLead: setPressing, onUnread: setUnread })}
       </section>,

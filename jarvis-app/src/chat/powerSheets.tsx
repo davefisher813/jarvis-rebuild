@@ -21,15 +21,16 @@ export function TierSheet({ action, power, set, onClose, onDone }: { action: Pow
 
 /** The free inbox grant (his approval ruling of 18 December, item 2). */
 export function InboxGrantSheet({ store, onClose, onDone }: { store: ProposalStore; onClose: () => void; onDone: () => void }) {
-  const grant = (on: boolean) => {
-    if (store.limits.grantInbox(on)) store.invalidate();
+  const grant = async (on: boolean) => {
+    if (await store.limits.syncGrant(on ? "allow" : "revoke")) store.invalidate();
     else showToast({ error: true, message: "Couldn’t save tool settings" });
     onDone();
   };
   return <OptionsSheet title="My Task Inbox" onClose={onClose} rows={[
-    { key: "scope", icon: "task", label: "HAiGEN on this browser · Add, move or complete my own inbox tasks" },
+    { key: "scope", icon: "task", label: "HAiGEN · Add, move or complete my own inbox tasks" },
     { key: "others", icon: "hand", label: "Everything else still needs approval" },
     { key: "time", icon: "clock", label: "Up to five changes in 30 days · Review again to renew" },
+    { key: "report", icon: "clock", label: "Morning Report at 7 AM · Review within 12 hours" },
     { key: "allow", icon: "check", label: "You’re Free", onClick: () => grant(true) },
     { key: "revoke", icon: "hand", label: "Ask Me", onClick: () => grant(false) },
   ]} />;

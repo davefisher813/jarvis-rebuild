@@ -397,7 +397,7 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   const doors = useRef({ openQuestion, openRequest });
   doors.current = { openQuestion, openRequest };
   useEffect(() => {
-    if (!owed || !client || owed.kind === "trouble") return;
+    if (!owed || !client || owed.kind === "trouble" || owed.kind === "digest") return;
     const missed = (t: Owed) => { takeThing(t); showToast({ error: true, message: PING_WORDS.unread[t.kind], actionLabel: PING_WORDS.again, onAction: () => oweThing(t) }); };
     const still = (t: Owed) => here.current && owedThing() === t;
     if (owed.kind === "message") {

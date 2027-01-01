@@ -44,13 +44,19 @@ export async function approveAndRun(store: ProposalStore, id: string, shownHash:
     store.finish(id, false);
     return { ok: false, reason: "changed", message: REFUSED_WORDS.changed };
   }
-  if (freeVersion !== undefined && !store.limits.reserve(freeVersion)) {
+  const content = verdict.proposal.content;
+  const reservation = freeVersion === undefined ? undefined : await store.limits.take(freeVersion,
+    content.kind === "create_task" ? "add" : content.kind === "update_task" && content.change.done ? "complete" : "move");
+  if (freeVersion !== undefined && !reservation) {
     store.finish(id, false);
     return { ok: false, reason: "changed", message: REFUSED_WORDS.changed };
   }
   const done = await executeProposal(verdict.proposal.content, deps, freeVersion === undefined ? undefined :
     () => store.allowed(verdict.proposal) && store.limits.version === freeVersion);
-  if (!done.ok) return { ok: false, reason: "failed", message: done.message };
+  if (!done.ok) {
+    await reservation?.release();
+    return { ok: false, reason: "failed", message: done.message };
+  }
   return { ...done, proposalId: id };
 }
 

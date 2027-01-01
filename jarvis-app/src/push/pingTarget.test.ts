@@ -84,3 +84,8 @@ describe("what is said when the thing is not there", () => {
     }
   });
 });
+
+it("lands a morning alert on the exact report", () => {
+  const url = "/?open=hub&what=digest&id=" + ID;
+  expect(targetOf(exactUrl(url, "digest", ID))).toEqual({ place: "hub", thing: { kind: "digest", id: ID.toLowerCase() } });
+});
