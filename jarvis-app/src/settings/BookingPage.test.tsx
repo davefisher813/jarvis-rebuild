@@ -148,10 +148,14 @@ describe("BookingPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mark It Off" }));
     expect(screen.getByText("Pick a day first.")).toBeInTheDocument();
     expect(saveDaysOffImpl).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("The day"), { target: { value: "2026-12-25" } });
-    expect(screen.getByText("Friday, December 25")).toBeInTheDocument();
+    // Pick a future day outside this year. The read-back must include the year.
+    const year = new Date().getFullYear() + 1;
+    const date = `${year}-12-25`;
+    const weekday = new Date(year, 11, 25, 12).toLocaleDateString("en-US", { weekday: "long" });
+    fireEvent.change(screen.getByLabelText("The day"), { target: { value: date } });
+    expect(screen.getByText(`${weekday}, December 25, ${year}`)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Mark It Off" }));
-    await waitFor(() => expect(saveDaysOffImpl).toHaveBeenCalledWith(["2026-12-25"]));
+    await waitFor(() => expect(saveDaysOffImpl).toHaveBeenCalledWith([date]));
   });
 
   // A DAY THAT DOES NOT EXIST never reaches the screen: a native date input

@@ -165,9 +165,20 @@ describe("a timed event is one real instant, shown on the clock the phone is on"
 describe("nothing shifts by a day at midnight or when the clocks change", () => {
   it.each(ZONES)("with the phone in %s: every day of the year follows the one before, and the days the clocks change are days like any other", (zone) => {
     fly(zone);
-    let day = `${YEAR}-01-01`;
-    for (let i = 0; i < 366; i++) { const next = addDays(day, 1); expect(daysBetween(day, next), day).toBe(1); expect(next > day).toBe(true); day = next; }
-    expect(day).toBe(`${YEAR + 1}-01-02`);
+    // Walk a common year and a leap year against an independent UTC calendar.
+    const leap = (y: number) => new Date(Date.UTC(y, 1, 29)).getUTCMonth() === 1;
+    let other = YEAR + 1;
+    while (leap(other) === leap(YEAR)) other++;
+    for (const year of [YEAR, other]) {
+      let day = `${year}-01-01`;
+      for (let i = 1; i <= (leap(year) ? 366 : 365); i++) {
+        const next = addDays(day, 1);
+        expect(daysBetween(day, next), day).toBe(1);
+        expect(next).toBe(new Date(Date.UTC(year, 0, 1 + i)).toISOString().slice(0, 10));
+        day = next;
+      }
+      expect(day).toBe(`${year + 1}-01-01`);
+    }
     for (const change of [NY_SPRING, NY_FALL, LONDON_SPRING, LONDON_FALL]) {
       expect(addDays(addDays(change, -1), 1)).toBe(change);
       expect(daysBetween(addDays(change, -1), addDays(change, 1))).toBe(2);

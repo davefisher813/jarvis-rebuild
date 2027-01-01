@@ -264,21 +264,23 @@ describe("setting a card aside, and finishing one", () => {
 });
 
 describe("what the card says", () => {
+  // The examples below compare dates in the same calendar year.
+  const shownAt = new Date("2026-10-26T12:00:00");
   it("a new task: the question, the exact words, then each fact on its own line", () => {
-    expect(cardLines(addTask)).toEqual(["Add this task?", "Call the plumber", "Due Fri, Oct 30", "High Priority", "About Marco"]);
+    expect(cardLines(addTask, shownAt)).toEqual(["Add this task?", "Call the plumber", "Due Fri, Oct 30", "High Priority", "About Marco"]);
     expect(cardLines({ kind: "create_task", text: "Pay rent" })).toEqual(["Add this task?", "Pay rent"]);
   });
 
   it("a change to a task: what it is now, then only what would change, with what it was", () => {
-    expect(cardLines(moveTask)).toEqual(["Change this task?", "Call the plumber", "Due Fri, Oct 30 (was Thu, Oct 29)"]);
+    expect(cardLines(moveTask, shownAt)).toEqual(["Change this task?", "Call the plumber", "Due Fri, Oct 30 (was Thu, Oct 29)"]);
     expect(cardLines({ ...moveTask, change: { done: true } })).toEqual(["Change this task?", "Call the plumber", "Mark it done"]);
-    expect(cardLines({ ...moveTask, change: { due: null } })).toEqual(["Change this task?", "Call the plumber", "Clear the due date (was Thu, Oct 29)"]);
+    expect(cardLines({ ...moveTask, change: { due: null } }, shownAt)).toEqual(["Change this task?", "Call the plumber", "Clear the due date (was Thu, Oct 29)"]);
     const undated: ProposalContent = {
       kind: "update_task", taskId: "t1", title: "Call the plumber",
       basis: { text: "Call the plumber", due: null, done: false, priority: null },
       change: { due: "2026-11-02", priority: "low", text: "Call the plumber about the leak" },
     };
-    expect(cardLines(undated)).toEqual(["Change this task?", "Call the plumber", "New words: Call the plumber about the leak", "Old words: Call the plumber", "Due Mon, Nov 2", "Low Priority (was None)"]); // C1, his pick: every change with what it was
+    expect(cardLines(undated, shownAt)).toEqual(["Change this task?", "Call the plumber", "New words: Call the plumber about the leak", "Old words: Call the plumber", "Due Mon, Nov 2", "Low Priority (was None)"]); // C1, his pick: every change with what it was
     expect(cardLines({ ...moveTask, change: { priority: null } })).toContain("Clear the priority (was None)");
   });
 
