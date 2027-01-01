@@ -35,20 +35,27 @@ function Connections({ owner, audience, offer, live, renderPackage, review, sent
   const [ending, disconnect] = useState("");
   const [stream, broadcast] = useState<{ link: string; peer: string; session: string; revision: string; last: string }>();
   const lock = useRef(false), request = useRef(0);
+  const streamVersion = useRef(0);
+  // An acknowledgement may still arrive after Stop. It may refresh the
+  // receipt for that set, but it must never start the stream again.
+  const stopLive = useCallback(() => {
+    ++streamVersion.current;
+    broadcast(undefined);
+  }, []);
   const refresh = useCallback(async () => {
     if (lock.current || document.hidden) return;
     const n = ++request.current;
     const next = await sharing(owner, audience, "list");
     if (n !== request.current) return;
     display(next ?? empty);
-    if (!next) { broadcast(undefined); warn("Couldn’t check shared records · Try again"); }
-  }, [owner, audience]);
+    if (!next) { stopLive(); warn("Couldn’t check shared records · Try again"); }
+  }, [owner, audience, stopLive]);
   useEffect(() => {
     const changed = () => {
       if (document.hidden) {
         ++request.current;
         display(empty);
-        broadcast(undefined);
+        stopLive();
         issued("");
         found("");
         enter("");
@@ -65,7 +72,7 @@ function Connections({ owner, audience, offer, live, renderPackage, review, sent
       document.removeEventListener("visibilitychange", changed);
       window.removeEventListener("focus", changed);
     };
-  }, [refresh]);
+  }, [refresh, stopLive]);
   const run = useCallback(async (command: Command, input: object, message: string) => {
     if (lock.current || document.hidden) return null;
     lock.current = true;
@@ -78,7 +85,7 @@ function Connections({ owner, audience, offer, live, renderPackage, review, sent
     pending(false);
     if (n !== request.current) return null;
     if (!next) {
-      broadcast(undefined);
+      stopLive();
       display(empty);
       warn("Couldn’t confirm this change · Refresh and check before trying again");
       void refresh();
@@ -87,29 +94,29 @@ function Connections({ owner, audience, offer, live, renderPackage, review, sent
     if (command !== "check") display(next);
     confirm(message);
     return next;
-  }, [owner, audience, refresh]);
+  }, [owner, audience, refresh, stopLive]);
 
   // A live session begins with a named recipient and an explicit tap. Only
   // that session on this device follows along, with no background retries.
   const sendLive = useCallback(async (link: Link, pack: Package) => {
     const input = publication(link, pack);
     if (!input || !link.peer || !pack.session || input.kind !== "draft") return;
-    const session = pack.session.id;
+    const session = pack.session.id, version = streamVersion.current;
     const next = await run("publish", input, "Unsigned draft shared with " + link.peer);
     const row = next?.links.find(l => l.id === link.id)?.entries.find(e => e.kind === "draft" && e.source === session);
-    if (row) broadcast({ link: link.id, peer: link.peer, session, revision: row.revision, last: JSON.stringify(pack.session.actual) });
+    if (row && version === streamVersion.current) broadcast({ link: link.id, peer: link.peer, session, revision: row.revision, last: JSON.stringify(pack.session.actual) });
   }, [run]);
   useEffect(() => {
     if (!stream || busy) return;
     const link = snapshot.links.find(l => l.id === stream.link && l.peer === stream.peer);
     const input = link && live && publication(link, live);
     if (!link || !live || live.session?.id !== stream.session || !input || input.revision !== stream.revision) {
-      broadcast(undefined);
+      stopLive();
       confirm("Live sharing ended · Check the latest draft before continuing");
       return;
     }
     if (stream.last !== JSON.stringify(live.session.actual)) void sendLive(link, live);
-  }, [stream, live, busy, snapshot, sendLive]);
+  }, [stream, live, busy, snapshot, sendLive, stopLive]);
 
   function record(link: Link, entry: Entry) {
     const id = { link: link.id, peer: link.peer, id: entry.id, revision: entry.revision };
@@ -150,11 +157,11 @@ function Connections({ owner, audience, offer, live, renderPackage, review, sent
       {link.permission && link.until && <p>One live draft allowed until {stamp(link.until)}</p>}
       {link.permission && link.client && <button className="chip" disabled={busy}
         onClick={() => void run("stop", ref, "Live permission removed")}>Stop Live Logging</button>}
-      {stream?.link === link.id ? <button className="btn btn-secondary" onClick={() => broadcast(undefined)}>
+      {stream?.link === link.id ? <button className="btn btn-secondary" onClick={stopLive}>
         Stop Sending New Sets</button> : !stream && floor && live &&
         <button className="btn btn-secondary" disabled={busy} onClick={() => void sendLive(link, live)}>
           Share Sets Live with {link.peer}</button>}
-      {audience === "parent" && link.client && link.peer && <HealthSelection choices={snapshot.choices} link={link} busy={busy}
+      {audience === "parent" && link.client && link.peer && <HealthSelection key={link.peer} choices={snapshot.choices} link={link} busy={busy}
         send={async records => !!await run("health", { ...ref, records }, "Selected entries shared with " + link.peer)} />}
       {link.entries.length ? link.entries.map(entry => record(link, entry)) : <p>Nothing Shared Yet</p>}
       {ending === link.id ? <>

@@ -81,3 +81,30 @@ it("publishes only explicitly chosen health projections after preview and confir
   expect(rpc.mock.calls[1]?.[1]).toEqual({ p_owner: "me", p_kind: "parent", p_do: "health",
     p_input: { link: "l", peer, records: [item] } });
 });
+
+it("keeps a live stream stopped when a pending set is acknowledged later", async () => {
+  const pack = (reps: number) => ({ plan, session: { ...draft, actual: [{ ...draft.actual[0]!, reps }] } });
+  const view = (reps: number) => <LiveSharing owner="me" audience="coach" live={pack(reps)} />;
+  const snapshot = (reps?: number) => {
+    const entries = [{ ...link.entries[0], body: { version: definition, plan } },
+      ...(reps ? [{ ...meta, id: "draft", source: draft.id, kind: "draft", revision: "r" + reps,
+        body: { version: definition, ...pack(reps) } }] : [])];
+    return answer([{ ...base, client: false, permission: "e", session: reps ? draft.id : null, entries }]);
+  };
+  let finish!: (reply: ReturnType<typeof snapshot>) => void;
+  rpc.mockResolvedValueOnce(snapshot()).mockResolvedValueOnce(snapshot(7))
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const { rerender } = render(view(7));
+  await click("Coach and Client Sharing");
+  await click("Share Sets Live with " + peer);
+  await screen.findByText("Stop Sending New Sets");
+  rerender(view(8));
+  await waitFor(() => expect(rpc).toHaveBeenCalledTimes(3));
+  await click("Stop Sending New Sets");
+  finish(snapshot(8));
+  await screen.findByRole("status");
+  rerender(view(9));
+  expect(screen.queryByText("Stop Sending New Sets")).toBeNull();
+  expect(screen.getByText("Share Sets Live with " + peer)).toBeTruthy();
+  expect(rpc).toHaveBeenCalledTimes(3);
+});
