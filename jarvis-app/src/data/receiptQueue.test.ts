@@ -33,3 +33,13 @@ it("moves only references across devices, leaves local edits intact and checks u
   expect(loadOverrides("a")).toEqual({ m: "money" });
   expect(pendingReceipts("a").moves.at(-1)?.basis).toBe(new Date(now - 3000).toISOString());
 });
+
+it("bounds the local view after a bulk review and a server refresh without dropping pending reviews", () => {
+  const ids = Array.from({ length: 300 }, (_, i) => `review-${i}`);
+  markReviewed("a", ids);
+  markReviewed("a", ["new", "new"]);
+  expect([...reviewed("a")]).toEqual(["new", ...ids.slice(0, 199)]);
+  expect(pendingReceipts("a").reviews).toEqual([...ids, "new"]);
+  storeReviews("a", ["remote", "remote", ...ids]);
+  expect([...reviewed("a")]).toEqual(["remote", ...ids.slice(0, 199)]);
+});

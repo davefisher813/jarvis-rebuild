@@ -18,7 +18,7 @@ export function useMorning(owner: string | null, refreshGrant: () => void) {
     if (r) {
       set({ owner, reports: r.reports });
       if (ack) refreshGrant();
-    } else if (ack) showToast({ error: true, message: "Couldn’t mark that report reviewed · Try again" });
+    } else if (ack) showToast({ error: true, message: "Couldn’t Mark That Report Reviewed · Try Again" });
   }, [owner, refreshGrant]);
   const tapped = useOwedThing();
   useEffect(() => {

@@ -39,7 +39,9 @@ begin
       blocked:=array_append(blocked,m->>'id');
     end if;
   end loop;
-  return jsonb_build_object('reviews',coalesce((select jsonb_agg(target) from catalog_review where owner_id=me),'[]'),
+  return jsonb_build_object('reviews',coalesce((select jsonb_agg(target order by reviewed_at desc, target) from (
+      select reviewed_at, target from catalog_review where owner_id=me order by reviewed_at desc, target limit 200
+    ) recent),'[]'),
     'moves',coalesce((select jsonb_agg(jsonb_build_object('id',target,'previous',previous,'destination',destination,'at',moved_at))
       from catalog_mail_move where owner_id=me),'[]'), 'blocked',blocked);
 end $$;

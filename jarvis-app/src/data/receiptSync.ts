@@ -30,10 +30,10 @@ export function useReceiptSync(owner: string | null | undefined) {
         const { data, error } = await client.rpc("catalog_sync", { p_owner: account, p_moves: sent.moves, p_reviews: sent.reviews });
         if (!live || error || !Array.isArray(data?.reviews) || !Array.isArray(data.moves)) return;
         const rest = settledReceipts(account, sent);
-        storeReviews(account, [...rest.reviews, ...data.reviews]);
+        storeReviews(account, [...rest.reviews.slice().reverse(), ...data.reviews]);
         const waiting = new Set(rest.moves.map(m => m.id));
         applyMailMoves(account, data.moves, waiting);
-        if (data.blocked?.length) showToast({ error: true, message: "A mail move changed · Check Email" });
+        if (data.blocked?.length) showToast({ error: true, message: "A Mail Move Changed · Check Email" });
         window.dispatchEvent(new CustomEvent(receiptFresh, { detail: account }));
         if (rest.moves.length || rest.reviews.length) again = true;
       } catch { /* retry on focus, reconnection or the next tick */ }

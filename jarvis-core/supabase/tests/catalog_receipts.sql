@@ -14,6 +14,8 @@ begin
   assert r->'blocked' ? 'message-1' and r#>>'{moves,0,destination}'='money';
   r:=catalog_sync(a,'{}',jsonb_build_array(m||jsonb_build_object('at',now(),'destination',null,'previous','money','basis',m->>'at')));
   assert r#>>'{moves,0,destination}' is null and jsonb_array_length(r->'blocked')=0;
+  r:=catalog_sync(a,array(select 'entry-'||n from generate_series(1,250) n),'[]');
+  assert jsonb_array_length(r->'reviews')=200;
   begin perform catalog_sync(b,'{}','[]'); raise exception 'crossed accounts'; exception when insufficient_privilege then null; end;
   begin perform catalog_purge(); raise exception 'untrusted clock'; exception when insufficient_privilege then null; end;
   perform set_config('request.jwt.claim.sub',b::text,true);
