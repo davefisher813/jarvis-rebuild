@@ -17,8 +17,8 @@ const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `$
 const results = {}, checks = [];
 const check = (pass, name, ok, saw) => { checks.push({ pass, name, ok: !!ok, ...(ok ? {} : { saw }) }); };
 for (const pass of ["empty", "full"]) {
-  const port = 4600 + Math.floor(Math.random() * 90);
-  const srv = await serve(`${S}/dist-new`, port);
+  const srv = await serve(`${S}/dist-new`, 0);
+  const { port } = srv.address();
   const browser = await chromium.launch({ executablePath: CHROME });
   const context = await browser.newContext({ ...VIEW, viewport: { width, height: 932 }, colorScheme: scheme });
   await standInBackend(context);
@@ -111,9 +111,17 @@ for (const pass of ["empty", "full"]) {
         await undo.waitFor({ timeout: 8000 });
         check(pass, "adding a timed reminder saves tomorrow's date", reminder("Check Parking")?.startDate === iso(1), reminder("Check Parking"));
         await undo.click();
-        await page.waitForTimeout(500);
+        // The list changes before the separate Trash count returns. Follow the visible
+        // count into the Trash and verify the actual reminder, even on a slow read.
+        const recent = page.locator(".screen .core-door", { hasText: /^1 Recently Deleted$/ });
+        await recent.waitFor({ timeout: 8000 });
         check(pass, "Undo removes only that new reminder", !reminder("Check Parking") && (pass === "empty" || !!reminder("Check Permits")));
-        check(pass, "a removed reminder can still be found from Reminders", await page.locator(".screen .core-door", { hasText: /^1 Recently Deleted$/ }).isVisible());
+        await recent.click({ timeout: 8000 });
+        const removed = page.locator(".screen .row").getByText("Check Parking", { exact: true });
+        await removed.waitFor({ timeout: 8000 });
+        check(pass, "a removed reminder can still be found from Reminders", await removed.isVisible());
+        await page.locator(".shell-back button:visible").first().click({ timeout: 8000 });
+        await destination.waitFor({ timeout: 8000 });
       }
     }
     // ONE TAP: the menu, then the line, with nothing unfolded.
