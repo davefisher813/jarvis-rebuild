@@ -468,7 +468,8 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // "7pm" and "$42"; the reads below see the second spelling. `orig` is what he wrote or said, kept verbatim in `raw` and in a
   // note's body (copied text is never rewritten).
   const orig = line.trim();
-  const t = sameNight(plainWords(normalizeSpoken(orig)), today, ctx.now);
+  const spoken = plainWords(normalizeSpoken(orig));
+  const t = sameNight(spoken, today, ctx.now);
   const lower = t.toLowerCase();
   const remindLead = REMIND_RE.test(t);
   const told = remindLead ? TOLD.exec(t) : null, clause = told && isWhenOnly(told[1]!) ? told[2]!.replace(/[.!]+$/, "") : null, asks = clause ? `remind me ${told![1]!.toLowerCase()}` : lower;
@@ -528,7 +529,9 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // nothing but a length and a tag keeps its words and reads nothing, so no
   // title goes empty. Neither read moves a line between lanes: a day plus a
   // time is an event with or without them.
-  const dated = stripDateWords(t, spans);
+  // The pre-dawn reading of a weekday as today is for scheduling only.
+  // When that day was the subject, keep the words the person actually named.
+  const dated = stripDateWords(anyDay && !dayHit ? spoken : t, spans);
   let dur = readDuration(dated);
   let rest = dur ? cutWords(dated, dur.text) : dated;
   let area = readAreaTag(rest, ctx.categories ?? []);

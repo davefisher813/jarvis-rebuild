@@ -140,6 +140,9 @@ export async function say(line: string): Promise<string> {
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
   for (let w = 0; w < 4000 && drawn().length <= before && wrote.length === had && declines === declined; w += 20) await wait(20);
   await wait(60);
+  // A stored row can arrive before its receipt. Never sample the thinking
+  // indicator or an in-flight card as the answer to a completed turn.
+  for (let w = 0; w < 3000 && document.querySelector('.chat-thread .chat-thinking, .chat-thread [aria-busy="true"]'); w += 20) await wait(20);
   const got = drawn().slice(before).map(words).join(" | ");
   // BATTERY_OUT=<path>: every line said and exactly what came of it, one JSON object a line, for the record a person reads and grades.
   if (process.env.BATTERY_OUT) appendFileSync(process.env.BATTERY_OUT, `${JSON.stringify({ test: expect.getState().currentTestName, line: line.length > 200 ? `${line.slice(0, 120)} … (${line.length} characters)` : line, got, wrote: [...new Set(wrote.slice(had))], asked: asked() })}\n`);

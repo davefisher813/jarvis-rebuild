@@ -10625,3 +10625,13 @@
 *> haircut sat 8am
   + event Haircut
   “Saved: Haircut Sat, Jan 2, 8:00 AM Done Undo Open Event”
+
+## A Weekday in the Subject
+
+*> call Ana about Saturday
+  + task Call Ana About Saturday
+  “Saved: Call Ana About Saturday Done Undo Open Task”
+
+> email the team regarding Tuesday
+  + task Email the Team Regarding Tuesday
+  “Saved: Email the Team Regarding Tuesday Done Undo Open Task”

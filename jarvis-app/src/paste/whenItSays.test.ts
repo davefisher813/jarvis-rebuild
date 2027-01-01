@@ -16,6 +16,17 @@ describe("a weekday beside a clock before the day turns at five", () => {
       expect(classifyLine(line, date, { now: "05:00" }).date).not.toBe(date);
     }
   });
+  it.each(["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"])("keeps %s in the subject before dawn, but schedules it when it is a date", (day) => {
+    const date = "2026-12-" + (20 + names.indexOf(day.slice(0, 3).toLowerCase()));
+    for (const lead of ["about", "regarding", "re:"]) {
+      const line = `Call Ana ${lead} ${day}`;
+      const item = classifyLine(line, date, { now: "00:15" });
+      expect(item.kind).toBe("task");
+      expect(item.title.toLowerCase()).toBe(line.toLowerCase());
+      expect(item.date).toBeFalsy();
+    }
+    expect(classifyLine(`Call Ana ${day}`, date, { now: "04:59" }).date).toBe(date);
+  });
   it("keeps qualifiers, repeats, ranges and ordinary words intact", () => {
     for (const s of ["next wed 8am", "last wed 8am", "every wed 8am", "wed through fri 8am", "wed the couple"]) {
       expect(sameNight(s, WED, "01:00")).toBe(s);
