@@ -53,20 +53,31 @@ export function nextPinnedDay(days: ProgramDay[], dow: number, from = 0): { day:
   return best;
 }
 
-/**
- * M090, "Missed, plain secondary text" (Dave, 18 December 2026): the pinned
- * days of a one-week program, among `dates`, that passed with no workout at
- * all. Nothing is called missed before the program's own first workout: the
- * app does not know when he made the plan, so it claims nothing about the
- * days before he used it. Today is never missed.
- */
+// Date-only calendar arithmetic keeps Monday boundaries stable across offset changes.
+const monday = (date: string) => {
+  const midnight = Date.parse(date + "T00:00:00Z");
+  return midnight / 86400000 - (new Date(midnight).getUTCDay() + 6) % 7;
+};
+
+/** M090. One week repeats. In a longer block a logged day identifies its
+ * Monday-based week. A later log can move the anchor (a break or restart).
+ * Never extrapolate another block, or infer a week from an ambiguous id. */
 export function missedDays(program: Program | null, workouts: Workout[], dates: string[], today: string): { date: string; day: ProgramDay }[] {
-  if (!program || program.data.weeks.length !== 1) return [];
-  const first = workouts.filter((w) => w.data.programId === program.id).map((w) => w.data.date).sort()[0];
-  if (!first) return [];
-  const trained = new Set(workouts.map((w) => w.data.date));
-  return dates.filter((d) => d > first && d < today && !trained.has(d)).flatMap((d) => {
-    const day = pinnedTo(program.data.weeks[0]!.days, todayDow(new Date(d + "T12:00:00")));
-    return day ? [{ date: d, day }] : [];
+  if (!program?.data.weeks.length) return [];
+  const { weeks } = program.data;
+  const logs = workouts.filter(w => w.data.programId === program.id).map(w => w.data)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.startedAt - a.startedAt);
+  const trained = new Set(workouts.map(w => w.data.date));
+  return dates.filter(d => d < today && !trained.has(d)).flatMap(date => {
+    const last = logs.find(w => w.date < date);
+    if (!last) return [];
+    let index = 0;
+    if (weeks.length > 1) {
+      const matches = weeks.flatMap((w, i) => w.days.some(day => day.id === last.dayId) ? [i] : []);
+      if (matches.length !== 1) return [];
+      index = matches[0]! + (monday(date) - monday(last.date)) / 7;
+    }
+    const day = pinnedTo(weeks[index]?.days ?? [], todayDow(new Date(date + "T12:00:00")));
+    return day ? [{ date, day }] : [];
   });
 }

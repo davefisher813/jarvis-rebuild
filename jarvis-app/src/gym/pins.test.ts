@@ -70,4 +70,15 @@ describe("missedDays", () => {
     expect(missedDays(program, [], week, "2026-12-20")).toEqual([]);
     expect(missedDays(null, [], week, "2026-12-20")).toEqual([]);
   });
+  it("uses a logged week across Monday, skips trained days and stops at the end of the block", () => {
+    const second = { id: "two", label: "Week 2", days: [day("d2", [1, 3])] };
+    const block = { ...program, data: { ...program.data, weeks: [...program.data.weeks, second] } };
+    const dates = (logs: ReturnType<typeof done>[]) => missedDays(block, logs, week, week[6]!).map(m => m.date);
+    expect(dates([done("2026-12-13")])).toEqual([week[1], week[3]]);
+    expect(dates([done("2026-12-07"), done(week[1]!, "other")])).toEqual([week[3]]);
+    expect(dates([done("2026-12-06")])).toEqual([]);
+    expect(dates([done("2026-12-07"), done(week[0]!)])).toEqual([week[2]]);
+    second.days = [day("d1", [1])];
+    expect(dates([done("2026-12-07")])).toEqual([]);
+  });
 });
