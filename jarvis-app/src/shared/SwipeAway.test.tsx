@@ -3,7 +3,7 @@ import "@testing-library/jest-dom";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import SwipeAway from "./SwipeAway";
-import { noticesOver } from "./noticeAway";
+import { isAway, noticesOver, putAway } from "./noticeAway";
 import ToastHost from "./ToastHost";
 import { hideToast, showToast } from "./toast";
 
@@ -65,6 +65,34 @@ describe("a notice swipes away, and stays away", () => {
     cleanup();
     render(<Banner />);
     expect(screen.getByRole("alert")).toBeInTheDocument();
+  });
+  it.each(["swipe", "button"])("a slip is taken back: Undo puts the notice where it was (%s)", (how) => {
+    render(<><Banner /><ToastHost /></>);
+    if (how === "swipe") swipe(screen.getByRole("alert"), -120);
+    else { fireEvent.click(screen.getByRole("button", { name: "Dismiss" })); act(() => { vi.advanceTimersByTime(400); }); }
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Notice Dismissed")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    act(() => hideToast());
+  });
+  it("Undo knows only its own notice: another one put away since stays away", () => {
+    putAway("test.other", "x");
+    const back = putAway("test.mail", "one");
+    putAway("test.third", "y");
+    back();
+    expect([isAway("test.mail", "one"), isAway("test.other", "x"), isAway("test.third", "y")]).toEqual([false, true, true]);
+  });
+  it("a notice with its own store gets Undo only when it can be set back", () => {
+    const back = vi.fn();
+    const r = render(<><SwipeAway id="own" label="Own" role="alert" onAway={() => {}} onBack={back}>Own</SwipeAway><ToastHost /></>);
+    swipe(screen.getByRole("alert"), -120);
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(back).toHaveBeenCalledTimes(1);
+    r.rerender(<><SwipeAway id="own2" label="Own" role="alert" onAway={() => {}}>Own</SwipeAway><ToastHost /></>);
+    swipe(screen.getByRole("alert"), -120);
+    expect(screen.queryByText("Notice Dismissed")).toBeNull();
+    act(() => hideToast());
   });
   it("a toast swipes away without running its Undo", () => {
     const undo = vi.fn();
