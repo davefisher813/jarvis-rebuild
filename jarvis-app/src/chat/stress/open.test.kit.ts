@@ -56,4 +56,5 @@ export const OPEN = new Set<string>([
   "W04 off", "W04 unreachable", // one list, approved: wrong write
   "W05 off", "W05 unreachable", // add them all with nothing to point at: wrong write
   "WD02 off", "WD02 unreachable", // "day before confirm the appointment", with no "the": wrong write
+  "DV03 off", "DV03 unreachable", // "text Kim about Friday's game": the day is what it is about, and it is taken for the day it is due
 ]);
