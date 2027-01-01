@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { AIService } from "../ai/AIService";
 import { getKeepLearning, readsStamp } from "../ai/levelStore";
 import { useAIContext, todayISO } from "../ai/useAIContext";
@@ -14,6 +14,10 @@ import type { Derived } from "../brain/derive";
 import { supabase } from "../auth/supabaseClient";
 import { haptics } from "../shared/haptics";
 import { showToast } from "../shared/toast";
+import { saidAway } from "../shared/noticeAway";
+import { offerUndoMove } from "../tasks/moveWithUndo";
+import { offerUndoAddition } from "../tasks/reminderActions";
+import { onlyAReminder } from "../tasks/reminders";
 import { attemptWrite } from "../shared/guard";
 import { patternObservation, isPatternDismissed, dismissPattern, appendHabit, type PatternObservation } from "./patterns";
 import { planningPatternObservation, readDurationCorrections } from "./planningPatterns";
@@ -249,6 +253,9 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
   // would open What JARVIS Knows collapsed, which contradicts the ruling in
   // the paragraph above. Left as is, and said out loud.
   const [open, setOpen] = useState(always);
+  const adding = useRef(false);
+  const latest = useRef(cache);
+  latest.current = cache;
   const aiPick = !pattern && visibleTaskTexts !== null ? nonEcho[0] ?? null : null;
   // The rest of today's moments, beyond whichever one (if any) won the row
   // above -- empty outside What JARVIS Knows, since `moments` is never
@@ -267,43 +274,72 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
   // write did the same thing with the row left on screen. Add now means a
   // task exists with that text due today, whether it was already there or
   // this tap made it, and the row only stands down once the write is real.
-  type AddOutcome = "moved" | "created" | null;
+  // Undo changes only this suggestion, even if a second card was handled in the meantime.
+  const mark = (field: "acted" | "dismissed", idx: number, undo = false) => {
+    const c = readCache(today) ?? latest.current;
+    if (!c || !cache || todayISO() !== today || JSON.stringify(c.items[idx]) !== JSON.stringify(cache.items[idx])) return;
+    const other = c[field].filter(i => i !== idx);
+    const next = { ...c, [field]: undo ? other : [...other, idx] };
+    latest.current = next;
+    persist(next);
+  };
   const addToToday = async (idx: number, taskText: string) => {
-    let result: AddOutcome = null;
-    const ok = await attemptWrite(async () => {
-      const all = await tasksSvc.listTasks();
-      const hit = all.find((t) => !t.data.done && t.data.text.toLowerCase() === taskText.toLowerCase());
-      if (hit) { await tasksSvc.setDue(hit.id, today); result = "moved"; }
-      else if (await tasksSvc.createTask(taskText, { due: today })) result = "created";
-    });
-    const added: AddOutcome = result;
-    if (!ok) return;
-    // createTask answers null on empty text without throwing, so the id, not
-    // the absence of a throw, is what says a task exists.
-    if (!added) { showToast({ error: true, message: "Couldn't Add That \u00b7 Try Again" }); return; }
-    haptics.success();
-    if (added === "created") showToast({ message: "Added to Your Tasks" });
-    // Accepted vs dismissed is how the Brain learns what a "proper
-    // suggestion" means for this user (durable log, Session 6.5).
-    emit({ type: "suggestion.accepted", props: { kind: "ai" } });
-    if (cache) persist({ ...cache, acted: [...cache.acted, idx] });
+    if (adding.current) return;
+    adding.current = true;
+    try {
+      await attemptWrite(async () => {
+        const all = await tasksSvc.listTasks(), text = taskText.trim();
+        const hits = all.filter(t => !t.data.done && !t.data.bill && !onlyAReminder(t.data) && t.data.text.trim().toLowerCase() === text.toLowerCase());
+        if (hits.length > 1) {
+          showToast({ message: "Several Tasks Match · Choose One in All Tasks" });
+          return;
+        }
+        const hit = hits[0], restored = () => mark("acted", idx, true);
+        if (todayISO() !== today) { showToast({ message: "The Day Changed · Try Again" }); return; }
+        if (hit) {
+          if (hit.data.due === today) { showToast({ message: "Already on Today" }); return; }
+          if (!(await tasksSvc.setDue(hit.id, today))) throw new Error("Task not moved");
+          offerUndoMove(tasksSvc, hit.id, hit.data, today, "Moved to Today", undefined, restored);
+        } else {
+          const id = await tasksSvc.createTask(text, { due: today });
+          if (!id) throw new Error("Task not created");
+          const saved = await tasksSvc.task(id).catch(() => null);
+          if (saved) offerUndoAddition(tasksSvc, id, saved, "Added to Your Tasks", undefined, restored);
+          else showToast({ error: true, message: "Task Saved · Couldn’t Read It Back" });
+        }
+        haptics.success();
+        emit({ type: "suggestion.accepted", props: { kind: "ai" } });
+        mark("acted", idx);
+      });
+    } finally { adding.current = false; }
   };
   const dismiss = (idx: number) => {
-    haptics.selection();
+    if (adding.current) return;
     emit({ type: "suggestion.dismissed", props: { kind: "ai" } });
-    if (cache) persist({ ...cache, dismissed: [...cache.dismissed, idx] });
+    mark("dismissed", idx);
+    saidAway(() => mark("dismissed", idx, true));
+  };
+
+  const dismissObservation = (id: string, moment?: Derived, first = false) => {
+    const restore = dismissPattern(id, today);
+    if (first) setPattern(null);
+    if (moment) setMoments(cur => cur.filter(m => m.derivation !== moment.derivation));
+    saidAway(() => {
+      if (todayISO() !== today || !restore()) return;
+      if (first) setPattern(cur => cur ?? pattern);
+      if (!moment) return;
+      const at = moments.findIndex(m => m.derivation === moment.derivation);
+      if (at < 0) return;
+      setMoments(cur => cur.some(m => m.derivation === moment.derivation) ? cur : [...cur.slice(0, at), moment, ...cur.slice(at)]);
+    });
   };
 
   const dismissThis = () => {
     haptics.selection();
     if (pattern) {
-      dismissPattern(pattern.id, today); setPattern(null); emit({ type: "suggestion.dismissed", props: { kind: "pattern" } });
-      // A moment that won the first row is also in the day's set, and a set that still held it would deal the same card again as
-      // the next one in the queue, so waving it off has to take it out of the set too.
-      const gone = pattern.moment?.derivation;
-      if (gone) setMoments((cur) => cur.filter((x) => x.derivation !== gone));
-    }
-    else if (aiPick) dismiss(aiPick.i);
+      dismissObservation(pattern.id, pattern.moment, true);
+      emit({ type: "suggestion.dismissed", props: { kind: "pattern" } });
+    } else if (aiPick) dismiss(aiPick.i);
   };
 
   // A being-known moment becomes a strand with its receipts, wherever it
@@ -352,8 +388,7 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
   const dismissMoment = (m: Derived) => {
     haptics.selection();
     emit({ type: "suggestion.dismissed", props: { kind: "brain-moment" } });
-    dismissPattern("brain-" + m.derivation, today);
-    setMoments((cur) => cur.filter((x) => x.derivation !== m.derivation));
+    dismissObservation("brain-" + m.derivation, m);
   };
 
   const acceptPattern = async () => {
@@ -533,7 +568,7 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
         tone="cat-fg-slate"
         title="Couldn't Check Today's Suggestions"
         foot={aiError.reason ? <div className="pad-x"><div className="notice-why">{aiError.reason}</div></div> : undefined}
-        onDismiss={() => setAiError(null)}
+        onDismiss={() => { setAiError(null); saidAway(() => setAiError(cur => cur ?? aiError)); }}
         dismissButton
       />
     );

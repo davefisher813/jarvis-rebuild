@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider } from "../data/NotesProvider";
 import { AIService } from "../ai/AIService";
@@ -12,6 +12,15 @@ import { todayISO } from "../ai/useAIContext";
 // The suggestion card: at most ONE row, never echoing a visible Up Next
 // task. It renders headless inside Today's Heads Up stream (2026-08-19),
 // so presence is asserted on the row itself and on its dismiss control.
+
+beforeEach(() => resetToasts());
+async function undoLatest() {
+  const actions: Array<() => void> = [];
+  const stop = subscribeToast(t => { if (t?.actionLabel === "Undo" && t.onAction) actions.push(t.onAction); });
+  stop();
+  expect(actions).toHaveLength(1);
+  await act(async () => { await actions[0]!(); });
+}
 
 describe("TodaySuggestions", () => {
   it("renders nothing when AI is off and no pattern exists", () => {
@@ -38,6 +47,8 @@ describe("TodaySuggestions", () => {
     // dismissing from the corner reveals the next candidate
     fireEvent.click(screen.getByLabelText("Dismiss"));
     await waitFor(() => expect(screen.queryByText("Email Sam the Q3 Plan")).not.toBeInTheDocument());
+    await undoLatest();
+    expect(screen.getByText("Email Sam the Q3 Plan")).toBeInTheDocument();
   });
 });
 
@@ -287,6 +298,9 @@ describe("TodaySuggestions the whole day's moments (S4-Q21)", () => {
     expect(screen.queryByText(/Your Tasks Get Done Between/)).not.toBeInTheDocument();
     // One left: no queue to count.
     expect(container.querySelector(".sh2")).toBeNull();
+    await undoLatest();
+    expect(screen.getByText(/Your Tasks Get Done Between/)).toBeInTheDocument();
+    expect(container.querySelector(".sh2 .n")!.textContent).toBe("1 of 2");
   });
 
   it("accepting the shown moment writes the strand and brings the next one up", async () => {
@@ -372,6 +386,8 @@ describe("TodaySuggestions AI failure is honest, not silent (S4-Q27)", () => {
     // A button in sight, not a swipe's tray (31 December 2026).
     fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
     await waitFor(() => expect(screen.queryByText(/Couldn't Check Today's Suggestions/)).not.toBeInTheDocument());
+    await undoLatest();
+    expect(screen.getByText(/Couldn't Check Today's Suggestions/)).toBeInTheDocument();
   });
 
   it("never writes the failure to the day's cache, so the next open retries", async () => {
@@ -414,9 +430,46 @@ describe("TodaySuggestions Add always leaves a task behind", () => {
       await waitFor(() => {
         expect(probedTasks.some((t) => t.data.text === "Call the Vet Back" && t.data.due === todayISO())).toBe(true);
       });
+      await undoLatest();
+      expect(await probedSvc!.listTasks()).toHaveLength(0);
+      expect(screen.getByText("Add")).toBeInTheDocument();
     } finally {
       stop();
     }
+  });
+
+  it("moves one match once and restores both its date and its card on Undo", async () => {
+    render(<NotesProvider userId="u-suggestion-move"><TaskProbe /><TodaySuggestions ai={aiWith("Call the Vet Back")} always /></NotesProvider>);
+    const add = await screen.findByText("Add");
+    const id = (await probedSvc!.createTask("Call the vet back", { due: "2026-01-05" }))!;
+    const move = vi.spyOn(probedSvc!, "setDue");
+    fireEvent.click(add);
+    fireEvent.click(add);
+    await waitFor(() => expect(screen.queryByText("Add")).toBeNull());
+    expect(move).toHaveBeenCalledTimes(1);
+    expect((await probedSvc!.task(id))?.due).toBe(todayISO());
+    await undoLatest();
+    expect((await probedSvc!.task(id))?.due).toBe("2026-01-05");
+    expect(screen.getByText("Add")).toBeInTheDocument();
+  });
+
+  it("never claims a refused move and never guesses between two same-name tasks", async () => {
+    render(<NotesProvider userId="u-suggestion-ambiguous"><TaskProbe /><TodaySuggestions ai={aiWith("Call the Vet Back")} always /></NotesProvider>);
+    const add = await screen.findByText("Add");
+    await probedSvc!.createTask("Call the vet back");
+    const move = vi.spyOn(probedSvc!, "setDue").mockResolvedValue(false);
+    const seen: string[] = [];
+    const stop = subscribeToast(t => { if (t) seen.push(t.message); });
+    try {
+      fireEvent.click(add);
+      await waitFor(() => expect(seen).toContain(WRITE_FAILED_MESSAGE));
+      await probedSvc!.createTask("CALL THE VET BACK");
+      fireEvent.click(add);
+      await waitFor(() => expect(seen).toContain("Several Tasks Match · Choose One in All Tasks"));
+      expect(move).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("Add")).toBeInTheDocument();
+      expect((await probedSvc!.listTasks()).every(t => !t.data.due)).toBe(true);
+    } finally { stop(); }
   });
 
   it("a failed write says so and leaves the row to try again", async () => {
@@ -440,7 +493,7 @@ describe("TodaySuggestions Add always leaves a task behind", () => {
 });
 
 // Reads the live task list so the tests above can assert a real write.
-import { subscribeToast } from "../shared/toast";
+import { resetToasts, subscribeToast } from "../shared/toast";
 import { WRITE_FAILED_MESSAGE } from "../shared/guard";
 import type { TasksService, TaskItem } from "../tasks/TasksService";
 let probedTasks: TaskItem[] = [];

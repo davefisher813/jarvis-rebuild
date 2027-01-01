@@ -62,7 +62,7 @@ export async function saveReminder(
 
 // Undo an addition only while it is still the same record. An edit made in
 // the meantime must never disappear with an older receipt.
-export function offerUndoAddition(tasks: TasksService, id: string, saved: TaskData, message: string, reload?: () => Promise<void>): void {
+export function offerUndoAddition(tasks: TasksService, id: string, saved: TaskData, message: string, reload?: () => Promise<void>, restored?: () => void): void {
   showToast({
     message, actionLabel: "Undo",
     onAction: async () => {
@@ -73,6 +73,7 @@ export function offerUndoAddition(tasks: TasksService, id: string, saved: TaskDa
           return;
         }
         await tasks.deleteTask(id);
+        restored?.();
       });
       await reload?.();
     },

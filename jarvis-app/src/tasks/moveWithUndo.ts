@@ -18,6 +18,13 @@ export async function moveWithUndo(
   });
   await reload?.();
   if (!ok || !before) return;
+  offerUndoMove(svc, id, before, day, message, reload);
+}
+
+export function offerUndoMove(
+  svc: Pick<TasksService, "task" | "restoreMove">, id: string, before: TaskData,
+  day: string | null, message: string, reload?: () => Promise<unknown>, restored?: () => void,
+): void {
   showToast({
     message, actionLabel: "Undo",
     onAction: async () => {
@@ -28,6 +35,7 @@ export async function moveWithUndo(
           return;
         }
         if (!(await svc.restoreMove(id, before))) throw new Error("Day not restored");
+        restored?.();
       });
       await reload?.();
     },
