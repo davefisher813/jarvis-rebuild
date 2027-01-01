@@ -59,7 +59,7 @@ export const HIS_DAY: Scn[] = [
     ["call Kim at 3 about Friday", () => ({ add: [ev(/^call kim about friday$/i, FRI, "15:00")] })], ["remind me to call Kim about Friday at 9", () => clock(NEXT, "09:00")(true, /^call kim$/i)],
   ]),
   ...both("ZE", "Said about today, and not the date asked for", [
-    ["note: today is the big one", () => ({ add: [["note", /today is the big one/i, {}]] })], ["note: Friday is the big one", () => ({ add: [["note", /friday is the big one/i, {}]] })], ["rest day today", () => ({ add: [["event", /^rest day$/i, { date: FRI }]] })], ["day off today", () => ({ add: [["event", /^day off$/i, { date: FRI }]] })],
-    ...["what's the day today", "what day is it again", "date today", "what day of the week is today"].map((line): [string, () => Partial<Scn>] => [line, () => ({ says: /Friday, January 1, 2027/ })]),
+    ["note: today is the big one", () => ({ add: [["note", /today is the big one/i, {}]] })], ["note: Friday is the big one", () => ({ add: [["note", /friday is the big one/i, {}]] })], ["rest day today", () => ({ add: [["event", /^rest day$/i, { date: FRI }]] })], ["day off today", () => ({ add: [["event", /^day off$/i, { date: FRI }]] })], ["today's 3pm practice is at the gym", () => ({ ask: true, anyNew: true, never: /Friday, January 1, 2027/ })],
+    ...["what's the day today", "what day is it again", "date today", "what day of the week is today", "today is the 1st right"].map((line): [string, () => Partial<Scn>] => [line, () => ({ says: /Friday, January 1, 2027/ })]),
   ]),
 ];
