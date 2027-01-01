@@ -4,7 +4,7 @@ import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useRef, useState, type ReactNode } from "react";
 import type { LinkedItem } from "../../notes/types";
-import { PAGE_TABS, type PageTab, type PageSection, type PageRow, whenWords, dateWord as dateWordFor, describeRepeat, repeatRuleOf, scheduleKindOf } from "../reminders";
+import { PAGE_TABS, type PageTab, type ReminderViewKey, type PageSection, type PageRow, whenWords, dateWord as dateWordFor, describeRepeat, repeatRuleOf, scheduleKindOf } from "../reminders";
 import { actionLabelFor } from "../reminderHistory";
 import { catName, catColor } from "../../shared/categories";
 import PageHeader, { BarAction } from "../../shared/PageHeader";
@@ -75,7 +75,8 @@ export interface PageChrome {
 // sibling one screen over in Life): each view says what is actually true of
 // IT, instead of the one generic line every view used to share regardless of
 // which was open.
-const EMPTY_TITLE: Record<PageTab, string> = {
+const EMPTY_TITLE: Record<ReminderViewKey, string> = {
+  all: "No Reminders Yet",
   today: "Nothing Due Today",
   upcoming: "Nothing Coming Up",
   routines: "No Routines Yet",
@@ -172,8 +173,8 @@ export default function RemindersPage({
   onRetryLoad?: () => void;
   chrome: PageChrome;
   sections: PageSection[];
-  tab: PageTab;
-  onTab: (t: PageTab) => void;
+  tab: ReminderViewKey;
+  onTab: (t: ReminderViewKey) => void;
   query: string;
   onQuery: (q: string) => void;
   searchOpen: boolean;
@@ -344,6 +345,10 @@ export default function RemindersPage({
   // and hands the list to a panel, so the view you open least costs the line
   // nothing at all.
   const views: HeaderView[] = PAGE_TABS.map((t) => ({ key: t.key, label: t.label }));
+  // The four saved views stay where they were. The full list is also a
+  // named destination outside the menu, including after an empty search.
+  if (tab === "all") views.unshift({ key: "all", label: "All Reminders" });
+  const showAll = () => { setArea(null); onQuery(""); onTab("all"); };
   const areaIds = [...new Set(sections.flatMap((s) => s.rows.map((r) => r.category)).filter((c): c is string => !!c))];
   // The area composes with the view: it cuts the rows the view already chose,
   // and a section left with none of them is not drawn at all.
@@ -359,7 +364,7 @@ export default function RemindersPage({
       onAdd={onNew}
       views={views}
       view={tab}
-      onView={(k) => onTab(k as PageTab)}
+      onView={(k) => onTab(k as ReminderViewKey)}
       // 2026-10-04: a search is one list over EVERY reminder, whatever view
       // is open (pageSections, "a search is one section over titles and
       // areas, whatever the view"), and it already includes the done ones.
@@ -395,6 +400,9 @@ export default function RemindersPage({
         : <PageHeader title="Reminders" back={chrome.back} onBack={chrome.onBack} headActions={opts}
             hero={<PageHero kicker={dateWord} title="Reminders" lead="What HAiGEN will nudge you about, and when." />}>{header}</PageHeader>}
 
+      {!loadFailed && (tab !== "all" || !!area || !!query) && (
+        <div className="core-tools"><CoreDoor mark={lineMark("bell")} onClick={showAll}>All Reminders</CoreDoor></div>
+      )}
       {shownSections.length === 0 && loadFailed && <LoadFailed what="Your Reminders" onRetry={() => onRetryLoad?.()} />}
       {shownSections.length === 0 && !loadFailed && (
         // NO BOX ROUND A BUTTON (Dave 2026-10-05, rule 12): the empty state keeps its own words, and its one action is the

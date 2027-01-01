@@ -9,7 +9,7 @@ import { showToast } from "../shared/toast";
 export async function moveWithUndo(
   svc: Pick<TasksService, "task" | "setDue" | "restoreMove">,
   id: string, day: string | null, message: string,
-  reload?: () => Promise<void>,
+  reload?: () => Promise<unknown>,
   known?: TaskData,
 ): Promise<void> {
   const before = known ?? await svc.task(id).catch(() => null);

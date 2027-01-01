@@ -156,6 +156,7 @@ import { evidenceFromThread } from "../messages/notificationScan";
 import { addEmailMeetingOnce } from "../messages/emailSchedule";
 import { showToast } from "../shared/toast";
 import { noteScreenChange } from "../shared/screenChange";
+import { changeReminder, moveReminderWithUndo, saveReminder } from "../tasks/reminderActions";
 import { attemptWrite } from "../shared/guard";
 import RemindersStrip from "./RemindersStrip";
 import RemindersFlow from "../tasks/screens/RemindersFlow";
@@ -3728,17 +3729,8 @@ export default function TodayFlow({
     // THE TOAST NAMES WHAT IT DID (Dave 2026-10-05, the review: "Marked Done" with no item name): the reminder and its new
     // state, "Night Meds Done". Read before the write, because the tick takes the row off the strip.
     const ticked = [...reminders, ...remPick.missed].find((r) => r.id === id);
-    const ok = await attemptWrite(() => (done ? tasks.tickReminder(id, today) : tasks.untickReminder(id)));
-    await reload();
-    if (!ok || !done) return;
-    showToast({
-      message: ticked ? titleCase(ticked.text) + " Done" : "Marked Done",
-      actionLabel: "Undo",
-      onAction: async () => {
-        await attemptWrite(() => tasks.untickReminder(id));
-        await reload();
-      },
-    });
+    const message = done ? (ticked ? titleCase(ticked.text) + " Done" : "Marked Done") : "Occurrence Reopened";
+    await changeReminder(tasks, id, () => done ? tasks.tickReminder(id, today) : tasks.untickReminder(id), message, reload);
   };
   // ADJUST, NOT A FIXED TEN MINUTES (Dave 2026-09-17): the strip's pill
   // opens Choose a Better Time, and the move is the same one occurrence
@@ -3756,7 +3748,6 @@ export default function TodayFlow({
   const onDeleteReminder = async (id: string) => {
     const t = await tasks.task(id);
     if (!t?.reminder) return;
-    const kept = { text: t.text, reminder: t.reminder, category: t.category ?? "", due: t.due ?? null };
     const ok = await attemptWrite(() => tasks.deleteTask(id));
     await reload();
     if (!ok) return;
@@ -3764,44 +3755,24 @@ export default function TodayFlow({
       message: "Reminder Deleted",
       actionLabel: "Undo",
       onAction: async () => {
-        await attemptWrite(() => tasks.createReminder(kept.text, kept.reminder, kept.category, kept.due));
+        await attemptWrite(() => tasks.recreateFrom(t, id));
         await reload();
       },
     });
   };
   const moveReminder = async (id: string, toDate: string, time: string) => {
     setRemAdjust(null);
-    const ok = await attemptWrite(() => tasks.moveOccurrence(id, today, toDate, time));
-    await reload();
-    if (ok) showToast({ message: "Moved · " + (toDate === today ? "Today" : toDate) + ", " + fmtTime(time).time + " " + fmtTime(time).ap });
+    const message = "Moved · " + (toDate === today ? "Today" : toDate) + ", " + fmtTime(time).time + " " + fmtTime(time).ap;
+    await moveReminderWithUndo(tasks, id, today, toDate, time, message, reload);
   };
   // A DAY AND AN AREA, NOT JUST A CLOCK (Dave 2026-09-11: "I can't even
   // select a date for a reminder. Expand the booking options"). A reminder has
   // always been a TASK carrying a ReminderInfo, so `due` and `category` were
   // there the whole time and this door simply never wrote them.
   const onSaveReminder = async (text: string, r: ReminderInfo, extra: { due: string | null; category: string; receipt: string }) => {
-    const sheet = remSheet;
+    if (!remSheet || !(await saveReminder(tasks, remSheet.mode === "edit" ? remSheet.id : null, text, r, extra, reload))) return false;
     setRemSheet(null);
-    if (!sheet) return;
-    let ok = false;
-    if (sheet.mode === "new") {
-      ok = await attemptWrite(async () => {
-        const id = await tasks.createTask(text, { reminder: r, category: extra.category, due: extra.due });
-        return !!id;
-      });
-    } else {
-      ok = await attemptWrite(async () => {
-        await tasks.editText(sheet.id, text);
-        await tasks.editReminder(sheet.id, r);
-        await tasks.setDue(sheet.id, extra.due);
-        await tasks.setCategory(sheet.id, extra.category);
-        await tasks.logReminderEvent(sheet.id, "edited");
-      });
-    }
-    await reload();
-    // THE RECEIPT IS CONCRETE (the reminders rebuild, 2026-09-15): the next
-    // moment it fires, or the word Unscheduled, never a generic "Saved".
-    if (ok) showToast({ message: extra.receipt });
+    return true;
   };
   // B4 (2026-09-04): "If You Miss It" defaults every reminder to "Ask Again
   // in 15m" (ReminderSheet.tsx's onMiss "nag"), but nothing ever read that
@@ -3826,10 +3797,7 @@ export default function TodayFlow({
     // answering false (the reminder was deleted elsewhere) counted as a
     // success too, so the person was told it would ask again when nothing
     // had moved. Only a write that landed says so.
-    const ok = await attemptWrite(async () => { if (!(await tasks.snoozeReminder(id, to, today))) throw new Error("reminder missing"); });
-    await reload();
-    if (!ok) return;
-    showToast({ message: "Asking Again at " + fmtTime(to).time + " " + fmtTime(to).ap });
+    await changeReminder(tasks, id, () => tasks.snoozeReminder(id, to, today), "Asking Again at " + fmtTime(to).time + " " + fmtTime(to).ap, reload);
   };
   // The Ask Again verb the missed cards carried ("If You Miss It" promises
   // it, §Q.8) lives on the Missed sheet's rows now (RemindersStrip).
@@ -4475,7 +4443,7 @@ export default function TodayFlow({
         initial={remSheet.mode === "edit" ? { text: remSheet.text, reminder: remSheet.reminder, due: remSheet.due, category: remSheet.category } : undefined}
         categories={categories.map((c) => ({ id: c.id, name: c.name, color: c.color as string }))}
         defaultFollowUp={defaultFollowUp}
-        onSave={(text, r, extra) => void onSaveReminder(text, r, extra)}
+        onSave={onSaveReminder}
         onOpenLinked={onOpenEntity ? openLinked : undefined}
         linkCandidates={linkCandidates}
         today={today}

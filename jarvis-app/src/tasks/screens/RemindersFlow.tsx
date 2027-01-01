@@ -7,10 +7,11 @@ import { useTasks, useProfile, useNotes, useDecisions, usePeople, useSchedule, u
 import type { TaskItem } from "../TasksService";
 import type { ReminderInfo, LinkedItem } from "../../notes/types";
 import type { ProfileData } from "../../profile/types";
-import { pageSections, pageCounts, nextOccurrence, runsOn, isDone, scheduleKindOf, type PageTab } from "../reminders";
+import { pageSections, pageCounts, nextOccurrence, runsOn, isDone, finishedReminder, scheduleKindOf, type ReminderViewKey } from "../reminders";
 import { catName } from "../../shared/categories";
 import { todayISO } from "../grouping";
 import { nowHHMM } from "../../today/todayData";
+import { changeReminder, moveReminderWithUndo, restoreReminderWithUndo, saveReminder as writeReminder } from "../reminderActions";
 import { attemptWrite } from "../../shared/guard";
 import { armTaskReminders } from "../armReminders";
 import { showToast } from "../../shared/toast";
@@ -67,7 +68,7 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
   // The list's last line and the Trash it opens, standing on reminders (E1, E6).
   const deleted = useRecentlyDeleted(pageless ? null : KIND_REMINDER, "Reminders", items, () => void reloadRef.current());
   const [cats, setCats] = useState<{ id: string; name: string; color: string }[]>([]);
-  const [tab, setTab] = useState<PageTab>("today");
+  const [tab, setTab] = useState<ReminderViewKey>("today");
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -144,34 +145,26 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
 
   // ---- the writes, each with its word ----
   const tick = async (id: string, done: boolean) => {
-    const ok = await attemptWrite(() => (done ? tasks.tickReminder(id, today) : tasks.untickReminder(id)));
-    await reload();
-    if (!ok) return;
-    if (done) showToast({ message: "Done · In Done for Today", actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasks.untickReminder(id)); await reload(); } });
-    else showToast({ message: "Occurrence Reopened" });
+    await changeReminder(tasks, id, () => done ? tasks.tickReminder(id, today) : tasks.untickReminder(id),
+      done ? "Done · In Done for Today" : "Occurrence Reopened", reload);
   };
   const move = async (id: string, fromDate: string, toDate: string, time: string) => {
-    const ok = await attemptWrite(() => tasks.moveOccurrence(id, fromDate, toDate, time));
-    await reload();
+    const t = fmtTime(time);
+    const message = `Moved · ${toDate === today ? "Today" : toDate === addDay(today) ? "Tomorrow" : toDate}, ${t.time} ${t.ap}`;
     setSnoozeId(null);
-    if (ok) { const t = fmtTime(time); showToast({ message: `Moved · ${toDate === today ? "Today" : toDate === addDay(today) ? "Tomorrow" : toDate}, ${t.time} ${t.ap}` }); }
+    await moveReminderWithUndo(tasks, id, fromDate, toDate, time, message, reload);
   };
   const skip = async (id: string, date: string) => {
-    const ok = await attemptWrite(() => tasks.skipReminderOccurrence(id, date));
-    await reload();
     setDetailId(null);
-    if (ok) showToast({ message: "Occurrence Skipped · The Series Continues", actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasks.restoreOccurrence(id, date)); await reload(); } });
+    await changeReminder(tasks, id, () => tasks.skipReminderOccurrence(id, date), "Occurrence Skipped · The Series Continues", reload);
   };
   const restore = async (id: string, date: string) => {
-    const ok = await attemptWrite(() => tasks.restoreOccurrence(id, date));
-    await reload();
-    if (ok) showToast({ message: "Occurrence Restored" });
+    setDetailId(null);
+    await restoreReminderWithUndo(tasks, id, date, reload);
   };
   const pause = async (id: string, paused: boolean) => {
-    const ok = await attemptWrite(() => tasks.pauseReminder(id, paused));
-    await reload();
     setDetailId(null);
-    if (ok) showToast({ message: paused ? "Reminder Paused · No Alerts Until You Resume" : "Reminder Resumed", actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasks.pauseReminder(id, !paused)); await reload(); } });
+    await changeReminder(tasks, id, () => tasks.pauseReminder(id, paused), paused ? "Reminder Paused · No Alerts Until You Resume" : "Reminder Resumed", reload);
   };
   const keepSchedule = async (id: string) => {
     const ok = await attemptWrite(() => tasks.logReminderEvent(id, "keptSchedule"));
@@ -183,10 +176,9 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
     setConfirmDelete(null);
     setDetailId(null);
     if (!t?.data.reminder) return;
-    const kept = { text: t.data.text, reminder: t.data.reminder, category: t.data.category ?? "", due: t.data.due ?? null };
     const ok = await attemptWrite(() => tasks.deleteTask(id));
     await reload();
-    if (ok) showToast({ message: "Reminder Deleted", actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasks.createReminder(kept.text, kept.reminder, kept.category, kept.due)); await reload(); } });
+    if (ok) showToast({ message: "Reminder Deleted", actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasks.recreateFrom(t.data, id)); await reload(); } });
   };
   const exportOne = async (id: string) => {
     const t = itemOf(id);
@@ -201,26 +193,11 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
   const openLinked = (link: LinkedItem) => { onOpenEntity?.(link.type === "contact" ? "person" : link.type, link.id); };
   const saveReminder = async (text: string, r: ReminderInfo, extra: { due: string | null; category: string; receipt: string }) => {
     const s = sheet;
+    if (!s || !(await writeReminder(tasks, s.mode === "edit" ? s.id : null, text, r, extra, reload))) return false;
     setSheet(null);
-    if (!s) return;
-    let ok = false;
-    if (s.mode === "new") {
-      ok = await attemptWrite(async () => !!(await tasks.createTask(text, { reminder: r, category: extra.category, due: extra.due })));
-    } else {
-      ok = await attemptWrite(async () => {
-        await tasks.editText(s.id, text);
-        await tasks.editReminder(s.id, r);
-        await tasks.setDue(s.id, extra.due);
-        await tasks.setCategory(s.id, extra.category);
-        await tasks.logReminderEvent(s.id, "edited");
-      });
-    }
-    await reload();
     if (s.mode === "edit" && s.id === editId) onEditDone?.();
-    if (ok) {
-      showToast({ message: extra.receipt });
-      if (s.mode === "new") setTab(r.scheduleKind === "unscheduled" || (r.startDate && r.startDate > today) ? "upcoming" : "today");
-    }
+    if (s.mode === "new") setTab(r.scheduleKind === "unscheduled" || (r.startDate && r.startDate > today) ? "upcoming" : "today");
+    return true;
   };
   const saveSettings = async (p: ReminderPrefs) => {
     setSettingsOpen(false);
@@ -285,7 +262,7 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
           now={now}
           onClose={() => setDetailId(null)}
           onOpenLinked={onOpenEntity ? openLinked : undefined}
-          onComplete={(id) => { const t = itemOf(id); void tick(id, !(t?.data.reminder && isDone(t.data.reminder, today))); setDetailId(null); }}
+          onComplete={(id) => { const t = itemOf(id); void tick(id, !(t?.data.reminder && finishedReminder(t.data.reminder, today))); setDetailId(null); }}
           onSnooze={(id) => { setDetailId(null); setSnoozeId(id); }}
           onEdit={(id) => { setDetailId(null); setSheet({ mode: "edit", id }); }}
           onPause={(id, paused) => void pause(id, paused)}
@@ -309,7 +286,7 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
           today={today}
           nowHHMM={now}
           onOpenLinked={onOpenEntity ? openLinked : undefined}
-          onSave={(text, r, extra) => void saveReminder(text, r, extra)}
+          onSave={saveReminder}
           onCancel={() => { setSheet(null); if (editId) onEditDone?.(); }}
         />
       )}

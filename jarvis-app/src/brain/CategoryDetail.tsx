@@ -56,6 +56,7 @@ import { fmtTime, addMinutes, addDays, eventsForDate } from "../schedule/calenda
 import { comingUpFor, gymDoorOn, type UpcomingRow } from "./comingUp";
 import { FIFTEEN } from "../tasks/rightNow";
 import { attemptWrite } from "../shared/guard";
+import { changeReminder } from "../tasks/reminderActions";
 import { moveWithUndo } from "../tasks/moveWithUndo";
 import { unfileArea, refileArea, type Unfiled } from "../categories/unfile";
 import { buildParentIndex, parentForTask } from "../life/parent";
@@ -1411,9 +1412,8 @@ export default function CategoryDetail({
     const t = allTasks.find((x) => x.id === id);
     if (t?.data.reminder) {
       const done = isDone(t.data.reminder, today);
-      const ok = await attemptWrite(() => (done ? tasksSvc.untickReminder(id) : tasksSvc.tickReminder(id, today)));
-      await reload();
-      if (ok && !done) showToast({ message: "Reminder Completed", actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasksSvc.untickReminder(id)); await reload(); } });
+      await changeReminder(tasksSvc, id, () => done ? tasksSvc.untickReminder(id) : tasksSvc.tickReminder(id, today),
+        done ? "Occurrence Reopened" : "Reminder Completed", reload);
       return;
     }
     const before = await tasksSvc.task(id);

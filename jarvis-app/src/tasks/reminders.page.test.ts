@@ -118,6 +118,15 @@ describe("a one-time reminder is always somewhere on the page", () => {
     expect(labels("done")).toEqual({ "Completed Earlier": ["old2"] });
     expect(pageSections(items, "done", DAY, "12:00")[0]!.rows[0]).toMatchObject({ date: "2026-09-13", state: "done" });
   });
+  it("All Reminders shows every record once and search keeps the same completion state", () => {
+    const all = pageSections(items, "all", DAY, "12:00").flatMap(s => s.rows);
+    expect(all.map(r => r.id).sort()).toEqual(items.map(t => t.id).sort());
+    const past = all.find(r => r.id === "old2");
+    expect(past).toMatchObject({ state: "done", done: true, date: "2026-09-13" });
+    expect(pageSections(items, "today", DAY, "12:00", "plumber")[0]?.rows).toEqual([past]);
+    expect(all.find(r => r.id === "old1")).toMatchObject({ state: "open", goneBy: true });
+    expect(pageSections([], "all", DAY, "12:00")).toEqual([]);
+  });
   it("every reminder is on at least one view, and each view says how many it holds", () => {
     const seen = new Set((["today", "upcoming", "routines", "done"] as PageTab[]).flatMap((t) => pageSections(items, t, DAY, "12:00").flatMap((s) => s.rows.map((r) => r.id))));
     expect([...seen].sort()).toEqual(items.map((i) => i.id).sort());

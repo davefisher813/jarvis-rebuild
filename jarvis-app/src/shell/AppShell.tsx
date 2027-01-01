@@ -102,6 +102,7 @@ import { usePlaceOpen, placesOpen } from "./whereOpen";
 import { RECORD_CHECK_MS, destinationAsked, explicitDestinationAtBoot, keepPlace, returnPlace, useSpotOpen, type Kept, type LifeList, type OpenRecord, type Place } from "./lastPlace";
 import { useSessionOpen } from "../gym/sessionChrome";
 import { attemptWrite } from "../shared/guard";
+import { changeReminder } from "../tasks/reminderActions";
 import { moveWithUndo } from "../tasks/moveWithUndo";
 import { useAppearance, type Appearance } from "../appearance/AppearanceProvider";
 import { SETTING_APPEARANCE, SETTING_DONE_CLEARING, SETTING_EMAIL_TASKS, SETTING_FEEDBACK } from "../data/SettingsService";
@@ -661,15 +662,24 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     if (!t) return; // deleted since the banner was scheduled
     if (t.reminder) {
       if (isReminderDone(t.reminder, todayISO())) return;
-      const ok = await attemptWrite(() => tasks.tickReminder(taskId, todayISO()));
-      if (ok) showToast({ message: `Ticked ${t.text}` });
+      await changeReminder(tasks, taskId, () => tasks.tickReminder(taskId, todayISO()), `Ticked ${t.text}`);
       return;
     }
     if (t.done) return;
     // A SET, NOT A FLIP (issue 102): finished elsewhere since the banner was
     // read stays finished, and a refused write never says Completed.
-    const ok = await attemptWrite(async () => { if (!(await tasks.completeTask(taskId)).ok) throw new Error("not written"); });
-    if (ok) showToast({ message: `Completed ${t.text}` });
+    let changed = false;
+    const ok = await attemptWrite(async () => {
+      const result = await tasks.completeTask(taskId);
+      if (!result.ok) throw new Error("not written");
+      changed = result.changed;
+    });
+    if (ok && changed) showToast({
+      message: `Completed ${t.text}`, actionLabel: "Undo",
+      onAction: () => void attemptWrite(async () => {
+        if (!(await tasks.restoreCompletion(taskId, t))) throw new Error("not restored");
+      }),
+    });
   };
 
   // SNOOZE FROM THE BANNER (the reminders rebuild, push C): fifteen minutes
@@ -681,8 +691,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     const today = todayISO();
     if (isReminderDone(t.reminder, today)) return;
     const to = snoozeTime(nowHHMM(), BANNER_SNOOZE_MIN);
-    const ok = await attemptWrite(() => tasks.snoozeReminder(taskId, to, today));
-    if (ok) showToast({ message: `Snoozed ${t.text} · ${minutesLabel(BANNER_SNOOZE_MIN)}` });
+    await changeReminder(tasks, taskId, () => tasks.snoozeReminder(taskId, to, today), `Snoozed ${t.text} · ${minutesLabel(BANNER_SNOOZE_MIN)}`);
   };
   // OPEN FROM THE BANNER: the linked item when there is one (opening never
   // completes the reminder), otherwise the reminder on Today. Either way
