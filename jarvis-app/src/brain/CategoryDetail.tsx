@@ -2638,7 +2638,7 @@ export default function CategoryDetail({
             let prior: Unfiled = { tasks: [], events: [], notes: [], projects: [], people: [] };
             const ok = await attemptWrite(async () => {
               prior = await unfileArea(categoryId, tasksSvc, schedule, notesSvc, projectsSvc, peopleSvc);
-              await catsSvc.remove(categoryId);
+              await catsSvc.remove(categoryId, { area: prior });
             });
             if (!ok) return;
             onChanged?.();

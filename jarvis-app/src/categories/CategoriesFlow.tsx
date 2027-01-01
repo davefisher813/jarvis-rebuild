@@ -71,7 +71,7 @@ export default function CategoriesFlow({ onBack, back }: { onBack: () => void; /
     let prior: Unfiled = { tasks: [], events: [], notes: [], projects: [], people: [] };
     const ok = await attemptWrite(async () => {
       prior = await unfileArea(id, tasks, schedule, notes, projects, people);
-      await categories.remove(id);
+      await categories.remove(id, { area: prior });
     });
     if (!ok) return;
     setSheet({ kind: "closed" });

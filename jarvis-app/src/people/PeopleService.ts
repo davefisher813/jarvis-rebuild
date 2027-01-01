@@ -1,3 +1,4 @@
+import { removeFiled, type Filing } from "../data/trashLinks";
 import type { Store, ItemData } from "@core";
 import { ENTITY_PERSON, type Person, type PersonData, type PersonGroup } from "./types";
 import { relinkPerson, unrelink as unrelinkRows, type Relinked } from "./relink";
@@ -72,8 +73,8 @@ export class PeopleService {
     await unrelinkRows(this.store, this.ownerId, rows);
   }
 
-  async remove(id: string): Promise<void> {
-    await this.store.delete(this.ownerId, id);
+  async remove(id: string, filing?: Filing): Promise<void> {
+    await removeFiled(this.store, this.ownerId, id, filing);
     this.onEvent({ type: "entity.deleted", entityType: ENTITY_PERSON, entityId: id });
   }
 

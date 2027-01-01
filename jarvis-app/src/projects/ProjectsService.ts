@@ -1,3 +1,4 @@
+import { removeFiled, type Filing } from "../data/trashLinks";
 import type { Store, ItemData } from "@core";
 import { ENTITY_PROJECT, type Project, type ProjectData } from "./types";
 import { normalizeProject, needsRepair } from "./backfill";
@@ -57,5 +58,5 @@ export class ProjectsService {
     this.onEvent({ type: "entity.updated", entityType: ENTITY_PROJECT, entityId: id });
     return true;
   }
-  async remove(id: string): Promise<void> { await this.store.delete(this.ownerId, id); this.onEvent({ type: "entity.deleted", entityType: ENTITY_PROJECT, entityId: id }); }
+  async remove(id: string, filing?: Filing): Promise<void> { await removeFiled(this.store, this.ownerId, id, filing); this.onEvent({ type: "entity.deleted", entityType: ENTITY_PROJECT, entityId: id }); }
 }

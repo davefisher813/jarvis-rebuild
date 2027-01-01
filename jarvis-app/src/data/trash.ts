@@ -1,3 +1,4 @@
+import { restoreFiling, type Filing } from "./trashLinks";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ItemData, Store } from "@core";
 import { ENTITY_TASK } from "../notes/types";
@@ -27,7 +28,7 @@ export const TRASH_TYPES: readonly string[] = [ENTITY_TASK, ENTITY_EVENT, ENTITY
 /** The Tracker's made-up sample rows are nobody's, so taking them out is not a delete of his. */
 const isSample = (d: ItemData): boolean => (d as { sample?: unknown }).sample === true;
 
-export interface TrashEntry { id: string; entityType: string; data: ItemData; deletedAt: string }
+export interface TrashEntry { filing?: Filing; id: string; entityType: string; data: ItemData; deletedAt: string }
 
 const TABLE = "scalar_setting";
 const PREFIX = "trash.";
@@ -154,7 +155,9 @@ export class TrashService {
 
   /** The record as it was, under its own id, so everything that still points at it finds it. */
   async restore(e: TrashEntry): Promise<void> {
+    if (!this.fresh(e)) throw new Error("This record has expired");
     await this.store.create(this.ownerId, e.entityType, e.data, e.id);
+    if (e.filing) await restoreFiling(this.store, this.ownerId, e.id, e.filing);
     await this.forget(e.id);
   }
 
@@ -191,10 +194,10 @@ export function withTrash(store: Store, client: SupabaseClient | null, ownerId: 
   wrapped.set(store, trash);
   const del = store.delete.bind(store);
   const create = store.create.bind(store);
-  store.delete = async (owner, id) => {
+  store.delete = async (owner, id, filing?: Filing) => {
     const was = owner === ownerId && quiet === 0 ? await store.read(owner, id).catch(() => null) : null;
     await del(owner, id);
-    if (was && TRASH_TYPES.includes(was.entityType) && !isSample(was.data)) void trash.keep({ id, entityType: was.entityType, data: was.data, deletedAt: new Date().toISOString() });
+    if (was && TRASH_TYPES.includes(was.entityType) && !isSample(was.data)) void trash.keep({ id, ...(filing ? { filing } : {}), entityType: was.entityType, data: was.data, deletedAt: new Date().toISOString() });
   };
   store.create = async (owner, type, data, id) => {
     const made = await create(owner, type, data, id);

@@ -1,3 +1,4 @@
+import { removeFiled, type Filing } from "../data/trashLinks";
 import type { Store, ItemData } from "@core";
 import type { EventInput } from "../events";
 import { ENTITY_CATEGORY, type Category, type CategoryData, type ColorSlot } from "./types";
@@ -79,8 +80,8 @@ export class CategoriesService {
     return newId;
   }
 
-  async remove(id: string): Promise<void> {
-    await this.store.delete(this.ownerId, id);
+  async remove(id: string, filing?: Filing): Promise<void> {
+    await removeFiled(this.store, this.ownerId, id, filing);
     this.onEvent({ type: "entity.deleted", entityType: ENTITY_CATEGORY, entityId: id });
   }
 

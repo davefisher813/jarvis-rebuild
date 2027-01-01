@@ -300,14 +300,14 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
           const p = await k.projects?.get(id);
           if (!p || !k.projects) return null;
           const under = await unfileProject(id, tasks);
-          await k.projects.remove(id);
+          await k.projects.remove(id, { project: under });
           return whole(p.data, under.tasks.map((t) => t.id));
         }
         case "goal": {
           const g = await k.goals?.get(id);
           if (!g || !k.goals) return null;
           const under = k.projects ? await unfileGoal(id, k.projects) : { projects: [] };
-          await k.goals.remove(id);
+          await k.goals.remove(id, { goal: under });
           return whole(g.data, under.projects.map((p) => p.id));
         }
         case "person": { const p = await k.people?.get(id); if (!p || !k.people) return null; await k.people.remove(id); return whole(p.data); }
@@ -351,8 +351,8 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
         case "task": case "reminder": await tasks.deleteTask(id); return true;
         case "event": await events().deleteEvent(id); return true;
         case "note": return k.notes.trashNote(id);
-        case "project": if (!k.projects) return false; await unfileProject(id, tasks); await k.projects.remove(id); return true;
-        case "goal": if (!k.goals) return false; if (k.projects) await unfileGoal(id, k.projects); await k.goals.remove(id); return true;
+        case "project": if (!k.projects) return false; await k.projects.remove(id, { project: await unfileProject(id, tasks) }); return true;
+        case "goal": if (!k.goals) return false; await k.goals.remove(id, k.projects ? { goal: await unfileGoal(id, k.projects) } : undefined); return true;
         case "person": if (!k.people) return false; await k.people.remove(id); return true;
         case "bill": return !!await k.ledger?.removeBill(id);
         case "decision": await decisions.remove(id); return true;

@@ -260,3 +260,28 @@ describe("the file a deleted message carried", () => {
     await expect(real.clear("m1")).rejects.toThrow();
   });
 });
+
+it("restores a deleted project’s filing after reloading without overwriting a later move", async () => {
+  localStorage.clear();
+  const { store, trash } = rig();
+  const { ProjectsService } = await import("../projects/ProjectsService");
+  const p = await store.create(U, "project", { title: "Example" });
+  const tasks = await Promise.all(["", "another"].map(projectId => store.create(U, "task", { text: "Changed", projectId })));
+  await new ProjectsService(store, U).remove(p, { project: { tasks: tasks.map(id => ({ id })) } });
+  await trash.restore(JSON.parse(JSON.stringify((await trash.list())[0])));
+  expect((await store.read(U, tasks[0]!))?.data).toMatchObject({ text: "Changed", projectId: p });
+  expect((await store.read(U, tasks[1]!))?.data.projectId).toBe("another");
+});
+
+it("restores area order and decision links but leaves a refiled note alone", async () => {
+  const { restoreFiling } = await import("./trashLinks");
+  const { store } = rig();
+  const t = await store.create(U, "task", { category: "b" });
+  const n = await store.create(U, "note", { category: "c" });
+  const d = await store.create(U, "decision_record", {});
+  await restoreFiling(store, U, "a", { area: { tasks: [{ id: t, categories: ["a", "b"] }], notes: [{ id: n, category: "a" }], events: [], projects: [], people: [] } });
+  expect((await store.read(U, t))?.data).toMatchObject({ category: "a", extraCategories: ["b"] });
+  expect((await store.read(U, n))?.data.category).toBe("c");
+  await restoreFiling(store, U, "p", { person: { tasks: [], decisions: [{ id: d, label: "Example" }] } });
+  expect((await store.read(U, d))?.data.linkedId).toBe("p");
+});

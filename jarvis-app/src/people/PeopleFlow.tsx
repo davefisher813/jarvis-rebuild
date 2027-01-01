@@ -401,7 +401,7 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
     let unfiled: UnfiledFromPerson = { tasks: [], decisions: [] };
     const ok = await attemptWrite(async () => {
       unfiled = await unfilePerson(keptId, tasksSvc, decisionsSvc);
-      await people.remove(keptId);
+      await people.remove(keptId, { person: unfiled });
     });
     if (!ok) return; // the sheet stays open rather than closing over a failure
     setSheet({ kind: "closed" });

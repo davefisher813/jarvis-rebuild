@@ -497,7 +497,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
     const ok = await attemptWrite(async () => {
       if (kind === "project") unfiledTasks = await unfileProject(id, tasksSvc);
       else unfiledProjects = await unfileGoal(id, projectsSvc);
-      await svc.remove(id);
+      await svc.remove(id, kind === "project" ? { project: unfiledTasks } : { goal: unfiledProjects });
     });
     if (!ok) return; // attemptWrite already said what went wrong; sheet stays open
     close();
