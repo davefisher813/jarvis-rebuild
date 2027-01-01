@@ -304,7 +304,7 @@ export function moveToSection(userId: string, id: string, key: SectionKey | null
 
 /** What a move remembers about its message so Settings can name it without the inbox loaded: never a body, only the row's
  *  own subject and sender, which are already on this device. */
-export interface MoveInfo { previous?: SectionKey | null; destination?: SectionKey; subject: string; from: string; at: string }
+export interface MoveInfo { revision?: string; reversed?: boolean; previous?: SectionKey | null; destination?: SectionKey; subject: string; from: string; at: string }
 export interface SectionMove { id: string; key: SectionKey; subject: string | null; from: string | null; at: string | null }
 
 const moveInfoKey = (userId: string) => `jarvis.email.sectionMoveInfo.v1:${userId}`;
@@ -316,20 +316,31 @@ function loadMoveInfo(userId: string, storage: Store | null): Record<string, Mov
   } catch { return {}; }
 }
 
-/** Move to Section from the Email tab: the override, and the words Settings will name it by. Null puts it back. */
+// The sort time belongs to the original move. Undo restores that time but is
+// itself a NEW change, based on the specific move the person saw.
+export function moveRevision(user: string, id: string, storage: Store | null = typeof localStorage !== "undefined" ? localStorage : null) {
+  const info = loadMoveInfo(user, storage)[id];
+  return info?.revision ?? info?.at;
+}
 export function recordMove(userId: string, row: Pick<InboxRow, "id" | "subject" | "from_name" | "from_address">, key: SectionKey | null,
-  now: Date = new Date(), storage: Store | null = typeof localStorage !== "undefined" ? localStorage : null): Overrides {
-  const previous = loadOverrides(userId, storage)[row.id] ?? null;
-  const next = moveToSection(userId, row.id, key, storage);
+  now: Date = new Date(), storage: Store | null = typeof localStorage !== "undefined" ? localStorage : null,
+  undo?: { revision: string; displayedAt: string | null }): Overrides {
+  const current = loadOverrides(userId, storage);
+  const previous = current[row.id] ?? null;
   const info = { ...loadMoveInfo(userId, storage) };
-  if (typeof localStorage !== "undefined" && storage === localStorage) {
-    const basis = info[row.id]?.at;
-    const at = new Date(Math.max(now.getTime(), basis ? (Date.parse(basis) || 0) + 1 : 0)).toISOString();
-    queueReceipts(userId, [], { id: row.id, previous, destination: key, at, ...(basis ? { basis } : {}) });
-  }
-  if (key) info[row.id] = { previous, destination:key, subject: row.subject, from: row.from_name.trim() || row.from_address, at: now.toISOString() };
-  else delete info[row.id];
+  const basis = info[row.id]?.revision ?? info[row.id]?.at;
+  if (undo && basis !== undo.revision) return current;
+  const at = new Date(Math.max(now.getTime(), basis ? (Date.parse(basis) || 0) + 1 : 0)).toISOString();
+  const displayedAt = undo?.displayedAt || now.toISOString();
+  const next = moveToSection(userId, row.id, key, storage);
+  // Keep a revision even when returning to the automatic section. A quick
+  // Undo on that change must still compare against its own predecessor.
+  info[row.id] = key ? { previous, destination: key, subject: row.subject, from: row.from_name.trim() || row.from_address,
+    at: displayedAt, revision: at, reversed: !!undo } : { at, revision: at, subject: "", from: "" };
   try { storage?.setItem(moveInfoKey(userId), JSON.stringify(info)); } catch { /* private mode */ }
+  if (typeof localStorage !== "undefined" && storage === localStorage)
+    queueReceipts(userId, [], { id: row.id, previous, destination: key, at, ...(basis ? { basis } : {}),
+      ...(undo ? { displayedAt, reversed: true } : {}) });
   return next;
 }
 
@@ -343,7 +354,7 @@ export function listMoves(userId: string, known: readonly Pick<InboxRow, "id" | 
     .map(([id, key]) => {
       const i = info[id];
       const r = rows.get(id);
-      return { id, key, subject: i?.subject ?? r?.subject ?? null, from: i?.from ?? (r ? r.from_name.trim() || r.from_address : null), at: i?.at ?? null };
+      return { id, key, subject: i?.subject || r?.subject || null, from: i?.from || (r ? r.from_name.trim() || r.from_address : null), at: i?.at ?? null };
     })
     .sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "") || a.id.localeCompare(b.id));
 }
@@ -398,13 +409,13 @@ export function sectionSummary(key: SectionKey, rows: readonly (Facts & Pick<Inb
   return s;
 }
 
-// Local section moves only. The stored destination must match the independently read override.
+// Only the latest unreversed move inside the seven-day Undo window.
 export function moveReceipts(user:string, now=Date.now(), storage: Store|null=typeof localStorage !== "undefined" ? localStorage : null) {
   const info=loadMoveInfo(user,storage);
   return listMoves(user,[],storage).filter(m=>{
     const i=info[m.id];
     const age=now-Date.parse(m.at ?? "");
-    return i && i.destination===m.key && i.previous!==undefined && i.previous!==m.key && age>=0 && age<86400000;
+    return i && !i.reversed && i.destination===m.key && i.previous!==undefined && i.previous!==m.key && age>=0 && age<7*86400000;
   });
 }
 
@@ -412,20 +423,16 @@ export function reverseReceipt(user:string, move:SectionMove, now=Date.now(), st
   const info=loadMoveInfo(user,storage);
   const i=info[move.id];
   if(!i || i.previous===undefined || !moveReceipts(user,now,storage).some(m=>m.id===move.id && m.at===move.at && m.key===move.key)) return false;
-  moveToSection(user,move.id,i.previous,storage);
-  if((loadOverrides(user,storage)[move.id]??null)!==i.previous) return false;
-  if (typeof localStorage !== "undefined" && storage === localStorage)
-    queueReceipts(user, [], { id: move.id, previous: move.key, destination: i.previous, at: new Date(now).toISOString(), basis: i.at });
-  delete info[move.id];
-  try { storage?.setItem(moveInfoKey(user),JSON.stringify(info)); } catch { /* destination check excludes stale metadata */ }
-  return true;
+  recordMove(user, { id: move.id, subject: i.subject, from_name: i.from, from_address: "" },
+    i.previous, new Date(now), storage, { revision: i.revision ?? i.at, displayedAt: null });
+  return (loadOverrides(user,storage)[move.id]??null)===i.previous;
 }
 
 export function existingMailMoves(owner: string): MailMove[] {
   const info = loadMoveInfo(owner, localStorage);
   return listMoves(owner).flatMap(m => {
     const i = info[m.id];
-    return i?.destination === m.key && i.at ? [{ id: m.id, destination: m.key, previous: i.previous ?? null, at: i.at }] : [];
+    return i?.destination === m.key && i.at ? [{ id: m.id, destination: m.key, previous: i.previous ?? null, at: i.revision ?? i.at, displayedAt: i.at, reversed: !!i.reversed }] : [];
   });
 }
 
@@ -433,11 +440,17 @@ export function applyMailMoves(owner: string, moves: MailMove[], pending: Set<st
   const info = loadMoveInfo(owner, localStorage), overrides = loadOverrides(owner);
   for (const m of moves) {
     if (pending.has(m.id) || !Number.isFinite(Date.parse(m.at)) || Object.hasOwn(Object.prototype, m.id)) continue;
-    if (m.destination === null) { delete overrides[m.id]; delete info[m.id]; continue; }
+    const revision = new Date(m.at).toISOString();
+    if (m.destination === null) {
+      delete overrides[m.id];
+      info[m.id] = { at: revision, revision, subject: "", from: "" };
+      continue;
+    }
     if (!SECTION_KEYS.includes(m.destination)) continue;
     overrides[m.id] = m.destination;
     const prior = info[m.id];
-    info[m.id] = { at: new Date(m.at).toISOString(), destination: m.destination, previous: m.previous,
+    const at = m.displayedAt && Number.isFinite(Date.parse(m.displayedAt)) ? new Date(m.displayedAt).toISOString() : revision;
+    info[m.id] = { at, revision, reversed: !!m.reversed, destination: m.destination, previous: m.previous,
       subject: prior?.subject ?? "", from: prior?.from ?? "" };
   }
   localStorage.setItem(overridesKey(owner), JSON.stringify(overrides));

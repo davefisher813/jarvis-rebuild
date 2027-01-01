@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, it, expect } from "vitest";
-import { applyMailMoves, loadOverrides, moveReceipts, recordMove, reverseReceipt } from "../email/sections";
+import { applyMailMoves, listMoves, loadOverrides, moveReceipts, recordMove, reverseReceipt } from "../email/sections";
 import { markReviewed, reviewed, storeReviews } from "../today/reviewed";
 import { pendingReceipts, settledReceipts } from "./receiptQueue";
 
@@ -42,4 +42,30 @@ it("bounds the local view after a bulk review and a server refresh without dropp
   expect(pendingReceipts("a").reviews).toEqual([...ids, "new"]);
   storeReviews("a", ["remote", "remote", ...ids]);
   expect([...reviewed("a")]).toEqual(["remote", ...ids.slice(0, 199)]);
+});
+
+it("preserves the original sort time when Undo crosses devices and compares the next edit with the undo revision", () => {
+  const row = { id: "m", subject: "", from_name: "", from_address: "" };
+  const start = Date.now() - 10000;
+  recordMove("a", row, "money", new Date(start));
+  recordMove("a", row, "schedule", new Date(start + 100));
+  const basis = pendingReceipts("a").moves.at(-1)!.at;
+  recordMove("a", row, "money", new Date(start + 200), localStorage, { revision: basis, displayedAt: new Date(start).toISOString() });
+  const undo = pendingReceipts("a").moves.at(-1)!;
+  expect(undo).toMatchObject({ previous: "schedule", destination: "money", at: new Date(start + 200).toISOString(), basis, reversed: true });
+  localStorage.clear();
+  applyMailMoves("a", [undo], new Set());
+  expect(moveReceipts("a")).toEqual([]);
+  expect(listMoves("a")[0]?.at).toBe(new Date(start).toISOString());
+  recordMove("a", row, "lists", new Date(start + 300));
+  expect(pendingReceipts("a").moves[0]?.basis).toBe(undo.at);
+  recordMove("a", row, "money", new Date(start + 400), localStorage, { revision: basis, displayedAt: null });
+  expect(loadOverrides("a").m).toBe("lists");
+});
+
+it("expires Undo after 168 elapsed hours", () => {
+  const now = Date.now();
+  recordMove("a", { id: "m", subject: "", from_name: "", from_address: "" }, "other", new Date(now));
+  expect(moveReceipts("a", now + 7 * 86400000 - 1)).toHaveLength(1);
+  expect(moveReceipts("a", now + 7 * 86400000)).toHaveLength(0);
 });

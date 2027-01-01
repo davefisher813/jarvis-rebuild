@@ -1,6 +1,6 @@
 // The queue is per signed-in account. No email words, names, or chat text.
 import type { SectionKey } from "../email/sections";
-export type MailMove = { id: string; previous: SectionKey | null; destination: SectionKey | null; at: string; basis?: string };
+export type MailMove = { id: string; previous: SectionKey | null; destination: SectionKey | null; at: string; basis?: string; displayedAt?: string; reversed?: boolean };
 type Pending = { moves: MailMove[]; reviews: string[] };
 const key = (owner: string) => "haigen.receipt.queue." + owner;
 export const receiptWake = "haigen-receipts-due";

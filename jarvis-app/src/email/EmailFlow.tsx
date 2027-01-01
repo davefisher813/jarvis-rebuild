@@ -86,7 +86,7 @@ import {
 import { forgetMessage, loadSnapshot, saveSnapshot } from "./deviceCache";
 import { categoryOf, countsByCategory, fileUnder, loadRules, loadTags, notNow, remember, rowsUnderRule, ruleKeptLine, type RulesStore, type SuggestionDue, type Tags } from "./categories";
 import { accountLabels, dayGroups, homeFreshness, isCatchingUp, senderOf } from "./format";
-import { SECTION_KEYS, SECTION_NAME, SECTION_SLOT, groupSections, listMoves, loadGroupedIntroDone, loadOverrides, loadView, loadedWord, recordMove, saveGroupedIntroDone, saveView, sameContent as sameContentOf, sectionOf, sectionSummary, threadCounts, type HomeView, type Overrides, type SectionKey } from "./sections";
+import { SECTION_KEYS, SECTION_NAME, SECTION_SLOT, groupSections, listMoves, loadGroupedIntroDone, loadOverrides, loadView, loadedWord, moveRevision, recordMove, saveGroupedIntroDone, saveView, sameContent as sameContentOf, sectionOf, sectionSummary, threadCounts, type HomeView, type Overrides, type SectionKey } from "./sections";
 import { OP_OF, REVERSE, attentionLine, doneLine, pickOf, reasonsOf, runBatch, tally, type BatchOutcome, type Picked, type TrayVerb } from "./bulk";
 import MailSelectTray from "./MailSelectTray";
 import BulkPreviewSheet, { bulkExceptions, type BulkException } from "./BulkPreviewSheet";
@@ -1303,9 +1303,16 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
     // The earlier move's own time, so Undo puts it back as it was: Settings lists the moves newest first.
     const was = before ? listMoves(userId).find((m) => m.id === row.id)?.at : null;
     setOverrides(recordMove(userId, row, to));
+    const revision = moveRevision(userId, row.id);
     setMovingRow(null);
     leaveMessage();
-    showToast({ message: to ? movedToLine(SECTION_NAME[to]) : MOVED_BACK, actionLabel: UNDO, onAction: () => setOverrides(recordMove(userId, row, before, was ? new Date(was) : new Date())) });
+    showToast({ message: to ? movedToLine(SECTION_NAME[to]) : MOVED_BACK, actionLabel: UNDO, onAction: () => {
+      if (!revision || revision !== moveRevision(userId, row.id)) {
+        showToast({ error: true, message: "Move Changed · Check Email" });
+        return;
+      }
+      setOverrides(recordMove(userId, row, before, new Date(), localStorage, { revision, displayedAt: was ?? null }));
+    } });
   };
   const moveSheet = movingRow ? (
     <RowActionSheet title={MOVE_TO_SECTION}

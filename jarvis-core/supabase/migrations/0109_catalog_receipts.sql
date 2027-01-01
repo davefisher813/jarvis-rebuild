@@ -10,6 +10,7 @@ create table if not exists catalog_mail_move (
   owner_id uuid not null references auth.users(id) on delete cascade,
   target text not null check (length(target) between 1 and 240),
   previous text, destination text, moved_at timestamptz not null,
+  displayed_at timestamptz, reversed boolean not null default false,
   primary key(owner_id,target),
   check (destination in ('conversations','schedule','money','lists','other')),
   check (previous in ('conversations','schedule','money','lists','other'))
@@ -29,9 +30,11 @@ begin
     if t > now()+interval '5 minutes' or t < now()-interval '365 days' then
       blocked:=array_append(blocked,m->>'id'); continue;
     end if;
-    insert into catalog_mail_move as old (owner_id,target,previous,destination,moved_at)
-      values(me,m->>'id',m->>'previous',m->>'destination',t)
-      on conflict(owner_id,target) do update set previous=excluded.previous,destination=excluded.destination,moved_at=excluded.moved_at
+    insert into catalog_mail_move as old (owner_id,target,previous,destination,moved_at,displayed_at,reversed)
+      values(me,m->>'id',m->>'previous',m->>'destination',t,
+             least(t,(m->>'displayedAt')::timestamptz),coalesce((m->>'reversed')::boolean,false))
+      on conflict(owner_id,target) do update set previous=excluded.previous,destination=excluded.destination,moved_at=excluded.moved_at,
+        displayed_at=excluded.displayed_at,reversed=excluded.reversed
       where old.moved_at < t and old.destination is not distinct from excluded.previous
         and (not (m ? 'basis') or old.moved_at=(m->>'basis')::timestamptz);
     if not found and not exists(select 1 from catalog_mail_move where owner_id=me and target=m->>'id'
@@ -42,7 +45,8 @@ begin
   return jsonb_build_object('reviews',coalesce((select jsonb_agg(target order by reviewed_at desc, target) from (
       select reviewed_at, target from catalog_review where owner_id=me order by reviewed_at desc, target limit 200
     ) recent),'[]'),
-    'moves',coalesce((select jsonb_agg(jsonb_build_object('id',target,'previous',previous,'destination',destination,'at',moved_at))
+    'moves',coalesce((select jsonb_agg(jsonb_build_object('id',target,'previous',previous,'destination',destination,'at',moved_at,
+        'displayedAt',displayed_at,'reversed',reversed))
       from catalog_mail_move where owner_id=me),'[]'), 'blocked',blocked);
 end $$;
 revoke all on function catalog_sync(uuid,text[],jsonb) from public,anon;
