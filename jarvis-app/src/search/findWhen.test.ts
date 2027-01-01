@@ -169,6 +169,7 @@ describe("the Trash that both searches read", () => {
     expect(seen.find((h) => h.id === "money_sub")).toMatchObject({ kind: "subscription", label: "Market" });
     expect(seen.find((h) => h.id === "money_account")).toMatchObject({ kind: "account", label: "General" });
     expect(seen.find((h) => h.id === "r")).toMatchObject({ reminder: true });
+    expect(find("deleted notes", all, [], { today }).hits.map((h) => h.id)).toEqual(["n"]);
     expect(find("gloves deleted today", all, [], { today }).hits[0]).toMatchObject({ kind: "note", id: "n", label: "Packing list", on: today });
     expect(find("gloves", all, [], { today }).hits).toEqual([]);
   });
@@ -182,5 +183,26 @@ describe("the Trash that both searches read", () => {
       copy("note", "open", { category: "visible" }),
     ];
     for (const rows of [bin, [...bin].reverse()]) expect(openTrash(rows, new Set(["still-private"])).map((r) => r.id)).toEqual(["open"]);
+  });
+});
+
+describe("months with and without a person's name", () => {
+  it("reads each bare month like its explicit form and protects real contact names and aliases", () => {
+    for (const name of ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]) {
+      expect(readAsk(name, today, [])).toEqual(readAsk("in " + name, today));
+      for (const data of [{ name: name + " Lee" }, { name: "Lee", aliases: [name] }]) {
+        expect(readAsk(name + " plans", today, [{ id: "c", data }])).toEqual({ words: name.toLowerCase() + " plans" });
+      }
+    }
+  });
+  it("keeps the exact year, last day of a leap month and a real month word in a title", () => {
+    const year = Math.floor(Number(today.slice(0, 4)) / 4) * 4;
+    const day = year + "-02-29";
+    expect(readAsk("February " + year, today, []).spans).toEqual([{ from: year + "-02-01", to: day }]);
+    const event = (id: string, date: string, label: string) => ({ kind: "event", id, date, label, fields: [] });
+    const hits = find("February " + year, [event("a", day, "Class"), event("b", (year - 1) + "-02-04", "Trip"),
+      event("c", today, "February " + year + " review")], [], { today }).hits;
+    expect(hits.map((h) => h.id)).toEqual(["a", "c"]);
+    expect(readAsk("March 12", today, [])).toEqual({ words: "march 12" });
   });
 });

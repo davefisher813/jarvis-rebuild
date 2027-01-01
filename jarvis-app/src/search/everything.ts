@@ -9,7 +9,7 @@ import { supabase } from "../auth/supabaseClient";
 import { flagOn } from "../substrate/flags";
 import { searchMail, type MailFound } from "../chat/searchMail";
 import { coverageOf } from "./coverage";
-import { docsOf, find, readAsk, type Doc, type Sources, type TrashLike } from "./find";
+import { docsOf, find, mailQuery, readAsk, searchAsk, type Doc, type Sources, type TrashLike } from "./find";
 import { openedLately } from "./opened";
 import { ENTITY_TASK } from "../notes/types";
 import { ENTITY_EVENT } from "../schedule/types";
@@ -123,8 +123,8 @@ export function useFindEverything(): (words: string, fresh?: boolean, onLocal?: 
   return useCallback(async (words: string, fresh?: boolean, onLocal?: (result: Looked) => void) => {
     if (words.trim().length < 2) return { hits: [], notes: [], onMiss: [] };
     const today = todayISO();
-    const ask = readAsk(words, today);
-    const { src, unread } = await everything(fresh, ask.state === "deleted");
+    const { src, unread } = await everything(fresh, readAsk(words, today).state === "deleted");
+    const mailWords = mailQuery(searchAsk(words, today, src.people));
     const result = (mail?: MailFound): Looked => {
       const docs = docsOf({ ...src, ...(mail ? { mail: mail.rows, mailNear: !!mail.near, mailByMessage: flagOn("email_intake_v1") } : {}) });
       const found = find(words, docs, src.people, { today });
@@ -134,9 +134,9 @@ export function useFindEverything(): (words: string, fresh?: boolean, onLocal?: 
     };
     // Show local hits while the signed-in cache answers. A menu keystroke never queries Gmail.
     const local = result();
-    if (!client || local.ask || ask.state || ask.words.length < 2) return local;
+    if (!client || local.ask || !mailWords) return local;
     if (local.hits.length) onLocal?.({ ...local, onMiss: [] });
-    const mail = await searchMail(client, ask.words).catch(() => null);
+    const mail = await searchMail(client, mailWords).catch(() => null);
     return mail ? result(mail) : local;
   }, [everything, client]);
 }

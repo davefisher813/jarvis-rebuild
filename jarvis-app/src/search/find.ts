@@ -204,11 +204,11 @@ export function namedIn(query: string, people: readonly PersonLike[]): { people:
 const KIND_ORDER = ["person", "task", "event", "waiting", "note", "decision", "project", "goal", "thread", "bill", "receipt", "file", "fact", "account", "category", "said"];
 const snippet = (s: string): string => { const one = s.replace(/\s+/g, " ").trim(); if (one.length <= 72) return one; const cut = one.slice(0, 72), sp = cut.lastIndexOf(" "); return (sp > 36 ? cut.slice(0, sp) : cut) + "..."; };
 
-function score(doc: Doc, words: readonly string[], phrase: string, near: boolean): { score: number; line?: string } | null {
+function score(doc: Doc, words: readonly string[], phrase: string, near: boolean, plainText = false): { score: number; line?: string } | null {
   if (doc.nearOnly && !near) return null;
   const label = wordsOf(doc.label);
   const fields = doc.fields.map(([name, text]) => ({ name, text, words: wordsOf(text) }));
-  const dates = dateWords(doc.date);
+  const dates = plainText ? [] : dateWords(doc.date);
   let total = 0, inLabel = 0, real = 0;
   const per = fields.map(() => 0);
   for (const w of words) {
@@ -228,7 +228,7 @@ function score(doc: Doc, words: readonly string[], phrase: string, near: boolean
     const d = sits(w, dates, false);
     // A word that is the NAME of a field it has ("dentist phone" finds the dentist and shows the phone). It counts only beside a real match.
     const n = !l && !f && !d ? fields.findIndex((x) => sits(w, wordsOf(x.name), false) === 2) : -1;
-    if (!l && !f && !d && n < 0) { if (!doc.matched) return null; continue; }
+    if (!l && !f && !d && n < 0) { if (plainText || !doc.matched) return null; continue; }
     if (l) { inLabel++; total += l === 2 ? 6 : 4; real++; } else if (f) { total += f === 2 ? 3 : 2; real++; } else if (d) { total += 1; real++; } else { total += 1; per[n]! += 3; }
   }
   if (real === 0 && !doc.matched) return null;
@@ -263,29 +263,46 @@ export interface Asked {
   /** What is left to look for as words. */
   words: string;
   state?: "done" | "deleted";
+  kind?: string;
   /** The days asked about. A month said with no year is the last one gone by and the next one coming: a search looks both ways. */
   spans?: { from: string; to: string }[];
   /** What was read, as he would say it: "Done Last Week". */
   label?: string;
 }
+const KINDS: Record<string, string> = {
+  task: "task", reminder: "reminder", event: "event", note: "note", goal: "goal", project: "project",
+  email: "thread", bill: "bill", receipt: "receipt", file: "file", person: "person", people: "person",
+  contact: "person", area: "category", decision: "decision", account: "account", subscription: "subscription", message: "said",
+};
 const DONE = /\b(?:done|finished|completed)\b/, DELETED = /\bdeleted\b/;
-const TIME = new RegExp(`\\b(?:(?:in|from|during)\\s+)?(?:last week|this week|last month|this month|yesterday|today)\\b|\\b(?:in|during|from|last|this)\\s+(?:${["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"].join("|")})(?:\\s+20\\d{2})?\\b`);
+const TIME = new RegExp(`\\b(?:(?:in|from|during)\\s+)?(?:last week|this week|last month|this month|yesterday|today)\\b|\\b(?:in|during|from|last|this)\\s+(?:${MONTHS.join("|")})\\b(?:\\s+20\\d{2}\\b|(?!\\s+(?:the\\s+)?\\d))`);
+const MONTH = new RegExp(`\\b(${MONTHS.join("|")})\\b(?:\\s+20\\d{2}\\b|(?!\\s+(?:the\\s+)?\\d))`);
+// A name can also be a month. Without the address book keep it literal. A year or an
+// explicit date phrase is unambiguous. The plain-word results still follow a date reading.
+function bareMonth(q: string, people?: readonly PersonLike[]): RegExpExecArray | null {
+  const m = MONTH.exec(q);
+  if (!m || !people) return null;
+  if (/\d/.test(m[0])) return m;
+  if (namedIn(m[1]!, people).people.length) return null;
+  return m;
+}
 
 /** The time and the state in a search, and the words left. `today` is his own day, YYYY-MM-DD. */
-export function readAsk(query: string, today: string): Asked {
+export function readAsk(query: string, today: string, people?: readonly PersonLike[]): Asked {
   let q = " " + query.trim().toLowerCase().replace(/\s+/g, " ") + " ";
   let state: Asked["state"], spans: Asked["spans"], when = "";
   const cut = (m: RegExpExecArray) => { q = q.slice(0, m.index) + " " + q.slice(m.index + m[0].length); };
-  const t = TIME.exec(q);
+  const explicit = TIME.exec(q), t = explicit ?? bareMonth(q, people);
   if (t) {
-    const back = readSpan(t[0], today, { past: true });
+    const period = explicit ? t[0] : "in " + t[0];
+    const back = readSpan(period, today, { past: true });
     if (back) {
       cut(t);
       when = back.label;
       // This week is the whole of it, the days still to come included: a search is not only about what has been.
       if (/\bthis week\b/.test(t[0])) spans = [{ from: back.from, to: addDays(back.from, 6) }];
       else {
-        const ahead = /\d{4}|last|week|month|yesterday|today/.test(t[0]) ? null : readSpan(t[0], today);
+        const ahead = /\d{4}|last|week|month|yesterday|today/.test(t[0]) ? null : readSpan(period, today);
         spans = [{ from: back.from, to: back.to }, ...(ahead && ahead.from !== back.from ? [{ from: ahead.from, to: ahead.to }] : [])];
         if (ahead && ahead.from !== back.from) when = back.label.replace(/ 20\d{2}$/, "");
       }
@@ -300,9 +317,23 @@ export function readAsk(query: string, today: string): Asked {
   return { words, ...(state ? { state } : {}), ...(spans ? { spans } : {}), label };
 }
 
+/** Apply the kind only to the date/state reading. "Get It Done" still matches as plain words. */
+export function searchAsk(query: string, today: string, people: readonly PersonLike[]): Asked {
+  const ask = readAsk(query, today, people);
+  if (!ask.label) return ask;
+  const noun = /^([a-z]+)\b/.exec(ask.words)?.[1] ?? "";
+  const key = noun.replace(/s$/, "");
+  const kind = Object.hasOwn(KINDS, key) ? KINDS[key] : undefined;
+  return kind ? { ...ask, kind, words: ask.words.slice(noun.length).trim() } : ask;
+}
+
+export const mailQuery = (ask: Asked): string | null =>
+  ask.state || (ask.kind && ask.kind !== "thread") || ask.words.length < 2 ? null : ask.words;
+
 /** Does a record answer the time and the state asked? The day that says so, and the word for why when its own day does not. */
 function answers(doc: Doc, ask: Asked): { on?: string; why?: string } | null {
   const within = (d: string | undefined): d is string => !!d && (!ask.spans || ask.spans.some((s) => d >= s.from && d <= s.to));
+  if (ask.kind && (ask.kind === "reminder" ? !doc.reminder : ask.kind !== doc.kind)) return null;
   if (ask.state) {
     if (doc.state !== ask.state) return null;
     if (ask.spans && !within(doc.on)) return null;
@@ -322,10 +353,10 @@ function answers(doc: Doc, ask: Asked): { on?: string; why?: string } | null {
 export function find(query: string, docs: readonly Doc[], people: readonly PersonLike[], o: { today?: string } = {}): Found {
   // What is in the Trash is deleted: only asking for what was deleted finds it.
   const live = docs.some((d) => d.state === "deleted") ? docs.filter((d) => d.state !== "deleted") : docs;
-  const ask = o.today ? readAsk(query, o.today) : null;
+  const ask = o.today ? searchAsk(query, o.today, people) : null;
   // Mail was requested for the words left after reading the date. It can
   // only bypass scoring inside that date range, never in the plain fallback.
-  const plain = findWords(query, ask?.spans ? live.map((d) => d.matched ? { ...d, matched: false } : d) : live, people);
+  const plain = findWords(query, live, people, !!ask?.spans);
   if (!ask?.label) return plain;
   const fit = new Map<Doc, { on?: string; why?: string }>();
   for (const d of docs) { const a = answers(d, ask); if (a) fit.set(d, a); }
@@ -344,7 +375,7 @@ export function find(query: string, docs: readonly Doc[], people: readonly Perso
 }
 
 /** The words, as words. */
-function findWords(query: string, docs: readonly Doc[], people: readonly PersonLike[]): Found {
+function findWords(query: string, docs: readonly Doc[], people: readonly PersonLike[], plainText = false): Found {
   const q = query.trim().toLowerCase().replace(/\s+/g, " ");
   if (!q) return { hits: [] };
   const named = namedIn(q, people);
@@ -359,7 +390,7 @@ function findWords(query: string, docs: readonly Doc[], people: readonly PersonL
     const out: Hit[] = [];
     for (const doc of docs) {
       if (who && !isOf(doc, who, named.used)) continue;
-      let s = score(doc, who ? rest : words, who ? rest.join(" ") : q, near);
+      let s = score(doc, who ? rest : words, who ? rest.join(" ") : q, near, plainText);
       if (solo && doc.kind !== "person" && doc.people?.includes(solo.id) && !s) s = { score: 3, line: `About: ${solo.data.name}` };
       if (!s || s.score <= 0) continue;
       out.push({ kind: doc.kind, id: doc.id, label: doc.label, score: s.score + (who && doc.people?.includes(who.id) ? 2 : 0),
