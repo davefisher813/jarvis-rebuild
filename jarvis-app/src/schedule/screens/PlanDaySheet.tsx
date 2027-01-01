@@ -1,3 +1,4 @@
+import { newClientId } from "../../shared/clientId";
 import { KindGlyph } from "../../shared/anatomy";
 import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent } from "react";
@@ -175,6 +176,7 @@ export default function PlanDaySheet({
   // chose for this KIND of task, twice". Keeping them separate is what lets
   // durFor rank them and lets the AI pass know to stay out of the way.
   const [ruled, setRuled] = useState<Record<string, number>>({});
+  const [correctionSession] = useState(newClientId);
   const ruledRef = useRef<Record<string, number>>({});
   ruledRef.current = ruled;
   const [overrides, setOverrides] = useState<Record<string, string>>({});
@@ -558,7 +560,7 @@ export default function PlanDaySheet({
         const mins = durFor(id);
         void rules.recordCorrection(
           "tuning", "plan.duration", category, String(mins),
-          lineCase(`${catName(category)} estimated at ${spanLabel(est)}, committed at ${spanLabel(mins)}`),
+          lineCase(`${catName(category)} estimated at ${spanLabel(est)}, committed at ${spanLabel(mins)}`), Date.now(), "plan:" + correctionSession,
         ).catch(() => { /* the next identical override re-observes it */ });
       }
     }

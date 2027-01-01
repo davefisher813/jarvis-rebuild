@@ -1,3 +1,4 @@
+import { newClientId } from "../shared/clientId";
 import { KindGlyph, kindOf } from "../shared/anatomy";
 import {spokenWorkout,describeRows} from "../gym/spokenWorkout";
 import { createPortal } from "react-dom";
@@ -240,6 +241,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
   const rules = useOptionalRules();
   // Same seam for the genome: no strand store means the fact lane is closed
   // and a self-fact lands as a task, exactly as it did before Quick Add.
+  const [correctionSession] = useState(newClientId);
   const boxRef = useRef<HTMLTextAreaElement | null>(null);
   // Dictation writes into the same draft the keyboard does (spokenInto): the
   // phrase being said replaces itself until it settles, typing clears the base.
@@ -750,7 +752,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
     // straight onto a new capture's category field, so it has to stay a real
     // id. What JARVIS Learned resolves ids to names for display instead (B4,
     // 2026-09-04) rather than storing a name here and breaking that apply.
-    void rules.recordCorrection("alias", "capture.category", trigger, categoryId, `"${s.title}" moved to ${to}`)
+    void rules.recordCorrection("alias", "capture.category", trigger, categoryId, `"${s.title}" moved to ${to}`, Date.now(), "capture:" + correctionSession)
       .catch(() => { /* the next identical correction re-observes it */ });
   };
 

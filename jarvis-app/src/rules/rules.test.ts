@@ -272,3 +272,19 @@ describe("two separate conversations, one a day, and ninety days (M1, M3)", () =
     expect(await svc.resolve("plan.cap", "day")).not.toBeNull();
   });
 });
+
+it("counts distinct conversations, even minutes apart, never a long thread twice", async () => {
+  const { svc, store } = rig();
+  const correct = (id: string, minutes: number) => svc.recordCorrection("voice", "mail", "cut", "1", "shorter", later(minutes), id);
+  await correct("a", 0);
+  const profile = (await store.listForUser(U))[0]!.data;
+  expect(JSON.stringify(profile)).not.toContain("\\u0000");
+  expect(await correct("a", 100)).toBeNull();
+  expect(await correct("b", 101)).toBeTruthy();
+});
+
+it("does not pair a conversation outside 30 days", async () => {
+  const { svc } = rig();
+  await svc.recordCorrection("voice","mail","cut","1","one",later(0),"a");
+  expect(await svc.recordCorrection("voice","mail","cut","1","two",later(31*1440),"b")).toBeNull();
+});

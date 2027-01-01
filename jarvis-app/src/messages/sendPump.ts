@@ -120,7 +120,7 @@ export async function processOutboxSend(item: OutboxItem, deps: SendDeps): Promi
     const editKind = item.fromDeck && !item.deckVerbatim && item.modelBody ? classifyDraftEdit(item.modelBody, item.body) : null;
     if (item.fromDeck) emit({ type: "email.deck_sent", props: { flag: !item.deckVerbatim, ...(editKind ? { kind: editKind } : {}) } });
     if (editKind && deps.rules) {
-      void deps.rules.recordCorrection("voice", DRAFT_EDIT_SCOPE, editKind, "1", DRAFT_EDIT_SENTENCE[editKind])
+      void deps.rules.recordCorrection("voice", DRAFT_EDIT_SCOPE, editKind, "1", DRAFT_EDIT_SENTENCE[editKind], Date.now(), "mail:" + (sent.threadId || item.threadId || sent.id))
         .catch(() => { /* the next identical edit re-observes it */ });
     }
     // UP-MIND-16: the row remembers WHO, when the app knows them. entity_id

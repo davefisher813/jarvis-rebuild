@@ -28,10 +28,8 @@ const PENDING_KEY = "jarvis.corrections.v1";
 
 type PendingShape = NonNullable<ProfileData["pendingCorrections"]>;
 
-// TWO SEPARATE CONVERSATIONS (M1 "after the same explicit preference appears in 2 different conversations within 30 days. Maximum 1
-// unsolicited suggestion per day"; Dave, 22 December 2026: where a pick and the current app disagree, the pick wins). A correction made in
-// Capture or a plan carries no conversation of its own, so two of them are separate when half an hour or more lies between them: fixing the
-// same thing twice in one sitting is one correction.
+// M1. Current writers supply the identity of the conversation or editing
+// session. Only observations without an identity use the legacy time gap.
 export const SEPARATE_MS = 30 * 60_000;
 const PAIR_WITHIN_MS = 30 * 86_400_000;
 
@@ -124,7 +122,7 @@ export class LearnedRulesService {
   // trigger, and resolution) in separate conversations create the rule; a differing correction resets
   // the count, because a wobbling signal is not a pattern. Returns the rule
   // if this correction created it.
-  async recordCorrection(kind: RuleKind, scope: string, from: string, to: string, evidenceLine: string, now: number = Date.now()): Promise<LearnedRule | null> {
+  async recordCorrection(kind: RuleKind, scope: string, from: string, to: string, evidenceLine: string, now: number = Date.now(), conversationId?: string): Promise<LearnedRule | null> {
     // A live rule already answers this; a matching correction is nothing
     // new, and a differing one is a contradiction that kills it.
     const existing = await this.find(scope, from);
@@ -139,22 +137,20 @@ export class LearnedRulesService {
     // not even the first of a pair.
     if (!(await this.learning())) return null;
 
-    // NUL separator, and it has to be something a scope or a trigger can
-    // never contain: with a space, scope "capture.category" + trigger
-    // "Elite Squad" and scope "capture.category Elite" + trigger "Squad"
-    // would collide on one key and answer each other's questions.
-    //
-    // Written as an ESCAPE, not as a literal byte (2026-08-24). It used to be
-    // the raw character, which produces exactly the same key and makes this
-    // file read as BINARY to grep, diff, and review tooling. Three separate
-    // searches of this file came back empty this session before that was the
-    // explanation. Same string at runtime, so nothing stored is invalidated.
-    const key = `${scope}\u0000${from}`;
+    // JSON tuple keys survive PostgreSQL jsonb. Old keys contained a NUL,
+    // which jsonb cannot store. Drain them alongside local-only observations.
+    const key = JSON.stringify([scope, from]);
     const pending = await this.readPending();
+    for (const [old, observation] of Object.entries(pending)) {
+      if (!old.includes("\u0000")) continue;
+      pending[JSON.stringify(old.split("\u0000"))] ??= observation;
+      delete pending[old];
+    }
     const prior = pending[key];
     const since = prior?.at ? now - Date.parse(prior.at) : null;
     if (prior && prior.to === to && (since === null || since <= PAIR_WITHIN_MS)) {
-      if (since !== null && since < SEPARATE_MS) return null;
+      if (since !== null && since < 0) return null;
+      if (conversationId && prior.conversationId ? prior.conversationId === conversationId : since !== null && since < SEPARATE_MS) return null;
       const today = new Date(now).toDateString();
       if ((await this.list()).some((r) => inferred(r.data) && new Date(r.data.createdAt).toDateString() === today)) return null;
       delete pending[key];
@@ -170,7 +166,7 @@ export class LearnedRulesService {
       const id = await this.store.create(this.ownerId, ENTITY_LEARNED_RULE, data as unknown as ItemData);
       return { id, data };
     }
-    pending[key] = { to, evidence: [evidenceLine], at: new Date(now).toISOString() };
+    pending[key] = { to, evidence: [evidenceLine], at: new Date(now).toISOString(), ...(conversationId ? { conversationId } : {}) };
     await this.writePending(pending);
     return null;
   }
