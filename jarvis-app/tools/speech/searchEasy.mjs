@@ -57,7 +57,7 @@ await context.route("https://standin.supabase.co/rest/v1/scalar_setting**", asyn
 });
 
 const page = await context.newPage();
-const errors = []; page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
+const errors = []; page.on("pageerror", (e) => errors.push((e.stack || String(e)).slice(0, 520)));
 const start = async () => {
   await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(2500);
@@ -172,6 +172,7 @@ try {
   await page.waitForTimeout(1500);
   const head = (await page.locator(".screen h1, .screen .pagehead-title, .screen .core-namebar, .screen .hero-title").allInnerTexts()).join(" | ");
   check("a Trash hit opens the Trash", /Trash/.test(head) && (await page.getByText("Cancel the Gym").count()) > 0, head);
+  check("the exact deleted record is ready to restore", await page.getByRole("button", { name: "Restore", exact: true }).isVisible());
   await shot("12-trash");
 
   // A HIT HE OPENS IS UNDER JUST OPENED THE NEXT TIME.
@@ -209,17 +210,31 @@ try {
       opened = arg.p_message;
       return send({ ...message, to_addresses: [], cc_addresses: [], attachments: [], text: null, html: null, deleted: false });
     }
-    if (name === "email_inbox") return send({ rows: [], cached_total: 0, page: 30 });
+    if (name === "email_inbox") return send({ rows: arg.p_before ? [message] : [], cached_total: arg.p_before ? 1 : 0, page: 100 });
     return route.fallback();
   });
+  await type("email today");
+  await side.getByText(message.subject, { exact: true }).waitFor({ timeout: 10000 });
+  check("a date alone finds saved Inbox mail and says what it searched", (await names("Today")).join() === message.subject
+    && await side.getByText("Saved Inbox Only", { exact: true }).isVisible());
   await type("garden delviery");
   await side.getByRole("group", { name: "Kind" }).getByRole("button", { name: "Email" }).click();
   check("Email finds a reordered snippet and misspelled subject", (await names("Your Things")).join() === message.subject);
   // A build with the saved-mail reader opens by row id. The earlier Google reader takes thread ids.
   if ((process.env.VITE_JARVIS_FLAGS ?? "").split(",").includes("email_intake_v1")) {
+    // The heading paints before the body request finishes. Wait for the saved preview too.
+    let bodyRequest;
+    await page.route("**/api/email/message", (route) => {
+      bodyRequest = route.request().postDataJSON();
+      return route.fulfill({ json: { ok: true, message_id: message.id, attachments: 0 } });
+    });
     await side.getByText(message.subject, { exact: true }).click();
     await page.locator(".email-subject").filter({ hasText: message.subject }).waitFor({ timeout: 15000 });
-    check("the result opens the matching saved message outside the loaded inbox", opened === message.id);
+    const preview = page.locator(".email-note").filter({ hasText: message.snippet }).first();
+    const visible = await preview.waitFor({ state: "visible", timeout: 5000 }).then(() => true, () => false);
+    check("the matching saved message outside the loaded inbox keeps its preview when the body response lacks labels",
+      opened === message.id && bodyRequest?.op === "open" && bodyRequest.id === message.provider_id && visible,
+      { opened, bodyRequest, visible });
   }
   check("the page threw nothing", errors.length === 0, errors);
 } catch (e) {

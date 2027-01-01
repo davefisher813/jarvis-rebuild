@@ -2,7 +2,7 @@
 // shapes, the one order with its tiebreak, a merge that never duplicates,
 // and the server's codes carried through as the command vocabulary.
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { apiPost, gmailLink, inboxPage, mergeRows, newestFirst, searchCached, setBuiltSignature, setSignature, type InboxRow, type RpcClient } from "./emailClient";
+import { apiPost, openMessage, labelMessage, gmailLink, inboxPage, mergeRows, newestFirst, searchCached, setBuiltSignature, setSignature, type InboxRow, type RpcClient } from "./emailClient";
 
 const row = (id: string, iso: string, extra: Partial<InboxRow> = {}): InboxRow => ({
   id, account_id: "a", account: "dave@example.test", provider_id: id, thread_id: id, internal_date: iso, from_address: "x@y.test", from_name: "",
@@ -92,6 +92,20 @@ describe("the page call", () => {
 
 describe("the server's answers", () => {
   const res = (body: unknown, status: number) => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response;
+  it("refuses an incomplete successful response instead of confirming an open or a read", async () => {
+    for (const reply of [null, {}, { ok: true, message_id: "message" }, { message_id: "message", labels: [null] },
+      { labels: [] }, { message_id: " ", labels: [] }, { message_id: "message", labels: "UNREAD" }]) {
+      const fetcher = async () => res(reply, 200);
+      expect(await openMessage("session", "me@example.test", "id", fetcher)).toMatchObject({ ok: false, code: "UNAVAILABLE" });
+      expect(await labelMessage("session", "me@example.test", "id", "read", fetcher)).toMatchObject({ ok: false, code: "UNAVAILABLE" });
+    }
+    const opened = { ok: true, message_id: "message", labels: [], attachments: 0 };
+    expect(await openMessage("session", "me@example.test", "id", async () => res(opened, 200))).toMatchObject({ ok: true, value: opened });
+    expect(await labelMessage("session", "me@example.test", "id", "read", async () => res(opened, 200))).toMatchObject({ ok: false });
+    const read = { ...opened, read: true, in_inbox: false, in_trash: false, receipt: null };
+    expect(await labelMessage("session", "me@example.test", "id", "read", async () => res(read, 200))).toEqual({ ok: true, value: read });
+    expect(await openMessage("session", "me@example.test", "id", async () => res({ code: "PROVIDER_AUTH" }, 403))).toMatchObject({ ok: false, code: "PROVIDER_AUTH" });
+  });
   it("needs a session before it needs a network", async () => {
     const f = vi.fn();
     expect((await apiPost("/api/email/sync", {}, null, f as unknown as typeof fetch))).toMatchObject({ ok: false, code: "AUTH_REQUIRED" });

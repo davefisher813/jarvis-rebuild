@@ -138,8 +138,10 @@ export function inboxPage(client: RpcClient, o: { accounts?: string[] | null; be
   });
 }
 
-export function readMessage(client: RpcClient, id: string): Promise<CommandResult<MessageDetail>> {
-  return callCommand<MessageDetail>(client, "email_message_read", { p_message: id });
+export async function readMessage(client: RpcClient, id: string): Promise<CommandResult<MessageDetail>> {
+  const r = await callCommand<MessageDetail>(client, "email_message_read", { p_message: id });
+  // The first read can be a deep link. A later one must never replace its preview with another row.
+  return r.ok && (r.value?.id !== id || typeof r.value.has_body !== "boolean") ? failure("UNAVAILABLE") : r;
 }
 
 // The cache RPC reads a literal phrase, including saved bodies. Keep those hits.
@@ -263,11 +265,22 @@ export async function apiPost<T>(path: string, body: Record<string, unknown>, to
 export const syncAccount = (token: string | null | undefined, email: string, page?: string | null, doFetch?: Fetch) =>
   apiPost<SyncResult>("/api/email/sync", { email, ...(page ? { page } : {}) }, token, doFetch);
 
-export const openMessage = (token: string | null | undefined, email: string, id: string, doFetch?: Fetch) =>
-  apiPost<OpenResult>("/api/email/message", { email, id, op: "open" }, token, doFetch);
+// A 2xx without the actual message and its labels is not a provider receipt.
+// Retain the saved preview on a failed open and let a label change take its normal retry path.
+const hasMessageLabels = (answer: OpenResult | LabelResult): boolean =>
+  typeof answer.message_id === "string" && !!answer.message_id.trim()
+  && Array.isArray(answer.labels) && answer.labels.every((s) => typeof s === "string");
 
-export const labelMessage = (token: string | null | undefined, email: string, id: string, op: Exclude<MessageOp, "open">, doFetch?: Fetch) =>
-  apiPost<LabelResult>("/api/email/message", { email, id, op }, token, doFetch);
+export async function openMessage(token: string | null | undefined, email: string, id: string, doFetch?: Fetch): Promise<CommandResult<OpenResult>> {
+  const r = await apiPost<OpenResult>("/api/email/message", { email, id, op: "open" }, token, doFetch);
+  return r.ok && !hasMessageLabels(r.value) ? failure("UNAVAILABLE") : r;
+}
+
+export async function labelMessage(token: string | null | undefined, email: string, id: string, op: Exclude<MessageOp, "open">, doFetch?: Fetch): Promise<CommandResult<LabelResult>> {
+  const r = await apiPost<LabelResult>("/api/email/message", { email, id, op }, token, doFetch);
+  return r.ok && (!hasMessageLabels(r.value) || typeof r.value.read !== "boolean"
+    || typeof r.value.in_inbox !== "boolean" || typeof r.value.in_trash !== "boolean") ? failure("UNAVAILABLE") : r;
+}
 
 /** The bulk op's per-item answer (api/email/message.ts, a body with `items`). */
 export type BatchOp = "read" | "unread" | "archive" | "unarchive" | "trash" | "untrash";

@@ -204,6 +204,31 @@ describe("M1: the inbox", () => {
 });
 
 describe("M2: the message", () => {
+  it.each(["missing labels", "wrong open id", "missing row", "wrong row", "matching body"])(
+    "keeps the saved preview until a verified open returns the matching body (%s)", async (reply) => {
+      const saved = { ...rows[1]!, has_body: false };
+      const preview = detailOf(saved, { has_body: false, html: null, text: null });
+      let reads = 0;
+      const r = rig({
+        rows: [saved],
+        rpc: { email_message_read: () => {
+          if (++reads === 1) return preview;
+          if (reply === "missing row") return null;
+          return detailOf(reply === "wrong row" ? rows[0]! : saved, { html: null, text: "Refreshed message body" });
+        } },
+        routes: (path, body) => path.endsWith("/api/email/message") && body.op === "open"
+          ? { status: 200, body: { ok: true, message_id: reply === "wrong open id" ? rows[0]!.id : saved.id,
+            labels: reply === "missing labels" ? undefined : [], attachments: 0 } } : undefined,
+      });
+      mount(r);
+      fireEvent.click(await screen.findByRole("button", { name: /Subject m2/ }));
+      if (reply === "matching body") expect(await screen.findByText("Refreshed message body", { selector: ".email-body" })).toBeVisible();
+      else expect(await screen.findByText(saved.snippet, { selector: ".email-note span" })).toBeVisible();
+      expect(reads).toBe(reply === "missing labels" || reply === "wrong open id" ? 1 : 2);
+      expect(r.posts.filter((p) => p.path.endsWith("/api/email/message")).map((p) => p.body)).toEqual([{ email: WORK, id: saved.provider_id, op: "open" }]);
+    },
+  );
+
   it("opens sanitised with remote images off, marks read through a provider command the open caused, and the list follows", async () => {
     const r = rig();
     mount(r);
