@@ -138,8 +138,8 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
         case "event": await events().deleteEvent(id); break;
         case "note": await k.notes.deleteNote(id); break;
         case "waiting": await s.waiting()?.remove(id); break;
-        case "project": await unfileProject(id, tasks); await k.projects?.remove(id); break;
-        case "goal": if (k.projects) await unfileGoal(id, k.projects); await k.goals?.remove(id); break;
+        case "project": await k.projects?.remove(id, { project: await unfileProject(id, tasks) }); break;
+        case "goal": await k.goals?.remove(id, k.projects ? { goal: await unfileGoal(id, k.projects) } : undefined); break;
         case "area": await k.areas?.remove(id); break;
         case "expense": await k.tracker?.removeTx(id); break;
         case "bill": await k.ledger?.removeBill(id); break;

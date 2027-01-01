@@ -285,3 +285,23 @@ it("restores area order and decision links but leaves a refiled note alone", asy
   await restoreFiling(store, U, "p", { person: { tasks: [], decisions: [{ id: d, label: "Example" }] } });
   expect((await store.read(U, d))?.data.linkedId).toBe("p");
 });
+
+it("can finish the links after a failed restore without recreating the goal or undoing later edits", async () => {
+  localStorage.clear();
+  const { store, trash } = rig();
+  const { GoalService } = await import("../life/GoalService");
+  const goal = await store.create(U, "goal", { title: "Goal" });
+  const project = await store.create(U, "project", { title: "Plan" });
+  await new GoalService(store, U).remove(goal, { goal: { projects: [{ id: project }] } });
+  const [entry] = await trash.list();
+  const update = vi.spyOn(store, "update").mockRejectedValueOnce(new Error("Offline"));
+  await expect(trash.restore(entry!)).rejects.toThrow("Offline");
+  update.mockRestore();
+  const [retry] = await trash.list();
+  expect(retry?.retryFiling).toBe(true);
+  await store.update(U, goal, { title: "Edited since restore" });
+  await trash.restore(JSON.parse(JSON.stringify(retry)));
+  expect((await store.read(U, goal))?.data.title).toBe("Edited since restore");
+  expect((await store.read(U, project))?.data.goalId).toBe(goal);
+  expect(await trash.list()).toHaveLength(0);
+});

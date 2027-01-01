@@ -28,7 +28,7 @@ export const TRASH_TYPES: readonly string[] = [ENTITY_TASK, ENTITY_EVENT, ENTITY
 /** The Tracker's made-up sample rows are nobody's, so taking them out is not a delete of his. */
 const isSample = (d: ItemData): boolean => (d as { sample?: unknown }).sample === true;
 
-export interface TrashEntry { filing?: Filing; id: string; entityType: string; data: ItemData; deletedAt: string }
+export interface TrashEntry { filing?: Filing; retryFiling?: boolean; id: string; entityType: string; data: ItemData; deletedAt: string }
 
 const TABLE = "scalar_setting";
 const PREFIX = "trash.";
@@ -53,6 +53,8 @@ const read = (key: string): TrashEntry[] => {
 
 export class TrashService {
   private readonly key: string;
+  private restoring = new Set<string>();
+  isRestoring(id: string) { return this.restoring.has(id); }
   private readonly owedKey: string;
   private filesGo?: FilesGo;
   private settling: Promise<void> | null = null;
@@ -150,15 +152,28 @@ export class TrashService {
     // What an Undo already brought back is not in the trash, whether or not its copy was cleared at the time.
     const live = new Set<string>();
     for (const type of new Set([...rows.values()].map((e) => e.entityType))) for (const i of await this.store.listForUser(this.ownerId, type)) live.add(i.id);
-    return [...rows.values()].filter((e) => this.fresh(e) && !live.has(e.id)).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+    return [...rows.values()].filter((e) => this.fresh(e) && (!live.has(e.id) || (e.retryFiling && e.filing))).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
   }
 
   /** The record as it was, under its own id, so everything that still points at it finds it. */
   async restore(e: TrashEntry): Promise<void> {
     if (!this.fresh(e)) throw new Error("This record has expired");
-    await this.store.create(this.ownerId, e.entityType, e.data, e.id);
-    if (e.filing) await restoreFiling(this.store, this.ownerId, e.id, e.filing);
-    await this.forget(e.id);
+    if (this.restoring.has(e.id)) throw new Error("Restore in progress");
+    this.restoring.add(e.id);
+    try {
+      if (e.filing) {
+        // Keep the link receipt until every child has been considered. A
+        // retry may resume after the parent was restored on another device.
+        const parent = await this.store.read(this.ownerId, e.id);
+        if (parent && (!e.retryFiling || parent.entityType !== e.entityType)) throw new Error("Record already exists");
+        if (!parent) {
+          await this.keep({ ...e, retryFiling: true });
+          await this.store.create(this.ownerId, e.entityType, e.data, e.id);
+        }
+        await restoreFiling(this.store, this.ownerId, e.id, e.filing);
+      } else await this.store.create(this.ownerId, e.entityType, e.data, e.id);
+      await this.forget(e.id);
+    } finally { this.restoring.delete(e.id); }
   }
 
   /** Takes the copy out of the Trash and nothing else: a Restore and an Undo end here, and what the record carried stays his. */
@@ -201,7 +216,7 @@ export function withTrash(store: Store, client: SupabaseClient | null, ownerId: 
   };
   store.create = async (owner, type, data, id) => {
     const made = await create(owner, type, data, id);
-    if (id && owner === ownerId && TRASH_TYPES.includes(type)) void trash.forget(id).catch(() => { /* list() looks past a record that is back */ });
+    if (id && owner === ownerId && !trash.isRestoring(id) && TRASH_TYPES.includes(type)) void trash.forget(id).catch(() => { /* list() looks past a record that is back */ });
     return made;
   };
   return trash;

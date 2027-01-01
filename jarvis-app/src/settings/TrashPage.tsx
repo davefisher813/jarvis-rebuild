@@ -64,7 +64,7 @@ export default function TrashPage({ onBack, back = "System", kind, target }: { t
     clearTarget?.();
   }, [all, failed, targetId, target?.nonce, clearTarget]);
   const run = async (what: () => Promise<void>, said: string) => {
-    if (!(await attemptWrite(what))) return;
+    if (!(await attemptWrite(what))) { await load(); return; }
     showToast({ message: said });
     await load();
   };
@@ -91,7 +91,7 @@ export default function TrashPage({ onBack, back = "System", kind, target }: { t
       {!failed && rows && rows.length > 0 && <>
         <Head label={only ? `Deleted ${MANY[only] ?? "Items"}` : "Deleted"} count={rows.length} />
         <Card>
-          {rows.map((e) => <Row key={e.id} icon={kindOf(e).icon} label={lineCase(nameOf(e))} meta={kindOf(e).word}
+          {rows.map((e) => <Row key={e.id} icon={kindOf(e).icon} label={lineCase(nameOf(e))} meta={e.retryFiling ? "Restore Unfinished" : kindOf(e).word}
             value={<span className="fact date">{shortDateFromMs(Date.parse(e.deletedAt))}</span>} chev onClick={() => setActing(e)} />)}
         </Card>
       </>}
@@ -100,10 +100,10 @@ export default function TrashPage({ onBack, back = "System", kind, target }: { t
       )}
       {!notes && <Foot>Deleted notes wait in Notes, under Recently Deleted</Foot>}
       {acting && <RowActionSheet title={lineCase(nameOf(acting))} onCancel={() => setActing(null)} actions={[
-        { label: "Restore", onPick: () => { const e = acting; setActing(null); void run(() => restore(e), `${kindOf(e).word} Restored`); } },
+        { label: acting.retryFiling ? "Finish Restoring" : "Restore", onPick: () => { const e = acting; setActing(null); void run(() => restore(e), `${kindOf(e).word} Restored`); } },
         // What was sent with a message goes with it: the bytes are his, and for good means for good. A file that will not go is asked again
         // at the next look (`TrashService.gone`); it never holds up the delete.
-        { label: "Delete Forever", destructive: true, onPick: () => { const e = acting; setActing(null); void run(() => forever(e), "Deleted for Good"); } },
+        { label: acting.retryFiling ? "Discard Restore Copy" : "Delete Forever", destructive: true, onPick: () => { const e = acting; setActing(null); void run(() => forever(e), e.retryFiling ? "Restore Copy Discarded" : "Deleted for Good"); } },
       ]} />}
     </Wrap>
   );
