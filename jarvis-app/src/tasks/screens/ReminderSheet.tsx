@@ -264,7 +264,7 @@ export default function ReminderSheet({
           </Strip>
         )}
       </Group>
-      <ErrorLine text={errName ? "Enter something to remember." : failed ? "Couldn’t save your reminder. Try again." : null} />
+      <ErrorLine text={errName ? "Enter something to remember." : failed ? "Couldn’t save your reminder · Try again" : null} />
 
       <Group label="When Should It Appear?">
         <MenuRow tone="purple" glyph={<Clock className="ic" />} label="Appears" value={when} word={WHEN_OPTIONS.find((o) => o.value === when)?.label ?? ""} ariaLabel="When should it appear"

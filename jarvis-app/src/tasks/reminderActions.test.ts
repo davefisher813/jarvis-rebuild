@@ -21,6 +21,14 @@ async function setup() {
 
 describe("a reminder from its list, Full Day, area or notification", () => {
   beforeEach(() => { vi.clearAllMocks(); });
+  it("an offline change or addition says it still has to sync and keeps Undo", async () => {
+    const { tasks, id, store } = await setup();
+    vi.spyOn(store, "pending").mockReturnValue(true);
+    await changeReminder(tasks, id, () => tasks.tickReminder(id, day), "Done · In Done for Today");
+    expect(last()).toMatchObject({ message: "On This Device · Will Sync", actionLabel: "Undo" });
+    await saveReminder(tasks, null, "Post letters", ring, extra, reload);
+    expect(last()).toMatchObject({ message: "On This Device · Will Sync", actionLabel: "Undo" });
+  });
   it("only removes the added row, even with another of the same name", async () => {
     const { tasks, id } = await setup();
     expect(await saveReminder(tasks, null, "Post letters", ring, extra, reload)).toBe(true);

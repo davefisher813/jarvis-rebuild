@@ -62,6 +62,10 @@ export class TasksService {
     private onEvent: (e: EventInput) => void = () => {},
   ) {}
 
+  pending(): boolean {
+    return this.store.pending();
+  }
+
   private async getTask(id: string): Promise<TaskData | null> {
     const item = await this.store.read(this.ownerId, id);
     if (!item || item.entityType !== ENTITY_TASK) return null;

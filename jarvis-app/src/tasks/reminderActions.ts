@@ -1,6 +1,7 @@
 import type { TasksService } from "./TasksService";
 import type { ReminderInfo, TaskData } from "../notes/types";
 import { attemptWrite } from "../shared/guard";
+import { savedToastText } from "../shared/saved";
 import { showToast } from "../shared/toast";
 
 // A reminder can be changed from several places. Only a successful write
@@ -17,7 +18,7 @@ export async function changeReminder(
   const after = await tasks.task(id).catch(() => null);
   if (after?.reminder) {
     showToast({
-      message, actionLabel: "Undo",
+      message: savedToastText(message, "On This Device · Will Sync", tasks.pending()), actionLabel: "Undo",
       onAction: async () => {
         await attemptWrite(async () => {
           if (!(await tasks.undoReminder(id, before, after))) showToast({ error: true, message: "Couldn’t Restore That Reminder · Check Reminders" });
@@ -25,7 +26,7 @@ export async function changeReminder(
         await reload?.();
       },
     });
-  } else showToast({ error: true, message: "Reminder Saved · Couldn’t Read It Back" });
+  } else showToast({ error: true, message: "Couldn’t Verify the Change · Check Reminders" });
   await reload?.();
   return true;
 }
@@ -55,7 +56,7 @@ export async function saveReminder(
   const savedId: string = created;
   const saved = await tasks.task(savedId).catch(() => null);
   if (saved) offerUndoAddition(tasks, savedId, saved, receipt, reload);
-  else showToast({ error: true, message: "Reminder Saved · Couldn’t Read It Back" });
+  else showToast({ error: true, message: "Couldn’t Verify the Change · Check Reminders" });
   await reload();
   return true;
 }
@@ -64,7 +65,7 @@ export async function saveReminder(
 // the meantime must never disappear with an older receipt.
 export function offerUndoAddition(tasks: TasksService, id: string, saved: TaskData, message: string, reload?: () => Promise<void>, restored?: () => void): void {
   showToast({
-    message, actionLabel: "Undo",
+    message: savedToastText(message, "On This Device · Will Sync", tasks.pending()), actionLabel: "Undo",
     onAction: async () => {
       await attemptWrite(async () => {
         const current = await tasks.task(id);

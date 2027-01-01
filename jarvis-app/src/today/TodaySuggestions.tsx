@@ -305,7 +305,7 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
           if (!id) throw new Error("Task not created");
           const saved = await tasksSvc.task(id).catch(() => null);
           if (saved) offerUndoAddition(tasksSvc, id, saved, "Added to Your Tasks", undefined, restored);
-          else showToast({ error: true, message: "Task Saved · Couldn’t Read It Back" });
+          else showToast({ error: true, message: "Couldn’t Verify the Change · Check All Tasks" });
         }
         haptics.success();
         emit({ type: "suggestion.accepted", props: { kind: "ai" } });
