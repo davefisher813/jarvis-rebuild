@@ -63,7 +63,7 @@ async function putAway(w: World): Promise<(m: ChatMessage) => boolean> {
 
 async function search(w: World, words: string, opts: { mail?: boolean; kinds?: readonly string[] } = {}): Promise<{ hits: Hit[]; gaps: string[]; ask?: { said: string; people: { id: string; name: string }[] } }> {
   const [{ src, unread }, lines, gone, mail] = await Promise.all([w.everything(), hisLines(w), putAway(w), opts.mail && w.mail ? w.mail(words).catch(() => null) : null]);
-  const f = find(words, docsOf({ ...src, said: lines.filter((m) => tells(m) && !gone(m)), ...(mail ? { mail: mail.rows, mailNear: !!mail.near, mailByMessage: flagOn("email_intake_v1") } : {}) }), src.people), cover = coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, w.desk.today, mail?.partial);
+  const f = find(words, docsOf({ ...src, said: lines.filter((m) => tells(m) && !gone(m)), ...(mail ? { mail: mail.rows, mailNear: !!mail.near, mailByMessage: flagOn("email_intake_v1") } : {}) }), src.people), cover = coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, w.desk.today, mail?.partial, mail?.inboxOnly);
   return { hits: f.hits.filter((h) => h.kind !== "category" && (!opts.kinds || opts.kinds.includes(h.kind))), gaps: [...cover.always.filter((x) => opts.mail || !/^Mail/.test(x)), ...(opts.mail ? cover.onMiss : [])], ...(f.ask ? { ask: f.ask } : {}) };
 }
 
@@ -91,11 +91,11 @@ export async function searched(w: World): Promise<Read | null> {
   const said = lines.filter((m) => tells(m) && !gone(m));
   const local = find(words, docsOf({ ...src, said }), src.people, { today });
   if (local.ask) return whichOne(w, local.ask);
-  const mail = query && w.mail ? await w.mail(query).catch(() => null) : null;
+  const mail = query !== null && w.mail ? await w.mail(query, ask.spans).catch(() => null) : null;
   const f = mail?.rows.length ? find(words, docsOf({ ...src, said, mail: mail.rows, mailNear: !!mail.near, mailByMessage: flagOn("email_intake_v1") }), src.people, { today }) : local;
   // Two of his people fit the name: neither one's records are shown until he says which, by a tap.
   if (f.ask) return whichOne(w, f.ask);
-  const a = foundAnswer(f, words, coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, w.desk.today, mail?.partial));
+  const a = foundAnswer(f, words, coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, w.desk.today, mail?.partial, mail?.inboxOnly));
   return { kind: "answer", text: a.text, ...(a.refs.length ? { refs: a.refs } : {}) };
 }
 const whichOne = (w: World, ask: { said: string; people: { id: string; name: string }[] }): Read =>

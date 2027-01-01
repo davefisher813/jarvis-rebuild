@@ -74,6 +74,9 @@ const opt = <K extends string, V>(k: K, v: V | undefined): { [P in K]?: V } => (
 const pad = (n: number): string => String(n).padStart(2, "0");
 /** A moment as his own day. A store that counts instead of keeping time (a test's) says nothing. */
 export const dayOfMs = (ms: number | undefined): string | undefined => { if (!ms || ms < 1e11) return undefined; const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+/** A mail timestamp is an instant. Its UTC date can be tomorrow while it is still today here. */
+export const messageDay = (iso: string) => iso.length === 10 ? day(iso) : dayOfMs(Date.parse(iso));
+
 /** When a record was added and last changed, as the store says (jarvis-core `Item`: `createdAt`, and `serverTime`, the row's last write). */
 const times = (x: object): { made?: number; changed?: number } => {
   const r = x as { createdAt?: unknown; serverTime?: unknown }, real = (v: unknown): number | undefined => (typeof v === "number" && v > 1e11 ? v : undefined);
@@ -130,7 +133,7 @@ export function docsOf(s: Sources): Doc[] {
     threads.add(key);
     docs.push({ kind: "thread", id: s.mailByMessage && m.id ? m.id : m.thread_id, label: m.subject || "No Subject", matched: true,
       ...(s.mailNear ? { nearOnly: true } : {}), fields: some([["From", m.from_name || m.from_address], ["Address", m.from_name && m.from_address], ["Email", m.snippet]]),
-      ...opt("date", day(m.internal_date)), ...opt("people", ids(byMail.get(m.from_address.trim().toLowerCase()))) });
+      ...opt("date", messageDay(m.internal_date)), ...opt("people", ids(byMail.get(m.from_address.trim().toLowerCase()))) });
   }
   for (const m of s.said ?? []) if (m.data.role === "user" && m.data.text.trim()) docs.push({ kind: "said", id: m.id, label: m.data.text.trim().split("\n")[0]!.slice(0, 90), fields: m.data.text.length > 90 || m.data.text.includes("\n") ? [["You Said", m.data.text]] : [], ...opt("date", day(m.data.ts)) });
   // What is in the Trash, each under the name it had. They are found only by a search that asks for what was deleted (`find`).
@@ -327,8 +330,10 @@ export function searchAsk(query: string, today: string, people: readonly PersonL
   return kind ? { ...ask, kind, words: ask.words.slice(noun.length).trim() } : ask;
 }
 
+/** Null skips mail. A date without keywords reads the saved Inbox for those days. */
 export const mailQuery = (ask: Asked): string | null =>
-  ask.state || (ask.kind && ask.kind !== "thread") || ask.words.length < 2 ? null : ask.words;
+  ask.state || (ask.kind && ask.kind !== "thread") ? null :
+    ask.words.length >= 2 || (!ask.words && ask.spans?.length) ? ask.words : null;
 
 /** Does a record answer the time and the state asked? The day that says so, and the word for why when its own day does not. */
 function answers(doc: Doc, ask: Asked): { on?: string; why?: string } | null {

@@ -130,19 +130,19 @@ export function useFindEverything(): (words: string, fresh?: boolean, onLocal?: 
     if (words.trim().length < 2) return { hits: [], notes: [], onMiss: [] };
     const today = todayISO();
     const { src, unread } = await everything(fresh, readAsk(words, today).state === "deleted");
-    const mailWords = mailQuery(searchAsk(words, today, src.people));
+    const ask = searchAsk(words, today, src.people), mailWords = mailQuery(ask);
     const result = (mail?: MailFound): Looked => {
       const docs = docsOf({ ...src, ...(mail ? { mail: mail.rows, mailNear: !!mail.near, mailByMessage: flagOn("email_intake_v1") } : {}) });
       const found = find(words, docs, src.people, { today });
-      const cover = coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, today, mail?.partial);
+      const cover = coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, today, mail?.partial, mail?.inboxOnly);
       if (found.ask) return { hits: found.ask.people.map((p) => ({ kind: "person", id: p.id, label: p.name })), ask: found.ask.said, notes: cover.always, onMiss: cover.onMiss };
       return { hits: found.hits.map(asFound), ...(found.read ? { read: found.read } : {}), notes: cover.always, onMiss: cover.onMiss };
     };
     // Show local hits while the signed-in cache answers. A menu keystroke never queries Gmail.
     const local = result();
-    if (!client || local.ask || !mailWords) return local;
+    if (!client || local.ask || mailWords === null) return local;
     if (local.hits.length) onLocal?.({ ...local, onMiss: [] });
-    const mail = await searchMail(client, mailWords).catch(() => null);
+    const mail = await searchMail(client, mailWords, undefined, ask.spans).catch(() => null);
     return mail ? result(mail) : local;
   }, [everything, client]);
 }

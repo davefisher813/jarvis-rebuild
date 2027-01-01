@@ -8,6 +8,7 @@ import { CoreGlyph, type CoreMark } from "../core/CorePage";
 import { EdgeMark } from "../core/picks";
 import { kindMark } from "../shared/anatomy";
 import { useRecordChanges } from "../data/useRecordChanges";
+import { INBOX_ONLY } from "../search/coverage";
 import { SEARCH_LISTS, useFindEverything, useRecentThings, type Found, type Looked } from "../search/everything";
 import { clearSearches, keepSearch, recentSearches } from "../search/recent";
 import { FoundLines, KindChips } from "../search/MenuFound";
@@ -355,7 +356,9 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
       ...(looked && !fit.length && (kind !== "all" || !found.length) ? [{ title: kind === "all" ? "No Match in Your Things" : `No ${KIND_CHIPS.find(([k]) => k === kind)![1]} Match`, lines: [] }] : []),
       // A failed read can be retried. A disconnected mailbox leads to Email, where it can be connected.
       ...(looked && (looked.notes.length || (!looked.hits.length && looked.onMiss.length)) ? [{ lines: [
-        ...looked.notes.map((n) => ({ key: "note-" + n, label: n, mark: lineMark("warning"), fact: "Try Again", open: () => { readNow.current = true; setThings({ of: "", looked: null }); setAsked((a) => a + 1); } })),
+        ...looked.notes.map((n) => n === INBOX_ONLY
+          ? { key: "saved-inbox", label: n, mark: lineMark("mail"), fact: "Open Email", open: led(go(() => doors.place("messages"))) }
+          : ({ key: "note-" + n, label: n, mark: lineMark("warning"), fact: "Try Again", open: () => { readNow.current = true; setThings({ of: "", looked: null }); setAsked((a) => a + 1); } })),
         ...(looked.hits.length ? [] : looked.onMiss.map((n) => ({ key: "miss-" + n, label: n, mark: lineMark("mail"), fact: "Open Email", open: led(go(() => doors.place("messages"))) }))),
       ] }] : []),
       { lines: [{ key: "search", label: `Ask HAiGEN About “${q.trim()}”`, mark: lineMark("chat"), open: led(go(() => doors.ask(`What do you know about ${q.trim()}?`))) }] }]

@@ -5,7 +5,7 @@ import type { ChatMessage } from "../ChatService";
 import type { AboutRecord } from "../aboutRecord";
 import type { Prior } from "../answers";
 import type { Desk } from "../desk";
-import type { MailFound } from "../searchMail";
+import type { MailDates, MailFound } from "../searchMail";
 import type { InboxRow } from "../../email/emailClient";
 import type { Everything } from "../../search/everything";
 import type { RoomMessage, WorkItem } from "../../hub/hubClient";
@@ -25,7 +25,7 @@ export interface Elsewhere {
   pin?: string;
   /** Every list one search reads (search/everything.ts), private areas already out. */
   everything: (withDeleted?: boolean) => Promise<Everything>;
-  mail?: (words: string) => Promise<MailFound>;
+  mail?: (words: string, spans?: MailDates) => Promise<MailFound>;
   /** The newest message from this address, and when. */
   lastMail?: (email: string) => Promise<{ at: string; subject: string; threadId: string } | null>;
   /** The newest of his inbox, newest first. Null: it could not be read. */
