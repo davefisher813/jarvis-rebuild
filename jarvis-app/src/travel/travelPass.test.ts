@@ -179,6 +179,8 @@ describe("nothing shifts by a day at midnight or when the clocks change", () => 
       }
       expect(day).toBe(`${year + 1}-01-01`);
     }
+    // 2028 has a day more than 2027.
+    expect(daysBetween(`${YEAR}-01-01`, `${YEAR + 1}-01-01`)).toBe(new Date(Date.UTC(YEAR, 1, 29)).getUTCMonth() === 1 ? 366 : 365);
     for (const change of [NY_SPRING, NY_FALL, LONDON_SPRING, LONDON_FALL]) {
       expect(addDays(addDays(change, -1), 1)).toBe(change);
       expect(daysBetween(addDays(change, -1), addDays(change, 1))).toBe(2);

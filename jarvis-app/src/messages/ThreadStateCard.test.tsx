@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import ThreadStateCard from "./ThreadStateCard";
@@ -35,5 +35,13 @@ describe("Where This Stands: the deadline's colour", () => {
     unmount();
     render(<ThreadStateCard brief={brief("sometime soon")} />);
     expect(deadlineFact()).toHaveClass("date");
+  });
+
+  it("a phrase no one can place is not due on New Year's Day either", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T09:00:00") });
+    try {
+      render(<ThreadStateCard brief={brief("sometime soon")} />);
+      expect(deadlineFact()).toHaveClass("date");
+    } finally { vi.useRealTimers(); }
   });
 });

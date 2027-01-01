@@ -65,7 +65,7 @@ export function lastDone(msgs: readonly ChatMessage[], now: number): LastDone {
       const p = c.plan[0]!.result?.personId;
       saved.push({ id: ref.id, of: ref.kind, title: ref.label, ...(p ? { personId: p } : {}) });
     } else if (c.kind === "create_task") saved.push({ id: ref.id, of: "task", title: ref.label, ...(c.personId ? { personId: c.personId } : {}) });
-    else if (c.kind === "correct") saved.push({ id: c.id, of: c.of, title: ref.label, ...(c.fix.kind === "person" ? { personId: c.fix.personId } : c.fix.kind !== "unlink" && c.personId ? { personId: c.personId } : {}) });
+    else if (c.kind === "correct") saved.push({ id: c.id, of: c.of, title: ref.label, ...(c.fix.kind === "person" ? { personId: c.fix.personId } : c.fix.kind === "retitle" && c.fix.personId !== undefined ? (c.fix.personId ? { personId: c.fix.personId } : {}) : c.fix.kind !== "unlink" && c.personId ? { personId: c.personId } : {}) });
   }
   // A correction is about one thing. After several it is not known which, and it is not guessed.
   const ids = new Set(saved.map((s) => s.id));
