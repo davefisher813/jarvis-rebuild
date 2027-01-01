@@ -9,6 +9,7 @@
 // the words for each kind. Nothing here decides anything a rule or the
 // person did not.
 
+import { amountsHidden, HIDDEN_AMOUNT } from "../money/amountView";
 import { callCommand, failure, type CommandResult, type RpcClient } from "../substrate/commands/errors";
 import type { CandidateCard } from "../substrate/commands/captures";
 import type { PrepareContext } from "../substrate/destinations/types";
@@ -259,12 +260,12 @@ export function cardLines(c: Pick<Candidate, "payload">, now: Date = new Date())
   switch (p.kind) {
     case "bill": {
       const m = money(p.amount);
-      return { value: m.text, facts: line([...m.needs, ...(!p.due_date && !p.no_due_date_confirmed ? ["Due Date"] : []), ...(!p.issuer ? ["Issuer"] : [])], dueFact(p.due_date), p.issuer ? [{ text: p.issuer }] : []) };
+      return { value: amountsHidden() && p.amount.minor_units > 0 ? HIDDEN_AMOUNT : m.text, facts: line([...m.needs, ...(!p.due_date && !p.no_due_date_confirmed ? ["Due Date"] : []), ...(!p.issuer ? ["Issuer"] : [])], dueFact(p.due_date), p.issuer ? [{ text: p.issuer }] : []) };
     }
     case "receipt": {
       const m = money(p.amount);
       const refund = p.transaction_type === "refund";
-      return { value: m.text, facts: line([...m.needs, ...(!p.purchase_date ? ["Purchase Date"] : []), ...(!p.merchant ? ["Merchant"] : [])], p.purchase_date ? [{ text: `${refund ? "Refunded" : "Paid"} ${monthDay(p.purchase_date)}`, tone: refund ? "date" : "good" }] : [], p.merchant ? [{ text: p.merchant }] : []) };
+      return { value: amountsHidden() && p.amount.minor_units > 0 ? HIDDEN_AMOUNT : m.text, facts: line([...m.needs, ...(!p.purchase_date ? ["Purchase Date"] : []), ...(!p.merchant ? ["Merchant"] : [])], p.purchase_date ? [{ text: `${refund ? "Refunded" : "Paid"} ${monthDay(p.purchase_date)}`, tone: refund ? "date" : "good" }] : [], p.merchant ? [{ text: p.merchant }] : []) };
     }
     case "task": return { value: p.title || "Title Needed", facts: line([], dueFact(p.due_date), []) };
     case "event": {

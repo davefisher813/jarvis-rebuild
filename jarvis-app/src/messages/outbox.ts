@@ -197,7 +197,7 @@ export function secondsLeft(item: OutboxItem, nowMs: number): number {
 export function holdLine(item: OutboxItem, nowMs: number): string {
   if (item.scheduled) return "Scheduled · " + whenLabel(item.dueMs);
   const s = secondsLeft(item, nowMs);
-  return s <= 0 ? "Sending" : `Sending in ${s}`;
+  return s <= 0 ? (item.state === "held" ? "Queued" : "Sending") : `Sending in ${s}`;
 }
 
 // 2026-10-05 (the catalog gate): the clock is pinned 12-hour with AM or PM, not

@@ -21,7 +21,7 @@ export default function HeldSendScreen({ held, subject, from, recipients, onUndo
   // "Not Sent Yet" while it is true; the countdown is one more fact. Sending is a different fact: it has left our hands.
   const facts = sending
     ? [{ text: SENDING_LINE, tone: "warn" as const }]
-    : [{ text: NOT_SENT_YET, tone: "warn" as const }, ...(held.phase === "held" ? [{ text: `${held.seconds}s`, strong: true }] : label ? [{ text: label }] : [])];
+    : [...(held.phase === "held" || held.phase === "preparing" ? [{ text: "Queued" }] : []), { text: NOT_SENT_YET, tone: "warn" as const }, ...(held.phase === "held" ? [{ text: `${held.seconds}s`, strong: true }] : label ? [{ text: label }] : [])];
   return (
     <div className="screen ruled email-outcome">
       <PageHeader title={HELD_TITLE} lead="There is still time to change your mind." back={EMAIL_TITLE} onBack={onBack} />

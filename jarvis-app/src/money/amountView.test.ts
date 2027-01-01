@@ -16,3 +16,14 @@ describe("Hide Money Amounts", () => {
     expect(formatMoney(1240.3, { always: true })).toBe("$1,240.30");
   });
 });
+
+it("masks a bill and receipt found in mail until the explicit review", async () => {
+  const { cardLines } = await import("../email/candidates");
+  for (const kind of ["bill", "receipt"]) {
+    const c = { payload: { kind, amount: { minor_units: 4999, currency: "USD" } } } as never;
+    setAmountsHidden(true);
+    expect(cardLines(c).value).not.toMatch(/\d/);
+    setAmountsHidden(false);
+    expect(cardLines(c).value).toContain("49.99");
+  }
+});

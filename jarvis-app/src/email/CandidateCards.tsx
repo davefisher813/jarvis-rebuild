@@ -11,6 +11,7 @@
 // module that is not ready says so and keeps its Save shut; the card stays.
 // No card here is red: the screen's one red belongs to the screen.
 
+import { amountsHidden } from "../money/amountView";
 import { useState } from "react";
 import { CalendarPlus } from "../shared/icons";
 import { showToast } from "../shared/toast";
@@ -131,7 +132,8 @@ export default function CandidateCards({ client, candidates: all, row, ctx, read
   const card = (c: Candidate) => {
     const { value, facts } = cardLines(c, clock());
     const stale = isStale(c);
-    const needs = c.status === "needs_details" || c.missing_fields.length > 0;
+    const hidden = amountsHidden() && (c.kind === "bill" || c.kind === "receipt");
+    const needs = hidden || c.status === "needs_details" || c.missing_fields.length > 0;
     const module = moduleOf(c.kind);
     const notReady = !ready(c.kind);
     const conflict = !separate[c.id] && !!conflictOf?.(c);
@@ -153,7 +155,7 @@ export default function CandidateCards({ client, candidates: all, row, ctx, read
           {line && <div className="input-error" role="alert">{line}</div>}
           <div className="email-card-acts">
             {stale ? <button className="pill-act" onClick={() => onReview(c)} disabled={busy === c.id}>{REVIEW_LATEST}</button>
-              : <button className="pill-act" onClick={() => void (needs ? onDetails(c) : save(c))} disabled={busy === c.id || (!needs && (notReady || offline))}>{PRIMARY[c.kind]}</button>}
+              : <button className="pill-act" onClick={() => void (needs ? onDetails(c) : save(c))} disabled={busy === c.id || (!needs && (notReady || offline))}>{hidden ? "Review Amount" : PRIMARY[c.kind]}</button>}
             <button className="quiet-action" onClick={() => onDetails(c)}>{DETAILS}</button>
           </div>
         </div>
@@ -196,7 +198,7 @@ export default function CandidateCards({ client, candidates: all, row, ctx, read
           ) : conflict ? (
             <button className="pill-act" onClick={() => setSeparate((s) => ({ ...s, [c.id]: true }))}>{KEEP_SEPARATE}</button>
           ) : (
-            <button className="pill-act" onClick={() => void (needs ? onDetails(c) : save(c))} disabled={busy === c.id || (!needs && (notReady || offline))}>{PRIMARY[c.kind]}</button>
+            <button className="pill-act" onClick={() => void (needs ? onDetails(c) : save(c))} disabled={busy === c.id || (!needs && (notReady || offline))}>{hidden ? "Review Amount" : PRIMARY[c.kind]}</button>
           )}
           <button className="quiet-action" onClick={() => onDetails(c)}>{DETAILS}</button>
         </div>

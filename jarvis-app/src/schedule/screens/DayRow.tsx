@@ -1,3 +1,4 @@
+import PendingMark from "../../shared/PendingMark";
 import CalendarReview from "./CalendarReview";
 import { useRef, useState } from "react";
 import { WholeDayWords, useRowChipWords } from "./rowChip";
@@ -523,6 +524,7 @@ export default function DayRow({
         {/* THE ROW'S MOMENT (Dave 2026-10-05): the next block is a training block that has not been started, so its one
             verb surfaces as one quiet word; every other row stays clean. Same verb as the swipe. */}
         <RowCtxAction when={!!gymVerb && isNext && !isPast} label={gymVerb?.label ?? ""} ariaLabel={gymVerb ? gymVerb.label + " " + (gymDoor?.dayName ? titleCase(gymDoor.dayName) : "Training") : undefined} onAct={() => gymVerb?.run()} />
+        {!selecting && (!plain || !!onOpen) && <PendingMark id={e.id} what={title} />}
         <RowMenuDoor menu={rowMenu} what={title} />
       </div>
       </div>

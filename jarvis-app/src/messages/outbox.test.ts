@@ -36,7 +36,8 @@ describe("undo send", () => {
 
   it("says the countdown, or the time when it is scheduled", () => {
     expect(holdLine(item({ dueMs: NOW + 5000 }), NOW)).toBe("Sending in 5");
-    expect(holdLine(item({ dueMs: NOW - 1 }), NOW)).toBe("Sending");
+    expect(holdLine(item({ dueMs: NOW - 1 }), NOW)).toBe("Queued");
+    expect(holdLine(item({ state: "sending", dueMs: NOW - 1 }), NOW)).toBe("Sending");
     expect(holdLine(item({ scheduled: true, dueMs: NOW + 7200e3 }), NOW)).toContain("Scheduled");
   });
 

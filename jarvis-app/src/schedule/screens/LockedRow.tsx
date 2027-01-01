@@ -1,3 +1,4 @@
+import PendingMark from "../../shared/PendingMark";
 import { useRef, useState } from "react";
 import { fmtTime, minToHHMM } from "../calendar";
 import RetimeSheet from "./RetimeSheet";
@@ -229,7 +230,8 @@ export default function LockedRow({
               <button type="button" className="block-add" onClick={(ev) => { ev.stopPropagation(); onFillBlock(); }}>+ Put a Task in This Block</button>
             )}
           </div>
-          <RowMenuDoor menu={rowMenu} what={label} />
+          {l.id && (!plain || !!onOpen) && <PendingMark id={l.id} what={label} />}
+        <RowMenuDoor menu={rowMenu} what={label} />
         </div>
       </div>
       {sheet}

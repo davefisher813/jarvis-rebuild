@@ -61,6 +61,7 @@ describe("Waiting to Send", () => {
     expect(screen.getAllByText(HELD_TITLE).length).toBeGreaterThan(0);
     expect(screen.getByText(NOT_SENT_YET)).toBeInTheDocument();
     expect(screen.getByText("30s")).toBeInTheDocument();
+    expect(screen.getByText("Queued")).toBeInTheDocument();
     await tick(12000);
     expect(screen.getByText("18s")).toBeInTheDocument();
     await tick(18500);

@@ -1022,7 +1022,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
               {envelopes.length > 0 && (
                 <div className="pad-x"><div className="card list-card-ruled">
                   {envelopes.map((e) => (
-                    <MoneyRow key={e.id} name={titleCase(e.name)} onDelete={() => void removeEnvelope(e)} deleteLabel="Remove"
+                    <MoneyRow key={e.id} id={"envelope:" + e.id} name={titleCase(e.name)} onDelete={() => void removeEnvelope(e)} deleteLabel="Remove"
                       menu={[{ label: "Edit", onPick: () => setEnvSheet({ kind: "edit", id: e.id }) }, { label: "Remove", destructive: true, onPick: () => void removeEnvelope(e) }]}
                       onOpen={() => setEnvSheet({ kind: "edit", id: e.id })}>
                       <RowMark kind="money" /><div className="task-title"><span className="task-name">{titleCase(e.name)}</span></div>

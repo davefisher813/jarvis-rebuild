@@ -8,6 +8,17 @@ const subs = new Set<() => void>();
 
 export function publishHeld(queue: readonly QueuedOp[]): void {
   const next = new Set(queue.filter((op) => op.op !== "delete").map((op) => op.id));
+  // Set-asides save as a single replacement array. Only the latest array
+  // survives replay, so retry the profile write from each of its visible rows.
+  const current = new Map<string, unknown>();
+  for (const op of queue) {
+    if (op.op === "delete") { current.delete(op.id); continue; }
+    const patch = op.op === "create" ? op.data : op.patch;
+    if ("envelopes" in patch) current.set(op.id, patch.envelopes);
+  }
+  for (const rows of current.values()) if (Array.isArray(rows)) {
+    for (const row of rows) if (typeof row?.id === "string") next.add("envelope:" + row.id);
+  }
   if (next.size === ids.size && [...next].every((id) => ids.has(id))) return;
   ids = next;
   for (const fn of subs) fn();
