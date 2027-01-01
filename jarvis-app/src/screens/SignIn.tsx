@@ -1,3 +1,4 @@
+import { passkeysAvailable, tryPasskey } from "../auth/passkeys";
 import { PageHero } from "../core/CorePage";
 import { useEffect, useState } from "react";
 import tile from "../shared/haigen-tile.png";
@@ -41,6 +42,15 @@ export default function SignIn() {
   const [resetSent, setResetSent] = useState(false);
   // SHELL-F-18: the two flows AuthProvider already had.
   const [appleBusy, setAppleBusy] = useState(false);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const passkey = async () => {
+    if (passkeyBusy) return;
+    setPasskeyBusy(true);
+    setError("");
+    const ok = await tryPasskey("signIn");
+    if (!ok) setError("Passkey sign-in didn’t finish · Try again or use email");
+    setPasskeyBusy(false);
+  };
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkSent, setLinkSent] = useState(false);
   // Real Terms/Privacy Policy links (S3-Q18), shown right here since Sign In
@@ -188,6 +198,11 @@ export default function SignIn() {
           {/* Apple first, per the domain spec for this slice, but only when the
               backend has it switched on: a dead button sent a tester to a raw
               Supabase error page (Dave 2026-10-01). */}
+          {backendConfigured && passkeysAvailable() && (
+            <button type="button" className="btn btn-lg btn-block btn-secondary" onClick={() => void passkey()} disabled={passkeyBusy || appleBusy}>
+              {passkeyBusy ? "Signing In…" : "Sign In with a Passkey"}
+            </button>
+          )}
           {appleOn && (
             <button className="btn btn-lg btn-block btn-primary" onClick={() => void continueWithApple()} disabled={appleBusy}>
               {appleBusy ? "Opening…" : "Continue with Apple"}

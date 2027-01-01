@@ -23,4 +23,4 @@ const timed: typeof fetch = (input, init) => {
 };
 
 export const supabase: SupabaseClient | null =
-  url && anonKey ? createClient(url, anonKey, { global: { fetch: timed } }) : null;
+  url && anonKey ? createClient(url, anonKey, { global: { fetch: timed }, auth: { experimental: { passkey: import.meta.env.VITE_HAIGEN_PASSKEYS === "true" } } }) : null;

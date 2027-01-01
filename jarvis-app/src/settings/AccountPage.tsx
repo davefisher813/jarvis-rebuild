@@ -1,3 +1,4 @@
+import { passkeysAvailable, tryPasskey } from "../auth/passkeys";
 import type { LineIcon } from "../shared/lineIcons";
 import { useEffect, useRef, useState } from "react";
 import { useProfile } from "../data/NotesProvider";
@@ -16,6 +17,14 @@ import { Camera } from "../shared/icons";
 // Account. His name leads, the door stands right under it, and how he signs in follows, because that is about his account and changes rarely.
 // His plan moved to Your Subscription and Delete Account to Your Data, where his ruling puts the one door that deletes everything.
 export default function AccountPage({ onBack, onEditProfile, onNoticed, onSignOut, also }: { onBack: () => void; onEditProfile?: () => void; /** What It Remembers: what HAiGEN learned about him, each line his to fix or forget. */ onNoticed?: () => void; onSignOut?: () => void; also?: { label: string; icon: LineIcon; onOpen: () => void }[] }) {
+  const [registering, setRegistering] = useState(false);
+  const addPasskey = async () => {
+    if (registering) return;
+    setRegistering(true);
+    const ok = await tryPasskey("register");
+    setRegistering(false);
+    showToast(ok ? { message: "Passkey Added" } : { error: true, message: "Passkey not added · Try again or use email" });
+  };
   const svc = useProfile();
   const [p, setP] = useState<ProfileData | null>(null);
   useEffect(() => { void svc.get().then(setP); }, [svc]);
@@ -96,6 +105,8 @@ export default function AccountPage({ onBack, onEditProfile, onNoticed, onSignOu
       </Card></div>}
       <div className="set-gap"><Card>
         {onEditProfile && <Row icon="edit" label="Edit Profile" onClick={onEditProfile} chev />}
+        {backendConfigured && passkeysAvailable() && <Row icon="key" label={registering ? "Adding Passkey…" : "Add a Passkey"}
+          meta="Email Still Works" onClick={() => void addPasskey()} chev />}
         {backendConfigured && <Row icon="key" label="Change Password" onClick={() => setPasswordSheet(true)} chev />}
         {/* THE ARMED STEP LOOKS ARMED, AND THE ROW NEVER CHANGES HEIGHT (2026-10-05, the round 2 review: this row reserved a second line it
             was not drawing, so it stood 67px among 48px siblings with its title floating mid-row). The reassurance is now the row's
