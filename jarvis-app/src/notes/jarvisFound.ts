@@ -1,3 +1,4 @@
+import { inPrivateArea } from "../categories/privateAreas";
 import { recordReads } from "../ai/whatItSees";
 import type { AIService } from "../ai/AIService";
 import type { NoteData, FoundCandidate } from "./types";
@@ -89,6 +90,7 @@ export async function findInNote(
   people: { id: string; name: string }[],
   projects: { id: string; title: string }[],
 ): Promise<FoundCandidate[]> {
+  if (inPrivateArea(note)) return [];
   if (!ai.available) return [];
   const text = [note.title, noteBlockText(note)].filter(Boolean).join("\n").trim();
   if (text.length < PASS_DELTA) return [];

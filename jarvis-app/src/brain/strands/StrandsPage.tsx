@@ -1,3 +1,6 @@
+import { datedEvidence } from "./legacyEvidence";
+import { supabase } from "../../auth/supabaseClient";
+import type { WindowRow } from "../window";
 import { KindGlyph } from "../../shared/anatomy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStrands } from "../../data/NotesProvider";
@@ -135,6 +138,23 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
      
   }, [initialOpenId, openNonce]);
   const open = openId ? strands.find((s) => s.id === openId) ?? null : null;
+  const [proof, setProof] = useState<{ strand: Strand; rows: WindowRow[] }>();
+  const history = proof && proof.strand === open ? proof.rows : [];
+  useEffect(() => {
+    if (!open || !onOpenEntity || !supabase) return;
+    const kind = open.data.derivation;
+    const type = kind === "completion_window" ? "task.completed" : kind === "slip_category" ? "task.pushed" : null;
+    const days = [...new Set(open.data.evidence?.filter(e => !e.open).map(e => e.day))];
+    if (!type || !days.length) return;
+    // Query the exact dates under the owner's policy. Never infer uniqueness
+    // from a partial page, an offline cache or a truncated rolling window.
+    let live = true;
+    void Promise.resolve(supabase.from("event_log").select("type,day,h,category,n,flag,kind,entity_id", { count: "exact" })
+      .eq("type", type).in("day", days).limit(1000)).then(({ data, count, error }) => {
+        if (live && !error && data && data.length === count) setProof({ strand: open, rows: data });
+      }).catch(() => { /* keep the dated evidence without a guessed link */ });
+    return () => { live = false; };
+  }, [open, onOpenEntity]);
   const [adding, setAdding] = useState(false);
   // AUDIT 2026-09-29: which readiness row's detail is open. A readiness row
   // opens this, never the Add One Thing form; Tell JARVIS inside it is the
@@ -542,7 +562,7 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
           {onHold(open, today) && <div className="conn-meta">Not Used Until You Say It Is Still True</div>}
           {/* A receipt is what happened and the day it did: one grey for the what, and the day in small caps (§AM F5), so
               the pair is not two of the same grey side by side. */}
-          {(open.data.evidence ?? []).map((e, i) => (
+          {(open.data.evidence ?? []).map(e => datedEvidence(open.data.derivation, e, history)).map((e, i) => (
             <div className="strand-receipt" key={i} {...(e.open && onOpenEntity ? pressable(() => { setOpenId(null); onOpenEntity(e.open!.kind, e.open!.id); }) : {})}>
               <div className="r-what conn-meta">{receiptLine(open.data.derivation, e)}</div>
               <span className="fact date">{monthDay(e.day)}</span>

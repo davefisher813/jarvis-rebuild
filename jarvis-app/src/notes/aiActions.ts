@@ -7,6 +7,7 @@
 // person's meaning kept; Prepare for Claude asks for the five headings the
 // brief names and for what is missing to be listed, never invented.
 
+import { inPrivateArea, PRIVATE_ACTION } from "../categories/privateAreas";
 import { recordReads } from "../ai/whatItSees";
 import type { AIService } from "../ai/AIService";
 import { JARVIS_VOICE } from "../ai/voice";
@@ -47,6 +48,7 @@ export function promptFor(key: AIActionKey, text: string): { system: string; use
 /** Run one action on a selection. Throws when the reply is empty or the
  *  service refuses, so the caller can say so; never returns a guess. */
 export async function runAction(ai: AIService, key: AIActionKey, text: string, note?: object): Promise<string> {
+  if (note && inPrivateArea(note)) throw new Error(PRIVATE_ACTION);
   const p = promptFor(key, text);
   const out = await ai.complete([{ role: "user", content: p.user }], p.system, { tier: "write", kind: "notes-" + key, reads: recordReads(note, "notes") });
   const clean = noDashes(out).trim().replace(/^```(?:markdown|md)?\n([\s\S]*?)\n```$/m, "$1").trim();

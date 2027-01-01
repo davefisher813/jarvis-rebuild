@@ -17,6 +17,7 @@
 // state, because those differ per surface and should. What must not differ is
 // what the move actually does.
 
+import { inPrivateArea } from "../categories/privateAreas";
 import { recordReads } from "../ai/whatItSees";
 import type { AIService } from "../ai/AIService";
 import type { TaskData } from "../notes/types";
@@ -140,6 +141,7 @@ export async function breakDownTask(
 ): Promise<BreakdownResult> {
   let steps: string[] = [];
   try {
+    if (original && inPrivateArea(original.data)) return { steps: [], made: [], original, reason: "no-ai" };
     const p = breakdownPrompt(text, identity);
     steps = parseBreakdown(await ai.complete([{ role: "user", content: p.user }], p.system, { reads: recordReads(original?.data, "tasks") }));
   } catch {

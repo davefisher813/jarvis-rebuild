@@ -42,14 +42,16 @@ export function closedKindAreas(shut: { money: boolean; health: boolean }, cats?
 
 /** Whether a record sits in a private area by its own link: a category, a contact's areas, or the areas a goal watches. */
 export function inPrivateArea(data: object): boolean {
+  if ((data as { private?: boolean }).private === true) return true;
   return inAreas(data, known());
 }
+export const PRIVATE_ACTION = "Turn off Private Area to use AI here";
 /** The same question of any set of areas. */
 export const inAnyArea = (data: object, areas: ReadonlySet<string>): boolean => inAreas(data, areas);
 function inAreas(data: object, areas: ReadonlySet<string>): boolean {
   if (areas.size === 0) return false;
-  const d = data as { category?: unknown; categoryIds?: unknown; tags?: unknown };
-  return [d.category, ...(Array.isArray(d.categoryIds) ? d.categoryIds : []), ...(Array.isArray(d.tags) ? d.tags : [])].some((x) => typeof x === "string" && areas.has(x));
+  const d = data as { category?: unknown; categoryIds?: unknown; extraCategories?: unknown; tags?: unknown };
+  return [d.category, ...(Array.isArray(d.extraCategories) ? d.extraCategories : []), ...(Array.isArray(d.categoryIds) ? d.categoryIds : []), ...(Array.isArray(d.tags) ? d.tags : [])].some((x) => typeof x === "string" && areas.has(x));
 }
 
 /** His training and his health numbers carry no area of their own; they live in the Health area, so its mark is theirs. */

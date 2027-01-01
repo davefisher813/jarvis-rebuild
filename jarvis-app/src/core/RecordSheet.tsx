@@ -26,6 +26,7 @@ export interface RecordAction {
   stays?: boolean;
 }
 export interface RecordView extends RecordRef {
+  privateArea?: boolean;
   title: string;
   facts: RecordFact[];
   /** The one thing this record is most likely open for. */
@@ -140,7 +141,7 @@ export default function RecordSheet({ open, resolve, onClose }: {
           )}
           {inOrder(view.actions ?? []).filter((a) => !isFinish(a)).map((a) => <CoreLine key={a.label} mark={lineMark(a.icon)} title={a.label} onOpen={() => run(a)} />)}
           {/* T1, T3: the record on screen is named above the conversation's box, and "it" means this one. */}
-          {owner && <CoreLine mark={lineMark("ai")} title="Ask HAiGEN About This" onOpen={() => { onClose(); askAbout(owner, { kind: view.kind, id: view.id, label: view.title }); }} />}
+          {owner && !view.privateArea && <CoreLine mark={lineMark("ai")} title="Ask HAiGEN About This" onOpen={() => { onClose(); askAbout(owner, { kind: view.kind, id: view.id, label: view.title }); }} />}
         </CoreSection>
       )}
       </div>

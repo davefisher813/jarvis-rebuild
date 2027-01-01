@@ -1,3 +1,4 @@
+import { inPrivateArea } from "../categories/privateAreas";
 import { intakeDates } from "../people/intakeReview";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import RecordSheet, { type RecordAction, type RecordFact, type RecordRef, type RecordView } from "./RecordSheet";
@@ -102,7 +103,7 @@ export function taskView(t: TaskItem, d: RecordData, h: TaskHooks): RecordView {
   const start: RecordAction | undefined = h.start && !x.done && !x.bill ? { label: h.start.word, icon: "play", onRun: () => h.start!.run(t.id) } : undefined;
   const steps = (x.steps ?? []).map((s, index) => ({ s, index })).filter(({ s }) => s.text.trim());
   return {
-    kind: "task", id: t.id, title: titleCase(x.text), facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(t.id),
+    kind: "task", id: t.id, title: titleCase(x.text), privateArea: inPrivateArea(x), facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(t.id),
     primary: start ?? done,
     actions: [...(start && done ? [done] : []), ...(h.actions?.(t) ?? [])],
     // A reminder's due day is not when it goes off (its own editor moves that), and a finished task or a bill is not moved from here.
@@ -150,7 +151,7 @@ export function eventView(e: EventItem, d: RecordData, h: EventHooks, occurrence
   const who = x.personId ? d.people.find((p) => p.id === x.personId) : undefined;
   const join = joinUrl(x.url);
   return {
-    kind: "event", id: e.id, title: titleCase(x.title), lead, facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(e.id),
+    kind: "event", id: e.id, title: titleCase(x.title), privateArea: inPrivateArea(x), lead, facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(e.id),
     primary: join ? { label: "Join Meeting", icon: "globe", onRun: () => { window.open(join, "_blank", "noopener,noreferrer"); } } : undefined,
     actions: h.actions?.(e) ?? [],
     // One that repeats is moved in its editor, which asks Just This One or Every One: which one he meant is not known here.
@@ -184,7 +185,7 @@ export function personView(p: Person, d: RecordData, h: PersonHooks): RecordView
   const soon = d.events.filter((e) => e.data.personId === p.id && e.data.date >= d.today).sort((a, b) => a.data.date.localeCompare(b.data.date)).slice(0, 3);
   const open = d.tasks.filter((t) => t.data.personId === p.id && !t.data.done).slice(0, 5);
   return {
-    kind: "person", id: p.id, title: x.name, facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(p.id),
+    kind: "person", id: p.id, title: x.name, privateArea: inPrivateArea(x), facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(p.id),
     actions: h.actions?.(p) ?? [],
     related: [
       ...open.map((t) => ({ ref: { kind: "task" as const, id: t.id }, title: titleCase(t.data.text), why: "Still Open" })),
@@ -226,7 +227,7 @@ export function waitingView(w: WaitingItem, d: RecordData, h: WaitingHooks): Rec
   return {
     // ONE THAT CAME FROM MAIL lives on its thread, so its button goes there. One he said or typed has no thread to open: its button is Edit,
     // and what it was and who owes it can be changed (28 December 2026; it said "Open in Email" on every one, and opened a page with no mail).
-    kind: "waiting", id: w.id, title: titleCase(x.title), facts, edit: () => (!x.threadId && h.change ? h.change(w) : h.edit(w.id)), ...(x.threadId || !h.change ? { editLabel: "Open in Email" } : { editStays: true }),
+    kind: "waiting", id: w.id, title: titleCase(x.title), privateArea: inPrivateArea(x), facts, edit: () => (!x.threadId && h.change ? h.change(w) : h.edit(w.id)), ...(x.threadId || !h.change ? { editLabel: "Open in Email" } : { editStays: true }),
     notes: x.said ? `“${x.said}”` : undefined,
     primary: done ? (h.reopen ? { label: "Reopen", icon: "redo", onRun: () => h.reopen!(w) } : undefined) : h.settle ? { label: "Mark Handled", icon: "check", onRun: () => h.settle!(w) } : undefined,
     related: who ? [{ ref: { kind: "person", id: who.id }, title: who.data.name, why: "Who You Are Waiting On" }] : [],

@@ -1,3 +1,4 @@
+import { inPrivateArea } from "../../categories/privateAreas";
 import { KindGlyph } from "../../shared/anatomy";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -548,7 +549,7 @@ export default function NoteEditor({
           ariaLabel="Note"
           onInsertPhoto={onInsertPhoto}
           onInsertFile={onInsertFile}
-          onAI={ai?.available ? () => { const sel = editorRef.current?.getSelection(); if (sel) setAiPick(sel); } : undefined}
+          onAI={ai?.available && !inPrivateArea(note) ? () => { const sel = editorRef.current?.getSelection(); if (sel) setAiPick(sel); } : undefined}
         />
         {saveLine}
         {(tags ?? []).length > 0 && (

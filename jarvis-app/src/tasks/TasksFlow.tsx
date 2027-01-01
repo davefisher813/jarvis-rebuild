@@ -1,3 +1,4 @@
+import { inPrivateArea, PRIVATE_ACTION } from "../categories/privateAreas";
 import { useOpened } from "../search/useOpened";
 import type { OneShot } from "../shell/intents";
 import { recordReads } from "../ai/whatItSees";
@@ -552,6 +553,7 @@ export default function TasksFlow({ waitingIntent, openId, openNonce, onOpenCons
   const fsAsk = async (id?: string) => {
     const target = id ? allItems.find((t) => t.id === id) ?? null : fsCandidate;
     if (!target || fsBusy) return;
+    if (inPrivateArea(target.data)) { showToast({ message: PRIVATE_ACTION }); return; }
     setFsBusy(true);
     try {
       // Phase 3: the step is drafted with JARVIS's voice and what the app
@@ -1358,7 +1360,7 @@ export default function TasksFlow({ waitingIntent, openId, openNonce, onOpenCons
     if (ref.kind === "person") {
       const p = people.find((x) => x.id === ref.id);
       const of = allItems.find((x) => x.id === record);
-      const about = of?.data.text ?? "";
+      const about = of && !inPrivateArea(of.data) ? of.data.text : "";
       return p ? personView(p, recordData, {
         edit: (id) => onOpenEntity?.("person", id),
         actions: () => p.data.phone ? [
@@ -1593,7 +1595,7 @@ export default function TasksFlow({ waitingIntent, openId, openNonce, onOpenCons
             const t = allItems.find((x) => x.id === sheet.id);
             const p = t?.data.personId ? people.find((x) => x.id === t.data.personId) : undefined;
             if (!p?.data.phone) return undefined;
-            return { name: p.data.name, onOpen: () => { const { text } = t!.data, reads = recordReads(t!.data, "tasks"); setSheet(null); setPersonSheet({ kind: "text", personId: p.id, about: text, reads }); } };
+            return { name: p.data.name, onOpen: () => { const { text } = t!.data, reads = recordReads(t!.data, "tasks"); setSheet(null); setPersonSheet({ kind: "text", personId: p.id, about: inPrivateArea(t!.data) ? "" : text, reads }); } };
           })()}
           onDelete={sheet.mode === "edit" ? onDelete : undefined}
           onCancel={() => setSheet(null)}

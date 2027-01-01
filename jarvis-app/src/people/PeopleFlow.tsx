@@ -1,3 +1,4 @@
+import { inPrivateArea } from "../categories/privateAreas";
 import { useRecentlyDeleted } from "../shared/RecentlyDeleted";
 import RowActionSheet from "../shared/RowActionSheet";
 import { recordReads } from "../ai/whatItSees";
@@ -195,7 +196,7 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
       try {
         const [ts, evs] = await Promise.all([tasksSvc.listTasks(), schedSvc.listEvents()]);
         if (!on) return;
-        stillReads.current = new Map([...ts.map((t) => [t.id, recordReads(t.data, "tasks")] as const), ...evs.map((e) => [e.id, recordReads(e.data, "schedule")] as const)]);
+        stillReads.current = new Map([...ts.filter(t => !inPrivateArea(t.data)).map((t) => [t.id, recordReads(t.data, "tasks")] as const), ...evs.filter(e => !inPrivateArea(e.data)).map((e) => [e.id, recordReads(e.data, "schedule")] as const)]);
         setStill(openWithPerson(
           // UP-CORE-17 (2026-09-05): with the id, a task he FILED under this
           // person counts whatever its wording, so the card lists the work
@@ -314,7 +315,7 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
     setCheckingIn(true);
     try {
       let body = "";
-      if (ai.available) {
+      if (ai.available && !inPrivateArea(current!.data)) {
         const voice = await gatherCtx().then((c) => (c ? voiceToText(c, { channel: "email" }) : "")).catch(() => "");
         const prompt = checkinPrompt(current!.data.name, lastMs != null && mayRead(getAIReads(), "email") ? agoLabel(lastMs, Date.now()) : "a while ago", voice);
         body = noDashes((await ai.complete([{ role: "user", content: prompt.user }], prompt.system, { tier: "write", reads: [] })).trim());
@@ -828,7 +829,7 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
         <PersonDetail person={current} onEdit={() => setSheet({ kind: "edit", id: current.id })} onBack={() => setOpenId(null)} linkedNotes={linkedNotes} onOpenNote={onOpenNote}
           onCallPrep={current.data.phone ? () => setPrepOpen(true) : undefined}
           onMessage={current.data.phone ? () => setMsg({}) : undefined}
-          onMessageAbout={current.data.phone ? (m) => setMsg({ about: aboutOf(m), reads: stillReads.current.get(m.id) ?? [m.kind === "task" ? "tasks" : "schedule"] }) : undefined}
+          onMessageAbout={current.data.phone ? (m) => setMsg(stillReads.current.has(m.id) ? { about: aboutOf(m), reads: stillReads.current.get(m.id) } : {}) : undefined}
           categoryNames={(current.data.categoryIds ?? []).map((id) => categories.find((c) => c.id === id)?.name).filter((n): n is string => !!n)}
           trustedAdult={trustedAdultId === current.id}
           lastTalked={lastTalked}

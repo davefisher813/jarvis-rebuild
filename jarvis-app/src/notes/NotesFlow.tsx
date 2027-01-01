@@ -1,3 +1,4 @@
+import { inPrivateArea } from "../categories/privateAreas";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSaysSpot } from "../shell/lastPlace";
 import { sourceOpener } from "../shared/openSource";
@@ -952,13 +953,13 @@ export default function NotesFlow({
   const maybeFind = async (noteId: string) => {
     if (!ai.available || passingRef.current) return;
     const d = await svc.note(noteId);
-    if (!d) return;
+    if (!d || inPrivateArea(d)) return;
     const len = passLength(d);
     if (passLenRef.current >= 0 && Math.abs(len - passLenRef.current) <= PASS_DELTA) return;
     passingRef.current = true;
     try {
       const [pe, pr] = await Promise.all([peopleSvc.list().catch(() => []), projSvc.list().catch(() => [])]);
-      const cands = await findInNote(ai, d, pe.map((p) => ({ id: p.id, name: p.data.name })), pr.map((p) => ({ id: p.id, title: p.data.title })));
+      const cands = await findInNote(ai, d, pe.filter(p => !inPrivateArea(p.data)).map((p) => ({ id: p.id, name: p.data.name })), pr.filter(p => !inPrivateArea(p.data)).map((p) => ({ id: p.id, title: p.data.title })));
       passLenRef.current = len;
       // Keep what he already added; drop the rest for the fresh read.
       const kept = (d.found ?? []).filter((c) => c.added);

@@ -1,3 +1,4 @@
+import { inPrivateArea, PRIVATE_ACTION } from "../categories/privateAreas";
 import { useRecentlyDeleted } from "../shared/RecentlyDeleted";
 import { recordReads } from "../ai/whatItSees";
 import { useSaysSpot } from "../shell/lastPlace";
@@ -288,6 +289,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
   );
   const projStepAsk = async () => {
     if (!stalled || projStepBusy) return;
+    if (inPrivateArea(stalled.data)) { showToast({ message: PRIVATE_ACTION }); return; }
     setProjStepBusy(true);
     try {
       // Same shared prompt as the task-level First Step in TasksFlow: one
@@ -335,6 +337,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
   const [openStepBusy, setOpenStepBusy] = useState(false);
   const openStepAsk = async (proj: Project) => {
     if (openStepBusy) return;
+    if (inPrivateArea(proj.data)) { showToast({ message: PRIVATE_ACTION }); return; }
     setOpenStepBusy(true);
     try {
       const identity = await gatherContext().then(identityToText).catch(() => "");

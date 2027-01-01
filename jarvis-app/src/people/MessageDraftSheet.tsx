@@ -1,3 +1,4 @@
+import { inPrivateArea } from "../categories/privateAreas";
 import type { SeeKey } from "../ai/aiGate";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -55,6 +56,7 @@ export default function MessageDraftSheet({
   const seq = useRef(0);
 
   const draft = useCallback(async (t: DraftTone) => {
+    if (inPrivateArea(person.data)) return;
     if (!ai.available) return; // honest empty composer; placeholder says so
     const mine = ++seq.current;
     const voice = userVoice?.trim() || undefined;
@@ -106,17 +108,17 @@ export default function MessageDraftSheet({
             <div className={"av " + avatarClass(person.data.color)}>{personInitials(person.data.name)}</div>
             <div className="row-grow"><div className="conn-name">{person.data.name}</div></div>
           </div>
-          <div className="seg-card"><div className="segmented">
+          {!inPrivateArea(person.data) && <div className="seg-card"><div className="segmented">
             {DRAFT_TONES.map((t) => (
               <div key={t} className={"seg" + (tone === t ? " active" : "")} role="radio" aria-checked={tone === t} tabIndex={0} onClick={() => pickTone(t)} onKeyDown={onPressKey(() => pickTone(t))}>
                 {TONE_LABEL[t]}
               </div>
             ))}
-          </div></div>
+          </div></div>}
           <div className="field">
             <textarea
               className="input input-multiline"
-              placeholder={ai.available ? (drafting ? "Drafting…" : "Say it your way.") : "Type your message."}
+              placeholder={ai.available && !inPrivateArea(person.data) ? (drafting ? "Drafting…" : "Say it your way.") : "Type your message."}
               value={text}
               onChange={(e) => setText(e.target.value)}
             />

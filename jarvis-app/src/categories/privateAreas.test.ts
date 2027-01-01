@@ -52,3 +52,18 @@ describe("a private area", () => {
     expect(said).toMatch(/9(:00)? ?AM.* Busy|09:00.* Busy/i);
   });
 });
+
+it("keeps a selected private note on device until its area is unlocked", async () => {
+  const { runAction } = await import("../notes/aiActions");
+  const { findInNote } = await import("../notes/jarvisFound");
+  rememberPrivateAreas([{ id: "closed", data: { private: true } } as never]);
+  let calls = 0;
+  const ai = { available: true, complete: async () => { calls++; return "ok"; } };
+  const note = { category: "closed", title: "Private", blocks: [] };
+  expect(inPrivateArea({ category: "open", extraCategories: ["closed"] })).toBe(true);
+  await expect(runAction(ai as never, "shorten", "Example", note)).rejects.toThrow(/private/i);
+  expect(await findInNote(ai, note as never, [], [])).toEqual([]);
+  expect(calls).toBe(0);
+  rememberPrivateAreas([]);
+  expect(await runAction(ai as never, "shorten", "Example", note)).toBe("ok");
+});

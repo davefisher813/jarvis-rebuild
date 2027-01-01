@@ -1,3 +1,4 @@
+import { inPrivateArea } from "../categories/privateAreas";
 import { useOpened } from "../search/useOpened";
 import { mayRead } from "../ai/aiGate";
 import { getAIReads } from "../ai/levelStore";
@@ -662,7 +663,7 @@ export default function CategoryDetail({
     try {
       const wrow = waitingBy[p.id];
       let body = "";
-      if (ai.available) {
+      if (ai.available && !inPrivateArea(p.data)) {
         const voice = await gatherCtx().then((c) => (c ? voiceToText(c, { channel: "email" }) : "")).catch(() => "");
         const prompt = wrow
           ? nudgePrompt(wrow, voice)
