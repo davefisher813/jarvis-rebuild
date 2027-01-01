@@ -54,7 +54,7 @@ export interface Found {
 
 interface WaitingLike { id: string; data: { title: string; waitingFor?: string; counterpartyDisplay?: string; said?: string; contactId?: string; followUpOn?: string; dueOn?: string; startedAt: string; status: string } }
 interface BillLike { id: string; data: Pick<BillData, "vendor" | "amountCents" | "dueDate" | "notes" | "paidAt" | "paidEvidence" | "paidNeedsReconfirm" | "autopay"> & { currency?: string } }
-interface ReceiptLike { id: string; data: { vendor: string; amountCents: number; transactionDate: string; category?: string } }
+interface ReceiptLike { id: string; data: { vendor: string; amountCents: number; transactionDate: string; currency?: string; category?: string } }
 interface MailLike { id?: string; account_id?: string; thread_id: string; subject: string; from_name: string; from_address: string; snippet: string; internal_date: string }
 interface SaidLike { id: string; data: { role: string; text: string; ts: string } }
 /** Something he told it that is about neither him nor one of his records ("the gate code is 4471"). */
@@ -65,7 +65,7 @@ export interface Sources extends SearchInput { facts?: readonly FactLike[]; wait
   /** Given only by a search that asked for what was deleted. The caller has taken private areas out of it too. */
   trash?: readonly TrashLike[] }
 
-const money = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
+const money = (cents: number, currency?: string): string => currency && currency !== "USD" ? currency + " " + (cents / 100).toFixed(2) : `$${(cents / 100).toFixed(2)}`;
 const day = (s: string | undefined | null): string | undefined => (s && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : undefined);
 // Only real words: a record saved by an older build can hold something else under a field's name.
 const some = (pairs: [string, unknown][]): [string, string][] => pairs.filter((p): p is [string, string] => typeof p[1] === "string" && !!p[1].trim());
@@ -108,20 +108,20 @@ export function docsOf(s: Sources): Doc[] {
   for (const a of s.accounts) docs.push({ kind: "account", id: a.id, label: a.data.name, fields: [] });
   for (const d of s.decisions ?? []) docs.push({ kind: "decision", id: d.id, label: d.data.decision, fields: some([["Why", d.data.why], ...(d.data.ruledOut ?? []).map((x): [string, string] => ["Ruled Out", x])]),
     date: effectiveDay(d.data), ...opt("area", linksOf(d.data).find((l) => l.type === "org")?.id), ...opt("people", ids(...linksOf(d.data).filter((l) => l.type === "person").map((l) => l.id))), ...times(d) });
-  for (const f of s.files ?? []) docs.push({ kind: "file", id: f.id, label: f.data.name, fields: [], ...opt("date", day((f.data as { createdAt?: string }).createdAt)) });
+  for (const f of s.files ?? []) if (f.data.path !== "") docs.push({ kind: "file", id: f.id, label: f.data.name, fields: [], ...opt("date", day(f.data.addedAt)), ...times(f) });
   for (const x of s.strands ?? []) docs.push({ kind: "fact", id: x.id, label: x.data.text, fields: [], ...opt("date", day((x.data as { lastConfirmed?: string; createdAt?: string }).lastConfirmed ?? (x.data as { createdAt?: string }).createdAt)) });
   for (const x of s.facts ?? []) if (x.data.category === "fact" && !x.data.supersededBy && x.data.status !== "archived") docs.push({ kind: "fact", id: x.id, label: x.data.text, fields: [], ...opt("date", day((x.data as { date?: string }).date)) });
   for (const w of s.waiting ?? []) docs.push({ kind: "waiting", id: w.id, label: w.data.title, fields: some([["Waiting For", w.data.waitingFor], ["From", w.data.counterpartyDisplay], ["What You Said", w.data.said]]),
     ...opt("date", day(w.data.followUpOn ?? w.data.dueOn ?? w.data.startedAt)), ...opt("people", ids(w.data.contactId)), ...times(w) });
   for (const b of s.bills ?? []) {
     const d = b.data, paid = isPaid(d);
-    const amount = d.currency && d.currency !== "USD" ? d.currency + " " + (d.amountCents / 100).toFixed(2) : money(d.amountCents);
+    const amount = money(d.amountCents, d.currency);
     docs.push({ kind: "bill", id: b.id, label: d.vendor, fields: some([
       ["Amount", amount], ["Notes", d.notes], ["Due", d.dueDate], ["Payment", d.autopay ? "Autopay" : undefined],
       ["Status", paid ? "Paid" : d.paidNeedsReconfirm ? "Needs Confirmation" : "Unpaid"],
     ]), ...opt("date", day(d.dueDate)), ...times(b), ...(paid ? { state: "done" as const, ...opt("on", day(d.paidAt)) } : {}) });
   }
-  for (const r of s.receipts ?? []) docs.push({ kind: "receipt", id: r.id, label: r.data.vendor, fields: some([["Amount", money(r.data.amountCents)], ["Category", r.data.category]]), ...opt("date", day(r.data.transactionDate)), ...times(r) });
+  for (const r of s.receipts ?? []) docs.push({ kind: "receipt", id: r.id, label: r.data.vendor, fields: some([["Amount", money(r.data.amountCents, r.data.currency)], ["Category", r.data.category]]), ...opt("date", day(r.data.transactionDate)), ...times(r) });
   const threads = new Set<string>();
   for (const m of s.mail ?? []) {
     // Thread ids are scoped to a mailbox. The saved-mail screen opens a message by its row id.

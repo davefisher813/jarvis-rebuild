@@ -143,6 +143,16 @@ describe("what is recent, before a letter is typed", () => {
     noteOpened("u-a", "task", "t-old");
     expect(openedLately("u-a").map((o) => o.id)).toEqual(["t-old", "e-dent"]);
   });
+  it("uses the stored file date and receipt currency, leaving pending uploads out", () => {
+    const data = { name: "Lease.pdf", path: "p/lease.pdf", mime: "application/pdf", bytes: 40, scope: "money" as const, addedAt: lastWeek };
+    const rows = docsOf({ ...SRC, files: [item("pdf", data, today), item("pending", { ...data, path: "" }, today)],
+      receipts: [{ id: "r", data: { vendor: "Cafe", transactionDate: today, currency: "EUR", amountCents: 2199 } }] });
+    expect(rows.find((x) => x.id === "pdf")).toMatchObject({ date: lastWeek, made: noon(today) });
+    expect(rows.some((x) => x.id === "pending")).toBe(false);
+    expect(recentOf(rows, []).added.map((x) => x.id)).toContain("pdf");
+    expect(rows.find((x) => x.id === "r")?.fields).toContainEqual(["Amount", "EUR 21.99"]);
+  });
+
   it("a store that counts instead of keeping time says nothing about when", () => {
     expect(dayOfMs(7)).toBeUndefined();
     expect(recentOf(docsOf({ ...SRC, tasks: [{ id: "c", data: { text: "Counted", done: false }, createdAt: 3, serverTime: 4 }] } as unknown as Sources), []).added.map((h) => h.id)).not.toContain("c");
