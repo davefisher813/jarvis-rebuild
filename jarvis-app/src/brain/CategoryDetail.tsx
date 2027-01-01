@@ -1,3 +1,4 @@
+import { useOpened } from "../search/useOpened";
 import { mayRead } from "../ai/aiGate";
 import { getAIReads } from "../ai/levelStore";
 import { currentProgram } from "../gym/activeProgram";
@@ -56,6 +57,8 @@ import { fmtTime, addMinutes, addDays, eventsForDate } from "../schedule/calenda
 import { comingUpFor, gymDoorOn, type UpcomingRow } from "./comingUp";
 import { FIFTEEN } from "../tasks/rightNow";
 import { attemptWrite } from "../shared/guard";
+import { changeReminder } from "../tasks/reminderActions";
+import { moveWithUndo } from "../tasks/moveWithUndo";
 import { unfileArea, refileArea, type Unfiled } from "../categories/unfile";
 import { buildParentIndex, parentForTask } from "../life/parent";
 import { sheetEvents } from "../schedule/sheetEvents";
@@ -258,6 +261,7 @@ export default function CategoryDetail({
   const google = useOptionalGoogle();
 
   const [cat, setCat] = useState<Category | null>(null);
+  useOpened("category", cat?.id);
   // A person, an event and a finished task are read in the one sheet, over the page he is on.
   const [peek, setPeek] = useState<RecordRef | null>(null);
   const [allCats, setAllCats] = useState<Category[]>([]);
@@ -1410,9 +1414,8 @@ export default function CategoryDetail({
     const t = allTasks.find((x) => x.id === id);
     if (t?.data.reminder) {
       const done = isDone(t.data.reminder, today);
-      const ok = await attemptWrite(() => (done ? tasksSvc.untickReminder(id) : tasksSvc.tickReminder(id, today)));
-      await reload();
-      if (ok && !done) showToast({ message: "Reminder Completed", actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasksSvc.untickReminder(id)); await reload(); } });
+      await changeReminder(tasksSvc, id, () => done ? tasksSvc.untickReminder(id) : tasksSvc.tickReminder(id, today),
+        done ? "Occurrence Reopened" : "Reminder Completed", reload);
       return;
     }
     const before = await tasksSvc.task(id);
@@ -1441,7 +1444,7 @@ export default function CategoryDetail({
         message: "Task Deleted",
         actionLabel: "Undo",
         onAction: async () => {
-          await attemptWrite(() => tasksSvc.recreateFrom(t));
+          await attemptWrite(() => tasksSvc.recreateFrom(t, id));
           await reload();
         },
       });
@@ -1453,10 +1456,7 @@ export default function CategoryDetail({
     // anywhere east of Greenwich. "Moved to tomorrow" then moved nothing.
     // addDays steps with setDate and formats from local getters.
     const tomorrow = addDays(today, 1);
-    const before = await tasksSvc.task(id);
-    const ok = await attemptWrite(() => tasksSvc.setDue(id, tomorrow));
-    await reload();
-    if (ok && before) showToast({ message: "Moved to Tomorrow", actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasksSvc.restoreMove(id, before)); await reload(); } });
+    await moveWithUndo(tasksSvc, id, tomorrow, "Moved to Tomorrow", reload);
   };
   // THE LEARNED DAY'S ONE MOVE (Dave's pick, 2026-09-26). Up to three of
   // this area's undated open tasks, oldest first as the list stands, take

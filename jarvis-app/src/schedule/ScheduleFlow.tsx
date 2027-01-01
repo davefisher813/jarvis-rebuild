@@ -1,3 +1,5 @@
+import { useOpened } from "../search/useOpened";
+import { toggleWithUndo } from "../tasks/toggleWithUndo";
 import { readsStamp } from "../ai/levelStore";
 import DesignPicksPage from "../picks/DesignPicksPage";
 import SettingsGuest from "../more/SettingsGuest";
@@ -55,6 +57,7 @@ import type { EventItem, EventData } from "./types";
 import { showToast } from "../shared/toast";
 import { catColor } from "../shared/categories";
 import { attemptWrite } from "../shared/guard";
+import { moveWithUndo } from "../tasks/moveWithUndo";
 import PlanDaySheet from "./screens/PlanDaySheet";
 import { readDraft, writeDraft, acceptInto, seedFrom, editDraft, liveBlocks, plannedTaskIds as draftClaims } from "../dayloop/dayLoop";
 import { aiPlanDay } from "./planDayAI";
@@ -204,6 +207,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     return () => { on = false; };
   }, [projectsSvc, goalsSvc]);
   const [sheet, setSheet] = useState<SheetState>(null);
+  useOpened("event", sheet?.mode === "edit" ? sheet.id : null);
   const brain = useOptionalBrainMemory();
   // Brain Manual v1 "Log the Decision": the event being decided on, so the
   // decision sheet prefills its title and links back to it.
@@ -974,18 +978,6 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   const attachableTasks = taskItems
     .filter((t) => !t.data.done || dayEvents.some((e) => holdsTasks(e) && e.data.taskIds?.includes(t.id)))
     .map((t) => ({ id: t.id, text: t.data.text, category: t.data.category ?? "", done: t.data.done, due: t.data.due ?? null, projectId: t.data.projectId }));
-  // Completing is a SET, not a flip (Dave's six taps, 30 December 2026; see
-  // TasksFlow.onToggle): an open task goes through completeTask, which cannot
-  // reopen what is already finished; only a task read as finished reopens.
-  const settleToggle = async (id: string) => {
-    const t = await tasksSvc.task(id);
-    await attemptWrite(async () => {
-      if (t && !t.done) { if (!(await tasksSvc.completeTask(id)).ok) throw new Error("not written"); }
-      else if (!(await tasksSvc.toggleDone(id))) throw new Error("not written");
-    });
-    await reloadTasks();
-  };
-  const onToggleAttached = settleToggle;
 
   // BLENDING (Dave, 2026-08-21). Attaching a task to a block already worked;
   // it was just buried six fields deep in an editor. The offer now comes to
@@ -1125,7 +1117,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     return { id: made as string, text, category: "", suggested: false, overdue: false, due: selected };
   };
 
-  const onToggleTask = settleToggle;
+  const onToggleTask = (id: string) => toggleWithUndo(tasksSvc, id, reloadTasks);
 
   // THE WHOLE ROW IS THE DOOR (Dave 2026-09-15: "I want all rows clickable.
   // How is the first thing that renders on the app not clickable?"). An
@@ -1425,13 +1417,8 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   };
 
   /** A task opened from the calendar, given a new due day or none, with an Undo that puts back the day it had. */
-  const onTaskDay = async (id: string, iso: string) => {
-    const before = await tasksSvc.task(id);
-    if (!before) return;
-    const ok = await attemptWrite(async () => { if (!(await tasksSvc.setDue(id, iso || null))) throw new Error("not written"); });
-    await reloadTasks();
-    if (ok) showToast({ message: iso ? "Moved to " + weekdayShortDate(iso) : "Date Removed", actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasksSvc.restoreMove(id, before)); await reloadTasks(); } });
-  };
+  const onTaskDay = (id: string, iso: string) =>
+    moveWithUndo(tasksSvc, id, iso || null, iso ? "Moved to " + weekdayShortDate(iso) : "Date Removed", reloadTasks);
   /** An event that does not repeat, put on another day at its own time, with an Undo that puts it back. */
   const onMoveDay = async (id: string, iso: string) => {
     const before = await svc.event(id);
@@ -1725,7 +1712,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
       const t = taskItems.find((x) => x.id === ref.id);
       return t ? taskView(t, recordData, {
         edit: (id) => void editTask(id),
-        toggle: (id) => void tickFromRecord(id),
+        toggle: (id) => void onToggleTask(id),
         toggleStep: (id, i, done) => void (async () => { await attemptWrite(() => tasksSvc.setStepDone(id, i, t.data.steps?.[i]?.text ?? "", done)); await reloadTasks(); })(),
         openSource: openSourceFor,
         setDay: (id, iso) => void onTaskDay(id, iso),
@@ -1766,21 +1753,6 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
       doors: () => ref.id === record?.ref.id ? noteDoors() : [],
     }, occurrence);
   };
-  const tickFromRecord = async (id: string) => {
-    const before = await tasksSvc.task(id);
-    if (!before) return;
-    const ok = await attemptWrite(async () => {
-      if (!before.done) { if (!(await tasksSvc.completeTask(id)).ok) throw new Error("not written"); }
-      else if (!(await tasksSvc.toggleDone(id))) throw new Error("not written");
-    });
-    await reloadTasks();
-    if (ok) showToast({
-      message: before.done ? "Task Reopened" : "Task Completed",
-      actionLabel: "Undo",
-      onAction: async () => { await attemptWrite(() => tasksSvc.restoreCompletion(id, before)); await reloadTasks(); },
-    });
-  };
-
   // Walking through the door mounts the gym whole, as an overlay -- same
   // pattern Brain uses. Coming back re-reads events so a fresh stamp shows.
   if (gymDoor.opened) {
@@ -2033,7 +2005,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
           suggestTitles={(typed) => suggestTitles(allEvents, typed)}
           suggestLocations={(t) => suggestLocations(allEvents, t)}
           attachTasks={attachableTasks}
-          onToggleTask={onToggleAttached}
+          onToggleTask={onToggleTask}
           onBlend={(kind, categoryId) => recordBlend(kind, categoryId)}
           source={sheet.mode === "edit" ? sheet.source : undefined}
           openSourceFor={openSourceFor}

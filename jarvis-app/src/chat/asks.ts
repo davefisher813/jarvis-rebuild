@@ -12,6 +12,7 @@
 // No React and no service in here: everything it touches is handed in, so every rule above is tested without a screen.
 
 import { actOf, askOf, askWords, isStale, jobsOf, keepAct, openAsks, planNext, wasCutOff, type Ask, type AskOption, type Plan } from "./ask";
+import type { Displayed } from "./listFollow";
 import type { ChatMessage } from "./ChatService";
 import type { ChatProvenance } from "./types";
 import { idsFrom } from "./sameId";
@@ -158,7 +159,7 @@ export class Asks {
         return { state: "failed", id: line!, text: back ? "Receipt failed · Change reversed" : "Receipt failed · Check it before you try again" };
       }
       if (!ran.ok) return { state: "failed", id: line!, text: end.text };
-      await this.instead(content, line!, "What You Said Next");
+      await this.instead(content, line!, "What You Said Next", o.over);
       await d.done?.(content, ran, line!, false);
       return { state: "done", id: line!, text: end.text, refs: ran.refs };
     }
@@ -268,6 +269,26 @@ export class Asks {
   }
 
   // ---- ANSWERED ----
+
+  /** An explicit instruction for some or all of a displayed task list. Reuse the ids from
+   * the preview. Only the unselected rows may still be approved on the original card. */
+  async selectList({ id, ask, save }: Displayed, indices: number[], day: string | undefined, seed: string): Promise<Placed | null> {
+    if (this.at.has(id) || ask.state !== "open" || !indices.length || !save.plan.every((p) => p.kind === "task" && p.result && !p.result.reminder)) return null;
+    this.at.add(id);
+    try {
+      if (!(await this.stands(id, ask))) return null;
+      if (isStale(ask, this.d().now())) { await this.redraw(id, ask); return null; }
+      const plan = indices.map((i) => save.plan[i]!).map((p) => day ? { ...p, result: { ...p.result!, date: day } } : p);
+      const rest = save.plan.filter((_, i) => !indices.includes(i));
+      const placed = await this.place({ ...save, plan, ...(rest.length ? { remaining: id } : {}) }, { seed, own: true, ...(!rest.length ? { over: id } : {}) });
+      if (placed.state === "done" && rest.length) {
+        const next = { ...save, plan: rest };
+        const card = await this.drawn({ ...ask, act: keepAct(next), at: this.d().now() }, next);
+        await this.settle(id, card, askWords(card));
+      }
+      return placed;
+    } finally { this.at.delete(id); }
+  }
 
   /** Yes, to the card as it was drawn. */
   async yes(id: string, shown: Ask): Promise<void> {
@@ -532,8 +553,11 @@ export class Asks {
       return { text, provenance: { kind: "records", ask: { ...kept, state: "failed", at: now, error: ran.message, ...(look ? { look: true as const } : {}) } } };
     }
     // What it runs into is said on the receipt too: a change made with no card had no other place to say it.
-    const clash = c.kind === "move_event" || c.kind === "save" ? clashesOf(c, await this.d().events().catch(() => []), this.d().home()) : [];
-    const proof = await this.d().proof(ran).catch(() => undefined), flip = flipOf(c, ran.refs[0]);
+    const written = c.kind === "save" && ran.written ? { ...c, plan: ran.written } : c;
+    const clash = written.kind === "move_event" || written.kind === "save" ? clashesOf(written, await this.d().events().catch(() => []), this.d().home()) : [];
+    const read = await this.d().proof(ran).catch(() => ({ state: "uncertain" as const }));
+    const proof = ran.unverified && read?.state !== "queued" ? { state: "uncertain" as const } : read;
+    const flip = ran.rest || ran.unverified ? null : flipOf(written, ran.refs[0]);
     const draft = c.kind === "draft_message";
     return {
       text: [ran.receipt, ...clash].join("\n"),

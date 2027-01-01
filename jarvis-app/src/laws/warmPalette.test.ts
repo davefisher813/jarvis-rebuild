@@ -49,11 +49,15 @@ describe("Dave’s four selected palettes", () => {
       })) expect(d["--"+token], id+" "+mode+" "+token).toBe("var(--hg-"+role+")");
       expect(d["--card-bd"]).toBe("transparent");
       expect(tok(block(mode), "--card-fill")).toBe("var(--surface-2)");
-      if (mode === "dark") for (const c of [m.Canvas,m.Card,m["Quiet button"]]) expect(c).not.toBe("#000000");
+      if (mode === "dark") {
+        if (id === "champagne") expect(m.Canvas).toBe("#000000");
+        else expect(m.Canvas).not.toBe("#000000");
+        for (const c of [m.Card, m["Quiet button"]]) expect(c).not.toBe("#000000");
+      }
     }
   });
 
-  it("the page can never fall back to black or white: the document paints the token", () => {
+  it("the page uses the chosen canvas from first paint", () => {
     expect(DS).toMatch(/html\[data-theme="dark"\], html\[data-theme="dark"\] body \{ background-color: var\(--bg\) !important; \}/);
     expect(DS).toMatch(/html\[data-theme="light"\], html\[data-theme="light"\] body \{ background-color: var\(--bg\) !important; \}/);
   });
@@ -179,9 +183,9 @@ describe("one radius language, an 8pt grid with air, one shadow, one display fac
     expect(tok(rootBlock, "--section-gap")).toBe("var(--s-5)"); // M016 and M112, his picks in the build (2026-12-22): 20, it was 32
   });
 
-  it("ONE shadow recipe: warm, y 8, blur 24, for what floats; a card at rest has none", () => {
-    expect(tok(block("light"), "--shadow-float")).toBe("0 8px 24px rgba(92,64,38,0.08)");
-    expect(tok(block("dark"), "--shadow-float")).toMatch(/^0 8px 24px rgba\(12,8,4,0\.\d+\)$/);
+  it("ONE shadow recipe: neutral, y 8, blur 24, for what floats; a card at rest has none", () => {
+    expect(tok(block("light"), "--shadow-float")).toBe("0 8px 24px rgba(32,32,32,0.08)");
+    expect(tok(block("dark"), "--shadow-float")).toMatch(/^0 8px 24px rgba\(8,8,8,0\.\d+\)$/);
     expect(tok(block("light"), "--shadow-card")).toBe("none");
     expect(tok(block("dark"), "--shadow-card")).toBe("none");
   });

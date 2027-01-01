@@ -10,7 +10,7 @@
 //     5.2, AC11): the bill, receipt, task and waiting readings are hidden, not
 //     deleted, behind one constant.
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { BODY_READ_KINDS, LIST_ROW_KINDS, bodyProposals, bodyReadingKey, cardLines, isPastEvent, listReadingKey, listRowProposals, localCandidate, readWithRules } from "./candidates";
+import { candidatesFor, BODY_READ_KINDS, LIST_ROW_KINDS, bodyProposals, bodyReadingKey, cardLines, isPastEvent, listReadingKey, listRowProposals, localCandidate, readWithRules } from "./candidates";
 import { readingKey } from "../substrate/extract";
 import type { InboxRow } from "./emailClient";
 
@@ -236,5 +236,15 @@ describe("localCandidate (a manual capture before it is saved)", () => {
     const c = localCandidate("waiting", pastRow({ from_name: "Pat", from_address: "pat@example.test", subject: "Numbers", snippet: "Soon." }), { kind: "waiting", title: "", waiting_for: "", counterparty_display: "Pat", contact_id: null, follow_up_on: null }, ["title", "waiting_for"], NOW);
     expect(c.id.startsWith("local:")).toBe(true);
     expect(c).toMatchObject({ kind: "waiting", origin: "manual", status: "needs_details", revision: 0, missing_fields: ["title", "waiting_for"], message_id: "m-x", source_hash: "h-x", message_source_hash: "h-x" });
+  });
+});
+
+describe("cards on a saved message outside the loaded inbox", () => {
+  const read = (data: unknown) => candidatesFor({ rpc: async () => ({ data, error: null }) }, ["m"]);
+  it("distinguishes a successful empty read from unavailable or unrelated results", async () => {
+    expect(await read([])).toEqual({ ok: true, value: [] });
+    for (const bad of [null, {}, [null], [{ message_id: "other" }]]) {
+      expect(await read(bad)).toMatchObject({ ok: false, code: "UNAVAILABLE" });
+    }
   });
 });

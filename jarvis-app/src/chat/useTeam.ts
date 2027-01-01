@@ -1,6 +1,6 @@
 // THE LINE BETWEEN THIS CHAT AND HIS AGENTS (chat/team.ts says why). It reads the register when the chat opens, sends his words to the Room under his own
 // sign-in, says "has it" only when the server's own delivery record says so, and brings each answer back into the chat it was asked from. It reads
-// when the chat opens, when he comes back to it, when a Room message lands, and a few times just after he sends; never on a standing timer.
+// when the chat opens, when he comes back, on joining realtime and on a signal from the Room. No clock looks for a message.
 import { fileLine, LINK_S, postWhole } from "../box/outbox";
 import { newId } from "../box/keep";
 import { useCallback, useEffect, useRef } from "react";
@@ -17,7 +17,7 @@ import { HAND_JOB } from "../intake/words";
  *  right now, by the server's own record; undefined when that could not be read. */
 export interface Team { members: Member[]; room: RoomMessage[]; reached: boolean; awake?: boolean }
 const NONE: Team = { members: [], room: [], reached: true };
-const LOOKS = [1_500, 4_000, 10_000, 25_000];
+const CONFIRMATION_MS = 25_000, RETRY_SEND_MS = 4_000;
 
 // WHO THIS ACCOUNT'S AGENTS WERE, THE LAST TIME THE REGISTER ANSWERED (10/10 item 06). With the register out of reach the names still mean
 // who they meant, for THIS account: the names were once written into the code, which told every account it had Dave's four. Names and
@@ -55,6 +55,7 @@ export function useTeam(client: RpcClient | null, chat: ChatService, reload: () 
   opts.current = o;
   const team = useRef<Team | null>(null), first = useRef<Promise<Team> | null>(null);
   const live = useRef(true), busy = useRef(false), again = useRef(false);
+  const retry = useRef<ReturnType<typeof setTimeout> | undefined>();
 
   const read = useCallback(async (): Promise<Team> => {
     if (!client) return NONE;
@@ -186,10 +187,11 @@ export function useTeam(client: RpcClient | null, chat: ChatService, reload: () 
         const now = await read();
         if (!live.current) return;
         if (await jobs(now) && live.current) await reload();
-        if (!now.reached) return;
+        if (!now.reached) continue;
         const mine = await chat.list();
         const open = mine.filter((m) => !isJob(m)).filter((m): m is ChatMessage & { data: { provenance: { asked: Asked & { has?: boolean } } } } => !!m.data.provenance?.asked && Date.now() - Date.parse(m.data.ts) < 24 * 3600_000);
-        if (!open.length) return;
+        // An event may have landed during jobs(), even if this chat has no direct asks. Recheck the queued signal.
+        if (!open.length) continue;
         const waiting = open.filter((m) => !m.data.provenance.asked.has);
         let changed = false;
         if (waiting.length) {
@@ -215,7 +217,8 @@ export function useTeam(client: RpcClient | null, chat: ChatService, reload: () 
     if (!client) return;
     first.current = read();
     void first.current.then(() => sync()).catch(() => {}).then(() => questions()).catch(() => {});
-    const back = () => { if (document.visibilityState === "visible") void sync().catch(() => {}).then(() => questions()).catch(() => {}); };
+    let active = true;
+    const back = () => { if (active && document.visibilityState === "visible") void sync().catch(() => {}).then(() => questions()).catch(() => {}); };
     // A job that could not go goes the moment the phone is back online.
     window.addEventListener("online", back);
     document.addEventListener("visibilitychange", back);
@@ -223,12 +226,15 @@ export function useTeam(client: RpcClient | null, chat: ChatService, reload: () 
       try {
         const c = client.channel("room-chat");
         c.on("postgres_changes", { event: "INSERT", schema: "public", table: "agent_room_message" }, () => back());
-        c.subscribe();
+        c.on("postgres_changes", { event: "*", schema: "public", table: "agent_checkin" }, back);
+        c.subscribe((status) => { if (status === "SUBSCRIBED") back(); });
         return c;
       } catch { return null; }
     })() : null;
     return () => {
+      active = false;
       live.current = false;
+      clearTimeout(retry.current);
       document.removeEventListener("visibilitychange", back);
       window.removeEventListener("online", back);
       if (ch && canListen(client)) { try { void client.removeChannel(ch); } catch { /* closing is best effort */ } }
@@ -256,29 +262,30 @@ export function useTeam(client: RpcClient | null, chat: ChatService, reload: () 
     return sent ? { id: sent.id, at: sent.at, to: who?.connection ?? null, name: who?.name ?? null } : null;
   }, [client, read]);
 
-  /** The first half minute after he sends: has it landed, and did they answer. */
-  const watch = useCallback(async (line: string, asked: Asked) => {
-    let was = 0;
-    for (const at of LOOKS) {
-      await new Promise((r) => setTimeout(r, at - was));
-      was = at;
-      if (!live.current) return;
-      await sync().catch(() => {});
+  /** A failed outgoing handoff gets one retry under its original key. Only unsent jobs can trigger it.
+   *  A job that did go relies on realtime for pickup and replies, even while waiting for an answer. */
+  const go = useCallback(async () => {
+    if (!live.current || !client) return;
+    await sync().catch(() => {});
+    const pending = async () => (await (opts.current.all ?? chat).list().catch(() => [])).some((m) =>
+      isJob(m) && !m.data.provenance.asked && handOpen(m.data.provenance.hand) && Date.now() - Date.parse(m.data.ts) < HAND_FOR_MS);
+    if (await pending() && live.current) {
+      clearTimeout(retry.current);
+      retry.current = setTimeout(async () => {
+        if (await pending() && live.current) await sync().catch(() => {});
+      }, RETRY_SEND_MS);
     }
+  }, [chat, client, sync]);
+
+  /** The deadline changes the words on a still unconfirmed line. It makes no Room request. */
+  const watch = useCallback(async (line: string, asked: Asked) => {
+    // An answer may have landed between the post and saving this line.
+    void sync().catch(() => {});
+    await new Promise((r) => setTimeout(r, CONFIRMATION_MS));
+    if (!live.current) return;
     const now = (await chat.list().catch(() => [])).find((m) => m.data.provenance?.asked?.id === asked.id);
     if (live.current && now && now.data.text === line) { await chat.revise(now.id, TEAM_WORDS.unseen(asked.name), now.data.provenance!).catch(() => {}); await reload(); }
   }, [chat, reload, sync]);
-
-  /** A line that holds a job: it goes now if it can, and is looked at again over the next half minute. */
-  const go = useCallback(async () => {
-    let was = 0;
-    for (const at of [0, ...LOOKS]) {
-      if (at > was) await new Promise((r) => setTimeout(r, at - was));
-      was = at;
-      if (!live.current) return;
-      await sync().catch(() => {});
-    }
-  }, [sync]);
 
   /** He answered one of them. An answer that cannot go now is kept on its line, which says so, and goes by itself. */
   const tell = useCallback(async (a: Ask, o: Pick<AskOption, "key" | "label" | "say">, line: string): Promise<void> => {

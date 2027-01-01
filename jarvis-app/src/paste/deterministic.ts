@@ -108,6 +108,8 @@ export interface ParsedEntity {
   raw: string;
   /** One part of a line, with what the first part said for it put back: "buy milk" after "remind me to call Kim and" (parts.ts). */
   words?: string;
+  /** The list this item came from, to keep in its own task details. */
+  heading?: string;
 }
 
 import { selfFact } from "./selfFact";
@@ -124,6 +126,7 @@ import { EVENT_WORD, clocksOf, endAfter, firstDay, firstOf, matchDue, matchSoon,
 import { eventTitle } from "./eventTitle";
 import { noDayIn, type NoDay } from "./noDay";
 import { readParts } from "./parts";
+import { listRows, noteBody } from "./listRows";
 export { resolveDay, resolveRepeat, resolveTime } from "./when";
 
 // Title Case is one implementation for the whole app; the number rule lives
@@ -151,7 +154,7 @@ export interface CaptureContext {
   people?: { id: string; name: string; aliases?: string[] }[];
   /** The names of the people he knows, for telling somebody he pays from a company that bills him. Nobody is attached to anything by them. */
   knows?: readonly string[];
-  projects?: { id: string; title: string }[];
+  projects?: { id: string; title: string; category?: string }[];
   // Phase 0.5 (PHASE05-DESIGN.md): the unanchored follow up opener named in
   // Phase 0 D11. Passed by smartPaste behind memory_v1; absent, the anchored
   // openers alone decide, byte for byte as before.
@@ -459,12 +462,14 @@ const LASTS = /\b(?:vacation|trip|camp|holidays?|retreat|(?:spring|winter|summer
 const WHOSE_DAY = /(?<=\b(?:about|regarding|re:?)\s+(?:(?:this|next|last)\s+)?)(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)['\u2019]s(?=\s+[a-z])/g;
 /** "Remind me at 9 that the roster is due Monday": when is 9, and the rest is what he is told then, whole. It was kept as "That the Roster". */
 const TOLD = /^(?:please\s+)?remind\s+me\s+(\S.*?)\s+that\s+(\S+\s+\S.*)$/i;
+const NOTE_LEAD = /^\s*(?:(?:please|can you|could you)\s+)*(note to self\s*[:,.\-]?|note\s*[:,]|note that\b|note\b(?=\s+(?:the|my|our|his|her|their|this|[\w'\u2019-]+['\u2019]s)\s+.*\b(?:is|are|was|were|has|have|had|will|needs?|opens?|closes?|starts?|ends?|changed|changes|costs?|wants?|goes)\b)|(?:new\s+)?ideas?\s*[:\-]|jot (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|write (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|(?:make|take|add|save) a note\s*(?:[:,]|\bthat\b|\bsaying\b|\bto self\b)[:,]?)\s*(.+)$/is;
 export function classifyLine(line: string, today: string, ctx: CaptureContext = {}): ParsedEntity {
   // THE WORDS AS SPOKEN, READ AS WRITTEN (the speech box, 2026-10-31). "7 p.m." and "42 dollars" are how transcription spells
   // "7pm" and "$42"; the reads below see the second spelling. `orig` is what he wrote or said, kept verbatim in `raw` and in a
   // note's body (copied text is never rewritten).
   const orig = line.trim();
-  const t = sameNight(plainWords(normalizeSpoken(orig)), today, ctx.now);
+  const spoken = plainWords(normalizeSpoken(orig));
+  const t = sameNight(spoken, today, ctx.now);
   const lower = t.toLowerCase();
   const remindLead = REMIND_RE.test(t);
   const told = remindLead ? TOLD.exec(t) : null, clause = told && isWhenOnly(told[1]!) ? told[2]!.replace(/[.!]+$/, "") : null, asks = clause ? `remind me ${told![1]!.toLowerCase()}` : lower;
@@ -524,7 +529,9 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // nothing but a length and a tag keeps its words and reads nothing, so no
   // title goes empty. Neither read moves a line between lanes: a day plus a
   // time is an event with or without them.
-  const dated = stripDateWords(t, spans);
+  // The pre-dawn reading of a weekday as today is for scheduling only.
+  // When that day was the subject, keep the words the person actually named.
+  const dated = stripDateWords(anyDay && !dayHit ? spoken : t, spans);
   let dur = readDuration(dated);
   let rest = dur ? cutWords(dated, dur.text) : dated;
   let area = readAreaTag(rest, ctx.categories ?? []);
@@ -617,7 +624,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // Bare "note" with no colon or comma is left alone, because "Note the score" is something to do.
   // "Idea: canoe day for camp", "jot down that Kim prefers mornings" and "make a note that ..." say it as plainly (26 December 2026). An idea is
   // found again by that word, so the note keeps it.
-  const noteLead = orig.match(/^\s*(?:(?:please|can you|could you)\s+)*(note to self\s*[:,.\-]?|note\s*[:,]|note that\b|note\b(?=\s+(?:the|my|our|his|her|their|this|[\w'\u2019-]+['\u2019]s)\s+.*\b(?:is|are|was|were|has|have|had|will|needs?|opens?|closes?|starts?|ends?|changed|changes|costs?|wants?|goes)\b)|(?:new\s+)?ideas?\s*[:\-]|jot (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|write (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|(?:make|take|add|save) a note\s*(?:[:,]|\bthat\b|\bsaying\b|\bto self\b)[:,]?)\s*(.+)$/is);
+  const noteLead = NOTE_LEAD.exec(orig);
   if (noteLead && noteLead[2]!.trim()) {
     const said = noteLead[2]!.trim(), body = /^(?:new\s+)?idea/i.test(noteLead[1]!) ? orig.trim() : said[0]!.toUpperCase() + said.slice(1);
     return { kind: "note", title: titleCase(headline(said, 6)), body, confident: true, raw: orig, inferred: [] };
@@ -850,11 +857,40 @@ export function eachDay(e: ParsedEntity): ParsedEntity[] {
   return [first, ...(also ?? []).map((x) => ({ ...first, ...x }))].flatMap((x) => [x, ...(alsoOn ?? []).map((date) => ({ ...x, date }))]);
 }
 
+/** A structured list supplies the intent even for short labels without a verb.
+ * Its headings are context. Explicit dates and tags on an item take priority. */
+export function parseList(text: string, today: string, ctx: CaptureContext = {}): { entities: ParsedEntity[]; day?: string } | null {
+  if (!/[\r\n\v\f\u0085\u2028\u2029]/.test(text.trim())) return null;
+  const note = (raw: string, body: string): ParsedEntity => ({ kind: "note", title: titleCase(headline(body, 6)), raw: raw.trim(), body, confident: true, inferred: [] });
+  const body = noteBody(text);
+  if (body) return { entities: [note(text, body)] };
+  const rows = listRows(text, today, ctx, sureTask);
+  if (!rows) return null;
+  const entities = rows.flatMap(({ words, day, heading, category, projectId }) => {
+    const asked = noteBody(words);
+    const e = asked ? note(words, asked) : classifyLine(words, today, { ...ctx, day: day ?? ctx.day });
+    if (e.kind === "note" && !asked && !NOTE_LEAD.test(words)) {
+      // A URL or a long action in a checklist is still an action.
+      return [{ kind: "task" as const, title: titleCase(words), raw: words, confident: true, inferred: [], date: day ?? ctx.day, heading, category, projectId }];
+    }
+    if (e.kind === "task" && !e.bill && !e.expense) {
+      if (!e.often && !e.dayClash) e.confident = true;
+      if (projectId && (!e.category || e.category === category)) e.projectId = projectId;
+      if (heading) e.heading = heading;
+    }
+    if (category && !e.category && !e.bill && !e.expense) e.category = category;
+    return eachDay(e);
+  });
+  return { entities, day: rows.at(-1)?.day };
+}
+
 // The whole paste. Multi-entity ONLY on the unambiguous split: two or more
 // non-empty lines, each read on its own. Anything single-line is one entity.
 // A paste of many long lines that all read as notes collapses to ONE note
 // holding the paste verbatim (splitting an article into 14 notes helps nobody).
 export function parsePaste(text: string, today: string, ctx: CaptureContext = {}): ParseOutcome {
+  const list = parseList(text, today, ctx);
+  if (list) return { entities: list.entities, confident: list.entities.every((e) => e.confident) };
   const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
   if (lines.length === 0) return { entities: [], confident: true };
   if (lines.length === 1) {

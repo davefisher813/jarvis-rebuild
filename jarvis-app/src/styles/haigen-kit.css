@@ -354,6 +354,10 @@ html[data-theme] :is(.conn-strip, .conn-banner, .catchup, .email-note.email-note
 :is(.needs-page, .pad-x, .wl-body, .chat-thread) { --alert-x: 0px; } /* these already hold the page's margin */
 /* The handover (chat/HandoverLine.tsx, 27 December 2026): the one notice in the thread. It is as wide as the thread and never grows or shrinks with it. */
 .chat-thread > .email-note[data-handover] { flex: none; align-self: stretch; }
+.chat-thread .email-note[data-handover] > .swipe-away-key {
+  position: static; clip-path: none; width: auto; height: var(--tap-min); margin-block: calc((var(--alert-line) - var(--tap-min)) / 2);
+  background: none; color: var(--tx-1); font-weight: var(--w-sub); text-decoration: underline;
+}
 .handover-says { overflow-wrap: anywhere; }
 .needs-page { --alert-step: var(--s-3); } /* the lines under it step 12 */
 html[data-theme] :is(.conn-strip, .conn-banner, .email-note.email-note:has(> .core-line-glyph)) + .email-note.email-note:has(> .core-line-glyph)::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--hg-border); }

@@ -21,8 +21,10 @@ export function useAgentsUnread(client: RpcClient | null, open: boolean): number
     if (!client) return;
     let on = true;
     if (open) setN(0);
-    const read = (looked: boolean) => void agentHub(client).then((r) => {
-      if (!r.ok || !Array.isArray(r.value?.room)) return;
+    let asked = 0, drawn = 0;
+    const read = (looked: boolean, order = ++asked) => void agentHub(client).then((r) => {
+      if (!on || order < drawn || !r.ok || !Array.isArray(r.value?.room)) return;
+      drawn = order;
       const newest = r.value.room.reduce((a, m) => (ms(m.at) > ms(a) ? m.at : a), "");
       const since = seen.get();
       // The first time on this device nothing is owed: what is already there is history.
@@ -30,13 +32,13 @@ export function useAgentsUnread(client: RpcClient | null, open: boolean): number
       if (on) setN(unreadFrom(r.value.room, since ?? ""));
     }).catch(() => { /* what is shown stands */ });
     read(open);
-    const back = () => { if (document.visibilityState === "visible") read(open); };
+    const back = () => { if (on && document.visibilityState === "visible") read(open); };
     document.addEventListener("visibilitychange", back);
     const ch = canListen(client) ? (() => {
       try {
         const c = client.channel("room-front");
         c.on("postgres_changes", { event: "INSERT", schema: "public", table: "agent_room_message" }, () => back());
-        c.subscribe();
+        c.subscribe((status) => { if (status === "SUBSCRIBED") back(); });
         return c;
       } catch { return null; }
     })() : null;

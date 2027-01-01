@@ -1,3 +1,5 @@
+import { useOpened } from "../search/useOpened";
+import { toggleWithUndo } from "../tasks/toggleWithUndo";
 import { amountsHidden } from "./amountView";
 import { kindMark, RowMark, KindGlyph } from "../shared/anatomy";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -28,7 +30,7 @@ import { isPaid } from "./ledger/status";
 import { DEFAULT_CURRENCY, ENTITY_MONEY_BILL, isBillRecurrence, type Bill } from "./ledger/types";
 import { dismissSuggestion, isSuggestionDismissed, suggestionKey } from "./suggestionMemory";
 import TrackerScreen from "./screens/TrackerScreen";
-import ReceiptsSection from "./screens/ReceiptsSection";
+import ReceiptsSection, { type ReceiptIntent } from "./screens/ReceiptsSection";
 import MatchesCard from "./screens/MatchesCard";
 import type { TaskItem } from "../tasks/TasksService";
 import { showToast } from "../shared/toast";
@@ -230,7 +232,7 @@ type BillSheetState =
   // prefilled from what the picture said and nothing is written until Save.
   | { kind: "paid"; initial: BillDraft; paidOn: string; fileId: string };
 
-export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, openAccountId, openNonce, onOpenConsumed }: {
+export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, receiptIntent, openAccountId, openNonce, onOpenConsumed }: {
   /** The way back to More, when Money is opened from there; a Money pinned in the tab bar has nowhere to go back to. */
   onBack?: () => void;
   inTabBar?: boolean;
@@ -244,6 +246,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
   // shell's own comment admitted (AppShell.tsx:380-382). An account opens the
   // way a tap on its row opens it: its own sheet. Same one-shot shape as
   // every other intent (shell/intents.ts).
+  receiptIntent?: ReceiptIntent;
   openAccountId?: string; openNonce?: number; onOpenConsumed?: () => void } = {}) {
   const svc = useMoney();
   const tasksSvc = useTasks();
@@ -482,6 +485,9 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
   const editingBill = billSheet.kind === "edit" ? bills.find((b) => b.id === billSheet.id) : undefined;
   const detailBill = detailId ? ledgerBills.find((b) => b.id === detailId) : undefined;
   const editingLedger = billSheet.kind === "editLedger" ? ledgerBills.find((b) => b.id === billSheet.id) : undefined;
+  useOpened("account", editing?.id);
+  useOpened("bill", detailBill?.id ?? editingLedger?.id);
+  useOpened("task", editingBill?.id);
   // The sheet's draft as the ledger takes it. A blank due date stays blank (a
   // guessed one is worse than none), a blank currency is dollars, and only a
   // repeat the ledger knows is passed on.
@@ -612,7 +618,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
       onAction: async () => {
         // createTask will not make a bill any more (a new bill is a ledger
         // bill); Undo puts the stored task back whole, as it was.
-        await attemptWrite(() => tasksSvc.recreateFrom(gone));
+        await attemptWrite(() => tasksSvc.recreateFrom(gone, b.id));
         await reload();
       },
     });
@@ -656,7 +662,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
         message: "Task Deleted",
         actionLabel: "Undo",
         onAction: async () => {
-          await attemptWrite(() => tasksSvc.recreateFrom(t));
+          await attemptWrite(() => tasksSvc.recreateFrom(t, id));
           await reload();
         },
       });
@@ -889,7 +895,9 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
     </div></div>
   );
 
-  const receiptsSection = <ReceiptsSection />;
+  useEffect(() => {
+    if (receiptIntent?.value || openAccountId) setTracker(false);
+  }, [receiptIntent?.value, receiptIntent?.nonce, openAccountId, openNonce]);
 
   // Back from the tracker re-reads: the row under it says this month's net
   // and the tracker is where that number changes.
@@ -964,7 +972,6 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
         )}
           {trackerRow}
           <MatchesCard />
-          {receiptsSection}
         </>
       ) : (
         <>
@@ -1085,20 +1092,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
                     key={t.id}
                     item={t}
                     today={today}
-                    onToggle={(id) => (async () => {
-                      // Completing is a SET, not a flip (Dave's six taps, 30
-                      // December 2026; see TasksFlow.onToggle). The promise is
-                      // returned, not voided, so the row's tick can hold until
-                      // this write settles.
-                      const t = await tasksSvc.task(id);
-                      if (!(await attemptWrite(async () => {
-                        if (t && !t.done) { if (!(await tasksSvc.completeTask(id)).ok) throw new Error("not written"); }
-                        else if (!(await tasksSvc.toggleDone(id))) throw new Error("not written");
-                      }))) return;
-                      await reload();
-                      // The tick is taken back from where it was made (31 December 2026): the line left the list with nothing said.
-                      if (t) showToast({ message: t.done ? "Task Reopened" : "Task Completed", actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasksSvc.restoreCompletion(id, t)); await reload(); } });
-                    })()}
+                    onToggle={(id) => toggleWithUndo(tasksSvc, id, reload)}
                     onOpen={onOpenTask}
                     onDelete={(id) => void deleteTagged(id)}
                     dueFact
@@ -1180,14 +1174,11 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
           )}
 
           {trackerRow}
-
-          {receiptsSection}
-
-          {deletedBills.line}
-
-          <div className="screen-foot" />
         </>
       )}
+      {/* Keep the same sheet mounted while the first account read changes the page from empty to full. */}
+      <ReceiptsSection intent={receiptIntent} />
+      {!nothingYet && <>{deletedBills.line}<div className="screen-foot" /></>}
       {sheet.kind !== "closed" && (
         <AccountSheet mode={sheet.kind === "new" ? "new" : "edit"} initial={editing?.data} onSave={save}
           onDelete={sheet.kind === "edit" ? () => askAccount(sheet.id, editing?.data) : undefined}

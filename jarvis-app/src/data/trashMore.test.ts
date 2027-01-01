@@ -11,6 +11,15 @@ import { TrackerService } from "../money/TrackerService";
 
 describe("the Trash keeps what Finances, the Tracker and Areas delete", () => {
   beforeEach(() => localStorage.clear());
+  it("keeps a standalone reminder out of Deleted Tasks, while a task with a reminder is still a task", () => {
+    const reminder = { entityType: "task", data: { text: "Parking", reminder: { time: "10:00" } } };
+    expect(ofKind(reminder, "task")).toBe(false);
+    expect(ofKind(reminder, "reminder")).toBe(true);
+    expect(ofKind({ ...reminder, data: { ...reminder.data, projectId: "one" } }, "task")).toBe(true);
+    const bill = { entityType: "task", data: { text: "Rent", bill: { amount: 50 } } };
+    expect(ofKind(bill, "task")).toBe(false);
+    expect(ofKind(bill, "money_bill")).toBe(true);
+  });
   it("each comes back under its own id, and an Undo leaves nothing behind", async () => {
     const store = new Store(new InMemoryAdapter());
     const trash = withTrash(store, null, "u");

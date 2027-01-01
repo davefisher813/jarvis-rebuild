@@ -62,6 +62,10 @@ export class TasksService {
     private onEvent: (e: EventInput) => void = () => {},
   ) {}
 
+  pending(): boolean {
+    return this.store.pending();
+  }
+
   private async getTask(id: string): Promise<TaskData | null> {
     const item = await this.store.read(this.ownerId, id);
     if (!item || item.entityType !== ENTITY_TASK) return null;
@@ -345,7 +349,7 @@ export class TasksService {
   ): Promise<boolean> {
     const t = await this.getTask(id);
     if (!t) return false;
-    await this.store.update(this.ownerId, id, {
+    const written = await this.store.update(this.ownerId, id, {
       done: before.done,
       due: before.due ?? null,
       lastDone: before.lastDone ?? null,
@@ -357,6 +361,7 @@ export class TasksService {
       doneCount: before.doneCount ?? null,
       lastCounted: before.lastCounted ?? null,
     });
+    if (written === false) return false;
     this.onEvent({ type: "entity.updated", entityType: ENTITY_TASK, entityId: id });
     return true;
   }
@@ -502,8 +507,7 @@ export class TasksService {
     if (toDate === fromDate && !loose && !(once && r.startDate !== toDate)) {
       ok = await this.patchReminder(id, { movedTimes: { ...(r.movedTimes ?? {}), [fromDate]: time }, snoozedTo: undefined, snoozeDate: undefined });
     } else if (once || loose) {
-      ok = await this.patchReminder(id, { scheduleKind: "timed", startDate: toDate, time, repeat: { kind: "once" }, days: undefined, skippedDates: undefined, movedTimes: undefined, snoozedTo: undefined, snoozeDate: undefined });
-      if (ok) await this.setDue(id, toDate);
+      ok = await this.patchReminder(id, { scheduleKind: "timed", startDate: toDate, time, repeat: { kind: "once" }, days: undefined, skippedDates: undefined, movedTimes: undefined, snoozedTo: undefined, snoozeDate: undefined }, { due: toDate });
     } else {
       const skipped = [...new Set([...(r.skippedDates ?? []), fromDate])].slice(-60);
       const extra = runsOn({ ...r, skippedDates: skipped }, toDate) ? (r.extraDates ?? []) : [...new Set([...(r.extraDates ?? []), toDate])].slice(-60);
@@ -519,7 +523,14 @@ export class TasksService {
     return this.patchReminder(id, { skippedDates: (t.reminder.skippedDates ?? []).filter((d) => d !== date) });
   }
 
-  private async patchReminder(id: string, patch: Partial<ReminderInfo>): Promise<boolean> {
+  // The two forms save the name, schedule and area together. A refused write
+  // cannot leave the new date on a reminder that still has the old time.
+  async saveReminderDetails(id: string, text: string, reminder: ReminderInfo, due: string | null, category: string): Promise<boolean> {
+    if (!text.trim()) return false;
+    return this.patchReminder(id, reminder, { text: text.trim(), category, due });
+  }
+
+  private async patchReminder(id: string, patch: Partial<ReminderInfo>, fields?: { due: string | null; text?: string; category?: string }): Promise<boolean> {
     const t = await this.getTask(id);
     if (!t?.reminder) return false;
     const next: ReminderInfo = { ...t.reminder, ...patch };
@@ -536,7 +547,45 @@ export class TasksService {
     // that way already. Every write that touches a reminder through its own
     // mechanism clears the stray flag, so the next tick, snooze, edit or
     // pause on an affected reminder repairs it without a data migration.
-    await this.store.update(this.ownerId, id, { reminder: next, done: false } as unknown as ItemData);
+    const data: ItemData = { done: false };
+    if (fields) {
+      // Keep activity that arrived while the form was open.
+      if (fields.text) {
+        data.text = fields.text;
+        data.category = fields.category ?? "";
+        if (fields.category !== t.category) data.extraCategories = t.extraCategories?.filter((c) => c !== fields.category) ?? null;
+        next.history = withEvent(t.reminder, "edited", new Date().toISOString()).history;
+      }
+      data.reminder = next as unknown as ItemData;
+      return this.writeDay(id, t, fields.due, null, data);
+    }
+    return (await this.store.update(this.ownerId, id, { reminder: next, done: false } as unknown as ItemData)) !== false;
+  }
+
+  // Restore just the fields a single tap changed. A tick is still part of
+  // the activity history and counts once, even when the row is reopened.
+  async undoReminder(id: string, before: TaskData, after: TaskData): Promise<boolean> {
+    const current = await this.getTask(id);
+    if (!current?.reminder || !before.reminder || !after.reminder) return false;
+    const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    const patch: ItemData = {};
+    for (const key of ["text", "category", "extraCategories", "due", "slips", "moved"] as const) {
+      if (same(before[key], after[key])) continue;
+      if (!same(current[key], after[key])) return false;
+      patch[key] = (before[key] ?? null) as ItemData[string];
+    }
+    const next = { ...current.reminder };
+    const keys = Object.keys({ ...before.reminder, ...after.reminder }) as (keyof ReminderInfo)[];
+    for (const key of keys) {
+      if (key === "history" || key === "lastCounted" || key === "doneCount") continue;
+      if (same(before.reminder[key], after.reminder[key])) continue;
+      if (!same(current.reminder[key], after.reminder[key])) return false;
+      if (before.reminder[key] === undefined) delete next[key];
+      else Object.assign(next, { [key]: before.reminder[key] });
+    }
+    patch.reminder = next as unknown as ItemData;
+    if ((await this.store.update(this.ownerId, id, patch)) === false) return false;
+    this.onEvent({ type: "entity.updated", entityType: ENTITY_TASK, entityId: id });
     return true;
   }
 
@@ -587,14 +636,17 @@ export class TasksService {
   async setDue(id: string, due: string | null, movedBy?: "sweep" | "reflow"): Promise<boolean> {
     const t = await this.getTask(id);
     if (!t) return false;
+    return this.writeDay(id, t, due, movedBy ? madeBy(movedBy) : null);
+  }
+
+  private async writeDay(id: string, t: TaskData, due: string | null, moved: TaskData["moved"] | null, fields: ItemData = {}): Promise<boolean> {
     // Pushing a due date later counts as a slip (First Step watches for 3).
     const slipped = !!t.due && !!due && due > t.due;
-    const moved = movedBy ? madeBy(movedBy) : null;
     // A refused write (false: the row went missing or a newer write beat this
     // one) is not a move. "queued" and true both mean the date is written, or
     // will be on reconnect. Ignoring this made the sweep count a task as moved
     // that kept its old date (issue 102).
-    const written = await this.store.update(this.ownerId, id, (slipped ? { due, slips: (t.slips ?? 0) + 1, moved } : { due, moved }) as unknown as ItemData);
+    const written = await this.store.update(this.ownerId, id, { ...fields, due, moved, ...(slipped ? { slips: (t.slips ?? 0) + 1 } : {}) } as unknown as ItemData);
     if (written === false) return false;
     // Semantic event: slips-by-category is a Brain launch derivation.
     if (slipped) this.onEvent({ type: "task.pushed", entityType: ENTITY_TASK, entityId: id, props: { category: t.category ?? "" } });

@@ -26,6 +26,14 @@ describe("ReminderDetailSheet", () => {
     fireEvent.click(screen.getByText("Open Task"));
     expect(onOpenLinked).toHaveBeenCalledWith(link);
     expect(onComplete).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Mark Done" }));
+    expect(onComplete).toHaveBeenCalledWith("r1");
+  });
+
+  it("a one-time reminder completed earlier still offers Reopen, never a second finish", () => {
+    render(<ReminderDetailSheet {...base} item={item({ time: "09:00", repeat: { kind: "once" }, startDate: "2026-09-11", lastDone: "2026-09-12" })} />);
+    expect(screen.getByText("Reopen Occurrence")).toBeInTheDocument();
+    expect(screen.queryByText("Mark Done")).toBeNull();
   });
 
   it("with no link the filled action is Mark Done; Snooze, Edit, Pause and Skip Today are the answers", () => {

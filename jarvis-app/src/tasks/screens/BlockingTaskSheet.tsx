@@ -1,3 +1,4 @@
+import { filterWords } from "../../search/words";
 import { useState } from "react";
 import { CoreSheet } from "../../core/picks";
 import { CoreLine } from "../../core/CorePage";
@@ -25,7 +26,7 @@ export default function BlockingTaskSheet({ task, tasks, onPick, onClose }: { ta
     }
     return false;
   };
-  const open = rankOpen(tasks, todayISO()).filter((t) => !waitsOnThis(t.id) && (!want || t.data.text.toLowerCase().includes(want)));
+  const open = filterWords(rankOpen(tasks, todayISO()).filter((t) => !waitsOnThis(t.id)), want, (t) => t.data.text);
   return (
     <CoreSheet title="What Has to Happen First" onClose={onClose} tall>
       <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Tasks" aria-label="Search tasks" />

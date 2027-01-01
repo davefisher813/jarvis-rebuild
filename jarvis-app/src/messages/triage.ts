@@ -513,6 +513,9 @@ export function byRank(by: string | undefined, now = new Date()): number {
   if (/\b(this week|end of week)\b/.test(t)) return 5;
   if (/\bnext week\b/.test(t)) return 10;
   if (/\b(this month|end of month)\b/.test(t)) return 20;
+  // Without a day number, Date can discard every word and return January 1
+  // of the appended year. An unplaced phrase must stay unplaced even then.
+  if (!/\b\d{1,2}\b/.test(t)) return 500;
   const d = new Date(t + " " + now.getFullYear());
   if (!isNaN(d.getTime())) {
     // Whole local days between the two dates, so "aug 14" is one day away

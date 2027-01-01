@@ -96,7 +96,8 @@ try {
   await shot("open");
   // 1. HIS OWN SENTENCE, WORD FOR WORD.
   await say("Tomorrow I have an elite squad workout from 10:30 to 12:30 and then a lesson with Ryan Lem from 12:30 to 1:30.");
-  await seen("Lesson with Ryan Lem"); await settle();
+  // A title also appears in the pending plan. Read the stored rows only after the receipt arrives.
+  await button("Undo Both").waitFor({ timeout: 15000 });
   const two = events().filter((e) => /Elite|Ryan/i.test(e));
   check("his sentence is two events, at the times he said, on December 27", two.length === 2 && two.includes("Elite Squad Workout | 2026-12-27 10:30-12:30") && two.includes("Lesson with Ryan Lem | 2026-12-27 12:30-13:30"), two);
   check("with a receipt and one Undo, no card, no question and no task", (await button("Undo Both").count()) === 1 && (await button("Approve").count()) === 0 && !SAYS_NO.test(await thread()) && !tasks().some((t) => /elite|ryan/i.test(t)), await thread());
@@ -139,7 +140,7 @@ try {
   // 4. A thing with a day and no clock asks once, and his next words answer it.
   await say("dentist Friday"); await seen("What Time?"); await settle();
   await shot("choice");
-  await say("9"); await settle();
+  await say("9"); await seen(/Saved: Dentist/);
   check("one question, answered in one word", events().some((e) => /^Dentist \| 2027-01-01 09:00/.test(e)), events());
   // 5. LOOK BACK.
   mark = (await thread()).length;

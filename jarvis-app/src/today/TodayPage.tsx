@@ -252,6 +252,7 @@ export default function TodayPage({
   canSwipe,
   onAddTask,
   onSeeAllSchedule,
+  onSeeAllReminders,
   onNewEvent,
   onPlanDay,
   onPlanTomorrow,
@@ -375,6 +376,7 @@ export default function TodayPage({
   // when the profile has no name (2026-10-05): "" draws Account's neutral
   // glyph disc, never somebody else's letters and never invented ones.
   onSeeAllSchedule: () => void;
+  onSeeAllReminders?: () => void;
   /** The New Event pill on the day card's head (item 8, 2026-10-01). */
   onNewEvent?: () => void;
   onPlanDay?: () => void;
@@ -943,6 +945,12 @@ export default function TodayPage({
             <MorningWeatherLine todayIso={localISODate()} />
           </div>
         </div>
+        {/* These destinations belong to the page, above every fold, including on a clear day. */}
+        <nav className="core-tools" aria-label="Full Day">
+          <CoreDoor onClick={openDoor}>All Tasks</CoreDoor>
+          {onSeeAllReminders && <CoreDoor onClick={onSeeAllReminders}>Reminders</CoreDoor>}
+          <CoreDoor onClick={onSeeAllSchedule}>Schedule</CoreDoor>
+        </nav>
       </PageHero>
 
       {/* WHAT IS WRONG, IN ONE ROW (issue 106 V2). Under the greeting and above everything the day holds; it is not a member of

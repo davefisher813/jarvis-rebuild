@@ -8,7 +8,7 @@ import { posix } from "node:path";
 // Every colour has ONE fixed meaning on every workout screen and is never
 // decoration: RED is now and action (the Log button, the current set, Start);
 // GREEN is done; AMBER is warm-up; BLUE is cool-down; PURPLE is a standing
-// best; GOLD is a personal record and nothing else; TEAL is last time (the
+// best; GOLD is a personal record and nothing else; PERIWINKLE is last time (the
 // previous session's numbers). Everything else sits on the warm neutrals.
 //
 // Before this the Best chip was lime (it read as gold beside the PR), the
@@ -141,7 +141,7 @@ describe("LAW: the workout colour code", () => {
     expect(read("gym/HistoryScreen.tsx")).not.toContain('className="pill pill-good">{r.sessions}');
   });
 
-  it("TEAL is last time, and only last time", () => {
+  it("PERIWINKLE is last time, and only last time", () => {
     expect(colour(RULED, ".ruled.health-ruled .se-chip-last")).toBe("var(--hl-cyan-ink)");
     expect(colour(RULED, ".ruled.health-ruled .fact.cyan")).toBe("var(--hl-cyan-ink)");
     // The base chip is neutral; the projected finish is an estimate (sky); the rest clock and the meta emphasis are white.
@@ -154,7 +154,7 @@ describe("LAW: the workout colour code", () => {
     const health = RULED.slice(start);
     const cyanUsers = [...health.matchAll(/([^{}]+)\{[^}]*--hl-cyan[^}]*\}/g)].map((m) => m[1]!.replace(/\s+/g, " ").trim());
     for (const sel of cyanUsers) {
-      expect(sel, "teal is worn only by last time").toMatch(/se-chip-last|fact\.cyan|fact\.st\.cyan|stat-tile|ex-bar|ex-row|ex-check|ins-bar-track|hue-hl-cyan/);
+      expect(sel, "periwinkle is worn only by last time").toMatch(/se-chip-last|fact\.cyan|fact\.st\.cyan|stat-tile|ex-bar|ex-row|ex-check|ins-bar-track|hue-hl-cyan/);
     }
   });
 
@@ -216,10 +216,10 @@ describe("LAW: the workout colour code, on the program page, the day page and th
   // where he acts on it, on the day's own list below and on the page he logs on. No line of Training wears a colour.
   it("Training's lines are in the page's ink: no hue on a count or a number", () => {
     expect(read("gym/TrainingHome.tsx")).not.toMatch(/se-chip|cyan|lime|amber|\bbest\b/);
-    expect(read("gym/GymFlow.tsx"), "and the last-time teal is never the done green").not.toMatch(/se-chip-done"><em>Last<\/em>/);
+    expect(read("gym/GymFlow.tsx"), "and the last-time periwinkle is never the done green").not.toMatch(/se-chip-done"><em>Last<\/em>/);
   });
 
-  it("TEAL is last time on the day page's list: each row's Last fact, after the grey prescription", () => {
+  it("PERIWINKLE is last time on the day page's list: each row's Last fact, after the grey prescription", () => {
     const flow = read("gym/GymFlow.tsx");
     expect(flow).toMatch(/\{last && <span className="fact cyan">\{`Last \$\{last\}`\}<\/span>\}/);
     // The read is the session's own (prs.lastSessionFor), this day's session first.
@@ -258,15 +258,15 @@ describe("LAW: the workout colour code, on Health Insights", () => {
 
   // Alfred's verification of 7fa0e64 (2026-10-17): the facts went purple but the big value above them ("360 Lb × 3") and the
   // chart line were still lime. The value is the biggest gain, a standing best: purple. The line is the sessions behind it,
-  // the exercise page's teal. Lime draws nothing on this card.
-  it("THE BEST TONE is the biggest gain's own value, and the trend line is the exercise page's teal, never lime", () => {
+  // the exercise page's periwinkle. Lime draws nothing on this card.
+  it("THE BEST TONE is the biggest gain's own value, and the trend line is the exercise page's periwinkle, never lime", () => {
     const page = read("insights/InsightsPage.tsx");
     expect(page, "the headline value wears best").toMatch(/<div className="ins-big best">\{lineCase\(`\$\{headline\.to\.w\}/);
     expect(page, "no big value on the gain card is lime").not.toMatch(/ins-big lime">\{lineCase\(`\$\{headline/);
-    expect(page, "the trend line is teal").toMatch(/<path d=\{path\} fill="none" stroke="var\(--hl-cyan\)"/);
+    expect(page, "the trend line is periwinkle").toMatch(/<path d=\{path\} fill="none" stroke="var\(--hl-cyan\)"/);
     expect(page, "the trend line is never lime").not.toMatch(/stroke="var\(--hl-lime\)"/);
-    // Its points too (the second pass): a dot on the line wears the line's teal, never the done green.
-    expect(page, "the points wear the line's teal").toMatch(/<circle cx=\{p\.x\} cy=\{p\.y\} r=\{4\} fill="var\(--hl-cyan\)" \/>/);
+    // Its points too (the second pass): a dot on the line wears the line's periwinkle, never the done green.
+    expect(page, "the points wear the line's periwinkle").toMatch(/<circle cx=\{p\.x\} cy=\{p\.y\} r=\{4\} fill="var\(--hl-cyan\)" \/>/);
     expect(page, "no point is lime").not.toMatch(/<circle[^>]*fill="var\(--hl-lime\)"/);
     expect(colour(RULED, ".ruled.health-ruled .ins-big.best")).toBe("var(--hl-best)");
     expect(colour(RULED, '[data-theme="light"] .ruled.health-ruled .ins-big.best')).toBe("var(--hl-best-ink)");

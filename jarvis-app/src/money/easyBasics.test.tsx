@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { render, screen, fireEvent, waitFor, within, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import { NotesProvider, useGoals, useLedger, useMoney, useProfile, useTasks, useTracker } from "../data/NotesProvider";
+import { NotesProvider, useCategories, useGoals, useLedger, useMoney, useProfile, useTasks, useTracker } from "../data/NotesProvider";
 import MoneyFlow from "./MoneyFlow";
 import type { MoneyService } from "./MoneyService";
 import type { TrackerService } from "./TrackerService";
@@ -29,8 +29,9 @@ let off: () => void;
 beforeEach(() => { localStorage.clear(); resetToasts(); toasts.length = 0; off = subscribeToast((t) => { if (t) toasts.push(t); }); });
 afterEach(() => { off(); cleanup(); vi.restoreAllMocks(); });
 
-interface Svc { ledger: LedgerService; tasks: TasksService; goals: GoalService; profile: ProfileService; money: MoneyService; tracker: TrackerService }
+interface Svc { cats: ReturnType<typeof useCategories>; ledger: LedgerService; tasks: TasksService; goals: GoalService; profile: ProfileService; money: MoneyService; tracker: TrackerService }
 function Seed({ into, seed, children }: { into: { current?: Svc }; seed?: (s: Svc) => Promise<void>; children: ReactNode }) {
+  const cats = useCategories();
   const ledger = useLedger();
   const tasks = useTasks();
   const goals = useGoals();
@@ -42,10 +43,10 @@ function Seed({ into, seed, children }: { into: { current?: Svc }; seed?: (s: Sv
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    const s = { ledger, tasks, goals, profile, money, tracker };
+    const s = { cats, ledger, tasks, goals, profile, money, tracker };
     into.current = s;
     void (async () => { await seed?.(s); setReady(true); })();
-  }, [ledger, tasks, goals, profile, money, tracker, into, seed]);
+  }, [cats, ledger, tasks, goals, profile, money, tracker, into, seed]);
   return ready ? <>{children}</> : null;
 }
 const mount = (user: string, seed?: (s: Svc) => Promise<void>) => {
@@ -325,4 +326,23 @@ describe("money added to a savings goal on Finances can be taken back", () => {
     said.onAction!();
     await waitFor(async () => expect((await h.current!.goals.get(id!))!.data.saved).toEqual([{ d: day(-3), amount: 50 }]));
   });
+});
+
+it("the Finances tick can undo a recurring task without rolling it another week", async () => {
+  let id = "";
+  const { h } = mount("easy-money-task", async ({ tasks, cats }) => {
+    const category = await cats.create("Money", "yellow");
+    id = (await tasks.createTask("Budget Review", { category: category!, due: T, recurrence: "weekly" }))!;
+  });
+  await screen.findByText("Budget Review");
+  fireEvent.click(within(rowOf("Budget Review")).getByRole("checkbox", { name: "Mark done" }));
+  await waitFor(() => expect(toasts.some(t => t.message === "Task Completed")).toBe(true));
+  expect((await h.current!.tasks.task(id))?.due).toBe(day(7));
+  const receipt = toasts.find(t => t.message === "Task Completed")!;
+  expect(receipt.actionLabel).toBe("Undo");
+  await receipt.onAction!();
+  const restored = await h.current!.tasks.task(id);
+  expect(restored?.due).toBe(T);
+  expect(restored?.lastDone).toBeUndefined();
+  expect(restored?.done).toBe(false);
 });

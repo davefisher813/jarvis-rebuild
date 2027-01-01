@@ -20,8 +20,8 @@ const inLastWeek = (n) => n <= -sinceMonday - 1 && n >= -sinceMonday - 7;
 const checks = [], res = {};
 const check = (name, ok, saw) => { checks.push({ name, ok: !!ok, ...(ok ? {} : { saw }) }); };
 
-const port = 4700 + Math.floor(Math.random() * 90);
-const srv = await serve(`${S}/dist-new`, port);
+const srv = await serve(`${S}/dist-new`, 0);
+const { port } = srv.address();
 const browser = await chromium.launch({ executablePath: CHROME });
 const context = await browser.newContext({ ...VIEW, viewport: { width, height: 932 }, colorScheme: scheme });
 await standInBackend(context);
@@ -38,6 +38,7 @@ put("task", { text: "Take the bins out", done: false, reminder: { time: "08:00" 
 put("note", { title: "Invoice wording", blocks: [{ id: "b1", type: "text", text: "Net thirty, due on receipt" }], connections: [], updatedAt: day(-2).toISOString() }, day(-2));
 put("event", { title: "Invoice review", date: iso(day(2)), start: "15:00", category: "" }, day(-1));
 put("person", { name: "Sam Ortiz", group: "contacts", phone: "555-0142" }, day(0));
+put("money_bill", { vendor: "Harbor Electric", amountCents: 7800, currency: "USD", notes: "Garden office", source: { kind: "manual" }, history: [] }, longAgo);
 put("goal", { title: "Get a New Job", state: "on_track" }, longAgo);
 // THE TRASH is a copy per deleted record in `scalar_setting` (data/trash.ts). The item table answers every other table with nothing, so
 // this keeps that one table: a task deleted two days ago.
@@ -56,7 +57,7 @@ await context.route("https://standin.supabase.co/rest/v1/scalar_setting**", asyn
 });
 
 const page = await context.newPage();
-const errors = []; page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
+const errors = []; page.on("pageerror", (e) => errors.push((e.stack || String(e)).slice(0, 520)));
 const start = async () => {
   await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(2500);
@@ -99,7 +100,7 @@ try {
   check("invoice finds the tasks, the note and the event", ["Send the invoice", "Invoice the printer", "Pay the plumber invoice", "Invoice wording", "Invoice review"].every((n) => res.invoice.includes(n)), res.invoice);
   const chips = await side.getByRole("group", { name: "Kind" }).getByRole("button").evaluateAll((all) => all.map((b) => ({ word: b.textContent, on: b.getAttribute("aria-pressed"), off: b.disabled, h: Math.round(b.getBoundingClientRect().height), right: Math.round(b.getBoundingClientRect().right) })));
   res.chips = chips;
-  check("the kinds are under the box, All picked", chips.map((c) => c.word).join(",") === "All,Tasks,Reminders,Events,Notes,People,Goals,Projects" && chips[0].on === "true" && chips.slice(1).every((c) => c.on === "false"), chips);
+  check("the kinds are under the box, All picked", chips.map((c) => c.word).join(",") === "All,Tasks,Reminders,Events,Notes,People,Goals,Projects,Email,Bills" && chips[0].on === "true" && chips.slice(1).every((c) => c.on === "false"), chips);
   check("a chip is 28 high and none runs off the menu", chips.every((c) => c.h >= 28 && c.right <= Math.min(width * 0.84, 360)), chips);
   check("a kind with nothing for these words takes no tap", chips.filter((c) => ["People", "Goals", "Projects"].includes(c.word)).every((c) => c.off), chips);
   await shot("3-invoice-all");
@@ -171,6 +172,7 @@ try {
   await page.waitForTimeout(1500);
   const head = (await page.locator(".screen h1, .screen .pagehead-title, .screen .core-namebar, .screen .hero-title").allInnerTexts()).join(" | ");
   check("a Trash hit opens the Trash", /Trash/.test(head) && (await page.getByText("Cancel the Gym").count()) > 0, head);
+  check("the exact deleted record is ready to restore", await page.getByRole("button", { name: "Restore", exact: true }).isVisible());
   await shot("12-trash");
 
   // A HIT HE OPENS IS UNDER JUST OPENED THE NEXT TIME.
@@ -187,6 +189,53 @@ try {
   check("what he opened from the search is under Just Opened", res.opened[0] === "Send the invoice", res.opened);
   await page.locator(".side-scroll").evaluate((el) => el.scrollTo(0, 0));
   await shot("13-recent-opened");
+  await type("office elecrtic");
+  const bills = side.getByRole("group", { name: "Kind" }).getByRole("button", { name: "Bills" });
+  await bills.click();
+  check("Bills finds a reversed note and misspelled vendor", (await names("Your Things")).join() === "Harbor Electric");
+  await bills.click();
+  // The saved mailbox can answer now. Its RPC is a literal phrase search, exactly as on the server.
+  const message = { id: crypto.randomUUID(), account_id: crypto.randomUUID(), account: USER.email, thread_id: "thread1", provider_id: "message1",
+    from_name: "Stand In", from_address: USER.email, internal_date: new Date().toISOString(), subject: "Weekly delivery",
+    snippet: "Garden supplies", read: true, has_body: false, provider_labels: [], attachment_metadata: [], source_hash: "fixture" };
+  let opened;
+  await page.route("https://standin.supabase.co/rest/v1/rpc/email_*", (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    const name = new URL(route.request().url()).pathname.split("/").pop();
+    const arg = route.request().postDataJSON();
+    const send = (body) => route.fulfill({ json: body, headers: { "access-control-allow-origin": "*" } });
+    if (name === "email_accounts") return send([{ id: message.account_id, address: USER.email, state: "connected", last_sync_at: message.internal_date, scopes: [], cached: 1 }]);
+    if (name === "email_search_cached") return send({ rows: [message].filter((m) => [m.subject, m.snippet, m.from_name].some((v) => v.toLowerCase().includes(arg.p_q.toLowerCase()))), q: arg.p_q, coverage: "cached", window: 1 });
+    if (name === "email_message_read") {
+      opened = arg.p_message;
+      return send({ ...message, to_addresses: [], cc_addresses: [], attachments: [], text: null, html: null, deleted: false });
+    }
+    if (name === "email_inbox") return send({ rows: arg.p_before ? [message] : [], cached_total: arg.p_before ? 1 : 0, page: 100 });
+    return route.fallback();
+  });
+  await type("email today");
+  await side.getByText(message.subject, { exact: true }).waitFor({ timeout: 10000 });
+  check("a date alone finds saved Inbox mail and says what it searched", (await names("Today")).join() === message.subject
+    && await side.getByText("Saved Inbox Only", { exact: true }).isVisible());
+  await type("garden delviery");
+  await side.getByRole("group", { name: "Kind" }).getByRole("button", { name: "Email" }).click();
+  check("Email finds a reordered snippet and misspelled subject", (await names("Your Things")).join() === message.subject);
+  // A build with the saved-mail reader opens by row id. The earlier Google reader takes thread ids.
+  if ((process.env.VITE_JARVIS_FLAGS ?? "").split(",").includes("email_intake_v1")) {
+    // The heading paints before the body request finishes. Wait for the saved preview too.
+    let bodyRequest;
+    await page.route("**/api/email/message", (route) => {
+      bodyRequest = route.request().postDataJSON();
+      return route.fulfill({ json: { ok: true, message_id: message.id, attachments: 0 } });
+    });
+    await side.getByText(message.subject, { exact: true }).click();
+    await page.locator(".email-subject").filter({ hasText: message.subject }).waitFor({ timeout: 15000 });
+    const preview = page.locator(".email-note").filter({ hasText: message.snippet }).first();
+    const visible = await preview.waitFor({ state: "visible", timeout: 5000 }).then(() => true, () => false);
+    check("the matching saved message outside the loaded inbox keeps its preview when the body response lacks labels",
+      opened === message.id && bodyRequest?.op === "open" && bodyRequest.id === message.provider_id && visible,
+      { opened, bodyRequest, visible });
+  }
   check("the page threw nothing", errors.length === 0, errors);
 } catch (e) {
   check("the walk ran to its end", false, String(e).slice(0, 400));

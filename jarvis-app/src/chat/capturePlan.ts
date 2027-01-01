@@ -119,7 +119,7 @@ export function sameThings(plan: readonly PlannedSave[]): PlannedSave[][] {
   const out: PlannedSave[][] = [];
   for (const p of plan) {
     const last = out[out.length - 1];
-    if (last && last[0]!.kind === p.kind && last[0]!.title === p.title && !!p.write?.raw && last[0]!.write?.raw === p.write.raw) last.push(p); else out.push([p]);
+    if (last && isReminder(p) && isReminder(last[0]!) && last[0]!.title === p.title && !!p.write?.raw && last[0]!.write?.raw === p.write.raw) last.push(p); else out.push([p]);
   }
   return out;
 }

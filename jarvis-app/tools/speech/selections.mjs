@@ -47,9 +47,16 @@ try {
   await shot("1-contact-sheet");
   await sheet.getByRole("button", { name: "Edit", exact: true }).click();
   await page.waitForTimeout(900);
-  check("Edit goes on to the contact's own page", (await page.getByRole("dialog").count()) === 0 && (await page.getByText("Ada Stone").count()) > 0 && (await page.getByLabel("Edit").count()) > 0,
+  const edit = page.getByRole("button", { name: "Edit", exact: true });
+  check("Edit goes on to the contact's own page", (await page.getByRole("dialog").count()) === 0 && (await page.getByText("Ada Stone").count()) > 0 && await edit.isVisible(),
     (await page.locator("#root").innerText()).slice(0, 200));
   await shot("2-contact-page");
+  await edit.click({ timeout: 6000 });
+  const name = sheet.getByLabel("Name", { exact: true });
+  await name.waitFor({ timeout: 6000 });
+  check("the visible Edit button opens the right person's form", (await name.inputValue()) === "Ada Stone");
+  await sheet.getByRole("button", { name: "Cancel", exact: true }).click({ timeout: 6000 });
+  await sheet.waitFor({ state: "hidden", timeout: 6000 });
 
   // AN EVENT HE MAKES HIMSELF CAN SAY ITS ZONE.
   side = await menu();

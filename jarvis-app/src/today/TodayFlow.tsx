@@ -67,6 +67,7 @@ import { NO_REMINDER } from "../schedule/eventRemind";
 import { EventWeatherLine } from "../weather/WeatherLine";
 import { lineCase, titleCase } from "../shared/casing";
 import { movedBy, burstSize, celebrationLine, type Moved } from "../shared/completion";
+import { finishProject, showProjectProgress } from "../projects/finishProject";
 import { birthdaysOn, upcomingBirthdays, type BirthdayHit } from "../people/birthdays";
 import type { Person } from "../people/types";
 import CallPrepSheet from "../people/CallPrepSheet";
@@ -155,6 +156,7 @@ import { evidenceFromThread } from "../messages/notificationScan";
 import { addEmailMeetingOnce } from "../messages/emailSchedule";
 import { showToast } from "../shared/toast";
 import { noteScreenChange } from "../shared/screenChange";
+import { changeReminder, moveReminderWithUndo, saveReminder } from "../tasks/reminderActions";
 import { attemptWrite } from "../shared/guard";
 import RemindersStrip from "./RemindersStrip";
 import RemindersFlow from "../tasks/screens/RemindersFlow";
@@ -193,10 +195,6 @@ const BIRTHDAY_ABOUT = "a short happy-birthday message";
 // "HH:MM" as minutes. calendar.ts keeps its own copy private, and this file
 // needs the one comparison (UP-CORE-08's "which event am I inside").
 const minsOf = (hhmm: string): number => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-// projectsSvc.update answers false for a row that is gone (a stale id); that
-// is a failed save to the person tapping, so it throws into attemptWrite
-// (BiggerPictureFlow's mustUpdate, LIFE-F-17).
-const mustUpdateProject = async (p: Promise<boolean>) => { if (!(await p)) throw new Error("project missing"); };
 // Calendar days forward, stepped with setDate so a clocks-change day counts
 // as one day (the timezone law; same helper shape as schedule/calendar).
 const addDaysISO = (iso: string, n: number): string => {
@@ -954,8 +952,8 @@ export default function TodayFlow({
   // seeing progress in work that matters to them, and small wins move it a
   // lot. So a tick no longer says "Task completed" into the void; when the
   // task belonged to a project it says which project it just advanced and
-  // how close that project now is. When it was the LAST one, the toast stops
-  // being a receipt and becomes the offer to finish the thing.
+  // how close that project now is. The last one offers to finish the
+  // project alongside the task's Undo.
   // Counts the tick that JUST happened. React state is still the pre-toggle
   // snapshot inside this handler, so counting only `done` reports the project
   // one task behind: ticking the last one said "One left". Counting the id
@@ -986,8 +984,9 @@ export default function TodayFlow({
     const before = await tasks.task(id);
     const comeback = before ? backOnTrackMessage(before, today) : null;
     const ok = await attemptWrite(async () => {
-      if (before && !before.done) { if (!(await tasks.completeTask(id)).ok) throw new Error("not written"); return true; }
-      return tasks.toggleDone(id);
+      if (!before) throw new Error("not found");
+      const saved = before.done ? await tasks.toggleDone(id) : (await tasks.completeTask(id)).ok;
+      if (!saved) throw new Error("not written");
     });
     await reload();
     if (!ok) return;
@@ -1011,29 +1010,8 @@ export default function TodayFlow({
     const undoTick = async () => { if (!before) return; await attemptWrite(() => tasks.restoreCompletion(id, before)); await reload(); };
     if (comeback) {
       showToast({ message: comeback, actionLabel: "Undo", onAction: undoTick });
-    } else if (advanced?.moved.cleared) {
-      // The moment, offered at the moment. Delayed rewards are the ones ADHD
-      // discounts hardest, so finishing the project is one tap from here
-      // rather than four taps through a form later.
-      showToast({
-        message: advanced.moved.projectTitle + " · " + advanced.moved.line,
-        actionLabel: "Finish It",
-        onAction: async () => {
-          const proj = projList.find((p) => p.id === advanced.projectId);
-          if (!proj) return;
-          // 2026-10-04: the celebration was unconditional, so a write that
-          // failed ("Couldn't Save") was overwritten by "project finished",
-          // and so was update() answering false for a project deleted on
-          // another device inside the toast's five seconds. Both are a
-          // failed save now, and only a write that landed celebrates.
-          const ok = await attemptWrite(() => mustUpdateProject(projectsSvc.update(proj.id, { ...proj.data, status: "done" })));
-          await reload();
-          if (!ok) return;
-          showToast({ message: celebrationLine("project", proj.id) + " · " + proj.data.title });
-        },
-      });
     } else if (advanced) {
-      showToast({ message: advanced.moved.projectTitle + " · " + advanced.moved.line, actionLabel: "Undo", onAction: undoTick });
+      showProjectProgress(advanced.moved, undoTick, () => closeProject(advanced.projectId));
     } else if (before && !before.done) {
       // SHARED-F-03 (2026-09-05): Undo used to be a second toggleDone, which
       // flips whatever the row is NOW. Tick a task, un-tick it by hand, then
@@ -2059,13 +2037,7 @@ export default function TodayFlow({
   const finishedProject = rankProjects(projList, taskItems, samples, Date.now())
     .filter(closable)
     .filter((p) => !isQuiet(p.project.id, today, closeOfferStore))[0] ?? null;
-  const closeProject = async (id: string) => {
-    const proj = projList.find((p) => p.id === id);
-    if (!proj) return;
-    const ok = await attemptWrite(() => mustUpdateProject(projectsSvc.update(id, { ...proj.data, status: "done" })));
-    await reload();
-    if (ok) showToast({ message: celebrationLine("project", id) + " · " + proj.data.title });
-  };
+  const closeProject = (id: string) => finishProject(projectsSvc, id, setProjList);
   // UP-CORE-18 (2026-09-05): A PROJECT WITH A DATE, WHEN THE DATE IS NEAR.
   // Three days, because a deadline further out than that is not today's
   // business and this page is about today. The line is the same arithmetic
@@ -3757,17 +3729,8 @@ export default function TodayFlow({
     // THE TOAST NAMES WHAT IT DID (Dave 2026-10-05, the review: "Marked Done" with no item name): the reminder and its new
     // state, "Night Meds Done". Read before the write, because the tick takes the row off the strip.
     const ticked = [...reminders, ...remPick.missed].find((r) => r.id === id);
-    const ok = await attemptWrite(() => (done ? tasks.tickReminder(id, today) : tasks.untickReminder(id)));
-    await reload();
-    if (!ok || !done) return;
-    showToast({
-      message: ticked ? titleCase(ticked.text) + " Done" : "Marked Done",
-      actionLabel: "Undo",
-      onAction: async () => {
-        await attemptWrite(() => tasks.untickReminder(id));
-        await reload();
-      },
-    });
+    const message = done ? (ticked ? titleCase(ticked.text) + " Done" : "Marked Done") : "Occurrence Reopened";
+    await changeReminder(tasks, id, () => done ? tasks.tickReminder(id, today) : tasks.untickReminder(id), message, reload);
   };
   // ADJUST, NOT A FIXED TEN MINUTES (Dave 2026-09-17): the strip's pill
   // opens Choose a Better Time, and the move is the same one occurrence
@@ -3785,7 +3748,6 @@ export default function TodayFlow({
   const onDeleteReminder = async (id: string) => {
     const t = await tasks.task(id);
     if (!t?.reminder) return;
-    const kept = { text: t.text, reminder: t.reminder, category: t.category ?? "", due: t.due ?? null };
     const ok = await attemptWrite(() => tasks.deleteTask(id));
     await reload();
     if (!ok) return;
@@ -3793,44 +3755,24 @@ export default function TodayFlow({
       message: "Reminder Deleted",
       actionLabel: "Undo",
       onAction: async () => {
-        await attemptWrite(() => tasks.createReminder(kept.text, kept.reminder, kept.category, kept.due));
+        await attemptWrite(() => tasks.recreateFrom(t, id));
         await reload();
       },
     });
   };
   const moveReminder = async (id: string, toDate: string, time: string) => {
     setRemAdjust(null);
-    const ok = await attemptWrite(() => tasks.moveOccurrence(id, today, toDate, time));
-    await reload();
-    if (ok) showToast({ message: "Moved · " + (toDate === today ? "Today" : toDate) + ", " + fmtTime(time).time + " " + fmtTime(time).ap });
+    const message = "Moved · " + (toDate === today ? "Today" : toDate) + ", " + fmtTime(time).time + " " + fmtTime(time).ap;
+    await moveReminderWithUndo(tasks, id, today, toDate, time, message, reload);
   };
   // A DAY AND AN AREA, NOT JUST A CLOCK (Dave 2026-09-11: "I can't even
   // select a date for a reminder. Expand the booking options"). A reminder has
   // always been a TASK carrying a ReminderInfo, so `due` and `category` were
   // there the whole time and this door simply never wrote them.
   const onSaveReminder = async (text: string, r: ReminderInfo, extra: { due: string | null; category: string; receipt: string }) => {
-    const sheet = remSheet;
+    if (!remSheet || !(await saveReminder(tasks, remSheet.mode === "edit" ? remSheet.id : null, text, r, extra, reload))) return false;
     setRemSheet(null);
-    if (!sheet) return;
-    let ok = false;
-    if (sheet.mode === "new") {
-      ok = await attemptWrite(async () => {
-        const id = await tasks.createTask(text, { reminder: r, category: extra.category, due: extra.due });
-        return !!id;
-      });
-    } else {
-      ok = await attemptWrite(async () => {
-        await tasks.editText(sheet.id, text);
-        await tasks.editReminder(sheet.id, r);
-        await tasks.setDue(sheet.id, extra.due);
-        await tasks.setCategory(sheet.id, extra.category);
-        await tasks.logReminderEvent(sheet.id, "edited");
-      });
-    }
-    await reload();
-    // THE RECEIPT IS CONCRETE (the reminders rebuild, 2026-09-15): the next
-    // moment it fires, or the word Unscheduled, never a generic "Saved".
-    if (ok) showToast({ message: extra.receipt });
+    return true;
   };
   // B4 (2026-09-04): "If You Miss It" defaults every reminder to "Ask Again
   // in 15m" (ReminderSheet.tsx's onMiss "nag"), but nothing ever read that
@@ -3855,10 +3797,7 @@ export default function TodayFlow({
     // answering false (the reminder was deleted elsewhere) counted as a
     // success too, so the person was told it would ask again when nothing
     // had moved. Only a write that landed says so.
-    const ok = await attemptWrite(async () => { if (!(await tasks.snoozeReminder(id, to, today))) throw new Error("reminder missing"); });
-    await reload();
-    if (!ok) return;
-    showToast({ message: "Asking Again at " + fmtTime(to).time + " " + fmtTime(to).ap });
+    await changeReminder(tasks, id, () => tasks.snoozeReminder(id, to, today), "Asking Again at " + fmtTime(to).time + " " + fmtTime(to).ap, reload);
   };
   // The Ask Again verb the missed cards carried ("If You Miss It" promises
   // it, §Q.8) lives on the Missed sheet's rows now (RemindersStrip).
@@ -4504,7 +4443,7 @@ export default function TodayFlow({
         initial={remSheet.mode === "edit" ? { text: remSheet.text, reminder: remSheet.reminder, due: remSheet.due, category: remSheet.category } : undefined}
         categories={categories.map((c) => ({ id: c.id, name: c.name, color: c.color as string }))}
         defaultFollowUp={defaultFollowUp}
-        onSave={(text, r, extra) => void onSaveReminder(text, r, extra)}
+        onSave={onSaveReminder}
         onOpenLinked={onOpenEntity ? openLinked : undefined}
         linkCandidates={linkCandidates}
         today={today}
@@ -4771,6 +4710,7 @@ export default function TodayFlow({
       // nothing between them, so the suggestion read as part of the question.
       // They are unrelated: one asks how today felt, the other proposes work.
       onSeeAllSchedule={onGoSchedule}
+      onSeeAllReminders={() => setRemHome(true)}
       onNewEvent={() => setNewEventOpen(true)}
       onSeeAllTasks={onGoTasks}
       // TODAY-F-16 (2026-09-05): the "all" door landed in AppShell with WAVE

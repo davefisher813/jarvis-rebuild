@@ -59,6 +59,7 @@ export default function ToastHost() {
     return () => { watch?.disconnect(); root.style.removeProperty("--toast-clear"); };
   }, [t, host, arrival, retry]);
   if (!t) return null;
+  const runAction = (run: () => void) => { undoUsed(t); hideToast(); run(); };
   const view = (
     <div className="toast-dock" ref={dock}>
       <SwipeAway id="toast" label={t.message} onAway={hideToast} className="toast" role="status" key={arrival}>
@@ -74,7 +75,10 @@ export default function ToastHost() {
           {t.error && <button className="toast-action" onClick={hideToast}>Dismiss</button>}
           {retry?.open && <button className="toast-action" onClick={() => { hideToast(); retry.again(); }}>Retry</button>}
           {t.actionLabel && t.onAction && (
-            <button className="toast-action" onClick={() => { const run = t.onAction!; undoUsed(t); hideToast(); run(); }}>{t.actionLabel}</button>
+            <>
+              <button className="toast-action" onClick={() => runAction(t.onAction!)}>{t.actionLabel}</button>
+              {t.secondary && <button className="toast-action" onClick={() => runAction(t.secondary!.onAction)}>{t.secondary.label}</button>}
+            </>
           )}
           {/* A PROBLEM NEVER JUST SITS THERE (Dave, 26 December 2026: "Just don't give me problems without solutions all day."). A failure
               that carries no fix of its own, and has no save to retry, can be handed to his agents with its words attached. Not while the

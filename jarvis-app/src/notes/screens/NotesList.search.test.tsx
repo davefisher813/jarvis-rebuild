@@ -85,6 +85,56 @@ describe("a Notes search runs inside the chosen view and tag", () => {
   });
 });
 
+describe("one tap back to All Notes", () => {
+  const reset = () => fireEvent.click(screen.getByRole("button", { name: "All Notes" }));
+  const live = ["Pinned Plan", "Plain Plan", "Tagged Plan"];
+
+  it.each([/^Pinned/, /^Unfiled/, /^Archived/, /^Recently Deleted/])("returns from %s to the live library", (view) => {
+    const { container } = render(<NotesList notes={LIST} />);
+    pickView(view);
+    reset();
+    expect(titles(container)).toEqual(live);
+    expect(screen.queryByRole("button", { name: "All Notes" })).toBeNull();
+  });
+
+  it("clears a remembered area and tag even when they have no notes in common, keeping the grouping", () => {
+    const notes = [...LIST, note("b", "Budget", { category: "work" })];
+    localStorage.setItem("haigen.notes.view.v1", JSON.stringify({ filter: { kind: "tag", tag: "q3" }, area: "work" }));
+    localStorage.setItem("jarvis.notes.groupBy.v1", "date");
+    const { container, unmount } = render(<NotesList notes={notes} />);
+    expect(titles(container)).toEqual([]);
+    reset();
+    expect(titles(container)).toEqual(["Budget", ...live]);
+    unmount();
+    const reopened = render(<NotesList notes={notes} />);
+    expect(titles(reopened.container)).toEqual(["Budget", ...live]);
+    expect(screen.getByLabelText("Group Notes")).toHaveTextContent("By Date");
+  });
+
+  it("works even on an empty account", () => {
+    const { rerender, container } = render(<NotesList notes={[]} />);
+    pickView(/^Pinned/);
+    reset();
+    rerender(<NotesList notes={LIST} />);
+    expect(titles(container)).toEqual(live);
+  });
+
+  it("clears the search and leaves selection, including when the selection is hidden by a zero-result search", () => {
+    const { container } = render(<NotesList notes={LIST} onDeleteMany={vi.fn()} />);
+    pickView(/^Pinned/);
+    fireEvent.click(screen.getByText("Select"));
+    fireEvent.click(screen.getByText("Select All"));
+    search("absent");
+    reset();
+    expect(screen.getByPlaceholderText("Search Notes")).toHaveValue("");
+    expect(titles(container)).toEqual(live);
+    expect(screen.queryByText("Select All")).toBeNull();
+    search("plan");
+    reset();
+    expect(titles(container)).toEqual(live);
+  });
+});
+
 describe("Delete in select mode inside Recently Deleted", () => {
   const openDeletedSelecting = (props: Partial<Parameters<typeof NotesList>[0]> = {}) => {
     const onDeleteMany = vi.fn();

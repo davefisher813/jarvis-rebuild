@@ -1,3 +1,4 @@
+import { filterWords } from "../search/words";
 import type { ReminderInfo, TaskData, RepeatRule, FollowUpConfig, ReminderEvent } from "../notes/types";
 import type { TaskItem } from "./TasksService";
 import { everyWords, monthLands, monthlyWords } from "../shared/rhythm";
@@ -408,6 +409,7 @@ export function homeSections(items: TaskItem[], today: string, now: string, hori
 // Contextual, then Paused; Done is Completed Today and Skipped. A search
 // replaces the view with one section over every open reminder.
 export type PageTab = "today" | "upcoming" | "routines" | "done";
+export type ReminderViewKey = PageTab | "all";
 export const PAGE_TABS: { key: PageTab; label: string }[] = [
   { key: "today", label: "Today" },
   { key: "upcoming", label: "Upcoming" },
@@ -437,7 +439,14 @@ export function pageCounts(items: TaskItem[], today: string, now: string): Recor
   return { today: count("today"), upcoming: count("upcoming"), routines: count("routines"), done: count("done") };
 }
 
-export function pageSections(items: TaskItem[], tab: PageTab, today: string, now: string, query = "", areaName: (id: string) => string = () => ""): PageSection[] {
+// A one-off ticked yesterday is still finished. A repeating reminder starts
+// fresh each day. The detail sheet, the full list and search must agree.
+export function finishedReminder(r: ReminderInfo, today: string): boolean {
+  return isDone(r, today) || (scheduleKindOf(r) === "timed" && repeatRuleOf(r).kind === "once" &&
+    !!r.lastDone && r.lastDone < today && !!r.startDate && r.lastDone >= r.startDate);
+}
+
+export function pageSections(items: TaskItem[], tab: ReminderViewKey, today: string, now: string, query = "", areaName: (id: string) => string = () => ""): PageSection[] {
   // Everything he has set, however far off: one six weeks out, or once a year, was on no view of this page until it was a month away
   // (26 December 2026).
   const h = homeSections(items, today, now, 1200);
@@ -445,18 +454,20 @@ export function pageSections(items: TaskItem[], tab: PageTab, today: string, now
   const late = new Set(stripPick(items, today, now).missed.map((v) => v.id));
   const missed = (x: HomeItem) => late.has(x.id);
   const q = query.trim().toLowerCase();
-  if (q) {
+  if (q || tab === "all") {
     const rows: PageRow[] = [];
-    for (const it of items) {
-      const r = it.data.reminder;
-      if (!r || it.data.done) continue;
-      const hay = (it.data.text + " " + areaName(it.data.category ?? "")).toLowerCase();
-      if (!hay.includes(q)) continue;
-      const base: HomeItem = { id: it.id, text: it.data.text, category: it.data.category ?? "", reminder: r, date: null, time: null, done: isDone(r, today) };
-      const next = r.paused || scheduleKindOf(r) === "unscheduled" ? null : nextOccurrence(r, today, "00:00");
-      rows.push({ ...base, date: next?.date ?? null, time: next?.time ?? null, state: r.paused ? "paused" : base.done ? "done" : "open" });
+    const reminders = items.filter((it) => it.data.reminder && !it.data.done);
+    const matches = q ? filterWords(reminders, q, (x) => x.data.text + " " + areaName(x.data.category ?? "")) : reminders;
+    for (const it of matches) {
+      const r = it.data.reminder!, done = finishedReminder(r, today);
+      const missedDay = !done && !r.paused ? dayGoneBy(r, today) : null;
+      const next = r.paused || done || missedDay || scheduleKindOf(r) === "unscheduled" ? null : nextOccurrence(r, today, "00:00");
+      const date = done ? r.lastDone ?? null : missedDay ?? next?.date ?? null;
+      const time = date && scheduleKindOf(r) === "timed" ? next?.time ?? r.time : null;
+      rows.push({ id: it.id, text: it.data.text, category: it.data.category ?? "", reminder: r, date, time, done,
+        state: r.paused ? "paused" : done ? "done" : "open", ...(missedDay ? { goneBy: true } : {}) });
     }
-    return rows.length ? [{ label: "Search Results", rows }] : [];
+    return rows.length ? [{ label: q ? "Search Results" : "All Reminders", rows }] : [];
   }
   let sections: PageSection[] = [];
   // NOTHING HE SET IS ON NO VIEW (Dave, 28 December 2026: "Everything should be EASY for users."). A one-time reminder runs on its one day.
@@ -468,7 +479,7 @@ export function pageSections(items: TaskItem[], tab: PageTab, today: string, now
     return on ? [{ id: it.id, text: it.data.text, category: it.data.category ?? "", reminder: r, date: on, time: scheduleKindOf(r) === "timed" ? r.time : null, done: false, state: "open" as const, goneBy: true }] : []; })
     .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
   const doneEarlier: PageRow[] = once.flatMap((it) => { const r = it.data.reminder!;
-    return scheduleKindOf(r) === "timed" && repeatRuleOf(r).kind === "once" && !!r.lastDone && r.lastDone < today && !!r.startDate && r.lastDone >= r.startDate
+    return r.lastDone && r.lastDone < today && finishedReminder(r, today)
       ? [{ id: it.id, text: it.data.text, category: it.data.category ?? "", reminder: r, date: r.lastDone, time: r.time, done: true, state: "done" as const }] : []; })
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
   if (tab === "today") {
