@@ -47,3 +47,19 @@ export const ABOUT: Scn[] = rows("ZC", "About a day", [
   ["email Josh about Friday's game tomorrow", { add: [task(/^email josh about friday['\u2019]s game$/i, { due: SUN })] }], ["tomorrow email Josh about Friday's game", { add: [task(/^email josh about friday['\u2019]s game$/i, { due: SUN })] }], ["remind me tomorrow at 9am to email Josh about Friday's game", { add: [rem(/email josh about friday['\u2019]s game/i, SUN, "09:00")] }],
   ["buy cones for Friday's game", { add: [task(/buy cones/i)], ask: true }], ["email Josh about the game Friday", { add: [task(/email josh about the game/i)], ask: true }], ["email Josh about the roster by Friday", { add: [task(/^email josh about the roster$/i, { due: FRI })] }],
 ]);
+/** HE SAID FRIDAY, ON A FRIDAY (1 January 2027): at ten past midnight, when that is today, and at ten in the morning, when it is next week's. The name keeps his word at both. */
+const both = (id: string, g: string, all: [string, (today: boolean) => Partial<Scn>][]): Scn[] => ["00:10:00", "10:00:00"].flatMap((at, k) => rows(`${id}${k}`, g, all.map(([line, x]) => [line, { when: `2027-01-01T${at}`, ...x(k === 0) }])));
+const NEXT = "2027-01-08", MON4 = "2027-01-04", clock = (date: string, night: string, day = night) => (today: boolean, name: RegExp): Partial<Scn> => ({ add: [["task", name, { reminder: { time: today ? night : day, startDate: date } }]] });
+export const HIS_DAY: Scn[] = [
+  ...both("ZD", "The day he said stays in the name", [
+    ...(["email Josh about Friday", "email Josh re Friday", "email Josh regarding Friday", "email Josh about this Friday", "text Kim about Friday night"] as const).map((line): [string, () => Partial<Scn>] => [line, () => ({ add: [task(new RegExp(`^${line}$`, "i"), { due: null })] })]),
+    ...(["finish Friday's report", "write up Friday's plan"] as const).map((line): [string, (t: boolean) => Partial<Scn>] => [line, (t) => ({ add: [task(new RegExp(`^${line}$`, "i"), { due: t ? FRI : NEXT })] })]),
+    ["send Friday's film to Kim by Monday", () => ({ add: [task(/^send friday's film to kim$/i, { due: MON4 })] })], ["email Josh tomorrow about Friday", () => ({ add: [task(/^email josh about friday$/i, { due: SAT })] })],
+    ["remind me at 9 to email Josh about Friday", (t) => clock(FRI, "09:00", "21:00")(t, /^email josh about friday$/i)], ["remind me in an hour to text Kim about Friday", (t) => clock(FRI, "01:10", "11:00")(t, /^text kim about friday$/i)],
+    ["call Kim at 3 about Friday", () => ({ add: [ev(/^call kim about friday$/i, FRI, "15:00")] })], ["remind me to call Kim about Friday at 9", () => clock(NEXT, "09:00")(true, /^call kim$/i)],
+  ]),
+  ...both("ZE", "Said about today, and not the date asked for", [
+    ["note: today is the big one", () => ({ add: [["note", /today is the big one/i, {}]] })], ["note: Friday is the big one", () => ({ add: [["note", /friday is the big one/i, {}]] })], ["rest day today", () => ({ add: [["event", /^rest day$/i, { date: FRI }]] })], ["day off today", () => ({ add: [["event", /^day off$/i, { date: FRI }]] })],
+    ...["what's the day today", "what day is it again", "date today", "what day of the week is today"].map((line): [string, () => Partial<Scn>] => [line, () => ({ says: /Friday, January 1, 2027/ })]),
+  ]),
+];
