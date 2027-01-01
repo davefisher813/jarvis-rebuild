@@ -1,3 +1,4 @@
+import { useOpened } from "../search/useOpened";
 import { Suspense, useCallback, useEffect, useRef, useState, useLayoutEffect } from "react";
 import { watchScreenEntrances } from "../shared/screenEntrance";
 import { lazyWithRecovery, warmPages } from "./chunkRecovery";
@@ -953,6 +954,9 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // to him he never left. So where he stands is kept on the phone as he moves and as the page is hidden, and a load that finds a place
   // newer than the window walks back into it through the menu's own doors: the back, the lit line and the page are what a tap would have made.
   const lineOpen = usePlaceOpen(), spotOpen = useSpotOpen();
+  // Detail pages publish the same record that a return to this page would reopen.
+  const seen = spotOpen && "record" in spotOpen ? spotOpen.record : null;
+  useOpened(seen?.kind, seen?.id);
   const here: Place | null = (() => {
     // The main conversation is where every fresh open lands: nothing is kept, so nothing is returned to.
     if (active === "chat") return agents ? { at: "room" } : thread === null ? null : { at: "chat", id: thread };

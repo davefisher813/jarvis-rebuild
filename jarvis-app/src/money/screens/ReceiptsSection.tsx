@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useOptionalFiles, useFileStore, useOptionalLedger, useTracker } from "../../data/NotesProvider";
+import { useOpened } from "../../search/useOpened";
+import { noteOpened } from "../../search/opened";
+import { useUserId, useOptionalFiles, useFileStore, useOptionalLedger, useTracker } from "../../data/NotesProvider";
 import { useAI } from "../../ai/useAI";
 import { attemptWrite } from "../../shared/guard";
 import { useDeleteAsk } from "../../shared/useDeleteAsk";
@@ -52,6 +54,7 @@ function stateFact(all: Receipt[], r: Receipt) {
 export type ReceiptIntent = OneShot<{ kind: "receipt" | "file"; id: string }>;
 
 export default function ReceiptsSection({ intent }: { intent?: ReceiptIntent } = {}) {
+  const owner = useUserId();
   const ledger = useOptionalLedger();
   const filesSvc = useOptionalFiles();
   const fileStore = useFileStore();
@@ -97,6 +100,7 @@ export default function ReceiptsSection({ intent }: { intent?: ReceiptIntent } =
   const openFile = (f: UserFile) => {
     const url = urls[f.id];
     if (!url) { showToast({ error: true, message: "Couldn't Open That File · Try Again in a Moment" }); return; }
+    noteOpened(owner, "file", f.id);
     window.open(url, "_blank", "noopener");
   };
 
@@ -277,8 +281,10 @@ export default function ReceiptsSection({ intent }: { intent?: ReceiptIntent } =
     });
   };
 
-  if (!ledger) return null;
   const open = sheet?.kind === "detail" ? receipts.find((r) => r.id === sheet.id) : undefined;
+  useOpened("receipt", open?.id);
+  useOpened("file", file?.id);
+  if (!ledger) return null;
   const attachedFile = open?.data.attachmentFileId ? files.find((f) => f.id === open.data.attachmentFileId) : undefined;
 
   return (

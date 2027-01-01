@@ -1,3 +1,4 @@
+import { useOpened } from "../search/useOpened";
 import { mayRead } from "../ai/aiGate";
 import { getAIReads } from "../ai/levelStore";
 import { currentProgram } from "../gym/activeProgram";
@@ -260,6 +261,7 @@ export default function CategoryDetail({
   const google = useOptionalGoogle();
 
   const [cat, setCat] = useState<Category | null>(null);
+  useOpened("category", cat?.id);
   // A person, an event and a finished task are read in the one sheet, over the page he is on.
   const [peek, setPeek] = useState<RecordRef | null>(null);
   const [allCats, setAllCats] = useState<Category[]>([]);

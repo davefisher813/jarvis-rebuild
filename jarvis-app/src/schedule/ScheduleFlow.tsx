@@ -1,3 +1,4 @@
+import { useOpened } from "../search/useOpened";
 import { toggleWithUndo } from "../tasks/toggleWithUndo";
 import { readsStamp } from "../ai/levelStore";
 import DesignPicksPage from "../picks/DesignPicksPage";
@@ -206,6 +207,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     return () => { on = false; };
   }, [projectsSvc, goalsSvc]);
   const [sheet, setSheet] = useState<SheetState>(null);
+  useOpened("event", sheet?.mode === "edit" ? sheet.id : null);
   const brain = useOptionalBrainMemory();
   // Brain Manual v1 "Log the Decision": the event being decided on, so the
   // decision sheet prefills its title and links back to it.

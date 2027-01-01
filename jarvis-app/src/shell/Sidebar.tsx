@@ -7,7 +7,8 @@ import { bus } from "../events";
 import { CoreGlyph, type CoreMark } from "../core/CorePage";
 import { EdgeMark } from "../core/picks";
 import { kindMark } from "../shared/anatomy";
-import { useFindEverything, useRecentThings, type Found, type Looked } from "../search/everything";
+import { useRecordChanges } from "../data/useRecordChanges";
+import { SEARCH_LISTS, useFindEverything, useRecentThings, type Found, type Looked } from "../search/everything";
 import { clearSearches, keepSearch, recentSearches } from "../search/recent";
 import { FoundLines, KindChips } from "../search/MenuFound";
 import { FIRST_SHOWN, KIND_CHIPS, ofKind, type KindChip } from "../search/kinds";
@@ -295,8 +296,13 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   // Try Again reads every list now, once: the next letter typed reuses that read like any other.
   const [asked, setAsked] = useState(0), readNow = useRef(false);
   const [fresh, setFresh] = useState<{ added: Found[]; opened: Found[] } | null>(null);
+  // The cache can span keystrokes, never an edit, a resume or a newly private area.
+  useRecordChanges(SEARCH_LISTS, () => {
+    readNow.current = true;
+    setAsked((a) => a + 1);
+  });
+  useEffect(() => { setWhole(false); }, [words]);
   useEffect(() => {
-    setWhole(false);
     if (words.length < 2) { setThings({ of: "", looked: null }); setKind("all"); return; }
     let on = true;
     const draw = (looked: Looked) => { if (on) setThings({ of: words, looked }); };
@@ -313,6 +319,12 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   // Kept only when the search led somewhere he opened or asked, never as he types.
   const owner = useUserId() ?? "";
   const [recent, setRecent] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (recent === null || words) return;
+    let live = true;
+    void lately().then((rows) => { if (live) setFresh(rows); }, () => { if (live) setFresh(null); });
+    return () => { live = false; };
+  }, [recent, words, lately, asked]);
   const led = (f: () => void) => () => { keepSearch(owner, q); f(); };
   // Return lists every hit where it stands and puts the keyboard away. It never leaves the menu for the conversation.
   const search = () => { if (q.trim()) { keepSearch(owner, q); setWhole(true); (document.activeElement as HTMLElement | null)?.blur?.(); } };
@@ -392,7 +404,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   const inside = <>
         <form className="side-search" role="search" onSubmit={(e) => { e.preventDefault(); search(); }}>
           <MagnifyingGlass className="ic" />
-          <input aria-label="Search Everything" placeholder="Search Everything" enterKeyHint="search" value={q} onFocus={() => { setRecent(recentSearches(owner)); void lately().then(setFresh, () => { /* nothing recent is drawn, and the menu is as it was */ }); }} onChange={(e) => setQ(e.target.value)} />
+          <input aria-label="Search Everything" placeholder="Search Everything" enterKeyHint="search" value={q} onFocus={() => setRecent(recentSearches(owner))} onChange={(e) => setQ(e.target.value)} />
         </form>
         <div className="side-scroll">
           {arranging && <section className="side-sect" aria-label="Arrange the Sidebar">

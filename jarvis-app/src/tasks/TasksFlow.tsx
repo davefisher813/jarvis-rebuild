@@ -1,3 +1,4 @@
+import { useOpened } from "../search/useOpened";
 import type { OneShot } from "../shell/intents";
 import { recordReads } from "../ai/whatItSees";
 import SettingsGuest from "../more/SettingsGuest";
@@ -282,6 +283,7 @@ export default function TasksFlow({ waitingIntent, openId, openNonce, onOpenCons
   const routineSvc = useRoutine();
   const { ask: askConflict, sheet: conflictSheet } = useConflictAsk();
   const [sheet, setSheet] = useState<SheetState>(null);
+  useOpened("task", sheet?.mode === "edit" ? sheet.id : null);
   const brain = useOptionalBrainMemory();
   // Brain Manual v1 "Log the Decision": the task being decided on, so the
   // decision sheet prefills its text and links back to it.

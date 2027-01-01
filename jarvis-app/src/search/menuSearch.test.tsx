@@ -4,7 +4,7 @@
 // app's own stand-in store: kind chips that narrow the hits where they stand, a state and a time read out of the words, every hit listed
 // in the menu with nothing handed to the conversation, and what is recent before a letter is typed. No date is written here.
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within, cleanup } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider, useOptionalNotes, useSchedule, useTasks, useLedger, useMoney, useOptionalFiles, useStore } from "../data/NotesProvider";
 import { AppearanceProvider } from "../appearance/AppearanceProvider";
@@ -12,6 +12,8 @@ import { AuthProvider } from "../auth/AuthProvider";
 import AppShell from "../shell/AppShell";
 import { todayISO } from "../tasks/grouping";
 import { openedLately } from "./opened";
+import { notifyFreshLists } from "../data/store";
+import { ENTITY_NOTE } from "../notes/types";
 import { WaitingService } from "../substrate/waiting/WaitingService";
 import { FIRST_SHOWN } from "./kinds";
 
@@ -194,6 +196,34 @@ describe("the menu's search", () => {
     await waitFor(() => expect(under("Just Opened")).toEqual(["Send the invoice"]), { timeout: 8000 });
     expect(openedLately("someone-else")).toEqual([]);
   }, 60_000);
+
+  it("remembers a note opened directly from Notes, without copying its words", async () => {
+    const user = "u-search-from-notes";
+    open(user);
+    const id = await notes!.createNote("Backpack Checklist", "");
+    const side = await menu();
+    fireEvent.click(side.getByText("Notes"));
+    fireEvent.click(await screen.findByText("Backpack Checklist", {}, { timeout: 15000 }));
+    await waitFor(() => expect(openedLately(user)).toEqual([{ kind: "note", id, at: expect.any(Number) }]), { timeout: 8000 });
+    expect(openedLately("somebody-else")).toEqual([]);
+  }, 40_000);
+
+  it("refreshes an open search and recent items when another screen changes a list", async () => {
+    const user = "u-search-fresh";
+    open(user);
+    const id = (await notes!.createNote("Waterproof Jacket", ""))!;
+    const side = await menu();
+    fireEvent.focus(box(side));
+    await waitFor(() => expect(under("Just Added")).toContain("Waterproof Jacket"));
+    type(side, "waterproof");
+    await waitFor(() => expect(under("Your Things")).toEqual(["Waterproof Jacket"]));
+    await act(async () => { await notes!.trashNote(id); notifyFreshLists(ENTITY_NOTE); });
+    await side.findByText("No Match in Your Things", {}, { timeout: 8000 });
+    type(side, "");
+    await waitFor(() => expect(under("Just Added")).not.toContain("Waterproof Jacket"));
+    await act(async () => { await notes!.untrashNote(id); notifyFreshLists(ENTITY_NOTE); });
+    await waitFor(() => expect(under("Just Added")).toContain("Waterproof Jacket"), { timeout: 8000 });
+  }, 40_000);
 
   it("an account with nothing draws nothing extra when the box is reached for", async () => {
     open("u-search-5");

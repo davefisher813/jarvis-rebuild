@@ -11,7 +11,7 @@ import { searchMail, type MailFound } from "../chat/searchMail";
 import { coverageOf } from "./coverage";
 import { docsOf, find, mailQuery, readAsk, searchAsk, type Doc, type Sources, type TrashLike } from "./find";
 import { openedLately } from "./opened";
-import { ENTITY_TASK } from "../notes/types";
+import { ENTITY_NOTE, ENTITY_TASK } from "../notes/types";
 import { ENTITY_EVENT } from "../schedule/types";
 import { ENTITY_PROJECT } from "../projects/types";
 import { ENTITY_GOAL } from "../life/types";
@@ -20,12 +20,18 @@ import { ENTITY_DECISION } from "../decisions/types";
 import { ENTITY_MONEY_BILL, ENTITY_MONEY_RECEIPT } from "../money/ledger/types";
 import { ENTITY_WAITING } from "../substrate/waiting/types";
 import { ENTITY_FILE } from "../files/types";
+import { ENTITY_CATEGORY } from "../categories/types";
+import { ENTITY_ACCOUNT } from "../money/types";
+import { ENTITY_STRAND } from "../brain/strands/types";
+import { BRAIN_MEMORY_ENTITY } from "../ai/brainMemory";
+import { TRASH_TYPES } from "../data/trash";
 
 // WHEN EACH RECORD WAS ADDED AND LAST CHANGED. The lists the services hand over are a record's id and its words; the day it was made and
 // the day of its last write are on the stored row (jarvis-core `Item`), which the search needs for "last week" and for Just Added. The
 // rows are asked of the same store in the same breath as the lists, and the store answers both from one read (its three-second copy), so
 // this costs no second trip. A stamp that could not be read leaves a record with no day of its own; its list is still the list.
 const STAMPED = [ENTITY_TASK, ENTITY_EVENT, ENTITY_PERSON, ENTITY_PROJECT, ENTITY_GOAL, ENTITY_DECISION, ENTITY_MONEY_BILL, ENTITY_MONEY_RECEIPT, ENTITY_WAITING, ENTITY_FILE];
+export const SEARCH_LISTS = [...new Set([...STAMPED, ...TRASH_TYPES, ENTITY_NOTE, ENTITY_CATEGORY, ENTITY_ACCOUNT, ENTITY_STRAND, BRAIN_MEMORY_ENTITY])];
 type Stamp = { createdAt?: number; serverTime?: number };
 const stamped = <T extends { id: string }>(rows: T[], when: ReadonlyMap<string, Stamp>): T[] => (when.size ? rows.map((r) => { const w = when.get(r.id); return w ? { ...r, ...w } : r; }) : rows);
 
@@ -156,5 +162,5 @@ export function recentOf(docs: readonly Doc[], opened: readonly { kind: string; 
 }
 export function useRecentThings(): () => Promise<{ added: Found[]; opened: Found[] }> {
   const everything = useEverything(), owner = useUserId() ?? "";
-  return useCallback(async () => recentOf(docsOf((await everything()).src), openedLately(owner)), [everything, owner]);
+  return useCallback(async () => recentOf(docsOf((await everything(true)).src), openedLately(owner)), [everything, owner]);
 }

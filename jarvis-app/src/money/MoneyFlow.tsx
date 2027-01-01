@@ -1,3 +1,4 @@
+import { useOpened } from "../search/useOpened";
 import { toggleWithUndo } from "../tasks/toggleWithUndo";
 import { amountsHidden } from "./amountView";
 import { kindMark, RowMark, KindGlyph } from "../shared/anatomy";
@@ -484,6 +485,9 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
   const editingBill = billSheet.kind === "edit" ? bills.find((b) => b.id === billSheet.id) : undefined;
   const detailBill = detailId ? ledgerBills.find((b) => b.id === detailId) : undefined;
   const editingLedger = billSheet.kind === "editLedger" ? ledgerBills.find((b) => b.id === billSheet.id) : undefined;
+  useOpened("account", editing?.id);
+  useOpened("bill", detailBill?.id ?? editingLedger?.id);
+  useOpened("task", editingBill?.id);
   // The sheet's draft as the ledger takes it. A blank due date stays blank (a
   // guessed one is worse than none), a blank currency is dollars, and only a
   // repeat the ledger knows is passed on.
