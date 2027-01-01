@@ -1,3 +1,4 @@
+import { queueReceipts, type MailMove } from "../data/receiptQueue";
 // THE MAIL HOME'S FIVE SECTIONS (Email v1 spec 2026-10-08 sections 2.2, 3.1,
 // 3.2, 3.3; Dave's ruling 2026-10-12: the five fixed sections, expanded, empty
 // ones omitted, with All by Date beside them, remembered per device; not AI
@@ -321,6 +322,11 @@ export function recordMove(userId: string, row: Pick<InboxRow, "id" | "subject" 
   const previous = loadOverrides(userId, storage)[row.id] ?? null;
   const next = moveToSection(userId, row.id, key, storage);
   const info = { ...loadMoveInfo(userId, storage) };
+  if (typeof localStorage !== "undefined" && storage === localStorage) {
+    const basis = info[row.id]?.at;
+    const at = new Date(Math.max(now.getTime(), basis ? (Date.parse(basis) || 0) + 1 : 0)).toISOString();
+    queueReceipts(userId, [], { id: row.id, previous, destination: key, at, ...(basis ? { basis } : {}) });
+  }
   if (key) info[row.id] = { previous, destination:key, subject: row.subject, from: row.from_name.trim() || row.from_address, at: now.toISOString() };
   else delete info[row.id];
   try { storage?.setItem(moveInfoKey(userId), JSON.stringify(info)); } catch { /* private mode */ }
@@ -408,7 +414,32 @@ export function reverseReceipt(user:string, move:SectionMove, now=Date.now(), st
   if(!i || i.previous===undefined || !moveReceipts(user,now,storage).some(m=>m.id===move.id && m.at===move.at && m.key===move.key)) return false;
   moveToSection(user,move.id,i.previous,storage);
   if((loadOverrides(user,storage)[move.id]??null)!==i.previous) return false;
+  if (typeof localStorage !== "undefined" && storage === localStorage)
+    queueReceipts(user, [], { id: move.id, previous: move.key, destination: i.previous, at: new Date(now).toISOString(), basis: i.at });
   delete info[move.id];
   try { storage?.setItem(moveInfoKey(user),JSON.stringify(info)); } catch { /* destination check excludes stale metadata */ }
   return true;
+}
+
+export function existingMailMoves(owner: string): MailMove[] {
+  const info = loadMoveInfo(owner, localStorage);
+  return listMoves(owner).flatMap(m => {
+    const i = info[m.id];
+    return i?.destination === m.key && i.at ? [{ id: m.id, destination: m.key, previous: i.previous ?? null, at: i.at }] : [];
+  });
+}
+
+export function applyMailMoves(owner: string, moves: MailMove[], pending: Set<string>) {
+  const info = loadMoveInfo(owner, localStorage), overrides = loadOverrides(owner);
+  for (const m of moves) {
+    if (pending.has(m.id) || !Number.isFinite(Date.parse(m.at)) || Object.hasOwn(Object.prototype, m.id)) continue;
+    if (m.destination === null) { delete overrides[m.id]; delete info[m.id]; continue; }
+    if (!SECTION_KEYS.includes(m.destination)) continue;
+    overrides[m.id] = m.destination;
+    const prior = info[m.id];
+    info[m.id] = { at: new Date(m.at).toISOString(), destination: m.destination, previous: m.previous,
+      subject: prior?.subject ?? "", from: prior?.from ?? "" };
+  }
+  localStorage.setItem(overridesKey(owner), JSON.stringify(overrides));
+  localStorage.setItem(moveInfoKey(owner), JSON.stringify(info));
 }

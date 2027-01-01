@@ -1,3 +1,4 @@
+import { receiptFresh } from "../data/receiptQueue";
 import { KindGlyph } from "../shared/anatomy";
 import { LineGlyph } from "../shared/lineIcons";
 import AlertWords from "../shared/AlertWords";
@@ -273,6 +274,11 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
   // keeps it gone for the visit even when storage cannot be written.
   const [introDone, setIntroDone] = useState<boolean>(() => loadGroupedIntroDone(userId));
   const [overrides, setOverrides] = useState<Overrides>(() => loadOverrides(userId));
+  useEffect(() => {
+    const refresh = (e: Event) => { if ((e as CustomEvent).detail === userId) setOverrides(loadOverrides(userId)); };
+    window.addEventListener(receiptFresh, refresh);
+    return () => window.removeEventListener(receiptFresh, refresh);
+  }, [userId]);
   const [accountFilter, setAccountFilter] = useState<string | null>(null);
   const [pickingAccount, setPickingAccount] = useState(false);
   const [movingRow, setMovingRow] = useState<InboxRow | null>(null);

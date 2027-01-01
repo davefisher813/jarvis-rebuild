@@ -85,3 +85,9 @@ describe("the bare record a deleted line leaves", () => {
     expect((await chat.list()).map((m) => m.data.text)).toEqual(["Added: Call the Lawyer"]);
   });
 });
+
+it("expires a result at exactly 365 days from resolution even before the server sweep", () => {
+  const m = line("r", "jarvis", "Added", 10, did("Task", 0));
+  expect(recordRows([m], NOW + 365 * 86400000 - 1)).toHaveLength(1);
+  expect(recordRows([m], NOW + 365 * 86400000)).toHaveLength(0);
+});

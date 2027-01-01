@@ -1,3 +1,4 @@
+import { receiptFresh } from "../data/receiptQueue";
 import { PageHero } from "../core/CorePage";
 import { HomeDoor } from "./Remodel";
 import { KindGlyph, kindOf, type RowKind } from "../shared/anatomy";
@@ -127,6 +128,11 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   // it is on the record, behind View All.
   const records = doneGroups(history ?? []);
   const [seen, setSeen] = useState(() => reviewed(owner ?? ""));
+  useEffect(() => {
+    const refresh = (e: Event) => { if ((e as CustomEvent).detail === owner) setSeen(reviewed(owner ?? "")); };
+    window.addEventListener(receiptFresh, refresh);
+    return () => window.removeEventListener(receiptFresh, refresh);
+  }, [owner]);
   const [unfolded, unfold] = useState<string | null>(null);
   const fresh = records.filter((g) => g.news && g.rows.some((r) => r.news && !seen.has(r.m.id)));
   const shown = all ? records : fresh.slice(0, 3);

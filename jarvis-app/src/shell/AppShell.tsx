@@ -1,3 +1,4 @@
+import { useReceiptSync } from "../data/receiptSync";
 import { useOpened } from "../search/useOpened";
 import { Suspense, useCallback, useEffect, useRef, useState, useLayoutEffect } from "react";
 import { watchScreenEntrances } from "../shared/screenEntrance";
@@ -175,6 +176,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // mount and on every return to the foreground. See ai/useAdminAiGate.ts.
   const session = useOptionalSession();
   const userId = useUserId(), fileStore = useFileStore(), store = useStore();
+  useReceiptSync(userId);
   useAdminAiGate(session?.access_token);
   // THE LOUD CONNECTION ANNOUNCEMENT (Foundation Fix Spec 3). The shell outlives every screen, so it is the one place that reads the
   // proven status for the life of the session: it posts the one incident notification, takes it down on recovery, and marks the

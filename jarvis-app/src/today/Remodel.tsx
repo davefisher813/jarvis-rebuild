@@ -1,3 +1,4 @@
+import { receiptFresh } from "../data/receiptQueue";
 import type { AskNeed } from "../chat/askNeeds";
 import { KindGlyph, type RowKind } from "../shared/anatomy";
 import MailJobs from "../email/MailJobs";
@@ -363,6 +364,11 @@ export function Group({title,kind,rows,open,done}:{title:string;kind:RowKind;row
 
 export function Away({owner,done,open}:{owner:string;done:DoneRow[];open:(id:string)=>void}) {
   const [mail,set]=useState(()=>moveReceipts(owner));
+  useEffect(() => {
+    const refresh = (e: Event) => { if ((e as CustomEvent).detail === owner) set(moveReceipts(owner)); };
+    window.addEventListener(receiptFresh, refresh);
+    return () => window.removeEventListener(receiptFresh, refresh);
+  }, [owner]);
   const [error,fail]=useState(false);
   return <>
     <MailJobs owner={owner}/>

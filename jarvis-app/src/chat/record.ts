@@ -54,7 +54,7 @@ export function recordRows(history: readonly ChatMessage[], now = Date.now()): D
     seen.add(op.id);
     const age = now - at, [head, ...rest] = text.split("\n").filter(Boolean);
     return [{ m, text: head ?? text, rest, at, undo: op.state === "saved" && !!p.inverse && age >= 0 && age < WEEK, news: !m.data.receipt }];
-  }).sort((x, y) => y.at - x.at);
+  }).filter(r => now - r.at < 365 * 86_400_000).sort((x, y) => y.at - x.at);
 }
 
 /** One thing he asked for, and everything that came of it, in the order it was done. */
