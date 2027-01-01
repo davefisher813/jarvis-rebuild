@@ -110,9 +110,9 @@ export function taskDone(rows: WindowRow[]): WindowRow[] {
 }
 
 /** Each day's receipt with the record behind it, when the log named one: the first finish or push of that day (fine:92). */
-const withRecord = (days: string[], rows: WindowRow[], a: number): StrandEvidence[] => days.map((day) => {
+const withRecord = (days: string[], rows: WindowRow[], a: number, kind: "task" | "workout" | "person" = "task"): StrandEvidence[] => days.map((day) => {
   const id = rows.find((r) => r.day === day && r.entity_id)?.entity_id;
-  return { day, a, ...(id ? { open: { kind: "task" as const, id } } : {}) };
+  return { day, a, ...(id ? { open: { kind, id } } : {}) };
 });
 
 /** "12 Finishes There, Out of Your Last 16" when the band holds some of the evidence; when it holds ALL of it the second
@@ -306,7 +306,9 @@ export function derivePlanRate(rows: WindowRow[]): Derived | null {
   const days = [...new Set(outcomes.map((r) => r.day))].sort().reverse();
   const evidence = days.slice(0, 6).map((day) => {
     const dayRows = outcomes.filter((r) => r.day === day);
-    return { day, a: dayRows.filter((r) => r.flag === true).length, b: dayRows.length };
+    const id = dayRows.length === 1 && dayRows[0]?.entity_id;
+    return { day, a: dayRows.filter((r) => r.flag === true).length, b: dayRows.length,
+      ...(id ? { open: { kind: "task" as const, id } } : {}) };
   });
   if (rate >= 0.7) {
     return {
@@ -360,7 +362,7 @@ export function deriveTrainingWindow(rows: WindowRow[]): Derived | null {
     title: `You train between ${from} and ${to}`,
     sub: ofLast(bestCount, done.length, "workouts", "workouts in that window"),
     strandText: `Trains between ${from} and ${to} ${partOfDay(best)}`,
-    evidence: days.slice(0, 6).map((day) => ({ day, a: best })),
+    evidence: withRecord(days.slice(0, 6), done.filter(r => r.h >= best && r.h < best + 3), best, "workout"),
   };
 }
 
@@ -389,7 +391,7 @@ export function deriveEmailWindow(rows: WindowRow[]): Derived | null {
     title: `Email gets dealt with between ${from} and ${to}`,
     sub: lineCase(`${bestCount} of your last ${done.length} were handled in that stretch`),
     strandText: `Deals with email between ${from} and ${to} ${partOfDay(best)}`,
-    evidence: days.slice(0, 6).map((day) => ({ day, a: best })),
+    evidence: withRecord(days.slice(0, 6), done.filter(r => r.h >= best && r.h < best + 3), best, "person"),
   };
 }
 

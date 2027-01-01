@@ -115,7 +115,7 @@ export const NO_PATTERN_TWIN: Partial<Record<DerivationKey, DerivationKey>> = {
 // renderer: completion_window a=hour; slip_category a=count;
 // plan_rate a=done b=picked; task_timing a=planned b=committed minutes.
 // `open` is the dated record a receipt stands on, when the log named one (fine:92 "Link every claim to dated records"): an id, never text.
-export interface StrandEvidence { day: string; a?: number; b?: number; open?: { kind: "task" | "person"; id: string } }
+export interface StrandEvidence { day: string; a?: number; b?: number; open?: { kind: "task" | "person" | "workout" | "decision"; id: string } }
 
 export interface StrandData {
   text: string;

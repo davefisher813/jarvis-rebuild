@@ -17,7 +17,7 @@ import { minutesLabel } from "../shared/duration";
 // becomes an observation, and an observation only becomes a habit, on an
 // explicit tap.
 
-export interface DurationCorrection { category: string; deltaMin: number; ts: number }
+export interface DurationCorrection { taskId?: string; category: string; deltaMin: number; ts: number }
 
 const WINDOW_MS = 30 * 86400000; // 30 days, same window Time Sense uses
 // Exported 2026-09-06 for brain/readiness.ts, which reports this detector's
@@ -39,7 +39,7 @@ export function readDurationCorrections(): DurationCorrection[] {
       typeof e.props?.category === "string" &&
       typeof e.props?.n === "number",
     )
-    .map((e) => ({ category: e.props.category, deltaMin: e.props.n, ts: e.ts }));
+    .map((e) => ({ category: e.props.category, deltaMin: e.props.n, ts: e.ts, ...(e.entityId && e.entityType === "task" ? { taskId: e.entityId } : {}) }));
 }
 
 // The category this observation would be about, or null. Requires at least

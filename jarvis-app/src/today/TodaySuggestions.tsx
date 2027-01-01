@@ -443,7 +443,7 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
           .slice(0, 6)
           // TODAY-F-12 (2026-09-05): the evidence day is the local day the
           // correction was made, not the UTC one.
-          .map((c) => ({ day: todayISO(new Date(c.ts)), a: c.deltaMin }));
+          .map((c) => ({ day: todayISO(new Date(c.ts)), a: c.deltaMin, ...(c.taskId ? { open: { kind: "task" as const, id: c.taskId } } : {}) }));
         let outcome: string | null = null;
         // TODAY-F-22: a write that never landed must not fall through to the
         // habits doc as if the strand store had merely been full, and must

@@ -1,4 +1,4 @@
-import { datedEvidence } from "./legacyEvidence";
+import { datedEvidence, evidenceType } from "./legacyEvidence";
 import { supabase } from "../../auth/supabaseClient";
 import type { WindowRow } from "../window";
 import { KindGlyph } from "../../shared/anatomy";
@@ -143,7 +143,7 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
   useEffect(() => {
     if (!open || !onOpenEntity || !supabase) return;
     const kind = open.data.derivation;
-    const type = kind === "completion_window" ? "task.completed" : kind === "slip_category" ? "task.pushed" : null;
+    const type = kind && evidenceType[kind];
     const days = [...new Set(open.data.evidence?.filter(e => !e.open).map(e => e.day))];
     if (!type || !days.length) return;
     // Query the exact dates under the owner's policy. Never infer uniqueness

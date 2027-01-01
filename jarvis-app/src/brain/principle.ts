@@ -53,7 +53,11 @@ export function derivePrinciple(decisions: DeriveDecision[], areas: string[]): D
     title: `"${over ? `${over} before ${area}` : `Not ${area}`}" looks like a standing rule`,
     sub: lineCase(`${hits.length} decisions`),
     strandText: line,
-    evidence: days.slice(-6).map((day) => ({ day, a: hits.length })),
+    evidence: days.slice(-6).map((day) => {
+      const onDay = hits.filter(d => d.createdAt.slice(0, 10) === day);
+      const id = onDay.length === 1 && onDay[0]?.id;
+      return { day, a: hits.length, ...(id ? { open: { kind: "decision" as const, id } } : {}) };
+    }),
   };
 }
 
