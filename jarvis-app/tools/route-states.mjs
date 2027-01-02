@@ -40,8 +40,42 @@ const PLANT = process.env.PLANT === "1";
 // place not walked"). With it, on each page the first control of each kind is pressed (one row stands for the thirty like it), and what
 // opens, a sheet or a page one step in, is measured by the same checks. A control that only ticks or toggles opens nothing and is not
 // counted. Nothing that would leave the app or ask the phone for something is pressed. PLANT=1 puts its fault inside what opened.
-const INSIDE = process.env.INSIDE === "1";
+// INSIDE=2 (2 January 2027, the round after): one step more. Where a press opened a sheet, the first few controls of each kind IN that
+// sheet are pressed too, and a sheet that opens over it (a picker, a confirm, a second sheet) is measured the same way. A press that only
+// shuts the sheet, ticks or picks opens nothing and is not counted.
+const DEEP = process.env.INSIDE === "2";
+const INSIDE = process.env.INSIDE === "1" || DEEP;
 const INSIDE_MAX = Number(process.env.INSIDE_MAX || 10);
+const DEEP_MAX = Number(process.env.DEEP_MAX || 4);
+// The layers that are open, and what the top one is called: a second step counts only when this changes.
+const LAYERS = () => {
+  const vis = (e) => { const cs = getComputedStyle(e); if (cs.display === "none" || cs.visibility === "hidden") return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const open = [...document.querySelectorAll(".sheet-scrim, [role='dialog']")].filter(vis);
+  const top = open[open.length - 1];
+  const head = top ? (top.querySelector("h1, h2, h3, .sheet-title, [role=heading]")?.textContent || top.getAttribute("aria-label") || "").trim().slice(0, 60) : "";
+  return { n: open.length, head };
+};
+// What can be pressed in the top open layer, one of each kind, never what shuts it and never what leaves the app.
+const CANDS_IN = (max) => {
+  const leaves = /\b(mic|dictat|record|speak|listen|upload|attach|photo|camera|scan|share|export|download|sign out|take your data|import|connect|reconnect|print|install|sign in|passkey|copy)\b/i;
+  const shuts = /^(cancel|done|close|not now|keep it as it is|save|back)\b/i;
+  const vis = (e) => { const cs = getComputedStyle(e); if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  document.querySelectorAll("[data-walk-in]").forEach((e) => e.removeAttribute("data-walk-in"));
+  const top = [...document.querySelectorAll(".sheet-scrim, [role='dialog']")].filter(vis).pop();
+  if (!top) return [];
+  const seen = new Set(); const out = [];
+  for (const e of top.querySelectorAll('button, [role="button"], [role="tab"], [data-forwards]')) {
+    if (!vis(e) || e.disabled || e.getAttribute("aria-disabled") === "true") continue;
+    if (e.closest("details:not([open])") && !e.closest("summary")) continue;
+    const name = (e.getAttribute("aria-label") || e.innerText || "").trim().replace(/\s+/g, " ").slice(0, 48);
+    if (!name || leaves.test(name) || shuts.test(name)) continue;
+    const sig = e.tagName + "." + (typeof e.className === "string" ? e.className.split(/\s+/).filter(Boolean).slice(0, 2).join(".") : "");
+    if (seen.has(sig)) continue; seen.add(sig);
+    e.setAttribute("data-walk-in", String(out.length)); out.push({ name, sig });
+    if (out.length >= max) break;
+  }
+  return out;
+};
 const CANDS = (max) => {
   const leaves = /\b(mic|dictat|record|speak|listen|upload|attach|photo|camera|scan|share|export|download|sign out|take your data|import|connect|reconnect|print|install|sign in|passkey|copy)\b/i;
   const vis = (e) => { const cs = getComputedStyle(e); if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
@@ -341,6 +375,10 @@ for (const pass of PASSES) {
           if (i > 0) { await open(label); if (pass.scale) await page.evaluate((n) => document.documentElement.style.setProperty("--type-scale", String(n)), pass.scale); await page.evaluate(CANDS, INSIDE_MAX); }
           const el = page.locator(`[data-walk-cand="${i}"]`).first();
           if (!(await el.count())) continue;
+          // A notice the press BEFORE this one raised leaves by itself in a few seconds; it is let go first, or it is measured as if this
+          // press had put it there (rotated, 2 January 2027: "HAiGEN Will Remember That" from one press stood on the next one's sheet).
+          // One that stays, a failure, is still there after the wait and is measured.
+          await page.waitForFunction(() => !document.querySelector(".toast-dock .toast"), null, { timeout: 7000 }).catch(() => {});
           await el.click({ timeout: 2500 });
           await page.waitForTimeout(550);
           const before = row.title;
@@ -351,6 +389,37 @@ for (const pass of PASSES) {
           sub.title = mm.title; sub.what = at.sheet || mm.dialog ? "sheet" : "page"; sub.findings.push(...mm.out);
           if (SHOTS) await page.screenshot({ path: `${OUT}/${pass.name.replace(/\W+/g, "-")}--${label.replace(/\W+/g, "-")}--in-${i}.png` });
           report.push(sub);
+          // One step more (INSIDE=2): what this sheet opens over itself.
+          if (DEEP && sub.what === "sheet") {
+            let inner = [];
+            try { inner = await page.evaluate(CANDS_IN, DEEP_MAX); } catch { /* the sheet went */ }
+            for (let j = 0; j < inner.length; j++) {
+              const deep = { pass: pass.name, route: `${label} > ${cands[i].name} > ${inner[j].name}`, taps: 4, inside: true, deep: true, what: "sheet", findings: [] };
+              try {
+                if (j > 0) {
+                  await shut(); await open(label);
+                  if (pass.scale) await page.evaluate((n) => document.documentElement.style.setProperty("--type-scale", String(n)), pass.scale);
+                  await page.evaluate(CANDS, INSIDE_MAX);
+                  await page.locator(`[data-walk-cand="${i}"]`).first().click({ timeout: 2500 });
+                  await page.waitForTimeout(550);
+                  await page.evaluate(CANDS_IN, DEEP_MAX);
+                }
+                const el2 = page.locator(`[data-walk-in="${j}"]`).first();
+                if (!(await el2.count())) continue;
+                const was = await page.evaluate(LAYERS);
+                await el2.click({ timeout: 2500 });
+                await page.waitForTimeout(550);
+                const now = await page.evaluate(LAYERS);
+                if (!now.n || (now.n <= was.n && now.head === was.head)) continue; // it shut the sheet, ticked or picked: nothing opened
+                if (PLANT) await page.evaluate(() => { const t = document.createElement("button"); t.className = "planted-small"; t.setAttribute("aria-label", "Planted Small"); t.style.cssText = "width:24px;height:24px;position:fixed;left:8px;bottom:64px;z-index:99999"; const top = [...document.querySelectorAll(".sheet-scrim, [role=dialog]")].filter((e) => e.getBoundingClientRect().height > 0 && getComputedStyle(e).display !== "none").pop(); (top || document.body).append(t); });
+                const m2 = await page.evaluate(MEASURE);
+                deep.title = now.head || m2.title; deep.findings.push(...m2.out);
+                if (SHOTS) await page.screenshot({ path: `${OUT}/${pass.name.replace(/\W+/g, "-")}--${label.replace(/\W+/g, "-")}--in-${i}-${j}.png` });
+                report.push(deep);
+              } catch { /* could not be pressed: nothing opened */ }
+              finally { await page.evaluate(() => document.querySelectorAll(".planted-small").forEach((e) => e.remove())).catch(() => {}); }
+            }
+          }
         } catch { /* a control that could not be pressed opened nothing; the page's own checks already read it */ }
         finally { await page.evaluate(() => document.querySelectorAll(".planted-small").forEach((e) => e.remove())).catch(() => {}); await shut(); }
       }
@@ -386,7 +455,7 @@ const real = (f) => f.kind !== "trimmed";
 const bad = report.filter((r) => r.findings.some(real));
 writeFileSync(`${OUT}/report.json`, JSON.stringify({ base: BASE, seeded: !!process.env.SEEDED, inventory, report }, null, 1));
 console.log(`${inventory.length} routes x ${PASSES.length} passes = ${report.length} renders (${process.env.SEEDED ? "seeded" : "fresh account"})`);
-if (INSIDE) { const inn = report.filter((r) => r.inside); console.log(`inside: ${inn.filter((r) => r.what === "sheet").length} sheets and ${inn.filter((r) => r.what === "page").length} pages one step in`); }
+if (INSIDE) { const inn = report.filter((r) => r.inside); console.log(`inside: ${inn.filter((r) => r.what === "sheet" && !r.deep).length} sheets and ${inn.filter((r) => r.what === "page").length} pages one step in${DEEP ? `, ${inn.filter((r) => r.deep).length} sheets two steps in` : ""}`); }
 console.log(`trimmed on purpose (ellipsis): ${report.reduce((n, r) => n + r.findings.filter((f) => f.kind === "trimmed").length, 0)}`);
 for (const r of bad) for (const f of r.findings.filter(real)) console.log(`${r.pass} | ${r.route} | ${f.kind} | ${f.detail}`);
 console.log(bad.length ? `\n${bad.length} renders with findings` : "\nNo findings");

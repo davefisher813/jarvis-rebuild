@@ -243,7 +243,9 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
 - **The bar's blank ground goes to the top** (`shell/TopBar.tsx` `toTop`), and the menu line of the page he is on does too (`Sidebar` `again`), never on the conversation.
 - **Not met, and not to be claimed:** Dot's evidence standard (a signed-in phone, a database diff). The live site cannot be signed into from a code seat. PRODUCT.md, DESIGN.md and SECURITY.md are at the root since 2 January 2027: read them.
 - **`INSIDE=1` walks one step in** (2 January 2027; `STATE-COVERAGE.md`, "One step in"): up to ten things a place opens, the same checks on each sheet and page. It never presses what leaves the app, it puts the
-  account back after each place (a pressed Start once left a workout open and lost every place after it), and its plant goes inside the open layer. A sheet from a sheet and the chat's cards are still not walked.
+  account back after each place (a pressed Start once left a workout open and lost every place after it), and its plant goes inside the open layer. `INSIDE=2` presses inside a sheet too and measures the sheet over it.
+  A toast from the press before is waited out first. The chat's cards, a page opened from a sheet and a third step are still not walked.
+- **A schedule row's name is never squeezed to nothing** (2 January 2027; `styles/ruled.css`): beside Booked and Overlaps the line wraps and the marks go under the name. The frozen guide's rows are left out of that rule by name.
 - Still open: the emailed sign-in code (Duet's branch `claude/sign-in-code-2026-12-25`, waiting on the email template), reopen-where-he-left-off (his redesign opens on the conversation).
 
 ## Strong heads, the Full Day fold and the Briefing (Dave, 2026-12-26). Record: `docs/catalog/STRONG-HEADS-2026-12-26.md`

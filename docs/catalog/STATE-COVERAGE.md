@@ -130,8 +130,8 @@ first two classes), so a list of forty tasks is one press, not forty.
   look. 12 of 12 since.
 - **What it reached on 2 January 2027, 430 wide:** a full account, light and dark, 61 sheets and 34 pages each; an empty account, light,
   34 sheets and 25 pages. No findings on the tree that shipped.
-- **What it still does not reach:** a sheet opened from a sheet, the second page in, the eleventh kind of control on a page, the
-  conversation's own cards, and the six other passes (it was run at 430 light and dark; `PASS` picks others, at about three minutes each).
+- **What it still does not reach:** the second page in, the eleventh kind of control on a page, a sheet three steps in, and the
+  conversation's own cards. A sheet opened from a sheet and three more passes were reached the night after: see "Two steps in" below.
 
 What the first inside run found in the app, and what was done:
 
@@ -162,3 +162,25 @@ match is not a check of every route, and loading is close to unnamed everywhere 
 | Brain | 0 | 58 | 18 | 0 | 15 |
 
 The thin cells are the honest ones: offline for Contacts and Brain, and loading nearly everywhere, have no test that says so by name.
+
+
+## Two steps in, and three more sizes (`INSIDE=2`, 2 January 2027, Round 6)
+
+- **Three more passes, one step in, on the tree that held the chat seat's round as well:** the smallest phone (375 by 667), large text
+  (390, type at 1.4) and the phone on its side (932 by 430). 63 sheets and 36 pages each. Two findings, below.
+- **`INSIDE=2` goes one step more.** Where a press opened a sheet, up to `DEEP_MAX` (4) controls IN that sheet are pressed, one of each
+  kind, and a sheet that opens over it is measured by the same checks: Edit on a task, an event and a bill, Mark Paid, a delete's
+  question, Snooze, a tool's switch, Add Task from an area's "Add to". A press that shuts the sheet, ticks or picks opens nothing and
+  is not counted; Cancel, Done, Close, Save and Back are never pressed, and neither is anything that leaves the app.
+- **What it reached at 430, a full account, light:** 61 sheets and 32 pages one step in, 33 sheets two steps in. No findings.
+  Planted (`PLANT=1 INSIDE=2`, three places): caught on 21 of 21 renders, the ones two steps in among them.
+- **A notice from the press before is let go first.** A toast that leaves by itself is waited out (7 s at most) before the next press;
+  one that stays, a failure, is still there and is measured. The rotated pass had read "HAiGEN Will Remember That", raised by one
+  press, as standing on the next press's sheet.
+- **Still not reached:** two steps in at any size but 430 light, a page opened from a sheet, a third step, the conversation's cards.
+
+| Where | What | Done |
+| --- | --- | --- |
+| The Planner's day, large text (and 390, 375 at ordinary text) | An event beside both "Booked" and the "Overlaps" capsule lost its name: at large text it was 0 points wide and the words were gone; at 390 and 375 it was squeezed to 66 and 51 points and cut at two lines | The line wraps: the name keeps at least five letters' width, or the marks go under it (`styles/ruled.css`). At 430 and on its side nothing moved, measured row by row. The frozen guide's rows are left out of the rule |
+| What HAiGEN Knows, on its side | A row read as under a toast | The walk's own fault (above); nothing in the app changed |
+
