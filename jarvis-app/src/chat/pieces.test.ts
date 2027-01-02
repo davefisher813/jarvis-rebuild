@@ -7,7 +7,7 @@ import { plannedFor, type PasteDeps } from "../paste/smartPaste";
 import { day, event, task, today, world, type World } from "./tools/world.test.kit";
 import { wholeLine, type Part } from "./wholeLine";
 
-const LAST = { saved: null, made: [], moved: null } as never;
+const LAST = { saved: null, made: [], lately: [], moved: null } as never;
 const read = async (line: string, w: World): Promise<Part[]> => {
   const desk = w.desk(), deps = { ai: { available: false }, tasks: w.tasks, schedule: w.schedule, notes: w.notes, categories: await w.areas.list(), today, peopleSvc: w.people, decisions: w.decisions, strands: w.strands, ledger: w.ledger, tracker: w.tracker } as unknown as PasteDeps;
   const history = [{ id: "m1", serverTime: 1, data: { role: "user", text: line, ts: desk.at.toISOString() } }] as never;

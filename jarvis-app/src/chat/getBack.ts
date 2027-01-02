@@ -75,6 +75,8 @@ const ONTO = "(?:\\s+(?:on|onto|to|in|into)\\s+(?:my|the)\\s+(?:list|lists|tasks
 const VERB_FIRST = new RegExp(`^${LEAD}(un-?delete|un-?trash|un-?erase|recover|restore|bring\\s+back|get\\s+back|put\\s+back|i\\s+(?:want|need)\\s+back)\\s+(\\S.*?)(${FROM})?${ONTO}?${TAIL}$`, "i");
 /** The thing in the middle: "bring buy milk back", "I want the camp ideas note back". */
 const VERB_ROUND = new RegExp(`^${LEAD}(?:bring|get|put|i\\s+(?:want|need)|give\\s+me)\\s+(\\S.*?)\\s+back(${FROM})?${ONTO}?${TAIL}$`, "i");
+/** "Get buy milk out of the trash". With nothing by that name there, it is something he does with his hands. */
+const OUT_OF_IT = new RegExp(`^${LEAD}(?:get|take|pull|grab|fish|dig|move|bring|put)\\s+(\\S.*?)(${FROM})${ONTO}?${TAIL}$`, "i");
 const KIND_SAID: readonly [RegExp, RestoredOf][] = [[/\s+(?:task|to-?\s?do)$/i, "task"], [/\s+reminder$/i, "reminder"], [/\s+(?:event|appointment|meeting)$/i, "event"], [/\s+(?:note|list)$/i, "note"], [/\s+project$/i, "project"], [/\s+goal$/i, "goal"],
   [/\s+(?:contact|card)$/i, "person"], [/\s+bill$/i, "bill"], [/\s+decision$/i, "decision"]];
 /** A word that points and names nothing. "Put it back" is the last change taken back, and is read where that is (readLine.ts, readUndo). */
@@ -84,10 +86,10 @@ const POINTS = /^(?:it|that|this|them|those|these|everything|all|both|that\s+one
 export function readGetBack(line: string): GetBack | null {
   const t = line.trim().replace(/[?.!]+$/, "").replace(/\s+/g, " ");
   if (!t || t.length > 120 || /\n/.test(line.trim())) return null;
-  const first = VERB_FIRST.exec(t), round = first ? null : VERB_ROUND.exec(t);
-  if (!first && !round) return null;
-  const verb = first ? first[1]!.toLowerCase().replace(/\s+/g, " ") : "", from = !!(first ? first[3] : round![2]);
-  let query = (first ? first[2]! : round![1]!).trim(), deleted = false;
+  const first = VERB_FIRST.exec(t), round = first ? null : VERB_ROUND.exec(t), out = first || round ? null : OUT_OF_IT.exec(t);
+  if (!first && !round && !out) return null;
+  const verb = first ? first[1]!.toLowerCase().replace(/\s+/g, " ") : "", from = !!(first ? first[3] : round?.[2]);
+  let query = (first ? first[2]! : (round ?? out)![1]!).trim(), deleted = false;
   query = query.replace(/^(?:the|my|our|that|this)\s+/i, "");
   if (/^(?:deleted|trashed|erased|removed)\s+/i.test(query)) { deleted = true; query = query.replace(/^(?:deleted|trashed|erased|removed)\s+/i, ""); }
   query = query.replace(/\s+(?:i|we|you)\s+(?:just\s+)?(?:deleted|trashed|erased|removed|got\s+rid\s+of)$/i, () => { deleted = true; return ""; }).trim();

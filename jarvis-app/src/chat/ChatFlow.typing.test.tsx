@@ -296,7 +296,8 @@ describe("the front door knows his team", () => {
   it("tells the model who they are, so it can never say there is no team", async () => {
     await start();
     await send("How should a coach plan a deload week for a client?");
-    await wait(1_000);
+    // As long as it takes the machine it runs on: what is asked here is what the model is told, not how soon.
+    for (let n = 0; n < 8 && !ai.complete.mock.calls.length && !ai.completeTurn.mock.calls.length; n++) await wait(1_000);
     const sent = JSON.stringify([...ai.complete.mock.calls, ...ai.completeTurn.mock.calls]);
     expect(sent).toContain("real team of AI agents");
     expect(sent).toContain("Alfred, who runs the team");

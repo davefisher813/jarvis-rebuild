@@ -895,7 +895,7 @@ export function stripDateWords(t: string, spans: string[]): string {
     .replace(/[,.\s]+$/, "")
     .replace(/^\s*(at|on)\s+/i, "");
   // The dash, the bar or the dot a flyer puts between a name, a day and a clock goes with them.
-  if (cut) out = out.replace(/\s*[|\u00B7\u2022@\u2013\u2014-]\s*(?=[|\u00B7\u2022@\u2013\u2014-]|$)/g, "").replace(/^[|\u00B7\u2022@\u2013\u2014-]\s+/, "").trim() || out;
+  if (cut) out = out.replace(/\s*[|\u00B7\u2022@\u2013-\u2015-]\s*(?=[|\u00B7\u2022@\u2013-\u2015-]|$)/g, "").replace(/^[|\u00B7\u2022@\u2013-\u2015-]\s+/, "").trim() || out;
   // And one left hanging at the end by a day and a time taken out together ("... on the calendar for").
   if (cut) out = out.replace(/\s+(?:at|on|by|before|until|till|due|for|(?:(?:that|which|who)\s+)?(?:is|are)(?:\s+due)?)$/i, "").trim() || out;
   if (!out) out = t.trim();

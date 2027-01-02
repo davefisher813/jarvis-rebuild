@@ -14,7 +14,7 @@ import { wholeLine } from "./wholeLine";
 // all of them, one thing said in two halves, what he did beside what he has to do, and what somebody else said. The everyday transcript holds
 // how each reads in the conversation; this holds the readers by themselves.
 
-const c = { history: [], prior: null, last: { saved: null, made: [], moved: null } as never, from: "x", ctx: {} as never, planned: async () => null as never, answer: async () => null } as never;
+const c = { history: [], prior: null, last: { saved: null, made: [], lately: [], moved: null } as never, from: "x", ctx: {} as never, planned: async () => null as never, answer: async () => null } as never;
 const his = async (...names: string[]) => { const w = world(); for (const n of names) await task(w, n); return w; };
 const people = [["Josh", "Rudd"], ["Marco", "Diaz"], ["Kim", "Lee"]].map(([a, b], i) => ({ id: "p" + i, data: { name: `${a} ${b}`, aliases: [] } })) as unknown as Person[];
 

@@ -3053,7 +3053,7 @@
 
 > set up the projector before practice
   + task Set Up the Projector Before Practice
-  “Saved: Set Up the Projector Before Practice Due Sun, Dec 27 Done Undo Open Task”
+  “Saved: Set Up the Projector Before Practice Due Sun, Dec 27 Done Undo Make It a Reminder Open Task”
 
 > send thank you notes to the parents
   + task Send Thank You Notes to the Parents
@@ -4910,8 +4910,8 @@
   “Saved: Paycheck Came In Sat, Dec 26 $2,000 Done Undo Open Record”
 
 *> I bought groceries for 84.20 at Target
-  + money_tx Target
-  “Saved: Target Paid Sat, Dec 26 $84.20 Done Undo Open Record”
+  + money_tx Groceries
+  “Saved: Target Paid Sat, Dec 26 $84.20 For Groceries Done Undo Open Record”
 
 > spent 45 on gas yesterday
   + money_tx Gas
@@ -4946,8 +4946,8 @@
   “All 3 Done Saved: Lunch Paid Sat, Dec 26 $30 Saved: Gas Paid Sat, Dec 26 $45 Saved: Parking Paid Sat, Dec 26 $12 Undo All 3”
 
 > Venmo'd Marco 20 for pizza
-  + money_tx Marco for Pizza
-  “Saved: Marco for Pizza Paid Sat, Dec 26 $20 Done Undo Open Record”
+  + money_tx Pizza
+  “Saved: Marco Paid Sat, Dec 26 $20 For Pizza Done Undo Open Record”
 
 > got paid 500 from the camp
   + money_tx Camp
@@ -4988,8 +4988,8 @@
   - money_tx Electric Bill
 
 > I gave Josh 40 for the uniforms
-  + money_tx Josh for the Uniforms
-  “Saved: Josh for the Uniforms Paid Sat, Dec 26 $40 Done Undo Open Record”
+  + money_tx The Uniforms
+  “Saved: Josh Paid Sat, Dec 26 $40 For the Uniforms Done Undo Open Record”
 
 *> Marco paid me back
   “How Much Did Marco Pay Back? Nothing Open With Them · Nothing saved yet Answer Not Now”
@@ -6731,7 +6731,7 @@
   “Nothing You Owe The Next 30 Days · No Bills Due”
 
 > who owes me money
-  “You’re Not Waiting on Anything About Money From Your Waiting List Track Something You’re Waiting On”
+  “No Money Owed to You From Your Waiting List”
 
 *> show me my notes
   “1 Note Camp ideasOpen Note”
@@ -10416,7 +10416,7 @@
 
 > Do yoga every morning at 6?
   + task Do Yoga
-  “Saved: Do Yoga 6:00 AM Every Day Done Undo Open Task”
+  “Saved: Do Yoga 6:00 AM Every Day Done Undo Open Reminder”
 
 > do the kids have practice Friday?
   “No · Nothing Called Kids Practice Is on Your Calendar Friday, Jan 1”
@@ -10431,7 +10431,7 @@
 
 > remind me tomorrow around 7 pm to charge the camera
   + task Charge the Camera
-  “Saved: Charge the Camera Sun, Dec 27, 7:00 PM Just Once Done Undo Open Task”
+  “Saved: Charge the Camera Sun, Dec 27, 7:00 PM Just Once Done Undo Open Reminder”
 
 > text marco i'll be there around 7
   “Text Marco Diaz? To (555) 201-3344 I'll be there around 7. Open in Messages Not Now”
@@ -10482,11 +10482,11 @@
 
 > the haircut's due Monday
   + task Haircut
-  “Saved: Haircut Due Mon, Dec 28 Done Undo Open Task”
+  “Saved: Haircut Due Mon, Dec 28 Done Undo Make It a Reminder Open Task”
 
 > get a haircut's gotta be done by Monday
   + task Get a Haircut
-  “Saved: Get a Haircut Due Mon, Dec 28 Done Undo Open Task”
+  “Saved: Get a Haircut Due Mon, Dec 28 Done Undo Make It a Reminder Open Task”
 
 > I've decided, no more Friday night lessons. I'm just too fried by then.
   + decision_record 
@@ -10559,7 +10559,7 @@
   “No Money Owed to You From Your Waiting List”
 
 > who am I still waiting to hear back from, I've lost track
-  “Nothing Owed to You”
+  “Nothing Owed to You Track Something You’re Waiting On”
 
 > what's due before Wednesday
   “Before Wednesday, Dec 30 · No Tasks Due”
@@ -10647,14 +10647,14 @@
 
 > invoices go out the 1st of every month, remind me at 9am
   + task Invoices Go Out
-  “Saved: Invoices Go Out Fri, Jan 1, 9:00 AM Every Month Done Undo Open Task”
+  “Saved: Invoices Go Out Fri, Jan 1, 9:00 AM Every Month Done Undo Open Reminder”
 
 > first thing tomorrow
   “Tomorrow Starts at 10:00 AM · Session with Kim Session with KimOpen Event”
 
 > get new batteries before practice Monday
   + task Get New Batteries Before Practice
-  “Saved: Get New Batteries Before Practice Due Mon, Dec 28 Done Undo Open Task”
+  “Saved: Get New Batteries Before Practice Due Mon, Dec 28 Done Undo Make It a Reminder Open Task”
 
 > Karen called, she can't make it
   “Got it · Nothing was saved”
@@ -10664,7 +10664,7 @@
 
 > well check on Thursday
   + task Well Check
-  “Saved: Well Check Due Thu, Dec 31 Done Undo Open Task”
+  “Saved: Well Check Due Thu, Dec 31 Done Undo Make It a Reminder Open Task”
 
 > around 7 people are coming
   “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
@@ -10808,7 +10808,7 @@
 
 > first of every month I gotta pay the landlord so bug me about that at like nine in the morning
   + task Pay the Landlord
-  “Saved: Pay the Landlord Fri, Jan 1, 9:00 AM Every Month Done Undo Open Task”
+  “Saved: Pay the Landlord Fri, Jan 1, 9:00 AM Every Month Done Undo Open Reminder”
 
 > bump dinner to to for thirty
   ~ event Dinner with Marco
@@ -10823,7 +10823,7 @@
 
 > the haircut's gotta be done by Monday
   + task Get the Haircut Done
-  “Saved: Get the Haircut Done Due Mon, Dec 28 Done Undo Open Task”
+  “Saved: Get the Haircut Done Due Mon, Dec 28 Done Undo Make It a Reminder Open Task”
 
 > Kim has to be at 4:30 Friday
   + event Kim
@@ -10831,7 +10831,7 @@
 
 > reminder 10pm lock the shed
   + task Lock the Shed
-  “Saved: Lock the Shed Sat, Dec 26, 10:00 PM Just Once Done Undo Open Task”
+  “Saved: Lock the Shed Sat, Dec 26, 10:00 PM Just Once Done Undo Open Reminder”
 
 > vitamins reminder weekdays only
   “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
@@ -11125,11 +11125,11 @@
 
 > Remind me to call the vet. Tomorrow at 9.
   + task Call the Vet
-  “Saved: Call the Vet Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Task”
+  “Saved: Call the Vet Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Reminder”
 
 > Remind me to call the vet. Tomorrow. 9 a.m.
   + task Call the Vet
-  “Saved: Call the Vet Sun, Dec 27, 9:00 AM Just Once Done Undo Open Task”
+  “Saved: Call the Vet Sun, Dec 27, 9:00 AM Just Once Done Undo Open Reminder”
 
 > Karen called. Practice is off.
   “Cancel Team Practice? Mon, Dec 28, 5:00 PM Approve Not Now”
@@ -11156,19 +11156,19 @@
 
 > remind me to call the vet, tomorrow at 9
   + task Call the Vet
-  “Saved: Call the Vet Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Task”
+  “Saved: Call the Vet Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Reminder”
 
 > remind me to call the vet, tomorrow, 9 am
   + task Call the Vet
-  “Saved: Call the Vet Sun, Dec 27, 9:00 AM Just Once Done Undo Open Task”
+  “Saved: Call the Vet Sun, Dec 27, 9:00 AM Just Once Done Undo Open Reminder”
 
 > remind me to call the vet. tomorrow at 9
   + task Call the Vet
-  “Saved: Call the Vet Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Task”
+  “Saved: Call the Vet Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Reminder”
 
 > remind me to call the vet tomorrow at 9
   + task Call the Vet
-  “Saved: Call the Vet Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Task”
+  “Saved: Call the Vet Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Reminder”
 
 > move dinner to 8, friday
   ~ event Dinner with Marco
@@ -11292,15 +11292,15 @@
 
 > Remind me, tomorrow at 9, that the roster is due.
   + task The Roster Is Due
-  “Saved: The Roster Is Due Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Task”
+  “Saved: The Roster Is Due Sun, Dec 27, 9:00 AM Just Once Done Undo Make It 9:00 PM Open Reminder”
 
 > Set an alarm. 6 a.m.
   + task Wake Up
-  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Task”
+  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Reminder”
 
 > Set a reminder. For 9 p.m. To call mom.
   + task Call Mom
-  “Saved: Call Mom Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+  “Saved: Call Mom Sat, Dec 26, 9:00 PM Just Once Done Undo Open Reminder”
 
 > Pay rent. The 1st of every month.
   + task Pay Rent
@@ -11308,7 +11308,7 @@
 
 > Call the bank, by 5 p.m.
   + task Call the Bank by 5 PM
-  “Saved: Call the Bank by 5 PM Due Sun, Dec 27 Done Undo Open Task”
+  “Saved: Call the Bank by 5 PM Due Sun, Dec 27 Done Undo Make It a Reminder Open Task”
 
 > Lunch with Kim. Wednesday. Noon.
   + event Lunch with Kim
@@ -11316,7 +11316,7 @@
 
 > Pick up the kids. At 3. Every day.
   + task Pick Up the Kids
-  “Saved: Pick Up the Kids 3:00 PM Every Day Done Undo Open Task”
+  “Saved: Pick Up the Kids 3:00 PM Every Day Done Undo Open Reminder”
 
 > Dentist. January 5. 9:30.
   + event Dentist
@@ -11350,15 +11350,15 @@
 
 > set an alarm for 6 a.m.
   + task Wake Up
-  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Task”
+  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Reminder”
 
 > Set an alarm at 6 a.m.
   + task Wake Up
-  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Task”
+  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Reminder”
 
 > Set a reminder for 9 p.m. to call mom.
   + task Call Mom
-  “Saved: Call Mom Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+  “Saved: Call Mom Sat, Dec 26, 9:00 PM Just Once Done Undo Open Reminder”
 
 > Dinner with Kim at 7 p.m. Friday.
   + event Dinner with Kim
@@ -11388,7 +11388,7 @@
 
 > Remind me at 8 a.m. every day to take my vitamins.
   + task Take My Vitamins
-  “Saved: Take My Vitamins 8:00 AM Every Day Done Undo Open Task”
+  “Saved: Take My Vitamins 8:00 AM Every Day Done Undo Open Reminder”
 
 > What do I have at 5 p.m. tomorrow?
   “Tomorrow · 2 Events Session with Kim · 10:00 AM Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
@@ -11405,7 +11405,7 @@
 
 > Wake me at 5 a.m. tomorrow.
   + task Wake Up
-  “Saved: Wake Up Sun, Dec 27, 5:00 AM Just Once Done Undo Open Task”
+  “Saved: Wake Up Sun, Dec 27, 5:00 AM Just Once Done Undo Open Reminder”
 
 > The gym opens at 5 a.m.
   + event Gym Opens
@@ -11413,65 +11413,65 @@
 
 > set an alarm at 6 am
   + task Wake Up
-  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Task”
+  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Reminder”
 
 > set an alarm at 6am tomorrow
   + task Wake Up
-  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Task”
+  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Reminder”
 
 > alarm 6 am
   + task Wake Up
-  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Task”
+  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Reminder”
 
 > alarm at 6:30 am
   + task Wake Up
-  “Saved: Wake Up Sun, Dec 27, 6:30 AM Just Once Done Undo Open Task”
+  “Saved: Wake Up Sun, Dec 27, 6:30 AM Just Once Done Undo Open Reminder”
 
 > reminder 9 pm
   “Remind You of What? Nothing saved yet Answer Not Now”
 
 > reminder at 9 pm call mom
   + task Call Mom
-  “Saved: Call Mom Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+  “Saved: Call Mom Sat, Dec 26, 9:00 PM Just Once Done Undo Open Reminder”
 
 > set a reminder at 9 pm
   “Remind You of What? Nothing saved yet Answer Not Now”
 
 > set an alarm for 6:30 to get up
   + task Wake Up
-  “Saved: Wake Up Sun, Dec 27, 6:30 AM Just Once Done Undo Make It 6:30 PM Open Task”
+  “Saved: Wake Up Sun, Dec 27, 6:30 AM Just Once Done Undo Make It 6:30 PM Open Reminder”
 
 > set a 6 am alarm
   + task Wake Up
-  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Task”
+  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Reminder”
 
 > set me an alarm at 7 tomorrow morning
   + task Wake Up
-  “Saved: Wake Up Sun, Dec 27, 7:00 AM Just Once Done Undo Open Task”
+  “Saved: Wake Up Sun, Dec 27, 7:00 AM Just Once Done Undo Open Reminder”
 
 > wake me up at 6
   + task Wake Up
-  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Task”
+  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Open Reminder”
 
 > alarm for 5:45 am every weekday
   + task Wake Up
-  “Saved: Wake Up Sun, Dec 27, 5:45 AM Weekdays Done Undo Open Task”
+  “Saved: Wake Up Sun, Dec 27, 5:45 AM Weekdays Done Undo Open Reminder”
 
 > set a 9 pm reminder to call mom
   + task Call Mom
-  “Saved: Call Mom Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+  “Saved: Call Mom Sat, Dec 26, 9:00 PM Just Once Done Undo Open Reminder”
 
 > need a 5:30 alarm
   + task Alarm
-  “Saved: Alarm Sun, Dec 27, 5:30 PM Just Once Done Undo Open Task”
+  “Saved: Alarm Sun, Dec 27, 5:30 PM Just Once Done Undo Open Reminder”
 
 > alarm tomorrow at 6
   + task Wake Up
-  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Make It 6:00 PM Open Task”
+  “Saved: Wake Up Sun, Dec 27, 6:00 AM Just Once Done Undo Make It 6:00 PM Open Reminder”
 
 > set an alarm for 6:30 so I can get up
   + task Wake Up
-  “Saved: Wake Up Sun, Dec 27, 6:30 AM Just Once Done Undo Make It 6:30 PM Open Task”
+  “Saved: Wake Up Sun, Dec 27, 6:30 AM Just Once Done Undo Make It 6:30 PM Open Reminder”
 
 > the alarm code is 9921
   + brain_memory The alarm code is 9921
@@ -11536,31 +11536,31 @@
 
 *> remind me friday 7:30am bring extra tees
   + task Bring Extra Tees
-  “Saved: Bring Extra Tees Fri, Jan 1, 7:30 AM Just Once Done Undo Open Task”
+  “Saved: Bring Extra Tees Fri, Jan 1, 7:30 AM Just Once Done Undo Open Reminder”
 
 *> remind me sat 9am pick up cones
   + task Pick Up Cones
-  “Saved: Pick Up Cones Sat, Jan 2, 9:00 AM Just Once Done Undo Open Task”
+  “Saved: Pick Up Cones Sat, Jan 2, 9:00 AM Just Once Done Undo Open Reminder”
 
 *> remind me at 7:30 bring the tees
   + task Bring the Tees
-  “Saved: Bring the Tees Sat, Dec 26, 7:30 PM Just Once Done Undo Open Task”
+  “Saved: Bring the Tees Sat, Dec 26, 7:30 PM Just Once Done Undo Open Reminder”
 
 *> remind me friday 8am practice is cancelled
   + task Practice Is Cancelled
-  “Saved: Practice Is Cancelled Fri, Jan 1, 8:00 AM Just Once Done Undo Open Task”
+  “Saved: Practice Is Cancelled Fri, Jan 1, 8:00 AM Just Once Done Undo Make It a Task Open Reminder”
 
 *> remind me at 6 that the gym is closed
   + task The Gym Is Closed
-  “Saved: The Gym Is Closed Sat, Dec 26, 6:00 PM Just Once Done Undo Open Task”
+  “Saved: The Gym Is Closed Sat, Dec 26, 6:00 PM Just Once Done Undo Open Reminder”
 
 *> remind me at 9 that I owe Kim 40
   + task I Owe Kim 40
-  “Saved: I Owe Kim 40 Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+  “Saved: I Owe Kim 40 Sat, Dec 26, 9:00 PM Just Once Done Undo Open Reminder”
 
 *> don't let me forget ice for the clinic saturday at 8
   + task Ice for the Clinic
-  “Saved: Ice for the Clinic Sat, Jan 2, 8:00 AM Just Once Done Undo Make It 8:00 PM Open Task”
+  “Saved: Ice for the Clinic Sat, Jan 2, 8:00 AM Just Once Done Undo Make It 8:00 PM Open Reminder”
 
 *> spent 42 on gas
   + money_tx Gas
@@ -11607,7 +11607,7 @@
 
 *> the rent is on the 9th
   + task The Rent
-  “Saved: The Rent Due Sat, Jan 9 Done Undo Open Task”
+  “Saved: The Rent Due Sat, Jan 9 Done Undo Make It a Reminder Open Task”
 
 *> pt for my shoulder friday at 9
   + event PT for My Shoulder
@@ -11623,7 +11623,7 @@
 
 > need a notary that comes to me, this week if possible
   + task Get a Notary That Comes to Me
-  “Saved: Get a Notary That Comes to Me Due Sun, Dec 27 Done Undo Open Task”
+  “Saved: Get a Notary That Comes to Me Due Sun, Dec 27 Done Undo Make It a Reminder Open Task”
 
 *> I need to what was it oh yeah get new batteries for the radar gun
   + task Get New Batteries for the Radar Gun
@@ -11645,7 +11645,7 @@
 
 *> Marco needs the roster by friday
   + task Marco Needs the Roster
-  “Saved: Marco Needs the Roster Due Fri, Jan 1 Done Undo Open Task”
+  “Saved: Marco Needs the Roster Due Fri, Jan 1 Done Undo Make It a Reminder Open Task”
 
 > last thing I bought was a glove
   “Got it · Nothing was saved”
@@ -11656,7 +11656,7 @@
 
 *> Remind me, tomorrow, around 7 PM to charge the camera.
   + task Charge the Camera
-  “Saved: Charge the Camera Sun, Dec 27, 7:00 PM Just Once Done Undo Open Task”
+  “Saved: Charge the Camera Sun, Dec 27, 7:00 PM Just Once Done Undo Open Reminder”
 
 *> can you send Marco a text and just say I'm gonna be late
   “Text Marco Diaz? To (555) 201-3344 I'm gonna be late. Open in Messages Not Now”
@@ -11672,7 +11672,7 @@
 
 *> Nine o'clock the bank needs a call so give me a nudge
   + task Call the Bank
-  “Saved: Call the Bank Sat, Dec 26, 9:00 PM Just Once Done Undo Open Task”
+  “Saved: Call the Bank Sat, Dec 26, 9:00 PM Just Once Done Undo Open Reminder”
 
 > I'm back to lifting Monday Wednesday Friday six to seven in the morning at the Y every week so get that on there
   + event Lifting at the Y
@@ -11701,7 +11701,7 @@
 
 > 4pm reminder, grab the tees from the shed
   + task Grab the Tees from the Shed
-  “Saved: Grab the Tees from the Shed Sun, Dec 27, 4:00 PM Just Once Done Undo Open Task”
+  “Saved: Grab the Tees from the Shed Sun, Dec 27, 4:00 PM Just Once Done Undo Open Reminder”
 
 > what's the next Saturday I've got with absolutely nothing on it
   “First Free Saturday · Sat, Jan 2”
@@ -11721,7 +11721,7 @@
 
 > hitters group mon wed fri 4 to 530 next week only
   + event Hitters Group
-  “Saved: Hitters Group Mon, Dec 28, 4:00 PM to 5:30 PM Wed, Dec 30, 4:00 PM to 5:30 PM Fri, Jan 1, 4:00 PM to 5:30 PM Overlaps Team Practice at 5:00 PM Done Undo Open Event”
+  “Saved 3 Events Hitters Group Mon, Dec 28, 4:00 PM to 5:30 PM Hitters Group Wed, Dec 30, 4:00 PM to 5:30 PM Hitters Group Fri, Jan 1, 4:00 PM to 5:30 PM Overlaps Team Practice at 5:00 PM Done Undo Open Event”
 
 > practice friday 430 to 6
   + event Practice
@@ -11746,6 +11746,7 @@
 
 > camp was amazing, the kids loved it
   “Got it · Nothing was saved”
+
 ## Everything Is Easy
 
 *> new goal: Read Twelve Books
@@ -11793,7 +11794,7 @@
   + task Buy milk
   “Put Back: Buy milk Done Undo Open Task”
 
-> delete buy milk
+*> delete buy milk
   “Delete This Task? Buy milk My Inbox · No due date Delete Task Not Now”
 > {Delete Task}
   - task Buy milk
@@ -11802,7 +11803,7 @@
   + task Buy milk
   “Put Back: Buy milk Done Undo Open Task”
 
-> delete buy milk
+*> delete buy milk
   “Delete This Task? Buy milk My Inbox · No due date Delete Task Not Now”
 > {Delete Task}
   - task Buy milk
@@ -11862,21 +11863,21 @@
   ~ task Buy milk
   “Open Again: Buy milk Done Undo Open Task”
 
-> buy milk is done
+*> buy milk is done
   ~ task Buy milk
   “Done: Buy milk Undo Open Task”
 > unfinish buy milk
   ~ task Buy milk
   “Open Again: Buy milk Done Undo Open Task”
 
-> buy milk is done
+*> buy milk is done
   ~ task Buy milk
   “Done: Buy milk Undo Open Task”
 > I didn't mean to finish buy milk
   ~ task Buy milk
   “Open Again: Buy milk Done Undo Open Task”
 
-> buy milk is done
+*> buy milk is done
   ~ task Buy milk
   “Done: Buy milk Undo Open Task”
 > not done
@@ -11973,6 +11974,61 @@
 *> haircut sat 8am
   + event Haircut
   “Saved: Haircut Sat, Jan 2, 8:00 AM Done Undo Open Event”
+
+*> delete buy milk
+  “Delete This Task? Buy milk My Inbox · No due date Delete Task Not Now”
+> {Delete Task}
+  - task Buy milk
+  “Deleted: Buy milk Done Undo”
+> I deleted buy milk by accident
+  + task Buy milk
+  “Put Back: Buy milk Done Undo Open Task”
+
+*> delete buy milk
+  “Delete This Task? Buy milk My Inbox · No due date Delete Task Not Now”
+> {Delete Task}
+  - task Buy milk
+  “Deleted: Buy milk Done Undo”
+> get buy milk out of the trash
+  + task Buy milk
+  “Put Back: Buy milk Done Undo Open Task”
+
+*> delete the camp ideas note
+  “Delete Camp Ideas? Note Delete Note Not Now”
+> {Delete Note}
+  ~ note Camp ideas
+  “Deleted: Camp ideas Done Undo”
+> oops I accidentally deleted camp ideas, can you put it back
+  ~ note Camp ideas
+  “Put Back: Camp ideas Done Undo Open Note”
+
+*> buy milk is done
+  ~ task Buy milk
+  “Done: Buy milk Undo Open Task”
+> uncheck buy milk
+  ~ task Buy milk
+  “Open Again: Buy milk Done Undo Open Task”
+
+*> buy milk is done
+  ~ task Buy milk
+  “Done: Buy milk Undo Open Task”
+> I checked off buy milk by mistake
+  ~ task Buy milk
+  “Open Again: Buy milk Done Undo Open Task”
+
+*> buy milk is done
+  ~ task Buy milk
+  “Done: Buy milk Undo Open Task”
+> buy milk isn't done yet
+  ~ task Buy milk
+  “Open Again: Buy milk Done Undo Open Task”
+
+*> get the trash cans from the curb
+  + task Get the Trash Cans from the Curb
+  “Saved: Get the Trash Cans from the Curb Done Undo Open Task”
+
+> I threw away my retainer by accident
+  “Got it · Nothing was saved”
 
 ## A Weekday in the Subject
 

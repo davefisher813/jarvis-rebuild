@@ -1618,7 +1618,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       if (was && !cameToNothing(list, at) && !(able ??= await ready())) break;
       setGone((g) => new Set([...g, ...turnOf(list, at!).map((m) => m.id)]));
       if (was) await takeThePlaceOf(at, { list: () => chat.list(), undo: (id) => asks.undo(id), now: Date.now, leave: async (m) => {
-        const left = await chat.remove(m.id);
+        // One that will not go stays where it is, said to be undone, and the new line is done all the same.
+        const left = await chat.remove(m.id).catch(() => null);
         // His own words are never gone for good: they wait in the Trash with everything else he took out. What he sent with them goes on with the new line.
         if (left && m.data.role === "user") await trash?.keep({ id: m.id, entityType: ENTITY_CHAT, data: { ...left.data, files: undefined } as unknown as ItemData, deletedAt: new Date().toISOString() });
       } });

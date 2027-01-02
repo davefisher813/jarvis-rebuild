@@ -2,7 +2,7 @@
 // EDIT AND RESEND, AND TRY AGAIN, AS THEY LOOK (2 January 2027; inPlaceOf.ts). A line he changes takes the place of the first one: the strip over the box says so, the first
 // line and what was said to it leave, and its words wait in the Trash. Another try takes the place of the first answer once there is a second, and never before.
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { answers, open, s, say, script, tap, wait, me, aiIs } from "./battery.test.kit";
 import { ChatService } from "./ChatService";
 import { insteadOf } from "./inPlaceOf";
@@ -53,6 +53,22 @@ describe("a line he changed and sent again", () => {
     expect(insteadOf(key.slice("haigen.instead.v1:".length))?.text).toBe("buy tape");
     // By account: the key has whose it is.
     expect(key).toContain(me());
+  });
+  it("a first line the server will not let go of stays, said to be undone, and the new one is done all the same", async () => {
+    await open("off", { seed: false });
+    await say("buy tape");
+    const store = s.store!, real = store.delete.bind(store);
+    const no = vi.spyOn(store, "delete").mockImplementation(async (owner, id) => {
+      if ((await store.read(owner, id))?.entityType === "chat_message") throw new Error("refused");
+      return real(owner, id);
+    });
+    await change(/buy tape/);
+    await send("buy rope");
+    expect((await s.tasks.listTasks()).map((t) => t.data.text)).toEqual(["Buy Rope"]);
+    expect(lines().filter((l) => l.startsWith("you"))).toEqual(["you: buy tape", "you: buy rope"]);
+    expect(document.body.textContent).toContain("Undone");
+    expect(document.body.textContent).not.toMatch(/Holding this/);
+    no.mockRestore();
   });
   it("where nobody can read the new line yet, what the first one did stands until somebody can", async () => {
     await open("off", { seed: false });

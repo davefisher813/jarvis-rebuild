@@ -145,12 +145,15 @@ const WHO_SAID = /^(?:(?:so|and|ok|okay|oh|hey|also|just|apparently)[,\s]+)*(?:(
 /** Told from another thing, which gives the hour and is no part of this one: "after practice", "the night before the tournament". */
 const ANCHOR = /\b(?:before|after|until|till|by|during|when|once|while)\s+(?:(?:the|my|our|i|we|he|she|they|kim's)\s+)*([\w'-]+(?:\s+[\w'-]+){0,2})/g;
 
+/** How he asks for a thing he deleted or finished to be as it was. It is all in the thing being there again. */
+const WANTED_BACK = /\b(?:un-?(?:delete|trash|erase|finish|check|tick|complete|mark)(?:e?d)?|re-?open|restore|recover|retrieve|(?:from|out\s+of|in)\s+(?:the\s+|my\s+)?(?:trash|bin|recently\s+deleted)|(?:delet|trash|eras|remov)ed)\b/g;
+const isBack = (r: Read): boolean => r.kind === "do" && r.jobs.length > 0 && r.jobs.every(({ content: c }) => c.kind === "restore" || (c.kind === "edit" && c.set.act === "reopen"));
 /** Every date in what came of a line. */
 const datesIn = (r: Read): string[] => (r.kind === "do" ? [...JSON.stringify(r.jobs).matchAll(/\b20\d\d-\d\d-\d\d\b/g)].map((m) => m[0]) : []);
 /** What he said in this piece of his line that nothing coming of it holds. `own`: what his own things and people are called. */
 export function leftOver(p: Part, own: readonly string[] = []): string[] {
   // A day he named is there as its date: "on Mother's Day" is May 9.
-  const text = withoutNamedDays(flat(p.text).replace(ON_THE_WAY, " "), datesIn(p.read)), has = [...new Set(wordsIn(says(p.read)).flatMap((w) => (w.includes("-") ? [w, ...w.split("-").filter(Boolean)] : [w])).map(base))];
+  const text = withoutNamedDays((isBack(p.read) ? flat(p.text).replace(WANTED_BACK, " ") : flat(p.text)).replace(ON_THE_WAY, " "), datesIn(p.read)), has = [...new Set(wordsIn(says(p.read)).flatMap((w) => (w.includes("-") ? [w, ...w.split("-").filter(Boolean)] : [w])).map(base))];
   const who = WHO_SAID.exec(text)?.[0] ?? "", let_go = new Set(wordsIn(who).map(base)), his = own.map((n) => wordsIn(n).map(base));
   for (const m of text.matchAll(ANCHOR)) for (const w of wordsIn(m[1]!)) if (his.some((n) => n.includes(base(w)))) let_go.add(base(w));
   return [...new Set(loaded(text).filter((w) => { const b = base(w); return !let_go.has(b) && !SMALL.has(b) && !has.some((h) => alike(h, b)); }))];

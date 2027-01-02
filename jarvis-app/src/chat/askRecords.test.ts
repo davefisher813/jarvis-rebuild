@@ -93,6 +93,10 @@ describe("a day, however it is asked", () => {
   each("free or not", [["am i free thursday afternoon", /^Yes · Nothing on Your Calendar Thursday Afternoon, Dec 31\nNext After That · Team Practice, 5:00 PM$/], ["am i busy thursday afternoon", /^No · Nothing on Your Calendar Thursday Afternoon/], ["is thursday afternoon open", /^Yes · Nothing on Your Calendar Thursday Afternoon/],
     ["can i fit in a call tomorrow at 11", /^No · Tomorrow at 11:00 AM Is Full\nElite Squad Workout/], ["when am i free tomorrow", /Free 8:00 AM to 10:05 AM · 1:30 PM to 9:00 PM/], ["do i have time for lunch tomorrow", /^No · Tomorrow, 11:30 AM to 1:30 PM Is Full/],
     ["am i free next week", /Sat Jan 2 · Winter Camp, All Day · Nothing Else/], ["is kim free tomorrow", /^I Can’t See Kim Lee’s Calendar\nYours\n/]]);
+  it("opening day is a day of the season, not a day with room in it (2 January 2027)", async () => {
+    for (const l of ["what should i do for opening day", "any ideas for the opening ceremony"]) expect((await ask(l))?.kind, l).not.toBe("answer");
+    expect(say(await ask("any openings tomorrow"))).toMatch(/Free|No/);
+  });
   same("the next thing", /^Dinner with Marco · 7:00 PM · In 1 Hr 15 Min$/, "how long till my next thing | what's next | when is my next event | whats my next thing");
   same("where tomorrow starts", /^Tomorrow Starts at 10:30 AM · Elite Squad Workout\nLeave by 10:05 AM$/, "First thing tomorrow? | what's my first thing tomorrow | what time do i start tomorrow | when does my day start tomorrow | how early do i have to be up tomorrow".replace(" | how early do i have to be up tomorrow", ""));
   same("one thing on it", /^Dentist · Tuesday, Jan 5, 9:00 AM to 9:45 AM · In 10 Days\n12 Main St$/, "when's my dentist appointment | when is the dentist | what day is the dentist | when do i have the dentist | what time is my dentist appointment");

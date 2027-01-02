@@ -10,6 +10,7 @@ describe("where one order ends and the next begins", () => {
     expect(paused("call the printer, um, and also buy cones")).toMatch(/call the printer, and also buy cones/);
   });
   it("\"bring back buy milk\" names one of his, and is one order", () => { for (const t of ["bring back buy milk", "restore call the plumber", "put back order jerseys"]) expect(paused(t), t).toBe(t); });
+  it("and so does \"I deleted buy milk by accident\"", () => { for (const t of ["I deleted buy milk by accident", "I accidentally finished call the plumber", "I marked order jerseys done by mistake"]) expect(paused(t), t).toBe(t); });
   it("a pay stub and a call sheet are things, and no order to pay or call", () => { for (const t of ["print pay stub", "find the call sheet for Saturday", "send order form to Marco"]) expect(paused(t), t).toBe(t); });
 });
 

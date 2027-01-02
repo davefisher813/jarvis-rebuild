@@ -64,7 +64,7 @@ export function onLines(text: string, others: boolean, action: (s: string) => bo
     if (whole(items, 2)) return [...(lead ? [`${lead}:`] : []), ...items.map((x, i) => `${i + 1}. ${x}`)].join("\n");
   }
   // "- Buy cones - Call the printer", "Buy cones \u2022 Call the printer".
-  const dot = /[\u2022\u25CF\u25AA\u2023]/.test(t) ? t.split(/\s*[\u2022\u25CF\u25AA\u2023]\s*/) : /^[-*\u2013\u2014]\s/.test(t) ? t.split(/(?:^|\s)[-*\u2013\u2014]\s+/) : [], first = ends(dot[0] ?? "");
+  const dot = /[\u2022\u25CF\u25AA\u2023]/.test(t) ? t.split(/\s*[\u2022\u25CF\u25AA\u2023]\s*/) : /^[-*\u2013-\u2015]\s/.test(t) ? t.split(/(?:^|\s)[-*\u2013-\u2015]\s+/) : [], first = ends(dot[0] ?? "");
   if (dot.length > 2 && (!first || OVER.test(first) || LIST.test(first) || dot.length > 2 && action(first))) {
     const over = first && !action(first) ? [`${first}:`] : [], items = (over.length || !first ? dot.slice(1) : dot).map((x) => x.trim()).filter(Boolean);
     if (whole(items, 2)) return [...over, ...items.map((x) => `- ${x}`)].join("\n");

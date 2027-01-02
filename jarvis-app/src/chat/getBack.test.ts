@@ -10,7 +10,7 @@ import { weekdayShortDate } from "../shared/dateFormat";
 describe("the words that ask for something back", () => {
   it.each([
     ["restore buy milk", "buy milk"], ["Bring back buy milk.", "buy milk"], ["bring buy milk back", "buy milk"], ["get back the camp ideas note", "camp ideas"], ["can you recover my grocery list", "grocery"],
-    ["put the dentist back on my calendar", "dentist"], ["I want the plumber task back", "plumber"], ["please restore Dinner with Sam", "Dinner with Sam"],
+    ["put the dentist back on my calendar", "dentist"], ["I want the plumber task back", "plumber"], ["please restore Dinner with Sam", "Dinner with Sam"], ["get buy milk out of the trash", "buy milk"], ["pull the dentist from my trash", "dentist"],
   ])("%s", (line, query) => { const r = readGetBack(line)!; expect(r.query).toBe(query); expect(r.must).toBe(false); });
 
   it.each([
@@ -32,7 +32,7 @@ describe("the words that ask for something back", () => {
 
   // A pointing word is the last change taken back, read where that is (readLine.ts, readUndo); and a place he is going is no name for a thing.
   it.each(["put it back", "bring it back", "restore that", "undelete everything", "get back to Marco", "recover from the flu", "bring back", "I want to go back", "back up the files", "call Marco back",
-    "bring the ladder back to Marco", "get Marco back on the phone", "what did I delete", "delete buy milk", "restore", "pay Kim back Friday"])("leaves alone: %s", (line) => expect(readGetBack(line)).toBeNull());
+    "bring the ladder back to Marco", "get Marco back on the phone", "what did I delete", "delete buy milk", "restore", "pay Kim back Friday", "take the trash out", "get the trash cans from the curb"])("leaves alone: %s", (line) => expect(readGetBack(line)).toBeNull());
 });
 
 describe("which deleted thing his words name", () => {

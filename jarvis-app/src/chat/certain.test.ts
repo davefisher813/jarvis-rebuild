@@ -10,7 +10,7 @@ import { wholeLine, type Part } from "./wholeLine";
 const part = (text: string, r: unknown): Part => ({ text, read: r } as Part), T = "2026-04-05";
 const saves = (plan: unknown[]) => ({ kind: "do", jobs: [{ own: true, content: { kind: "save", plan } }] });
 const an = (kind: string, title: string, result: object = {}) => ({ kind, title, result: { kind, title, ...result }, write: { raw: "" } });
-const LAST = { saved: null, made: [], moved: null } as never;
+const LAST = { saved: null, made: [], lately: [], moved: null } as never;
 const read = async (line: string, w: World, asks: boolean): Promise<Part[]> => {
   const desk = w.desk(), deps = { ai: { available: false }, tasks: w.tasks, schedule: w.schedule, notes: w.notes, categories: await w.areas.list(), today, peopleSvc: w.people, decisions: w.decisions, strands: w.strands, ledger: w.ledger, tracker: w.tracker } as unknown as PasteDeps;
   const history = [{ id: "m1", serverTime: 1, data: { role: "user", text: line, ts: desk.at.toISOString() } }] as never;
@@ -33,6 +33,13 @@ describe("with an AI to ask", () => {
     for (const line of ["dentist Friday at 2", "remind me tomorrow at 9 am to call mom", "remind me in 20 minutes to switch the laundry", "move dinner to 8", "cancel dinner with Marco", "buy milk, eggs and bread", "add call the vet to my list", "45 on pizza", "gas was 52.10",
       "monthly report is done", "pay the ref $40", "text Kim practice is at 5", "remember the gate code is 4471", "what's due tomorrow?", "do I have anything Saturday?", "thanks", "get new tires for the van", "plan the week Sunday at 7 pm", "pick up 3 dozen balls tomorrow", "remind me tomorrow at 9 to find out who fixes the scoreboard"])
       expect(kinds(await read(line, d, true)).filter((k) => k.startsWith("unsure") || k.startsWith("asked")), line).toEqual([]);
+  });
+  it("and a day said any way is a day it has read: by its name, by how far off it is, by the holiday it is (2 January 2027)", async () => {
+    const d = await his();
+    for (const line of ["dentist the day after tomorrow at 2", "dinner with Kim on Valentine's Day at 7 pm", "remind me the day after tomorrow at 9 am to call mom", "practice a week from tomorrow at 5 pm", "call the printer two days from now"])
+      expect(kinds(await read(line, d, true)), line).toEqual(["do"]);
+    // One it cannot date is never the app's to settle.
+    for (const line of ["dentist sometime next month at 2", "practice the week after the tournament at 5"]) expect(kinds(await read(line, d, true)).includes("do"), line).toBe(false);
   });
   it("what is not plain is the AI's to read, and the app's own reading is what stands if it cannot be reached", async () => {
     const d = await his();

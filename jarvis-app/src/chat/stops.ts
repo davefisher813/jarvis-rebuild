@@ -46,7 +46,7 @@ const RING_WHEN = /^(?:(?:can|could|will|would)\s+you\s+|please\s+|and\s+|also\s
 // Marco to Buy Cones" went on his calendar. Where he began a new line he stopped, and it is read as the period he did not type. Where the line he began only
 // goes on with the one above it ("Send the jerseys to", return, "12 Main Street") it is the space it would have been. What he wants kept or said to somebody,
 // and a heading with its lines under it, stay in their lines: those are read by their lines.
-const HANGS = /(?:[,;&+\u2013\u2014-]|\b(?:and|or|but|to|at|on|in|for|with|from|by|of|the|an?|my|our|his|her|their|is|are|was|were|i|we|that|about|until|till|then))$/i;
+const HANGS = /(?:[,;&+\u2013-\u2015-]|\b(?:and|or|but|to|at|on|in|for|with|from|by|of|the|an?|my|our|his|her|their|is|are|was|were|i|we|that|about|until|till|then))$/i;
 const GOES = /^(?:and|or|but|at|on|in|for|with|from|to|by|of|until|till|because|cause|cuz|so|then|also|plus|which|who|that)\b/i, MARK = /^(?:[-*\u2022\u25CF\u25AA\u2023\u2013]|\(?\d{1,2}[.)])\s+/;
 export function stopsAtLines(line: string): string {
   if (!/[\r\n]/.test(line) || line.length > 1500 || hisOwnWords(line)) return line;

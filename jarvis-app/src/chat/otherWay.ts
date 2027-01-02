@@ -855,18 +855,24 @@ const IS_ACHIEVED = re(`^(\\S.*?)\\s+(?:is|are|has\\s+been|have\\s+been|got)\\s+
 const achieved: Way = (t) => { const m = MARK_ACHIEVED.exec(t); if (m) return `mark ${clean(m[1]!)} done`; const s = IS_ACHIEVED.exec(t); return s && !CLAUSE.test(s[1]!) && words(s[1]!) <= 8 ? `${clean(s[1]!)} is done` : null; };
 /** "Unfinish buy milk", "I didn't mean to finish buy milk", "oops, I didn't mean to check off the report": the tick comes off, and "reopen" is the word
  *  the readers know. "Unfinish Buy Milk" was saved as a task of that name. */
-const SORRY = "(?:(?:no|wait|oops|whoops|oh|ugh|crap|shit|sorry|actually|my\\s+bad)[,.!\\s]+)*";
+const SORRY = "(?:(?:no|wait|oops|whoops|oops\\s+sorry|oh|ugh|ah|uh|hey|man|crap|shit|shoot|damn|dammit|dang|darn|fuck|sorry|actually|my\\s+bad)[,.!\\s]+)*";
 const DIDNT = "(?:i|we)\\s+(?:did\\s*n['\u2019]?t|did\\s+not|never)\\s+mean(?:t)?\\s+to\\s+";
 const UNFINISH = re(`^${SORRY}${SO}(?:un-?finish|un-?do\\s+finishing|un-?done)\\s+(\\S.*?)${END}`);
+/** "I checked off buy milk by accident", "I accidentally deleted the dentist, put it back": he never meant to. Only in the app's own words for it: what he threw
+ *  away or closed by accident is no record of his. */
+const BY_MISTAKE = "(?:by\\s+(?:accident|mistake)|accidentally|on\\s+accident|mistakenly)", AND_BACK = "(?:[,.;]?\\s*(?:and\\s+|so\\s+)?(?:(?:can|could)\\s+you\\s+|please\\s+|just\\s+)*(?:put|bring|get)\\s+(?:it|that)\\s+back)?";
+const TICKED = "(?:(?:checked|ticked|crossed)\\s+off\\s+(\\S.*?)|(?:checked|ticked|crossed)\\s+(\\S.*?)\\s+off|marked\\s+(\\S.*?)\\s+(?:as\\s+)?(?:done|finished|complete|completed))", DELETED = "(?:deleted|removed|erased)";
+const DONE_BY_MISTAKE = re(`^${SORRY}(?:(?:i|we)\\s+)?(?:just\\s+)?(?:${BY_MISTAKE}\\s+${TICKED}|${TICKED}\\s+${BY_MISTAKE})${AND_BACK}${END}`);
+const GONE_BY_MISTAKE = re(`^${SORRY}(?:(?:(?:i|we)\\s+)?(?:just\\s+)?(?:${BY_MISTAKE}\\s+${DELETED}\\s+(\\S.*?)|${DELETED}\\s+(\\S.*?)\\s+${BY_MISTAKE}|(?:should\\s*n['\u2019]?t|should\\s+not)\\s+have\\s+${DELETED}\\s+(\\S.*?))|(\\S.*?)\\s+(?:was|got)\\s+(?:${DELETED}\\s+${BY_MISTAKE}|${BY_MISTAKE}\\s+${DELETED}))${AND_BACK}${END}`);
 const NOT_MEANT_DONE = re(`^${SORRY}${DIDNT}(?:finish|complete|check\\s+off|tick\\s+off|cross\\s+off|close|mark|check|tick)\\s+(?:off\\s+)?(\\S.*?)(?:\\s+(?:off|(?:as\\s+)?(?:done|finished|complete|completed)))?${END}`);
 /** "Not done", and nothing else: the one he just ticked. */
 const NOT_DONE = /^(?:(?:no|wait|oops|whoops|sorry|actually)[,.!\s]+)*not\s+(?:done|finished|complete)(?:\s+yet)?[.!]*$/i;
-const unfinished: Way = (t) => { if (NOT_DONE.test(t)) return "mark it not done"; const m = UNFINISH.exec(t) ?? NOT_MEANT_DONE.exec(t); return m ? `reopen ${clean(m[1]!)}` : null; };
+const unfinished: Way = (t) => { if (NOT_DONE.test(t)) return "mark it not done"; const m = UNFINISH.exec(t) ?? NOT_MEANT_DONE.exec(t) ?? DONE_BY_MISTAKE.exec(t), it = m?.slice(1).find(Boolean); return it ? `reopen ${clean(it)}` : null; };
 /** "I didn't mean to delete buy milk" asks for it back, and "undelete" can mean nothing else (getBack.ts). Said of "it", it is the last change taken back,
  *  as "put it back" is (readLine.ts, readUndo). */
 const NOT_MEANT_GONE = re(`^${SORRY}${DIDNT}(?:delete|remove|erase|trash|get\\s+rid\\s+of|throw\\s+(?:out|away)|toss(?:\\s+out)?|cancel)\\s+(\\S.*?)${END}`);
 const BACK_IT = re(`^${SORRY}${SO}(?:un-?delete|restore|recover|un-?trash)\\s+(${IT})${END}`);
-const notGone: Way = (t) => { const it = BACK_IT.exec(t); if (it) return `put ${it[1]!.toLowerCase()} back`; const m = NOT_MEANT_GONE.exec(t); return m ? (re(`^${IT}$`).test(clean(m[1]!)) ? `put ${clean(m[1]!).toLowerCase()} back` : `undelete ${clean(m[1]!)}`) : null; };
+const notGone: Way = (t) => { const it = BACK_IT.exec(t); if (it) return `put ${it[1]!.toLowerCase()} back`; const m = NOT_MEANT_GONE.exec(t) ?? GONE_BY_MISTAKE.exec(t), what = m?.slice(1).find(Boolean); return what && !/\s(?:from|off)\s/i.test(what) ? /^the\s+wrong\s+(?:one|thing|task|event|reminder|note|bill)$/i.test(clean(what)) ? "put it back" : (re(`^${IT}$`).test(clean(what)) ? `put ${clean(what).toLowerCase()} back` : `undelete ${clean(what)}`) : null; };
 
 const WAYS: readonly Way[] = [placed, achieved, unfinished, notGone, signedUp, weekLast, backTo, rankAfter, sameTime, goesFirst, hourFirst, newNote, howIAm, wasntThere, soMany, gotDone, decidedIt, theySaidBy, notThenThen, onlyLong, inTotal, paidAt, sentMe, anythingThen, stuff, spentShort, gaveTime, heldAt, endsNow, goesLonger, comesFor, alarmLine, reminderLine, lastAsked, onlyOn, itWasDone, holdTo, toSay, flips, notBut, theyCalled, toldFirst, shoved, itIs, runsMe, knowThat, listed, sentFor, manners, pinged, leaving, last, newTime, sayTo, onto, getOn, topDone, bought, goesTo, gottaBe, thingThen, allOff, doneThen, keepIt, wantDo, moveIt, thingAsk, bareTop, moveBare, kindOfDay, saidBy, noteIt, money, howMany, reminded, bareRemind, namedReminder, breath, inner, dayThen, putDown, phone, phoned, outThere];
 /** His line in the order the readers know. The same line when it already is. */

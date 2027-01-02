@@ -21,7 +21,7 @@ export interface BlockDeps {
 const MARK = /^(?:[*+\p{Dash_Punctuation}]\s+|[\u2022\u2023\u2043\u25E6\u25AA\u25CF\u25AB\u25CB\u2027\u00B7]\s*)/u;
 /** The little pictures an invite wears: a calendar, a clock, a pin. What one stands for is what its line says, and a pin is where. */
 const PICTURE = /^(?:\p{Extended_Pictographic}[\uFE0F\u200D\u{1F3FB}-\u{1F3FF}]*\s*)+/u, PIN = /^(?:\u{1F4CD}|\u{1F4CC}|\u{1F5FA}\uFE0F?|\u{1F3DF}\uFE0F?|\u{1F3E0})\s*(?=\S)/u;
-const LABEL = /^(when|dates?|day|time|where|location|place|address|venue|what|event|occasion|subject|title|class|who|with|host|coach|notes?|details?|info|bring|wear|cost|price|fee|phone|cell|mobile|email|rsvp(?:\s+by)?)\s*(?::|\s[\u2013\u2014-]\s)\s*(\S.*)$/i;
+const LABEL = /^(when|dates?|day|time|where|location|place|address|venue|what|event|occasion|subject|title|class|who|with|host|coach|notes?|details?|info|bring|wear|cost|price|fee|phone|cell|mobile|email|rsvp(?:\s+by)?)\s*(?::|\s[\u2013-\u2015-]\s)\s*(\S.*)$/i;
 const WHENS = /^(?:when|dates?|day|time)$/i, WHERE = /^(?:where|location|place|address|venue)$/i, NAMED = /^(?:what|event|occasion|subject|title|class)$/i;
 /** Words an invite puts round its day and its clock. */
 const plainWhen = (s: string): string => s.replace(/\s*[@|\u00B7\u2022]\s*/g, " ").replace(/\b(?:e[sd]?t|c[sd]t|m[sd]t|p[sd]t|sharp|local(?:\s+time)?)\b\.?/gi, " ").replace(/^(?:from|starts?(?:\s+at)?|starting(?:\s+at)?|begins?(?:\s+at)?|doors(?:\s+at)?|kickoff|tip-?off|first\s+pitch)\s*:?\s+(?=\d)/i, "").replace(/\((?:[a-z]{3,9})\)/gi, " ").replace(/\s{2,}/g, " ").trim();
@@ -36,9 +36,9 @@ const ASKED = /^(?:please\s+)?(?:bring|wear|arrive|come|rsvp|park|enter|use|meet
 const URL = /^(?:https?:\/\/|www\.)\S+$|^(?:link|website|zoom|register|tickets?)\s*:\s*\S+\.\S+/i;
 const MONEY = /\$\s?(\d[\d,]*(?:\.\d{1,2})?)|\b(\d[\d,]*\.\d{2})\b/;
 const sum = (s: string): number | null => { const m = MONEY.exec(s), n = m ? Number((m[1] ?? m[2])!.replace(/,/g, "")) : NaN; return Number.isFinite(n) && n > 0 ? n : null; };
-const OWED = /^(?:(?:total|new|current|statement|minimum|outstanding|remaining)\s+)*(?:amount|total|balance|payment|amt|invoice\s+total)(?:\s+(?:is\s+)?(?:now\s+)?(?:due|owed|payable))?\s*[:\u2013\u2014-]?\s*(?=[^a-z]*$)/i;
-const DUE = /^(?:payment\s+|bill\s+)?(?:due(?:\s+(?:date|by|on))?|auto-?\s?pay(?:ment)?(?:\s+(?:date|on|scheduled(?:\s+for)?))?|renews(?:\s+on)?|(?:next|scheduled)\s+payment(?:\s+(?:date|on))?|(?:please\s+)?pay(?:able|ment)?\s+by|must\s+be\s+paid\s+by|payment\s+date)\s*[:\u2013\u2014-]?\s*(\S.*)$/i;
-const TOTAL = /^(?:grand\s+|order\s+)?total(?:\s+(?:paid|charged))?\s*[:\u2013\u2014-]?\s*(?=[^a-z]*$)|^(?:you\s+paid|paid|charged)\s*[:\u2013\u2014-]?\s*(?=[^a-z]*$)/i;
+const OWED = /^(?:(?:total|new|current|statement|minimum|outstanding|remaining)\s+)*(?:amount|total|balance|payment|amt|invoice\s+total)(?:\s+(?:is\s+)?(?:now\s+)?(?:due|owed|payable))?\s*[:\u2013-\u2015-]?\s*(?=[^a-z]*$)/i;
+const DUE = /^(?:payment\s+|bill\s+)?(?:due(?:\s+(?:date|by|on))?|auto-?\s?pay(?:ment)?(?:\s+(?:date|on|scheduled(?:\s+for)?))?|renews(?:\s+on)?|(?:next|scheduled)\s+payment(?:\s+(?:date|on))?|(?:please\s+)?pay(?:able|ment)?\s+by|must\s+be\s+paid\s+by|payment\s+date)\s*[:\u2013-\u2015-]?\s*(\S.*)$/i;
+const TOTAL = /^(?:grand\s+|order\s+)?total(?:\s+(?:paid|charged))?\s*[:\u2013-\u2015-]?\s*(?=[^a-z]*$)|^(?:you\s+paid|paid|charged)\s*[:\u2013-\u2015-]?\s*(?=[^a-z]*$)/i;
 const EMAIL = /^(?:e-?mail\s*:\s*)?([^\s@]+@[^\s@]+\.[^\s@]+)$/i, PHONE = /^(?:(?:phone|cell|mobile|tel|home|work|office|c|m|p|t)\s*[:.]\s*)?([+(\d][\d\s().+-]{6,}(?:\s*(?:x|ext\.?)\s*\d+)?)$/i;
 const A_NAME = /^(?:(?:coach|dr|mr|mrs|ms)\.?\s+)?[A-Z][\w.'\u2019-]*(?:\s+[A-Z][\w.'\u2019-]*){0,2}$/;
 /** "Ryan: can we do 5 instead", "Me: sure". */
@@ -46,11 +46,11 @@ const SAYS = /^(?:\[?\d{1,2}[:/][^\]A-Za-z]{2,20}(?:[AP]M)?\]?\s*[-,]?\s*)?([A-Z
 const NO_SPEAKER = /^(?:when|dates?|day|time|where|location|place|address|venue|what|event|occasion|subject|title|class|who|with|host|notes?|details?|info|bring|wear|cost|price|fee|phone|cell|mobile|email|rsvp|task|tasks|note|reminder|reminders|decision|decided|idea|total|amount|balance|due|payment|today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|groceries|shopping|errands|todo|also|ps|link|website|step|option|week|set|sets|breakfast|lunch|dinner)$/i;
 const HELLO = /^(?:hi|hey|hello|dear|good\s+(?:morning|afternoon|evening)|greetings|yo)\b[^.?!\n]{0,40}[,!.]?$/i;
 /** A heading over what is kept, and never over things to do. */
-const KEPT = /^(?:(?:the|my|our|team|starting|game|opening|final)\s+|[\w&'\u2019-]+\s+(?=(?:roster|line-?ups?)\b))*(?:rosters?|line-?ups?|depth\s+chart|starters|batting\s+order|guest\s+list|attendance|head\s*count|menu|recipe|ingredients|scores?|results|standings|stats|measurements|sizes|dimensions|door\s+codes?|codes|directions|lyrics|contacts|phone\s+numbers|meeting\s+notes|minutes|recap|summary|play\s*book|signals|rules)(?:\s+(?:for|from|of|on|vs\.?|against)\s+.{1,40})?\s*[:\u2013\u2014-]?$/i;
+const KEPT = /^(?:(?:the|my|our|team|starting|game|opening|final)\s+|[\w&'\u2019-]+\s+(?=(?:roster|line-?ups?)\b))*(?:rosters?|line-?ups?|depth\s+chart|starters|batting\s+order|guest\s+list|attendance|head\s*count|menu|recipe|ingredients|scores?|results|standings|stats|measurements|sizes|dimensions|door\s+codes?|codes|directions|lyrics|contacts|phone\s+numbers|meeting\s+notes|minutes|recap|summary|play\s*book|signals|rules)(?:\s+(?:for|from|of|on|vs\.?|against)\s+.{1,40})?\s*[:\u2013-\u2015-]?$/i;
 
 const CAME = /^(?:departs?|departure|departing|dep\.?|leaves?|leaving)\s*:?\s+(.+)$/i, WENT = /^(?:arrives?|arrival|arriving|arr\.?|lands?|landing)\s*:?\s+(.+)$/i;
 /** The name of a thing, out of a line that is a heading over its days: "Practice Schedule" is a week of practice. */
-const nameOf = (s: string): string => s.replace(/^(?:what|event|occasion|subject|title)\s*:\s*/i, "").replace(/\s*[:\u2013\u2014-]\s*$/, "").replace(/\s+(?:schedule|times|dates|calendar|days|hours)$/i, "").replace(/^(?:you(?:['\u2019]?re|\s+are)\s+invited\s+to|invitation\s*(?:to|:)|reminder\s*:)\s*/i, "").replace(/[!.]+$/, "").trim();
+const nameOf = (s: string): string => s.replace(/^(?:what|event|occasion|subject|title)\s*:\s*/i, "").replace(/\s*[:\u2013-\u2015-]\s*$/, "").replace(/\s+(?:schedule|times|dates|calendar|days|hours)$/i, "").replace(/^(?:you(?:['\u2019]?re|\s+are)\s+invited\s+to|invitation\s*(?:to|:)|reminder\s*:)\s*/i, "").replace(/[!.]+$/, "").trim();
 const asTitle = (s: string): string => lineCase(titleCase(nameOf(s)));
 
 /** One event, from its name and the lines that say when. Null: what they say is not one day and one clock. */
@@ -112,7 +112,7 @@ function labelled(lines: readonly string[], d: BlockDeps): ParsedEntity[] | "tal
 function owes(lines: readonly string[], d: BlockDeps, raw: string): ParsedEntity[] | "talk" | null {
   const due = lines.map((l) => DUE.exec(l)?.[1]).find((v) => v && day(v, d.today)), on = due ? day(due, d.today)!.iso : undefined;
   const owed = lines.filter((l) => OWED.test(l) || (DUE.test(l) && sum(l))).map(sum).find((n) => n), paid = lines.filter((l) => TOTAL.test(l)).map(sum).find((n) => n);
-  const name = lines.find((l) => !/\b(?:is|are|was|were|has|have|your)\b/i.test(l) && !OWED.test(l) && !DUE.test(l) && !TOTAL.test(l) && !sum(l) && !when(l) && !URL.test(l) && !EMAIL.test(l) && !PHONE.test(l) && /[a-z]/i.test(l))?.replace(/\s*[:\u2013\u2014-]\s*$/, "");
+  const name = lines.find((l) => !/\b(?:is|are|was|were|has|have|your)\b/i.test(l) && !OWED.test(l) && !DUE.test(l) && !TOTAL.test(l) && !sum(l) && !when(l) && !URL.test(l) && !EMAIL.test(l) && !PHONE.test(l) && /[a-z]/i.test(l))?.replace(/\s*[:\u2013-\u2015-]\s*$/, "");
   const amount = owed ?? paid;
   if (!amount || lines.length < 3) return null;
   if (!name || name.split(/\s+/).length > 8) return "talk";
@@ -144,7 +144,7 @@ function flight(lines: readonly string[], d: BlockDeps): ParsedEntity[] | null {
 }
 
 /** A message somebody wrote to him, on one line: it opens on a hello or closes on thanks and a name. It was "Event: Dave, Can We Move Tuesday's Practice" (2 January 2027). */
-const SIGNED = /(?:^|[.!?\n,]\s*)(?:[Mm]any\s+)?(?:[Tt]hanks|[Tt]hank\s+you|[Tt]hx|[Bb]est|[Rr]egards|[Cc]heers|[Ss]incerely|[Tt]alk\s+soon|[Ss]ee\s+you(?:\s+(?:then|soon))?)[,!.\s-]+\p{Lu}[\p{L}'\u2019-]+(?:\s+\p{Lu}[\p{L}'\u2019.-]*)?[.!\s]*$/u, GREETS = /^(?:hi|hey|hello|dear|good\s+(?:morning|afternoon|evening)|greetings|yo)\s+(?:\p{Lu}[\p{L}'\u2019-]+|coach|all|everyone|everybody|team|guys|folks|there|parents|families)\b(?:\s+\p{Lu}[\p{L}'\u2019-]+)?\s*[,!.\u2013\u2014-]\s*\S/iu;
+const SIGNED = /(?:^|[.!?\n,]\s*)(?:[Mm]any\s+)?(?:[Tt]hanks|[Tt]hank\s+you|[Tt]hx|[Bb]est|[Rr]egards|[Cc]heers|[Ss]incerely|[Tt]alk\s+soon|[Ss]ee\s+you(?:\s+(?:then|soon))?)[,!.\s-]+\p{Lu}[\p{L}'\u2019-]+(?:\s+\p{Lu}[\p{L}'\u2019.-]*)?[.!\s]*$/u, GREETS = /^(?:hi|hey|hello|dear|good\s+(?:morning|afternoon|evening)|greetings|yo)\s+(?:\p{Lu}[\p{L}'\u2019-]+|coach|all|everyone|everybody|team|guys|folks|there|parents|families)\b(?:\s+\p{Lu}[\p{L}'\u2019-]+)?\s*[,!.\u2013-\u2015-]\s*\S/iu;
 export const wroteToHim = (text: string): boolean => { const t = text.trim(); return t.length > 24 && (GREETS.test(t) || SIGNED.test(t)); };
 
 /** What several lines are, where they are about one thing. "talk": they are no list, and nobody without the AI can say what is in them. Null: nothing here knows them. */

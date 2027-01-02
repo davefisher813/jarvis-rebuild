@@ -55,7 +55,7 @@ export async function listPreview(text: string, today: string, c: LineContext, p
 
 /** One line of it, without what it says about the thing: "Buy cones: you're down to four" is to buy cones. */
 const named = (line: string): string => {
-  const t = line.replace(/\*\*|__/g, "").trim(), cut = /^(.{4,}?)(?:\s+[\u2013\u2014-]\s+|:\s+|\s+\(|\s+\u00b7\s+|[.;]\s+)/.exec(t)?.[1]?.trim();
+  const t = line.replace(/\*\*|__/g, "").trim(), cut = /^(.{4,}?)(?:\s+[\u2013-\u2015-]\s+|:\s+|\s+\(|\s+\u00b7\s+|[.;]\s+)/.exec(t)?.[1]?.trim();
   return (cut && (sureTask(cut) || cut.split(/\s+/).length > 1) ? cut : t).replace(/[.;,:]+$/, "");
 };
 const ROW = /^(?:[-*+\u2022\u2013]|\(?\d{1,2}[.)])\s+(\S.*)$/, WOULD_ADD = /\b(?:want|like|need) me to\b|\b(?:should|shall|can|could) i\b|\bi can\b|\bsay the word\b|\blet me know\b/i, ADDS = /\b(?:add|save|put|create|make|set (?:them|these|those|it) up|track|tasks?|list)\b/i;
