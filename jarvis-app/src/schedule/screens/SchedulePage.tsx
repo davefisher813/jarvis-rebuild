@@ -793,6 +793,9 @@ export default function SchedulePage({
                 className="sched-earlier"
                 key="earlier"
                 aria-expanded={earlierOpen}
+                // Its name for a screen reader: the words run together as "Earlier3 Blocks" without it (2 January 2027, the walk
+                // two steps in at 375). The same words as the line, so it still claims nothing about how the morning went.
+                aria-label={"Earlier, " + en.n + (en.n === 1 ? " Block" : " Blocks")}
                 onClick={() => setEarlierOpen((v) => !v)}
               >
                 Earlier<span className="n">{en.n} {en.n === 1 ? "Block" : "Blocks"}</span>

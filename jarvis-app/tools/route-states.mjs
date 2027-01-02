@@ -169,7 +169,9 @@ const MEASURE = () => {
     // A removal in the key's red is a KIND of action, and its own word says which (2 January 2027, the walk inside the sheets: Delete
     // on a row's menu). What this check is for is a STATE shown by colour alone: the picked one of a row.
     if (/^(Delete|Remove|Discard|Clear|Sign Out|Stop|Cancel)\b/.test(words(b))) continue;
-    const said = ["aria-pressed", "aria-selected", "aria-current", "aria-checked", "aria-expanded"].some((a) => b.getAttribute(a) && b.getAttribute(a) !== "false") || b.disabled || b.getAttribute("role") === "tab";
+    // A line that folds says so either way: aria-expanded="false" is read out as "collapsed". It is a kind of line, not the picked one
+    // of a row (2 January 2027, two steps in at 375: the Planner's Earlier line, shut, among the day's rows).
+    const said = ["aria-pressed", "aria-selected", "aria-current", "aria-checked", "aria-expanded"].some((a) => b.getAttribute(a) && b.getAttribute(a) !== "false") || b.hasAttribute("aria-expanded") || b.disabled || b.getAttribute("role") === "tab";
     if (!said) out.push({ kind: "colour-only", detail: words(b) });
   }
   // The last thing on the page, brought into view the way a thumb would bring it.

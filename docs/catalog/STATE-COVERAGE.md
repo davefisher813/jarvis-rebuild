@@ -184,3 +184,19 @@ The thin cells are the honest ones: offline for Contacts and Brain, and loading 
 | The Planner's day, large text (and 390, 375 at ordinary text) | An event beside both "Booked" and the "Overlaps" capsule lost its name: at large text it was 0 points wide and the words were gone; at 390 and 375 it was squeezed to 66 and 51 points and cut at two lines | The line wraps: the name keeps at least five letters' width, or the marks go under it (`styles/ruled.css`). At 430 and on its side nothing moved, measured row by row. The frozen guide's rows are left out of the rule |
 | What HAiGEN Knows, on its side | A row read as under a toast | The walk's own fault (above); nothing in the app changed |
 
+## Two steps in at every size but offline (2 January 2027, Round 7)
+
+`INSIDE=2`, full account, 180 renders a pass (61 sheets and 32 pages one step in, 33 sheets two steps in):
+
+| Pass | Result |
+|---|---|
+| 430 light | no findings (Round 6) |
+| 390 large text | no findings |
+| 430 dark | no findings |
+| 375 by 667 | one: the Planner's Earlier line, `colour-only` |
+| 932 by 430 rotated | the same one |
+
+The one finding was half the walk's and half the app's. The line folds the blocks behind him and carries `aria-expanded`; shut, that reads "collapsed", so it says what it is and the check was wrong to want more. `colour-only` now takes any line that carries `aria-expanded` as said: it is for the picked one of a row, not for a line that folds. The app's half: the line's name was "Earlier3 Blocks", one word to a screen reader. It is "Earlier, 3 Blocks" now, by a label on the line: the words on the screen are untouched, so nothing moved, and LAW 17, which holds those words to the letter, stands as it was. It only shows once part of the day is behind him, which is why walks run in the small hours never met it. After both: the Planner walked again at 375 and rotated, no findings; planted fault caught on 5 of 5.
+
+Still not walked: two steps in offline and with Reduce Motion, a page opened from a sheet, a third step, the conversation's cards.
+
