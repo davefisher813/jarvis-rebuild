@@ -120,3 +120,6 @@ None.
 - The walk this file says was not run now exists and passes: `tools/speech/morningReport.mjs`, 13 checks at 430, light and dark.
 - Merged over builder D's ping system: `sw.js`, `agentState.ts`, `hubClient.ts`, `pingTarget.ts`, `AppShell.tsx`, the gateway's `handler.ts` and `Remodel.tsx` keep both sides.
 
+## Changed after this record (2 January 2027)
+
+Reading (b) above was put to Dave. His words, relayed by Alfred: "Keep my 7 days — change 0115's window to 7 days before running it." The purge mark is 7 days (`forget_hours` 168), so wherever this record says 12 hours for the purge, read 7 days. `tests/timedpurge.sh` runs on the new clock, 45 of 45.

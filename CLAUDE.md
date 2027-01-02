@@ -91,8 +91,7 @@ the ones a future session would otherwise get wrong.
 - 0108 (an assistant's alternative on a request) is NOT applied live. Walks: `tools/speech/rounds.mjs` (8), `buildersA.mjs` (19), `buildersB.mjs` (15), `buildersH.mjs` (33).
 - **The morning report is one line at the head of While You Were Away** (Round 2; K1 to K5; `today/MorningReport.tsx`, 0114). Opening it is the acknowledgment; unread 12 hours it pauses
   NEW runs at the gateway (`startsARun`, `RUNS_PAUSED`) and is ONE Needs You line. Its switch and time are on Needs You, This Page, never in Settings. A field in an `OptionsSheet`
-  is outside `.ruled`: give it the scope or it is the browser's raw field. 0114 to 0116 are NOT applied live; 0115's 12 hour purge ends a chat forget's Undo before R3's 7 days, which is
-  Alfred's to settle before it is run. Walk: `tools/speech/morningReport.mjs` (13).
+  is outside `.ruled`: give it the scope or it is the browser's raw field. 0114 to 0116 are NOT applied live; 0115 purges a forget's copies at 7 days, not 12 hours (Dave, 2 January 2027: "Keep my 7 days"; `forget_hours` 168), so a chat forget's Undo lasts R3's 7 days. Walk: `tools/speech/morningReport.mjs` (13).
 - **Round 3** (2 January 2027; `docs/catalog/builders/G.md`). A guest moves their own booking from their link (fine:81): the policy is the owner's setting on the service, one module for the
   route, the guest's page and the owner's page (`booking/guestPolicy.ts`, `api/_bookMove.ts`); a move is the same booking and the same calendar event, never a second. Track 3's 0008 is NOT
   applied; without it a move works under "any time, no limit" and the owner's policy lines are not drawn. **The worker never answers `/api/` from a cache** (`public/sw.js` v7). Passkeys
