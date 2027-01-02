@@ -29,6 +29,7 @@ import { displayTitle } from "../notes/docModel";
 import type { Project } from "../projects/types";
 import type { Goal } from "../life/types";
 import { showToast } from "../shared/toast";
+import { sendThisOnce } from "../ai/sendOnce";
 import { WRITE_FAILED_MESSAGE } from "../shared/guard";
 import type { TaskItem } from "../tasks/TasksService";
 import { repetitionsLine } from "../tasks/automaticity";
@@ -143,7 +144,9 @@ import { allRecords, type DataCategory, type DataRecord, type RecordFilter } fro
 import type { Period, RangeKey } from "../insights/analytics";
 import { shortDate } from "../shared/dateFormat";
 import { MUSCLE_LABEL, type MuscleGroup } from "../gym/muscles";
-import { pressable } from "../shared/pressable";
+import { onPressKey, pressable } from "../shared/pressable";
+import RuledSwipe from "../shared/RuledSwipe";
+import { useDeleteAsk } from "../shared/useDeleteAsk";
 import { madeBy, type Source } from "../shared/provenance";
 import { OFFER_RECEIPT, type HealthOffer } from "../health/offers";
 import { hoursLabel } from "../shared/duration";
@@ -253,6 +256,8 @@ export default function CategoryDetail({
   const tasksSvc = useTasks();
   const schedule = useSchedule();
   const notesSvc = useNotes();
+  // A note's Delete from its line on this page (the swipe and the held menu) asks once, by name, as the Notes list does.
+  const askNote = useDeleteAsk();
   const catsSvc = useCategories();
   const projectsSvc = useProjects();
   const goalsSvc = useGoals();
@@ -663,6 +668,8 @@ export default function CategoryDetail({
       const wrow = waitingBy[p.id];
       let body = "";
       if (ai.available) {
+        // A contact in a private area asks first, each time; his Cancel opens nothing (fine:96; ai/sendOnce.ts).
+        if (!(await sendThisOnce(p.data))) return;
         const voice = await gatherCtx().then((c) => (c ? voiceToText(c, { channel: "email" }) : "")).catch(() => "");
         const prompt = wrow
           ? nudgePrompt(wrow, voice)
@@ -1834,6 +1841,26 @@ export default function CategoryDetail({
   // AN EMPTY SECTION IS NOT DRAWN (Dave, 23 December 2026: "Empty sections do not render at all"), so the way to start any of them is one line. It
   // is the page's last line (26 December 2026), under everything open and everything done, and on Health under the page's own sections: "should
   // be at the very very bottom" (Dave, 13 September 2026).
+  // A NOTE'S LINE SWIPES HERE AS IT DOES IN NOTES (Dave, 28 December 2026: "We should have swipe actions in Haigen. On all items that make
+  // sense."). Left is Delete, the same delete the note's own page and the Notes list have: it asks once by name, the note goes to Recently
+  // Deleted for 30 days, and Undo brings it straight back. A note has nothing to finish, so the line does not move right.
+  const deleteNote = async (n: { id: string; title: string }) => {
+    if (!(await attemptWrite(async () => { if (!(await notesSvc.trashNote(n.id))) throw new Error("not written"); }))) return;
+    await reload();
+    showToast({ message: "Note Deleted", actionLabel: "Undo", onAction: async () => { await attemptWrite(async () => { await notesSvc.untrashNote(n.id); }); await reload(); } });
+  };
+  const noteLine = (n: { id: string; title: string }, cls: string) => {
+    const open = () => onOpenNote?.(n.id);
+    return (
+      /* row-tap: RuledSwipe's onOpen is the row's door */
+      <RuledSwipe key={n.id} label={titleCase(n.title)} className={cls} onOpen={open}
+        rowProps={{ role: "button", tabIndex: 0, onKeyDown: (e) => { if (e.target === e.currentTarget) onPressKey(open)(e); } }}
+        onDelete={() => askNote.ask({ name: n.title, verb: "Delete Note", run: () => void deleteNote(n) })}>
+        <RowMark kind="note" /><div className="task-title"><span className="task-name">{titleCase(n.title)}</span></div>
+        {CHEV}
+      </RuledSwipe>
+    );
+  };
   const areaAdd = <div className="pad-x area-add"><CoreLine mark={lineMark("add")} title={"Add to " + cat.data.name} onOpen={() => setSheet({ kind: "add" })} /></div>;
   // THE CREATES, AT THE FOOT (Dave 2026-09-13). One compact row of three
   // capsules, the last thing on the health page, so starting a task, an event
@@ -2138,12 +2165,7 @@ export default function CategoryDetail({
                 <>
                   <div className="sh2 sh2-quiet"><span className="t">Notes</span><span className="n">{notes.length}</span></div>
                   <div className="pad-x"><div className="card list-card-ruled">
-                    {notes.map((n) => (
-                      <div {...pressable(() => onOpenNote?.(n.id))} className="task-row p2" key={n.id}>
-                        <RowMark kind="note" /><div className="task-title"><span className="task-name">{titleCase(n.title)}</span></div>
-                        {CHEV}
-                      </div>
-                    ))}
+                    {notes.map((n) => noteLine(n, "p2"))}
                   </div></div>
                 </>
               )}
@@ -2519,12 +2541,7 @@ export default function CategoryDetail({
         <>
           <div className="sh2 sh2-quiet"><span className="t">Notes</span><span className="n">{notes.length}</span></div>
           <div className="pad-x"><div className="card list-card-ruled">
-            {notes.map((n) => (
-              <div {...pressable(() => onOpenNote?.(n.id))} className="task-row p2 note-row" key={n.id}>
-                <RowMark kind="note" /><div className="task-title"><span className="task-name">{titleCase(n.title)}</span></div>
-                {CHEV}
-              </div>
-            ))}
+            {notes.map((n) => noteLine(n, "p2 note-row"))}
           </div></div>
         </>
       )}
@@ -2532,6 +2549,7 @@ export default function CategoryDetail({
         </>
       )}
       <div className="screen-foot" />
+      {askNote.sheet}
 
       {/* THE SAME SHEET EVERYWHERE (Dave 2026-09-09: "task modals need to
           include events and goals as well"). This one was handing over

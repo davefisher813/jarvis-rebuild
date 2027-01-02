@@ -39,6 +39,8 @@ import type { RowAction } from "../../shared/RowActionSheet";
 import { useRowMenu } from "../../shared/useRowMenu";
 import { RowMenuDoor } from "../../shared/RowMenuButton";
 import { AreaAbove } from "../../core/picks";
+import { PendingEntryMark } from "../../shared/PendingMark";
+import { ENTITY_ROUTINE } from "../../routine/types";
 
 export interface LockedRowRange {
   s: number;
@@ -177,6 +179,10 @@ export default function LockedRow({
               {!holds && <LockGlyph className="ic lock-ic" />}
               <span className="sched-t">{label}</span>
             </div>
+            {/* STILL ON THE PHONE (M096, fine:48; Dave, 28 December 2026). A block is an entry inside the routine record, so it wears the mark only
+                while a held save of that record changes THIS block (data/heldEntries.ts). A line under the title: at the row's end it took the
+                room of every task held in the block. */}
+            {l.id && <PendingEntryMark entityType={ENTITY_ROUTINE} field="protectedBlocks" id={l.id} what={label} />}
             {!plain && <div className="sched-cat">
               {/* C-28 (Astra, 2026-09-12): the state word, ahead of the
                   kicker that describes the same block in a sentence. */}

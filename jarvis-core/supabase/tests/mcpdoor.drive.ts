@@ -58,7 +58,7 @@ const call = (method: string, params: unknown, token: string) =>
   handleMcpRequest({ method: "POST", authorization: `Bearer ${token}`, bodyText: JSON.stringify({ jsonrpc: "2.0", id: ++n, method, params }), origin: ORIGIN }, deps);
 const toolText = (out: { body: unknown }) => {
   const r = (out.body as { result: { content: { text: string }[]; isError: boolean } }).result;
-  return { isError: r.isError, data: JSON.parse(r.content[0]!.text) as Record<string, unknown> };
+  return { isError: r.isError, data: JSON.parse(r.content[r.content.length - 1]!.text) as Record<string, unknown> };
 };
 const say = (label: string, value: unknown) => console.log(`${label}=${typeof value === "string" ? value : JSON.stringify(value)}`);
 

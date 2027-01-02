@@ -7,6 +7,9 @@ import { ackFlag, answerQuestion, questionSeen, roomState, settleFlag, type Room
 import QuestionSheet from "../hub/QuestionSheet";
 import { STATE_WORDS, flagLines, needsHim, type FlagLine } from "../hub/agentState";
 import OptionsSheet from "../shared/OptionsSheet";
+import { doorTrouble, roomDoors, type DoorTrouble } from "../hub/doors";
+import { leaveMoments, momentsOf } from "../deliver/moments";
+import { HAND_OFF, HANDED, handOff, wasHanded } from "../shared/handOff";
 import { moveReceipts, reverseReceipt, SECTION_NAME } from "../email/sections";
 import { setAsked, setListed } from "../shell/shelfCount";
 import { useOptionalSession } from "../auth/AuthProvider";
@@ -29,7 +32,7 @@ import { promptFact } from "../email/followUp";
 import { tokenOf } from "./EmailToday";
 import { fit, pressing, rankNeeds, type Need } from "./needsQueue";
 import { laneOf } from "../deliver/lanes";
-import { nextLikelyOpen } from "../deliver/opens";
+import { nextLikelyOpen, readOpens, usualGap } from "../deliver/opens";
 import { handed, setHandover, type Handing } from "../deliver/handover";
 import { dropNeedsNow, setNeedsNow, type NeedsNow } from "../deliver/queue";
 import { urgencyFor } from "../tasks/grouping";
@@ -41,6 +44,8 @@ import { useSettingsDoors } from "../more/doors";
 import { oweThing, owedThing, takeThing, useOwedThing } from "../push/pingOwed";
 import { PING_WORDS } from "../push/pingTarget";
 import { lineBy, showFound } from "../chat/foundLine";
+import GymSwipeRow from "../gym/GymSwipeRow";
+import { markHandled } from "../tasks/waitingHandled";
 
 export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[], today:string) {
   const due=mergedBills(ledger,tasks,today).filter(b=>{
@@ -55,10 +60,16 @@ export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[
 }
 
 /** A line of the queue, with what a tap on it does. */
-type Line=Need&{open:()=>void;follow?:string;parts?:readonly string[]};
+type Line=Need&{open:()=>void;follow?:string;parts?:readonly string[];
+  /** THE LINE'S ONE SAFE FINISH, AS A SWIPE RIGHT (Dave, 28 December 2026: "We should have swipe actions in Haigen. On all items that make sense.").
+   *  Only his own task (Done) and a thing he is waiting on (Handled): each is the first button on the sheet the line's tap opens, and each has
+   *  its Undo. Nothing that is an approval, an answer, a spend, a message or a delete is ever a swipe: those are a tap on their own card. */
+  swipe?:{rail:string;menu:string;run:()=>void}};
 const DAY_MS=86_400_000;
 
-export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,more,allTasks,waiting,today,openWaiting,addressesOf,above,onLead,clash,countOnly,also,onUnread,asks}:{limit:number;
+export function Needs({limit,tasks,everyTask,events,openEvent,open,finish,owner,hub,more,allTasks,waiting,today,openWaiting,addressesOf,above,onLead,clash,countOnly,also,onUnread,asks}:{limit:number;
+  /** Tick one of the tasks listed here off, with the caller's own Undo: what a swipe right on its line does. Absent, a task line does not swipe. */
+  finish?:(id:string)=>void;
   /** WHAT HE LEFT WAITING IN A CONVERSATION (Dave's order, 26 December 2026: "anything needing him parks in Needs You"): each card still open in any of
    *  his chats is one line here, the card itself and never a copy of it. Null: not read yet, so nothing is said about the count. */
   asks?:readonly AskNeed[]|null;tasks:TaskItem[];open:(id:string)=>void;owner:string;hub:()=>void;more:()=>void;
@@ -83,7 +94,9 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   onUnread?:(unread:boolean)=>void;
   /** FOLLOW-UP THAT STOPS ITSELF (10/10 item 13). What he is waiting on, and the day; each open record gets at most one line here. */
   waiting?:WaitingService|null;today?:string;openWaiting?:(id:string)=>void;addressesOf?:(contactId:string)=>readonly string[]}) {
-  const [follow,setFollow]=useState<{id:string;title:string;fact:{text:string;tone:"warn"|"red"}}[]>([]);
+  const [follow,setFollow]=useState<{id:string;title:string;fact:{text:string;tone:"warn"|"red"};answered?:{at:string;from:string}}[]>([]);
+  // Handled from the line, or its Undo: what he is waiting on is read again.
+  const [handledAt,readWaiting]=useReducer((n:number)=>n+1,0);
   useEffect(()=>{
     if(!waiting || !today) return;
     let live=true;
@@ -96,7 +109,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
         const draw=async()=>{
           const prompts=await watchWaiting(db,list,today,deps);
           if(!live) return;
-          setFollow(list.flatMap(w=>{ const p=prompts[w.id]; const fact=p ? promptFact(p) : null; return fact ? [{id:w.id,title:w.data.title,fact,late:p!.kind==="follow_up" && p!.overdue}] : []; })
+          setFollow(list.flatMap(w=>{ const p=prompts[w.id]; const fact=p ? promptFact(p) : null; return fact ? [{id:w.id,title:w.data.title,fact,late:p!.kind==="follow_up" && p!.overdue,...(p!.kind==="review" ? {answered:{at:p!.at,from:p!.from}} : {})}] : []; })
             .sort((x,y)=>Number(y.late)-Number(x.late)));
         };
         await draw();
@@ -107,11 +120,15 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
     read();
     document.addEventListener("visibilitychange",read);
     return ()=>{live=false;document.removeEventListener("visibilitychange",read);};
-  },[waiting,today,owner]);
+  },[waiting,today,owner,handledAt]);
   const [waits,setWaits]=useState<readonly WaitingItem[]|null>(null);
   const [questions,set]=useState<WorkQuestion[]>([]);
   const [state,setState]=useState<RoomState|null>(null);
   const [looking,look]=useState<FlagLine|null>(null);
+  // A DOOR THAT CANNOT WAKE ITS ASSISTANT (0110). The server says which of its doors lacks a setting; no tap of his can set one, so the
+  // line's fix is Hand It to the Team. A server that does not say (no 0110, or nothing reported) draws nothing.
+  const [doorsOff,setDoorsOff]=useState<DoorTrouble[]>([]);
+  const [doorOpen,setDoorOpen]=useState<DoorTrouble|null>(null);
   // THE INTAKE'S ONE LINE (Dave, 24 December 2026: "I don't see anybody going and looking at the schedule and then bringing it to my
   // attention, ever."). Everything his assistants raised is one line here, never one line each; a tap lists them.
   const [raisedAll,setRaised]=useState<RaisedFinding[]>([]);
@@ -179,7 +196,9 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
       const room=roomState(supabase as unknown as RpcClient).then(r=>{if(!live) return; if(r.ok) setState(r.value); setUnread(!r.ok);},()=>{if(live) setUnread(true);});
       // What his assistants raised from his own day at check-in (0093). A database without it answers an error and nothing is drawn.
       const digest=intakeDigest(supabase as unknown as RpcClient).then(r=>{if(live && r.ok) setRaised(r.value.raised);},()=>{});
-      return Promise.all([room,digest]);
+      // Which doors the server says cannot work yet (0110). A server that tells no doors, or does not say, answers nothing and no line is drawn.
+      const doors=roomDoors(supabase as unknown as RpcClient).then(d=>{if(live) setDoorsOff(doorTrouble(d));},()=>{});
+      return Promise.all([room,digest,doors]);
     };
     // The allowance line above counts too, so its read (the same one, shared) is waited on with the rest.
     void Promise.all([load().catch(()=>{}),looks(),readAllowance(token).catch(()=>null)]).then(()=>{ if(live) setSeen(true); });
@@ -219,8 +238,11 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   const lines:Line[]=[];
   if(spent) lines.push({key:"allowance",about:"allowance",cls:"blocker",kind:"assistant",title:SPENT.title,why:SPENT.why,always:true,list:"allowance",open:()=>{fail("");setSpentOpen(true);}});
   if(quietPhone) lines.push({key:"phone",about:"phone",cls:"blocker",kind:"assistant",title:"This Phone Is Not Getting Pings",why:blocked ? "Alerts Are Blocked in iPhone Settings" : "Tap to Turn On Alerts",always:true,list:"phone",open:turnOn});
-  for(const f of follow) lines.push({key:"follow:"+f.id,about:"waiting:"+f.id,cls:"consequence",kind:"mail",title:f.title,why:f.fact.text,tone:f.fact.tone,due:f.fact.tone==="red" ? dayStart : dayEnd,list:"follow",follow:f.id,open:()=>openWaiting?.(f.id)});
+  for(const f of follow) lines.push({key:"follow:"+f.id,about:"waiting:"+f.id,cls:"consequence",kind:"mail",title:f.title,why:f.fact.text,tone:f.fact.tone,due:f.fact.tone==="red" ? dayStart : dayEnd,list:"follow",follow:f.id,open:()=>openWaiting?.(f.id),
+    // Handled is the first button on the sheet this line opens; with their answer on the thread it keeps which message settled it, as that button does.
+    ...(waiting && openWaiting ? {swipe:{rail:"Handled",menu:"Mark Handled",run:()=>{ setFollow(l=>l.filter(x=>x.id!==f.id)); void markHandled(waiting,f.id,{...(f.answered ? {by:{kind:"reply" as const,...f.answered}} : {}),after:readWaiting}).then(ok=>{ if(!ok) readWaiting(); }); }}} : {})});
   // An action nobody can check holds its job until he says which way it went; the watchdog stopping is trouble that must show.
+  for(const d of doorsOff) lines.push({key:"door:"+d.key,about:"door:"+d.key,cls:"blocker",kind:"assistant",title:d.title,why:d.why,list:"look",open:()=>{fail("");setDoorOpen(d);}});
   for(const l of looks) lines.push({key:"flag:"+l.id,about:"flag:"+l.id,cls:l.act==="settle" ? "decision" : "blocker",kind:"assistant",title:l.lines[0],...(l.lines[1] ? {why:l.lines[1]} : {}),
     ...(l.act==="settle" ? {blocks:true} : {}),...(l.id==="watchdog" ? {always:true} : {}),list:"look",open:()=>{fail("");look(l);}});
   for(const q of questions) { const at=q.deadline ? Date.parse(q.deadline) : NaN, held=(q.blocked_work?.length ?? 0)>0;
@@ -229,7 +251,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
       ...(!Number.isNaN(at) ? {due:at,clock:true} : {}),...(held ? {blocks:true} : {}),list:"question",open:()=>{fail("");ask(q);void questionSeen(client,q.id);}}); }
   for(const t of due) { const u=urgencyFor(t.data,day), late=u?.kind==="overdue" && t.data.due ? Math.round((dayStart-new Date(t.data.due+"T00:00:00").getTime())/DAY_MS) : 0;
     lines.push({key:"task:"+t.id,about:"task:"+t.id,cls:"consequence",kind:"task",title:titleCase(t.data.text),...(late>0 ? {why:`${late} Day${late===1?"":"s"} Late`,tone:"red" as const,due:dayStart-late*DAY_MS} : u?.kind==="today" ? {why:"Due Today",tone:"warn" as const,due:dayEnd} : {}),
-      list:"task",open:()=>open(t.id)}); }
+      list:"task",open:()=>open(t.id),...(finish ? {swipe:{rail:"Done",menu:"Mark Done",run:()=>finish(t.id)}} : {})}); }
   // ONE LINE PER THING: what an assistant raised about something that already has its own line here, or just above, is that same thing.
   const said=new Set<string>([...(above ?? []),...lines.map(l=>l.about),...due.map(t=>"reminder:"+t.id)]);
   const titleOf=(key:string)=>{ const id=recordOfKey(key), kind=kindOfKey(key);
@@ -293,6 +315,12 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   const handKey=handing ? [handing.about,handing.sign,handing.title,handing.why,handing.lane].join("|") : "";
   useEffect(()=>{ setHandover(handing); if(handing && !countOnly) handed(owner,handing,day); },[handKey,countOnly,owner,day]);
   useEffect(()=>()=>setHandover(null),[]);
+  // THE SAME LANE WITH THE APP SHUT (0112, deliver/moments.ts). Once this list has read everything, the moments at which a clock time would
+  // interrupt him are left with the server: ids, times and a kind, never a word. The list replaces the last, so what is answered or moved is
+  // taken off before it is sent. A server without 0112 is asked once and nothing here changes.
+  const moments=ready ? momentsOf([...(clash ? [{about:clash.about,due:clash.at,clock:true,list:"clash"}] : []),...queue],now,usualGap(readOpens(owner))) : null;
+  const momentsKey=moments ? moments.map(m=>m.kind+m.ref+m.due).join("|") : null;
+  useEffect(()=>{ if(moments && supabase) void leaveMoments(client,owner,moments); },[momentsKey,owner]);
   // A TAPPED ALERT ABOUT TROUBLE OPENS THIS PAGE AT THAT LINE (27 December 2026, line 27 of his list; push/pingOwed.ts). The shell opened
   // Needs You; the flag the alert named is taken by the copy of this list that is drawn, never the one counting behind the conversation.
   // What needs a look is read once more first, because the page may be older than the alert. On the page, the line is gone to and
@@ -322,8 +350,12 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   },[found,state]);
   if(countOnly) return null;
   return <>
-    {shown.map(n=>{ const l=byKey.get(n.key)!; return <button className="hg-line" key={n.key} {...(l.follow ? {"data-follow":l.follow} : {})} {...(l.list==="look" ? {"data-about":l.about} : {})} onClick={l.open}><KindGlyph kind={n.kind} /><span className="hg-line-words">{n.title}
-      {l.parts ? <span className="detail">{l.parts.map((w,i)=><span className="core-fact" key={i}>{w}</span>)}</span> : n.why && <span className="detail">{n.tone ? <span className={"fact "+n.tone}>{n.why}</span> : n.why}</span>}</span></button>; })}
+    {shown.map(n=>{ const l=byKey.get(n.key)!; const sw=l.swipe; const at={...(l.follow ? {"data-follow":l.follow} : {}), ...(l.list==="look" ? {"data-about":l.about} : {})};
+      const words=<span className="hg-line-words">{n.title}
+      {l.parts ? <span className="detail">{l.parts.map((w,i)=><span className="core-fact" key={i}>{w}</span>)}</span> : n.why && <span className="detail">{n.tone ? <span className={"fact "+n.tone}>{n.why}</span> : n.why}</span>}</span>;
+      // A SECOND WAY, NEVER THE ONLY ONE: the tap still opens the line's sheet, which leads with the same finish, and a hold lists both.
+      return sw ? <GymSwipeRow key={n.key} name={n.title} complete={{label:sw.rail,run:sw.run}} menu={[{label:"Open",onPick:l.open},{label:sw.menu,onPick:sw.run}]}><button className="hg-line" {...at} onClick={l.open}><KindGlyph kind={n.kind} />{words}</button></GymSwipeRow>
+        : <button className="hg-line" key={n.key} {...at} onClick={l.open}><KindGlyph kind={n.kind} />{words}</button>; })}
     {!!left.ask && <HomeDoor kind="decision" onClick={()=>byKey.get(queue.filter(n=>n.list==="ask" && !shown.includes(n))[0]!.key)?.open()} left={left.ask}>All Waiting in the Chat</HomeDoor>}
     {!!left.follow && <HomeDoor kind="mail" onClick={allTasks ? ()=>allTasks("waiting") : more} left={left.follow}>All You’re Waiting On</HomeDoor>}
     {!!left.look && <HomeDoor kind="assistant" onClick={hub} left={left.look}>{STATE_WORDS.all}</HomeDoor>}
@@ -333,6 +365,10 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
       ...(looking.act==="settle" ? [{key:"yes",icon:"check" as const,label:STATE_WORDS.happened,onClick:()=>void settle(looking.id,"happened")},{key:"no",icon:"cancel" as const,label:STATE_WORDS.didNot,onClick:()=>void settle(looking.id,"didNot")}]
         : looking.act==="ack" ? [{key:"seen",icon:"check" as const,label:STATE_WORDS.gotIt,onClick:()=>void settle(looking.id,"seen")}] : []),
       {key:"hub",icon:"ai",label:STATE_WORDS.open,onClick:()=>{look(null);hub();}},
+    ]} />}
+    {doorOpen && <OptionsSheet title={doorOpen.title} onClose={()=>setDoorOpen(null)} rows={[
+      {key:"hand",icon:"send" as const,label:wasHanded(doorOpen.says) ? HANDED : HAND_OFF,value:doorOpen.why,onClick:()=>{ const d=doorOpen; setDoorOpen(null); if(!wasHanded(d.says)) void handOff(d.says,"Needs You"); }},
+      {key:"hub",icon:"ai",label:STATE_WORDS.open,onClick:()=>{setDoorOpen(null);hub();}},
     ]} />}
     {raisedOpen && raised.length>0 && <OptionsSheet title={raisedHead(raised.length)} onClose={()=>setRaisedOpen(false)} rows={[
       ...raised.map(f=>{ const l=raisedLine(f,titleOf,new Set(raised.map(r=>r.by)).size>1); const k=kindOfKey(f.key); return {key:f.key,icon:kindMark(k==="task"?"task":k==="reminder"?"reminder":k==="event"||k==="clash"?"event":k==="waiting"?"person":k==="question"||k==="request"?"decision":"assistant"),label:l.title,...(l.words ? {words:l.words} : {}),value:l.detail,onClick:()=>openRaised(f)}; }),

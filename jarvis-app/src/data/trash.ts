@@ -27,7 +27,91 @@ export const TRASH_TYPES: readonly string[] = [ENTITY_TASK, ENTITY_EVENT, ENTITY
 /** The Tracker's made-up sample rows are nobody's, so taking them out is not a delete of his. */
 const isSample = (d: ItemData): boolean => (d as { sample?: unknown }).sample === true;
 
-export interface TrashEntry { id: string; entityType: string; data: ItemData; deletedAt: string }
+export interface TrashEntry { id: string; entityType: string; data: ItemData; deletedAt: string; /** What other records lost when this one went (below). Absent on a copy kept before 29 December 2026, and on a record nothing pointed at. */ links?: ClearedLink[] }
+
+// THE LINKS COME BACK WITH IT (M050, 29 December 2026: "Restore brings a record back under its own id; links removed when it was deleted
+// stay removed"). Deleting a project takes it off its tasks, a goal off its projects, a contact off their tasks and decisions, a newer
+// decision off the one it replaced, a bill off the transaction that paid it: each is a field on ANOTHER record, cleared so nothing points
+// at a row that is gone (projects/unfile.ts and its siblings). Whoever clears one says so here (`cleared`), the copy in the Trash keeps
+// the list, and a Restore puts each one back by the one rule:
+//   only when the other record is still there, and only when that field is still empty.
+// A task he has since filed under another project stays where he put it: a restore never writes over a newer choice. What came back and
+// what could not is counted and said in the receipt (`linksBackWords`). An Undo of the delete goes by the same rule (the refile functions).
+// It is the JSONB field that is written, never item_link: that table is a projection of these fields (0060).
+
+/** One link another record lost: which record, which field, and what the field held. */
+export interface ClearedLink {
+  on: string;
+  field: string;
+  /** The id the field held; or, for a record that keeps a LIST of links (a decision's `links`), the one entry that was taken out. */
+  was: string | { type: string; id: string; label: string };
+  /** A ledger record keeps its own history: the words of the line it gets when the link comes back. */
+  log?: string;
+}
+/** What a restore did with the links: put back, left alone because the field holds something newer, and those whose record is gone. */
+export interface LinksBack { back: number; changed: number; gone: number; /** A write that did not go through: said as it is, never as "changed". */ failed?: number }
+export const NO_LINKS: LinksBack = { back: 0, changed: 0, gone: 0 };
+
+/** "2 Links Restored · 1 Was Changed Since". Empty when the record had no links to bring back, so a plain restore says what it always said. */
+export function linksBackWords(r: LinksBack): string {
+  const out: string[] = [], n = (k: number) => `${k} Link${k === 1 ? "" : "s"}`, lead = (k: number) => (out.length ? String(k) : n(k));
+  if (r.back) out.push(`${n(r.back)} Restored`);
+  if (r.changed) out.push(`${lead(r.changed)} ${r.changed === 1 ? "Was" : "Were"} Changed Since`);
+  if (r.gone) out.push(`${lead(r.gone)} ${r.gone === 1 ? "Was" : "Were"} Deleted Since`);
+  if (r.failed) out.push(`${lead(r.failed)} Could Not Be Saved`);
+  return out.join(" \u00b7 ");
+}
+
+// Said a moment before the delete itself, by whoever clears the link; picked up by the delete (withTrash). Held in memory only, and not
+// for long: an unfiling whose delete then failed must not be credited to a later delete of the same record.
+const CLEARED_FOR_MS = 120_000;
+const clearedFor = new Map<string, { at: number; links: ClearedLink[] }>();
+/** A link was just taken off another record because `goneId` is being deleted. */
+export function cleared(goneId: string, link: ClearedLink): void {
+  if (!goneId || !link.on || quiet > 0) return;
+  const had = clearedFor.get(goneId), live = had && Date.now() - had.at < CLEARED_FOR_MS ? had.links : [];
+  clearedFor.set(goneId, { at: Date.now(), links: [...live.filter((l) => !(l.on === link.on && l.field === link.field)), link] });
+}
+function takeCleared(goneId: string): ClearedLink[] {
+  const had = clearedFor.get(goneId);
+  clearedFor.delete(goneId);
+  return had && Date.now() - had.at < CLEARED_FOR_MS ? had.links : [];
+}
+
+const empty = (v: unknown): boolean => v === undefined || v === null || v === "";
+type Linked = { type: string; id: string; label: string };
+const listOf = (d: Record<string, unknown>): Linked[] =>
+  Array.isArray(d.links) && d.links.length ? d.links as Linked[]
+    : typeof d.linkedType === "string" && typeof d.linkedId === "string" ? [{ type: d.linkedType, id: d.linkedId, label: typeof d.linkedLabel === "string" ? d.linkedLabel : "" }] : [];
+
+/** THE ONE RULE, for a Restore and for an Undo: each link goes back only onto a record that is still there, into a field that is still
+ *  empty. A field that already holds this very link again is left as it is and counted as nothing. Never thrown past one link: a write
+ *  that fails is one that did not come back. */
+export async function putLinksBack(store: Store, ownerId: string, links: readonly ClearedLink[] | undefined, told?: (entityType: string, id: string) => void): Promise<LinksBack> {
+  const r: LinksBack = { ...NO_LINKS };
+  for (const l of links ?? []) {
+    try {
+      const other = await store.read(ownerId, l.on);
+      if (!other) { r.gone++; continue; }
+      const d = other.data as Record<string, unknown>;
+      if (typeof l.was === "string") {
+        const cur = d[l.field];
+        if (cur === l.was) continue;
+        if (!empty(cur)) { r.changed++; continue; }
+        const history = l.log && Array.isArray(d.history) ? { history: [...d.history, { at: new Date().toISOString(), by: "user", action: l.log, changes: { [l.field]: { to: l.was } } }] } : {};
+        await store.update(ownerId, other.id, { [l.field]: l.was, ...history } as ItemData);
+      } else {
+        const was = l.was, cur = listOf(d);
+        if (cur.some((x) => x.type === was.type && x.id === was.id)) continue;
+        const next = [...cur, was];
+        await store.update(ownerId, other.id, { links: next, linkedType: next[0]!.type, linkedId: next[0]!.id, linkedLabel: next[0]!.label } as unknown as ItemData);
+      }
+      r.back++;
+      told?.(other.entityType, other.id);
+    } catch { r.failed = (r.failed ?? 0) + 1; }
+  }
+  return r;
+}
 
 const TABLE = "scalar_setting";
 const PREFIX = "trash.";
@@ -54,6 +138,7 @@ export class TrashService {
   private readonly key: string;
   private readonly owedKey: string;
   private filesGo?: FilesGo;
+  private told?: (entityType: string, id: string) => void;
   private settling: Promise<void> | null = null;
   constructor(private readonly client: SupabaseClient | null, private readonly ownerId: string, private readonly store: Store) {
     this.key = `${LOCAL}.${ownerId}`;
@@ -63,6 +148,8 @@ export class TrashService {
   private local(next: TrashEntry[]): void { try { localStorage.setItem(this.key, JSON.stringify(next)); } catch { /* private mode, or full */ } }
   private fresh(e: TrashEntry): boolean { return Date.now() - Date.parse(e.deletedAt) < TRASH_DAYS * 86_400_000; }
 
+  /** Who is told that another record changed because a link came back to it, so an open page draws it. Set once, by the provider. */
+  tells(told: (entityType: string, id: string) => void): void { this.told = told; }
   /** Who removes a message's files from his storage. Set once, by the one place that holds the storage. */
   dropsFiles(go: FilesGo): void { this.filesGo = go; }
   /** The messages gone for good whose files are still in his storage. */
@@ -152,10 +239,14 @@ export class TrashService {
     return [...rows.values()].filter((e) => this.fresh(e) && !live.has(e.id)).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
   }
 
-  /** The record as it was, under its own id, so everything that still points at it finds it. */
-  async restore(e: TrashEntry): Promise<void> {
+  /** The record as it was, under its own id, so everything that still points at it finds it; then the links other records lost when it
+   *  went, by the one rule (`putLinksBack`). The answer says how many came back and how many could not. A copy with no list of links (an
+   *  older one, or a record nothing pointed at) comes back as it always did. */
+  async restore(e: TrashEntry): Promise<LinksBack> {
     await this.store.create(this.ownerId, e.entityType, e.data, e.id);
+    const links = await putLinksBack(this.store, this.ownerId, e.links, this.told);
     await this.forget(e.id);
+    return links;
   }
 
   /** Takes the copy out of the Trash and nothing else: a Restore and an Undo end here, and what the record carried stays his. */
@@ -194,7 +285,8 @@ export function withTrash(store: Store, client: SupabaseClient | null, ownerId: 
   store.delete = async (owner, id) => {
     const was = owner === ownerId && quiet === 0 ? await store.read(owner, id).catch(() => null) : null;
     await del(owner, id);
-    if (was && TRASH_TYPES.includes(was.entityType) && !isSample(was.data)) void trash.keep({ id, entityType: was.entityType, data: was.data, deletedAt: new Date().toISOString() });
+    const links = takeCleared(id);
+    if (was && TRASH_TYPES.includes(was.entityType) && !isSample(was.data)) void trash.keep({ id, entityType: was.entityType, data: was.data, deletedAt: new Date().toISOString(), ...(links.length ? { links } : {}) });
   };
   store.create = async (owner, type, data, id) => {
     const made = await create(owner, type, data, id);

@@ -36,6 +36,8 @@ import type { SetEntry } from "../gym/types";
 import { pasteSeenAge, readRecentCaptures, dropCapture, type RecentCapture } from "../paste/captureLog";
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
 import { showToast } from "../shared/toast";
+import AlertWords from "../shared/AlertWords";
+import SwipeAway from "../shared/SwipeAway";
 import { haptics } from "../shared/haptics";
 import { weekdayLongDate, shortDateFromMs } from "../shared/dateFormat";
 import { formatMoney } from "../money/types";
@@ -220,12 +222,14 @@ function toConversation(text: string, set: SpokenSet | null) {
   return !set || understand(text).handoff || (!reportedLift(text, set) && !/^log (?:a |one )?set[.,: ]/i.test(text));
 }
 
-export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "today", listen = false }: {
+export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "today", listen = false, thread = null }: {
   ai: AIService; onClose: () => void; onOpen?: (kind: RecentCapture["kind"], id: string) => void;
   /** The screen the box was opened from: its kind of thing leads the suggestions (a hint order, never a filing rule). */
   screen?: string;
   /** Opened already recording (the dock's mic, or the one-step link). */
   listen?: boolean;
+  /** The separate chat the box was opened over, when it was: a correction made here was made in that conversation (M1, rules/saidIn.ts). */
+  thread?: string | null;
   // A QUESTION IS ANSWERED, NEVER FILED (the speech box, 2026-10-31): the box hands it to Chat. Absent (a surface with no
   // Chat), a question goes on to the lanes as it did.
   onAsk?: (question: string) => void;
@@ -728,6 +732,13 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
   //     capture with no name in it teaches nothing
   //   - after the write succeeds, never before, because a correction that
   //     failed to save is not a correction
+  const [kept, setKept] = useState<{ for: string; ruleId: string; words: string } | null>(null);
+  const forgetKept = () => {
+    const k = kept;
+    if (!k || !rules) return;
+    setKept(null);
+    void rules.delete(k.ruleId).catch(() => { /* it is still listed under What It Remembers, where it can be taken away */ });
+  };
   const onCat = async (s: SavedEntity, categoryId: string) => {
     const was = s.category;
     const ok = await attemptWrite(() => recategorizeSaved(s, categoryId, deps(cats)));
@@ -750,7 +761,13 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
     // straight onto a new capture's category field, so it has to stay a real
     // id. What JARVIS Learned resolves ids to names for display instead (B4,
     // 2026-09-04) rather than storing a name here and breaking that apply.
-    void rules.recordCorrection("alias", "capture.category", trigger, categoryId, `"${s.title}" moved to ${to}`)
+    //
+    // A LABEL HE FIXES STICKS (W8, 1 January 2027: "corrections stick ... remembered as his standing rule, shown and editable, never silently
+    // generalised beyond its scope"). The area he moves a capture to is the rule for that name from this first time, and he is told so on the
+    // spot, with Undo and with where it lives. It answers only a capture that names the same thing; nothing else is touched by it.
+    void rules.recordCorrection("alias", "capture.category", trigger, categoryId, `"${s.title}" moved to ${to}`, Date.now(), { thread, sticks: true })
+      // Said on the receipt itself, under the line he just changed: this is a sheet, and a toast raised under an open sheet is painted behind it.
+      .then((rule) => { if (rule) setKept({ for: s.id, ruleId: rule.id, words: `Remembered \u00b7 ${trigger} Goes to ${to}` }); })
       .catch(() => { /* the next identical correction re-observes it */ });
   };
 
@@ -975,6 +992,13 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
                           ) : null;
                         })}
                       </div>
+                    )}
+                    {/* W8: the fix he just made is his rule from now, said here with its way back. */}
+                    {kept?.for === s.id && (
+                      <SwipeAway id={"kept-rule:" + s.id} sign={kept.words} label="What It Remembered" onAway={() => setKept(null)} className="email-note quiet" role="status" data-kept-rule="">
+                        <AlertWords text={kept.words} />
+                        <button className="quiet-action" onClick={forgetKept}>Undo</button>
+                      </SwipeAway>
                     )}
                   </div>
                 );

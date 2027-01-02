@@ -588,6 +588,11 @@ html[data-theme][data-palette] .screen.dec-record .dec-out .conn-name { color: v
    line within 44px above a head's own. */
 .quietHome .sect > .hg-line:not(:has(~ .hg-line, ~ .hg-group)),
 .quietHome .sect > .hg-group:not(:has(~ .hg-group, ~ .hg-line)) > .hg-line:not(:has(~ .hg-line)) { border-bottom-color: transparent; }
+/* A line that swipes stands in its own shell (28 December 2026: a task and a thing he is waiting on finish with a swipe right), so the two rules
+   above cannot see it as a sibling. The same one rule, said for the shell: a line with a swiping line after it keeps its hairline, and the
+   section's last line draws none whether or not it swipes. */
+.quietHome .sect > .hg-line:has(~ .task-swipe) { border-bottom-color: var(--hg-border); }
+.quietHome .sect > .task-swipe:not(:has(~ .hg-line, ~ .hg-group, ~ .task-swipe)) .hg-line { border-bottom-color: transparent; }
 
 /* Start: the task is the page's largest words ("The section heads are larger than the task's own name"), and its three ways out wrap instead of running
    off both edges ("Three buttons are cut at the edges"). Its heads are labels, with the decision page's (above). */

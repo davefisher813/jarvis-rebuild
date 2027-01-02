@@ -10,13 +10,13 @@ import PageHeader from "../shared/PageHeader";
 import { lineFor, type CommandFailure } from "../substrate/commands/errors";
 import { openExternal } from "../messages/openExternal";
 import {
-  CHECK_AGAIN, EMAIL_TITLE, NOT_SENT_TITLE, OPEN_GMAIL_EXACT, OPEN_GMAIL_GENERIC, RECIPIENTS_LABEL, RESEND_SHUT, REVIEW_AGAIN, SENDING_LINE, SENT_FROM, SENT_LINE, SENT_TITLE,
+  CHECK_AGAIN, EMAIL_TITLE, NOT_SENT_TITLE, OPEN_GMAIL_EXACT, OPEN_GMAIL_GENERIC, RECIPIENTS_LABEL, RESEND_SHUT, REVIEW_AGAIN, QUEUED_BADGE, SENDING_LINE, SENT_FROM, SENT_LINE, SENT_TITLE,
   UNKNOWN_TITLE, UNKNOWN_WHY, VIEW_RECEIPT_LONG, NO_SUBJECT,
 } from "./copy";
 import { gmailLink } from "./emailClient";
 import EmailFacts from "./EmailFacts";
 import { dotFacts } from "./format";
-import { outcomeOf, type DraftRow } from "./drafts";
+import { isQueued, outcomeOf, type DraftRow } from "./drafts";
 
 export default function SendOutcomeScreen({ draft, offline, checking, checkLine, onBack, onReviewAgain, onCheckAgain, onReceipt }: {
   draft: DraftRow;
@@ -30,14 +30,16 @@ export default function SendOutcomeScreen({ draft, offline, checking, checkLine,
   onReceipt: (actionId: string) => void;
 }) {
   const outcome = outcomeOf(draft);
-  const title = outcome === "sent" ? SENT_TITLE : outcome === "unknown" ? UNKNOWN_TITLE : outcome === "failed" ? NOT_SENT_TITLE : SENDING_LINE;
+  // A message still in the send queue says so (fine:85; Dave, 28 December 2026: "Queued on mail"); Sending is one a worker has.
+  const queued = isQueued(draft);
+  const title = outcome === "sent" ? SENT_TITLE : outcome === "unknown" ? UNKNOWN_TITLE : outcome === "failed" ? NOT_SENT_TITLE : queued ? QUEUED_BADGE : SENDING_LINE;
   const threadId = (draft.provider_ack?.thread_id as string | undefined) ?? draft.reply_headers?.thread_id ?? draft.thread_id ?? null;
   const link = gmailLink(draft.account, threadId);
   const recipients = [...draft.to_addresses, ...draft.cc_addresses, ...draft.bcc_addresses];
   const why = outcome === "failed" ? draft.action_verb && /^Not Sent/.test(draft.action_verb) ? draft.action_verb : draft.error_code ? lineFor({ code: isKnown(draft.error_code) ? draft.error_code : "UNAVAILABLE" }) : null : null;
   return (
     <div className="screen ruled email-outcome">
-      <PageHeader title={title} lead={outcome === "sent" ? "Your message is on its way." : outcome === "failed" ? "Your words are safe, and nothing went out." : outcome === "unknown" ? "Gmail never said whether this went out." : "Handing it to Gmail now."} back={EMAIL_TITLE} onBack={onBack} />
+      <PageHeader title={title} lead={outcome === "sent" ? "Your message is on its way." : outcome === "failed" ? "Your words are safe, and nothing went out." : outcome === "unknown" ? "Gmail never said whether this went out." : queued ? "Waiting in the send queue, and nothing has gone out yet." : "Handing it to Gmail now."} back={EMAIL_TITLE} onBack={onBack} />
       <div className="pad-x"><div className={"card email-review-card email-outcome-" + outcome}>
         <div className="email-card-value">{draft.subject.trim() || NO_SUBJECT}</div>
         <dl className="email-review-facts">

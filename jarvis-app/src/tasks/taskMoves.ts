@@ -18,6 +18,7 @@
 // what the move actually does.
 
 import { recordReads } from "../ai/whatItSees";
+import { sendThisOnce } from "../ai/sendOnce";
 import type { AIService } from "../ai/AIService";
 import type { TaskData } from "../notes/types";
 import { breakdownPrompt, parseBreakdown } from "./breakdown";
@@ -121,7 +122,8 @@ export interface BreakdownResult {
   made: string[];
   // The task that was split, so the caller can offer a real Undo.
   original: TaskLike | null;
-  reason?: "no-ai" | "not-found";
+  /** "kept": the task is in a private area and he did not say Send This Once (ai/sendOnce.ts). Nothing was sent or changed. */
+  reason?: "no-ai" | "not-found" | "kept";
 }
 
 // BREAK IT DOWN. Asks for the steps, creates one task per step inheriting the
@@ -139,6 +141,7 @@ export async function breakDownTask(
   identity: string,
 ): Promise<BreakdownResult> {
   let steps: string[] = [];
+  if (!(await sendThisOnce(original?.data))) return { steps: [], made: [], original, reason: "kept" };
   try {
     const p = breakdownPrompt(text, identity);
     steps = parseBreakdown(await ai.complete([{ role: "user", content: p.user }], p.system, { reads: recordReads(original?.data, "tasks") }));

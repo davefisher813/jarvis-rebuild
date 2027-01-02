@@ -1,6 +1,7 @@
 import { KindGlyph } from "../../shared/anatomy";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useStrands } from "../../data/NotesProvider";
+import { useOptionalTasks, useStrands } from "../../data/NotesProvider";
+import { oldReceiptRecord } from "./oldReceipt";
 import { useAI } from "../../ai/useAI";
 import FiledRows from "../manual/FiledRows";
 import TodaySuggestions from "../../today/TodaySuggestions";
@@ -173,6 +174,17 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
 
   // C-39 / C-41: one read, for the panel's words and the rows' confidence.
   const read = useReadiness(strands);
+  // fine:92, finished: a receipt written before receipts held an id opens its record when the log names exactly one that is still
+  // there (oldReceipt.ts). His tasks are read once the sheet is open, and an unread list opens nothing.
+  const tasksSvc = useOptionalTasks();
+  const [liveTasks, setLiveTasks] = useState<ReadonlySet<string> | null>(null);
+  const needsTasks = openId !== null && !!tasksSvc;
+  useEffect(() => {
+    if (!needsTasks || !tasksSvc) return;
+    let live = true;
+    void tasksSvc.listTasks().then((all) => { if (live) setLiveTasks(new Set(all.map((t) => t.id))); }).catch(() => { /* unread: the receipts stay words */ });
+    return () => { live = false; };
+  }, [needsTasks, tasksSvc]);
   const watching = read.rows.filter((r) => isWatching(r.state));
   const visible = filter === "all" ? strands : filter === "watching" ? [] : strands.filter((s) => bucketFor(s, today) === filter);
   // The readiness row a watched strand came from, through the twin map, so a
@@ -542,13 +554,16 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
           {onHold(open, today) && <div className="conn-meta">Not Used Until You Say It Is Still True</div>}
           {/* A receipt is what happened and the day it did: one grey for the what, and the day in small caps (§AM F5), so
               the pair is not two of the same grey side by side. */}
-          {(open.data.evidence ?? []).map((e, i) => (
-            <div className="strand-receipt" key={i} {...(e.open && onOpenEntity ? pressable(() => { setOpenId(null); onOpenEntity(e.open!.kind, e.open!.id); }) : {})}>
-              <div className="r-what conn-meta">{receiptLine(open.data.derivation, e)}</div>
-              <span className="fact date">{monthDay(e.day)}</span>
-              {e.open && onOpenEntity && <span className="chev" />}
-            </div>
-          ))}
+          {(open.data.evidence ?? []).map((e, i) => {
+            const stands = e.open ?? (liveTasks ? oldReceiptRecord(open.data.derivation, e, read.window, liveTasks) : null);
+            return (
+              <div className="strand-receipt" key={i} {...(stands && onOpenEntity ? pressable(() => { setOpenId(null); onOpenEntity(stands.kind, stands.id); }) : {})}>
+                <div className="r-what conn-meta">{receiptLine(open.data.derivation, e)}</div>
+                <span className="fact date">{monthDay(e.day)}</span>
+                {stands && onOpenEntity && <span className="chev" />}
+              </div>
+            );
+          })}
           {/* C-43: where this fact is read, from the static map. ONE FACT, ONE RUN (§AK, 2026-09-21): a list in one fact,
               the same words and the same shape the row wears on the Brain hub, not a plain grey per surface. */}
           <div className="strand-used">

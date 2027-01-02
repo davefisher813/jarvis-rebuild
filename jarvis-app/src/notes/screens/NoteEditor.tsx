@@ -22,7 +22,7 @@ import { pickFileText } from "../../ai/filing";
 import type { BrainMemoryCategory } from "../../ai/brainMemory";
 import RowActionSheet from "../../shared/RowActionSheet";
 import AISheet from "./AISheet";
-import { AI_ACTIONS, runAction, type AIActionKey } from "../aiActions";
+import { AI_ACTIONS, NotSent, runAction, type AIActionKey } from "../aiActions";
 import { parseMarkdown } from "../markdown";
 import type { AIService } from "../../ai/AIService";
 import { copyText } from "../../shared/shareText";
@@ -388,6 +388,7 @@ export default function NoteEditor({
       const result = await runAction(ai, action, sel.text, note);
       setAiRun((cur) => (cur && cur.action === action && cur.from === sel.from ? { ...cur, result } : cur));
     } catch (e) {
+      if (e instanceof NotSent) { setAiRun((cur) => (cur && cur.action === action && cur.from === sel.from ? null : cur)); return; }
       setAiRun((cur) => (cur && cur.action === action && cur.from === sel.from ? { ...cur, error: e instanceof Error && e.message ? e.message : "HAiGEN could not answer" } : cur));
     }
   };

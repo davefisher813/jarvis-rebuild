@@ -108,6 +108,9 @@
 .ruled .card .notice-swipe:has(> [style*="translateX"]:not([style*="translateX(0px)"])) > .notice-card,
 .ruled .card .task-swipe:has(> [style*="translateX"]:not([style*="translateX(0px)"])) > .task-row,
 .ruled .card .task-swipe:has(> [style*="translateX"]:not([style*="translateX(0px)"])) > .rem-row { background-color: var(--surface-1); }
+/* AND SO IS A WRAPPED LINE THAT SLIDES RIGHT (28 December 2026, the Trash's Restore): .swipe-row is glass in a ruled card (below), and it had
+   only ever moved left, off a tray. Sliding right it sits on the green rail, so while it is over the rail it takes the card's ground too. */
+.ruled .card .task-swipe:has(> .task-done-rail):has(> [style*="translateX"]:not([style*="translateX(-"]):not([style*="translateX(0px)"])) > .swipe-row { background-color: var(--surface-1); }
 /* THE DONE RAIL IS THE RIGHT SWIPE'S GROUND, NOT THE LEFT'S (Dave 2026-10-05, a Today row slid open showed a green Done
    rail where the row used to be). The un-hide above shows every reveal while a row moves; the leading rail sits at the left
    edge, which a leftward slide uncovers, so it stays hidden whenever the row has moved left. */

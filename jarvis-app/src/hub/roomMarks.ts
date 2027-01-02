@@ -37,8 +37,25 @@ export function markRoom(owner: string | null, id: string, about: { who: string;
   const marks = { ...had };
   if (next.star || next.pin || next.react) marks[id] = next; else delete marks[id];
   cache = { owner, marks };
+  keep(owner, marks);
+  made.forEach((f) => f(owner, id, marks[id] ?? null));
+}
+function keep(owner: string, marks: RoomMarks): void {
   try { if (Object.keys(marks).length) localStorage.setItem(KEY + ":" + owner, JSON.stringify(marks)); else localStorage.removeItem(KEY + ":" + owner); } catch { /* it holds while the app is open */ }
   heard.forEach((f) => f());
+}
+
+// ACROSS HIS PHONES (0113, hub/roomMarksSync.ts). Whoever carries his marks to the server hears each one he makes here, and puts what
+// another phone of his made into this store. Nobody listening, as on a server without 0113, and a mark is on this phone as it always was.
+const made = new Set<(owner: string, id: string, mark: RoomMark | null) => void>();
+export function onRoomMark(f: (owner: string, id: string, mark: RoomMark | null) => void): () => void { made.add(f); return () => { made.delete(f); }; }
+/** What another phone of his made, put into this one. It is not a mark he made here, so nobody is told to carry it back. */
+export function putRoomMarks(owner: string | null, change: (had: RoomMarks) => RoomMarks): void {
+  if (!owner) return;
+  const had = roomMarks(owner), marks = change(had);
+  if (marks === had) return;
+  cache = { owner, marks };
+  keep(owner, marks);
 }
 
 // A Room message to go to, picked somewhere else (Starred Messages in his conversation). The Room takes it when it is on the screen.
@@ -48,4 +65,4 @@ export const takeRoomJump = (): string | null => { const id = owed; owed = null;
 export const useRoomJumpOwed = (): string | null => useSyncExternalStore(subscribe, () => owed);
 
 /** Tests only. */
-export function forgetRoomMarks(): void { cache = { owner: null, marks: NONE }; owed = null; }
+export function forgetRoomMarks(): void { cache = { owner: null, marks: NONE }; owed = null; made.clear(); }

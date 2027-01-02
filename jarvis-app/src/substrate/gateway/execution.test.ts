@@ -42,6 +42,23 @@ describe("the execution methods", () => {
     expect(calls[calls.length - 1]).toEqual({ fn: "continuity_request", args: { p_owner: OWNER, p_connection: CONN, p_request: { request_id: "op-1", operation: "task.create", payload: { text: "Draft the plan", due: "2026-12-22" }, reason: "Due Monday" } } });
   });
 
+  it("M076: a request may carry its alternative, as words beside the payload and never inside it", async () => {
+    const { deps, calls } = rig(HELPER, { continuity_request: { id: "r1", status: "pending", approval: "card" } });
+    const ask = (more: Record<string, unknown>) => handleAgentRequest(post("request", { request_id: "op-1", operation: "task.create", payload: { text: "Draft the plan" }, ...more }), deps);
+    expect((await ask({ reason: "Due Monday", alternative: "  I will remind you Friday instead  " })).status).toBe(202);
+    expect(calls[calls.length - 1]!.args.p_request).toEqual({ request_id: "op-1", operation: "task.create", payload: { text: "Draft the plan" }, reason: "Due Monday", alternative: "I will remind you Friday instead" });
+    // Without one the call is exactly what it was before: a server that has no 0108 sees nothing new.
+    expect((await ask({})).status).toBe(202);
+    expect(calls[calls.length - 1]!.args.p_request).toEqual({ request_id: "op-1", operation: "task.create", payload: { text: "Draft the plan" } });
+    // Bounded, words only, and never a key of the payload (that would make it part of what he approves).
+    const before = calls.filter((c) => c.fn === "continuity_request").length;
+    expect((await ask({ alternative: "a".repeat(501) })).status).toBe(422);
+    expect((await ask({ alternative: { operation: "task.create" } })).status).toBe(422);
+    expect((await handleAgentRequest(post("request", { request_id: "op-1", operation: "task.create", payload: { text: "x", alternative: "y" } }), deps)).status).toBe(422);
+    expect(calls.filter((c) => c.fn === "continuity_request")).toHaveLength(before);
+    expect((await ask({ alternative: "a".repeat(500) })).status).toBe(202);
+  });
+
   it("a read-only agent, or one not verified to propose, is refused before the database", async () => {
     const ro = rig({ mode: "read_only", caps: ["read_context", "propose"] });
     expect((await handleAgentRequest(post("request", { request_id: "op-1", operation: "task.create", payload: { text: "x" } }), ro.deps)).status).toBe(403);

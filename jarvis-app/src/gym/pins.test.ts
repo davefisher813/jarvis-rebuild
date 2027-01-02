@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { pinLabel, nextPinnedDay, WEEKDAY_ABBR, missedDays } from "./pins";
+import { pinLabel, nextPinnedDay, WEEKDAY_ABBR, missedDays, programWeekNow, todayDow } from "./pins";
 import type { ProgramDay } from "./types";
 
 const day = (id: string, pinDays?: number[]): ProgramDay =>
@@ -69,5 +69,85 @@ describe("missedDays", () => {
     expect(missedDays(program, [done("2026-12-07"), done("2026-12-16", "other")], week, "2026-12-20").map((m) => m.date)).toEqual(["2026-12-14"]);
     expect(missedDays(program, [], week, "2026-12-20")).toEqual([]);
     expect(missedDays(null, [], week, "2026-12-20")).toEqual([]);
+  });
+});
+
+// M090 on a plan of several weeks (29 December 2026). Every date is built from the clock: the Wednesday of the week it is run in is "today",
+// so Monday and Tuesday are always this calendar week's earlier days.
+describe("missedDays on a program of several weeks", () => {
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const noon = new Date(); noon.setHours(12, 0, 0, 0);
+  const mon = new Date(noon); mon.setDate(mon.getDate() - todayDow(mon));
+  /** A day of this calendar week (0 = Monday), or of a week before it (`weeksBack`). */
+  const at = (dow: number, weeksBack = 0) => { const d = new Date(mon); d.setDate(d.getDate() + dow - 7 * weeksBack); return iso(d); };
+  const today = at(2); // Wednesday
+  const lastSeven = [at(3, 1), at(4, 1), at(5, 1), at(6, 1), at(0), at(1), at(2)];
+  const ex = [{ id: "e", name: "Bench", kind: "weight_reps" as const, sets: [] }];
+  const pday = (id: string, name: string, pinDays?: number[]) => ({ id, name, exercises: ex, ...(pinDays ? { pinDays } : {}) });
+  const three = { id: "p", data: { name: "Block", weeks: [
+    { id: "w1", label: "Week 1", days: [pday("a1", "Push One", [0]), pday("b1", "Pull One", [1]), pday("c1", "Legs One", [3])] },
+    { id: "w2", label: "Week 2", days: [pday("a2", "Push Two", [0]), pday("b2", "Pull Two", [1]), pday("c2", "Legs Two", [3])] },
+    { id: "w3", label: "Week 3", days: [pday("a3", "Push Three", [0]), pday("b3", "Pull Three", [1]), pday("c3", "Legs Three", [3])] },
+  ] } };
+  const done = (date: string, dayId: string, programId = "p") => ({ id: date + dayId, data: { programId, dayId, dayName: dayId, date, startedAt: 0, endedAt: 0, exercises: [] } });
+
+  it("the week today is: the newest workout's week while it is this calendar week", () => {
+    expect(programWeekNow(three, [done(at(0, 1), "a1"), done(at(0), "a2")], today)).toBe(1);
+    expect(programWeekNow(three, [done(at(0), "a1")], today)).toBe(0);
+  });
+
+  it("the week rolls over with the calendar: last trained in an earlier week, today is the week after it", () => {
+    expect(programWeekNow(three, [done(at(3, 1), "c1")], today)).toBe(1);
+    expect(programWeekNow(three, [done(at(3, 1), "c2")], today)).toBe(2);
+    // After the last week the first comes round again.
+    expect(programWeekNow(three, [done(at(3, 1), "c3")], today)).toBe(0);
+    // A calendar week with nothing in it does not move the plan on by itself: he picks up at the next week.
+    expect(programWeekNow(three, [done(at(3, 3), "c1")], today)).toBe(1);
+  });
+
+  it("no week is claimed for a program he has never trained from, or whose logged day is gone", () => {
+    expect(programWeekNow(three, [], today)).toBeNull();
+    expect(programWeekNow(three, [done(at(0), "x", "other")], today)).toBeNull();
+    expect(programWeekNow(three, [done(at(0), "removed-day")], today)).toBeNull();
+    expect(programWeekNow(null, [], today)).toBeNull();
+  });
+
+  it("Missed is a day of the current program week, pinned earlier in this calendar week, with no workout that day", () => {
+    // Trained Thursday of last week from week 1, nothing yet this week: this is week 2, and Monday and Tuesday of it passed.
+    const m = missedDays(three, [done(at(3, 1), "c1")], lastSeven, today);
+    expect(m.map((x) => [x.date, x.day.name])).toEqual([[at(0), "Push Two"], [at(1), "Pull Two"]]);
+  });
+
+  it("a day he trained on is not missed, whichever workout it was, and today never is", () => {
+    const m = missedDays(three, [done(at(3, 1), "c1"), done(at(0), "a2")], lastSeven, today);
+    expect(m.map((x) => [x.date, x.day.name])).toEqual([[at(1), "Pull Two"]]);
+    expect(missedDays(three, [done(at(3, 1), "c1"), done(at(0), "a2"), done(at(1), "b2")], lastSeven, today)).toEqual([]);
+    // Wednesday's own pin is today: not missed until the day is over.
+    const wed = { id: "p", data: { name: "Block", weeks: [{ id: "w1", label: "Week 1", days: [pday("a1", "Push One", [2])] }, { id: "w2", label: "Week 2", days: [pday("a2", "Push Two", [2])] }] } };
+    expect(missedDays(wed, [done(at(2, 1), "a1")], lastSeven, today)).toEqual([]);
+  });
+
+  it("says nothing about an earlier calendar week: which program week that was is not known", () => {
+    // Last trained Thursday a fortnight ago. Last week's days are in the seven handed in and are left alone.
+    const m = missedDays(three, [done(at(3, 2), "c1")], lastSeven, today);
+    expect(m.every((x) => x.date >= at(0))).toBe(true);
+    expect(m.map((x) => x.day.name)).toEqual(["Push Two", "Pull Two"]);
+  });
+
+  it("nothing is missed in a program he has not started, and a program with no pins never has a missed day", () => {
+    expect(missedDays(three, [], lastSeven, today)).toEqual([]);
+    const loose = { id: "p", data: { name: "Loose", weeks: [{ id: "w1", label: "Week 1", days: [pday("a1", "Push One"), pday("b1", "Pull One")] }, { id: "w2", label: "Week 2", days: [pday("a2", "Push Two")] }] } };
+    expect(missedDays(loose, [done(at(3, 1), "a1")], lastSeven, today)).toEqual([]);
+    const looseOne = { id: "p", data: { name: "Loose", weeks: [{ id: "w1", label: "Week 1", days: [pday("a1", "Push One")] }] } };
+    expect(missedDays(looseOne, [done(at(3, 2), "a1")], lastSeven, today)).toEqual([]);
+  });
+
+  it("a one-week program is read as it always was, last week's days included", () => {
+    const one = { id: "p", data: { name: "One", weeks: [{ id: "w", label: "Week 1", days: [pday("d1", "Push", [0, 3])] }] } };
+    expect(programWeekNow(one, [], today)).toBe(0);
+    // Used a fortnight ago: last Thursday and this Monday both passed with nothing.
+    expect(missedDays(one, [done(at(0, 2), "d1")], lastSeven, today).map((x) => x.date)).toEqual([at(3, 1), at(0)]);
+    expect(missedDays(one, [done(at(0, 2), "d1"), done(at(3, 1), "d1")], lastSeven, today).map((x) => x.date)).toEqual([at(0)]);
+    expect(missedDays(one, [], lastSeven, today)).toEqual([]);
   });
 });
