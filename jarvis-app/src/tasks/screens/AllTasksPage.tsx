@@ -11,6 +11,7 @@ import { lineMark } from "../../shared/lineIcons";
 import { titleCase } from "../../shared/casing";
 import { ENTITY_TASK } from "../../notes/types";
 import type { WaitingItem } from "../../substrate/waiting/types";
+import GymSwipeRow from "../../gym/GymSwipeRow";
 import { TaskRow } from "./TasksPage";
 import type { TaskItem } from "../TasksService";
 import { allTasksLead, DONE_FIRST, openCount, type AllTasks } from "../allTasks";
@@ -46,7 +47,7 @@ export interface AllTasksMany {
   onMove: (ids: string[], value: string) => void;
 }
 
-export default function AllTasksPage({ groups, waiting, today, loading, loadFailed, onRetryLoad, onNew, onAddWaiting, onOpenWaiting, onOpenPlace, rows, goTo, many, deleted }: {
+export default function AllTasksPage({ groups, waiting, today, loading, loadFailed, onRetryLoad, onNew, onAddWaiting, onOpenWaiting, onHandleWaiting, onOpenPlace, rows, goTo, many, deleted }: {
   groups: AllTasks;
   /** What he is waiting on from somebody, still open, soonest follow-up first. */
   waiting: WaitingItem[];
@@ -55,6 +56,8 @@ export default function AllTasksPage({ groups, waiting, today, loading, loadFail
   onNew: () => void;
   onAddWaiting: () => void;
   onOpenWaiting: (id: string) => void;
+  /** A swipe right on a Waiting line, and its held menu: Mark Handled, as on the line's own sheet, with the caller's Undo. */
+  onHandleWaiting?: (id: string) => void;
   rows: AllTasksRows;
   /** A door that asked for one group (the menu's Waiting On): the page opens with that head at the top, once. */
   goTo?: "waiting" | null;
@@ -129,10 +132,16 @@ export default function AllTasksPage({ groups, waiting, today, loading, loadFail
             {groups.waiting.length > 0 && list(groups.waiting)}
             {waiting.length > 0 && (
               <div className="pad-x"><div className="core-lines">
+                {/* A WAITING LINE SWIPES LIKE THE TASKS AROUND IT (his swipe order of 28 December 2026): right is
+                    its one finish, Handled, the same act as Mark Handled on the sheet its tap opens, with that act's Undo. No left: it has no delete. */}
                 {waiting.map((w) => (
-                  <CoreLine key={w.id} mark={lineMark("clock")} title={titleCase(w.data.title)} onOpen={() => onOpenWaiting(w.id)}
+                  <GymSwipeRow key={w.id} name={titleCase(w.data.title)} enabled={!sel.active}
+                    complete={onHandleWaiting ? { label: "Handled", run: () => onHandleWaiting(w.id) } : null}
+                    menu={onHandleWaiting ? [{ label: "Open", onPick: () => onOpenWaiting(w.id) }, { label: "Mark Handled", onPick: () => onHandleWaiting(w.id) }] : []}>
+                  <CoreLine mark={lineMark("clock")} title={titleCase(w.data.title)} onOpen={() => onOpenWaiting(w.id)}
                     {...(w.data.followUpOn && w.data.followUpOn <= today ? { tone: "due" as const } : {})}
                     facts={[w.data.counterpartyDisplay ? "From " + w.data.counterpartyDisplay : null, w.data.followUpOn ? (w.data.followUpOn <= today ? "Follow Up Now" : "Follow Up " + shortDay(w.data.followUpOn)) : null]} />
+                  </GymSwipeRow>
                 ))}
               </div></div>
             )}

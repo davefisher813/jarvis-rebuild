@@ -41,7 +41,7 @@ describe("the footer every bulk sender appends", () => {
       "",
       "Copyright © 2026 RushOrderTees, All rights reserved.",
       "",
-      "This message was sent to davefisher813@gmail.com",
+      "This message was sent to you@example.com",
       "",
       "No longer interested? Unsubscribe ( https://x.com/u )",
     ].join("\n");

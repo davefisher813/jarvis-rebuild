@@ -72,7 +72,7 @@ import {
   ALL_CHIP, ARCHIVED, AREAS_LABEL, CAPTURE_KIND, CAPTURE_TITLE, EMAIL_TITLE, EMPTY_ACCOUNTS, EMPTY_FILTER, EMPTY_INBOX, FIND_DETAILS, HIDE_DISMISSED, MESSAGE_TITLE, NOT_NOW,
   NO_CLIENT, LOAD_FAILED_TITLE, OFFLINE_LINE, PULL_HINT, REAUTH_LINE, RECONNECT, REFRESHING, REFRESH_FAILED, REFRESH_LABEL, REMEMBER, RETRY, SEARCH_LABEL, SHOW_DISMISSED, SUGGEST_TITLE,
   TRASHED, UNDO, PUT_BACK, RESTORED, UNSUPPORTED_ACTION, foundLine, type Segment,
-  COMPOSE_LABEL, DRAFT_DISCARDED, DRAFT_KEPT, DRAFT_SAVED, DRAFT_SAVED_HERE, NOT_SENT_TITLE, NOW_CONFIRMED, SENT_TITLE, STILL_UNKNOWN, UNKNOWN_TITLE, SENDING_LINE, UNDONE_LINE,
+  COMPOSE_LABEL, DRAFT_DISCARDED, DRAFT_KEPT, DRAFT_SAVED, DRAFT_SAVED_HERE, NOT_SENT_TITLE, NOW_CONFIRMED, SENT_TITLE, STILL_UNKNOWN, UNKNOWN_TITLE, SENDING_LINE, QUEUED_BADGE, UNDONE_LINE,
   REVIEW_OPEN, reviewItemsLine, WAITING_TITLE, waitingDeleted,
   ACCOUNT_PICK_TITLE, ALL_ACCOUNTS_PICK, CANCEL, INBOX_TITLE, ALL_MAIL, unreadLine, MOVE_TO_SECTION, MOVED_BACK, movedToLine, NOTHING_SELECTED, PUT_BACK_SECTION, RECONNECT_FIRST, RETRY_FAILED, SEARCH_PLACEHOLDER, SELECT,
   SIGN_IN_FIRST, VIEW_DATE, VIEW_GROUPED, VIEW_LABEL, WHY_SECTION, selectAllLoaded, selectedWord,
@@ -113,7 +113,7 @@ import { useReconnect } from "./useReconnect";
 import { useOptionalGoogle } from "../connections/google/GoogleSession";
 import { useIncidentLedger } from "../connections/useConnectionAnnouncements";
 import { bannerModels, recoveryNotes } from "../connections/incidentView";
-import { emptyFields, fieldsOf, getDraft, listDrafts, newLocalKey, outcomeOf, pausedOpenTarget, reconcileSend, reopenDraft, replyFields, saveDraft, sendApproved, withSignature, type DraftFields, type DraftRow, type LocalDraft, type Review } from "./drafts";
+import { emptyFields, fieldsOf, getDraft, isQueued, listDrafts, newLocalKey, outcomeOf, pausedOpenTarget, reconcileSend, reopenDraft, replyFields, saveDraft, sendApproved, withSignature, type DraftFields, type DraftRow, type LocalDraft, type Review } from "./drafts";
 import EmailToday from "../today/EmailToday";
 import WaitingDetail, { type FollowUpStart } from "./WaitingDetail";
 import { localDate, pausedSends, reviewCount, reviewList, threadsLatest, type EmailFocus, type LatestInThread, type PausedSends } from "./waiting";
@@ -168,7 +168,7 @@ type Screen =
   // Slice 08: one waiting record.
   | { kind: "waiting"; id: string };
 
-const outcomeTitle = (d: DraftRow): string => { const o = outcomeOf(d); return o === "sent" ? SENT_TITLE : o === "unknown" ? UNKNOWN_TITLE : o === "failed" ? NOT_SENT_TITLE : SENDING_LINE; };
+const outcomeTitle = (d: DraftRow): string => { const o = outcomeOf(d); return o === "sent" ? SENT_TITLE : o === "unknown" ? UNKNOWN_TITLE : o === "failed" ? NOT_SENT_TITLE : isQueued(d) ? QUEUED_BADGE : SENDING_LINE; };
 
 /** Where a message opened from the contact sheet goes back to: the place the sheet was opened over (a message keeps its own). */
 const messageFrom = (s: Screen): "inbox" | "search" | "review" => (s.kind === "message" ? s.from : s.kind === "search" ? "search" : s.kind === "reviewList" ? "review" : "inbox");

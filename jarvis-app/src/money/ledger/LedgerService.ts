@@ -1,5 +1,6 @@
 import type { Store, ItemData } from "@core";
 import { addDays } from "../../schedule/calendar";
+import { cleared } from "../../data/trash";
 import { ENTITY_MONEY_TX, type TrackerTx, type TrackerTxData } from "../tracker";
 import { assertWritable, buildBill, confirmRecurrence, correctBill, markPaid, unmarkPaid, type BillCorrection, type BillInput } from "./bill";
 import { parseCents } from "./cents";
@@ -150,7 +151,11 @@ export class LedgerService {
     if (!cur) return null;
     if (cur.data.paidEvidence?.type === "transaction") {
       const tx = await this.getTx(cur.data.paidEvidence.transactionId);
-      if (tx && tx.data.paysBillId === id) await this.put(ENTITY_MONEY_TX, tx.id, { paysBillId: null, history: appended(tx.data.history, entry("user", "unmatched", { paysBillId: { from: id } }, this.now)) });
+      if (tx && tx.data.paysBillId === id) {
+        await this.put(ENTITY_MONEY_TX, tx.id, { paysBillId: null, history: appended(tx.data.history, entry("user", "unmatched", { paysBillId: { from: id } }, this.now)) });
+        // The copy in the Trash keeps what was cleared, so a Restore can put it back (M050; data/trash.ts).
+        cleared(id, { on: tx.id, field: "paysBillId", was: id, log: "matched to a bill" });
+      }
     }
     await this.store.delete(this.ownerId, id);
     this.onEvent({ type: "entity.deleted", entityType: ENTITY_MONEY_BILL, entityId: id });

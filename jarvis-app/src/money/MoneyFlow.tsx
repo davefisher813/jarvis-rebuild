@@ -50,6 +50,8 @@ import { Calendar, FolderKanban, Clock, Check as CheckGlyph } from "../shared/ic
 import { FormSheet, Group, FieldRow, MenuRow, DeleteRow } from "../shared/FormSheet";
 import { pressable } from "../shared/pressable";
 import MoneyRow, { type RowVerb } from "./MoneyRow";
+import { PendingEntryMark } from "../shared/PendingMark";
+import { ENTITY_PROFILE } from "../profile/types";
 import { useDeleteAsk } from "../shared/useDeleteAsk";
 import RowActionSheet, { type RowAction } from "../shared/RowActionSheet";
 import RowCtxAction from "../shared/RowCtxAction";
@@ -1027,6 +1029,9 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
                       onOpen={() => setEnvSheet({ kind: "edit", id: e.id })}>
                       <RowMark kind="money" /><div className="task-title"><span className="task-name">{titleCase(e.name)}</span></div>
                       <span className="money-amt">{formatMoney(e.amount)}</span>
+                      {/* STILL ON THE PHONE (M096, fine:48; Dave, 28 December 2026: "Pending on ... set-asides"). A set-aside is an entry in the profile
+                          record, not a row that saves by itself: it wears the mark while a held save of the profile changes THIS one. */}
+                      <PendingEntryMark entityType={ENTITY_PROFILE} field="envelopes" id={e.id} what={titleCase(e.name)} />
                     </MoneyRow>
                   ))}
                 </div></div>

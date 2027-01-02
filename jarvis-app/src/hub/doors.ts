@@ -4,9 +4,15 @@
 // list of names in code, and nothing here promises a time: a door that is not there is said as it is.
 import { callCommand, type CommandResult, type RpcClient } from "../substrate/commands/errors";
 import type { HubAgent, RoomState } from "./hubClient";
+import { DOOR_NEEDS } from "../intake/words";
 
 /** One door as the server tells it: whose connection, the name it answers to (none on a door that is its assistant's only one), and whether it is on. */
-export interface Door { connection_id: string; name: string; seat: string | null; kind: string; on: boolean; leads: boolean }
+export interface Door {
+  connection_id: string; name: string; seat: string | null; kind: string; on: boolean; leads: boolean;
+  /** 0110: whether the server holds what this door needs to work (its start key, its address, the mail sender). False: it cannot wake
+   *  anyone yet. Null or absent: the server has not said (no 0110, or its worker has not reported in a day), and nothing is claimed. */
+  ready?: boolean | null;
+}
 
 /** His doors. A database without 0107 has no such list: that is `null`, never an empty list, and the Room draws as it did. */
 export async function roomDoors(client: RpcClient): Promise<Door[] | null> {
@@ -16,7 +22,10 @@ export async function roomDoors(client: RpcClient): Promise<Door[] | null> {
 
 /** What his message does on the way to someone. here: a session is holding the line and has it at once. wakes: a door is pressed and a
  *  session starts. later: nothing can start one, and it is read at that assistant's next check-in. */
-export type Reach = "here" | "wakes" | "later";
+export type Reach = "here" | "wakes" | "later" | "looks" | "unset";
+/** What a door that is on does with a message for it (0110). unset: the server says it lacks what the door needs, so nothing can be
+ *  started by it yet. looks: a poll door, whose own machine asks for its knock on a loop; nothing is pressed. */
+const doorReach = (d: Door): Reach => (d.ready === false ? "unset" : d.kind === "poll" ? "looks" : "wakes");
 export interface Pick {
   /** Stable for a list and for what the box keeps: the connection, and the seat when one is named. */
   key: string;
@@ -47,12 +56,12 @@ export function picks(agents: readonly HubAgent[], doors: readonly Door[] | null
     ].map((s) => s.trim()))].filter((s, i, all) => all.findIndex((x) => same(x, s)) === i);
     if (named.length === 0) {
       out.push({ key: pickKey(a.connection_id, null), id: a.connection_id, seat: null, name: a.display_name,
-        reach: seats.some((s) => s.state === "holding") ? "here" : doors === null ? null : mine.some((d) => d.leads || !d.seat) ? "wakes" : "later" });
+        reach: seats.some((s) => s.state === "holding") ? "here" : doors === null ? null : ((d) => (d ? doorReach(d) : "later"))(mine.find((d) => d.leads || !d.seat)) });
       continue;
     }
     for (const seat of named) {
       out.push({ key: pickKey(a.connection_id, seat), id: a.connection_id, seat, name: seat,
-        reach: holding(seat) ? "here" : doors === null ? null : mine.some((d) => d.seat && same(d.seat, seat)) ? "wakes" : "later" });
+        reach: holding(seat) ? "here" : doors === null ? null : ((d) => (d ? doorReach(d) : "later"))(mine.find((d) => !!d.seat && same(d.seat, seat))) });
     }
   }
   return out;
@@ -63,4 +72,24 @@ export const REACH_WORDS: Record<Reach, string> = {
   here: "Here Now",
   wakes: "Your Message Wakes It",
   later: "Reads It at Its Next Check-In",
+  looks: "Picked Up at Its Next Look",
+  unset: "Can’t Be Woken Yet",
 };
+
+/** Who Is Here says it too: an assistant that is not here and whose door cannot work yet is not drawn as merely away. */
+export function withDoor<T extends { state: { text: string; tone?: string }; at: string }>(line: T, pick: Pick | undefined | null): T {
+  if (pick?.reach !== "unset" || line.state.text.startsWith("Here")) return line;
+  return { ...line, state: { text: REACH_WORDS.unset, tone: "warn" as const }, at: "" };
+}
+
+/** A DOOR THAT CANNOT WORK IS A PROBLEM WITH ITS FIX (0110; Dave, 26 December 2026: "Just don't give me problems without solutions all day").
+ *  One per door that is on and that the server says lacks a setting. No tap of his can mend it (the settings are on the server), so its fix
+ *  is Hand It to the Team: `says` is what his agents read, and it names each missing setting by its NAME, never a value. */
+export interface DoorTrouble { key: string; name: string; title: string; why: string; says: string }
+const WHY: Record<string, string> = { wake_email: "Its Wake Email Has No Sender", webhook: "Its Wake Address Is Not Set", claude_task: "Its Start Key Is Not Set" };
+export function doorTrouble(doors: readonly Door[] | null): DoorTrouble[] {
+  return (doors ?? []).filter((d) => d.on && d.ready === false && WHY[d.kind]).map((d) => {
+    const why = WHY[d.kind]!, title = `${d.name} Can’t Be Woken Yet`;
+    return { key: `${d.connection_id}/${(d.seat ?? "").toLowerCase()}`, name: d.name, title, why, says: `${title}. ${why}. ${DOOR_NEEDS[d.kind] ?? ""}`.trim() };
+  });
+}

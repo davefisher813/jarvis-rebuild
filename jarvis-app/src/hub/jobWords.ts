@@ -4,6 +4,7 @@
 
 import type { HubAgent, WorkRequest } from "./hubClient";
 import { readUndo, type JobUndo } from "../chat/tools/jobUndo";
+import { DELETE_WORDS, deleteCount, isDeleteRequest, readDeletePayload, readDeleteUndo, type DeleteUndo } from "./deleteRequest";
 import { momentFacts } from "./hubWords";
 import { weekdayShortDate } from "../shared/dateFormat";
 
@@ -18,11 +19,20 @@ export const JOB_WORDS = {
 type Payload = { text?: string; decision?: string; change?: { text?: string; due?: string | null; priority?: string | null; done?: boolean } };
 const pay = (r: WorkRequest): Payload => (r.payload && typeof r.payload === "object" ? r.payload as Payload : {});
 
-const ASK: Record<WorkRequest["operation"], { title: string; act: string; past: string }> = {
+const ASK: Record<Exclude<WorkRequest["operation"], "record.delete">, { title: string; act: string; past: string }> = {
   "task.create": { title: "Add a Task", act: "Add Task", past: "Added a Task" },
   "task.update": { title: "Change a Task", act: "Make Change", past: "Changed a Task" },
   "decision.capture": { title: "Save a Decision", act: "Save Decision", past: "Saved a Decision" },
 };
+/** A DELETE REQUEST (0121). Its card in the Room says how many and which, and its chip opens the full card: a delete is approved only
+ *  where every record is named, never from a chip. `past` counts what really went, from the settled record. */
+function askOf(r: WorkRequest): { title: string; act: string; past: string } {
+  if (!isDeleteRequest(r)) return ASK[r.operation as keyof typeof ASK];
+  const asked = deleteCount(r.payload);
+  const res = r.result && typeof r.result === "object" ? r.result as { skipped?: unknown } : {};
+  const went = Math.max(0, asked - (Array.isArray(res.skipped) ? res.skipped.length : 0));
+  return { title: DELETE_WORDS.ask(asked), act: DELETE_WORDS.review, past: went > 0 ? DELETE_WORDS.past(went) : DELETE_WORDS.ask(asked) };
+}
 
 /** What a change to a task does, in his words: "Due Fri, Dec 26", "Mark It Done". */
 function changeWords(c: NonNullable<Payload["change"]>): string {
@@ -36,6 +46,7 @@ function changeWords(c: NonNullable<Payload["change"]>): string {
 
 /** The second line: what the job is about, from the record. */
 function about(r: WorkRequest): string {
+  if (isDeleteRequest(r)) return (readDeletePayload(r.payload)?.items ?? []).map((i) => `“${i.title.trim()}”`).join(", ") || (r.reason ?? "");
   const p = pay(r);
   if (r.operation === "task.create") return p.text ?? r.work_title ?? "";
   if (r.operation === "decision.capture") return p.decision ?? "";
@@ -52,16 +63,16 @@ function when(iso: string | null, now: Date): string {
 
 export interface WaitingCard { id: string; lines: [string, string]; who: string; at: string; act: string; request: WorkRequest }
 export function waitingCard(r: WorkRequest, now: Date = new Date()): WaitingCard {
-  const a = ASK[r.operation];
+  const a = askOf(r);
   // The task's own words in quotes (Tyrion, Dec 21), so "Add Task" plainly adds a task and does not send the invoice.
   const what = about(r);
   return { id: r.id, lines: [a.title, what && r.operation === "task.create" ? `“${what}”` : what], who: r.agent, at: when(r.created_at, now), act: a.act, request: r };
 }
 
-export interface DoneCard { id: string; lines: [string, string]; who: string; state: { text: string; tone?: "warn" } | null; at: string; undo: JobUndo | null }
+export interface DoneCard { id: string; lines: [string, string]; who: string; state: { text: string; tone?: "warn" } | null; at: string; undo: JobUndo | DeleteUndo | null }
 /** A settled job. Undo only on a done one whose record kept what Undo needs; an undone, declined or failed job has nothing to put back. */
 export function doneCard(r: WorkRequest, now: Date = new Date()): DoneCard {
-  const a = ASK[r.operation];
+  const a = askOf(r);
   const res = r.result && typeof r.result === "object" ? r.result as { receipt?: string; undo?: unknown } : {};
   const receipt = typeof res.receipt === "string" ? res.receipt.replace(/^[^:]{1,40}:\s*/, "") : "";
   const second = about(r) || receipt;
@@ -70,10 +81,12 @@ export function doneCard(r: WorkRequest, now: Date = new Date()): DoneCard {
     : r.status === "failed" ? { text: "Could Not Be Made", tone: "warn" }
     : r.status === "declined" ? { text: "You Said Not Now" }
     : r.status === "stale" ? { text: "Went Stale" }
+    // A delete that left some alone says so beside the count: "1 Already Gone".
+    : isDeleteRequest(r) && typeof res.receipt === "string" && res.receipt.includes(" · ") ? { text: res.receipt.split(" · ")[1]! }
     : null;
   return {
     id: r.id, lines: [r.status === "done" ? a.past : a.title, second], who: r.agent, state,
-    at: when(r.settled_at ?? r.decided_at, now), undo: r.status === "done" ? readUndo(res.undo) : null,
+    at: when(r.settled_at ?? r.decided_at, now), undo: r.status !== "done" ? null : isDeleteRequest(r) ? readDeleteUndo(res.undo) : readUndo(res.undo),
   };
 }
 

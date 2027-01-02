@@ -503,17 +503,19 @@ describe("Compose, review and outcome", () => {
     const sending = outcome(sent({ send_state: "sending", outbox_state: "pending", sent_action_id: null }));
     expect(sending.container.querySelector(".email-review-card .email-card-detail, .email-review-card .facts, .email-review-card .conn-meta")).toBeNull();
   });
-  it("Waiting to Send: Not Sent Yet is the one amber fact, the seconds are white, Undo is the one action; no pill, no empty note (catalog gate, Email v1)", () => {
+  // AMENDED 28 December 2026 (Dave: "Queued on mail"; fine:85 "Queued, sent, failed with retry"). Queued leads the line and is its one amber; Not
+  // Sent Yet is still said, as the one grey after it; where the hold stands (the seconds, then Preparing to Send) is the white fact.
+  it("Waiting to Send: Queued is the one amber fact, Not Sent Yet the one grey, the seconds are white, Undo is the one action; no pill, no empty note (catalog gate, Email v1)", () => {
     const held = (o: Partial<import("./useHeldSend").HeldState> = {}) => ({ phase: "held" as const, seconds: 24, note: null, status: null, undoing: false, ...o });
     const h = render(<HeldSendScreen held={held()} subject="Re: Transcript" from="dave@example.test" recipients={["coach@example.test"]} onUndo={noop} onBack={noop} />);
-    expect(texts(h.container, ".email-review-card .conn-meta .fact")).toEqual(["Not Sent Yet", "24s"]);
+    expect(texts(h.container, ".email-review-card .conn-meta .fact")).toEqual(["Queued", "Not Sent Yet", "24s"]);
     expect(h.container.querySelector(".conn-meta .fact")).toHaveClass("warn");
     expect(h.container.querySelector(".email-note")).toBeNull();
     expect(h.container.querySelectorAll(".btn").length).toBe(1);
     expect(catalogViolations(h.container)).toEqual([]);
     cleanup();
     const p = render(<HeldSendScreen held={held({ phase: "preparing", seconds: 0 })} subject="" from="dave@example.test" recipients={["coach@example.test"]} onUndo={noop} onBack={noop} />);
-    expect(texts(p.container, ".email-review-card .conn-meta .fact")).toEqual(["Not Sent Yet", "Preparing to Send"]);
+    expect(texts(p.container, ".email-review-card .conn-meta .fact")).toEqual(["Queued", "Not Sent Yet", "Preparing to Send"]);
     expect(catalogViolations(p.container)).toEqual([]);
     cleanup();
     const sd = render(<HeldSendScreen held={held({ phase: "sending", seconds: 0 })} subject="x" from="dave@example.test" recipients={["coach@example.test"]} onUndo={noop} onBack={noop} />);

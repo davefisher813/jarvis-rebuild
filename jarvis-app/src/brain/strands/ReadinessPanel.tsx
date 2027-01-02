@@ -2,7 +2,9 @@ import { KindGlyph } from "../../shared/anatomy";
 import { useEffect, useState } from "react";
 import { supabase } from "../../auth/supabaseClient";
 import { useOptionalPeople } from "../../data/NotesProvider";
-import { readWindowWithSource, type WindowClient, type WindowRead } from "../window";
+import { readWindowWithSource, type WindowClient, type WindowRead, type WindowRow } from "../window";
+/** One empty window for every read that has not answered, so a reader keyed on it is not re-run by each draw. */
+const NO_ROWS: WindowRow[] = [];
 import { peopleForDerivation } from "../peopleFacts";
 import { readConsolidation } from "../nightly";
 import { daysSince } from "../recall";
@@ -50,6 +52,8 @@ export interface ReadinessRead {
   count: number;
   failed: boolean;
   loaded: boolean;
+  /** The window itself, as read: what an old receipt's record is looked for in (strands/oldReceipt.ts). */
+  window: WindowRow[];
 }
 
 /** THE LAST GOOD READ, kept by whoever outlives the screen (BrainFlow). The Brain hub remounts on every back from a
@@ -91,7 +95,7 @@ export function useReadiness(strands: Strand[], enabled = true, memo?: ReadMemo)
   }, [peopleSvc, enabled]);
 
   const rows = read ? readiness(read.rows, strands, people, Date.now()) : [];
-  return { rows, source: read?.source ?? "local", count: read?.rows.length ?? 0, failed, loaded: read !== null };
+  return { rows, source: read?.source ?? "local", count: read?.rows.length ?? 0, failed, loaded: read !== null, window: read?.rows ?? NO_ROWS };
 }
 
 const STATE_CLASS: Record<ReadinessState, string> = {

@@ -9,12 +9,15 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { Store, InMemoryAdapter } from "@core";
 import { LearnedRulesService } from "./LearnedRulesService";
+import { conversationDay, saidIn } from "./saidIn";
+import { ProfileService } from "../profile/ProfileService";
 import { ENTITY_LEARNED_RULE } from "./types";
 import { subscribeToast, hideToast, type ToastState } from "../shared/toast";
 
 const U = "user1";
-// M1, two separate conversations. "Dave, 22 December 2026: where a pick and the current app disagree, the pick wins."
-const later = (minutes = 60) => Date.now() + minutes * 60_000;
+// M1, two different conversations. "Dave, 22 December 2026: where a pick and the current app disagree, the pick wins." The main
+// conversation is one conversation a day (saidIn.ts), so "later" is the next day's unless a test says otherwise.
+const later = (minutes = 1440) => Date.now() + minutes * 60_000;
 
 function rig() {
   const store = new Store(new InMemoryAdapter());
@@ -237,27 +240,76 @@ describe("law: create() is one tap, one step, idempotent, and reverts on delete"
   });
 });
 
-describe("two separate conversations, one a day, and ninety days (M1, M3)", () => {
-  const say = (svc: LearnedRulesService, from: string, now?: number) => svc.recordCorrection("alias", "capture.category", from, "fam", "e", now);
-  it("the same correction twice in one sitting is one correction", async () => {
+describe("two different conversations, one a day, and ninety days (M1, M3)", () => {
+  const say = (svc: LearnedRulesService, from: string, now?: number, thread?: string | null) => svc.recordCorrection("alias", "capture.category", from, "fam", "e", now, { thread: thread ?? null });
+  /** Noon today on the phone's clock: far from five in the morning either way. */
+  const noon = () => { const d = new Date(); d.setHours(12, 0, 0, 0); return d.getTime(); };
+  const HOUR = 3_600_000, DAY = 86_400_000;
+  it("the same chat twice, an hour apart, is one conversation: no rule, however long it goes on", async () => {
     const { svc } = rig();
-    await say(svc, "practice");
-    expect(await say(svc, "practice", later(5))).toBeNull();
-    expect(await say(svc, "practice", later(40))).not.toBeNull();
+    const t = noon();
+    await say(svc, "practice", t, "chat-a");
+    expect(await say(svc, "practice", t + HOUR, "chat-a")).toBeNull();
+    // The same chat a week on is still that one conversation.
+    expect(await say(svc, "practice", t + 7 * DAY, "chat-a")).toBeNull();
+    // And the main conversation, twice in one day, is one too. It used to be two at thirty minutes.
+    await say(svc, "dentist", t);
+    expect(await say(svc, "dentist", t + 6 * HOUR)).toBeNull();
+    expect(await svc.list()).toEqual([]);
   });
-  it("a pair more than thirty days apart starts again", async () => {
+  it("the main conversation on two days is two conversations", async () => {
     const { svc } = rig();
-    await say(svc, "practice");
-    expect(await say(svc, "practice", later(31 * 1440))).toBeNull();
-    expect(await say(svc, "practice", later(31 * 1440 + 60))).not.toBeNull();
+    const t = noon();
+    await say(svc, "practice", t);
+    expect(await say(svc, "practice", t + DAY)).not.toBeNull();
+  });
+  it("the main conversation's day turns at five in the morning, not at midnight", async () => {
+    const { svc } = rig();
+    const eleven = noon() + 11 * HOUR;
+    await say(svc, "practice", eleven);
+    // 1 AM is still the evening before: the same conversation.
+    expect(await say(svc, "practice", eleven + 2 * HOUR)).toBeNull();
+    // 6 AM is the next day's.
+    expect(await say(svc, "practice", eleven + 7 * HOUR)).not.toBeNull();
+    expect(conversationDay(eleven + 2 * HOUR)).toBe(conversationDay(eleven));
+    expect(conversationDay(eleven + 7 * HOUR)).not.toBe(conversationDay(eleven));
+  });
+  it("the main conversation and a separate chat on the same day are two, and so are two separate chats", async () => {
+    const { svc } = rig();
+    const t = noon();
+    await say(svc, "practice", t);
+    expect(await say(svc, "practice", t + 60_000, "chat-a")).not.toBeNull();
+    await say(svc, "dentist", t + DAY, "chat-a");
+    expect(await say(svc, "dentist", t + DAY + 60_000, "chat-b")).not.toBeNull();
+    expect([saidIn(t), saidIn(t, "chat-a")]).toEqual([`main:${conversationDay(t)}`, "chat:chat-a"]);
+  });
+  it("a sighting kept before this, with no conversation on it, is still paired by time: thirty minutes", async () => {
+    const { store, svc } = rig();
+    const t = noon(), key = "capture.category\u0000practice";
+    const old = (at: number) => new ProfileService(store, U).save({ pendingCorrections: { [key]: { to: "fam", evidence: ["before"], at: new Date(at).toISOString() } } });
+    await old(t);
+    // Five minutes on, in another chat altogether: the old one carries no conversation to differ from, so the old rule holds.
+    expect(await say(svc, "practice", t + 5 * 60_000, "chat-a")).toBeNull();
+    // And it was not rewritten to have one.
+    expect((await new ProfileService(store, U).get())!.pendingCorrections![key]).toEqual({ to: "fam", evidence: ["before"], at: new Date(t).toISOString() });
+    // Forty minutes on, in the main conversation of the same day: two, by the rule it was kept under.
+    const made = await say(svc, "practice", t + 40 * 60_000);
+    expect(made!.data.evidence).toEqual(["before", "e"]);
+  });
+  it("a pair more than thirty days apart never counts, and starts again", async () => {
+    const { svc } = rig();
+    const t = noon();
+    await say(svc, "practice", t);
+    expect(await say(svc, "practice", t + 31 * DAY, "chat-a")).toBeNull();
+    expect(await say(svc, "practice", t + 32 * DAY)).not.toBeNull();
   });
   it("one new rule a day, and the second waits rather than being lost", async () => {
     const { svc } = rig();
-    const noon = new Date(); noon.setHours(12, 0, 0, 0); const t = noon.getTime();
+    const t = noon();
     await say(svc, "practice", t); await say(svc, "dentist", t);
-    expect(await say(svc, "practice", t + 3_600_000)).not.toBeNull();
-    expect(await say(svc, "dentist", t + 3_600_000)).toBeNull();
-    expect(await say(svc, "dentist", t + 86_400_000)).not.toBeNull();
+    expect(await say(svc, "practice", t + DAY)).not.toBeNull();
+    expect(await say(svc, "dentist", t + DAY)).toBeNull();
+    expect(await say(svc, "dentist", t + 2 * DAY)).not.toBeNull();
   });
   it("ninety days on it answers nothing until it is kept; a rule he made himself never lapses", async () => {
     const { store, svc } = rig();
@@ -270,5 +322,70 @@ describe("two separate conversations, one a day, and ninety days (M1, M3)", () =
     const own = await svc.create("tuning", "plan.cap", "day", "3", "Tapped");
     await store.update(U, own.id, { createdAt: new Date(Date.now() - 400 * 86_400_000).toISOString() } as never);
     expect(await svc.resolve("plan.cap", "day")).not.toBeNull();
+  });
+});
+
+// W8 (Dave's ruling, relayed 1 January 2027): "YES, corrections stick. A fix Dave makes to a translation, a label, or a name's spelling is
+// remembered as his standing rule, shown and editable, never silently generalised beyond its scope."
+describe("law: a fix he makes by hand sticks from the first time, and only where he made it (W8)", () => {
+  const fix = (svc: LearnedRulesService, to: string, line = "\"Practice at 5\" moved to Elite Squad") =>
+    svc.recordCorrection("alias", "capture.category", "practice", to, line, Date.now(), { sticks: true });
+
+  it("one fix is the rule, with its one line of evidence", async () => {
+    const { svc } = rig();
+    const made = await fix(svc, "elite-squad");
+    expect(made?.data.to).toBe("elite-squad");
+    expect(made?.data.evidence).toHaveLength(1);
+    expect((await svc.resolve("capture.category", "practice"))?.data.to).toBe("elite-squad");
+  });
+  it("it is his own rule: it never waits for Keep or Forget", async () => {
+    const { svc, store } = rig();
+    const made = await fix(svc, "elite-squad");
+    await store.update(U, made!.id, { createdAt: new Date(Date.now() - 200 * 86_400_000).toISOString() });
+    expect((await svc.resolve("capture.category", "practice"))?.data.to).toBe("elite-squad");
+  });
+  it("it never answers another scope, or another name", async () => {
+    const { svc } = rig();
+    await fix(svc, "elite-squad");
+    expect(await svc.resolve("plan.duration", "practice")).toBeNull();
+    expect(await svc.resolve("capture.category", "practices")).toBeNull();
+    expect(await svc.resolve("capture.category", "Practice")).toBeNull();
+  });
+  it("a later, different fix replaces it: the newest fix is the one that stands, and there is still one rule", async () => {
+    const { svc } = rig();
+    await fix(svc, "elite-squad");
+    const second = await fix(svc, "family", "\"Practice at 5\" moved to Family");
+    expect(second?.data.to).toBe("family");
+    expect(second?.data.evidence).toEqual(["\"Practice at 5\" moved to Family"]);
+    const all = (await svc.list()).filter((r) => r.data.from === "practice");
+    expect(all).toHaveLength(1);
+    expect(all[0]!.data.to).toBe("family");
+  });
+  it("the same fix again changes nothing and makes no second rule", async () => {
+    const { svc } = rig();
+    await fix(svc, "elite-squad");
+    expect(await fix(svc, "elite-squad")).toBeNull();
+    expect(await svc.list()).toHaveLength(1);
+  });
+  it("it is shown, and he can change what it answers or take it away", async () => {
+    const { svc } = rig();
+    const made = await fix(svc, "elite-squad");
+    expect((await svc.list()).map((r) => r.id)).toContain(made!.id);
+    await svc.change(made!, "family");
+    expect((await svc.resolve("capture.category", "practice"))?.data.to).toBe("family");
+    await svc.delete(made!.id);
+    expect(await svc.resolve("capture.category", "practice")).toBeNull();
+  });
+  it("what is only noticed, with no fix by hand, still waits for a second sighting", async () => {
+    const { svc } = rig();
+    expect(await svc.recordCorrection("alias", "plan.duration", "practice", "90", "You planned practice at 90 minutes")).toBeNull();
+    expect(await svc.resolve("plan.duration", "practice")).toBeNull();
+  });
+  it("a half-made pair for the same name does not linger behind the rule", async () => {
+    const { svc } = rig();
+    await svc.recordCorrection("alias", "capture.category", "practice", "family", "once");
+    await fix(svc, "elite-squad");
+    await svc.delete((await svc.list())[0]!.id);
+    expect(await svc.recordCorrection("alias", "capture.category", "practice", "family", "again", later())).toBeNull();
   });
 });

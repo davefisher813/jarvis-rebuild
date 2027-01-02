@@ -1,3 +1,4 @@
+import { markHandled } from "../tasks/waitingHandled";
 import { intakeDates } from "../people/intakeReview";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import RecordSheet, { type RecordAction, type RecordFact, type RecordRef, type RecordView } from "./RecordSheet";
@@ -102,7 +103,7 @@ export function taskView(t: TaskItem, d: RecordData, h: TaskHooks): RecordView {
   const start: RecordAction | undefined = h.start && !x.done && !x.bill ? { label: h.start.word, icon: "play", onRun: () => h.start!.run(t.id) } : undefined;
   const steps = (x.steps ?? []).map((s, index) => ({ s, index })).filter(({ s }) => s.text.trim());
   return {
-    kind: "task", id: t.id, title: titleCase(x.text), facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(t.id),
+    kind: "task", id: t.id, of: x, title: titleCase(x.text), facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(t.id),
     primary: start ?? done,
     actions: [...(start && done ? [done] : []), ...(h.actions?.(t) ?? [])],
     // A reminder's due day is not when it goes off (its own editor moves that), and a finished task or a bill is not moved from here.
@@ -150,7 +151,7 @@ export function eventView(e: EventItem, d: RecordData, h: EventHooks, occurrence
   const who = x.personId ? d.people.find((p) => p.id === x.personId) : undefined;
   const join = joinUrl(x.url);
   return {
-    kind: "event", id: e.id, title: titleCase(x.title), lead, facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(e.id),
+    kind: "event", id: e.id, of: x, title: titleCase(x.title), lead, facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(e.id),
     primary: join ? { label: "Join Meeting", icon: "globe", onRun: () => { window.open(join, "_blank", "noopener,noreferrer"); } } : undefined,
     actions: h.actions?.(e) ?? [],
     // One that repeats is moved in its editor, which asks Just This One or Every One: which one he meant is not known here.
@@ -184,7 +185,7 @@ export function personView(p: Person, d: RecordData, h: PersonHooks): RecordView
   const soon = d.events.filter((e) => e.data.personId === p.id && e.data.date >= d.today).sort((a, b) => a.data.date.localeCompare(b.data.date)).slice(0, 3);
   const open = d.tasks.filter((t) => t.data.personId === p.id && !t.data.done).slice(0, 5);
   return {
-    kind: "person", id: p.id, title: x.name, facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(p.id),
+    kind: "person", id: p.id, of: x, title: x.name, facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(p.id),
     actions: h.actions?.(p) ?? [],
     related: [
       ...open.map((t) => ({ ref: { kind: "task" as const, id: t.id }, title: titleCase(t.data.text), why: "Still Open" })),
@@ -344,7 +345,8 @@ export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged, personA
     const svc = new WaitingService(store!, owner!);
     // With their answer on the thread, Handled keeps WHICH message settled it. Without one it is his word.
     const by = prompt?.kind === "review" && w.id === open.id ? { kind: "reply" as const, at: prompt.at, from: prompt.from } : undefined;
-    if (await attemptWrite(async () => { if (!(await svc.resolve(w.id, undefined, by))) throw new Error("not written"); })) say("Marked Handled", () => attemptWrite(async () => { await svc.reopen(w.id); }));
+    // ONE HANDLED (tasks/waitingHandled.ts): the sheet's button and the line's swipe are the same write, the same words and the same Undo.
+    await markHandled(svc, w.id, { ...(by ? { by } : {}), ...(onChanged ? { after: onChanged } : {}) });
   };
   const reopen = async (w: WaitingItem) => {
     const svc = new WaitingService(store!, owner!);

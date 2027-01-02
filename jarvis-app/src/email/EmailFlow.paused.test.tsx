@@ -22,7 +22,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import EmailFlow from "./EmailFlow";
-import { CLOSE_DRAFT, DISCARD_DRAFT, HELD_TITLE, KEEP_AS_DRAFT, NOT_SENT_YET, PAUSED_TITLE, REVIEW_SEND, REVIEW_TITLE, SEND_THIS, SENT_TITLE } from "./copy";
+import { CLOSE_DRAFT, DISCARD_DRAFT, HELD_TITLE, KEEP_AS_DRAFT, NOT_SENT_YET, PAUSED_TITLE, QUEUED_BADGE, REVIEW_SEND, REVIEW_TITLE, SEND_THIS, SENT_TITLE } from "./copy";
 import type { EmailAccount, RpcClient } from "./emailClient";
 import type { DraftFields, DraftRow } from "./drafts";
 import { subscribeToast, resetToasts } from "../shared/toast";
@@ -195,8 +195,10 @@ describe("X1: the paused send, resaved", () => {
     // The screen says what is true: held on the server's clock, Not Sent Yet, never Sent.
     expect(screen.getByText(NOT_SENT_YET)).toBeInTheDocument();
     const facts = [...screen.getByRole("timer").querySelectorAll(".fact")].map((f) => f.textContent ?? "");
-    expect(facts[0]).toBe(NOT_SENT_YET);
-    expect(facts[1]).toMatch(/^(29|30)s$/);
+    // AMENDED 28 December 2026 (Dave: "Queued on mail"): the line leads with Queued, then Not Sent Yet, then the seconds.
+    expect(facts[0]).toBe(QUEUED_BADGE);
+    expect(facts[1]).toBe(NOT_SENT_YET);
+    expect(facts[2]).toMatch(/^(29|30)s$/);
     expect(screen.queryByText(SENT_TITLE)).toBeNull();
     // The signature is still once in the draft the server holds.
     expect(count(r.world.d.body_text, SIG)).toBe(1);

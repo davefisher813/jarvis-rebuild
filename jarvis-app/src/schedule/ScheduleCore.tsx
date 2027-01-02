@@ -92,9 +92,14 @@ export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenE
           is a line here with its day, soonest first, and opens the same sheet. With none, the head is not drawn. */}
       {later.length > 0 && (
         <CoreSection title="Later">
+          {/* A LATER EVENT SWIPES AS TODAY'S DO (his swipe order of 28 December 2026; the words are in docs/catalog/builders/H.md):
+              left is Delete, the caller's own delete, which asks once by name and offers Undo, as on the event's own sheet. Every one here is
+              a one-time event, so there is never a day to skip; and an event has no done, so the line does not move right. */}
           {later.map((e) => (
-            <CoreLine key={e.id} mark={kindMark("event")} title={e.data.title} area={e.data.category ?? null}
-              facts={[weekdayShortDate(e.data.date), e.data.start && !isAllDay(e.data) ? clock(e.data.start) : "All Day", e.data.location]} onOpen={() => onOpenEvent(e.id, e.data.date)} />
+            <GymSwipeRow key={e.id} name={e.data.title} {...(onRemove ? { onDelete: () => onRemove(e.id, e.data.date) } : {})}
+              menu={[{ label: "Open", onPick: () => onOpenEvent(e.id, e.data.date) }, ...(onRemove ? [{ label: "Delete", destructive: true, onPick: () => onRemove(e.id, e.data.date) }] : [])]}>
+            <CoreLine mark={kindMark("event")} title={e.data.title} area={e.data.category ?? null}
+              facts={[weekdayShortDate(e.data.date), e.data.start && !isAllDay(e.data) ? clock(e.data.start) : "All Day", e.data.location]} onOpen={() => onOpenEvent(e.id, e.data.date)} /></GymSwipeRow>
           ))}
         </CoreSection>
       )}

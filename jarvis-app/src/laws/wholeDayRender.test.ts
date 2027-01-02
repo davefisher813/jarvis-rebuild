@@ -124,6 +124,32 @@ describe.each([["his day as lines", ".day-lines", false], ["the guide", ".sched-
     }
   });
 
+  // PENDING ON THE DAY CARD'S ROWS (M096, fine:48; Dave, 28 December 2026). The bench holds a save for one row of every kind. The mark's first cut
+  // stood at the row's end and this file's own measurements failed on it: the event's long title was left 159 of 346 and every task held in the
+  // block 128. It is a line under the title now, and the measurements above run with the marks on the page.
+  it("a row still on the phone says Pending under its title, at the title's edge, inside the card", async () => {
+    const marks = await page.evaluate((DAY) =>
+      [...document.querySelectorAll(`${DAY} .row-ctx`)].filter((b) => b.textContent === "Pending").map((b) => {
+        const held = b.closest(".block-held-prop"), row = held ?? b.closest(".sched-row")!;
+        // The title's line: a block's own line leads with its lock, so the line's edge is the one to hold, not the first word's.
+        const t = (held ? held.querySelector(".block-held-t") : b.parentElement!.querySelector(".sched-title"))!.getBoundingClientRect();
+        const m = b.getBoundingClientRect(), card = b.closest(`${DAY}`)!.getBoundingClientRect();
+        const kind = held ? "held" : row.classList.contains("sched-locked") ? "block" : row.classList.contains("sched-proposed") ? "proposed" : "event";
+        return { kind, name: b.getAttribute("aria-label") ?? "", below: m.top >= t.bottom - 1, edge: Math.abs(parseFloat(getComputedStyle(b).paddingLeft) + m.left - t.left), inside: m.left >= card.left && m.right <= card.right + 1, h: m.height };
+      }), DAY);
+    expect(new Set(marks.map((m) => m.kind)), "an event, a held task, a proposed row and the block").toEqual(new Set(["event", "held", "proposed", "block"]));
+    for (const m of marks) {
+      expect(m.name, "it says what a tap tries again").toMatch(/^Not Synced Yet, Try .+ Again$/);
+      expect(m, m.name).toMatchObject({ below: true, inside: true });
+      expect(m.edge, `${m.name}: the word starts at the edge of the title's line`).toBeLessThanOrEqual(1);
+      // The guide is moving under the measurement: a box in mid-scroll reads a hair off its whole number.
+      expect(Math.round(m.h), `${m.name}: a tap of 44`).toBeGreaterThanOrEqual(44);
+    }
+    // A row with nothing held draws no mark at all.
+    const clean = await page.evaluate((DAY) => [...document.querySelectorAll(`${DAY} .sched-row`)].filter((r) => r.querySelector(".sched-t")?.textContent === "Gym").every((r) => !r.querySelector(".row-ctx")), DAY);
+    expect(clean, "Gym is saved: no mark").toBe(true);
+  });
+
   it("the event and proposed rows keep their own title room, the area above the title and beside its mark", async () => {
     const rows = await page.evaluate((DAY) =>
       [...document.querySelectorAll(`${DAY} .sched-row .sched-body`)].filter((b) => b.querySelector(".hg-edge-label")).map((body) => {

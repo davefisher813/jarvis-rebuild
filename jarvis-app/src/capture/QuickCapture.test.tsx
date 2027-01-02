@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import type React from "react";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import { NotesProvider, useOptionalStrands, useTasks, useCategories, usePeople, useLedger, useTracker } from "../data/NotesProvider";
+import { NotesProvider, useOptionalStrands, useTasks, useCategories, usePeople, useLedger, useTracker, useRules } from "../data/NotesProvider";
 import type { LedgerService } from "../money/ledger/LedgerService";
 import { AIService } from "../ai/AIService";
 import QuickCapture from "./QuickCapture";
@@ -548,6 +548,67 @@ describe("QuickCapture receipt offers every area", () => {
       const t = (await tasksRef!.listTasks())[0]!;
       expect(t.data.category).toBe(ids[5]);
     });
+  });
+});
+
+// W8 (Dave's ruling, relayed 1 January 2027): "corrections stick ... remembered as his standing rule, shown and editable, never silently
+// generalised beyond its scope." The area he moves a capture to is the rule for that name at once, said on the receipt with its Undo.
+let w8Rules: ReturnType<typeof useRules> | null = null;
+function W8Rules() { w8Rules = useRules(); return null; }
+describe("a label he fixes on the receipt sticks (W8)", () => {
+  const capture = async (text: string) => {
+    fireEvent.change(screen.getByLabelText("Paste or Type"), { target: { value: text } });
+    fireEvent.click(screen.getByText("Capture"));
+    await waitFor(() => expect(screen.getByText("Saved")).toBeInTheDocument());
+  };
+  it("one move is remembered, said where he made it, and the next capture naming it goes there", async () => {
+    render(
+      <NotesProvider userId="u-w8">
+        <CaptureStrands />
+        <W8Rules />
+        <QuickCapture ai={new AIService({ available: false })} onClose={() => {}} />
+      </NotesProvider>,
+    );
+    let squad = "";
+    await act(async () => { await catsRef!.create("Work", "blue"); squad = (await catsRef!.create("Elite Squad", "red"))!; });
+    await capture("Order cones for Bucknell Camp");
+    fireEvent.click(screen.getByText("Elite Squad"));
+    const said = await waitFor(() => { const el = document.querySelector("[data-kept-rule]"); expect(el).not.toBeNull(); return el!; });
+    expect(said.textContent).toContain("Remembered");
+    expect(said.textContent).toContain("Bucknell Camp Goes to Elite Squad");
+    expect(said.querySelector("button")?.textContent).toBe("Undo");
+    await capture("Book the bus for Bucknell Camp");
+    await waitFor(async () => {
+      const t = (await tasksRef!.listTasks()).find((x) => x.data.text.includes("Bus"));
+      expect(t?.data.category).toBe(squad);
+    });
+    // Never past its scope: the rule answers that one name where he captures, and nothing else.
+    expect((await w8Rules!.resolve("capture.category", "Bucknell Camp"))?.data.to).toBe(squad);
+    expect(await w8Rules!.resolve("capture.category", "Bucknell")).toBeNull();
+    expect(await w8Rules!.resolve("plan.duration", "Bucknell Camp")).toBeNull();
+    await capture("Renew the domain");
+    await waitFor(async () => {
+      const t = (await tasksRef!.listTasks()).find((x) => /domain/i.test(x.data.text));
+      expect(t).toBeTruthy();
+      expect(t?.data.category).not.toBe(squad);
+    });
+  });
+  it("Undo on the receipt takes the rule away again", async () => {
+    render(
+      <NotesProvider userId="u-w8-undo">
+        <CaptureStrands />
+        <W8Rules />
+        <QuickCapture ai={new AIService({ available: false })} onClose={() => {}} />
+      </NotesProvider>,
+    );
+    await act(async () => { await catsRef!.create("Work", "blue"); await catsRef!.create("Elite Squad", "red"); });
+    await capture("Order cones for Bucknell Camp");
+    fireEvent.click(screen.getByText("Elite Squad"));
+    const said = await waitFor(() => { const el = document.querySelector("[data-kept-rule]"); expect(el).not.toBeNull(); return el!; });
+    fireEvent.click(said.querySelector("button")!);
+    await waitFor(() => expect(document.querySelector("[data-kept-rule]")).toBeNull());
+    await waitFor(async () => expect(await w8Rules!.list()).toHaveLength(0));
+    expect(await w8Rules!.resolve("capture.category", "Bucknell Camp")).toBeNull();
   });
 });
 
