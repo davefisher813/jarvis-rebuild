@@ -54,7 +54,7 @@ async function sha256Hex(text: string): Promise<string> {
 }
 
 const QUICK_MS = 4_000;
-const QUICK: ReadonlySet<string> = new Set(["agent_resolve_token", "agent_rate_take", "agent_hub_tier", "continuity_room_deliver"]);
+const QUICK: ReadonlySet<string> = new Set(["agent_resolve_token", "agent_rate_take", "agent_hub_tier", "continuity_room_deliver", "digest_runs_paused"]);
 /** His day is one longer read, and a pure one: past this it is said to be unavailable, and the check-in it leads is not lost with it. */
 const DAY_MS = 8_000;
 

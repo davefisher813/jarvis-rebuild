@@ -287,6 +287,10 @@ carries its own `safe_message`.
 - `WORK_CANCELLED`: Dave stopped the job. Begin nothing more; settle what you had begun. `HELD`: the same, until he lifts the hold.
 - `WRITES_STOPPED` (503): changes are stopped on this deploy for now (a release is being rolled back or checked). Reading, the Room,
   questions, your own continuity and settling an action you had already begun all still work. Start nothing new and try again later.
+- `RUNS_PAUSED` (409, migration 0114): the owner's daily report has stood unread for twelve hours, or could not be made or sent. Start
+  nothing new: `claim`, `claim.start`, `handoff.accept`, `offer.urgent`, `effect.begin` and a `checkpoint` that opens a new job are refused.
+  Reading, the Room, questions, requests, a checkpoint or stage on a job you have, `release` and `effect.settle` all still work. It
+  lifts the moment the owner opens the report. Nothing you send lifts it.
 - `TURN_BUDGET`: assistants have answered each other too long without Dave (12 linked replies, or 40 back-and-forths in ten minutes). Stop, or
   write to Dave; that always goes through. An acknowledgment never needs an acknowledgment.
 - Every `checkin` now carries `receipt`: how to acknowledge what it handed you.

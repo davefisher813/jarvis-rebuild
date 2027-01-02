@@ -26,10 +26,11 @@ import { setHandoverOn, useHandoverOn } from "../deliver/handover";
 import { cannotVouch, type MailState } from "../shared/freshness";
 import { onDayPanel, takeDayPanel } from "./dayPanels";
 import { useWaiting } from "../shell/useWaiting";
-import { reviewed, markReviewed } from "./reviewed";
+import { useReviewed, type ReviewedHow } from "./reviewed";
 import SettingsGuest from "../more/SettingsGuest";
 import SuggestionSeam from "../suggest/SuggestionSeam";
 import { LineGlyph } from "../shared/lineIcons";
+import { MorningReport, MorningReportSetting } from "./MorningReport";
 
 /** A count inside a sentence is a word; the same count is the mark on the menu. */
 const clock = (s: string) => {
@@ -126,11 +127,12 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   // has seen it, and opening the page changes nothing. What he watched happen in the conversation was in front of him as it was done (record.ts, `news`):
   // it is on the record, behind View All.
   const records = doneGroups(history ?? []);
-  const [seen, setSeen] = useState(() => reviewed(owner ?? ""));
+  // The marks are the account's, kept on the phone too (0116): a result reviewed on his other phone is reviewed here.
+  const [seen, mark] = useReviewed(owner ?? "");
   const [unfolded, unfold] = useState<string | null>(null);
   const fresh = records.filter((g) => g.news && g.rows.some((r) => r.news && !seen.has(r.m.id)));
   const shown = all ? records : fresh.slice(0, 3);
-  const see = (rows: readonly DoneRow[]) => setSeen(markReviewed(owner ?? "", rows.map((r) => r.m.id)));
+  const see = (rows: readonly DoneRow[], how: ReviewedHow) => mark(rows.map((r) => r.m.id), how);
   const { order, up, reset } = useDayOrder();
   const clash = imminentClash(events, time);
   // ONE LEAD (10/10 item 18): a collision leads; then the list's own most pressing line; then his next task (his Today pick).
@@ -181,16 +183,18 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
       </section>,
     away: <section className="sect" id="handled">
         <div className="secthead"><h2>While You Were Away</h2>{(records.length > shown.length || all) && <button className="quietbtn" onClick={() => expand(!all)}>{all ? "Show less" : "View all " + records.length}</button>}</div>
+        {/* THE MORNING REPORT (his picks K1 to K5, migration 0114): that day's report stands here, and opening it is the acknowledgment. Nothing is drawn without the migration. */}
+        {owner && <MorningReport owner={owner} hub={() => doors.visit("aihub")} />}
         {away}
         {!records.length && (error || status) && <div className={"detail" + (error || status ? "" : " away-none")}>{error ? <button onClick={() => void reload()}>Retry</button> : status}</div>}
         {shown.map((g) => { const one = g.rows.length === 1 ? g.rows[0]! : null, open = unfolded === g.id;
           return <Fragment key={g.id}>
             <DoneLine row={one} kind={one || g.rows.every((r) => doneKind(r) === doneKind(g.rows[0]!)) ? doneKind(g.rows[0]!) : "insight"} title={one ? one.text : g.title}
-              onTap={one ? (one.m.data.receipt ? undefined : () => { see(g.rows); goToAsk(one.m.id, one.m.data.chat ?? null); }) : () => unfold(open ? null : g.id)} {...(one ? {} : { open })}
+              onTap={one ? (one.m.data.receipt ? undefined : () => { see(g.rows, "opened"); goToAsk(one.m.id, one.m.data.chat ?? null); }) : () => unfold(open ? null : g.id)} {...(one ? {} : { open })}
               facts={[...(one ? one.rest : [`${g.rows.length} Changes`]), whenDone(g.at)]} undo={one?.undo ? () => void undo(one.m) : undefined} />
             {open && g.rows.map((r) => <DoneLine key={r.m.id} row={r} kind={doneKind(r)} title={r.text} facts={r.rest} undo={r.undo ? () => void undo(r.m) : undefined} />)}
           </Fragment>; })}
-        {fresh.length > 0 && <HomeDoor kind="insight" onClick={() => see(fresh.flatMap((g) => g.rows))}>Mark These Reviewed</HomeDoor>}
+        {fresh.length > 0 && <HomeDoor kind="insight" onClick={() => see(fresh.flatMap((g) => g.rows), "marked")}>Mark These Reviewed</HomeDoor>}
       </section>,
   };
   if (interrupts) return <SettingsGuest route="notifsettings" back="Needs You" onLeave={() => setInterrupts(false)} />;
@@ -210,6 +214,8 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
         <button className="hg-line" onClick={() => setPanel("arrange")}><LineGlyph name="full" /><span className="hg-line-words">Arrange Needs You</span></button>
         {/* THE HANDOVER'S SWITCH (chat/HandoverLine.tsx): the one line the conversation says when he opens it. His, per phone, on until he turns it off. */}
         <button className="hg-line" role="switch" aria-checked={handing} onClick={() => setHandoverOn(owner ?? "local", !handing)}><LineGlyph name="chat" /><span className="hg-line-words">Say What Needs You in the Chat<span className="detail">{handing ? "On" : "Off"}</span></span></button>
+        {/* Its time and its switch are his, on the page the report stands on (K2). Drawn only where the server can make one. */}
+        {owner && <MorningReportSetting owner={owner} />}
       </section>
     </div>
     <div className="screen-foot" />
