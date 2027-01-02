@@ -66,6 +66,21 @@ the ones a future session would otherwise get wrong.
   `schedule/zonePick.ts`) is saved only when it was set or is being taken off.
 - Walk: `tools/speech/easy.mjs` (52 checks, an empty account and a full one), `sample.mjs` (11), `searchEasy.mjs` (27), `selections.mjs` (8). Chromium with a stand-in database, NOT his iPhone.
 
+## The reset-queue rounds (Dave through Alfred, 1 January 2027). Record: `docs/catalog/ROUNDS-2027-01-02.md`
+
+- **A fix he makes by hand sticks from the first time** (W8: "YES, corrections stick. A fix Dave makes to a translation, a label, or a name's spelling is remembered as his
+  standing rule, shown and editable, never silently generalised beyond its scope."). `LearnedRulesService.recordCorrection(..., { sticks: true })` makes the rule at once, as his
+  own (one line of evidence, so it never lapses), and a later different fix replaces it. The caller says so where he made it, with Undo: Quick Capture's receipt does
+  (`data-kept-rule`), never a toast, because a toast under a sheet is painted behind it. It is listed under What It Remembers, where Change Where It Goes edits it. Built for a
+  LABEL (the area a capture goes to). A name's spelling and a transcription are fixed in the conversation, which is the chat seat's: the hook there calls the same method.
+  What is only noticed (a plan's minutes, an edited draft) still waits for a second sighting in another conversation (M1, `rules/saidIn.ts`).
+- **What counts toward the allowance is what Activity holds** (Conflict 1, repair (i): "counts diary-filed acts only (AI Actions plus Copied briefs), and the card says so, so he
+  can recount it from his own record"). `ai/acts.ts` counts the Hub's own feed, and Your Subscription draws the number only when the record was read to the start of the period.
+  The dollar limit is still what the server holds HAiGEN's own AI to: the app says both, and never says the acts are what pauses it.
+- **Swipes** (Dave, 28 December 2026: "We should have swipe actions in Haigen. On all items that make sense."): the table of every line, its swipe and its reason is
+  `docs/catalog/builders/H.md`. A swipe is the same write, words and Undo as the button in sight (`tasks/waitingHandled.ts`), and Delete Forever never swipes.
+- 0109 (`jarvis_hub_waiting` hands the newest 50 unseen Room messages and `room_more`) is NOT applied live by the session that wrote it. Proof: `tests/hubwaitinglimit.sh` (15).
+
 ## A door per named agent (Dave through Alfred, 27 December 2026). Record: `docs/catalog/NAMED-DOORS-2026-12-27.md`
 
 "Each named agent has its own door in the app, Dave can pick who he is talking to, and a ping to a named agent wakes that agent."
