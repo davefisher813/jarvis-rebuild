@@ -71,7 +71,8 @@ the ones a future session would otherwise get wrong.
 - **A fix he makes by hand sticks from the first time** (W8: "YES, corrections stick. A fix Dave makes to a translation, a label, or a name's spelling is remembered as his
   standing rule, shown and editable, never silently generalised beyond its scope."). `LearnedRulesService.recordCorrection(..., { sticks: true })` makes the rule at once, as his
   own (one line of evidence, so it never lapses), and a later different fix replaces it. The caller says so where he made it, with Undo: Quick Capture's receipt does
-  (`data-kept-rule`), never a toast, because a toast under a sheet is painted behind it. It is listed under What It Remembers, where Change Where It Goes edits it. Built for a
+  (`data-kept-rule`), never a toast, because a toast under a sheet is painted behind it. **He cannot reach that receipt yet**: the capture box hands every line to the
+  conversation, and the conversation's capture reads no learned rule. Both ends are the chat seat's (two lines, in the record). Do not report W8 as in his hands until they are in. It is listed under What It Remembers, where Change Where It Goes edits it. Built for a
   LABEL (the area a capture goes to). A name's spelling and a transcription are fixed in the conversation, which is the chat seat's: the hook there calls the same method.
   What is only noticed (a plan's minutes, an edited draft) still waits for a second sighting in another conversation (M1, `rules/saidIn.ts`).
 - **What counts toward the allowance is what Activity holds** (Conflict 1, repair (i): "counts diary-filed acts only (AI Actions plus Copied briefs), and the card says so, so he
@@ -79,6 +80,11 @@ the ones a future session would otherwise get wrong.
   The dollar limit is still what the server holds HAiGEN's own AI to: the app says both, and never says the acts are what pauses it.
 - **Swipes** (Dave, 28 December 2026: "We should have swipe actions in Haigen. On all items that make sense."): the table of every line, its swipe and its reason is
   `docs/catalog/builders/H.md`. A swipe is the same write, words and Undo as the button in sight (`tasks/waitingHandled.ts`), and Delete Forever never swipes.
+- **One item goes to the AI from a private area only through the one gate** (fine:96; `ai/sendOnce.ts`, `laws/sendOnce.test.ts`): his tap, that item, that once.
+  A restore from the Trash puts links back and says how many (`data/trash.ts` `restore`). A held save says Pending, mail in the queue says Queued (`data/heldEntries.ts`).
+- **Twelve settled laws have a machine check with a planted violation** (`laws/settledLaws.test.ts`; what still has none, and why, is `docs/catalog/builders/L.md`).
+  Nothing opens a microphone but `speech/mic.ts`. The support address is written in its four places and nowhere else; a fixture's address is invented.
+- 0108 (an assistant's alternative on a request) is NOT applied live. Walks: `tools/speech/rounds.mjs` (8), `buildersA.mjs` (19), `buildersB.mjs` (15), `buildersH.mjs` (33).
 - 0109 (`jarvis_hub_waiting` hands the newest 50 unseen Room messages and `room_more`) is NOT applied live by the session that wrote it. Proof: `tests/hubwaitinglimit.sh` (15).
 
 ## A door per named agent (Dave through Alfred, 27 December 2026). Record: `docs/catalog/NAMED-DOORS-2026-12-27.md`
