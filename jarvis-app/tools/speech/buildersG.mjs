@@ -112,7 +112,7 @@ try {
     const chips = await g.page.locator("button.chip").allInnerTexts();
     check("the open times are the server's, each on a 12-hour clock", chips.length === 5 && chips.every((c) => /^\d{1,2}:\d{2} (AM|PM)$/.test(c)), chips);
     check("the page says the booking stands until the move is confirmed, and whose clock the times are on",
-      w.includes("Your booking stays as it is until you confirm, and times are shown in America/New_York."), w.slice(0, 300));
+      w.includes("Your booking stays as it is until you confirm, and times are shown in Eastern Time."), w.slice(0, 300));
     check("no confirm is drawn before a time is picked", (await g.page.getByRole("button", { name: /^Move It to \d/ }).count()) === 0);
     check("the times page fits the screen", (await g.wide()) <= 0, await g.wide());
     check("no tap on the times page is under his ladder", small(await g.taps()).length === 0, small(await g.taps()));

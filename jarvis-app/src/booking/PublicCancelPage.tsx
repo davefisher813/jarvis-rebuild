@@ -5,6 +5,7 @@ import { lineMark } from "../shared/lineIcons";
 import SkeletonScreen from "../shared/SkeletonScreen";
 import SkeletonRows from "../shared/SkeletonRows";
 import type { PolicyFace } from "./guestPolicy";
+import { zoneSays } from "./zoneWords";
 
 // GIVING THE HOUR BACK (Track 3, 2026-09-19). The second screen with no session
 // behind it, reached only from the link in a visitor's own confirmation email.
@@ -280,7 +281,7 @@ export default function PublicCancelPage({ bookingId, fetchImpl = fetch }: { boo
     return (
       <div className="screen ruled bk-page">
         <div className="pagehead">
-          <PageHero title="Pick a New Time" lead={`Your booking stays as it is until you confirm, and times are shown in ${zone || "your own time zone"}.`} />
+          <PageHero title="Pick a New Time" lead={`Your booking stays as it is until you confirm, and times are shown in ${zoneSays(zone) || "your own time zone"}.`} />
         </div>
         <Meeting name={b.name} when={when} head="Now" />
         {picked === null && err && <div className="pad-x"><div className="input-error">{err}</div></div>}
@@ -346,7 +347,7 @@ export default function PublicCancelPage({ bookingId, fetchImpl = fetch }: { boo
 function Meeting({ name, when, zone, head }: { name: string; when: string | null; zone?: string; head?: string }) {
   return (
     <CoreSection title={name}>
-      {when && <CoreLine mark={lineMark("calendar")} title={when} facts={[head ?? zone]} />}
+      {when && <CoreLine mark={lineMark("calendar")} title={when} facts={[head ?? (zone ? zoneSays(zone) : zone)]} />}
     </CoreSection>
   );
 }
