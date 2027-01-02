@@ -12,6 +12,8 @@
   gap: var(--s-3); margin-top: var(--s-8);
 }
 .signin-actions .btn { gap: var(--s-2); }
+/* A line under the last box (what to do with the email, or what went wrong) stands clear of the button below it. */
+.signin .sheet-form > .input-hint + .btn, .signin .sheet-form > .input-error + .btn { margin-top: var(--s-4); }
 .signin-legal {
   font-size: var(--t-meta); color: var(--tx-2);
   margin-top: var(--s-6); line-height: var(--lh-relaxed);
