@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Real-Postgres proof for migration 0122 (the wake rule's function, put back) and for the order that mends the night of 1 January 2027.
 # It builds the database the way it should stand, then builds it the way that night left it (the wake migrations run again from 0089
-# on a database already at 0107, two refusals, the function dropped on the database's own hint), and holds that 0090 again, 0104 and
-# 0122 leave the second word for word the first: every function, grant, constraint, trigger, column and index. No real project.
+# on a database already at 0107, two refusals, the function dropped on the database's own hint), and holds that 0122 and then 0123
+# leave the second word for word the first: every function, grant, constraint, trigger, column and index. No real project.
 #
 # Usage: eval "$(./local_pg.sh start)"; ./knockrestore.sh
 set -euo pipefail
@@ -53,14 +53,32 @@ check "and the take that knocks fails with it" "42883" "$(code $NIGHT -c "select
 check "0089 run again cut a Room message back to 4000 characters" "1" "$(q $NIGHT -c "select count(*) from pg_proc where proname = 'jarvis_room_post_0083' and prosrc ~ 'between 1 and 4000'")"
 check "two things differ from the database as it should stand" "3" "$(differ $GOOD $NIGHT)"
 
-echo "-- the mend: 0122 by itself brings the wake back; 0090 again and 0104 are the Room's message length"
+echo "-- the mend: 0122 by itself brings the wake back; 0123 is the Room's message length"
 # 2 January 2027: the first file of the mend stopped live, and the wake waited behind it for no reason. 0122 needs neither of the others.
 run $NIGHT "$M"
 check "0122 by itself: the wake rule answers again" "0" "$(q $NIGHT -c "select count(*) from jarvis_knock_due()")"
 check "0122 by itself: the take that knocks runs again" "" "$(qerr $NIGHT -c "select room_knock_take()")"
 check "what still differs is the Room message's length alone" "2" "$(differ $GOOD $NIGHT)"
+# What ops/room_post_state.sql read live on 2 January after 0122: nine lines, every function there, one of them at 4000.
+state() { psql -qAt -F'|' -d "$1" -f "$here/../ops/room_post_state.sql" | cut -d'|' -f2,3; }
+check "the state read has nine lines on it, as it had live" "9" "$(state $NIGHT | wc -l | tr -d ' ')"
+check "and one of them at 4000: the assistants' post" "jarvis_room_post_0083(uuid,uuid,text,text,text,uuid,text,timestamp with time zone,uuid)" "$(state $NIGHT | grep '|4000$' | cut -d'|' -f1)"
+check "the table itself still takes 50000" "agent_room_message_body_check|50000" "$(state $NIGHT | grep '^agent_room_message_body_check')"
+# 0123 is the length's mend: the one number, where it stands. Not 0090 again, and no 0104 after it.
+L="$(mig 0123)"
+run $NIGHT "$L"
+check "0123 after 0122: nothing differs from the database as it should stand" "0" "$(differ $GOOD $NIGHT)"
+check "0123 a second time says it is done and changes nothing" "0" "$(run $NIGHT "$L"; differ $GOOD $NIGHT)"
+run $NIGHT "$here/../rollback/0123_room_post_long_back_down.sql"
+check "its undo puts the one number back to 4000" "2" "$(differ $GOOD $NIGHT)"
+run $NIGHT "$L"
+check "and 0123 raises it again" "0" "$(differ $GOOD $NIGHT)"
+check "0123 on a database where nothing was wrong changes nothing" "0" "$(base $OLD; for m in $IN_ORDER; do run $OLD "$(mig $m)"; done; run $OLD "$L"; differ $OLD $GOOD)"
+q $OLD -c "drop function jarvis_room_post_0083(uuid,uuid,text,text,text,uuid,text,timestamptz,uuid) cascade" >/dev/null 2>&1 || true
+check "0123 stops where the function is not there" "0123 stopped, nothing changed. jarvis_room_post_0083 with nine arguments is not here." "$(qerr $OLD -f "$L")"
+# The older way round still ends in the same place, for a database where it was already run.
 run $NIGHT "$(mig 0090)"; run $NIGHT "$(mig 0104)"
-check "nothing differs from the database as it should stand" "0" "$(differ $GOOD $NIGHT)"
+check "0090 again and 0104 after it still change nothing" "0" "$(differ $GOOD $NIGHT)"
 check "the wake rule answers again" "0" "$(q $NIGHT -c "select count(*) from jarvis_knock_due()")"
 check "the take that knocks runs again" "" "$(qerr $NIGHT -c "select room_knock_take()")"
 check "a Room message holds 50000 characters again" "0" "$(q $NIGHT -c "select count(*) from pg_proc where proname = 'jarvis_room_post_0083' and prosrc ~ 'between 1 and 4000'")"

@@ -26,13 +26,22 @@ From Alfred's post, not from any sight of the database: on the night of 1 Januar
 already at 0107. 0101 and 0103 refused (right: the rule standing was newer), `jarvis_knock_owed(integer)` was dropped on the dashboard's hint at
 about 04:30 UTC, and 0110's `jarvis_knock_due()` calls it. **From that moment no door is knocked**, for anyone, until `0122_knock_owed_back.sql` is run.
 The same night's re-run of 0089 cut a Room message back to 4,000 characters until 0090 is run again. The mend is rows 17 to 19 of
-`ROUNDS-2027-01-02.md`; the replay and the proof are `tests/knockrestore.sh` (24 checks, local Postgres). Nothing here says the mend has been run.
+`ROUNDS-2027-01-02.md`; the replay and the proof are `tests/knockrestore.sh` (33 checks, local Postgres). Nothing here says the mend has been run.
 
 **2 January, later: the first file of the mend stopped live, and the wake does not wait on it.** Alfred ran row 17 (0090 again) and it stopped; rows 18 and 19 were
 not run, so the wake stayed down behind a file it does not need. `0122_knock_owed_back.sql` needs only 0110: run by itself on the replayed night it brings the wake rule and the
 take back, and what still differs is one function's message length (the proof holds both). The message Alfred posted for 0090 is in no file in this repository, in any
 commit, and the function he looked for was asked for under five arguments where it has nine, so what the live database holds for the Room's posts is not known from here.
 `ops/room_post_state.sql` reads it and changes nothing. 0090 and 0104 are not run again until its lines are in the Room.
+
+**2 January, 8:15 AM ET: the wake RULE is back. A knock is not yet proven.** Alfred posted that 0122 by itself ran ("Success. No rows returned."), that
+`select count(*) from jarvis_knock_due();` answered 0, and that `ops/room_post_state.sql` gave nine lines with every function present and `jarvis_knock_owed(integer)`
+back with `proof boolean` last. That is word for word the replay's picture after 0122. It says the rule answers and the sweep can run. It does not say a door was knocked:
+nothing owed one after the mend that anybody has reported, and the 8:17 UTC proof that morning ran before the mend and missed. The proof is `select public.wake_proof_run();`
+and, a minute later, `select * from wake_proof_board();`, inside the day's 24. Write "the wake is back" here only off that board, or off the nightly proof's.
+The one line off was `jarvis_room_post_0083` at 4000: an assistant's post over 4,000 characters is refused until `0123_room_post_long_back.sql` is run (the one number,
+changed where the function stands; NOT applied live). 0090 and 0104 are not to be run again for it: 0123 takes their place, and 0122 then 0123 on the replayed night
+leaves nothing different (`tests/knockrestore.sh`, 33). A post two minutes earlier said 0122 had failed on a column `room_id`; no file here names one at any commit.
 
 ## Finished for everyone, as built (0110 to 0113; nothing here is applied or proven live)
 

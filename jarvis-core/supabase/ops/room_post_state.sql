@@ -2,7 +2,7 @@
 -- and not from what a run is thought to have left (2 January 2027: 0090 stopped live on a message that is in no file here).
 --
 -- Each line: the function as the database names it, the longest message it takes (50000, 4000, or - when it holds no limit), and what
--- it returns. Then the one check on a Room message's body. As the database should stand after 0090, 0104 and 0122:
+-- it returns. Then the one check on a Room message's body. As the database should stand after 0122 and 0123:
 --   continuity_room_post(uuid,uuid,text,text,uuid)                                            50000
 --   jarvis_knock_due()                                                                        -      TABLE(... proof boolean)
 --   jarvis_knock_owed(integer)                                                                -      TABLE(... proof boolean)
@@ -13,6 +13,7 @@
 --   room_say(text,uuid,text,text,text,uuid)                                                   -
 --   agent_room_message_body_check                                                             50000
 -- A line that is missing is a function that is not there. jarvis_knock_owed missing is the wake down: 0122 alone puts it back.
+-- jarvis_room_post_0083 at 4000 is an assistant's post cut short (read live, 2 January 2027): 0123 alone raises it. Not 0090 again.
 select 'fn' as kind, p.oid::regprocedure::text as what,
        case when pg_get_functiondef(p.oid) ~ '\m50000\M' then '50000' when pg_get_functiondef(p.oid) ~ '\m4000\M' then '4000' else '-' end as longest,
        pg_get_function_result(p.oid) as returns
