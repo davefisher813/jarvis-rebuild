@@ -155,6 +155,7 @@ import { requestUnsubscribe } from "../messages/unsubscribeAction";
 import { evidenceFromThread } from "../messages/notificationScan";
 import { addEmailMeetingOnce } from "../messages/emailSchedule";
 import { showToast } from "../shared/toast";
+import { SEND_ONCE } from "../ai/sendOnce";
 import { cardAway } from "../shared/cardAway";
 import { noteScreenChange } from "../shared/screenChange";
 import { changeReminder, moveReminderWithUndo, saveReminder } from "../tasks/reminderActions";
@@ -1794,6 +1795,7 @@ export default function TodayFlow({
     await reload();
     if (!ok || !res) return;
     const r = res as BreakdownResult;
+    if (r.reason === "kept") { showToast({ message: SEND_ONCE.kept }); return; }
     if (r.reason === "no-ai") { showToast({ error: true, message: "Couldn't Reach HAiGEN · Try Again" }); return; }
     showToast({
       message: splitLine(r.made.length),

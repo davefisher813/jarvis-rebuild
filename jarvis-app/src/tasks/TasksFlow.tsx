@@ -1,6 +1,7 @@
 import { useOpened } from "../search/useOpened";
 import type { OneShot } from "../shell/intents";
 import { recordReads } from "../ai/whatItSees";
+import { SEND_ONCE, sendThisOnce } from "../ai/sendOnce";
 import SettingsGuest from "../more/SettingsGuest";
 import { useDeleted } from "../data/useDeleted";
 import { weekdayShortDate } from "../shared/dateFormat";
@@ -175,7 +176,7 @@ export default function TasksFlow({ waitingIntent, openId, openNonce, onOpenCons
     peopleSvc.list().then((ps) => { if (on) setPeople(ps); }).catch(() => {});
     return () => { on = false; };
   }, [peopleSvc, peopleTick]);
-  const [personSheet, setPersonSheet] = useState<{ kind: "call" | "text"; personId: string; about: string; reads?: SeeKey[] } | null>(null);
+  const [personSheet, setPersonSheet] = useState<{ kind: "call" | "text"; personId: string; about: string; reads?: SeeKey[]; /** The record `about` was read from, for the one question a private one asks. */ of?: object | undefined } | null>(null);
   // UP-MIND-01 class (2026-09-07): the How You Write doc plus the
   // Writing-bucket facts, same as every other place that opens
   // MessageDraftSheet (PeopleFlow.tsx, DeckFlow.tsx). This one never gathered
@@ -553,6 +554,8 @@ export default function TasksFlow({ waitingIntent, openId, openNonce, onOpenCons
   const fsAsk = async (id?: string) => {
     const target = id ? allItems.find((t) => t.id === id) ?? null : fsCandidate;
     if (!target || fsBusy) return;
+    // A task in a private area, or under a private project, asks first, each time (fine:96; ai/sendOnce.ts).
+    if (!(await sendThisOnce(target.data, projects.find((x) => x.id === target.data.projectId)?.data))) return;
     setFsBusy(true);
     try {
       // Phase 3: the step is drafted with JARVIS's voice and what the app
@@ -1324,6 +1327,7 @@ export default function TasksFlow({ waitingIntent, openId, openNonce, onOpenCons
     await reload();
     if (!ok || !res) return;
     const r = res as BreakdownResult;
+    if (r.reason === "kept") { showToast({ message: SEND_ONCE.kept }); return; }
     if (r.reason === "no-ai") { showToast({ error: true, message: "Couldn't Reach HAiGEN \u00b7 Try Again" }); return; }
     showToast({
       message: splitLine(r.made.length),
@@ -1364,7 +1368,7 @@ export default function TasksFlow({ waitingIntent, openId, openNonce, onOpenCons
         edit: (id) => onOpenEntity?.("person", id),
         actions: () => p.data.phone ? [
           { label: "Get Ready to Call", icon: "device", onRun: () => setPersonSheet({ kind: "call", personId: p.id, about }) },
-          { label: "Write a Text", icon: "chat", onRun: () => setPersonSheet({ kind: "text", personId: p.id, about, reads: recordReads(of?.data, ...(of ? ["tasks" as const] : [])) }) },
+          { label: "Write a Text", icon: "chat", onRun: () => setPersonSheet({ kind: "text", personId: p.id, about, reads: recordReads(of?.data, ...(of ? ["tasks" as const] : [])), of: of?.data }) },
         ] : [],
       }) : null;
     }
@@ -1594,7 +1598,7 @@ export default function TasksFlow({ waitingIntent, openId, openNonce, onOpenCons
             const t = allItems.find((x) => x.id === sheet.id);
             const p = t?.data.personId ? people.find((x) => x.id === t.data.personId) : undefined;
             if (!p?.data.phone) return undefined;
-            return { name: p.data.name, onOpen: () => { const { text } = t!.data, reads = recordReads(t!.data, "tasks"); setSheet(null); setPersonSheet({ kind: "text", personId: p.id, about: text, reads }); } };
+            return { name: p.data.name, onOpen: () => { const { text } = t!.data, reads = recordReads(t!.data, "tasks"); setSheet(null); setPersonSheet({ kind: "text", personId: p.id, about: text, reads, of: t!.data }); } };
           })()}
           onDelete={sheet.mode === "edit" ? onDelete : undefined}
           onCancel={() => setSheet(null)}
@@ -1700,6 +1704,7 @@ export default function TasksFlow({ waitingIntent, openId, openNonce, onOpenCons
             ai={ai}
             about={personSheet.about}
             reads={personSheet.reads}
+            of={personSheet.of}
             voice={msgVoice}
             onClose={() => setPersonSheet(null)}
           />

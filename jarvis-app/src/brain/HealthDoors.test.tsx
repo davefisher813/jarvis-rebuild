@@ -403,6 +403,23 @@ describe("the Health week card's numbers wear a state only when they have one", 
     expect(titles[1]!.split(", ").sort()).toEqual(["Pull", "Push"]);
   });
 
+  // M090 on a plan of several weeks (29 December 2026): the same one line, for the week of the program today is. "Today" is the Wednesday of
+  // the week this runs in, built from the clock, so Tuesday is always an earlier day of the same calendar week.
+  it("a missed day of a program of several weeks is the same one line, named for the week he is in", () => {
+    const day = (id: string, name: string, dow: number) => ({ id, name, pinDays: [dow], exercises: [{ id: id + "e", name: "Bench Press", kind: "weight_reps", sets: [] }] });
+    const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const wed = new Date(); wed.setHours(12, 0, 0, 0); wed.setDate(wed.getDate() - ((wed.getDay() + 6) % 7) + 2);
+    const back = (n: number) => { const d = new Date(wed); d.setDate(d.getDate() - n); return d; };
+    const program = { id: "p", data: { name: "Block", weeks: [{ id: "w1", label: "Week 1", days: [day("a1", "Push One", 1)] }, { id: "w2", label: "Week 2", days: [day("a2", "Push Two", 1)] }] } };
+    // Last trained from week 1, in an earlier calendar week: this is week 2, and its Tuesday passed with nothing.
+    const old = { ...workouts[0]!, id: "old", data: { ...workouts[0]!.data, programId: "p", dayId: "a1", date: iso(back(9)) } };
+    render(<HealthBody {...quiet} today={iso(wed)} overview={periodOverview([], null, [], periodFor("7d", iso(wed)))} program={program as never} workouts={[old] as never} />);
+    const week = [...document.querySelectorAll(".core-sect")].find((s) => s.querySelector(".core-h2")?.textContent === "This Week")!;
+    const titles = [...week.querySelectorAll(".core-line-title")].map((e) => e.textContent);
+    expect((week.textContent!.match(/Missed/g) ?? []).length).toBe(1);
+    expect(titles[1]).toBe("Push Two");
+  });
+
   it("Your Progress with nothing to read says so in one plain line, with what starts it", () => {
     // The stack's form (the remodel, 19 Dec): a section with nothing to read says so in words, under its head and its Log Something.
     render(<HealthBody {...quiet} />);

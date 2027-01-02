@@ -63,6 +63,10 @@ describe("the MCP door's tools", () => {
     expect(wait.properties.wait_seconds).toEqual({ type: "integer", minimum: 0, maximum: 20 });
     expect(new RegExp(String(wait.properties.since!.pattern)).test("2026-12-21T12:00:00Z")).toBe(true);
     expect((jsonSchemaOf(PARAM_SCHEMAS.request) as { properties: { payload: { anyOf: unknown[] } } }).properties.payload.anyOf).toHaveLength(3);
+    // M076: the tool's schema offers the alternative, optional and bounded, beside the payload.
+    const req = jsonSchemaOf(PARAM_SCHEMAS.request) as { properties: Record<string, { type?: string; maxLength?: number }>; required?: string[] };
+    expect(req.properties.alternative).toMatchObject({ type: "string", maxLength: 500 });
+    expect(req.required ?? []).not.toContain("alternative");
     const checkin = jsonSchemaOf(PARAM_SCHEMAS.checkin) as { properties: Record<string, Record<string, unknown>>; required?: string[]; additionalProperties: boolean };
     expect(Object.keys(checkin.properties)).toEqual(["seat"]);
     expect(checkin.required ?? []).toEqual([]);

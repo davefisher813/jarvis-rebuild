@@ -280,6 +280,8 @@ export interface WorkRequest {
   status: "pending" | "approved" | "done" | "failed" | "declined" | "stale" | "cancelled" | "undone";
   stale_reason: "expired" | "revoked" | "ruling" | "held" | "changed" | "never" | null;
   created_at: string; expires_at: string; decided_at: string | null; settled_at: string | null; result: unknown; failure: string | null;
+  /** M076 (0108): what the assistant would do instead if he says no. Words for him only; absent on a server without 0108. */
+  alternative?: string | null;
 }
 /** One stage of a piece of work (0077), the newest record of it. */
 export interface StageRecord { stage: StageName; outcome: "reached" | "failed"; evidence: string; evidence_ref: string | null; by: string; at: string }

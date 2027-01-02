@@ -3,7 +3,7 @@ import type { OneShot } from "../shell/intents";
 import { useOptionalChat, useOptionalNotes, useTrash } from "../data/NotesProvider";
 import { KIND_FINANCES, KIND_REMINDER, KIND_TRACKER, ofKind } from "../data/useDeleted";
 import { ENTITY_NOTE } from "../notes/types";
-import { TRASH_DAYS, type TrashEntry } from "../data/trash";
+import { NO_LINKS, TRASH_DAYS, linksBackWords, type LinksBack, type TrashEntry } from "../data/trash";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import LoadFailed from "../shared/LoadFailed";
 import RowActionSheet from "../shared/RowActionSheet";
@@ -48,10 +48,13 @@ export default function TrashPage({ onBack, back = "System", kind, target }: { t
   const rows = all && only ? all.filter((e) => ofKind(e, only)) : all;
   const rest = all && only ? all.length - (rows?.length ?? 0) : 0;
   const isNote = (e: TrashEntry) => e.entityType === ENTITY_NOTE;
-  const restore = async (e: TrashEntry) => {
-    if (isNote(e)) { if (!(await notes?.untrashNote(e.id))) throw new Error("not written"); return; }
-    await trash.restore(e);
+  // The links other records lost when it was deleted come back with it, where they still can (M050; data/trash.ts), and the receipt
+  // says how many did and how many could not.
+  const restore = async (e: TrashEntry): Promise<LinksBack> => {
+    if (isNote(e)) { if (!(await notes?.untrashNote(e.id))) throw new Error("not written"); return NO_LINKS; }
+    const links = await trash.restore(e);
     if (e.entityType === "chat_message") await chat?.heard(e.id);
+    return links;
   };
   const forever = async (e: TrashEntry) => { if (isNote(e)) await notes?.deleteNote(e.id); else await trash.gone(e); };
   useEffect(() => { void load(); }, [load]);
@@ -64,9 +67,10 @@ export default function TrashPage({ onBack, back = "System", kind, target }: { t
     if (!row) showToast({ error: true, message: "That Item Is No Longer in the Trash" });
     clearTarget?.();
   }, [all, failed, targetId, target?.nonce, clearTarget]);
-  const run = async (what: () => Promise<void>, said: string) => {
-    if (!(await attemptWrite(what))) return;
-    showToast({ message: said });
+  const run = async (what: () => Promise<LinksBack | void>, said: string) => {
+    let links = "";
+    if (!(await attemptWrite(async () => { const r = await what(); links = r ? linksBackWords(r) : ""; }))) return;
+    showToast({ message: links ? `${said} \u00b7 ${links}` : said });
     await load();
   };
   const putBack = (e: TrashEntry) => void run(() => restore(e), `${kindOf(e).word} Restored`);

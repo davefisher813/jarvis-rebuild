@@ -29,6 +29,7 @@ import { displayTitle } from "../notes/docModel";
 import type { Project } from "../projects/types";
 import type { Goal } from "../life/types";
 import { showToast } from "../shared/toast";
+import { sendThisOnce } from "../ai/sendOnce";
 import { WRITE_FAILED_MESSAGE } from "../shared/guard";
 import type { TaskItem } from "../tasks/TasksService";
 import { repetitionsLine } from "../tasks/automaticity";
@@ -667,6 +668,8 @@ export default function CategoryDetail({
       const wrow = waitingBy[p.id];
       let body = "";
       if (ai.available) {
+        // A contact in a private area asks first, each time; his Cancel opens nothing (fine:96; ai/sendOnce.ts).
+        if (!(await sendThisOnce(p.data))) return;
         const voice = await gatherCtx().then((c) => (c ? voiceToText(c, { channel: "email" }) : "")).catch(() => "");
         const prompt = wrow
           ? nudgePrompt(wrow, voice)

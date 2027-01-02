@@ -469,6 +469,9 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
       request_id: { type: "string", min: 1, max: 128 },
       work_item_id: uuid,
       reason: text(1000),
+      // M076: what the assistant would do instead if he says no, in one line. Words for him, never a second change: it is no part of the
+      // payload, of its hash, or of what an approval runs (0108). A server without 0108 ignores it.
+      alternative: text(500),
       operation: { type: "string", enum: ["task.create", "task.update", "decision.capture"] },
       payload: {
         type: "union",
@@ -500,7 +503,7 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
         ],
       },
     },
-    optional: ["work_item_id", "reason"],
+    optional: ["work_item_id", "reason", "alternative"],
   },
   "request.status": { type: "object", fields: { request_id: { type: "string", min: 1, max: 128 } } },
   stage: {

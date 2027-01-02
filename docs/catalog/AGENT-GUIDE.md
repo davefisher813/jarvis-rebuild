@@ -142,8 +142,12 @@ Not offered to an assistant at all: deleting, contacting another person, spendin
     approving). Only such a job gives him Approve. 0088 is applied live.
 
 **Request (Ask Me: his card decides)**
-- `request` `{ request_id, operation, payload, work_item_id?, reason? }`: `request_id` is yours, kept for `request.status`;
-  the same id twice is one ask. Payloads:
+- `request` `{ request_id, operation, payload, work_item_id?, reason?, alternative? }`: `request_id` is yours, kept for `request.status`;
+  the same id twice is one ask. `reason` is why, in one sentence to him. `alternative` (at most 500 characters) is what you will do
+  instead if he says no, or the other option you weighed; his card draws it as one line under the why ("Otherwise ..."). It is words
+  for him and is never run: Approve makes the payload and nothing else. It is set when you ask and cannot be changed afterwards.
+  **Until 0108 is applied live** (written and proved, not applied, 29 December 2026) the server ignores it and his card shows none.
+  Payloads:
   - `task.create`: `{ text, due?: "YYYY-MM-DD", priority?: "high" | "low" }`
   - `task.update`: `{ task_id, basis: { the task as you saw it }, change: { text?, due?, priority?, done? } }`
   - `decision.capture`: `{ decision, why?, ruled_out? }`

@@ -86,6 +86,7 @@ const QuickCapture = lazyWithRecovery(() => import("../capture/QuickCapture"));
 
 import { setCategoryRegistry } from "../shared/categories";
 import ToastHost from "../shared/ToastHost";
+import SendOnceHost from "../ai/SendOnceHost";
 import { bus } from "../events";
 import { sealPreviousMonthIfDue } from "../review/seal";
 import { oldestWaitDays } from "../review/ReportPage";
@@ -1160,6 +1161,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
         </Suspense>
       </div>
       <ToastHost />
+      {/* The one question a private record asks before an AI action on it sends it (fine:96; ai/sendOnce.ts). */}
+      <SendOnceHost />
       {/* Where a page's select bar lands (2026-08-24). A page owns its own
           select mode, but the bar belongs in the fixed footer stack above the
           tab bar, not inside .app-scroll where it would scroll away from the

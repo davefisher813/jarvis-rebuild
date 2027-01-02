@@ -140,6 +140,8 @@ export function NotesProvider({
     // the message is gone from the Trash for good, and never while he can still take it back.
     const trash = withTrash(store, accessToken ? supabase : null, userId);
     trash.dropsFiles((id) => fileStore.clear(id));
+    // A restore that puts a link back on another record (M050) says which, so a page showing that record draws it again.
+    trash.tells((entityType, entityId) => emit({ type: "entity.updated", entityType, entityId }));
     return {
       store,
       trash,

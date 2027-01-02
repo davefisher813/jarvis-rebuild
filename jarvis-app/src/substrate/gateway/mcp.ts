@@ -97,7 +97,7 @@ const SAY: Partial<Record<AgentMethod, string>> = {
   answer: "Answer a question put to you.",
   "question.applied": "Say an answer you were given has been applied.",
   preflight: "Before asking for a change: is this operation open to you now, and what would it need?",
-  request: "Ask for one change to Dave's things (a task to add or update, a decision to capture); it waits on his phone as a card; nothing changes until he approves.",
+  request: "Ask for one change to Dave's things (a task to add or update, a decision to capture); it waits on his phone as a card; nothing changes until he approves; say why in `reason`, and in `alternative` what you will do instead if he says no (words for him, never run).",
   "request.status": "Where a request you made stands: waiting, approved and done, declined, or stale.",
   "request.withdraw": "Withdraw a request you made that is still waiting.",
   stage: "Record a stage of a piece of work with its evidence, in order; approval is Dave's; nobody verifies their own work.",
