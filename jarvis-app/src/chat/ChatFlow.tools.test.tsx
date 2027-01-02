@@ -33,11 +33,10 @@ vi.mock("../substrate/flags", async (orig) => {
 const plus = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return todayISO(d); };
 const TODAY = plus(0);
 const D0 = plus(3), D1 = plus(4), D2 = plus(5), D4 = plus(7), D14 = plus(17);
-// The receipt names a day as the app's one short form; the card adds the year when the day is not in this year (proposals.ts dayLabel).
+// The receipt and the card name a day the same way, and neither says a year (proposals.ts, dueRow).
 const R = (iso: string) => weekdayShortDate(iso);
-const C = (iso: string) => (Number(iso.slice(0, 4)) === new Date().getFullYear() ? R(iso) : `${R(iso)}, ${iso.slice(0, 4)}`);
 const R1 = R(D1), R4 = R(D4);
-const C0 = C(D0), C1 = C(D1), C4 = C(D4);
+const R0 = R(D0);
 
 // A question no deterministic rule answers, so it reaches the model.
 const Q = "Why does the plumber keep rescheduling?";
@@ -250,7 +249,7 @@ describe("a change the model proposes", () => {
 
     expect(await screen.findByText("I put the move on a card. Tap Move Task to confirm.")).toBeInTheDocument();
     const card = (await screen.findByRole("group", { name: "Proposed Change" })).querySelector(".chat-text")!;
-    expect(card.textContent).toBe(`Change this task?\nCall the plumber\nDue ${C1} (was ${C0})`);
+    expect(card.textContent).toBe(`Change this task?\nCall the plumber\nDue ${R1} (was ${R0})`);
     expect(screen.getByRole("button", { name: "Move Task" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Not Now" })).toBeInTheDocument();
     expect((await tasksRef!.task(id))!.due).toBe(D0);
@@ -258,7 +257,7 @@ describe("a change the model proposes", () => {
     // The model was told, in the card's own words, that it is waiting and nothing changed.
     const third = ai.completeTurn.mock.calls[2]![0] as { content: { content?: string }[] }[];
     const result = JSON.parse(third[4]!.content[0]!.content!);
-    expect(result).toMatchObject({ ok: true, status: "awaiting_approval", card: ["Change this task?", "Call the plumber", `Due ${C1} (was ${C0})`] });
+    expect(result).toMatchObject({ ok: true, status: "awaiting_approval", card: ["Change this task?", "Call the plumber", `Due ${R1} (was ${R0})`] });
     expect(result.note).toContain("Nothing has been changed");
     expect(toast.show).not.toHaveBeenCalled();
   });
@@ -317,7 +316,7 @@ describe("a change the model proposes", () => {
     await waitFor(() => expect(screen.queryByRole("group", { name: "Proposed Change" })).toBeNull());
     await thumbUp();
     fireEvent.click(screen.getByRole("button", { name: "Look Again" }));
-    expect((await screen.findByRole("group", { name: "Proposed Change" })).textContent).toContain(`Due ${C1} (was ${C(D14)})`);
+    expect((await screen.findByRole("group", { name: "Proposed Change" })).textContent).toContain(`Due ${R1} (was ${R(D14)})`);
     expect((await tasksRef!.task(id))!.due).toBe(D14);
   });
 
@@ -333,7 +332,7 @@ describe("a change the model proposes", () => {
     await ask("Or should it be Monday?");
     await screen.findByText("Here is Monday instead.");
     await waitFor(() => expect(screen.getAllByRole("group", { name: "Proposed Change" })).toHaveLength(1));
-    expect(screen.getByRole("group", { name: "Proposed Change" }).textContent).toContain(`Due ${C4}`);
+    expect(screen.getByRole("group", { name: "Proposed Change" }).textContent).toContain(`Due ${R4}`);
     expect(await screen.findByText(/Replaced by a Newer Card/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Move Task" }));
     await screen.findByText(`Moved to ${R4}: Call the plumber`);
@@ -350,7 +349,7 @@ describe("a new task, and a decision", () => {
       .mockResolvedValueOnce(says("It is on a card for you."));
     await ask(Q);
     expect((await screen.findByRole("group", { name: "Proposed Change" })).querySelector(".chat-text")!.textContent)
-      .toBe(`Add this task?\nCall the plumber about the leak\nDue ${C1}\nHigh Priority`);
+      .toBe(`Add this task?\nCall the plumber about the leak\nDue ${R1}\nHigh Priority`);
     expect(await tasksRef!.listTasks()).toHaveLength(0);
 
     fireEvent.click(screen.getByRole("button", { name: "Add Task" }));
@@ -674,7 +673,7 @@ describe("the thread tells the truth about the cards when the turn ends", () => 
     const third = ai.completeTurn.mock.calls[2]![0] as { content: { content?: string }[] }[];
     const results = third[4]!.content.map((b) => JSON.parse(b.content!));
     expect(results[0]).not.toHaveProperty("replaced_earlier_card");
-    expect(results[1].replaced_earlier_card).toEqual([["Change this task?", "Call the plumber", `Due ${C1} (was ${C0})`]]);
+    expect(results[1].replaced_earlier_card).toEqual([["Change this task?", "Call the plumber", `Due ${R1} (was ${R0})`]]);
   });
 });
 
@@ -694,7 +693,7 @@ describe("a card survives the session's token being refreshed", () => {
 
     view.rerender(tree("tok-2"));
     expect(await screen.findByRole("button", { name: "Move Task" })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Proposed Change" }).textContent).toContain(`Due ${C1} (was ${C0})`);
+    expect(screen.getByRole("group", { name: "Proposed Change" }).textContent).toContain(`Due ${R1} (was ${R0})`);
   });
 });
 

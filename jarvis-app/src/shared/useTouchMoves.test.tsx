@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { FormSheet } from "./FormSheet";
+import RowActionSheet from "./RowActionSheet";
 import { PULLED, useTouchMoves } from "./useTouchMoves";
 
 const App = ({ children }: { children?: React.ReactNode }) => { useTouchMoves(true); return <>{children}</>; };
@@ -26,6 +27,26 @@ describe("a sheet is pulled down by its top", () => {
     drag(handle, [190, 100], [190, 400]);
     expect(gone).not.toHaveBeenCalled();
   });
+  // The handle is five pixels tall: the title line beside it pulls too, and a menu is pulled down by its rows, Cancel's card with it.
+  const menu = () => {
+    const gone = vi.fn(), pick = vi.fn();
+    render(<App><RowActionSheet title="Marco" onCancel={gone} actions={[{ label: "Move Up", onPick: pick }, { label: "Move Down", onPick: pick }]} /></App>);
+    return { gone, pick };
+  };
+  it.each(["Marco", "Move Down", "Cancel"])("closes a menu pulled down by %s", (on) => { const { gone, pick } = menu(); drag(screen.getByText(on), [190, 500], [196, 640]); expect(gone).toHaveBeenCalledTimes(1); expect(pick).not.toHaveBeenCalled(); });
+  it("a short nudge, a push up or a sideways drag on a menu closes nothing", () => {
+    const { gone } = menu(), row = screen.getByText("Move Up");
+    drag(row, [190, 500], [190, 540]); drag(row, [190, 500], [190, 300]); drag(row, [40, 500], [300, 600]);
+    expect(gone).not.toHaveBeenCalled();
+  });
+  it("leaves a list that scrolls to its scrolling", () => {
+    const gone = vi.fn();
+    render(<App><div className="sheet-scrim" onClick={gone}><div className="card" onClick={(e) => e.stopPropagation()}><div data-testid="list" style={{ overflowY: "auto" }}><div>Row</div></div></div></div></App>);
+    const list = screen.getByTestId("list");
+    vi.spyOn(list, "scrollHeight", "get").mockReturnValue(900); vi.spyOn(list, "clientHeight", "get").mockReturnValue(300);
+    drag(screen.getByText("Row"), [190, 300], [190, 600]);
+    expect(gone).not.toHaveBeenCalled();
+  });
   it("leaves the sheet's own scrolling alone", () => { const { gone } = open(); drag(screen.getByLabelText("Title"), [190, 300], [190, 600]); expect(gone).not.toHaveBeenCalled(); });
 });
 
@@ -40,6 +61,14 @@ it("the menu is pushed back to the left, and scrolling it does not close it", ()
 
 describe("a swipe in from the left edge", () => {
   const boxes = () => vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+  it("never sends an editing gesture Home, even from the first pixel", () => {
+    boxes();
+    const home = vi.fn();
+    render(<App><header className="shell-bar"><div className="shell-back"><button onClick={home}>Home</button></div></header>
+      <div className="chat-bar"><textarea aria-label="Draft" /><button>Send</button></div></App>);
+    for (const el of [screen.getByLabelText("Draft"), screen.getByText("Send")]) drag(el, [1, 300], [230, 300]);
+    expect(home).not.toHaveBeenCalled();
+  });
   const page = (nested: boolean) => {
     const home = vi.fn(), back = vi.fn();
     render(<App><header className="shell-bar"><div className="shell-back"><button onClick={home}>Conversation</button></div></header><main className="app-scroll">{nested && <button className="nav-back" onClick={back}>Settings</button>}<p>Words</p></main></App>);

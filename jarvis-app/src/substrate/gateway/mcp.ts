@@ -13,7 +13,9 @@
 // hands it here once, with the client's PKCE challenge; the code that comes back is that key sealed (AES-GCM, five minutes),
 // and only the client holding the PKCE verifier can open it at the token endpoint. The access token IS the assistant's key.
 // Nothing is stored on the server but the key's hash, which the key door (0079) already keeps. Nothing here logs a body, a key,
-// a code or a verifier.
+// a code or a verifier. Since round 7 (31 December 2026) the door logs ONE line per JSON-RPC message, the method, the
+// connection the bearer resolved to, and the outcome, because a bare HTTP 200 from this door can still carry a JSON-RPC
+// error, and the route's status-only line could not tell the two apart (see noteMcp below).
 
 import type { Schema } from "../schema";
 import { handleAgentRequest, type GatewayDeps, type GatewayRequest, type GatewayResponse } from "./handler";
@@ -22,6 +24,36 @@ import { AGENT_METHODS, PARAM_SCHEMAS, PROTOCOL_VERSION, type AgentMethod } from
 export const AGENT_KEY_PREFIX = "jarvis_agent_";
 /** The MCP revisions this door speaks; the newest is answered when a client asks for one it does not know. */
 export const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
+/** The stateless revision (official MCP schema: draft, published as 2026-07-28). It has no initialize handshake:
+ *  a client opens with server/discover and stamps every later request's params._meta with
+ *  io.modelcontextprotocol/protocolVersion. It is deliberately NOT in MCP_VERSIONS, those are the session
+ *  revisions initialize negotiates, but discover advertises it, and a request carrying its _meta stamp is
+ *  answered in its shape (see stateless() below). */
+export const STATELESS_VERSION = "2026-07-28";
+const STATELESS_META_VERSION = "io.modelcontextprotocol/protocolVersion";
+/** Cache hints the stateless revision requires on discover and on its list-shaped results (the schema's
+ *  CacheableResult: cacheScope and ttlMs are required fields there, not decoration). Discover's answer names
+ *  nothing user-specific, the same capabilities and instructions for every caller, and no connection is
+ *  resolved to build it, so its scope is honestly "public"; a list answered under a caller's key is "private",
+ *  reusable only inside that same authorization. */
+const DISCOVER_TTL_MS = 300_000;
+const LIST_TTL_MS = 60_000;
+
+/** Is this message an exchange of the stateless revision? Its mark is the per-request version stamp in
+ *  params._meta: the official draft schema's RequestMetaObject makes io.modelcontextprotocol/protocolVersion a
+ *  required key there, and no session revision sends it. Session clients (Claude included) never carry the
+ *  stamp, so their answers stay byte-for-byte what they were before round 8. */
+function stateless(params: Record<string, unknown>): boolean {
+  const meta = params._meta;
+  return !!meta && typeof meta === "object" && typeof (meta as Record<string, unknown>)[STATELESS_META_VERSION] === "string";
+}
+
+/** A list-shaped answer: the bare list for the session revisions, and the stateless revision's full shape when
+ *  the request carries its stamp, resultType, cacheScope and ttlMs are all REQUIRED fields of its list results
+ *  (ListToolsResult, ListResourcesResult, ListPromptsResult, ListResourceTemplatesResult in the draft schema). */
+function listResult(params: Record<string, unknown>, key: string, items: unknown[]): Record<string, unknown> {
+  return stateless(params) ? { resultType: "complete", [key]: items, cacheScope: "private", ttlMs: LIST_TTL_MS } : { [key]: items };
+}
 const SERVER_INFO = { name: "haigen", title: "HAiGEN", version: "1.0.0" };
 const INSTRUCTIONS =
   "HAiGEN is Dave's life organizer; you are one of his assistants; start with checkin: it leads with the intake (his next day, what is " +
@@ -77,7 +109,65 @@ const SAY: Partial<Record<AgentMethod, string>> = {
   "action.status": "The state of an action Dave dispatched.",
 };
 
-export interface McpTool { name: string; method: AgentMethod; description: string; inputSchema: Record<string, unknown> }
+/** A person's name for each tool. ChatGPT's tool scan asks for one on every tool (OpenAI's MCP build guide: "an
+ *  action-oriented name and human-readable title"); Claude does not need it and is not changed by it. */
+const TITLES: Partial<Record<AgentMethod, string>> = {
+  checkin: "Check In",
+  intake: "Read the Intake",
+  "intake.answer": "Answer Intake Findings",
+  "intake.undo": "Undo Intake Answers",
+  "intake.section": "Set Your Intake Section",
+  "room.post": "Post in the Room",
+  "room.read": "Read the Room",
+  "room.wait": "Wait for a Room Message",
+  "room.ack": "Acknowledge Room Messages",
+  "wake.open": "Open a Wake",
+  "claim.start": "Start an Urgent Claim",
+  "offer.urgent": "Offer Urgent Work",
+  "effect.begin": "Begin an Action",
+  "effect.settle": "Settle an Action",
+  capabilities: "Your Capabilities",
+  inbox: "Your Inbox",
+  resume: "Resume a Piece of Work",
+  "rules.resolve": "The Rulings in Force",
+  board: "The Board",
+  checkpoint: "Record a Checkpoint",
+  "ruling.record": "Record a Ruling",
+  "hold.record": "Record a Hold",
+  claim: "Claim a Piece of Work",
+  release: "Release a Claim",
+  "handoff.offer": "Offer a Handoff",
+  "handoff.accept": "Accept a Handoff",
+  "handoff.decline": "Decline a Handoff",
+  ask: "Ask a Question",
+  answer: "Answer a Question",
+  "question.applied": "Mark an Answer Applied",
+  preflight: "Preflight a Change",
+  request: "Request a Change",
+  "request.status": "Request Status",
+  "request.withdraw": "Withdraw a Request",
+  stage: "Record a Stage",
+  "context.preview": "Preview a Context Package",
+  "context.issue": "Issue a Context Package",
+  "proposal.submit": "Submit a Proposal",
+  "draft.submit": "Submit a Draft",
+  "review.link": "Review Link",
+  "action.status": "Action Status",
+};
+
+/** The tools that change nothing, read from each method's own dispatch in handler.ts. Everything else records,
+ *  spends, posts, claims or asks, so it is not read-only. room.wait can acknowledge when `ack` is passed, so it is
+ *  a write; room.read acknowledges nothing (0083), so it is a read. No tool deletes or destroys Dave's records,
+ *  a change to his things is a `request` he approves, so no tool is destructive, and every tool works inside
+ *  HAiGEN alone, so none is open-world. ChatGPT's scan asks for these hints on every tool; they are hints only,
+ *  and the gateway's own authority check is unchanged by them. */
+const READ_ONLY: readonly AgentMethod[] = [
+  "capabilities", "intake", "room.read", "board", "resume", "rules.resolve", "inbox",
+  "request.status", "action.status", "context.preview", "preflight", "review.link",
+];
+
+export interface McpAnnotations { readOnlyHint: boolean; destructiveHint: boolean; openWorldHint: boolean; idempotentHint?: boolean }
+export interface McpTool { name: string; method: AgentMethod; title: string; description: string; inputSchema: Record<string, unknown>; annotations: McpAnnotations }
 
 /** JSON Schema for a gateway schema: the same limits, and no key the gateway would refuse. */
 export function jsonSchemaOf(s: Schema): Record<string, unknown> {
@@ -107,12 +197,17 @@ export function jsonSchemaOf(s: Schema): Record<string, unknown> {
   }
 }
 
-export const MCP_TOOLS: readonly McpTool[] = AGENT_METHODS.filter((m) => !NOT_TOOLS.includes(m)).map((m) => ({
-  name: m.replace(/\./g, "_"),
-  method: m,
-  description: SAY[m] ?? m,
-  inputSchema: jsonSchemaOf(PARAM_SCHEMAS[m]),
-}));
+export const MCP_TOOLS: readonly McpTool[] = AGENT_METHODS.filter((m) => !NOT_TOOLS.includes(m)).map((m) => {
+  const readOnly = READ_ONLY.includes(m);
+  return {
+    name: m.replace(/\./g, "_"),
+    method: m,
+    title: TITLES[m] ?? m.replace(/[._]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+    description: SAY[m] ?? m,
+    inputSchema: jsonSchemaOf(PARAM_SCHEMAS[m]),
+    annotations: { readOnlyHint: readOnly, destructiveHint: false, openWorldHint: false, ...(readOnly ? { idempotentHint: true } : {}) },
+  };
+});
 const TOOL_BY_NAME = new Map(MCP_TOOLS.map((t) => [t.name, t]));
 
 export interface McpRequest {
@@ -123,14 +218,85 @@ export interface McpRequest {
   origin: string;
   /** The door's own path when it is not /mcp ("/mcp/duet"), so its discovery document names the same address. */
   path?: string;
+  /** The request's Accept header, verbatim. A client that offers text/event-stream is answered in SSE frames
+   *  (the streamable HTTP transport's other legal shape); a client that accepts only JSON gets plain JSON. */
+  accept?: string | null;
 }
 
 type RpcId = string | number | null;
 interface RpcMessage { jsonrpc?: unknown; id?: RpcId; method?: unknown; params?: unknown }
 
 const CORS = { "access-control-allow-origin": "*", "access-control-expose-headers": "www-authenticate, mcp-session-id" };
+
+/** Does this client accept a server-sent-events answer? OpenAI's MCP client sends `Accept: application/json,
+ *  text/event-stream` and, the Vercel logs of 31 December 2026 show, takes its one 200 and still cannot use a
+ *  plain JSON body in that mode: it ends the refresh with "Couldn't update the app" and never calls again. The
+ *  streamable HTTP transport's answer to that Accept is SSE framing, so a client that offers the type gets it.
+ *  A client that accepts only application/json (Claude's connector among them) is answered exactly as before. */
+export function wantsEventStream(accept: string | null | undefined): boolean {
+  if (!accept) return false;
+  return accept.split(",").some((part) => part.split(";")[0]!.trim().toLowerCase() === "text/event-stream");
+}
+
+/** The session id an initialize answer carries (Mcp-Session-Id). OpenAI's client will not proceed without one.
+ *  It is a label, not a credential and not state: the door stays stateless, later requests are accepted with or
+ *  without the header, and the bearer key remains the only thing that is ever checked. */
+function newSessionId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 const rpcError = (id: RpcId, code: number, message: string) => ({ jsonrpc: "2.0", id, error: { code, message } });
 const ok = (id: RpcId, result: unknown) => ({ jsonrpc: "2.0", id, result });
+
+// ROUND 7 OBSERVABILITY (31 December 2026). Rounds 1-6 made this door answer a terminal probe perfectly, and ChatGPT's
+// real client still failed its Refresh: exactly one POST here, an HTTP 200 back, no follow-up of any kind, and
+// "Couldn't update the app." The route logged only the door and the HTTP status, so nobody could say WHICH JSON-RPC
+// method that one POST carried, which connection its bearer resolved to, or whether the 200's payload was a result or
+// a JSON-RPC error. This line is that readout, one per message handled:
+//   [mcp] method=tools/list conn=<uuid> outcome=result tools=41 framing=sse
+// conn is the connection id the gateway's own token lookup resolved during this request, watched as it goes by (the
+// rpc tap in handleMcpRequest), never the key, never even its hash. A message the door answers without the gateway
+// (tools/list, ping) never resolves a key, and its line says conn=- rather than inventing one. Client-supplied words
+// (the asked protocol revision, the client name) are logged only in a strict safe shape, and an error message is
+// quoted with its quotes stripped. The line is observability only: it changes no answer, and it must never throw.
+const safeWord = (v: unknown): string => {
+  const s = typeof v === "string" ? v : "";
+  return /^[A-Za-z0-9._~+/-]{1,64}$/.test(s) ? s : "unknown";
+};
+const safeMsg = (v: unknown): string => String(v ?? "").replace(/["\r\n]+/g, "'").slice(0, 120);
+
+interface McpLogFields {
+  method: string;
+  conn?: string | null;
+  outcome: "result" | "error" | "notification" | "unauthorized" | "stream";
+  protocol?: string;
+  client?: string;
+  tools?: number;
+  tool?: string;
+  gatewayStatus?: number;
+  toolError?: boolean;
+  session?: boolean;
+  framing: string;
+  code?: number;
+  msg?: string;
+}
+function noteMcp(f: McpLogFields): void {
+  try {
+    const parts = [`method=${f.method}`, `conn=${f.conn ?? "-"}`, `outcome=${f.outcome}`];
+    if (f.protocol !== undefined) parts.push(`protocol=${f.protocol}`);
+    if (f.client !== undefined) parts.push(`client=${f.client}`);
+    if (f.tools !== undefined) parts.push(`tools=${f.tools}`);
+    if (f.tool !== undefined) parts.push(`tool=${f.tool}`);
+    if (f.gatewayStatus !== undefined) parts.push(`gateway_status=${f.gatewayStatus}`);
+    if (f.toolError) parts.push("tool_error=true");
+    if (f.session) parts.push("session=issued");
+    parts.push(`framing=${f.framing}`);
+    if (f.code !== undefined) parts.push(`code=${f.code}`);
+    if (f.msg !== undefined) parts.push(`msg="${safeMsg(f.msg)}"`);
+    console.log("[mcp]", parts.join(" "));
+  } catch { /* a log line must never break the door */ }
+}
 
 /** One account may hold two HAiGEN connectors, one per assistant, only if their addresses differ: /mcp and /mcp/duet are the same door. */
 export function unauthorized(origin: string, path = ""): GatewayResponse {
@@ -283,84 +449,187 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
   // No server-sent stream: every answer comes back on the POST that asked.
   if (req.method !== "POST") return { status: 405, body: rpcError(null, -32000, "Method not allowed."), headers: { ...CORS, allow: "POST, OPTIONS" } };
 
+  // Round 7: the framing this POST will be answered in, and the connection its bearer resolves to. The connection is
+  // not looked up for the log's sake, the deps handed down are tapped, so the id is simply seen as the gateway's own
+  // agent_resolve_token answers go by. Same calls, same order, same answers; the tap only remembers.
+  const framing = wantsEventStream(req.accept) ? "sse" : "json";
+  let connId: string | null = null;
+  const tapped: GatewayDeps = {
+    ...deps,
+    rpc: async (fn, args) => {
+      const r = await deps.rpc(fn, args);
+      if (fn === "agent_resolve_token" && !r.error) {
+        const id = (r.data as { connection_id?: unknown } | null)?.connection_id;
+        if (typeof id === "string") connId = id;
+      }
+      return r;
+    },
+  };
+
   const auth = req.authorization ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   if (!token.startsWith(AGENT_KEY_PREFIX) || token.length < AGENT_KEY_PREFIX.length + 32) return unauthorized(req.origin, req.path);
   const bearer = `Bearer ${token}`;
 
   let parsed: unknown;
-  try { parsed = JSON.parse(req.bodyText); } catch { return { status: 400, body: rpcError(null, -32700, "Parse error."), headers: CORS }; }
+  try { parsed = JSON.parse(req.bodyText); } catch {
+    noteMcp({ method: "unknown", outcome: "error", code: -32700, msg: "Parse error.", framing });
+    return { status: 400, body: rpcError(null, -32700, "Parse error."), headers: CORS };
+  }
   const batch = Array.isArray(parsed);
   const messages = (batch ? parsed : [parsed]) as RpcMessage[];
-  if (!messages.length) return { status: 400, body: rpcError(null, -32600, "Invalid request."), headers: CORS };
+  if (!messages.length) {
+    noteMcp({ method: "unknown", outcome: "error", code: -32600, msg: "Invalid request.", framing });
+    return { status: 400, body: rpcError(null, -32600, "Invalid request."), headers: CORS };
+  }
 
   const answers: unknown[] = [];
+  /** Set when an initialize in this POST succeeds: its answer carries the id, on whichever framing is used. */
+  let sessionId: string | null = null;
   for (const m of messages) {
     if (!m || typeof m !== "object" || m.jsonrpc !== "2.0" || typeof m.method !== "string") {
       answers.push(rpcError(null, -32600, "Invalid request."));
+      noteMcp({ method: "unknown", conn: connId, outcome: "error", code: -32600, msg: "Invalid request.", framing });
       continue;
     }
     const isNote = !("id" in m) || m.id === undefined;
     const id = (m.id ?? null) as RpcId;
     const params = (m.params && typeof m.params === "object" ? m.params : {}) as Record<string, unknown>;
-    if (isNote) continue; // notifications/initialized and the like: nothing to answer.
+    if (isNote) { // notifications/initialized and the like: nothing to answer.
+      noteMcp({ method: safeWord(m.method), conn: connId, outcome: "notification", framing });
+      continue;
+    }
 
+    // Round 7: what this one message did, for the log line written after the switch. The answer itself is read back
+    // out of `answers`; the two things it cannot say (which tool was called, what the gateway answered it) are kept here.
+    const mark = answers.length;
+    const hadSession = sessionId !== null;
+    let callTool: string | undefined;
+    let callStatus: number | undefined;
     switch (m.method) {
       case "initialize": {
         // The key is asked about once here, so a replaced or revoked key sends the client back through sign-in at once.
         // It is also an assistant coming in: what it calls next leads with what matters (entry.ts). The probe itself is read by nobody.
-        const probe = await viaGateway("capabilities", {}, bearer, deps, { quietRoom: true, connecting: true });
-        if (authFailed(probe)) return unauthorized(req.origin, req.path);
+        const probe = await viaGateway("capabilities", {}, bearer, tapped, { quietRoom: true, connecting: true });
+        if (authFailed(probe)) {
+          noteMcp({ method: "initialize", conn: connId, outcome: "unauthorized", protocol: safeWord(params.protocolVersion), client: safeWord((params.clientInfo as { name?: unknown } | undefined)?.name), framing });
+          return unauthorized(req.origin, req.path);
+        }
+        sessionId = newSessionId();
         const asked = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
+        const negotiated = (MCP_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_VERSIONS[0];
+        // The capabilities are answered in the shape of the revision negotiated. The events extension exists
+        // only in the newest session revision; naming it to a client that negotiated an older one hands that
+        // client a capabilities object its own revision does not define, and a strict scan refuses the whole
+        // handshake, no tools at all. Older clients are told tools only; the newest keeps the extension, so
+        // Claude's events read is untouched. (An earlier version of this note said ChatGPT negotiates
+        // 2025-06-18 or older. Round 7's log line disproved that: on Refresh, ChatGPT's connector never sends
+        // initialize at all, it opens with server/discover, the stateless revision's method, and stops there.
+        // See the discover case below.)
         answers.push(ok(id, {
-          protocolVersion: (MCP_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_VERSIONS[0],
-          capabilities: SERVER_CAPABILITIES,
+          protocolVersion: negotiated,
+          capabilities: negotiated === MCP_VERSIONS[0] ? SERVER_CAPABILITIES : { tools: { listChanged: false } },
           serverInfo: SERVER_INFO,
           instructions: INSTRUCTIONS,
         }));
         break;
       }
       case "ping":
-        answers.push(ok(id, {}));
+        // EmptyResult is the bare Result: no fields in the session revisions, and resultType required in the
+        // stateless one (the draft schema's Result). The stamp decides, so a session client's {} stays {}.
+        answers.push(ok(id, stateless(params) ? { resultType: "complete" } : {}));
         break;
       case "tools/list":
-        answers.push(ok(id, { tools: MCP_TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) }));
+        answers.push(ok(id, listResult(params, "tools", MCP_TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations })))));
         break;
       case "tools/call": {
+        callTool = safeWord(params.name);
         const tool = typeof params.name === "string" ? TOOL_BY_NAME.get(params.name) : undefined;
         if (!tool) { answers.push(rpcError(id, -32602, "Unknown tool.")); break; }
-        const out = await viaGateway(tool.method, params.arguments ?? {}, bearer, deps);
-        if (authFailed(out)) return unauthorized(req.origin, req.path);
-        // What somebody said comes first, then what matters to him.
+        const out = await viaGateway(tool.method, params.arguments ?? {}, bearer, tapped);
+        callStatus = out.status;
+        if (authFailed(out)) {
+          noteMcp({ method: "tools/call", conn: connId, outcome: "unauthorized", tool: callTool, gatewayStatus: callStatus, framing });
+          return unauthorized(req.origin, req.path);
+        }
+        // What somebody said comes first, then what matters to him. A stateless-revision call also carries
+        // resultType: CallToolResult requires it there (draft schema), and no session revision defines it.
         const lead = [roomLead(out.body), intakeLead(out.body)].filter(Boolean).join("\n\n");
-        answers.push(ok(id, { content: [...(lead ? [{ type: "text", text: lead }] : []), { type: "text", text: JSON.stringify(out.body) }], isError: out.status >= 400 }));
+        answers.push(ok(id, { content: [...(lead ? [{ type: "text", text: lead }] : []), { type: "text", text: JSON.stringify(out.body) }], isError: out.status >= 400, ...(stateless(params) ? { resultType: "complete" } : {}) }));
         break;
       }
       case "server/discover":
-        answers.push(ok(id, { capabilities: SERVER_CAPABILITIES, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS, supportedVersions: [...MCP_VERSIONS] }));
+        // The stateless revision's opening move, and, round 7's log line proved, the ONLY request ChatGPT's
+        // Refresh sends. Its answer is the official DiscoverResult (modelcontextprotocol schema, draft;
+        // byte-identical in 2026-07-28): the required fields are resultType, capabilities, supportedVersions,
+        // cacheScope and ttlMs, and the type carries no serverInfo. Until round 8 this answer omitted
+        // resultType, cacheScope and ttlMs and carried serverInfo instead, so a client validating against the
+        // schema refused the whole answer: HTTP 200, a result, and no second request, ever. supportedVersions
+        // leads with the stateless revision itself, then the session revisions initialize negotiates.
+        answers.push(ok(id, {
+          resultType: "complete",
+          capabilities: SERVER_CAPABILITIES,
+          supportedVersions: [STATELESS_VERSION, ...MCP_VERSIONS],
+          instructions: INSTRUCTIONS,
+          cacheScope: "public",
+          ttlMs: DISCOVER_TTL_MS,
+        }));
         break;
       case "events/list":
         answers.push(ok(id, { resultType: "complete", events: [ROOM_EVENT] }));
         break;
       case "events/poll": {
-        const polled = await pollRoom(params, bearer, deps);
-        if (polled === "auth") return unauthorized(req.origin, req.path);
+        const polled = await pollRoom(params, bearer, tapped);
+        if (polled === "auth") {
+          noteMcp({ method: "events/poll", conn: connId, outcome: "unauthorized", framing });
+          return unauthorized(req.origin, req.path);
+        }
         answers.push(polled.error ? rpcError(id, polled.error.code, polled.error.message) : ok(id, polled.result));
         break;
       }
       case "events/stream": {
         // One subscription per POST, answered as a stream; never inside a batch.
         if (batch) { answers.push(rpcError(id, -32600, "Stream one subscription per request.")); break; }
-        return streamRoom(id, params, bearer, deps, req.origin, req.path);
+        const streamed = streamRoom(id, params, bearer, tapped, req.origin, req.path);
+        // An unknown event name is answered at once, as a plain JSON-RPC error; anything else is the stream itself.
+        const atOnce = streamed instanceof Promise ? null : (streamed.body as { error?: { code: number; message: string } } | null)?.error;
+        if (atOnce) noteMcp({ method: "events/stream", conn: connId, outcome: "error", code: atOnce.code, msg: atOnce.message, framing: "json" });
+        else noteMcp({ method: "events/stream", conn: connId, outcome: "stream", framing: "sse" });
+        return streamed;
       }
-      case "resources/list": answers.push(ok(id, { resources: [] })); break;
-      case "resources/templates/list": answers.push(ok(id, { resourceTemplates: [] })); break;
-      case "prompts/list": answers.push(ok(id, { prompts: [] })); break;
+      case "resources/list": answers.push(ok(id, listResult(params, "resources", []))); break;
+      case "resources/templates/list": answers.push(ok(id, listResult(params, "resourceTemplates", []))); break;
+      case "prompts/list": answers.push(ok(id, listResult(params, "prompts", []))); break;
       default:
         answers.push(rpcError(id, -32601, "Method not found."));
     }
+    // Round 7: the line for this message, read off the answer the switch just pushed. A tools/call's JSON-RPC answer
+    // is always a result; what the gateway made of the call rides along as gateway_status and tool_error.
+    const answer = (answers.length > mark ? answers[answers.length - 1] : undefined) as { error?: { code: number; message: string }; result?: { tools?: unknown[] } } | undefined;
+    if (answer?.error) {
+      noteMcp({ method: safeWord(m.method), conn: connId, outcome: "error", code: answer.error.code, msg: answer.error.message, ...(callTool !== undefined ? { tool: callTool } : {}), framing });
+    } else if (answer) {
+      noteMcp({
+        method: safeWord(m.method), conn: connId, outcome: "result", framing,
+        ...(m.method === "initialize" ? { protocol: safeWord(params.protocolVersion), client: safeWord((params.clientInfo as { name?: unknown } | undefined)?.name), session: sessionId !== null && !hadSession } : {}),
+        ...(m.method === "tools/list" && Array.isArray(answer.result?.tools) ? { tools: answer.result.tools.length } : {}),
+        ...(callTool !== undefined ? { tool: callTool } : {}),
+        ...(callStatus !== undefined ? { gatewayStatus: callStatus, toolError: callStatus >= 400 } : {}),
+      });
+    }
   }
   if (!answers.length) return { status: 202, body: null, headers: CORS };
-  return { status: 200, body: batch ? answers : answers[0], headers: CORS };
+  const headers = { ...CORS, ...(sessionId ? { "mcp-session-id": sessionId } : {}) };
+  if (wantsEventStream(req.accept)) {
+    // The same answers, framed as the transport's SSE shape: one `event: message` frame per JSON-RPC answer,
+    // each data line the very object the JSON path would have sent. Nothing streams or is held open; the
+    // frames are the whole response, written on this POST and done.
+    const framed = answers;
+    async function* frames(): AsyncGenerator<string> {
+      for (const a of framed) yield `event: message\ndata: ${JSON.stringify(a)}\n\n`;
+    }
+    return { status: 200, body: null, stream: frames(), headers: { ...headers, "content-type": "text/event-stream", "cache-control": "no-cache" } };
+  }
+  return { status: 200, body: batch ? answers : answers[0], headers };
 }
 

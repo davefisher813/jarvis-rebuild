@@ -13,12 +13,16 @@ import { NotesProvider, useTasks, useProjects, useCategories } from "../data/Not
 import { ProjectsService } from "../projects/ProjectsService";
 import TasksFlow from "./TasksFlow";
 import { todayISO } from "./grouping";
-import { subscribeToast, resetToasts, hideToast } from "../shared/toast";
+import { subscribeToast, resetToasts } from "../shared/toast";
+import ToastHost from "../shared/ToastHost";
+import type { TasksService } from "./TasksService";
 
 vi.mock("../people/MessageDraftSheet", () => ({ default: () => null }));
 
 let projectsSvc: ProjectsService | null = null;
 let projectId = "";
+let taskId = "";
+let taskSvc: TasksService;
 function Seeded() {
   const tasks = useTasks();
   const projects = useProjects();
@@ -29,41 +33,56 @@ function Seeded() {
       const cid = await cats.create("Bridge", "blue");
       projectsSvc = projects;
       projectId = (await projects.create({ title: "Launch Site", status: "active", category: cid! }))!;
-      await tasks.createTask("Ship the Last Page", { category: cid!, projectId, due: todayISO() });
+      taskSvc = tasks;
+      taskId = (await tasks.createTask("Ship the Last Page", { category: cid!, projectId, due: todayISO() }))!;
       setReady(true);
     })();
   }, [tasks, projects, cats]);
-  return ready ? <TasksFlow /> : null;
+  return ready ? <><TasksFlow all /><ToastHost /></> : null;
 }
 
-type Toast = { message: string; actionLabel?: string; onAction?: () => void | Promise<void> };
 let seen: string[] = [];
-let current: Toast | null = null;
 let stop = () => {};
 beforeEach(() => {
   resetToasts();
-  seen = []; current = null;
-  stop = subscribeToast((t) => { current = t as Toast | null; if (t) seen.push(t.message); });
+  seen = [];
+  stop = subscribeToast((t) => { if (t) seen.push(t.message); });
 });
-afterEach(() => { stop(); resetToasts(); vi.restoreAllMocks(); });
+afterEach(() => { stop(); vi.restoreAllMocks(); });
 
-// Tick the project's only task, wait for the Finish It offer, then press it
-// the way ToastHost does: run the action, then hide the toast.
-async function pressFinishIt() {
+async function tickLast() {
   render(<NotesProvider userId={"finish-it-" + Math.random().toString(36).slice(2)}><Seeded /></NotesProvider>);
-  await waitFor(() => expect(screen.getAllByText("Ship the Last Page").length).toBeGreaterThan(0), { timeout: 4000 });
+  await screen.findByText("Ship the Last Page", {}, { timeout: 4000 });
   fireEvent.click(screen.getAllByLabelText("Mark done")[0]!);
-  await waitFor(() => expect(current?.actionLabel).toBe("Finish It"), { timeout: 4000 });
-  const offer = current!;
-  let run: void | Promise<void>;
-  await act(async () => { run = offer.onAction!(); hideToast(); await run; });
+  return screen.findByRole("button", { name: "Finish It" }, { timeout: 4000 });
+}
+
+async function pressFinishIt() {
+  const finish = await tickLast();
+  await act(async () => { fireEvent.click(finish); });
 }
 
 describe("TasksFlow: Finish It", () => {
-  it("a write that lands finishes the project and celebrates", async () => {
+  it("keeps Undo next to Finish It and restores the last task without closing the project", async () => {
+    await tickLast();
+    expect((await taskSvc.task(taskId))?.done).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(async () => expect((await taskSvc.task(taskId))?.done).toBe(false));
+    expect((await projectsSvc!.get(projectId))?.data.status).toBe("active");
+    expect(screen.queryByRole("button", { name: "Finish It" })).toBeNull();
+  });
+
+  it("a write that lands finishes the project and its own Undo leaves the completed task alone", async () => {
     await pressFinishIt();
     await waitFor(async () => expect((await projectsSvc!.get(projectId))?.data.status).toBe("done"), { timeout: 4000 });
     expect(seen.at(-1)).toMatch(/Launch Site/);
+    await projectsSvc!.update(projectId, { title: "Renamed Project" });
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(async () => expect((await projectsSvc!.get(projectId))?.data.status).toBe("active"));
+    const project = (await projectsSvc!.get(projectId))!.data;
+    expect(project.closedOn ?? null).toBeNull();
+    expect(project.title).toBe("Renamed Project");
+    expect((await taskSvc.task(taskId))?.done).toBe(true);
   });
 
   it("a write that throws says Couldn't Save and never celebrates", async () => {

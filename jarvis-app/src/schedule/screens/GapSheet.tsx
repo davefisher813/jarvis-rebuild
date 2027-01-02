@@ -6,6 +6,7 @@ import { durLabel } from "../durations";
 import { rowDoor } from "../../shared/rowDoor";
 import RowCtxAction from "../../shared/RowCtxAction";
 import { titleCase } from "../../shared/casing";
+import { DoneBar } from "../../shared/SheetBar";
 import type { GapOption } from "../gapOffer";
 
 // SCHEDULE SOMETHING HERE (schedule audit 2026-10-01, item 7). The sheet a
@@ -44,7 +45,7 @@ export default function GapSheet({
     <div className="sheet-scrim" onClick={onClose}>
       <div className="card" role="dialog" aria-label="Schedule something here" onClick={(ev) => ev.stopPropagation()}>
         <div className="sheet-handle" />
-        <div className="grp"><div className="eyebrow">Schedule Something Here</div></div>
+        <DoneBar title="Schedule Something Here" onDone={onClose} />
         <div className="pad-x sheet-form">
           {/* 2026-10-05 (the catalog gate): the gap is two facts and the stylesheet
               draws the dot. It was one sub line with the dot typed into it

@@ -22,8 +22,8 @@ const WORDS = "Practice moved to five on Thursday";
 const results = {};
 const t0 = Date.now();
 for (const pass of ["light", "dark"]) {
-  const port = 5000 + Math.floor(Math.random() * 90);
-  const srv = await serve(`${S}/dist-new`, port);
+  const srv = await serve(`${S}/dist-new`, 0);
+  const { port } = srv.address();
   const browser = await chromium.launch({ executablePath: CHROME });
   const context = await browser.newContext({ ...VIEW, colorScheme: pass, permissions: ["notifications"] });
   await standInBackend(context);

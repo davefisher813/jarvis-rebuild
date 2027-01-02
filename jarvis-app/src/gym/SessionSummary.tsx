@@ -7,12 +7,21 @@ import { weekdayLongDate } from "../shared/dateFormat";
 import { spanLabel } from "../shared/duration";
 import { lineCase } from "../shared/casing";
 import SetBySet from "./SetBySet";
-import GymLine from "./GymLine";
+import GymLine, { Gold } from "./GymLine";
 import type { Workout } from "./types";
-import type { SessionSummary as Summary } from "./sessionSummary";
+import type { LiftLine, NextLine, SessionSummary as Summary } from "./sessionSummary";
 
 /** The number at the right edge, without the unit his own lift never changes. The words under the name keep it. */
 const mark = (fact?: string) => fact?.replace(/ (?:Lb|Kg) \u00d7/, " \u00d7");
+
+/** What it was last time, in as few words as it takes. How far it went up is the two numbers, and today's own stand in What You Did above. */
+const since = (facts: string[]) => facts.slice(1).filter((f) => !/^Up /.test(f)).map((f) => mark(f.replace(/^.* Was /, "Was ")));
+
+/** ONE LINE A LIFT (drawing A, 30 December 2026): last time and next time were the same names listed twice, one under the other. */
+function paired(s: Summary): { key: string; name: string; lift?: LiftLine; next?: NextLine }[] {
+  const rows = s.lifts.map((lift) => { const next = s.next.find((n) => n.key === lift.key); return { key: lift.key, name: lift.name, lift, ...(next ? { next } : {}) }; });
+  return [...rows, ...s.next.filter((n) => !s.lifts.some((l) => l.key === n.key)).map((next) => ({ key: next.key, name: next.name, next }))];
+}
 
 // SESSION SUMMARY (Dave's order of 24 December 2026: "build the two missing screens, AI Coach Chat and Session Summary, as one pack"). The
 // page a finished workout opens on, the moment it is saved and any time after from History. It reads; every change is one door on: Edit is
@@ -32,6 +41,7 @@ export default function SessionSummary({ workout, summary, backLabel, onBack, on
   onOpenNext?: () => void;
 }) {
   const [writing, setWriting] = useState<string | null>(null);
+  const rows = paired(summary);
   const note = workout.data.note?.trim();
   const save = async () => { if (writing !== null && await onNote(writing.trim())) setWriting(null); };
   return (
@@ -43,13 +53,14 @@ export default function SessionSummary({ workout, summary, backLabel, onBack, on
           <CoreDoor mark={lineMark("edit")} onClick={onEdit}>Edit Workout</CoreDoor>
         </>}>
         <CoreSection title="What You Did"><div className="gym-beside"><SetBySet exercises={workout.data.exercises} inset={false} /></div></CoreSection>
-        {summary.lifts.length > 0 && <CoreSection title="Against Last Time">
-          {summary.lifts.map((l) => <GymLine key={l.key} icon="barbell" title={l.name} best={l.best} facts={[l.best && "New Best", ...l.facts.slice(1)]} right={mark(l.facts[0])} />)}
+        {rows.length > 0 && <CoreSection title={summary.next.length > 0 ? "Last Time and Next" : "Against Last Time"}>
+          {rows.map(({ key, name, lift, next }) => <GymLine key={key} icon="barbell" title={name}
+            facts={[lift?.best && <Gold>New Best</Gold>, ...(lift ? since(lift.facts) : []), next?.call && next.facts[1]]}
+            right={next ? (next.call ? "Your Call" : `Next ${mark(next.facts[0])}`) : mark(lift?.facts[0])} />)}
         </CoreSection>}
-        {(summary.next.length > 0 || summary.upNext) && <CoreSection title="Next Time">
-          {summary.next.map((l) => <GymLine key={l.key} icon="trend" title={l.name} facts={l.facts.slice(1)} right={mark(l.facts[0])} />)}
+        {(summary.lighter || summary.upNext) && <CoreSection title="Up Next">
           {summary.lighter && <GymLine icon="history" title="A Lighter Workout Is Offered First" facts={["Your Call on the Day"]} />}
-          {summary.upNext && <GymLine icon="barbell" title={summary.upNext.name} facts={summary.upNext.facts} {...(onOpenNext ? { onOpen: onOpenNext } : {})} />}
+          {summary.upNext && <GymLine icon="barbell" title={summary.upNext.name} facts={summary.upNext.facts.slice(1)} {...(onOpenNext ? { onOpen: onOpenNext } : {})} />}
         </CoreSection>}
         <CoreSection title="How It Went">
           {summary.flagged && <GymLine icon="timer" title="Check How Long This Took" facts={[`${spanLabel(Math.round((workout.data.endedAt - workout.data.startedAt - (workout.data.pausedMs ?? 0)) / 60000))} Recorded`]} onOpen={onEdit} />}

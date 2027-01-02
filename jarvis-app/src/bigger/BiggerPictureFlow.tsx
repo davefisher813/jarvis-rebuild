@@ -40,7 +40,7 @@ import { holdLine } from "../projects/shape";
 import { openWorkOf } from "../today/goalPulse";
 import GoalDetailPage from "./GoalDetailPage";
 import { relatedProjectsForGoal, nextActionOf, isLinkDismissed, dismissLink } from "./related";
-import { stalledCandidate, dismissProjStep } from "./stalled";
+import { stalledCandidate, dismissProjStep, PROJ_STEP_KEY } from "./stalled";
 import { readSamples } from "../shared/timeSense";
 import { usePushDepth } from "../shared/pushNav";
 import { emit } from "../events";
@@ -49,6 +49,7 @@ import { useAIContext } from "../ai/useAIContext";
 import { identityToText } from "../ai/context";
 import { firstStepPrompt, parseFirstStep } from "../tasks/firstStep";
 import { showToast } from "../shared/toast";
+import { cardAway } from "../shared/cardAway";
 import { editSavedAt, removeSavedAt } from "./savings";
 import { todayISO } from "../tasks/grouping";
 import { TargetGlyph, FolderOpenGlyph } from "../shared/glyphs";
@@ -366,9 +367,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
   };
   const projStepDismiss = () => {
     if (!stalled) return;
-    dismissProjStep(stalled.id, today);
-    setProjStep(null);
-    setDismissTick((n) => n + 1);
+    cardAway(PROJ_STEP_KEY, () => { dismissProjStep(stalled.id, today); setProjStep(null); setDismissTick((n) => n + 1); }, () => { setProjStep(projStep); setDismissTick((n) => n + 1); });
     emit({ type: "suggestion.dismissed", props: { kind: "proj_step" } });
   };
 
@@ -910,7 +909,17 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
           steps={tasks
             .filter((t) => t.data.projectId === detail.id)
             .map((t) => ({ id: t.id, text: t.data.text, done: !!t.data.done, due: t.data.due ?? null, category: t.data.category }))}
-          onToggleStep={async (id) => { await attemptWrite(async () => { if (!(await tasksSvc.toggleDone(id))) throw new Error("not written"); }); await reload(); }}
+          onToggleStep={async (id) => {
+            // Completing is a SET, not a flip (Dave's six taps, 30 December
+            // 2026; see TasksFlow.onToggle): an open step goes through
+            // completeTask; only a step read as finished reopens.
+            const t = await tasksSvc.task(id);
+            await attemptWrite(async () => {
+              if (t && !t.done) { if (!(await tasksSvc.completeTask(id)).ok) throw new Error("not written"); }
+              else if (!(await tasksSvc.toggleDone(id))) throw new Error("not written");
+            });
+            await reload();
+          }}
           onOpenStep={(id) => setSheet({ kind: "editStep", id })}
           onDeleteStep={(id) => void deleteStep(id, false)}
           onAddStep={() => setSheet({ kind: "newStep", projectId: detail.id })}

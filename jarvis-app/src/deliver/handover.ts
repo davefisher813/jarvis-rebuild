@@ -38,7 +38,7 @@ export function useHandover(): Handing | null {
 const KEY = (owner: string) => "haigen.handover.v1." + owner;
 // `had` was `said` until 27 December 2026. The first build could mark a lead as said without ever drawing it (it took his saved thread
 // loading for him sending a line), so its marks are not read: a thing he was never shown is still owed. His switch is kept as it was.
-interface Kept { off?: boolean; had?: Record<string, { sign: string; day: string }> }
+interface Kept { off?: boolean; had?: Record<string, { sign: string; day: string; dismissedAt?: number }> }
 function read(owner: string): Kept {
   try { const v = JSON.parse(localStorage.getItem(KEY(owner)) ?? "{}") as Kept; return v && typeof v === "object" ? v : {}; } catch { return {}; }
 }
@@ -58,9 +58,23 @@ export function owedToday(owner: string, h: Pick<Handing, "about" | "sign">, tod
   return !(was && was.sign === h.sign && was.day === today);
 }
 /** He has had it: he answered it, swiped it, or went on with something else. Only the last thirty are kept. */
-export function handed(owner: string, h: Pick<Handing, "about" | "sign">, today: string): void {
-  const k = read(owner), had = Object.entries({ ...(k.had ?? {}), [h.about]: { sign: h.sign, day: today } }).sort((a, b) => a[1].day.localeCompare(b[1].day)).slice(-30);
+export function handed(owner: string, h: Pick<Handing, "about" | "sign">, today: string, dismissedAt?: number): void {
+  const k = read(owner), had = Object.entries({ ...(k.had ?? {}), [h.about]: { sign: h.sign, day: today, dismissedAt } }).sort((a, b) => a[1].day.localeCompare(b[1].day)).slice(-30);
   write(owner, { off: k.off, had: Object.fromEntries(had) });
+}
+
+/** Undo only this dismissal. Reading Needs You, another lead and the account switch all keep their own state. */
+export function dismissHandover(owner: string, h: Handing, today: string): () => boolean {
+  const old = read(owner).had?.[h.about], at = Date.now();
+  handed(owner, h, today, at);
+  return () => {
+    const k = read(owner), mark = k.had?.[h.about];
+    if (!k.had || !mark || mark.sign !== h.sign || mark.day !== today || mark.dismissedAt !== at) return false;
+    if (old) k.had[h.about] = old;
+    else delete k.had[h.about];
+    write(owner, k);
+    return true;
+  };
 }
 
 /** When his newest own line in a thread was said, for the line in the conversation: only his own send ends an open, never a thread

@@ -247,23 +247,26 @@ export function monthlySubTotal(subs: TrackerSub[]): number {
 //
 // The reds, oranges, ambers and yellows are the Colour Key's (late, due soon), so they are not spent on a category: the one
 // red here is Overdraft, because a fee is the one category that IS bad news. Every other value is a cool or a pink hue, each
-// a clear step from its neighbours (blue, indigo, purple, orchid, magenta, teal, mint, green, lime, graphite).
+// a clear step from its neighbours. Named bars and fallback bars draw from the same set.
 const CATEGORY_COLORS: Record<string, string> = {
   "Restaurants": "#4da3ff",
   "Fast Food": "#7d7aff",
   "Supermarkets and Groceries": "#35c759",
   "Food and Beverage Store": "#a06bff",
-  "Golf": "#30c9c9",
+  "Golf": "#3863d5",
   "Sporting Goods": "#b4dd3c",
   "Digital Purchase": "#ff4dd2",
   "Subscription": "#e0a3ff",
   "Service": "#8e8e93",
-  "Charities and Non-Profits": "#5fe0b0",
+  "Charities and Non-Profits": "#b8b8c1",
   "Overdraft": "#ff3b30",
   "Income": "#34e07a",
   "Other": "#6e6e73",
 };
-const FALLBACK = ["#4da3ff", "#7d7aff", "#a06bff", "#ff4dd2", "#30c9c9", "#5fe0b0", "#35c759", "#b4dd3c"];
+const FALLBACK = [
+  "Restaurants", "Fast Food", "Food and Beverage Store", "Digital Purchase", "Golf", "Charities and Non-Profits",
+  "Supermarkets and Groceries", "Sporting Goods",
+].map((name) => CATEGORY_COLORS[name]!);
 
 /** A category's colour. Named ones keep theirs; anything new gets a stable
  *  one from its own letters, so it does not change between renders. */

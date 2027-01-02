@@ -8,7 +8,7 @@
 // Pure.
 import { doThis } from "../../paste/doThis";
 import { normalizeSpoken } from "../../paste/spoken";
-import { SINCE_A_HOLIDAY } from "../holidays";
+import { SINCE_A_HOLIDAY } from "../../shared/holidays";
 import type { AnswerCard } from "../types";
 import type { Refs } from "../oneThing";
 

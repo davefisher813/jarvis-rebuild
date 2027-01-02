@@ -63,3 +63,21 @@ describe("ScheduleFlow: Mark Done from the Edit Task sheet (issue 102)", () => {
     stop();
   });
 });
+
+it("a direct planner tick has Undo and the same task returns to Anytime", async () => {
+  resetToasts();
+  const seen: ToastState[] = [];
+  const stop = subscribeToast((t) => { if (t) seen.push(t); });
+  try {
+    render(<NotesProvider userId="sched-anytime-undo"><Gate /></NotesProvider>);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Complete Send Invoice" }));
+    await waitFor(() => expect(seen.some(t => t.message === "Task Completed")).toBe(true));
+    expect((await svcRef!.svc.task(svcRef!.id))!.done).toBe(true);
+    const receipt = seen.find(t => t.message === "Task Completed")!;
+    expect(receipt.actionLabel).toBe("Undo");
+    await waitFor(() => expect(screen.queryByText("Send Invoice")).toBeNull());
+    await receipt.onAction!();
+    expect(await screen.findByText("Send Invoice")).toBeInTheDocument();
+    expect((await svcRef!.svc.task(svcRef!.id))!.done).toBe(false);
+  } finally { stop(); }
+});

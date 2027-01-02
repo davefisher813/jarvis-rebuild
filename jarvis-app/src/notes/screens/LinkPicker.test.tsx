@@ -88,3 +88,13 @@ describe("LinkPicker", () => {
     expect(screen.queryByText("New Event")).not.toBeInTheDocument();
   });
 });
+
+it("keeps search available when only notes exist and opens the reordered, misspelled match by id", () => {
+  const pick = vi.fn();
+  render(<LinkPicker notes={[{ id: "n", title: "Weekly supplies" }, { id: "other", title: "Weekly agenda" }]} onPick={pick} />);
+  fireEvent.change(screen.getByPlaceholderText("Search"), { target: { value: "suplies weekly" } });
+  expect(screen.queryByText("Weekly agenda")).not.toBeInTheDocument();
+  expect(screen.queryByText("Nothing here matches that.")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText("Weekly supplies"));
+  expect(pick).toHaveBeenCalledWith("note", "Weekly supplies", "n");
+});

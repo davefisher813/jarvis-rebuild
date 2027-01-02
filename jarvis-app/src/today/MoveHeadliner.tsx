@@ -218,7 +218,20 @@ export default function MoveHeadliner({
     pending.current = true;
     setTicked(true);
     fireBurst();
-    setTimeout(() => { pending.current = false; setTicked(false); onToggle(); }, 600);
+    // THE TICK HOLDS UNTIL THE WRITE SETTLES (Dave, 30 December 2026: "I had
+    // to click the done box 6 times for this to clear"). Same defect as the
+    // task rows: the tick used to clear at 600ms, before the write landed, and
+    // the re-tap it invited flipped the task back open. It now holds until
+    // the caller's write settles; a hung write lets go after 15s.
+    setTimeout(() => {
+      let cleared = false;
+      const clear = () => { if (cleared) return; cleared = true; pending.current = false; setTicked(false); };
+      const guard = setTimeout(clear, 15000);
+      Promise.resolve(onToggle() as unknown).then(
+        () => { clearTimeout(guard); clear(); },
+        () => { clearTimeout(guard); clear(); },
+      );
+    }, 600);
   } : undefined;
   return (
     <div className="pad-x hl">

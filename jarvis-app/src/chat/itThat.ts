@@ -144,7 +144,7 @@ export function doesToWhat(title: string): { ask: string; word: string } | null 
   return m ? { ask: `${m[1]} ${TO_SOMEBODY.test(m[1]!) && !/^(?:it|this|that)$/i.test(m[2]!) ? "Who" : "What"}${m[3]!}?`, word: m[2]!.toLowerCase() } : null;
 }
 /** Nothing in it but the word that points: "It", "That", "Do the First One", "Save That". It is never the name of anything. */
-export const onlyPoints = (title: string): boolean => /^(?:just\s+|only\s+)?(?:every|each|this|that)\s+(?:one|time)$/i.test(title.trim()) || /^(?:(?:do|get|save|note|add|keep|put|log|make|remember|handle|finish)\s+)?(?:about\s+)?(?:it|that|this|them|those|these|both|all\s+of\s+(?:it|them|those)|(?:this|that)\s+one|(?:the\s+)?(?:first|second|third|fourth|fifth|last|top|other|next)(?:\s+(?:one|ones|two|three|couple|thing|task|item))?)(?:\s+(?:down|too|also))?[.!]*$/i.test(title.trim());
+export const onlyPoints = (title: string): boolean => /^(?:just\s+|only\s+)?(?:every|each|this|that)\s+(?:one|time)$/i.test(title.trim()) || /^(?:(?:do|get|save|note|add|keep|put|log|make|remember|handle|finish)\s+)?(?:about\s+)?(?:it|that|this|(?:them|those|these|that|it|this)\s+(?:all|both)|them|those|these|both|(?:all|both)\s+of\s+(?:it|them|those|these|that|this)|(?:this|that)\s+one|(?:the\s+)?(?:first|second|third|fourth|fifth|last|top|other|next)(?:\s+(?:one|ones|two|three|couple|thing|task|item))?)(?:\s+(?:down|too|also))?[.!]*$/i.test(title.trim());
 
 const THAT_DAY = /\b(?:on\s+)?that\s+(morning|afternoon|evening|night|day)\b/i;
 /** "Call her that morning": the day the line before was about, written out. */

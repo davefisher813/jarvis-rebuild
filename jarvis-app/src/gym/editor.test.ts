@@ -155,7 +155,9 @@ describe("GYM-F-14: a parked session stays parked", () => {
     // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): one line at the top of Training, and of the program when it is the page.
     expect(flow).toMatch(/const openLine: Door \| null = parkedLive \?/);
     expect(flow).toContain("`Resume ${workoutTitle(parkedLive.dayName)}`");
-    expect(flow.match(/open=\{openLine\}/g) ?? []).toHaveLength(3);
+    // AMENDED 31 December 2026: where the next workout leads, the page's one filled button IS the way back, and Start is not offered over it.
+    expect(flow.match(/open=\{openLine\}/g) ?? []).toHaveLength(2);
+    expect(flow).toContain("start={openLine ? { label: openLine.title, onStart: openLine.onOpen } :");
     expect(flow).toContain("!leads && openLine && <GymLine");
   });
 });
@@ -176,12 +178,13 @@ describe("GYM-F-16: only the lift that is really in the plan moves the plan", ()
   // 2026-10-17: the accept hands the session the way back (Logging Standard
   // rule 5) instead of raising a toast of its own; a lift not in the plan
   // hands back nothing, writes nothing, and the set's receipt then says only
-  // what was logged. The receipt claims "Plan Moved" only when a restore came
+  // what was logged. The receipt claims "Program Updated" only when a restore came
   // back, so a swapped or added exercise is never told its plan moved.
   it("a swapped or added exercise moves nothing and hands back no restore, and the receipt does not claim a move", () => {
     expect(flow).toContain("if (by.size === 0) return null;");
     // AMENDED 24 December 2026: the receipt is the set's own line, and says so only when a restore came back.
-    expect(src("SessionScreen.tsx")).toContain('...(undoAccept ? { note: "Plan Moved" } : {})');
+    // Its words, 31 December 2026: "Program Updated" ("Plan Moved" had to be worked out).
+    expect(src("SessionScreen.tsx")).toContain('...(undoAccept ? { note: "Program Updated" } : {})');
   });
 });
 

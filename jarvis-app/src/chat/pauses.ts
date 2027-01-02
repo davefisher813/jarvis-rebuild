@@ -42,6 +42,8 @@ const TAKES = new Set(`to and or then not don't dont never please can could will
   than as like via per every each both all more less only even still already almost really very too kids' team's re-`.trim().split(/\s+/));
 const SAID_OF = new Set("have had has let make made get got help tell told ask asked remind want wants wanted need needs see saw hear heard watch watched".split(" "));
 const LEFT = /^(?:is|are|was|were|be|at|on|for|from|with|about|to|and|or|of|in|by|if|so|but|that|because|it's|its|it|yesterday|today|tonight|tomorrow|now|later|soon|again|(?:sun|mon|tues|wednes|thurs|fri|satur)day|next|this|last|\d{1,2}(?::\d{2})?(?:am|pm)?|am|pm|noon|every|each|list|lists|back|time|times|box|bag|number|report|address|chain|thread|form|sheet|note|notes|signed|done|ready)$/i;
+/** An order that is half the name of a thing: a pay phone, a call sheet, an order form. "Pay phone bill" is a bill to pay. */
+const HALF_A_NAME = /^(?:pay\s+(?:phone|stub|check|slip|day)|call\s+(?:sheet|center|log|time)|order\s+(?:form|sheet)|print\s+(?:shop|out)|wash\s+(?:bag|cloth|rag|bay)|mail\s+(?:room|slot|bag)|cook\s+(?:book|top|out)|text\s+(?:book|alert)|clean\s+(?:up|room))(?=\s*(?:$|[,.;!?]|\s(?:and|then|for|at|on|to|from|with|in|by|before|after|tomorrow|today|tonight)\b))/i;
 const THE = /^(?:the|my|a|an|our|his|her|their|some|more|these|those|that|this|\d+|[A-Z][\w'\u2019-]*)$/;
 const STARTS_ORDER = /^(?:(?:hey|ok|okay|so|and|also|please|then|now|alright|yo|oh|um)[,\s]+)*(?:(?:can|could|would)\s+you\s+(?:please\s+)?|(?:i|we)(?:['\u2019]ve)?\s+(?:(?:really|also|still|just)\s+)*(?:need|have|got|want|gotta)\s*(?:to\s+)?|need\s+to\s+|gotta\s+|remind\s+me(?:\s+(?:today|tomorrow|tonight|at\s+\S+|on\s+\S+))*\s+to\s+|(?:add|put|make|create|new)\s+(?:(?:a|some|these|the|my|\w+)\s+)*(?:tasks?|to-?dos?|things)\b[^:]{0,40}:?\s*|tasks?\s*:\s*|to-?dos?\s*:\s*)?/i;
 const TOLD_IT = /\b(?:\w{2,}ed|met|went|came|saw|had|was|were|left|took|got|ran|won|lost|did|is|are|bought|sent|paid|gave|brought|made|said|spoke|heard|found|sold|did)\b/i;
@@ -62,6 +64,7 @@ function betweenOrders(line: string): string {
     const plain = ORDERS.has(t.low), named = NAMES_TOO.has(t.low) || /^(?:pick|drop|turn|fill|hand|set|sign|make)$/.test(t.low);
     // "Have Kim call the vet", "tell Marco bring the bats": it is what somebody else does.
     if (i > 1 && SAID_OF.has(toks[i - 2]!.low) && /^[A-Z]/.test(p.w)) continue;
+    if (HALF_A_NAME.test(line.slice(t.at))) continue;
     const before = line.slice(cuts.at(-1) ?? 0, t.at);
     // "Remind me Friday 7:30am | bring extra tees" is one thing: what comes after the time is what he is to be reminded of.
     if (REMIND_AT.test(before)) continue;
@@ -103,6 +106,11 @@ const FRONT = /^(?:(?:hey|yo|hi|ok|okay|alright|all\s+right|so|oh|um+|uh+|also|a
 /** "Scratch that make it Wednesday": what he takes back, and then what he says instead. */
 const TAKES_BACK = /^(scratch\s+that|strike\s+that|never\s?mind(?:\s+that)?|no\s+wait|wait\s+no|my\s+bad|oops|whoops|sorry|wait|nah)\s+(?=(?:make|move|change|it['\u2019]?s|i\s+me(?:ant|an)|let['\u2019]?s|put|do|the|at|on|add|call|text|email|cancel|delete|\d|today|tonight|tomorrow|next|(?:sun|mon|tues|wednes|thurs|fri|satur)day)\b)/i;
 
+/** "Bring back buy milk", "restore call the plumber": the order is for a thing that is called that, and nothing new begins with its name (getBack.ts). */
+const WANTS_BACK = /^(?:(?:can\s+you|could\s+you|please|go\s+ahead\s+and|i\s+(?:want|need)\s+(?:you\s+)?to)\s+)*(?:(?:bring|get|put|give\s+me)\s+back|restore|recover|un-?delete|un-?trash|un-?erase|re-?open)\s+(?!(?:to|from|at|on|in|into|with|for|by|up|home|here|there)\b)/i;
+/** "And also order jerseys oh and wash the van": he has thought of one more. */
+const ONE_MORE = /\s*,?\s+(?:oh|um+|uh+)\s*,?\s+(?=(?:and|also|plus)\s)/gi;
+
 /** Asked, with or without its mark: "did anybody check my schedule today" is one question, and "check" in the middle of it starts nothing. */
 const ASKED = /^(?:(?:did|has|is|are|was|were|does|who|what|when|where|why|which|how)\b|(?:do|have)\s+(?:i|we|you|they|any)\b|do\s+(?:the|my|our)\s+\S+\s+(?:have|need|want|know|like|go|play|get|still|even|ever)\b|(?:can|could|will|would|should)\s+(?!you\b))/i;
 
@@ -124,5 +132,6 @@ export function paused(line: string): string {
   const need = THEN_NEED.exec(t);
   if (need && TOLD_IT.test(need[1]!)) t = `${need[1]}, ${t.slice(need[0].length)}`;
   for (const is of ABOUT_IT) t = t.replace(is, ", ");
-  return lead + betweenOrders(t);
+  if (!/\?/.test(t)) t = t.replace(ONE_MORE, ", ");
+  return lead + (WANTS_BACK.test(t) ? t : betweenOrders(t));
 }

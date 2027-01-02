@@ -63,6 +63,10 @@ export type Executed =
       back?: string;
       /** What of it could not be done, exactly, so trying again does only that. */
       rest?: AppChange;
+      /** The saved rows for follow-up actions on this receipt, excluding failed writes. */
+      written?: Extract<AppChange, { kind: "save" }>["plan"];
+      /** A write returned an id but the record could not be read back. */
+      unverified?: true;
     }
   | { ok: false; message: string };
 
@@ -94,15 +98,16 @@ export async function executeProposal(c: ProposalContent, deps: WriteDeps, free?
       case "create_task": {
         const id = await once(c.id, () => deps.createTask(c.text, { ...(c.due ? { due: c.due } : {}), ...(c.priority ? { priority: c.priority } : {}), ...(c.personId ? { personId: c.personId } : {}), ...(c.origin ? { agentRequest: c.origin.agentRequest } : {}), ...(c.id ? { id: c.id } : {}) }));
         if (!id) return failed("That task could not be saved · Nothing was added");
+        const saved = await deps.task(id).catch(() => null), title = plain(saved?.text ?? c.text);
         return {
-          ok: true,
-          // What was put on it stands on its receipt, as it does on every other one: a day nobody was shown is a day nobody can put right.
-          receipt: [`Added: ${c.text}`, ...(c.due ? [`Due ${weekdayShortDate(c.due)}`] : []), ...(c.priority ? [`${titleCase(c.priority)} Priority`] : []), ...(c.personName ? [`About ${plain(c.personName)}`] : [])].join("\n"),
+          ok: true, ...(!saved ? { unverified: true as const } : {}),
+          // What was put on it stands on its receipt, as it does on every other one, from the record as it was saved: a day nobody was shown is a day nobody can put right.
+          receipt: [`Added: ${title}`, ...onIt(saved ?? { due: c.due, priority: c.priority }), ...(c.personName && (!saved || saved.personId === c.personId) ? [`About ${plain(c.personName)}`] : [])].join("\n"),
           toast: "Task added",
-          refs: [{ kind: "task", id, label: c.text }],
+          refs: [{ kind: "task", id, label: title }],
           undo: () => deps.deleteTask(id),
           kept: { kind: "delete_task", id },
-          back: `Undone · Added: ${c.text}`,
+          back: `Undone · Added: ${title}`,
         };
       }
 
@@ -139,14 +144,16 @@ export async function executeProposal(c: ProposalContent, deps: WriteDeps, free?
             ? "That change was only saved in part · Check the task"
             : e instanceof StepStopped ? e.said : "That change could not be saved · Nothing was changed");
         }
-        const refs = [{ kind: "task", id: c.taskId, label: ch.text ?? plain(c.title) }];
-        const kept = undoSpec(c, refs, now, LINE_UNDO_ROOM), v = await fingerprint(await deps.task(c.taskId).catch(() => null));
+        const saved = await deps.task(c.taskId).catch(() => null);
+        const title = plain(saved?.text ?? ch.text ?? now.text);
+        const refs = [{ kind: "task", id: c.taskId, label: title }];
+        const kept = undoSpec(c, refs, now, LINE_UNDO_ROOM), v = await fingerprint(saved);
+        const receipt = receiptFor(c, ticked, title, saved);
         return {
           ok: true,
           ...(free ? { before: now } : {}),
           ...(kept ? { kept: kept.kind === "restore_task" && v ? { ...kept, v } : kept } : {}),
-          back: `Undone · ${receiptFor(c, ticked)}`,
-          receipt: receiptFor(c, ticked),
+          back: `Undone · ${receipt}`, receipt, ...(!saved ? { unverified: true as const } : {}),
           toast: ticked?.rolled ? "Ticked off for today" : ch.done ? "Task completed" : ch.due !== undefined ? "Task moved" : "Task changed",
           refs,
           undo: async () => { if (await putBack(landed)) throw new Error("undo incomplete"); },
@@ -172,17 +179,22 @@ export async function executeProposal(c: ProposalContent, deps: WriteDeps, free?
   }
 }
 
+/** The day and the priority a new task has, each on a line of its own. */
+const onIt = (t: { due?: string | null; priority?: string | null }): string[] => [...(t.due ? [`Due ${weekdayShortDate(t.due)}`] : []), ...(t.priority ? [`${titleCase(t.priority)} Priority`] : [])];
 /** The thread's line for an update, from the change that was made. */
-function receiptFor(c: Extract<ProposalContent, { kind: "update_task" }>, ticked: { rolled: boolean; nextDue?: string } | null): string {
+function receiptFor(c: Extract<ProposalContent, { kind: "update_task" }>, ticked: { rolled: boolean; nextDue?: string } | null, title: string, saved: TaskData | null): string {
   const ch = c.change;
-  const title = plain(c.title);
   const keys = Object.keys(ch).filter((k) => (ch as Record<string, unknown>)[k] !== undefined);
   // A repeating task is done for today and moves on; the line says that, with the date it actually moved to.
   if (keys.length === 1 && ch.done && ticked?.rolled) return `Done for today: ${title}${ticked.nextDue ? ` · Next ${weekdayShortDate(ticked.nextDue)}` : ""}`;
   if (keys.length === 1 && ch.done) return `Done: ${title}`;
-  if (keys.length === 1 && ch.due !== undefined) return ch.due === null ? `Cleared the date: ${title}` : `Moved to ${weekdayShortDate(ch.due)}: ${title}`;
-  if (keys.length === 1 && ch.text !== undefined) return `Renamed: ${ch.text}`;
-  // "Changed: Book the Hotel" said nothing of what was changed.
-  const says = [ch.priority ? `${ch.priority.charAt(0).toUpperCase()}${ch.priority.slice(1)} Priority` : ch.priority === null ? "No Priority" : "", ch.done ? "Done" : "", ch.due ? `Due ${weekdayShortDate(ch.due)}` : ch.due === null ? "No Due Date" : ""].filter(Boolean);
-  return `Changed: ${ch.text ?? title}${says.length ? ` · ${says.join(" · ")}` : ""}`;
+  if (keys.length === 1 && ch.due !== undefined) {
+    const due = saved ? saved.due : ch.due;
+    return due ? `Moved to ${weekdayShortDate(due)}: ${title}` : `Cleared the date: ${title}`;
+  }
+  if (keys.length === 1 && ch.text !== undefined) return `Renamed: ${title}`;
+  // "Changed: Book the Hotel" said nothing of what was changed. What it says is what the record holds now.
+  const is = saved ?? { due: ch.due ?? undefined, priority: ch.priority ?? undefined };
+  const says = [...(ch.priority !== undefined ? [is.priority ? `${titleCase(is.priority)} Priority` : "No Priority"] : []), ...(ch.done ? ["Done"] : []), ...(ch.due !== undefined ? [is.due ? `Due ${weekdayShortDate(is.due)}` : "No Due Date"] : [])];
+  return `Changed: ${title}${says.length ? ` · ${says.join(" · ")}` : ""}`;
 }

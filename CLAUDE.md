@@ -23,9 +23,9 @@ the ones a future session would otherwise get wrong.
   said folded away in front of him. "A reminder" is a new one and "the reminder" is one he has (`paste/remindWords.ts`).
 - **A fresher list drops the store's three-second copy before a page is told** (`data/store.ts` `tellFresh`). Do not call `notifyFreshLists` from a sync path by itself: the page then draws the old list and never looks again.
 - **His line is put into plain words once, in one place and one order** (`chat/plainWords.ts`; 27 and 28 December 2026): the marks and the stops the phone puts in come off (`phoneMarks.ts`, `stops.ts`), rough times, shorthand
-  and slips are spelled out (`roughTime.ts`, `spelled.ts`, `typos.ts`, `apostrophes.ts`), the talk around a thing is taken off it (`toThePoint.ts`), the pauses he left out go back (`pauses.ts`), a thing said another way round is turned into the
+  and slips are spelled out (`roughTime.ts`, `spelled.ts`, `typos.ts`, `apostrophes.ts`), the talk around a thing is taken off it (`toThePoint.ts`, `roundIt.ts`), the pauses he left out go back (`pauses.ts`), a thing said another way round is turned into the
   order the readers know (`otherWay.ts`), a change of mind takes its last meaning (`finalMeaning.ts`), and a question is matched to the one the answers know (`records/sameAsk.ts`). Every PART of a line goes through the same. A new way of saying an
-  old thing goes in one of those, as the shape of a sentence and never as one phrase, with lines it must leave alone in its test. What he said stays in the conversation as he said it, and pasted words are never put through it. A time said in words is read in ONE place, for both doors (`paste/spoken.ts` `clocksSaid`). A holiday by its name is one list (`chat/holidays.ts`).
+  old thing goes in one of those, as the shape of a sentence and never as one phrase, with lines it must leave alone in its test. What he said stays in the conversation as he said it, and pasted words are never put through it. A time said in words is read in ONE place, for both doors (`paste/spoken.ts` `clocksSaid`). A holiday by its name is one list (`shared/holidays.ts`).
 - **Nothing is made from half a line** (28 December 2026; `chat/accounted.ts`, `properName.ts`, asked at the very end of `wholeLine.ts`): a name that is a piece of what he said, or something he said that no part of the reading used, and the AI reads
   it, or it is held. An order about one of his that could not be read is never made into a new thing. A long line is cut where he stopped for breath and done by code only where every piece is sure (`inPieces`). An answer beside a change is read
   after the change. With nobody to ask, the app's own reading passes the same check (`stands`): news that settles or changes a thing of his is held, never "Got it", and talk about a thing is only talk. A new reader does not get round this: loosen it only with the lines it caught in front of you (`accounted.test.ts`, `pieces.test.ts`, `properName.test.ts`).
@@ -45,7 +45,7 @@ the ones a future session would otherwise get wrong.
   nothing filtered, each head's number the rows under it. It is `TasksFlow` with `all`: do not build a second list. A blocked task is under Waiting only.
   Waiting records are added and edited there (`tasks/WaitingSheet.tsx`). A door that says "all tasks" or "waiting" opens this page, never the chat.
   Its foot opens Reminders and the Trash, each with a Back that says All Tasks.
-- **The seven doors did not move.** A new page is a line inside one. The doors that hold his things stand open the first time (`Sidebar` `OPEN_FIRST`);
+- **The menu is four doors and the gear** (30 December: Email is a line in My Day, Finances a line in Your Life). A new page is a line inside one. The doors that hold his things stand open the first time (`Sidebar` `OPEN_FIRST`);
   a line added later unfolds its door once on a phone with folds (`NEW_LINES`), and what he folds stays folded.
 - Where a fix would change a signed pick, it is listed in the record for him and not made.
 - **Nothing real is compiled into the app** (28 December 2026). `money/trackerSeed.ts` held his own September statement, offered to every account and
@@ -58,6 +58,12 @@ the ones a future session would otherwise get wrong.
   through the gate, his tap only.
 - **A contact is read in the one sheet first** (detail B, 29 December 2026; `core/recordViews.tsx` `RecordDoor` in `PeopleFlow` and
   `CategoryDetail`). Record of that landing and of every pick that could not go in, with its reason: `docs/catalog/SELECTIONS-2026-12-29.md`.
+- **The basic-actions sweep** (31 December 2026; record `docs/catalog/BASIC-ACTIONS-2026-12-31.md`). Every tick and every move of a day, on
+  every page, says so and has Undo. A row that names a record opens that record's sheet, done or not. Edit and More are words in a page's bar,
+  never a bare pencil or dots. A repeating event's sheet has Delete Every Day of It beside Skip This Day. A list of records ends in its Trash, and
+  areas, money accounts and subscriptions wait there too; a payment does not, because a match to it would not survive the copy.
+- **Every pop-up closes two ways** (31 December 2026): pulled down from its top or its title, or by any part with nothing to scroll, and by a
+  button that says so. A new sheet draws `.sheet-handle` (or a bar) and a Cancel, Done or Close; `laws/sheetCloses.test.ts` fails one that does not.
 - **A locked screen says the kind, never his words, for a server ping too** (fine:52; `public/sw.js` `plainWords`). The page leaves his one
   switch where the worker can read it (`shared/alertRules.ts` `tellWorker`). Unreadable is private. Nothing in there may stop the alert.
 - **An event sheet field is wired at every screen that opens the sheet** (`laws/sheetFields.test.ts`); the Time Zone row (fine:37,
@@ -357,6 +363,11 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
 - Every line on these pages is `gym/GymLine.tsx`: icon, name, facts, and the number he came for at the right. A sentence never opens on a digit (`gym/homeWords.ts`).
 - **The finish is a page that asks** (`gym/ReceiptSheet.tsx`): the plan beside what he did, filled where they differ. Nothing is written until Save Workout or a way to keep it; Keep Going goes back.
 - **Every main menu line opens its page and is the one line lit** (`shell/whereOpen.ts`, `shell/menuOpens.test.tsx`). A new page behind the menu names its place with `useNamesPlace`.
+- **Second pass (31 December 2026).** A workout left open is the page's one filled button, "Resume Pull Day", with what is logged under it; it is never "Start" with a small line above. A swap lists
+  the same main muscle first, leaves out the lift being swapped, and opens no keyboard over the list (`gym/libraryView.ts`, `sameMuscleFirst`). The set he is on is outlined in the best's gold
+  (`--wl-gold`), not the palette's signal, which is brown in light. A page's one Back finds its bar through `shared/backBar.ts`, so leaving a workout never leaves two. Every page behind
+  Training opens at its top and gives History its place back (`usePushDepth` in `GymFlow.tsx`): count a new one there.
+- **Start is one tap** (31 December 2026, "Whatever is best", on pictures of both). A Start button on a page opens his first set; the sheet that fits a workout to his time is Short on Time, under it.
 
 ## The ping system (Dave, 2026-12-24, through Alfred: "The ping system has to be flawless though. We really, really have to focus on that.")
 
@@ -458,6 +469,15 @@ small talk bar at the bottom of the old pages is not his design and it goes. Eve
 - **A line is read for what it is before it can be filed** (Dave, 22 December 2026; `chat/readLine.ts`, first in `send` and in Quick Capture): a delete is a card and never
   a task, nonsense is asked about, what the app cannot do asks for the missing pieces, the clock and any day's schedule are answered in code with the AI on or off, and no turn
   ends in silence. Every prompt carries the clock (`ai/clock.ts`). A short real line ("Milk", "Marco 5pm") must still save with no question; `chat/readLine.test.ts` holds both.
+- **A day it can't read is asked for, and no signal is never "gone"** (Duet's stress test, 30 December 2026). Words that name a day the reader can't date (`paste/noDay.ts`: February 29 in 2027, "next month", "yesterday") never leave
+  the line to fall to today or tomorrow: an event asks "What Day?", a task keeps his words undated. Named days are worked out once, in `shared/holidays.ts`. A record that can't be looked up is not a record that isn't there
+  (`CachedAdapter.read`, `seen` in `chat/tools/carryOut.ts`), and a line that waited for signal is a card when its record changed since he said it (`chat/heldSince.ts`). Record: `docs/catalog/DAYS-AND-NO-SIGNAL-2026-12-30.md`.
+- **A date put right changes the one that was wrong, and nothing else** (31 December 2026). "The due date is Friday, not tomorrow", in any words (`chat/putRight.ts`): the day he says is wrong says which one he means. When that is not plain he is asked by
+  name and nothing moves. `chat/stress/` runs some 860 lines against the saved records in every build; one that is right may never be put in `open.test.kit.ts` to make a build pass. Record: `docs/catalog/DATE-PUT-RIGHT-2026-12-31.md`.
+- **What he says right after a change is about that change** (Duet, 31 December 2026; `chat/justDone.ts`, `aboutJustDone`): undo by name, a name or a spelling put right, the other kind, "put it back", "not that one, the
+  other one". It is never the name of a new thing, and it touches only what a line of the last ten minutes says was done. A new shape goes in with lines that must NOT be it beside it. Record: `docs/catalog/JUST-DONE-2026-12-31.md`.
+- **An app closed halfway loses nothing** (Duet, 31 December 2026): a plan carries its own jobs (`Plan.all`), and `Asks.resume` writes and does what is missing under the ids it had. A new kind of save goes in
+  `chat/stress/killed.test.kit.ts`, which closes the app after every write. Two things in one line and talk around one: `chat/roundIt.ts`. Record: `docs/catalog/TWO-THINGS-2026-12-31.md`.
 - **A question gets an answer, never an explainer and never a hang** (Dave, 23 December 2026, 12:27 AM: "What the fucn is rhis", "It's just froze", "Why does it even exist"). The "To HAiGEN · Your Space" line
   and its panel (`TargetLine`, his pick c of 18 December) are deleted by his later word: nothing stands under the thread but the talk bar. A request that never answers is timed out as the network failing
   (`limitedFetch`, jarvis-core), what is said is drawn before it is saved (`ChatService.append`), a turn past 15 s says so with Try Again, and a card up never turns Send off. `chat/ChatFlow.freeze.test.tsx` holds all of it.

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import BackPill from "../shared/BackPill";
 import MusicChip from "../music/MusicChip";
 import GymSwipeRow from "./GymSwipeRow";
@@ -18,12 +18,14 @@ export interface WholeLift {
   equipment?: { word: string; open: () => void };
 }
 
-export default function WholeWorkout({ title, back, onBack, onClose, closeTo, onFinish, onPause, onCancel, done, total, finish, budget, lifts, onAdd, onSwap, swapName, onSuperset, onTime, children }: {
+export default function WholeWorkout({ title, back, onBack, onClose, closeTo, onFinish, onPause, onCancel, done, total, finish, budget, lifts, onAdd, onSwap, swapName, onSuperset, onTime, barRef, children }: {
   title: string; back: string; onBack: () => void; onClose: () => void; closeTo: string;
   onFinish: () => void; onPause: () => void; onCancel?: () => void;
   done: number; total: number; finish?: string; budget?: string;
   lifts: WholeLift[];
   onAdd: () => void; onSwap: () => void; swapName: string; onSuperset?: () => void; onTime?: () => void;
+  /** The bar at the foot, measured so nothing is left behind it. */
+  barRef?: Ref<HTMLDivElement>;
   /** The day's warm-up and cool-down, checked off here. */
   children?: ReactNode;
 }) {
@@ -73,7 +75,7 @@ export default function WholeWorkout({ title, back, onBack, onClose, closeTo, on
         <div className="wl-music"><MusicChip context="gym" /></div>
         <div className="wl-foot se-foot" />
       </div>
-      <div className="logbar"><div className="wl-row"><button type="button" className="wl-btn go" onClick={onClose}>{`Back to ${closeTo}`}</button></div></div>
+      <div className="logbar" ref={barRef}><div className="wl-row"><button type="button" className="wl-btn go" onClick={onClose}>{`Back to ${closeTo}`}</button></div></div>
     </>
   );
 }

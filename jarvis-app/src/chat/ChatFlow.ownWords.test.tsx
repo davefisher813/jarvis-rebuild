@@ -30,7 +30,7 @@ vi.mock("../substrate/flags", async (orig) => {
 
 // Every date is read off the clock (CLAUDE.md: a test must not hard-code a date).
 const plus = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return todayISO(d); };
-const FRIDAY = plus(6), TOMORROW = plus(1);
+const FRIDAY = plus(6);
 
 const LIST = ["Finish Modules for Lifetime", "Meet with All the Trainers", "Create a Game Plan for Pickleball",
   "Front Desk Process", "Workout App", "Screening and Intro", "Closing Leads Game Plan"];
@@ -115,24 +115,54 @@ describe("his own tasks save at once", () => {
     expect((await tasksRef!.listTasks())[0]!.data.personId).toBeUndefined();
   });
 
-  it("right after, \"the due date is Friday, not tomorrow\" changes those tasks with no card", async () => {
+  // On Thursday tomorrow IS Friday. Exercise both the move and the no-op on every run.
+  it.each([
+    { day: "Wednesday", weekday: 3, receipt: /^Moved 2 Tasks to / },
+    { day: "Thursday", weekday: 4, receipt: /Is Tomorrow/ },
+  ])('on $day, "the due date is Friday, not tomorrow" moves only when the two days differ', async ({ weekday, receipt }) => {
+    const now = new Date();
+    now.setDate(now.getDate() + (weekday - now.getDay() + 7) % 7);
+    now.setHours(12, 0, 0, 0);
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    try {
+      ai.available = false;
+      const tomorrow = plus(1), friday = plus(5 - weekday);
+      await open("own-fix-" + weekday);
+      await ask("I need to finish modules and meet with all the trainers tomorrow");
+      await screen.findByText("Both Done");
+      const before = await tasksRef!.listTasks();
+      expect(before.map((t) => t.data.due)).toEqual([tomorrow, tomorrow]);
+      await ask("The due date is this upcoming Friday, not tomorrow");
+      await screen.findByText(receipt);
+      if (tomorrow === friday) await screen.findByRole("button", { name: /Move Them to / });
+      else expect(screen.queryByRole("button", { name: "Not Now" })).toBeNull();
+      const after = await tasksRef!.listTasks();
+      expect(after.map((t) => t.id).sort()).toEqual(before.map((t) => t.id).sort());
+      expect(after.map((t) => t.data.due)).toEqual([friday, friday]);
+      if (tomorrow === friday) expect(after).toEqual(before);
+    } finally { vi.useRealTimers(); }
+  });
+
+  // The day named is three from now, whatever the weekday: on a Thursday, Friday is tomorrow, and this one failed every Thursday (31 December 2026).
+  it("right after, naming a day three away instead of tomorrow changes those tasks with no card", async () => {
+    const later = plus(3), named = new Date(`${later}T12:00:00`).toLocaleDateString("en-US", { weekday: "long" });
     ai.available = false;
     await open("own-fix");
     await ask("I need to finish modules and meet with all the trainers tomorrow");
     await screen.findByText("Both Done");
-    expect(new Set((await tasksRef!.listTasks()).map((t) => t.data.due))).toEqual(new Set([TOMORROW]));
-    await ask("The due date is this upcoming Friday, not tomorrow");
+    expect(new Set((await tasksRef!.listTasks()).map((t) => t.data.due))).toEqual(new Set([plus(1)]));
+    await ask(`The due date is this upcoming ${named}, not tomorrow`);
     await screen.findByText(/^Moved 2 Tasks to /);
     expect(screen.queryByRole("button", { name: "Not Now" })).toBeNull();
-    expect((await tasksRef!.listTasks()).map((t) => t.data.due)).toEqual([comingFriday, comingFriday]);
+    expect((await tasksRef!.listTasks()).map((t) => t.data.due)).toEqual([later, later]);
   });
 
   it("a change to an older task he names, with the day he gave, is made at once with its Undo", async () => {
     await open("own-old");
     const id = await tasksRef!.createTask("Call the plumber");
-    ai.completeTurn.mockResolvedValueOnce(asks(call("search_items", { query: "plumber" }))).mockResolvedValueOnce(asks(call("update_task", { ref: `task:${id}`, due: TOMORROW }))).mockResolvedValueOnce(says("It's on tomorrow."));
+    ai.completeTurn.mockResolvedValueOnce(asks(call("search_items", { query: "plumber" }))).mockResolvedValueOnce(asks(call("update_task", { ref: `task:${id}`, due: plus(1) }))).mockResolvedValueOnce(says("It's on tomorrow."));
     await ask("Sort out the plumber one for tomorrow please and thanks");
-    await waitFor(async () => expect((await tasksRef!.task(id!))!.due ?? null).toBe(TOMORROW));
+    await waitFor(async () => expect((await tasksRef!.task(id!))!.due ?? null).toBe(plus(1)));
     await screen.findByRole("button", { name: "Undo" });
     expect(screen.queryByRole("button", { name: "Not Now" })).toBeNull();
   });

@@ -127,6 +127,62 @@ describe("TasksService.completeTask: Mark Done sets, it does not flip", () => {
   });
 });
 
+describe("TasksService: concurrent completion calls land exactly one completion (Dave's six taps, 30 December 2026)", () => {
+  // The write is slowed so two calls started together genuinely overlap:
+  // without the in-flight join, both read the task still open and both run
+  // the completion, so the completion event fires twice (and on the flip,
+  // Dave's extra taps reopened what the first tap had finished).
+  function slowed() {
+    const s = setup();
+    const real = s.store.update.bind(s.store);
+    vi.spyOn(s.store, "update").mockImplementation(async (o, i, patch) => {
+      const p = patch as Record<string, unknown>;
+      if ("done" in p || "lastDone" in p || "due" in p) await new Promise((r) => setTimeout(r, 30));
+      return real(o, i, patch);
+    });
+    return s;
+  }
+
+  it("two toggleDone calls in flight flip once, not twice", async () => {
+    const { svc, count } = slowed();
+    const id = (await svc.createTask("Send Invoice", { due: todayISO() }))!;
+    const [a, b] = await Promise.all([svc.toggleDone(id), svc.toggleDone(id)]);
+    expect(a).toBe(true);
+    expect(b).toBe(true);
+    expect((await svc.task(id))!.done).toBe(true);
+    expect(count("task.completed")).toBe(1);
+  });
+
+  it("two completeTask calls in flight on a repeating task roll it once", async () => {
+    const { svc, count } = slowed();
+    const today = todayISO();
+    const id = (await svc.createTask("Take Vitamins", { due: today, recurrence: "daily" }))!;
+    const [a, b] = await Promise.all([svc.completeTask(id), svc.completeTask(id)]);
+    const t = (await svc.task(id))!;
+    expect(a.ok && b.ok).toBe(true);
+    expect(t.due).toBe(nextDue(today, "daily"));
+    expect(t.doneCount).toBe(1);
+    expect(count("task.completed")).toBe(1);
+  });
+
+  it("a toggleDone and a completeTask in flight together still land one completion", async () => {
+    const { svc, count } = slowed();
+    const id = (await svc.createTask("Send Invoice", { due: todayISO() }))!;
+    await Promise.all([svc.toggleDone(id), svc.completeTask(id)]);
+    expect((await svc.task(id))!.done).toBe(true);
+    expect(count("task.completed")).toBe(1);
+  });
+
+  it("a call after the first has settled is a new call: a finished task still reopens", async () => {
+    const { svc } = setup();
+    const id = (await svc.createTask("Send Invoice", { due: todayISO() }))!;
+    await svc.toggleDone(id);
+    expect((await svc.task(id))!.done).toBe(true);
+    await svc.toggleDone(id);
+    expect((await svc.task(id))!.done).toBe(false);
+  });
+});
+
 describe("TasksService.toggleDone: a refused write is not a completion", () => {
   it("answers false and logs nothing when the store refuses the done write", async () => {
     const { store, svc, count } = setup();

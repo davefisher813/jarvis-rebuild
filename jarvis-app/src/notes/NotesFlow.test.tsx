@@ -22,7 +22,7 @@ import NotesFlow from "./NotesFlow";
 import { NavOriginProvider } from "../shell/navOrigin";
 import { setCategoryRegistry } from "../shared/categories";
 import { ScheduleService } from "../schedule/ScheduleService";
-import { subscribeToast, resetToasts } from "../shared/toast";
+import { subscribeToast, resetToasts, SAID_UNDO_MS, takeLastUndo } from "../shared/toast";
 import { todayISO, addDays } from "../schedule/calendar";
 import { MemoryFileStore } from "../files/FileStore";
 
@@ -298,7 +298,9 @@ describe("NotesFlow: removing a photo block takes its bytes with it (HMN-F-27)",
     await waitFor(() => expect(screen.queryByLabelText("Remove Beach")).not.toBeInTheDocument(), { timeout: 4000 });
     // The beat is the point: Undo can still bring the picture back.
     expect(remove).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(6100);
+    await vi.advanceTimersByTimeAsync(SAID_UNDO_MS - 1000);
+    expect(remove).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2100);
     expect(remove).toHaveBeenCalledWith(["u/n/beach.jpg"]);
   });
 
@@ -317,7 +319,20 @@ describe("NotesFlow: removing a photo block takes its bytes with it (HMN-F-27)",
     stop();
     resetToasts();
     await waitFor(() => expect(screen.getByLabelText("Remove Beach")).toBeInTheDocument(), { timeout: 4000 });
-    await vi.advanceTimersByTimeAsync(6100);
+    await vi.advanceTimersByTimeAsync(SAID_UNDO_MS + 2000);
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("spoken Undo still restores the picture after the button leaves", async () => {
+    const remove = vi.spyOn(MemoryFileStore.prototype, "remove").mockResolvedValue(undefined);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await openNoteWithPhoto("u-sweep-f27-spoken");
+    fireEvent.click(screen.getByLabelText("Remove Beach"));
+    await waitFor(() => expect(screen.queryByLabelText("Remove Beach")).not.toBeInTheDocument());
+    await vi.advanceTimersByTimeAsync(SAID_UNDO_MS - 1000);
+    await act(async () => { expect(takeLastUndo()).toBe("Photo Removed"); });
+    await screen.findByLabelText("Remove Beach");
+    await vi.advanceTimersByTimeAsync(2100);
     expect(remove).not.toHaveBeenCalled();
   });
 });

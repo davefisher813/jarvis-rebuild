@@ -177,7 +177,7 @@ describe("check 5, tier 1: a write is proposed, never made", () => {
     const cards: { id: string; tool: string; content: ProposalContent }[] = [];
     const store = { list: () => cards };
     const place: DispatchDeps["place"] = async (tool, content) => {
-      const lines = (c: ProposalContent) => cardLines(c, NOW), was = cards.filter((c) => c.content.kind === "update_task" && content.kind === "update_task" && c.content.taskId === content.taskId);
+      const lines = (c: ProposalContent) => cardLines(c), was = cards.filter((c) => c.content.kind === "update_task" && content.kind === "update_task" && c.content.taskId === content.taskId);
       for (const w of was) cards.splice(cards.indexOf(w), 1);
       const id = `card-${cards.length + 1}-${subjectOf(content)}`;
       cards.push({ id, tool, content });

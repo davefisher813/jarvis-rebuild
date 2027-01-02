@@ -39,6 +39,7 @@ describe("BookingPage", () => {
   // The toast store replays its current toast to a new subscriber, so a toast
   // left by the last test would otherwise read as this test's.
   beforeEach(() => { localStorage.clear(); resetToasts(); });
+  afterEach(() => { vi.useRealTimers(); });
   it("turns availability on, toggles a day and a duration, and offers to publish when no link exists yet", () => {
     render(<BookingPage onBack={() => {}} />);
     fireEvent.click(screen.getByRole("switch", { name: "Available for Booking" }));
@@ -139,6 +140,8 @@ describe("BookingPage", () => {
   });
 
   it("marks a day off, reading it back in words before it saves", async () => {
+    // Said from that same year: from any other, the day says its year too.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-01T12:00:00") });
     const saveDaysOffImpl = vi.fn(async (d: string[]) => d);
     render(<BookingPage onBack={() => {}} {...noDays} saveDaysOffImpl={saveDaysOffImpl} />);
     fireEvent.click(await screen.findByRole("button", { name: "Add a Day Off" }));
@@ -148,10 +151,14 @@ describe("BookingPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mark It Off" }));
     expect(screen.getByText("Pick a day first.")).toBeInTheDocument();
     expect(saveDaysOffImpl).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("The day"), { target: { value: "2026-12-25" } });
-    expect(screen.getByText("Friday, December 25")).toBeInTheDocument();
+    // Pick a future day outside this year. The read-back must include the year.
+    const year = new Date().getFullYear() + 1;
+    const date = `${year}-12-25`;
+    const weekday = new Date(year, 11, 25, 12).toLocaleDateString("en-US", { weekday: "long" });
+    fireEvent.change(screen.getByLabelText("The day"), { target: { value: date } });
+    expect(screen.getByText(`${weekday}, December 25, ${year}`)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Mark It Off" }));
-    await waitFor(() => expect(saveDaysOffImpl).toHaveBeenCalledWith(["2026-12-25"]));
+    await waitFor(() => expect(saveDaysOffImpl).toHaveBeenCalledWith([date]));
   });
 
   // A DAY THAT DOES NOT EXIST never reaches the screen: a native date input

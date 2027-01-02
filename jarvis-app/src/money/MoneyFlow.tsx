@@ -1,3 +1,5 @@
+import { useOpened } from "../search/useOpened";
+import { toggleWithUndo } from "../tasks/toggleWithUndo";
 import { amountsHidden } from "./amountView";
 import { kindMark, RowMark, KindGlyph } from "../shared/anatomy";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -10,6 +12,8 @@ import { useMoney, useTasks, useProfile, useCategories, useOptionalGoals, useTra
 import { effectiveKind } from "../categories/kinds";
 import { ACCOUNT_META, ACCOUNT_KINDS, ENTITY_ACCOUNT, MINUS, formatMoney, kindRestated, listHasCents, totalBalance, isLiability, signedBalance, type Account, type AccountData, type AccountKind } from "./types";
 import { useFreshLists } from "../data/useFreshLists";
+import { useRecentlyDeleted } from "../shared/RecentlyDeleted";
+import { KIND_FINANCES } from "../data/useDeleted";
 import { ENTITY_TASK, type Recurrence } from "../notes/types";
 import {
   loadEnvelopes, forgetLocalEnvelopes, cleanEnvelopes, setAsideTotal, leftToSpend, leftSub, shortLine,
@@ -26,7 +30,7 @@ import { isPaid } from "./ledger/status";
 import { DEFAULT_CURRENCY, ENTITY_MONEY_BILL, isBillRecurrence, type Bill } from "./ledger/types";
 import { dismissSuggestion, isSuggestionDismissed, suggestionKey } from "./suggestionMemory";
 import TrackerScreen from "./screens/TrackerScreen";
-import ReceiptsSection from "./screens/ReceiptsSection";
+import ReceiptsSection, { type ReceiptIntent } from "./screens/ReceiptsSection";
 import MatchesCard from "./screens/MatchesCard";
 import type { TaskItem } from "../tasks/TasksService";
 import { showToast } from "../shared/toast";
@@ -228,7 +232,7 @@ type BillSheetState =
   // prefilled from what the picture said and nothing is written until Save.
   | { kind: "paid"; initial: BillDraft; paidOn: string; fileId: string };
 
-export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, openAccountId, openNonce, onOpenConsumed }: {
+export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, receiptIntent, openAccountId, openNonce, onOpenConsumed }: {
   /** The way back to More, when Money is opened from there; a Money pinned in the tab bar has nowhere to go back to. */
   onBack?: () => void;
   inTabBar?: boolean;
@@ -242,6 +246,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
   // shell's own comment admitted (AppShell.tsx:380-382). An account opens the
   // way a tap on its row opens it: its own sheet. Same one-shot shape as
   // every other intent (shell/intents.ts).
+  receiptIntent?: ReceiptIntent;
   openAccountId?: string; openNonce?: number; onOpenConsumed?: () => void } = {}) {
   const svc = useMoney();
   const tasksSvc = useTasks();
@@ -426,6 +431,8 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
   // The tracker's transactions too (2026-09-26): the Tracker row carries
   // this month's net, so an import or an edit on another device repaints it.
   useFreshLists([ENTITY_ACCOUNT, ENTITY_TASK, ENTITY_MONEY_TX, ENTITY_MONEY_BILL], reload);
+  // The page's last line, and the Trash it opens, standing on its bills and its accounts (E1, E6).
+  const deletedBills = useRecentlyDeleted(KIND_FINANCES, "Finances", `${bills.length}:${ledgerBills?.length ?? 0}:${accounts.length}`, () => void reload());
 
   // SHELL-F-21: the account the shell was asked to open, once the list it
   // lives in has arrived. Held until then rather than opening an empty sheet;
@@ -470,7 +477,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
     showToast({
       message: "Account Deleted",
       actionLabel: "Undo",
-      onAction: async () => { if (gone) await attemptWrite(() => svc.create(gone)); await reload(); },
+      onAction: async () => { if (gone) await attemptWrite(() => svc.create(gone, id)); await reload(); },
     });
     return true;
   };
@@ -478,6 +485,9 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
   const editingBill = billSheet.kind === "edit" ? bills.find((b) => b.id === billSheet.id) : undefined;
   const detailBill = detailId ? ledgerBills.find((b) => b.id === detailId) : undefined;
   const editingLedger = billSheet.kind === "editLedger" ? ledgerBills.find((b) => b.id === billSheet.id) : undefined;
+  useOpened("account", editing?.id);
+  useOpened("bill", detailBill?.id ?? editingLedger?.id);
+  useOpened("task", editingBill?.id);
   // The sheet's draft as the ledger takes it. A blank due date stays blank (a
   // guessed one is worse than none), a blank currency is dollars, and only a
   // repeat the ledger knows is passed on.
@@ -608,7 +618,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
       onAction: async () => {
         // createTask will not make a bill any more (a new bill is a ledger
         // bill); Undo puts the stored task back whole, as it was.
-        await attemptWrite(() => tasksSvc.recreateFrom(gone));
+        await attemptWrite(() => tasksSvc.recreateFrom(gone, b.id));
         await reload();
       },
     });
@@ -652,7 +662,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
         message: "Task Deleted",
         actionLabel: "Undo",
         onAction: async () => {
-          await attemptWrite(() => tasksSvc.recreateFrom(t));
+          await attemptWrite(() => tasksSvc.recreateFrom(t, id));
           await reload();
         },
       });
@@ -885,10 +895,13 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
     </div></div>
   );
 
-  const receiptsSection = <ReceiptsSection />;
+  useEffect(() => {
+    if (receiptIntent?.value || openAccountId) setTracker(false);
+  }, [receiptIntent?.value, receiptIntent?.nonce, openAccountId, openNonce]);
 
   // Back from the tracker re-reads: the row under it says this month's net
   // and the tracker is where that number changes.
+  if (deletedBills.page) return deletedBills.page;
   if (tracker) return <TrackerScreen openNew={tracker === "expense"} onBack={() => { setTracker(false); void reload(); }} />;
 
   // THE PAGE WITH NOTHING ON IT (28 December 2026, Dave: "Everything should be EASY for users."). It used to be asked of accounts,
@@ -959,7 +972,6 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
         )}
           {trackerRow}
           <MatchesCard />
-          {receiptsSection}
         </>
       ) : (
         <>
@@ -1080,10 +1092,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
                     key={t.id}
                     item={t}
                     today={today}
-                    onToggle={(id) => void (async () => {
-                      if (!(await attemptWrite(async () => { if (!(await tasksSvc.toggleDone(id))) throw new Error("not written"); }))) return;
-                      await reload();
-                    })()}
+                    onToggle={(id) => toggleWithUndo(tasksSvc, id, reload)}
                     onOpen={onOpenTask}
                     onDelete={(id) => void deleteTagged(id)}
                     dueFact
@@ -1165,12 +1174,11 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
           )}
 
           {trackerRow}
-
-          {receiptsSection}
-
-          <div className="screen-foot" />
         </>
       )}
+      {/* Keep the same sheet mounted while the first account read changes the page from empty to full. */}
+      <ReceiptsSection intent={receiptIntent} />
+      {!nothingYet && <>{deletedBills.line}<div className="screen-foot" /></>}
       {sheet.kind !== "closed" && (
         <AccountSheet mode={sheet.kind === "new" ? "new" : "edit"} initial={editing?.data} onSave={save}
           onDelete={sheet.kind === "edit" ? () => askAccount(sheet.id, editing?.data) : undefined}

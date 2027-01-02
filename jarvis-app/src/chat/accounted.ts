@@ -8,6 +8,8 @@
 // ask. `lost`: a piece of the line was taken for talk and it was an order, a decision or money, so it is read by itself. It looks at shapes and at words that
 // are left, never at one phrase. Pure.
 import { normalizeSpoken } from "../paste/spoken";
+import { hourSkipped } from "../paste/when";
+import { withoutNamedDays } from "../shared/holidays";
 import type { Part } from "./wholeLine";
 import type { Read } from "./oneThing";
 import type { ProposalContent } from "./tools/proposals";
@@ -141,9 +143,12 @@ const WHO_SAID = /^(?:(?:so|and|ok|okay|oh|hey|also|just|apparently)[,\s]+)*(?:(
 /** Told from another thing, which gives the hour and is no part of this one: "after practice", "the night before the tournament". */
 const ANCHOR = /\b(?:before|after|until|till|by|during|when|once|while)\s+(?:(?:the|my|our|i|we|he|she|they|kim's)\s+)*([\w'-]+(?:\s+[\w'-]+){0,2})/g;
 
+/** Every date in what came of a line. */
+const datesIn = (r: Read): string[] => (r.kind === "do" ? [...JSON.stringify(r.jobs).matchAll(/\b20\d\d-\d\d-\d\d\b/g)].map((m) => m[0]) : []);
 /** What he said in this piece of his line that nothing coming of it holds. `own`: what his own things and people are called. */
 export function leftOver(p: Part, own: readonly string[] = []): string[] {
-  const text = flat(p.text).replace(ON_THE_WAY, " "), has = [...new Set(wordsIn(says(p.read)).flatMap((w) => (w.includes("-") ? [w, ...w.split("-").filter(Boolean)] : [w])).map(base))];
+  // A day he named is there as its date: "on Mother's Day" is May 9.
+  const text = withoutNamedDays(flat(p.text).replace(ON_THE_WAY, " "), datesIn(p.read)), has = [...new Set(wordsIn(says(p.read)).flatMap((w) => (w.includes("-") ? [w, ...w.split("-").filter(Boolean)] : [w])).map(base))];
   const who = WHO_SAID.exec(text)?.[0] ?? "", let_go = new Set(wordsIn(who).map(base)), his = own.map((n) => wordsIn(n).map(base));
   for (const m of text.matchAll(ANCHOR)) for (const w of wordsIn(m[1]!)) if (his.some((n) => n.includes(base(w)))) let_go.add(base(w));
   return [...new Set(loaded(text).filter((w) => { const b = base(w); return !let_go.has(b) && !SMALL.has(b) && !has.some((h) => alike(h, b)); }))];
@@ -189,7 +194,7 @@ export function unmet(p: Part, line: string = p.text): string | null {
   const dated = jobs.filter((c) => c.kind === "save" || c.kind === "move_event" || c.kind === "create_task" || (c.kind === "edit" && ["due", "remind", "repeat", "until", "snooze"].includes(c.set.act)));
   if (dated.length === jobs.length && !jobs.some((c) => c.kind === "save" && c.plan.some((x) => x.kind === "note" || x.kind === "fact" || x.result?.expense))) {
     const is = whensIn(dated), there = wordsIn(made);
-    if (is.hours.size) for (const m of text.matchAll(A_CLOCK)) { const h = Number(m[1] ?? m[3]), min = m[2] ?? m[4] ?? "00"; if (h < 1 || h > 12) continue; if (!is.hours.has(`${h % 12}:${min}`) && !there.includes(String(h)) && !there.includes(`${h}:${min}`)) return `the hour: ${m[0].trim()}`; }
+    if (is.hours.size) for (const m of text.matchAll(A_CLOCK)) { const h = Number(m[1] ?? m[3]), min = m[2] ?? m[4] ?? "00"; if (h < 1 || h > 12 || hourSkipped(datesIn(p.read), String(h), min)) continue; if (!is.hours.has(`${h % 12}:${min}`) && !there.includes(String(h)) && !there.includes(`${h}:${min}`)) return `the hour: ${m[0].trim()}`; }
     if (is.days.size) for (const m of text.matchAll(/\b(sun|mon|tue|wed|thu|fri|sat)(?:s|nes|rs|ur)?days?\b/g)) if (!is.days.has(WEEK.indexOf(m[1]!)) && !NOT_THAT_DAY.test(text.slice(0, m.index)) && !made.includes(m[0].replace(/s$/, ""))) return `the day: ${m[0]}`;
   }
   // "Practice is at the barn, not the rec center" went out as "practice is at the barn rec center".

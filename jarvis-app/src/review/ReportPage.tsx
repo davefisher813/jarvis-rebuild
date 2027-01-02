@@ -36,13 +36,13 @@ import RowSheet from "../brain/RowSheet";
 // People, Health and Decisions from the seal, each with an exit and never
 // a rule: One Change stays the only proposed change.
 
-const SEEN_KEY = "jarvis.report.seen.v1";
+export const REPORT_SEEN_KEY = "jarvis.report.seen.v1";
 
 export function markReportSeen(month: string): void {
-  try { localStorage.setItem(SEEN_KEY, month); } catch { /* convenience only */ }
+  try { localStorage.setItem(REPORT_SEEN_KEY, month); } catch { /* convenience only */ }
 }
 export function reportSeen(): string | null {
-  try { return localStorage.getItem(SEEN_KEY); } catch { return null; }
+  try { return localStorage.getItem(REPORT_SEEN_KEY); } catch { return null; }
 }
 
 const TARGET = <TargetGlyph />;
@@ -541,7 +541,7 @@ export default function ReportFlow({ onBack, backLabel, onOpenTask, month, live,
       message: "Task Dropped",
       actionLabel: "Undo",
       onAction: async () => {
-        if (data) await attemptWrite(() => tasksSvc.recreateFrom(data));
+        if (data) await attemptWrite(() => tasksSvc.recreateFrom(data, c.id));
         await load();
       },
     });

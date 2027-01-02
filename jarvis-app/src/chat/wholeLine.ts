@@ -28,7 +28,9 @@ import { oneOf, secondHalf, withIt, type Half } from "./sameThing";
 import { normalizeSpoken } from "../paste/spoken";
 import { onlyWhen, readWhen } from "../paste/when";
 import { toEach } from "./messageWords";
-import { BY_PHONE, blind, oneThing, type LineContext, type Read, type Refs, notice } from "./oneThing";
+import { tookItBack } from "./justDone";
+import { readPutRight } from "./putRight";
+import { BY_PHONE, blind, aboutJustDone, oneThing, puttingRight, type LineContext, type Read, type Refs, notice } from "./oneThing";
 import { pointed } from "./pointing";
 import { wholly } from "./alsoDoes";
 import { manyNamed } from "./manyNamed";
@@ -40,6 +42,7 @@ import { noReason, toThePoint } from "./toThePoint";
 import { short, stands, type Owned } from "./accounted";
 import { doubt, idsOf, misread } from "./certain";
 import { namesOf } from "./desk";
+import { whichOf } from "./twoPeople";
 import { BEFORE, bringAlong, minutesAhead, remindBefore } from "./remindBefore";
 import { readPlan, scoped, tellWords, type PlanStep } from "./plan";
 
@@ -132,10 +135,33 @@ function left(text: string): { head: string; rest: string } | null {
   return m && on(m[1]!) && !on(m[2]!) && text.endsWith(m[2]!) ? { head: text.slice(0, text.length - m[2]!.length).replace(/(?:\s*,\s*(?:and\s+)?|\s+(?:and|then)\s+)$/i, ""), rest: m[2]! } : null;
 }
 
+/** "The due date is Friday, not tomorrow, and call the printer Monday": the date put right, and the rest is a line of its own. */
+async function rightedDate(said: string, desk: Desk, c: LineContext): Promise<Part[] | null> {
+  for (const m of said.matchAll(/(?:\s*[,;.]\s*(?:(?:and|also|then)\s+)+|\s+(?:and|also|then)\s+|\s*[;.]\s+)(?=\S)/gi)) {
+    const head = said.slice(0, m.index), rest = said.slice(m.index + m[0].length), first = readPutRight(head, desk.today, false);
+    if (!first?.sure || !first.right || !/\s/.test(rest) || readPutRight(rest, desk.today, true)) continue;
+    const one = await puttingRight(head, desk, c);
+    if (one) return [{ text: head, read: one, chain: true }, ...(await readWhole(rest, desk, c))];
+  }
+  const read = await puttingRight(said, desk, c);
+  return read ? [{ text: said, read, chain: true }] : null;
+}
 /** What he said, each thing by itself, in the order he said it. */
 async function readWhole(said_: string, desk: Desk, c: LineContext, asked_: string = said_): Promise<Part[]> {
   // What he means by the end of it. The words in the conversation are his, as he said them.
   const today = desk.today, names = (await desk.people()).map((p) => p.data.name), means = (s: string) => plainWords(s, today, names), text = means(said_), asked = asked_ === said_ ? text : means(asked_);
+  // THREE THINGS ARE READ FROM HIS OWN WORDS, before anything is taken out of them. Each goes by what was just done or by one closed shape, so all of it is read.
+  const own = spokenWords(said_, names);
+  if (!c.pin && !c.about && tookItBack(own)) return [{ text: said_, read: { kind: "answer", text: "Got it · Nothing was saved", talk: true }, chain: true }];
+  // A date put right: the half he says is wrong is what says which one he means.
+  const putRight = c.pin ? null : await rightedDate(own, desk, c);
+  if (putRight) return putRight;
+  // What he says about what was just done: "undo the dentist", "I meant Marco", "make that a note" (justDone.ts).
+  const near = await aboutJustDone(own, desk, c);
+  if (near) return [{ text: said_, read: near, chain: true }];
+  // "Jesse's number is 555-201-9999", with two of them in his contacts: whose it is is his to say (twoPeople.ts).
+  const two = c.pin || c.about ? null : whichOf(text, await desk.people());
+  if (two) return [{ text, read: two, chain: true }];
   const steps = readPlan(text, today);
   if (steps && steps.length > 1) { const chain = await chained(text, steps, desk, c); if (chain) return chain; }
   const noted = await notice(text, desk, c);
@@ -325,12 +351,13 @@ async function accountedFor(said: string, desk: Desk, c: LineContext, asked: str
 }
 
 /** Everything sure in it, as jobs in their order, each keeping what it waits on. */
-export function jobsIn(parts: readonly Part[]): { jobs: PlanJob[]; refs: Refs } {
-  const jobs: PlanJob[] = [], refs: Refs = [];
+export function jobsIn(parts: readonly Part[]): { jobs: PlanJob[]; refs: Refs; undo: string[] } {
+  const jobs: PlanJob[] = [], refs: Refs = [], undo: string[] = [];
   for (const p of parts) if (p.read.kind === "do") {
     const at = jobs.length;
     jobs.push(...p.read.jobs.map((j) => (j.after === undefined ? j : { ...j, after: j.after + at })));
     refs.push(...(p.read.refs ?? []));
+    undo.push(...(p.read.undo ?? []));
   }
-  return { jobs, refs };
+  return { jobs, refs, undo };
 }

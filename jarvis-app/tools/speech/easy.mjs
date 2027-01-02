@@ -17,8 +17,8 @@ const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `$
 const results = {}, checks = [];
 const check = (pass, name, ok, saw) => { checks.push({ pass, name, ok: !!ok, ...(ok ? {} : { saw }) }); };
 for (const pass of ["empty", "full"]) {
-  const port = 4600 + Math.floor(Math.random() * 90);
-  const srv = await serve(`${S}/dist-new`, port);
+  const srv = await serve(`${S}/dist-new`, 0);
+  const { port } = srv.address();
   const browser = await chromium.launch({ executablePath: CHROME });
   const context = await browser.newContext({ ...VIEW, viewport: { width, height: 932 }, colorScheme: scheme });
   await standInBackend(context);
@@ -30,6 +30,7 @@ for (const pass of ["empty", "full"]) {
   put("profile", { name: "Stand In", onboarded: true });
   put("goal", { title: "Get a New Job", state: "on_track" });
   if (pass === "full") {
+    put("task", { text: "Check Permits", done: false, due: iso(-2), reminder: { time: "09:00", startDate: iso(-2), repeat: { kind: "once" }, lastDone: iso(-1), scheduleKind: "timed" } });
     put("task", { text: "Renew the lease", done: false, due: iso(-3) });
     put("task", { text: "Call the bank", done: false, due: iso(-1) });
     put("task", { text: "Send the invoice", done: false, due: iso(0) });
@@ -71,6 +72,57 @@ for (const pass of ["empty", "full"]) {
       check(pass, "nothing runs off the side of an empty Full Day", (await wide()) <= 0, await wide());
       await addLine.first().scrollIntoViewIfNeeded();
       await shot("0-full-day-empty");
+    }
+    // These links must still work when there is no section to open, and with a section folded.
+    for (const name of ["Reminders", "Schedule", "All Tasks"]) {
+      const nav = page.getByRole("navigation", { name: "Full Day" });
+      if (!(await nav.isVisible())) {
+        side = await menu();
+        await side.locator("button", { hasText: /^Full Day/ }).first().click();
+      }
+      await nav.waitFor({ timeout: 15000 });
+      const head = page.locator('.screen .sh2[data-fold="open"] .t').first();
+      if (await head.isVisible()) await head.click();
+      const link = nav.getByRole("button", { name, exact: true });
+      await link.click({ timeout: 8000 });
+      const destination = page.getByRole("heading", { level: 1, name, exact: true });
+      await destination.waitFor({ timeout: 10000 });
+      check(pass, `Full Day opens ${name} in one tap`, await destination.isVisible());
+      if (name === "Reminders") {
+        const undo = page.locator(".toast").getByRole("button", { name: "Undo", exact: true });
+        const reminder = title => [...rows.values()].find(r => r.data.text === title)?.data.reminder;
+        await page.locator(".rem-page .core-door", { hasText: /^All Reminders$/ }).click({ timeout: 8000 });
+        const add = page.getByRole("button", { name: "New Reminder", exact: true });
+        check(pass, "All Reminders is one tap away and keeps Add in reach", await add.isVisible() && (await wide()) <= 0);
+        if (pass === "full") {
+          await page.locator(".rem-page").getByText("Check Permits", { exact: true }).first().click({ timeout: 8000 });
+          const reopen = page.getByRole("button", { name: "Reopen Occurrence" });
+          await reopen.click({ timeout: 8000 });
+          await page.locator(".toast-msg", { hasText: "Occurrence Reopened" }).waitFor({ timeout: 8000 });
+          check(pass, "a completed one-time reminder can be reopened", !reminder("Check Permits")?.lastDone);
+          await undo.click();
+          await page.waitForTimeout(500);
+          check(pass, "Undo keeps the original completion day", reminder("Check Permits")?.lastDone === iso(-1));
+        }
+        await add.click();
+        await page.getByLabel("Reminder", { exact: true }).fill("Check Parking");
+        await page.getByText("Tomorrow Morning", { exact: true }).first().click({ timeout: 6000 });
+        await page.getByRole("button", { name: "Save", exact: true }).click({ timeout: 8000 });
+        await undo.waitFor({ timeout: 8000 });
+        check(pass, "adding a timed reminder saves tomorrow's date", reminder("Check Parking")?.startDate === iso(1), reminder("Check Parking"));
+        await undo.click();
+        // The list changes before the separate Trash count returns. Follow the visible
+        // count into the Trash and verify the actual reminder, even on a slow read.
+        const recent = page.locator(".screen .core-door", { hasText: /^1 Recently Deleted$/ });
+        await recent.waitFor({ timeout: 8000 });
+        check(pass, "Undo removes only that new reminder", !reminder("Check Parking") && (pass === "empty" || !!reminder("Check Permits")));
+        await recent.click({ timeout: 8000 });
+        const removed = page.locator(".screen .row").getByText("Check Parking", { exact: true });
+        await removed.waitFor({ timeout: 8000 });
+        check(pass, "a removed reminder can still be found from Reminders", await removed.isVisible());
+        await page.locator(".shell-back button:visible").first().click({ timeout: 8000 });
+        await destination.waitFor({ timeout: 8000 });
+      }
     }
     // ONE TAP: the menu, then the line, with nothing unfolded.
     side = await menu();
@@ -172,7 +224,7 @@ for (const pass of ["empty", "full"]) {
     await page.getByRole("heading", { level: 1, name: "All Tasks" }).waitFor({ timeout: 15000 });
     await page.waitForTimeout(600);
     const gone = pass === "full" ? "Sort the Garage" : "Buy Stamps";
-    check(pass, "no Recently Deleted line with nothing deleted", (await page.locator(".screen .core-door", { hasText: /Recently Deleted$/ }).count()) === 0);
+    check(pass, "no Recently Deleted line with no task deleted", (await page.locator(".screen .core-door", { hasText: /Recently Deleted$/ }).count()) === 0);
     await page.locator(".task-row", { hasText: gone }).locator(".task-title").first().click();
     await page.locator(".sheet-scrim").last().getByText("Delete Task").click();
     await page.locator(".toast-msg", { hasText: /Deleted/ }).first().waitFor({ timeout: 8000 });

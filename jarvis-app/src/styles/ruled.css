@@ -1975,7 +1975,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    dashed grey, and the PR mark below is what goes loud. */
 
 /* A chart's own baseline (its currentColor) is the quiet ink: the strokes
-   carry their own tokens, and teal and lime each mean one thing now
+   carry their own tokens, and periwinkle and lime each mean one thing now
    (2026-10-16). */
 .ruled.health-ruled .row-sparkline, .ruled.health-ruled .lift-chart, .ruled.health-ruled .lift-bars { color: var(--tx-3); }
 
@@ -1986,7 +1986,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    status palette (which means "you are behind") and onto the ramp (which
    means "here is a reading"). A banner is information on these screens. */
 .ruled.health-ruled .banner-good { box-shadow: inset 0 0 0 1px var(--hl-lime-tint); background-image: linear-gradient(var(--hl-lime-tint), var(--hl-lime-tint)); }
-/* (.banner-blue's teal wash went on 2026-10-16: teal means last time, and the one card that wore it, the Trend card,
+/* (.banner-blue's teal wash went on 2026-10-16: periwinkle means last time, and the one card that wore it, the Trend card,
    is plain now.) */
 .ruled.health-ruled .banner-warn { box-shadow: inset 0 0 0 1px var(--hl-amber-tint); background-image: linear-gradient(var(--hl-amber-tint), var(--hl-amber-tint)); }
 /* The cool-down card: medication-free blue off the ramp, fading from the top
@@ -2052,7 +2052,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    has ONE fixed meaning on every workout screen and is never decoration.
    RED is now and action (the Log button, the current set, Start). GREEN is
    done. AMBER is warm-up. BLUE is cool-down. PURPLE is a standing best.
-   GOLD is a personal record and nothing else. TEAL is last time (the previous
+   GOLD is a personal record and nothing else. PERIWINKLE is last time (the previous
    session's numbers). Everything else sits on the warm neutrals. The rules
    below each carry one of those meanings; a chip with none of them is
    neutral, which is why the base chip above is no longer teal. */
@@ -2095,7 +2095,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled.health-ruled .se-chip-best, .sheet-scrim > .card .se-chip-best { color: var(--hl-best-ink); background: var(--hl-best-tint); }
 /* A PR COUNT IS GOLD, like the PR mark it counts (Dave 2026-10-16). */
 .ruled.health-ruled .se-chip-pr, .sheet-scrim > .card .se-chip-pr { color: var(--hl-gold-ink); background: var(--hl-gold-tint); }
-/* LAST TIME IS TEAL, and teal is last time only. */
+/* LAST TIME IS PERIWINKLE, and periwinkle is last time only. */
 .ruled.health-ruled .se-chip-last, .sheet-scrim > .card .se-chip-last { color: var(--hl-cyan-ink); background: var(--hl-cyan-tint); }
 /* The projected finish is an estimate, so it is the key's sky (it was teal, which now means last time). */
 .ruled.health-ruled .se-chip-time { color: var(--est-ink); background: color-mix(in srgb, var(--est-ink) 16%, transparent); }
@@ -2354,7 +2354,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 /* An unticked lift: the badge struck and its ring faded, the name struck (.fit-off); the words keep the one legible grey. */
 .sheet-scrim > .card .fit-no.off { color: var(--tx-3); text-decoration: line-through; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tx-4) 50%, transparent); background: transparent; }
 .sheet-scrim > .card .fit-time { margin-top: var(--s-2); }
-.sheet-scrim > .card .fit-time .chip.active { background: transparent; color: var(--tx-1); box-shadow: inset 0 0 0 1.5px var(--sys-red); }
+.sheet-scrim > .card .fit-time .chip.active { background: transparent; color: var(--tx-1); box-shadow: inset 0 0 0 1.5px var(--tx-1); }
 /* The fit line reads like a sentence, because it is one: the facts flow inline after "Fits:", the CSS's dot between
    them, the values bold white, the rest the grey. */
 .sheet-scrim > .card .fit-line { display: block; font-size: var(--t-sub); font-weight: var(--w-regular); color: var(--tx-3); margin-top: var(--s-2); line-height: 1.5; }
@@ -2799,8 +2799,9 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled .ex-search .xs-input,
 .sheet-scrim .ex-search .xs-input { width: 100%; background: var(--surface-2); border-radius: var(--r-md);
   padding: var(--s-2h) var(--s-3); font-size: calc(15px * var(--type-scale)); }
-.sheet-scrim .ex-search .xs-input { border: 0; outline: none; color: var(--tx-1); font-family: var(--f); }
-.sheet-scrim .ex-search .xs-input::placeholder { color: var(--tx-3); }
+/* Both scopes: the Exercises page's own search was left the browser's inset grey border and Arial (31 December 2026). */
+:is(.ruled, .sheet-scrim) .ex-search .xs-input { border: 0; outline: none; color: var(--tx-1); font-family: var(--f); }
+:is(.ruled, .sheet-scrim) .ex-search .xs-input::placeholder { color: var(--tx-3); }
 .ruled .ex-bar { display: flex; gap: var(--s-2); flex-wrap: wrap; margin-bottom: var(--s-2); }
 /* A control that is currently DOING something reads on, in the page's own
    reading hue. Not red: red is a verb here, never a state (LAW L1). */

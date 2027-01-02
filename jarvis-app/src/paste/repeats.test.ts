@@ -54,6 +54,13 @@ describe("how often", () => {
     expect(firstDay({ recurrence: "weekly", days: [6], text: "" }, TODAY)).toBe(TODAY);
     expect(firstDay({ recurrence: "monthly", dates: [31], text: "" }, "2027-02-02")).toBe("2027-02-28");
   });
+  it("on Tuesday, every Tuesday includes today even when a bare Tuesday means next week", () => {
+    const tuesday = "2026-12-29";
+    const task = (when: string) => parsePaste(`take out the trash ${when}`, tuesday, { now: NOW }).entities[0];
+    expect(task("every Tuesday")).toMatchObject({ kind: "task", title: "Take Out the Trash", date: tuesday, recurrence: "weekly" });
+    expect(task("Tuesday")).toMatchObject({ kind: "task", title: "Take Out the Trash", date: "2027-01-05" });
+    expect(task("Tuesday")?.recurrence).toBeUndefined();
+  });
 });
 
 describe("until when", () => {

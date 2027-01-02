@@ -40,7 +40,7 @@ const RECEIPT_KEY = "jarvis.sweep.receipt.v1";
 // v2: the offered list used to be a bare array of ids that never expired, so
 // one dismissal muted a task forever (Law 2, below). Now each entry carries
 // the day it was dismissed and ages out.
-const OFFERED_KEY = "jarvis.sweep.offered.v2";
+export const OFFERED_KEY = "jarvis.sweep.offered.v2";
 export const SET_ASIDE_AFTER = 3;
 // LAW 2: A DISMISSAL EXPIRES. Three days is long enough that waving a card
 // off actually buys quiet, and short enough that a task sliding for a week
@@ -241,7 +241,7 @@ export function liveFailed(receipt: SweepReceipt | null, items: TaskItem[], toda
 // The "N Moved to Today" card, waved off for the day. Same day-keyed shape
 // as every other dismissal here: tomorrow's sweep is a new fact and gets to
 // speak. Separate from undoSweep, which is a real edit under its own label.
-const SWEEP_DISMISSED_KEY = "jarvis.sweep.dismissed.v1";
+export const SWEEP_DISMISSED_KEY = "jarvis.sweep.dismissed.v1";
 
 export function dismissSweepCard(today: string): void {
   const s = storage();

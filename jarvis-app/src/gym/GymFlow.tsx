@@ -743,7 +743,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
     // which does resume, but the program page carries the Resume row that
     // says a session is waiting; Health's hero says it too (Push C).
     setOpenDayId(null);
-    if (parked) showToast({ message: "Paused · Resume from Health" });
+    if (parked) showToast({ message: "Paused · Resume from Training" });
   };
   const [loaded, setLoaded] = useState(false);
   /** The first load failed (network, sign-in). Until a load succeeds the
@@ -1181,16 +1181,21 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
     return () => { cancelled = true; };
   }, [metricsSvc]);
 
+  // EVERY PAGE COUNTS (31 December 2026). A workout from History, the program, the settings and the coach's desk were left out, so each opened
+  // as far down as the page before it was scrolled, and History came back somewhere else than where he left it.
+  const under = programOpen ? 1 : 0;
   usePushDepth(
     live
-      ? (openDayId ? (multiWeek ? 3 : 2) : 1)
+      ? (openDayId ? (multiWeek ? 3 : 2) : 1) + under
       : openDayId
-        ? (multiWeek ? 2 : 1)
-        : (historyOpen || libraryOpen) && liftDetailFor
-          ? 2
-          : (multiWeek && openWeekId) || historyOpen || libraryOpen || uploadOpen || liftDetailFor
-            ? 1
-            : 0,
+        ? (multiWeek ? 2 : 1) + under
+        : viewWorkout
+          ? (historyOpen ? 2 : 1) + (workoutDraft ? 1 : 0)
+          : (historyOpen || libraryOpen) && liftDetailFor
+            ? 2
+            : (multiWeek && openWeekId) || historyOpen || libraryOpen || uploadOpen || liftDetailFor || trainingSettings || desk
+              ? 1
+              : under,
   );
 
   const switchProgram = (id: string) => {
@@ -1527,6 +1532,8 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
     setLogPastPick(true);
   };
 
+  // ONE TAP (Dave, 31 December 2026, "Whatever is best", on the pictures of both): a Start he presses on a page opens his first set, and this
+  // sheet is behind Short on Time under it. A row's swipe and a calendar door, which knows how long he has, still ask here first.
   // D5: every live start passes through the fit sheet -- except the paths
   // whose whole point is speed or the past: a resume (the sheet was already
   // answered), Same as Last Time (the fastest possible entry), a backdated
@@ -2189,7 +2196,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
           onOpenWorkout={(w) => setViewWorkout(w)}
           onSameAsLastTime={workouts.length > 0 ? repeatLast : undefined} onLogPast={askLogPast}
           onDelete={(w) => void removeWorkoutNow(w.id, w.data.dayName)}
-          {...(first && first.exercises.length > 0 ? { start: { label: `Start ${workoutTitle(first.name)}`, onStart: () => { setHistoryOpen(false); requestStart(first); } } } : {})}
+          {...(first && first.exercises.length > 0 ? { start: { label: `Start ${workoutTitle(first.name)}`, onStart: () => { setHistoryOpen(false); startDay(first); } } } : {})}
           mode={historyMode} onMode={setHistoryMode} />
         {logPastEl}
         {backdateEl}
@@ -3886,7 +3893,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
               <div className="gym-start"><button type="button" className="wl-btn" onClick={() => enterSession(readLive() ?? live ?? parkedLive)}>Return to Current Workout</button></div>
             )}
             {openDay.exercises.length > 0 && <>
-              <div className="gym-start"><button type="button" className="wl-btn go" onClick={() => requestStart(openDay)}>{`Start ${workoutTitle(openDay.name)}`}</button></div>
+              <div className="gym-start"><button type="button" className="wl-btn go" onClick={() => startDay(openDay)}>{`Start ${workoutTitle(openDay.name)}`}</button>{!(live ?? parkedLive) && <button type="button" className="wl-btn gym-time" onClick={() => requestStart(openDay)}>Short on Time</button>}</div>
               {/* Same as Last Time (catalog §3.13) is the fastest way in; Log a Past Workout (§3.8) is for the phone left in a locker. */}
               <Doors title="Other Ways to Log" doors={[
                 ...(lastForDay ? [{ key: "same", icon: "redo" as const, title: "Same as Last Time", facts: [agoPhrase(lastForDay.data.date, todayISO())], onOpen: () => startDay(openDay, { sameAsLastTime: true }) }] : []),
@@ -4060,8 +4067,11 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
     return shell(
       <TrainingHome onCoach={owner ? openCoach : undefined} backLabel={backLabel} onBack={onBack} kicker={weekdayLongDate(todayISO())} title={workoutTitle(leads.name)}
         lead={homeLead(leads, at(leads), { minutes: nextEst, when })}
-        lifts={homeLifts(leads, at(leads))} onDay={() => setOpenDayId(leads.id)} open={openLine}
-        start={{ label: `Start ${workoutTitle(leads.name)}`, onStart: () => requestStart(leads) }}
+        lifts={homeLifts(leads, at(leads))} onDay={() => setOpenDayId(leads.id)}
+        // ONE BUTTON, AND IT IS THE WORKOUT HE LEFT OPEN (31 December 2026): the filled button went on saying Start with a workout paused, and
+        // the way back to it was a small line above. There is one open workout at most, so Start waits until that one is finished.
+        {...(parkedLive ? { waiting: lineCase(parkedSets > 0 ? `${parkedSets} ${parkedSets === 1 ? "set" : "sets"} logged` : "nothing logged yet") } : {})}
+        start={openLine ? { label: openLine.title, onStart: openLine.onOpen } : { label: `Start ${workoutTitle(leads.name)}`, onStart: () => startDay(leads), ...(leads.exercises.length > 0 ? { onTime: () => requestStart(leads) } : {}) }}
         more={[
           { key: "program", icon: "calendar", title: programLabel, facts: [lineCase(`${days.length} ${days.length === 1 ? "day" : "days"}`)], onOpen: () => { setReorderTarget(null); setProgramOpen(true); } },
           ...more,

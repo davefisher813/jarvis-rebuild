@@ -33,6 +33,8 @@ export interface ChatProvenance {
   refs?: { kind: string; id: string; label: string; area?: string; sub?: string; when?: string; /** What it is called and drawn as, where that is not its kind: a reminder is kept as a task. */ as?: "reminder" }[];
   /** Everything an answer showed, in its order, when it is more than the few it draws: "the fifth one" is one of these (chat/pointing.ts). */
   shown?: { kind: string; id: string; label: string }[];
+  /** A check of a displayed list is still about those exact rows after a reload. */
+  listView?: { id: string; ids: string[]; day?: string };
   /** What his assistants flagged, as it stood when this answer showed it (chat/records/flagged.ts). */
   flags?: { key: string; rev: string }[];
   /** Who may see his day was just changed here, and to what: "turn it back on" is about these. */

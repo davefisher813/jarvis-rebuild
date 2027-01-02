@@ -1,7 +1,8 @@
 /* THE PAGE HE LOGS ON (gym/LiveParts.tsx, 24 December 2026; Dave handed the workout redesign over that day, "a new design").
    Three sizes of number and nothing else competes: the set he is on is read from the floor, the rest clock from the bench, the sets
    that are done from the hand. One filled thing on the page, the button that listens. The gold outline is the set he is on and the
-   gold ink a new best (the palette's own); green is a set that is saved. Palette roles only, so every palette and both modes are drawn from here. */
+   gold ink a new best, the same gold: the palette's signal is brown on a light page, and brown is what he sent back ("This should be more
+   gold. That's brown.", 26 December 2026; the outline followed on the 31st). Green is a set that is saved. Palette roles only, so every palette and both modes are drawn from here. */
 .wl-page.screen { min-height: 100dvh; background: var(--hg-canvas); color: var(--hg-ink); padding-bottom: 0; font-variant-numeric: tabular-nums; }
 .wl-page .nav-bar { background: var(--hg-canvas); }
 .wl-page .nav-bar .nav-title { color: var(--hg-secondary); font-weight: var(--w-medium); font-size: calc(15px * var(--type-scale)); }
@@ -11,9 +12,10 @@
 .wl-marks b.off { opacity: .35; }
 .wl-marks u { flex: 1; height: 4px; border-radius: var(--r-xxs); background: var(--hg-border); }
 .wl-marks u.d { background: var(--hg-ink); }
-.wl-marks u.n { background: var(--hg-signal); }
+.wl-marks u.n { background: var(--wl-gold); }
 .wl-body { display: flex; flex-direction: column; padding: var(--s-4) var(--screen-x) var(--s-4); }
 .wl-music { margin-top: var(--s-5); }
+.wl-music > * { margin-inline: 0; padding-inline: 0; }
 .wl-foot { height: var(--logbar-clear, 160px); flex: none; }
 .wl-kick { color: var(--hg-secondary); font-size: calc(14px * var(--type-scale)); line-height: 1.45; }
 .wl-name { font-family: var(--f-display); font-size: var(--t-h1); font-weight: var(--w-bold); letter-spacing: -.01em; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
@@ -29,7 +31,7 @@
 /* The sets that are in. */
 .wl-sets { margin-top: var(--s-2); }
 .wl-set { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s-3); row-gap: 0; min-height: 46px; border-bottom: 1px solid var(--hg-border); font-size: calc(17px * var(--type-scale)); }
-.wl-set.lit { border: 2px solid var(--hg-signal); background: var(--wl-wash); border-radius: var(--r-card); margin: var(--s-1h) -10px 0; padding: var(--s-1h) var(--s-2); }
+.wl-set.lit { border: 2px solid var(--wl-gold); background: var(--wl-wash); border-radius: var(--r-card); margin: var(--s-1h) -10px 0; padding: var(--s-1h) var(--s-2); }
 .wl-ok { width: 22px; height: 22px; flex: none; color: var(--good); stroke-width: 2.4; }
 .wl-blank { visibility: hidden; }
 .wl-n { flex: none; min-width: 70px; max-width: 96px; color: var(--hg-secondary); font-size: calc(15px * var(--type-scale)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -47,8 +49,8 @@ button.wl-v { min-height: 44px; cursor: pointer; }
 .wl-v.best, .wl-best { color: var(--hl-best-ink); font-weight: var(--w-bold); }
 
 /* The set he is on. */
-.wl-page { --wl-wash: color-mix(in srgb, var(--hg-signal) 8%, transparent); }
-.wl-field { margin-top: var(--s-4); padding: var(--s-4); border: 2px solid var(--hg-signal); border-radius: var(--r-card); background: var(--wl-wash); }
+.wl-page { --wl-gold: var(--hl-best-ink); --wl-wash: color-mix(in srgb, var(--wl-gold) 8%, transparent); }
+.wl-field { margin-top: var(--s-4); padding: var(--s-4); border: 2px solid var(--wl-gold); border-radius: var(--r-card); background: var(--wl-wash); }
 .wl-field.calm { border: 1px solid var(--hg-border); background: none; padding: var(--s-4); }
 .wl-fh { display: flex; align-items: center; gap: var(--s-3); font-size: calc(16px * var(--type-scale)); line-height: 1.5; }
 .wl-fh b { flex: 1; min-width: 0; font-weight: var(--w-semi); }
@@ -60,11 +62,11 @@ button.wl-v { min-height: 44px; cursor: pointer; }
 /* The field is as wide as its number: the hidden copy sizes it, so no digit is ever cut. */
 .wl-size::after { content: attr(data-v); grid-area: 1 / 1; visibility: hidden; white-space: pre; padding-right: .04em; }
 .wl-in { grid-area: 1 / 1; width: 100%; font: inherit; line-height: inherit; letter-spacing: inherit; color: var(--hg-ink); border: 0; border-radius: 0; background: none; padding: 0; margin: 0; min-width: 0; appearance: none; caret-color: transparent; cursor: pointer; }
-html[data-theme] .wl-page .wl-in.wl-in:is(:focus, :focus-visible) { outline: none !important; box-shadow: 0 5px 0 0 var(--hg-signal) !important; }
+html[data-theme] .wl-page .wl-in.wl-in:is(:focus, :focus-visible) { outline: none !important; box-shadow: 0 5px 0 0 var(--wl-gold) !important; }
 .wl-in::placeholder { color: var(--hg-secondary); opacity: .6; }
 .wl-in::selection { background: transparent; color: inherit; }
 .wl-big.guess .wl-in:not(.on) { color: var(--hg-secondary); }
-.wl-in.on { box-shadow: 0 5px 0 0 var(--hg-signal); }
+.wl-in.on { box-shadow: 0 5px 0 0 var(--wl-gold); }
 .wl-x { font-size: .43em; font-size: clamp(26px, 9.2vw, 40px); font-weight: var(--w-medium); color: var(--hg-secondary); margin: 0 clamp(6px, 2.6vw, 13px); letter-spacing: 0; }
 .wl-lb { font-size: calc(18px * var(--type-scale)); font-weight: var(--w-medium); letter-spacing: 0; color: var(--hg-secondary); margin-left: var(--s-1h); }
 .wl-big.m .wl-size { font-size: clamp(46px, 17vw, 74px); }
@@ -83,6 +85,7 @@ html[data-theme] .wl-page .wl-in.wl-in:is(:focus, :focus-visible) { outline: non
 .wl-pair { display: flex; gap: var(--s-3); margin-top: var(--s-3h); }
 .wl-btn { flex: 1; min-width: 0; min-height: 54px; padding: var(--s-2) var(--s-3); border: 1.5px solid var(--hg-ink); border-radius: var(--r-card); background: none; color: var(--hg-ink); font: inherit; font-size: calc(17px * var(--type-scale)); font-weight: var(--w-semi); line-height: 1.25; cursor: pointer; }
 .wl-btn.go { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent-fill); }
+.wl-wide { width: 100%; display: flex; align-items: center; justify-content: center; gap: var(--s-2); }
 .wl-btn:disabled, .wl-talk:disabled, .wl-did:disabled { opacity: .5; }
 
 /* The rest: the second largest number on the page, over a strip that empties. */
@@ -175,9 +178,13 @@ html .wl-lift.done .core-line-glyph.core-line-glyph.core-line-glyph.core-line-gl
 .gym-lines .core-line.wl-lift { border-bottom: 1px solid var(--hg-border); }
 .gym-start { padding: var(--s-5) var(--screen-x) 0; }
 .gym-start .wl-btn { width: 100%; min-height: 60px; font-size: calc(18px * var(--type-scale)); }
+.gym-start .gym-time { margin-top: var(--s-3); min-height: 48px; font-size: calc(16px * var(--type-scale)); }
 .gym-start + .gym-start { padding-top: var(--s-3); }
+.gym-waiting { margin: var(--s-2h) 0 0; text-align: center; color: var(--hg-secondary); font-size: calc(15px * var(--type-scale)); }
+.gym-waiting .fact { color: inherit; }
 .wl-lift .wl-r.best { color: var(--hl-best-ink); font-weight: var(--w-bold); }
 .wl-lift .fact { color: inherit; display: inline-block; }
+html .wl-lift .fact .wl-gold { color: var(--hl-best-ink); font-weight: var(--w-semi); }
 html .wl-lift .fact.cyan { display: block; color: var(--hl-cyan-ink); }
 /* The dot closes a fact instead of opening the next, so a line that wraps never starts with one. */
 html .wl-lift .fact.fact::before { content: none; }
@@ -204,6 +211,9 @@ html[data-theme] .gym-beside .sbs-ex { display: grid; grid-template-columns: 116
 .gym-beside .sbs-plan { display: block; margin: 0; padding-top: var(--s-1h); color: var(--hg-secondary); font-size: calc(14px * var(--type-scale)); }
 .gym-beside .sbs-plan-k { display: none; }
 .gym-beside .sbs-cells { grid-column: 2; margin: 0; align-items: flex-start; align-content: flex-start; }
+/* No plan, no column kept for one: the sets start where the name does, not a third of the way across (31 December 2026). */
+.gym-beside .sbs-ex:not(:has(.sbs-plan)) .sbs-cells { grid-column: 1 / -1; }
+.core-lines > .gym-beside { margin-top: 0; }
 /* One exercise (gym/LiftDetailScreen.tsx): its numbers and bars start on the page's own margin, like every line above and below them. */
 html[data-theme][data-palette] .lift-page.gym-page .pad-x > .card.pad { padding-inline: 0; }
 .gym-page .core-lines .task-swipe, .gym-page .core-lines .task-swipe .swipe-row { border: 0; box-shadow: none; }

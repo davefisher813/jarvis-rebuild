@@ -4,7 +4,7 @@
 // it checks in. A per-agent check-in rhythm Dave sets." These hold the words, what his taps send, that a change to his records is
 // never offered as Free, and that before the hub answers the Room says when it opens instead of pretending.
 import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import HubFlow from "./HubFlow";
 import { NotesProvider } from "../data/NotesProvider";
@@ -162,17 +162,26 @@ describe("the Room", () => {
     const { client, calls } = rig();
     const later: RoomMessage = { id: "m3", from: "Alfred", from_kind: "agent", from_connection: "c2", to: "everyone", to_connection: null, to_name: null, work_item_id: null, body: "Keys are moving", at: at(9) };
     let live = room;
-    const polled: RpcClient = { rpc: async (fn, args) => fn === "agent_hub_overview" ? (calls.push({ fn, args: args ?? {} }), { data: { ...hub, room: live }, error: null }) : client.rpc(fn, args) };
+    let signal: () => void = () => {};
+    const listening = {
+      channel: () => ({
+        on: (_event: string, { table }: { table: string }, fn: () => void) => { if (table === "agent_room_message") signal = fn; },
+        subscribe: () => {},
+      }),
+      removeChannel: () => {},
+    };
+    const connected: RpcClient = { ...listening, rpc: async (fn, args) => fn === "agent_hub_overview" ? (calls.push({ fn, args: args ?? {} }), { data: { ...hub, room: live }, error: null }) : client.rpc(fn, args) };
     n += 1;
-    render(<NotesProvider userId={`hub-${n}-${Date.now()}`}><HubFlow onBack={() => {}} client={polled} roomPollMs={40} /></NotesProvider>);
+    render(<NotesProvider userId={`hub-${n}-${Date.now()}`}><HubFlow onBack={() => {}} client={connected} /></NotesProvider>);
     fireEvent.click(await screen.findByText(ROOM_WORDS.row));
     await screen.findByText("Morning, all of you");
     live = [...room, later];
+    await act(async () => { signal(); });
     expect(await screen.findByText("Keys are moving", {}, { timeout: 2000 })).toBeInTheDocument();
     fireEvent.click(screen.getByText("Assistants"));
     await screen.findByText(ROOM_WORDS.row);
     const after = calls.filter((c) => c.fn === "agent_hub_overview").length;
-    await new Promise((r) => setTimeout(r, 200));
+    await act(async () => { signal(); });
     expect(calls.filter((c) => c.fn === "agent_hub_overview").length).toBe(after);
   });
 

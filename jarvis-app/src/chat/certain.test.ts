@@ -157,7 +157,9 @@ describe("is all of it in there", () => {
 describe("with nobody to ask", () => {
   it("a piece of a sentence is held, never made into a thing", async () => {
     const d = await his();
-    for (const line of ["just this week, practice starts at 6", "every weekday at 230 remind me to get the kids", "tell me to eat something at 12:30 tomorrow", "Theo has tball every thursday now, 515 at mill pond park"])
+    // "Just this week" is no day, so the day is asked for and nothing is saved.
+    expect(kinds(await read("just this week, practice starts at 6", d, false))).toEqual(["question"]);
+    for (const line of ["every weekday at 230 remind me to get the kids", "tell me to eat something at 12:30 tomorrow", "Theo has tball every thursday now, 515 at mill pond park"])
       expect(kinds(await read(line, d, false)).filter((k) => k !== "unsure"), line).toEqual([]);
   });
   it("a name by itself, right after he was asked something, is his answer and never a new thing", () => {

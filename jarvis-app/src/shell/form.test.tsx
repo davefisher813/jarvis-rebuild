@@ -5,7 +5,8 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import { NotesProvider, useChat } from "../data/NotesProvider";
+import { NotesProvider, useChat, useOptionalLedger } from "../data/NotesProvider";
+import { todayISO } from "../tasks/grouping";
 import { AppearanceProvider } from "../appearance/AppearanceProvider";
 import { AuthProvider } from "../auth/AuthProvider";
 import AppShell from "./AppShell";
@@ -17,8 +18,8 @@ Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {}
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
-let chat: ReturnType<typeof useChat>;
-function Grab() { chat = useChat(); return null; }
+let chat: ReturnType<typeof useChat>, ledger: ReturnType<typeof useOptionalLedger>;
+function Grab() { chat = useChat(); ledger = useOptionalLedger(); return null; }
 const open = (user: string) => render(<AppearanceProvider><AuthProvider><NotesProvider userId={user}><Grab /><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
 const atChat = () => waitFor(() => expect(document.querySelector("#chat-dock-host textarea")).not.toBeNull(), { timeout: 8000 });
 const menu = async () => { fireEvent.click(await screen.findByRole("button", { name: /^Menu/ }, { timeout: 8000 })); return within(await screen.findByRole("dialog")); };
@@ -50,13 +51,16 @@ describe("the conversation is the app", () => {
     const places = [...document.querySelectorAll('[aria-label="Your Doors"] > *')].map((n) => n.querySelector(".side-words")?.textContent);
     const shown = [...document.querySelectorAll('[aria-label="Your Doors"] .side-words')].map((n) => n.textContent);
     for (const l of ["The Room", "Needs You", "Full Day and Tasks", "All Tasks", "Schedule", "Reminders", "Waiting On", "Goals", "Projects", "Notes", "Contacts", "Decisions"]) expect(shown, `${l} is in view with nothing unfolded`).toContain(l);
-    // The order is his rule of 25 December 2026, 8:47 PM ("Doors with a dropdown go up top as a group ... Doors with no dropdown go to the bottom:
-    // Communications and Finances."); it was Communications and Finances third and fourth until 26 December, above two doors that unfold.
-    expect(places).toEqual(["AI Hub", "My Day", "Health & Wellness", "Your Life", "Communications", "Finances"]);
+    // Four doors since 30 December 2026: Email went inside My Day, beside Needs You and Waiting On, and Finances inside Your Life, first under
+    // All Areas (the team's call of 26 December; Dave: "Get it all done."). They were the last two doors, each opening one page.
+    expect(places).toEqual(["AI Hub", "My Day", "Health & Wellness", "Your Life"]);
+    const under = (door: string) => [...document.querySelectorAll(`[aria-label="Your Doors"] > [aria-label="${door}"] > .side-line .side-words`)].map((n) => n.textContent);
+    expect(under("My Day")).toEqual(["My Day", "Needs You", "Full Day and Tasks", "All Tasks", "Schedule", "Reminders", "Waiting On", "Email"]);
+    expect(under("Your Life").slice(0, 3)).toEqual(["Your Life", "All Areas", "Finances"]);
     // And the rule itself, read off the menu whatever the doors are named: no door that opens one page stands above a door that unfolds.
     const unfolds = [...document.querySelectorAll('[aria-label="Your Doors"] > *')].map((n) => n.getAttribute("role") === "group");
-    expect(unfolds.length).toBeGreaterThan(4);
-    expect(unfolds.lastIndexOf(true)).toBeLessThan(unfolds.indexOf(false));
+    expect(unfolds).toHaveLength(4);
+    expect(unfolds.slice(0, unfolds.lastIndexOf(true) + 1)).not.toContain(false);
     for (const l of ["Health & Wellness", "About You"]) fireEvent.click(side.getByText(l));
     fireEvent.click(side.getByRole("button", { name: "Unfold What HAiGEN Knows" }));
     // THE DOOR NAMED FOR HIS HEALTH OPENS ON HIS HEALTH (E14, 28 December 2026): its first line is the Health area's own page, then Training.
@@ -108,13 +112,13 @@ describe("the conversation is the app", () => {
     const side = await menu();
     arrange(side);
     expect(side.queryByRole("button", { name: "Needs You in the Sidebar" })).toBeNull();
-    fireEvent.click(side.getByRole("button", { name: "Communications in the Sidebar" }));
+    fireEvent.click(side.getByRole("button", { name: "Email in the Sidebar" }));
     fireEvent.click(side.getByRole("button", { name: "Schedule as the Shortcut" }));
     fireEvent.click(side.getByText("Done Arranging"));
-    expect(side.queryByText("Communications")).toBeNull();
+    expect(side.queryByText("Email")).toBeNull();
     expect(side.getAllByText("Schedule")).toHaveLength(2);
     fireEvent.change(side.getByRole("textbox"), { target: { value: "email" } });
-    expect(side.getByText("Communications")).toBeInTheDocument();
+    expect(side.getByText("Email")).toBeInTheDocument();
   }, 40_000);
 
   // The fold is Duet's on Dave's "You decide", 24 December 2026 (PICK-LEDGER.md).
@@ -132,7 +136,7 @@ describe("the conversation is the app", () => {
     expect(again.queryByText("Schedule")).toBeNull();
     expect(again.getByText("Goals")).toBeInTheDocument();
     const say = (value: string) => fireEvent.change(again.getByRole("textbox"), { target: { value } });
-    for (const [q, l] of [["brain", "Brain"], ["room", "The Room"], ["new ch", "New Chat"], ["mail", "Communications"], ["money", "Finances"], ["tasks", "Full Day and Tasks"], ["tasks", "All Tasks"], ["to-do", "All Tasks"], ["main", "Main Conversation"]] as const) { say(q); expect(again.getByText(l), q).toBeInTheDocument(); }
+    for (const [q, l] of [["brain", "Brain"], ["room", "The Room"], ["new ch", "New Chat"], ["mail", "Email"], ["communications", "Email"], ["money", "Finances"], ["tasks", "Full Day and Tasks"], ["tasks", "All Tasks"], ["to-do", "All Tasks"], ["main", "Main Conversation"]] as const) { say(q); expect(again.getByText(l), q).toBeInTheDocument(); }
     say("");
     fireEvent.click(again.getByText("The Room"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -142,19 +146,43 @@ describe("the conversation is the app", () => {
   // All Tasks is a new line under My Day (Dave, 28 December 2026: "And where is the full task list"). On a phone where My Day was folded
   // it would have arrived out of sight, so the door is unfolded once; folded again, it stays folded.
   it("a phone with folds of its own is shown the new line once, and what he folds after that stays folded", async () => {
-    localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ hidden: [], shortcut: null, doors: ["hub"] }));
+    localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ hidden: [], shortcut: null, doors: ["hub"], met: ["messages", "money"] }));
     open("u-form-newline");
     const side = await menu();
     expect(side.getByText("All Tasks")).toBeInTheDocument();
     expect(side.queryByText("Goals"), "his other folds are as he left them").toBeNull();
-    expect(JSON.parse(localStorage.getItem("jarvis.sidebar.v1")!)).toMatchObject({ doors: ["hub", "myday"], met: ["tasks"] });
+    expect(JSON.parse(localStorage.getItem("jarvis.sidebar.v1")!)).toMatchObject({ doors: ["hub", "myday"], met: ["messages", "money", "tasks"] });
     fireEvent.click(side.getByRole("button", { name: /^My Day/ }));
     expect(side.queryByText("All Tasks")).toBeNull();
-    expect(JSON.parse(localStorage.getItem("jarvis.sidebar.v1")!)).toMatchObject({ doors: ["hub"], met: ["tasks"] });
+    expect(JSON.parse(localStorage.getItem("jarvis.sidebar.v1")!)).toMatchObject({ doors: ["hub"], met: ["messages", "money", "tasks"] });
     fireEvent.click(side.getByText("The Room"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const again = await menu();
     expect(again.queryByText("All Tasks")).toBeNull();
+  }, 40_000);
+
+  // Email and Finances were doors of their own. On a phone where he had folded My Day and Your Life they would have looked gone.
+  it("Email and Finances are in view the first time after they moved inside, and a door he folds after that stays folded", async () => {
+    localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ hidden: [], shortcut: null, doors: [], met: ["tasks"] }));
+    open("u-form-moved");
+    const side = await menu();
+    expect(side.getByText("Email")).toBeInTheDocument();
+    expect(side.getByText("Finances")).toBeInTheDocument();
+    fireEvent.click(side.getByRole("button", { name: /^Your Life/ }));
+    expect(side.queryByText("Finances")).toBeNull();
+    expect(JSON.parse(localStorage.getItem("jarvis.sidebar.v1")!)).toMatchObject({ doors: ["myday"], met: ["tasks", "messages", "money"] });
+  }, 40_000);
+
+  it("the bills that are due are said on Your Life while it is folded, and on Finances when it is open", async () => {
+    open("u-form-bills");
+    await waitFor(() => expect(ledger).toBeTruthy());
+    expect((await ledger!.addBill({ vendor: "Electric", amount: "95.00", dueDate: todayISO() })).ok).toBe(true);
+    const side = await menu();
+    const fact = (label: string) => [...document.querySelectorAll('[aria-label="Your Doors"] .side-line')].find((n) => n.querySelector(".side-words")?.textContent === label)?.querySelector(".side-fact")?.textContent;
+    await waitFor(() => expect(fact("Finances")).toBe("1 Bill"), { timeout: 8000 });
+    expect(fact("Your Life"), "said once").toBeUndefined();
+    fireEvent.click(side.getByRole("button", { name: /^Your Life/ }));
+    expect(fact("Your Life")).toBe("1 Bill");
   }, 40_000);
 
   it("a line he hides does not take the ones inside it along", async () => {

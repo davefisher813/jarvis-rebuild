@@ -10,6 +10,7 @@
 import { clocksSaid, daysSaid } from "../paste/spoken";
 import { marked } from "./apostrophes";
 import { shortDays } from "./roughTime";
+import { monthFirst } from "../paste/when";
 import { meantWord } from "./typos";
 
 /** Each word by itself, and nothing inside an address, a link, a tag or a hyphened name. */
@@ -110,6 +111,27 @@ export function numberSaid(words: string): number | null {
   return whole + part;
 }
 
+// ---- slips of the thumb, and what a phone writes down in words (the stress bench, 31 December 2026) ----
+const DATE_SAID = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth", "twenty first", "twenty second", "twenty third", "twenty fourth", "twenty fifth", "twenty sixth", "twenty seventh", "twenty eighth", "twenty ninth", "thirtieth", "thirty first"];
+const DATE_WORDS = new RegExp(`(\\b(?:sun|mon|tues|wednes|thurs|fri|satur)day,?\\s+(?:the\\s+))(${[...DATE_SAID].reverse().map((d) => d.replace(" ", "[\\s-]+")).join("|")})\\b`, "gi");
+const nth = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
+/** "I spent twelve fifty on lunch", "paid a hundred and twenty for cones": an amount, with no word for money. "Twelve fifty" is 12.50. */
+const SPENT_SAID = new RegExp(`(\\b(?:spent|paid|cost(?:\\s+(?:me|us))?)\\s+)((?:an?\\s+(?=hundred|thousand))?${NUMBER}(?:(?:\\s+and)?[\\s-]+${NUMBER})*)(?=\\s+(?:on|for|at)\\b|\\s*[.!]*$)`, "gi");
+function slips(line: string): string {
+  return line
+    // "3;30pm", "3pmm", "@ 3": the clock that was meant.
+    .replace(/(?<![\d;])((?:1[0-2]|0?[1-9]));([0-5]\d)(?=\s*(?:[ap]\.?m\b|$|[\s,.]))/gi, "$1:$2").replace(/(\d\s?)(?:pmm|ppm|pn|mp)\b/gi, "$1pm").replace(/(\d\s?)(?:amm|aam)\b/gi, "$1am").replace(/\s@\s*(?=\d{1,2}(?::?[0-5]\d)?\s*(?:[ap]\.?m?\b|$|[\s,.]))/gi, " at ")
+    // "Ad buy cones to my list": a card for the paper is "an ad".
+    .replace(/^(\s*)ad(?=\s+(?!(?:for|in|on|about|campaign|copy|agency|is|was)\b)[a-z]\S*\s+\S)/i, (_w, sp: string) => `${sp}add`)
+    .replace(DATE_WORDS, (_m, lead: string, d: string) => lead + nth(DATE_SAID.indexOf(d.toLowerCase().replace(/[\s-]+/g, " ")) + 1))
+    .replace(SPENT_SAID, (all, lead: string, words: string) => {
+      const n = numberSaid(words);
+      if (n !== null) return `${lead}$${n}`;
+      const w = words.toLowerCase().split(/[\s-]+/), at = w.findIndex((_, i) => i > 0 && (numberSaid(w.slice(i).join(" ")) ?? 0) >= 10 && numberSaid(w.slice(0, i).join(" ")) !== null), big = at > 0 ? numberSaid(w.slice(0, at).join(" "))! : 0, small = at > 0 ? numberSaid(w.slice(at).join(" "))! : 0;
+      return at > 0 && big < 100 && small < 100 ? `${lead}$${big}.${small}` : all;
+    });
+}
+
 /** His line, spelled out. A line with nothing to spell comes back as it was. */
 export function spelled(line: string): string {
   if (line.length > 4000) return line;
@@ -117,6 +139,7 @@ export function spelled(line: string): string {
   if (!t.trim()) return line;
   // "Jot this down.. summer camp": a pause, typed.
   t = t.replace(/(?<=[\w'\u2019])\s*(?:\.{2,}|\u2026)\s*(?=[A-Za-z$\d])/g, ", ");
+  t = slips(t);
   // "Mon", "fri.", "sat at 9": the day, where it is one (roughTime.ts).
   t = shortDays(t);
   for (const [re, to] of WORDS) t = t.replace(re, (was: string) => cased(was, to));
@@ -144,5 +167,5 @@ export function spelled(line: string): string {
   // An hour said as a word is an hour ("remind me at nine", "practice at like four, no, five thirty"), and so is a day of the month ("move it to the
   // fourteenth"), in the one place that knows which of them are (paste/spoken.ts).
   t = dayRuns(daysSaid(clocksSaid(t.replace(LIKE_AT, "$1 at ").replace(/\b(at|around|by|from|to|till|until)\s+like\s+(?=(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|half|\d)\b)/gi, "$1 ").replace(LIKE_WHEN, "$1 ").replace(HOUR_HEARD, (_all, before: string, w: string, after: string) => `${before} ${SOUNDS_LIKE[w.toLowerCase()]} ${after}`))).replace(TWICE_SMALL, "$1").replace(/[^\S\n]{2,}/g, " ").replace(/\s+([,.;!?])/g, "$1").trim());
-  return t || line;
+  return monthFirst(t) || line;
 }

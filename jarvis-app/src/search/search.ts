@@ -1,3 +1,5 @@
+import { reader, type Reads } from "./words";
+export { nearWord } from "./words";
 import type { TaskItem } from "../tasks/TasksService";
 import type { EventItem } from "../schedule/types";
 import type { Person } from "../people/types";
@@ -112,39 +114,6 @@ function whyFrom(q: Reads, fields: [string, string | undefined][]): string | und
 // with an "About: <name>" line saying why. Pure, local, no AI and no network;
 // this is not the Phase 1B walk over item_link.
 export interface SearchOptions { links?: boolean }
-
-// WORDS, NOT ONE EXACT PHRASE, AND ONE SLIP FORGIVEN (the standard audit of 22 December 2026: every phone's search finds "weekly groceries"
-// from "groceries weekly" and "dentist" from "dentsit"; ours found neither). Every word asked must be in the same field, in any order. Only
-// when that finds nothing at all is a near miss looked for, and only on words long enough for a near miss to mean something.
-type Reads = (text: string) => boolean;
-const WORD = /[^\p{L}\p{N}]+/u;
-
-/** One slip apart (two in a long word): a letter wrong, missing, extra, or two swapped. */
-export function nearWord(asked: string, word: string): boolean {
-  const most = asked.length >= 8 ? 2 : 1;
-  if (asked[0] !== word[0] || Math.abs(asked.length - word.length) > most) return false;
-  let before: number[] = [], last = Array.from({ length: word.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= asked.length; i++) {
-    const row = [i];
-    for (let j = 1; j <= word.length; j++) {
-      const same = asked[i - 1] === word[j - 1] ? 0 : 1;
-      let d = Math.min(last[j]! + 1, row[j - 1]! + 1, last[j - 1]! + same);
-      if (i > 1 && j > 1 && asked[i - 1] === word[j - 2] && asked[i - 2] === word[j - 1]) d = Math.min(d, before[j - 2]! + 1);
-      row.push(d);
-    }
-    before = last; last = row;
-  }
-  return last[word.length]! <= most;
-}
-
-function reader(query: string, near: boolean): Reads {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return (text) => {
-    const t = text.toLowerCase();
-    let own: string[] | null = null;
-    return words.every((w) => t.includes(w) || (near && w.length >= 4 && (own ??= t.split(WORD)).some((x) => nearWord(w, x))));
-  };
-}
 
 export function runSearch(query: string, all: SearchInput, opts: SearchOptions = {}): SearchResults {
   const q = query.trim().toLowerCase();

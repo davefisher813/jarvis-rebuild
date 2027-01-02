@@ -1,8 +1,10 @@
+import { filterWords } from "../../search/words";
 import { RowMark } from "../../shared/anatomy";
 import { ENTITY_NOTE } from "../types";
 import RefreshLine from "../../shared/RefreshLine";
 import { Fragment, useState, type ReactNode, useEffect } from "react";
 import PageHeader, { BarAction, BarText } from "../../shared/PageHeader";
+import { CoreDoor } from "../../core/CorePage";
 import LifeHeader, { OptionsButton, type HeaderView } from "../../shared/LifeHeader";
 import HeadMenu from "../../shared/HeadMenu";
 import OptionsSheet, { type OptionRow } from "../../shared/OptionsSheet";
@@ -420,7 +422,7 @@ export default function NotesList({
   // chosen view or tag is the whole pool, Recently Deleted included.
   const pool = query && filter.kind === "all" ? kept : inView;
   // S6-Q37: title OR body, same two-part rule search.ts's noteHas uses.
-  const searched = query ? pool.filter((n) => n.title.toLowerCase().includes(query) || n.body.toLowerCase().includes(query)) : pool;
+  const searched = query ? filterWords(pool, query, (n) => n.title + " " + n.body) : pool;
   const shown = area ? searched.filter((n) => n.category === area) : searched;
   const viewWord = filter.kind === "tag" ? "#" + filter.tag
     : filter.kind === "archived" ? "Archived"
@@ -443,6 +445,11 @@ export default function NotesList({
   // narrowing the page must mean the notes on screen: deleting the ones
   // hidden behind a query would be the worst possible version of this.
   const sel = useSelection(shown.map((n) => n.id));
+  const filtered = filter.kind !== "all" || area !== null;
+  const clearFilters = () => { setFilter({ kind: "all" }); setArea(null); };
+  // Search All Notes keeps the words. All Notes returns to the live library,
+  // including when a remembered view has no matches. Keep the grouping.
+  const showAllNotes = () => { sel.exit(); setQ(""); clearFilters(); };
 
   // THE AREA SECTIONS (Punch 12, Dave 2026-10-31). One section per area, in the order his areas are kept (Settings),
   // any other named area after them by name, and the notes with no area (or an area with no live name) last, under No
@@ -597,7 +604,7 @@ export default function NotesList({
             // (Tasks "Today Tasks" / "Search All Tasks", Reminders "Search All
             // Areas"); it read "All notes" and "Search all notes" (2026-10-05).
             where: `${viewWord} Notes${area ? ` in ${catName(area) || "This Area"}` : ""}`,
-            ...(filter.kind !== "all" || area ? { onAll: () => { setFilter({ kind: "all" }); setArea(null); }, allLabel: "Search All Notes" } : {}),
+            ...(filtered ? { onAll: clearFilters, allLabel: "Search All Notes" } : {}),
           } : undefined}
           // AREA AND TAG, STACKED (Dave 2026-09-17: "Make multiple dropdown
           // chips like areas in the most logical way possible. Stack
@@ -639,6 +646,7 @@ export default function NotesList({
           )}
 
         />
+        {(filtered || query) && <div className="pad-x"><CoreDoor onClick={showAllNotes}>All Notes</CoreDoor></div>}
       </PageHeader>
       <RefreshLine types={REFRESH_TYPES} />
 

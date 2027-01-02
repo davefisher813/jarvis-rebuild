@@ -18,6 +18,7 @@ import type { Part } from "./wholeLine";
 import type { Read } from "./oneThing";
 import type { ProposalContent } from "./tools/proposals";
 import { normalizeSpoken } from "../paste/spoken";
+import { hourSkipped } from "../paste/when";
 import { lookedFor, NO_MATTER, says, TO_DO, wrongTopic } from "./accounted";
 import { actOf } from "./ask";
 import { hisOwnWords } from "./phoneMarks";
@@ -167,7 +168,9 @@ function numberLeft(text: string, held: unknown): string | null {
   const has = numbersIn(held);
   // "The first of every month" is a day, and "in 20 minutes" is counted from now: it is there as the hour it comes to.
   const t = normalizeSpoken(text).replace(/\b(first|second|third)(?=\s+of\b)/g, (o) => ({ first: "1", second: "2", third: "3" })[o]!), soon = /"time":"\d\d:\d\d"/.test(JSON.stringify(held)) ? t.replace(/\bin\s+(?:(?:about|like)\s+)?(?:\d+|an?|half\s+an?|a\s+couple(?:\s+of)?)\s*(?:more\s+)?(?:minutes?|mins?|hours?|hrs?)\b/g, " ") : t;
-  for (const m of soon.matchAll(NUMBERS)) if (!has.has(plain(m[0]))) return m[0];
+  // The night the clocks go forward has no 2:30, and it is there as 3:30.
+  const nights = [...JSON.stringify(held ?? null).matchAll(/\b20\d\d-\d\d-\d\d\b/g)].map((m) => m[0]), moved = (n: string) => { const m = /^(\d{1,2})(?::?(\d\d))?$/.exec(n), to = m && hourSkipped(nights, m[1]!, m[2] ?? "00"); return !!to && has.has(`${+to.slice(0, 2)}:${to.slice(3)}`); };
+  for (const m of soon.matchAll(NUMBERS)) if (!has.has(plain(m[0])) && !moved(plain(m[0]))) return m[0];
   if (/\bhalf\s+(?:an\s+|a\s+)?hour\b/.test(soon) ? !has.has("30") : /\b(?:an|one)\s+hour\b/.test(soon) && !has.has("60") && !/\d\s+an\s+hour\b/.test(soon)) return "how long";
   return null;
 }
@@ -248,6 +251,9 @@ function inAnotherForm(line: string, jobs: readonly ProposalContent[], his: His,
   off(/\bfor\s+(?:(?:about|like|the\s+next)\s+)?(?:\d+|an?|a\s+couple(?:\s+of)?|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+(?:weeks?|months?|days?|nights?|years?)\b/g, /"until":"/.test(all) || acts.has("until"));
   off(/\bin\s+(\d+|an?|a\s+couple(?:\s+of)?)\s+(days?|weeks?)\b/g, (_m, n, unit) => dates.includes(later(today, (/^\d/.test(n!) ? +n! : /couple/.test(n!) ? 2 : 1) * (/^w/.test(unit!) ? 7 : 1))));
   off(/\b(?:the\s+)?rest\s+of\s+(?:the|this)\s+(?:week|month|year|season|day)\b/g, is("cancel_events"));
+  // "The day after tomorrow" and "a week from today" are one day each, and neither of them is tomorrow or today.
+  off(/\b(?:the\s+)?day\s+after\s+tomorrow\b/g, dates.includes(later(today, 2)));
+  off(/\b(an?|one|two|three|four|\d+)\s+weeks?\s+from\s+(today|tonight|tomorrow)\b/g, (_m, n, d) => dates.includes(later(today, ({ two: 2, three: 3, four: 4 }[n!] ?? (/^\d/.test(n!) ? +n! : 1)) * 7 + (d === "tomorrow" ? 1 : 0))));
   // How far before, and how far on.
   off(new RegExp(`\\b${LENGTH}\\s+(?:before(?:hand)?|after|ahead|early|earlier|prior)\\b`, "g"), /"time":"\d\d:\d\d"/.test(all) || acts.has("alert"));
   const by = jobs.flatMap((c) => shifts(c, at));

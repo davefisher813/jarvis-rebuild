@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import "../../shared/tiptapTest";
@@ -11,8 +11,16 @@ const CATS: SheetCategory[] = [
   { id: "c2", name: "Money", color: "yellow" },
 ];
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const today = iso(new Date());
-const tomorrow = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return iso(d); })();
+// Keep each render and its expectations on one local day even across midnight.
+let today: string, tomorrow: string;
+beforeEach(() => {
+  const now = new Date();
+  vi.useFakeTimers({ toFake: ["Date"], now: now.getTime() });
+  today = iso(now);
+  now.setDate(now.getDate() + 1);
+  tomorrow = iso(now);
+});
+afterEach(() => { vi.useRealTimers(); });
 
 /** The Due row's chips: one by its word, and the word of the one that is lit. */
 const chip = (word: string) => within(screen.getByLabelText("Due")).getByText(word);
@@ -311,7 +319,6 @@ describe("TaskSheet", () => {
   it("Tomorrow, This Weekend and Next Week step calendar days on the clocks-back Sunday", () => {
     const prevTz = process.env.TZ;
     process.env.TZ = "America/New_York";
-    vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-01T00:30:00")); // a Sunday, before the 2am fall-back
     try {
       const pick = (name: string) => {
@@ -327,8 +334,7 @@ describe("TaskSheet", () => {
       expect(pick("This Weekend")).toBe("2026-11-07");
       expect(pick("Next Week")).toBe("2026-11-02");
     } finally {
-      vi.useRealTimers();
-      process.env.TZ = prevTz;
+      if (prevTz === undefined) delete process.env.TZ; else process.env.TZ = prevTz;
     }
   });
 

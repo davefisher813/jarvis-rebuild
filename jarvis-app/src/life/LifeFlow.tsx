@@ -1,3 +1,4 @@
+import type { OneShot } from "../shell/intents";
 import { useNamesPlace } from "../shell/whereOpen";
 import type { LifeList } from "../shell/lastPlace";
 import { useEffect, useState } from "react";
@@ -11,7 +12,7 @@ import CategoriesFlow from "../categories/CategoriesFlow";
 export type LifeSegment = "areas" | "tasks" | "reminders" | "projects" | "goals";
 
 export default function LifeFlow({
-  list, listAt, segment, segmentNav, taskOpenId, taskNonce, onTaskOpened, projectOpenId, projectNonce, onProjectOpened, goalOpenId, goalNonce, onGoalOpened, onOpenNote, onWhatNow, onOpenDecision, onGoEmail, onOpenEntity, onOpenCategory, startOpenId, startNonce, onStartConsumed, onOpenPlace,
+  list, listAt, waitingIntent, segment, segmentNav, taskOpenId, taskNonce, onTaskOpened, projectOpenId, projectNonce, onProjectOpened, goalOpenId, goalNonce, onGoalOpened, onOpenNote, onWhatNow, onOpenDecision, onGoEmail, onOpenEntity, onOpenCategory, startOpenId, startNonce, onStartConsumed, onOpenPlace,
 }: {
   /** Start Now from Today: open this task's Start screen on arrival. */
   startOpenId?: string; startNonce?: number; onStartConsumed?: () => void;
@@ -25,6 +26,7 @@ export default function LifeFlow({
   list?: LifeList | null;
   /** The door to the Reminders page at the foot of All Tasks (the Trash opens inside the list's own flow). */
   listAt?: "waiting" | null;
+  waitingIntent?: OneShot<string>;
   /** Bumped by the shell on every deep link, so a link to the lens already
    *  remembered still moves a page that has since changed lens. */
   segmentNav?: number;
@@ -71,7 +73,7 @@ export default function LifeFlow({
   }, [segment, segmentNav, projectOpenId, goalOpenId, taskOpenId, startOpenId]);
   // ALL TASKS (Dave, 28 December 2026: "And where is the full task list"): the flow that holds every task write, drawing its one whole list.
   if (list === "tasks") return (
-    <TasksFlow all key={"all-tasks" + (segmentNav ?? 0)} goTo={listAt ?? null} openId={taskOpenId} openNonce={taskNonce} onOpenConsumed={onTaskOpened} startId={startOpenId} startNonce={startNonce}
+    <TasksFlow all waitingIntent={waitingIntent} key={"all-tasks" + (segmentNav ?? 0)} goTo={listAt ?? null} openId={taskOpenId} openNonce={taskNonce} onOpenConsumed={onTaskOpened} startId={startOpenId} startNonce={startNonce}
       onStartConsumed={onStartConsumed} onOpenNote={onOpenNote} onGoEmail={onGoEmail} onOpenEntity={onOpenEntity} onWhatNow={onWhatNow}{...(onOpenPlace ? { onOpenPlace } : {})} />
   );
   if (list) return (

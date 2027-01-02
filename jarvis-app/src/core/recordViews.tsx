@@ -272,7 +272,9 @@ function weekdayless(b: string): string {
 
 /** THE SHEET ON ITS OWN, for a page that holds none of these services (the conversation). It reads the record, does what every task and
  *  event can have done to it (done, a new day, delete) with Undo, and hands Edit back as the kind and the id. */
-export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged }: {
+export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged, personActions }: {
+  /** What the page behind it can do with a contact (its page, delete), for the page that holds the way to do it. */
+  personActions?: (p: Person) => RecordAction[];
   open: RecordRef; onEdit: (ref: RecordRef) => void; onClose: () => void;
   /** A change this sheet made has landed (or its Undo has): the sheet closes before the write does, so a list behind it reads again on this. */
   onChanged?: () => void;
@@ -305,7 +307,14 @@ export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged }: {
   const toggle = async (id: string) => {
     const before = await tasks.task(id);
     if (!before) return;
-    if (!(await attemptWrite(async () => { if (!(await tasks.toggleDone(id))) throw new Error("not written"); }))) return;
+    // Completing is a SET, not a flip (Dave's six taps, 30 December 2026; see
+    // TasksFlow.onToggle): an open task goes through completeTask, which
+    // cannot reopen what is already finished. Only a task read as finished
+    // reopens, through the flip.
+    if (!(await attemptWrite(async () => {
+      if (!before.done) { if (!(await tasks.completeTask(id)).ok) throw new Error("not written"); }
+      else if (!(await tasks.toggleDone(id))) throw new Error("not written");
+    }))) return;
     say(before.done ? "Task Reopened" : "Task Completed", () => attemptWrite(() => tasks.restoreCompletion(id, before)));
   };
   // CHANGE THE DAY, AND DELETE (E2, 28 December 2026: the sheet opened from a receipt had neither, so "I tapped my thing" had three
@@ -339,7 +348,12 @@ export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged }: {
   };
   const reopen = async (w: WaitingItem) => {
     const svc = new WaitingService(store!, owner!);
-    if (await attemptWrite(async () => { if (!(await svc.reopen(w.id))) throw new Error("not written"); })) say("Reopened", () => attemptWrite(async () => { await svc.resolve(w.id, w.data.resolutionNote, w.data.evidence); }));
+    // Resolving again would stamp today, invent evidence on older rows and turn a withdrawn item into a resolved one.
+    const { status, resolvedAt, resolutionNote, evidence } = w.data;
+    if (!(await attemptWrite(async () => { if (!(await svc.reopen(w.id))) throw new Error("not written"); }))) return;
+    say("Reopened", () => attemptWrite(async () => {
+      if (!(await svc.putBack(w.id, { status, resolvedAt, resolutionNote, evidence }))) throw new Error("not written");
+    }));
   };
   // CHANGED WHERE IT IS READ. What it was, who owes it and the day to chase it, with an Undo that puts back exactly what stood there.
   const change = async (w: WaitingItem, f: WaitingFields) => {
@@ -374,7 +388,7 @@ export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged }: {
       return j ? jobView(j, jobs?.proof[j.id] ?? null, d, { edit: () => onEdit(ref) }) : null;
     }
     const p = d.people.find((x) => x.id === ref.id);
-    return p ? personView(p, d, { edit }) : null;
+    return p ? personView(p, d, { edit, ...(personActions ? { actions: personActions } : {}) }) : null;
   };
   return <RecordSheet open={open} resolve={resolve} onClose={onClose} />;
 }

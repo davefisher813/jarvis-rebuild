@@ -11,7 +11,7 @@ import { cancelOf } from "./build";
 import type { ProposalContent } from "./tools/proposals";
 import { classifyLine, type ParsedEntity } from "../paste/deterministic";
 import { normalizeSpoken } from "../paste/spoken";
-import { EVENT_WORD, readWhen } from "../paste/when";
+import { EVENT_WORD, onlyWhen, readWhen } from "../paste/when";
 import { namePatterns } from "../people/mentions";
 import { addDays, isAllDay, nextOccurrence } from "../schedule/calendar";
 import type { EventItem } from "../schedule/types";
@@ -69,7 +69,7 @@ export async function cantCome(t: string, desk: Desk): Promise<Read | null> {
 const OUT_OF = "(?:i|we)(?:['\u2019](?:m|re)|\\s+(?:am|are))(?:\\s+(?:all|almost|about|nearly|completely|totally))*\\s+(?:out\\s+of|running\\s+(?:low|out)\\s+(?:on|of)|low\\s+on)|(?:i|we)(?:['\u2019]ve|\\s+have)?\\s+r[au]n\\s+out\\s+of|running\\s+(?:low|out)\\s+(?:on|of)|out\\s+of";
 const NEED = new RegExp(`^(?:(?:i|we)(?:\\s+(?:really|still|also|do|just|definitely))*\\s+need|${OUT_OF})\\s+(.+)$`, "i");
 /** What is needed and cannot be bought, or is somebody. "I need to call Kim" is read as the call it is. */
-const NOT_A_BUY = /^(?:to\b|you\b|your\b|help\b|him\b|her\b|them\b|it\b|that\b|this\b|these\b|those\b|everyone\b|somebody\b|someone\b|advice\b|(?:an?\s+)?(?:answer|idea|break|nap|vacation|hug|favor|minute|moment|second|reminder|plan|summary|list|haircut|ride|job|lawyer|doctor|sub|coach)\b|(?:more\s+)?(?:time|space|room|money|cash|energy|sleep|luck|patience|ideas?|breath|options|motivation|rest|help|practice|steam|juice|gas in)\b|my\b|the\b)/i;
+const NOT_A_BUY = /^(?:(?:town|office|state|country|school|work|here|shape|breath|commission|action|control|touch|order|service|season)\b|to\b|you\b|your\b|help\b|him\b|her\b|them\b|it\b|that\b|this\b|these\b|those\b|everyone\b|somebody\b|someone\b|advice\b|(?:an?\s+)?(?:answer|idea|break|nap|vacation|hug|favor|minute|moment|second|reminder|plan|summary|list|haircut|ride|job|lawyer|doctor|sub|coach)\b|(?:more\s+)?(?:time|space|room|money|cash|energy|sleep|luck|patience|ideas?|breath|options|motivation|rest|help|practice|steam|juice|gas in)\b|my\b|the\b)/i;
 /** "We're out of milk so throw milk on the list, there was something else too": the list is where a thing he needs goes anyway. */
 const SO_LIST = /[,\s]+(?:so|and)\s+(?:(?:please|just|can\s+you|go\s+ahead\s+and)\s+)*(?:throw|put|add|stick|get|jot|write)\s+(\S+(?:\s+\S+){0,3}?)\s+(?:down\s+)?(?:on|to|onto)\s+(?:the|my|our)\s+(?:\w+\s+)?list\b/i;
 const AND_I_NEED = /^(.+?)[,\s]+(?:and|so|but)\s+(?:i|we)\s+(?:(?:also|still|really|just)\s+)*(?:need|have|got|gotta|should|better)\s+(?:to\s+)?(?!(?:some|more|an?|the)\b)(.+)$/i;
@@ -114,6 +114,23 @@ export function dayOff(e: ParsedEntity, today: string): ParsedEntity | null {
   // "January 3 to 6" is each of those days.
   const over = e.recurrence || e.until ? undefined : readWhen(e.raw.toLowerCase(), today).day?.through;
   return title.split(/\s+/).length > 8 ? null : { ...e, kind: "event", title, start: "00:00", allDay: true, confident: true, ...(over ? { recurrence: "daily" as const, until: over } : {}) };
+}
+
+/** "I'm away until Friday", "the pool is closed through Monday", "no school till January 5": those days, from today or from the day he says it starts. It was put on the
+ *  one day it is over. Until a day is up to it and through a day has it in it, as it is for what he calls off (offSpan). */
+const STATE = "(?:out\\s+of\\s+(?:the\\s+)?(?:town|office|state|country)|(?:all\\s+)?(?:off|away|closed|gone|out)|on\\s+(?:vacation|leave|holiday)|travell?ing)";
+const STATE_TILL = new RegExp(`^(?:(i|we)(?:['\u2019](?:m|re|ll\\s+be)|\\s+(?:am|are|will\\s+be))|((?:(?:my|our|the)\\s+)?[\\w'\u2019-]+(?:\\s+[\\w-]+)?)(?:['\u2019]s|\\s+(?:is|are|will\\s+be))|(no)(?=\\s))\\s+(${STATE}|(?:school|work|class|classes|camp|daycare|practice))\\s+(?:(?:from\\s+)?(\\S.*?)\\s+)?(until|till|through|thru)\\s+(\\S.*)$`, "i");
+export function awayUntil(text: string, e: ParsedEntity, today: string): ParsedEntity | null {
+  const m = STATE_TILL.exec(text.trim().replace(/[.!]+$/, ""));
+  if (!m || (!!m[3] === new RegExp(`^${STATE}$`, "i").test(m[4]!)) || /^(?:it|that|this|there|what|who|he|she|they)$/i.test(m[2] ?? "")) return null;
+  const from = m[5] ? lower(m[5]) : "", to = lower(m[7]!);
+  if ((from && !onlyWhen(from, today)) || !onlyWhen(to, today)) return null;
+  const a = from ? readWhen(from, today) : null, b = readWhen(to, today), date = a ? a.day?.iso : today;
+  if (!date || !b.day || b.day.past || b.time || a?.time || a?.day?.past) return null;
+  const until = /^th/i.test(m[6]!) ? b.day.iso : addDays(b.day.iso, -1), state = m[4]!.replace(/^all\s+/i, "");
+  if (until < date) return null;
+  const title = titleCase(m[3] ? `no ${m[4]!}` : m[1] ? state : `${m[2]!.replace(/^(?:my|our|the)\s+/i, "")} ${state}`);
+  return { ...e, kind: "event", title, date, start: "00:00", allDay: true, confident: true, ...(until > date ? { recurrence: "daily" as const, until } : { recurrence: undefined, until: undefined }) };
 }
 
 // ---- NEWS ----

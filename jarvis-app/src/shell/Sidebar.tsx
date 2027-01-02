@@ -1,3 +1,4 @@
+import { placesFor } from "../search/words";
 import { usePlaceOpen } from "./whereOpen";
 import type { LifeList } from "./lastPlace";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -6,7 +7,9 @@ import { bus } from "../events";
 import { CoreGlyph, type CoreMark } from "../core/CorePage";
 import { EdgeMark } from "../core/picks";
 import { kindMark } from "../shared/anatomy";
-import { useFindEverything, useRecentThings, type Found, type Looked } from "../search/everything";
+import { useRecordChanges } from "../data/useRecordChanges";
+import { INBOX_ONLY } from "../search/coverage";
+import { SEARCH_LISTS, useFindEverything, useRecentThings, type Found, type Looked } from "../search/everything";
 import { clearSearches, keepSearch, recentSearches } from "../search/recent";
 import { FoundLines, KindChips } from "../search/MenuFound";
 import { FIRST_SHOWN, KIND_CHIPS, ofKind, type KindChip } from "../search/kinds";
@@ -32,8 +35,8 @@ import { useUnread } from "../chat/chatTools";
 // everything he has for the words.
 //
 // THE DOORS (Dave worked the names through with Alfred on 25 December 2026, relayed in the Room between 12:02 and 12:06 AM; PICK-LEDGER.md).
-// Seven, and each is a part of his life: AI Hub, My Day, Health & Wellness, Your Life, then Communications and Finances, and the gear. The four
-// that unfold stand above the two that open one page, by his rule of the same evening. There is no
+// Four since 30 December 2026: AI Hub, My Day, Health & Wellness, Your Life, and the gear. The two that opened one page each went inside the door
+// they belong to: Email is a line of My Day, and Finances is the line under All Areas (PICK-LEDGER.md). There is no
 // door for the conversation, because talking is the app itself: "Conversation" at the top left of every page is the way back to it, and New
 // Chat is the pencil. A door with several pages shows them when it is pressed and stays the way he left it on this device; a door with one
 // page opens it. His separate chats and pinned notes stand under the doors when he has some. The search finds every page of all of it.
@@ -47,7 +50,9 @@ const PREFS = "jarvis.sidebar.v1";
 const OPEN_FIRST = ["hub", "myday", "yourlife", "memory"];
 /** A LINE THAT IS NEW STANDS IN VIEW ONCE. All Tasks is under My Day; on a phone where he had folded My Day it would have arrived unseen.
  *  The first open after it lands unfolds its door, once, and the phone remembers it was shown. He can fold it again and it stays folded. */
-const NEW_LINES: Record<string, string> = { tasks: "myday" };
+const NEW_LINES: Record<string, string> = { tasks: "myday",
+  // Email and Finances were doors of their own and are lines now (30 December 2026): the door each went into opens once, so neither seems gone.
+  messages: "myday", money: "yourlife" };
 interface SidePrefs { hidden: string[]; shortcut: string | null; doors: string[]; /** The new lines this phone has already been shown. */ met?: string[] }
 function readPrefs(): SidePrefs {
   try {
@@ -122,9 +127,6 @@ export const workFirst = <T extends { name: string }>(areas: T[]): T[] => {
   const work = (a: T) => a.name.trim().toLowerCase() === "work";
   return [...areas.filter(work), ...areas.filter((a) => !work(a))];
 };
-
-/** The one name too long for a narrow column says where it may break. */
-const soft = (label: string) => label.replace("Communications", "Communi\u00adcations");
 
 /** Room enough for the doors to be a rail and the open one a pane beside it (fine:19, "Navigation rail and two panes at 1024 px"). */
 const RAIL = "(min-width: 1024px) and (min-height: 500px)";
@@ -231,6 +233,8 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
         // It asked the conversation and no page held the list (28 December 2026: a list he can find, add to and change). It is All Tasks,
         // opened at its Waiting group, where the things somebody owes him stand with the tasks that cannot move yet.
         { key: "waiting", label: "Waiting On", mark: lineMark("clock"), open: go(() => doors.list("tasks", "waiting")) },
+        // Email is read with what needs him and what he waits on (the team's call of 26 December 2026; Dave: "Get it all done.").
+        { key: "messages", label: "Email", also: "communications mail inbox messages", mark: place("messages", "fam-people"), on: at("messages"), open: go(() => doors.place("messages")) },
       ], waiting ? String(waiting) : undefined),
       ...(health ? [fold("wellness", "Health & Wellness", lineMark("motion"), [
         // THE DOOR OPENS ON HIS HEALTH (E14, the easy-for-users list of 28 December 2026: "Its first line is the Health area page"). The door
@@ -242,6 +246,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
       ])] : []),
       fold("yourlife", "Your Life", lineMark("globe"), [
         { key: "life", label: "All Areas", mark: place("life", "fam-shared"), on: at("life"), open: go(() => doors.place("life")) },
+        { key: "money", label: "Finances", also: "money bills", mark: place("money", "fam-money"), fact: facts.bills, on: at("money"), open: go(() => doors.place("money")) },
         ...workFirst(areas.filter((a) => a.kind !== "money")).map(areaLine),
         { key: "goals", label: "Goals", mark: kindMark("goal"), open: go(() => doors.list("goals")) },
         { key: "projects", label: "Projects", mark: kindMark("project"), open: go(() => doors.list("projects")) },
@@ -259,12 +264,10 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
             { key: "month", label: "Insights", mark: place("month", "fam-shared"), open: go(() => doors.brain("month")), also: "monthly review monthly report month weekly review" },
           ] },
         ]),
-      ]),
+      // The bills that are due are said on the closed door, as what needs him is on My Day's.
+      ], facts.bills),
       // HIS RULE FOR THE ORDER (Dave, 25 December 2026, 8:47 PM, through Alfred: "Doors with a dropdown go up top as a group ... Doors with no dropdown go
-      // to the bottom: Communications and Finances."). One page each today, so each opens it and stands under the four that unfold. Communications says
-      // which one; a second kind of message makes it a door of two, and it moves up with the others then.
-      { key: "messages", label: "Communications", also: "email mail", mark: place("messages", "fam-people"), fact: "Email", on: at("messages"), open: go(() => doors.place("messages")) },
-      { key: "money", label: "Finances", also: "money bills", mark: place("money", "fam-money"), fact: facts.bills, on: at("money"), open: go(() => doors.place("money")) },
+      // to the bottom"): every door unfolds now. One that opens a single page would stand under these.
     ] },
     { title: "Your Chats", lines: threads.map((t) => ({ key: "chat-" + t.id, label: t.title, mark: lineMark("words"), fact: unread.includes(t.id) ? "Unread" : undefined, on: thread === t.id, open: go(() => doors.chat(t.id)) })) },
     { title: "Pinned", lines: pins.map((p) => ({ key: "pin-" + p.id, label: p.title, mark: kindMark("note"), open: go(() => doors.note(p.id)) })) },
@@ -294,26 +297,40 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   // Try Again reads every list now, once: the next letter typed reuses that read like any other.
   const [asked, setAsked] = useState(0), readNow = useRef(false);
   const [fresh, setFresh] = useState<{ added: Found[]; opened: Found[] } | null>(null);
+  // The cache can span keystrokes, never an edit, a resume or a newly private area.
+  useRecordChanges(SEARCH_LISTS, () => {
+    readNow.current = true;
+    setAsked((a) => a + 1);
+  });
+  useEffect(() => { setWhole(false); }, [words]);
   useEffect(() => {
-    setWhole(false);
     if (words.length < 2) { setThings({ of: "", looked: null }); setKind("all"); return; }
     let on = true;
-    const t = setTimeout(() => { const now = readNow.current; readNow.current = false; void find(words, now).then((looked) => { if (on) setThings({ of: words, looked }); }, () => { if (on) setThings({ of: words, looked: { hits: [], notes: ["Couldn’t Read Your Things"], onMiss: [] } }); }); }, 120);
+    const draw = (looked: Looked) => { if (on) setThings({ of: words, looked }); };
+    const t = setTimeout(() => {
+      const now = readNow.current;
+      readNow.current = false;
+      void find(words, now, draw).then(draw, () => draw({ hits: [], notes: ["Couldn’t Read Your Things"], onMiss: [] }));
+    }, 120);
     return () => { on = false; clearTimeout(t); };
   }, [words, find, asked]);
   // Lines whose name has a word starting so, then lines known by such a word, then the letters anywhere: "ai" leads with AI, not Email.
   const every = words ? [...sections.flatMap((s) => flat(s.lines)), ...unlisted] : [];
-  const starts = (text: string | undefined) => !!text && (" " + text.toLowerCase()).includes(" " + words);
-  const rank = (l: Line) => (starts(l.label) ? 0 : starts(l.also) ? 1 : l.label.toLowerCase().includes(words) ? 2 : 3);
-  const found = every.filter((l) => rank(l) < 3).sort((x, y) => rank(x) - rank(y));
+  const found = placesFor(every, words);
   // Kept only when the search led somewhere he opened or asked, never as he types.
   const owner = useUserId() ?? "";
   const [recent, setRecent] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (recent === null || words) return;
+    let live = true;
+    void lately().then((rows) => { if (live) setFresh(rows); }, () => { if (live) setFresh(null); });
+    return () => { live = false; };
+  }, [recent, words, lately, asked]);
   const led = (f: () => void) => () => { keepSearch(owner, q); f(); };
   // Return lists every hit where it stands and puts the keyboard away. It never leaves the menu for the conversation.
   const search = () => { if (q.trim()) { keepSearch(owner, q); setWhole(true); (document.activeElement as HTMLElement | null)?.blur?.(); } };
   /** A hit opens its own record, and is remembered as opened (search/opened.ts). What is in the Trash opens the Trash, where it is put back. */
-  const openHit = (h: Found) => led(go(() => { if (h.state === "deleted") doors.setting("trash"); else { noteOpened(owner, h.kind, h.id); doors.record(h.kind, h.id); } }))();
+  const openHit = (h: Found) => led(go(() => { if (h.state === "deleted") doors.record("trash", h.id); else { noteOpened(owner, h.kind, h.id); doors.record(h.kind, h.id); } }))();
   const today = todayISO();
   const looked = things.of === words ? things.looked : null;
   const lead = looked?.read?.n ?? 0, fit = (looked?.hits ?? []).filter((h) => ofKind(h, kind));
@@ -337,11 +354,12 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
       // The rest are listed here, in the menu: a list is never handed to the conversation.
       ...(fit.length > shown.length ? [{ lines: [{ key: "see-all", label: `See All ${fit.length}`, mark: lineMark("search"), open: () => setWhole(true) }] }] : []),
       ...(looked && !fit.length && (kind !== "all" || !found.length) ? [{ title: kind === "all" ? "No Match in Your Things" : `No ${KIND_CHIPS.find(([k]) => k === kind)![1]} Match`, lines: [] }] : []),
-      // WHAT THE SEARCH DID NOT COVER (search/coverage.ts), each with what mends it: a list that could not be read is read again; mail,
-      // which the menu does not read, is searched in the conversation.
+      // A failed read can be retried. A disconnected mailbox leads to Email, where it can be connected.
       ...(looked && (looked.notes.length || (!looked.hits.length && looked.onMiss.length)) ? [{ lines: [
-        ...looked.notes.map((n) => ({ key: "note-" + n, label: n, mark: lineMark("warning"), fact: "Try Again", open: () => { readNow.current = true; setThings({ of: "", looked: null }); setAsked((a) => a + 1); } })),
-        ...(looked.hits.length ? [] : looked.onMiss.map((n) => ({ key: "miss-" + n, label: n, mark: lineMark("mail"), fact: "Search Mail", open: led(go(() => doors.ask("Search for " + q.trim()))) }))),
+        ...looked.notes.map((n) => n === INBOX_ONLY
+          ? { key: "saved-inbox", label: n, mark: lineMark("mail"), fact: "Open Email", open: led(go(() => doors.place("messages"))) }
+          : ({ key: "note-" + n, label: n, mark: lineMark("warning"), fact: "Try Again", open: () => { readNow.current = true; setThings({ of: "", looked: null }); setAsked((a) => a + 1); } })),
+        ...(looked.hits.length ? [] : looked.onMiss.map((n) => ({ key: "miss-" + n, label: n, mark: lineMark("mail"), fact: "Open Email", open: led(go(() => doors.place("messages"))) }))),
       ] }] : []),
       { lines: [{ key: "search", label: `Ask HAiGEN About “${q.trim()}”`, mark: lineMark("chat"), open: led(go(() => doors.ask(`What do you know about ${q.trim()}?`))) }] }]
     : [...(recent?.length ? [{ title: "Recent Searches", lines: [...recent.map((w) => ({ key: "recent-" + w, label: w, mark: lineMark("clock"), open: () => setQ(w) })),
@@ -361,7 +379,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
     <button type="button" key={l.key} className={"side-line" + (on ? " side-on" : "")} {...(depth ? { style: { paddingLeft: `calc(var(--s-3) + ${depth} * var(--s-4))` } } : {})}
       {...(on ? { "aria-current": "page" as const } : {})} {...(more.open !== undefined ? { "aria-expanded": more.open } : {})} onClick={more.press ?? (on ? again(l.open) : l.open)}>
       {l.mark ? <CoreGlyph mark={l.mark} /> : <span className="side-edge"><EdgeMark category={l.edge} /></span>}
-      <span className="side-words">{rail && !depth ? soft(l.label) : l.label}</span>
+      <span className="side-words">{l.label}</span>
       {l.fact && !(l.head && more.open) && <span className="side-fact">{l.fact}</span>}
       {more.open !== undefined && !rail && chev(more.open)}
       {more.open !== undefined && rail && depth > 0 && chev(more.open)}
@@ -389,7 +407,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   const inside = <>
         <form className="side-search" role="search" onSubmit={(e) => { e.preventDefault(); search(); }}>
           <MagnifyingGlass className="ic" />
-          <input aria-label="Search Everything" placeholder="Search Everything" enterKeyHint="search" value={q} onFocus={() => { setRecent(recentSearches(owner)); void lately().then(setFresh, () => { /* nothing recent is drawn, and the menu is as it was */ }); }} onChange={(e) => setQ(e.target.value)} />
+          <input aria-label="Search Everything" placeholder="Search Everything" enterKeyHint="search" value={q} onFocus={() => setRecent(recentSearches(owner))} onChange={(e) => setQ(e.target.value)} />
         </form>
         <div className="side-scroll">
           {arranging && <section className="side-sect" aria-label="Arrange the Sidebar">
@@ -399,7 +417,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
               const off = prefs.hidden.includes(l.key), star = prefs.shortcut === l.key;
               return <div key={l.key} className="side-line side-arrange">
                 {l.mark ? <CoreGlyph mark={l.mark} /> : <span className="side-edge"><EdgeMark category={l.edge} /></span>}
-                <span className="side-words">{soft(l.label)}</span>
+                <span className="side-words">{l.label}</span>
                 <button type="button" className="side-pick" aria-pressed={star} aria-label={`${l.label} as the Shortcut`} onClick={() => save({ ...prefs, shortcut: star ? null : l.key })}>Shortcut</button>
                 <button type="button" className="side-pick" aria-pressed={!off} aria-label={`${l.label} in the Sidebar`} onClick={() => save({ ...prefs, hidden: off ? prefs.hidden.filter((k) => k !== l.key) : [...prefs.hidden, l.key] })}>{off ? "Hidden" : "Shown"}</button>
               </div>;

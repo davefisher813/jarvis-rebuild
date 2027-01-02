@@ -36,7 +36,10 @@ const THING = "(?:\\s+(?:ones?|tasks?|events?|reminders?|notes?|items?|things?|b
 
 /** Which of `n` things the words point at, counted from 0. null: they point at nothing, so they are a name. []: they point past what is there. */
 export function pointsAt(words: string, n: number): number[] | null {
-  const t = words.trim().toLowerCase().replace(/[.!?]+$/, "").replace(/^(?:just|only|to)\s+/, "");
+  const t = words.trim().toLowerCase().replace(/[.!?]+$/, "").replace(/^(?:just|only|to)\s+/, "")
+    .replace(/^(?:that|this) (first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|\d{1,2}(?:st|nd|rd|th))\b/, "the $1")
+    .replace(/^(?:the )?one (?:at )?(?:number |#)(\d{1,2})$/, "number $1");
+  if (t === "the other one" || t === "the other") return [];
   const inside = (list: number[]) => [...new Set(list)].filter((i) => i >= 0 && i < n);
   if (/^(?:it|that|this)(?:\s+(?:one|task|event|reminder|note|thing|bill|decision))?$|^the\s+(?:one|task|event|reminder|note|thing)$/.test(t)) return n === 1 ? [0] : [];
   if (new RegExp(`^(?:them|those|these)(?:\\s+(?:ones|tasks|events|reminders|notes|things))?$|^(?:all|every one|each)(?:\\s+(?:of\\s+)?(?:them|those|these))?$|^(?:all|the) (?:${C})(?:\\s+of (?:them|those|these))?$`).test(t)) {

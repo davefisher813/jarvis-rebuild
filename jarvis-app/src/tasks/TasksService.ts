@@ -62,6 +62,10 @@ export class TasksService {
     private onEvent: (e: EventInput) => void = () => {},
   ) {}
 
+  pending(): boolean {
+    return this.store.pending();
+  }
+
   private async getTask(id: string): Promise<TaskData | null> {
     const item = await this.store.read(this.ownerId, id);
     if (!item || item.entityType !== ENTITY_TASK) return null;
@@ -162,22 +166,44 @@ export class TasksService {
     return newId;
   }
 
+  // ONE COMPLETION IN FLIGHT PER TASK (Dave, 30 December 2026, on his phone:
+  // "I had to click the done box 6 times for this to clear"). A completion is
+  // a read, a beat, then a write, so a second tap that lands while the first
+  // is still underway used to run the whole thing again against state the
+  // first had not finished changing: on a plain task the second flip reopened
+  // what the first had just finished, and on a repeating task two calls that
+  // both read the un-rolled row could roll it twice. Every completion verb
+  // (toggleDone, completeTask) now goes through this: a call for a task whose
+  // completion is already underway JOINS it and takes its answer, so one tap
+  // or six land exactly one completion. A tap that comes after the first has
+  // settled is a new call and behaves as it always did.
+  private completionInFlight = new Map<string, Promise<unknown>>();
+  private async oneCompletion<T>(id: string, run: () => Promise<T>): Promise<T> {
+    const existing = this.completionInFlight.get(id) as Promise<T> | undefined;
+    if (existing) return existing;
+    const p = run();
+    this.completionInFlight.set(id, p);
+    try { return await p; } finally { if (this.completionInFlight.get(id) === p) this.completionInFlight.delete(id); }
+  }
+
   // The flip: a ring tap. Open becomes finished (or rolls, if it repeats);
   // finished becomes open. This is the right verb for a ring, whose whole
   // meaning is "the other state". It is the WRONG verb for anything that means
   // "make this finished" (the sheet's Mark Done, issue 102): that is
   // completeTask below, which cannot reopen what is already finished.
   async toggleDone(id: string): Promise<boolean> {
-    const t = await this.getTask(id);
-    if (!t) return false;
-    if (!t.done) return (await this.finish(id, t)).ok;
-    // Reopen. A write the store refused (false: the row went missing or the
-    // write lost) is not a reopen; "queued" and true both mean it is written
-    // or will be on reconnect.
-    const written = await this.store.update(this.ownerId, id, { done: false });
-    if (written === false) return false;
-    this.onEvent({ type: "entity.updated", entityType: ENTITY_TASK, entityId: id });
-    return true;
+    return this.oneCompletion(id, async () => {
+      const t = await this.getTask(id);
+      if (!t) return false;
+      if (!t.done) return (await this.finish(id, t)).ok;
+      // Reopen. A write the store refused (false: the row went missing or the
+      // write lost) is not a reopen; "queued" and true both mean it is written
+      // or will be on reconnect.
+      const written = await this.store.update(this.ownerId, id, { done: false });
+      if (written === false) return false;
+      this.onEvent({ type: "entity.updated", entityType: ENTITY_TASK, entityId: id });
+      return true;
+    });
   }
 
   // MARK DONE IS A SET, NOT A FLIP (issue 102). The sheet used to call
@@ -197,14 +223,16 @@ export class TasksService {
   // ok is false only when nothing was written: the task is gone, or the store
   // refused the write. `changed` is false when there was nothing to do.
   async completeTask(id: string): Promise<{ ok: boolean; rolled: boolean; changed: boolean; nextDue?: string }> {
-    const t = await this.getTask(id);
-    if (!t) return { ok: false, rolled: false, changed: false };
-    if (t.done) return { ok: true, rolled: false, changed: false };
-    const today = todayISO();
-    if (t.recurrence && t.lastDone === today && !!t.due && t.due > today) {
-      return { ok: true, rolled: true, changed: false, nextDue: t.due };
-    }
-    return this.finish(id, t);
+    return this.oneCompletion(id, async () => {
+      const t = await this.getTask(id);
+      if (!t) return { ok: false, rolled: false, changed: false };
+      if (t.done) return { ok: true, rolled: false, changed: false };
+      const today = todayISO();
+      if (t.recurrence && t.lastDone === today && !!t.due && t.due > today) {
+        return { ok: true, rolled: true, changed: false, nextDue: t.due };
+      }
+      return this.finish(id, t);
+    });
   }
 
   // The completion itself, shared by the flip and the set so the two cannot
@@ -321,7 +349,7 @@ export class TasksService {
   ): Promise<boolean> {
     const t = await this.getTask(id);
     if (!t) return false;
-    await this.store.update(this.ownerId, id, {
+    const written = await this.store.update(this.ownerId, id, {
       done: before.done,
       due: before.due ?? null,
       lastDone: before.lastDone ?? null,
@@ -333,6 +361,7 @@ export class TasksService {
       doneCount: before.doneCount ?? null,
       lastCounted: before.lastCounted ?? null,
     });
+    if (written === false) return false;
     this.onEvent({ type: "entity.updated", entityType: ENTITY_TASK, entityId: id });
     return true;
   }
@@ -478,8 +507,7 @@ export class TasksService {
     if (toDate === fromDate && !loose && !(once && r.startDate !== toDate)) {
       ok = await this.patchReminder(id, { movedTimes: { ...(r.movedTimes ?? {}), [fromDate]: time }, snoozedTo: undefined, snoozeDate: undefined });
     } else if (once || loose) {
-      ok = await this.patchReminder(id, { scheduleKind: "timed", startDate: toDate, time, repeat: { kind: "once" }, days: undefined, skippedDates: undefined, movedTimes: undefined, snoozedTo: undefined, snoozeDate: undefined });
-      if (ok) await this.setDue(id, toDate);
+      ok = await this.patchReminder(id, { scheduleKind: "timed", startDate: toDate, time, repeat: { kind: "once" }, days: undefined, skippedDates: undefined, movedTimes: undefined, snoozedTo: undefined, snoozeDate: undefined }, { due: toDate });
     } else {
       const skipped = [...new Set([...(r.skippedDates ?? []), fromDate])].slice(-60);
       const extra = runsOn({ ...r, skippedDates: skipped }, toDate) ? (r.extraDates ?? []) : [...new Set([...(r.extraDates ?? []), toDate])].slice(-60);
@@ -495,7 +523,14 @@ export class TasksService {
     return this.patchReminder(id, { skippedDates: (t.reminder.skippedDates ?? []).filter((d) => d !== date) });
   }
 
-  private async patchReminder(id: string, patch: Partial<ReminderInfo>): Promise<boolean> {
+  // The two forms save the name, schedule and area together. A refused write
+  // cannot leave the new date on a reminder that still has the old time.
+  async saveReminderDetails(id: string, text: string, reminder: ReminderInfo, due: string | null, category: string): Promise<boolean> {
+    if (!text.trim()) return false;
+    return this.patchReminder(id, reminder, { text: text.trim(), category, due });
+  }
+
+  private async patchReminder(id: string, patch: Partial<ReminderInfo>, fields?: { due: string | null; text?: string; category?: string }): Promise<boolean> {
     const t = await this.getTask(id);
     if (!t?.reminder) return false;
     const next: ReminderInfo = { ...t.reminder, ...patch };
@@ -512,7 +547,45 @@ export class TasksService {
     // that way already. Every write that touches a reminder through its own
     // mechanism clears the stray flag, so the next tick, snooze, edit or
     // pause on an affected reminder repairs it without a data migration.
-    await this.store.update(this.ownerId, id, { reminder: next, done: false } as unknown as ItemData);
+    const data: ItemData = { done: false };
+    if (fields) {
+      // Keep activity that arrived while the form was open.
+      if (fields.text) {
+        data.text = fields.text;
+        data.category = fields.category ?? "";
+        if (fields.category !== t.category) data.extraCategories = t.extraCategories?.filter((c) => c !== fields.category) ?? null;
+        next.history = withEvent(t.reminder, "edited", new Date().toISOString()).history;
+      }
+      data.reminder = next as unknown as ItemData;
+      return this.writeDay(id, t, fields.due, null, data);
+    }
+    return (await this.store.update(this.ownerId, id, { reminder: next, done: false } as unknown as ItemData)) !== false;
+  }
+
+  // Restore just the fields a single tap changed. A tick is still part of
+  // the activity history and counts once, even when the row is reopened.
+  async undoReminder(id: string, before: TaskData, after: TaskData): Promise<boolean> {
+    const current = await this.getTask(id);
+    if (!current?.reminder || !before.reminder || !after.reminder) return false;
+    const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    const patch: ItemData = {};
+    for (const key of ["text", "category", "extraCategories", "due", "slips", "moved"] as const) {
+      if (same(before[key], after[key])) continue;
+      if (!same(current[key], after[key])) return false;
+      patch[key] = (before[key] ?? null) as ItemData[string];
+    }
+    const next = { ...current.reminder };
+    const keys = Object.keys({ ...before.reminder, ...after.reminder }) as (keyof ReminderInfo)[];
+    for (const key of keys) {
+      if (key === "history" || key === "lastCounted" || key === "doneCount") continue;
+      if (same(before.reminder[key], after.reminder[key])) continue;
+      if (!same(current.reminder[key], after.reminder[key])) return false;
+      if (before.reminder[key] === undefined) delete next[key];
+      else Object.assign(next, { [key]: before.reminder[key] });
+    }
+    patch.reminder = next as unknown as ItemData;
+    if ((await this.store.update(this.ownerId, id, patch)) === false) return false;
+    this.onEvent({ type: "entity.updated", entityType: ENTITY_TASK, entityId: id });
     return true;
   }
 
@@ -563,14 +636,17 @@ export class TasksService {
   async setDue(id: string, due: string | null, movedBy?: "sweep" | "reflow"): Promise<boolean> {
     const t = await this.getTask(id);
     if (!t) return false;
+    return this.writeDay(id, t, due, movedBy ? madeBy(movedBy) : null);
+  }
+
+  private async writeDay(id: string, t: TaskData, due: string | null, moved: TaskData["moved"] | null, fields: ItemData = {}): Promise<boolean> {
     // Pushing a due date later counts as a slip (First Step watches for 3).
     const slipped = !!t.due && !!due && due > t.due;
-    const moved = movedBy ? madeBy(movedBy) : null;
     // A refused write (false: the row went missing or a newer write beat this
     // one) is not a move. "queued" and true both mean the date is written, or
     // will be on reconnect. Ignoring this made the sweep count a task as moved
     // that kept its old date (issue 102).
-    const written = await this.store.update(this.ownerId, id, (slipped ? { due, slips: (t.slips ?? 0) + 1, moved } : { due, moved }) as unknown as ItemData);
+    const written = await this.store.update(this.ownerId, id, { ...fields, due, moved, ...(slipped ? { slips: (t.slips ?? 0) + 1 } : {}) } as unknown as ItemData);
     if (written === false) return false;
     // Semantic event: slips-by-category is a Brain launch derivation.
     if (slipped) this.onEvent({ type: "task.pushed", entityType: ENTITY_TASK, entityId: id, props: { category: t.category ?? "" } });

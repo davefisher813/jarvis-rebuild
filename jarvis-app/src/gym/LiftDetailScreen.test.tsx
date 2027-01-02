@@ -347,11 +347,11 @@ describe("LiftDetailScreen: the board's order and colours", () => {
     expect(axis.textContent).toContain("Aug 24");
     expect(axis.textContent).toContain("Oct 15");
     expect(axis.textContent).toContain("360 Lb × 3");
-    // Weekly Work: six past weeks grey, this week red, labelled W1 to W6 and Now.
+    // Weekly Work: six past weeks grey, this week in ink (31 December 2026: red read as something wrong), labelled W1 to W6 and Now.
     const bars = container.querySelectorAll(".lift-bars")[0]!;
     const rects = [...bars.querySelectorAll("rect")];
     expect(rects).toHaveLength(7);
-    expect(rects[6]).toHaveAttribute("fill", "var(--sys-red)");
+    expect(rects[6]).toHaveAttribute("fill", "var(--hg-ink)");
     for (const r of rects.slice(0, 6)) expect(r).toHaveAttribute("fill", "var(--tx-4)");
     expect([...container.querySelectorAll(".lift-bar-labels span")].map((e) => e.textContent)).toEqual(["W1", "W2", "W3", "W4", "W5", "W6", "Now"]);
     // The milestone row carries the gold PR mark.

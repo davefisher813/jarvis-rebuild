@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { COLOR_GROUPS, CATEGORY_KINDS, KIND_LABEL, type ColorSlot, type CategoryKind } from "../types";
+import { COLOR_GROUPS, swatchName, CATEGORY_KINDS, KIND_LABEL, type ColorSlot, type CategoryKind } from "../types";
 import { suggestKind } from "../kinds";
 import { useKeptDraft, useKeepDraft } from "../../shared/keptDraft";
 import DraftNote from "../../shared/DraftNote";
@@ -135,7 +135,7 @@ export default function CategorySheet({
                   key={s}
                   type="button"
                   className={"swatch cat-bg-" + s + (s === color ? " sel" : "")}
-                  aria-label={s}
+                  aria-label={swatchName(s)}
                   aria-pressed={s === color}
                   onClick={() => setColor(s)}
                 >{s === color && <Check className="ic" aria-hidden="true" />}</button>

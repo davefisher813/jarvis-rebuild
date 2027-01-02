@@ -34,7 +34,7 @@ html[data-accents] .core-tools .core-door-on {background:color-mix(in srgb,var(-
 html[data-accents] .system-planner .week-rows,html[data-accents] .screen .ins-card {background:transparent;box-shadow:none;border:0}
 html[data-accents] .area-ruled .core-title {font-size:30px}
 .draft-examples {padding:8px var(--screen-x)}
-.training-desk section {padding:var(--s-3);margin-block:var(--s-3);border-radius:var(--r-lg);background:color-mix(in srgb,var(--tone-training) 8%,var(--hg-canvas))}
+.training-desk .pad-x section {padding:var(--s-3);margin-block:var(--s-3);border-radius:var(--r-lg);background:color-mix(in srgb,var(--tone-training) 8%,var(--hg-canvas))}
 .training-desk :is(button,summary,label) {min-height:44px;overflow-wrap:anywhere}
 .training-desk summary {padding-block:var(--s-3);font-weight:var(--w-medium)}
 .training-desk .input {min-width:0;width:100%}
@@ -50,20 +50,26 @@ html[data-accents] .area-ruled .core-title {font-size:30px}
 .training-key {display:flex;gap:var(--s-3);font-size:var(--t-sub)}
 .training-key-asked::before,.training-key-done::before {content:"";display:inline-block;width:12px;height:7px;margin-inline-end:var(--s-1);background:var(--tone-training-ink)}
 .training-key-asked::before {background:var(--hg-structure)}
-.training-flag {display:block;color:var(--tone-attention-ink)}
+.training-flag {color:var(--tone-attention-ink)}
+.training-desk .conn-meta {margin-top:var(--s-4)}
 .training-desk a {color:inherit}
 .training-who {text-align:start}
 .training-past {margin-block:var(--s-2);font-size:var(--t-sub)}
 .training-best {color:var(--hl-best-ink)}
 .training-alert,.training-desk [role=alert] {color:var(--tone-critical-ink)}
-.training-desk textarea {border-inline-start:3px solid var(--tone-creative)}
+.training-acts {display:flex;flex-wrap:wrap;gap:var(--s-2);margin-block:var(--s-2)}
+.training-desk .training-pair:has(> .training-acts) {align-items:end}
+.training-desk .training-pair > .training-acts {margin-block:0;flex-wrap:nowrap}
+.training-desk .core-h2 {margin-block:var(--s-5) var(--s-2)}
+.training-desk .training-say {margin-block:var(--s-2);color:var(--hg-secondary);font-size:calc(15px * var(--type-scale));line-height:1.5}
+.training-desk :is(.chip,.btn):disabled {opacity:.45}
 html[data-accents] .quietHome .approval .note {color:inherit}
 html[data-accents] .quietHome .approval .action:not(.main) {background:transparent;border-color:currentColor;color:inherit}
 html[data-accents] .quietHome .secondary-decision {padding-block:var(--s-3);border-block-end:1px solid var(--hg-border)}
 html[data-accents] .quietHome .secondary-decision .action.main {background:var(--hg-quiet);color:var(--hg-ink)}
 html[data-accents] .area-tiles .st-goal .st-n {color:var(--tone-achievement-ink)}
 html[data-accents] .area-tiles .st-warn .st-n {color:var(--tone-attention-ink)}
-html[data-accents] .training-desk section:first-of-type {background:color-mix(in srgb,var(--tone-training) 12%,var(--hg-canvas))}
+html[data-accents] .training-desk .pad-x section:first-of-type {background:color-mix(in srgb,var(--tone-training) 12%,var(--hg-canvas))}
 
 /* TALK IS ALWAYS ON THE SCREEN (Dave's recording of 23 December 2026, 8:30 PM: Speak Set was pinned to the page's top, so a scroll slid it under the
    clock and the keyboard pushed it off the screen). It stands over the Log bar, in thumb reach, above the keys. It is still first in the page, so a

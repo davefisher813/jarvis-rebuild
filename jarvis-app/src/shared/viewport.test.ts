@@ -61,6 +61,22 @@ afterEach(() => {
 });
 
 describe("the sheet's visible band", () => {
+  it("an old keyboard frame cannot repaint over a new viewport after cleanup", async () => {
+    const old = fakeViewport(844, 0);
+    install(old.vv);
+    const stop = trackVisualViewport();
+    focusAField();
+    old.move(508, 310);
+    stop();
+    const fresh = fakeViewport(844, 0);
+    install(fresh.vv);
+    const release = trackVisualViewport();
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(read()).toEqual({ h: "844px", top: "0px" });
+      expect(document.documentElement.classList.contains("kb-up")).toBe(false);
+    } finally { release(); }
+  });
   it("states the band as soon as it starts, before any keyboard", () => {
     const k = fakeViewport(844, 0);
     install(k.vv);

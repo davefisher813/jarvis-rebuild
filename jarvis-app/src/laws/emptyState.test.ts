@@ -119,7 +119,6 @@ const ACTION_ON_SCREEN: Record<string, string> = {
   "schedule/screens/SchedulePage.tsx · Nothing Repeats Yet": "its own comment: the bar keeps the job, and this door once carried a false sign",
   "brain/strands/StrandsPage.tsx · Nothing Remembered Yet": "Add One Thing is the section head's capsule, directly above these words",
   "schedule/screens/PlanDaySheet.tsx · #1": "the sheet's own add field is below it, and the sub says so only when it exists",
-  "messages/MessagesFlow.tsx · Connect Your Email": "the connect action is the very next block, in .conn-action",
   "schedule/ScheduleFlow.tsx · #1": "a sheet whose own bar carries the action",
   // AMENDED 2026-09-26 (Colour Key sweep, lead decision #373): Health's
   // findings card said it had nothing as a placeholder ROW, a row with

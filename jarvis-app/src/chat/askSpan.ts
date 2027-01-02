@@ -7,7 +7,7 @@
 import { addDays } from "../schedule/calendar";
 import { shortDate } from "../shared/dateFormat";
 import { daysIn, matchTime } from "../paste/when";
-import { sinceHoliday } from "./holidays";
+import { sinceHoliday } from "../shared/holidays";
 
 export interface DayPart { /** HH:MM, the first minute asked about. */ from: string; /** The first minute that is not. */ to: string; label: string }
 export interface AskSpan {
@@ -127,7 +127,7 @@ function days(q: string, today: string, past: boolean): AskSpan | null {
   const ago = new RegExp(`\\b(${N})\\s+(days?|weeks?)\\s+ago\\b`).exec(q);
   if (ago) return one(addDays(today, -count(ago[1]!) * (ago[2]![0] === "w" ? 7 : 1)));
   // "In November" with nothing after it is the month; "November 3rd" is a day, read below. "May" is a month only where it stands as one.
-  const named = new RegExp(`\\b(?:(in|for|during|since|of|this|last|next|all(?: of)?)\\s+)?(${MONTHS.join("|")})\\b(?!\\s+(?:the\\s+)?\\d)(?:\\s+(20\\d{2}))?`).exec(q);
+  const named = new RegExp(`\\b(?:(in|for|from|during|since|of|this|last|next|all(?: of)?)\\s+)?(${MONTHS.join("|")})\\b(?:\\s+(20\\d{2})\\b|(?!\\s+(?:the\\s+)?\\d))`).exec(q);
   if (named && (named[2] !== "may" || named[1]) && !(named[2] === "march" && !named[1])) {
     const want = MONTHS.indexOf(named[2]!), year = named[3] ? Number(named[3]) : past || named[1] === "last" || named[1] === "since" ? (want <= m && !(named[1] === "last" && want === m) ? y : y - 1) : want >= m ? y : y + 1;
     const span = month(year, want), label = cap(named[2]!) + (year === y ? "" : ` ${year}`);

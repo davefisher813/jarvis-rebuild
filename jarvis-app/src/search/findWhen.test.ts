@@ -3,7 +3,9 @@
 // that asked for it: "last week" and "done" found nothing. Every day here is worked out from the clock, never written down.
 import { describe, it, expect, beforeEach } from "vitest";
 import { docsOf, find, readAsk, dayOfMs, type Sources } from "./find";
-import { recentOf } from "./everything";
+import { deletedNotes } from "../data/trashLabels";
+import { TRASH_TYPES } from "../data/trash";
+import { openTrash, recentOf } from "./everything";
 import { ofKind } from "./kinds";
 import { noteOpened, openedLately } from "./opened";
 import { todayISO } from "../tasks/grouping";
@@ -141,8 +143,76 @@ describe("what is recent, before a letter is typed", () => {
     noteOpened("u-a", "task", "t-old");
     expect(openedLately("u-a").map((o) => o.id)).toEqual(["t-old", "e-dent"]);
   });
+  it("uses the stored file date and receipt currency, leaving pending uploads out", () => {
+    const data = { name: "Lease.pdf", path: "p/lease.pdf", mime: "application/pdf", bytes: 40, scope: "money" as const, addedAt: lastWeek };
+    const rows = docsOf({ ...SRC, files: [item("pdf", data, today), item("pending", { ...data, path: "" }, today)],
+      receipts: [{ id: "r", data: { vendor: "Cafe", transactionDate: today, currency: "EUR", amountCents: 2199 } }] });
+    expect(rows.find((x) => x.id === "pdf")).toMatchObject({ date: lastWeek, made: noon(today) });
+    expect(rows.some((x) => x.id === "pending")).toBe(false);
+    expect(recentOf(rows, []).added.map((x) => x.id)).toContain("pdf");
+    expect(rows.find((x) => x.id === "r")?.fields).toContainEqual(["Amount", "EUR 21.99"]);
+  });
+
   it("a store that counts instead of keeping time says nothing about when", () => {
     expect(dayOfMs(7)).toBeUndefined();
     expect(recentOf(docsOf({ ...SRC, tasks: [{ id: "c", data: { text: "Counted", done: false }, createdAt: 3, serverTime: 4 }] } as unknown as Sources), []).added.map((h) => h.id)).not.toContain("c");
+  });
+});
+
+describe("the Trash that both searches read", () => {
+  const deletedAt = new Date(noon(today)).toISOString();
+  const copy = (entityType: string, id: string, data: Record<string, unknown>) => ({ entityType, id, data, deletedAt });
+
+  it("finds every restorable kind, a reminder and a deleted note by their own names", () => {
+    const notes = deletedNotes([
+      { id: "n", data: { title: "Packing list", blocks: [{ type: "text", text: "winter gloves" }], deletedAt: noon(today) } },
+      { id: "live", data: { title: "Keep" } }, { id: "gone", data: { deletedAt: null } },
+    ]);
+    const trash = [
+      ...TRASH_TYPES.map((k) => copy(k, k, { name: "General", merchantName: "Market" })),
+      copy("task", "r", { text: "Refill", reminder: { time: "12:00" } }), ...notes,
+    ];
+    const all = docsOf({ ...SRC, trash });
+    const seen = find("deleted", all, [], { today }).hits;
+    expect(seen).toHaveLength(TRASH_TYPES.length + 2);
+    expect(seen.every((h) => h.kind !== "item")).toBe(true);
+    expect(seen.find((h) => h.id === "money_sub")).toMatchObject({ kind: "subscription", label: "Market" });
+    expect(seen.find((h) => h.id === "money_account")).toMatchObject({ kind: "account", label: "General" });
+    expect(seen.find((h) => h.id === "r")).toMatchObject({ reminder: true });
+    expect(find("deleted notes", all, [], { today }).hits.map((h) => h.id)).toEqual(["n"]);
+    expect(find("gloves deleted today", all, [], { today }).hits[0]).toMatchObject({ kind: "note", id: "n", label: "Packing list", on: today });
+    expect(find("gloves", all, [], { today }).hits).toEqual([]);
+  });
+
+  it("leaves out deleted private areas, records under them and chains of links in any order", () => {
+    const bin = [
+      copy("task", "linked", { eventId: "event" }), copy("event", "event", { projectId: "project" }),
+      copy("project", "project", { category: "private" }), copy("note", "n", { category: "private" }),
+      copy("person", "p", { categoryIds: ["private"] }), copy("decision_record", "d", { links: [{ id: "p" }] }),
+      copy("category", "private", { private: true }), copy("note", "b", { category: "still-private" }),
+      copy("note", "open", { category: "visible" }),
+    ];
+    for (const rows of [bin, [...bin].reverse()]) expect(openTrash(rows, new Set(["still-private"])).map((r) => r.id)).toEqual(["open"]);
+  });
+});
+
+describe("months with and without a person's name", () => {
+  it("reads each bare month like its explicit form and protects real contact names and aliases", () => {
+    for (const name of ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]) {
+      expect(readAsk(name, today, [])).toEqual(readAsk("in " + name, today));
+      for (const data of [{ name: name + " Lee" }, { name: "Lee", aliases: [name] }]) {
+        expect(readAsk(name + " plans", today, [{ id: "c", data }])).toEqual({ words: name.toLowerCase() + " plans" });
+      }
+    }
+  });
+  it("keeps the exact year, last day of a leap month and a real month word in a title", () => {
+    const year = Math.floor(Number(today.slice(0, 4)) / 4) * 4;
+    const day = year + "-02-29";
+    expect(readAsk("February " + year, today, []).spans).toEqual([{ from: year + "-02-01", to: day }]);
+    const event = (id: string, date: string, label: string) => ({ kind: "event", id, date, label, fields: [] });
+    const hits = find("February " + year, [event("a", day, "Class"), event("b", (year - 1) + "-02-04", "Trip"),
+      event("c", today, "February " + year + " review")], [], { today }).hits;
+    expect(hits.map((h) => h.id)).toEqual(["a", "c"]);
+    expect(readAsk("March 12", today, [])).toEqual({ words: "march 12" });
   });
 });

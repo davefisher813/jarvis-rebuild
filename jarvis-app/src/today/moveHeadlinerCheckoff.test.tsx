@@ -16,7 +16,7 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("Your Move: the check-off lands before the next task is dealt", () => {
-  it("a tap fills the box and marks the row just done, and writes the record once the moment has landed", () => {
+  it("a tap fills the box and marks the row just done, and writes the record once the moment has landed", async () => {
     const onToggle = vi.fn();
     const { container, getByLabelText } = render(<MoveHeadliner title="Call Bank" facts={{ urgency: null }} onToggle={onToggle} />);
     fireEvent.click(getByLabelText("Mark done"));
@@ -24,7 +24,9 @@ describe("Your Move: the check-off lands before the next task is dealt", () => {
     expect(container.querySelector(".row")).toHaveClass("just-done");
     expect(getByLabelText("Mark done")).toHaveAttribute("aria-checked", "true");
     expect(onToggle, "not yet: the tick is still drawing").not.toHaveBeenCalled();
-    act(() => { vi.advanceTimersByTime(600); });
+    // Since 30 December 2026 the tick holds until the write settles (Dave's
+    // six taps): the async act lets the settled promise's clearing land.
+    await act(async () => { vi.advanceTimersByTime(600); });
     expect(onToggle).toHaveBeenCalledTimes(1);
     expect(container.querySelector(".row")).not.toHaveClass("just-done");
   });

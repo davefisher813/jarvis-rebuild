@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import SheetBar from "../shared/SheetBar";
 import { newExerciseKey, type LibraryEntry } from "./library";
 import { readClassStore, type Classification } from "./classify";
-import { adoptStarter, pickerRows, pickerSections, type PickerRow } from "./libraryView";
+import { adoptStarter, muscleOf, pickerRows, pickerSections, sameMuscleFirst, type PickerRow } from "./libraryView";
 import { readGymSettings, type CreatedLift } from "./settings";
 import { MEASURE_LABEL, type MeasureKind } from "./types";
 
@@ -27,11 +27,14 @@ import { MEASURE_LABEL, type MeasureKind } from "./types";
  * starter adopts it as theirs with its muscles set.
  */
 export default function LibraryPickSheet({
-  title, library, kindFilter, onPick, onPickMany, onFreeText, onAdopt, onCancel,
+  title, library, kindFilter, instead, onPick, onPickMany, onFreeText, onAdopt, onCancel,
 }: {
   title: string;
   library: LibraryEntry[];
   kindFilter?: MeasureKind;
+  /** The lift being swapped out (31 December 2026). What trains the same muscle leads, the lift itself is not offered, and the list is what
+   *  opens, not the keyboard over it: a swap is made between sets, and it opened on Chest whatever was on the bar. */
+  instead?: { exerciseKey?: string; name: string };
   onPick: (entry: LibraryEntry) => void;
   /** MANY AT ONCE (Dave, 2026-09-14: "it should be very easy to assign
    *  exercises to workout days"). Building a day used to be Add Exercise,
@@ -73,8 +76,8 @@ export default function LibraryPickSheet({
   // the answer must not be stale behind it.
   const gs = readGymSettings();
   const store = readClassStore(gs.classByKey, gs.muscleByKey);
-  const rows = pickerRows(library, store, gs.hiddenKeys ?? [], { q, ...(kindFilter ? { kind: kindFilter } : {}) });
-  const sections = pickerSections(rows);
+  const rows = pickerRows(library, store, gs.hiddenKeys ?? [], { q, ...(kindFilter ? { kind: kindFilter } : {}) }).filter((r) => !instead || (!(instead.exerciseKey && r.entry.exerciseKey === instead.exerciseKey) && r.entry.name.toLowerCase() !== instead.name.toLowerCase()));
+  const sections = instead ? sameMuscleFirst(pickerSections(rows), muscleOf(library, store, instead)) : pickerSections(rows);
   // One head over the whole list says nothing a list does not: heads are
   // drawn only when there are two or more sections to tell apart.
   const headed = sections.length > 1;
@@ -164,7 +167,7 @@ export default function LibraryPickSheet({
             input: same control, same shape, one search bar in the app. */}
         <div className="pad-x ex-search">
           <input
-            className="xs-input" type="search" autoFocus placeholder="Search Exercises"
+            className="xs-input" type="search" autoFocus={!instead} placeholder="Search Exercises"
             aria-label="Search Exercises"
             value={q} onChange={(e) => setQ(e.target.value)}
           />

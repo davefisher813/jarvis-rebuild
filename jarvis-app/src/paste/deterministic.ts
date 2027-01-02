@@ -77,6 +77,8 @@ export interface ParsedEntity {
   also?: Partial<ParsedEntity>[];
   /** The weekday and the date he said are two different days ("Friday the 3rd", a Saturday). Both, for him to pick; neither is chosen. */
   dayClash?: readonly [string, string];
+  /** He named a day and it is not one anything here can put a date to ("February 29", "next month at noon"). Nothing is dated, and the day is asked for. */
+  noDay?: NoDay;
   // AM OR PM WAS NOT SAID, and the words around it do not settle it ("gym tomorrow at 6:30"). What stands above is the likelier reading;
   // these are the two, whole, so a surface that can ask puts both to him and takes his pick (Duet's find, 22 December 2026: "haircut
   // tomorrow at 3:45" was saved for the middle of the night). Absent, the time was said or its words settle it.
@@ -106,6 +108,8 @@ export interface ParsedEntity {
   raw: string;
   /** One part of a line, with what the first part said for it put back: "buy milk" after "remind me to call Kim and" (parts.ts). */
   words?: string;
+  /** The list this item came from, to keep in its own task details. */
+  heading?: string;
 }
 
 import { selfFact } from "./selfFact";
@@ -118,9 +122,11 @@ import { exactMentions, namePatterns } from "../people/mentions";
 import { readDuration, readAreaTag, cutWords } from "../tasks/quickWords";
 import { addDays, minToHHMM, todayISO } from "../schedule/calendar";
 import { isWhenOnly, remindMe as remindMeLine } from "./remindWords";
-import { EVENT_WORD, clocksOf, endAfter, firstDay, firstOf, matchDue, matchSoon, matchStretch, nextDate, readWhen, reminderRule, sameNight, settle, type TimeHit, matchBegins } from "./when";
+import { EVENT_WORD, clocksOf, endAfter, firstDay, firstOf, matchDue, matchSoon, matchStretch, nextDate, readWhen, reminderRule, sameNight, hisDayBack, settle, type TimeHit, matchBegins } from "./when";
 import { eventTitle } from "./eventTitle";
+import { noDayIn, type NoDay } from "./noDay";
 import { readParts } from "./parts";
+import { listRows, noteBody } from "./listRows";
 export { resolveDay, resolveRepeat, resolveTime } from "./when";
 
 // Title Case is one implementation for the whole app; the number rule lives
@@ -148,7 +154,7 @@ export interface CaptureContext {
   people?: { id: string; name: string; aliases?: string[] }[];
   /** The names of the people he knows, for telling somebody he pays from a company that bills him. Nobody is attached to anything by them. */
   knows?: readonly string[];
-  projects?: { id: string; title: string }[];
+  projects?: { id: string; title: string; category?: string }[];
   // Phase 0.5 (PHASE05-DESIGN.md): the unanchored follow up opener named in
   // Phase 0 D11. Passed by smartPaste behind memory_v1; absent, the anchored
   // openers alone decide, byte for byte as before.
@@ -458,36 +464,59 @@ const DAY_LONG = /\b(?:(?:the|a|an?\s+extra)\s+days?\s+off|half[\s-]days?|early\
 const LASTS = /\b(?:vacation|trip|camp|holidays?|retreat|(?:spring|winter|summer|fall|christmas)\s+break|tour|cruise|pto|time off)\b/i;
 
 // One line, one verdict.
-/** "Remind me at 9pm to call mom about Friday's practice": the hour is tonight's, and the day is which practice. It was set for 9 PM on Friday. */
+/** "Remind me at 9pm to call mom about Friday's practice": the hour is tonight's, and the day is which practice. It was set for 9 PM on Friday.
+ *  "Email Josh about Friday's game" has no day at all: it was due that Friday, and was named Email Josh About Game (1 January 2027). */
 const WHOSE_DAY = /(?<=\b(?:about|regarding|re:?)\s+(?:(?:this|next|last)\s+)?)(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)['\u2019]s(?=\s+[a-z])/g;
+/** "Friday's report": a day of the week that says which one it is. In the small hours that day is read as today (when.ts, sameNight). Not global: asked with `test` too. */
+const WHICH_DAYS = /\b(?:sun|mon|tues|wednes|thurs|fri|satur)day['\u2019]s(?=\s+[a-z])/;
+const WHICH_DAYS_NIGHT = /\b(?:today|(?:sun|mon|tues|wednes|thurs|fri|satur)day)['\u2019]s(?=\s+[a-z])/;
 /** "Remind me at 9 that the roster is due Monday": when is 9, and the rest is what he is told then, whole. It was kept as "That the Roster". */
 const TOLD = /^(?:please\s+)?remind\s+me\s+(\S.*?)\s+that\s+(\S+\s+\S.*)$/i;
+const NOTE_LEAD = /^\s*(?:(?:please|can you|could you)\s+)*(note to self\s*[:,.\-]?|note\s*[:,]|note that\b|note\b(?=\s+(?:the|my|our|his|her|their|this|[\w'\u2019-]+['\u2019]s)\s+.*\b(?:is|are|was|were|has|have|had|will|needs?|opens?|closes?|starts?|ends?|changed|changes|costs?|wants?|goes)\b)|(?:new\s+)?ideas?\s*[:\-]|jot (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|write (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|(?:make|take|add|save) a note\s*(?:[:,]|\bthat\b|\bsaying\b|\bto self\b)[:,]?)\s*(.+)$/is;
 export function classifyLine(line: string, today: string, ctx: CaptureContext = {}): ParsedEntity {
+  const read = lineAsRead(line, today, ctx), title = hisDayBack(read.title, plainWords(normalizeSpoken(line.trim())), today, ctx.now);
+  return title === read.title ? read : { ...read, title };
+}
+
+function lineAsRead(line: string, today: string, ctx: CaptureContext): ParsedEntity {
   // THE WORDS AS SPOKEN, READ AS WRITTEN (the speech box, 2026-10-31). "7 p.m." and "42 dollars" are how transcription spells
   // "7pm" and "$42"; the reads below see the second spelling. `orig` is what he wrote or said, kept verbatim in `raw` and in a
   // note's body (copied text is never rewritten).
   const orig = line.trim();
-  const t = sameNight(plainWords(normalizeSpoken(orig)), today, ctx.now);
+  const spoken = plainWords(normalizeSpoken(orig));
+  const t = sameNight(spoken, today, ctx.now);
   const lower = t.toLowerCase();
   const remindLead = REMIND_RE.test(t);
   const told = remindLead ? TOLD.exec(t) : null, clause = told && isWhenOnly(told[1]!) ? told[2]!.replace(/[.!]+$/, "") : null, asks = clause ? `remind me ${told![1]!.toLowerCase()}` : lower;
-  const first = readWhen(asks, today), when = first.time && first.day ? readWhen(asks.replace(WHOSE_DAY, (d) => "_".repeat(d.length)), today) : first;
+  // "FRIDAY'S FILM" IS WHICH FILM (1 January 2027). With another day in the line that one is when ("send Friday's film by Monday" was due Friday); with none it is still
+  // due by then, and either way the words stay: "finish Friday's report" was saved as Finish Report.
+  const whose = t === spoken ? WHICH_DAYS : WHICH_DAYS_NIGHT, blank = (re: RegExp) => readWhen(asks.replace(re, (d) => "_".repeat(d.length)), today);
+  const first = readWhen(asks, today), other = first.day && whose.test(asks) ? blank(whose) : null, when = !first.day ? first : other?.day ? other : blank(WHOSE_DAY);
   const repeat = when.repeat;
   /** The repeat, when it is one something here can hold. */
   const rule = repeat && !repeat.odd ? repeat : null;
   const anyDay = when.day && !when.day.past ? when.day : null;
   // A reminder needs a clock, and "remind me tomorrow morning" names one: the part of the day, read only on this lane.
-  const soon = when.time || (anyDay && anyDay.iso !== today) ? null : matchSoon(lower, today, ctx.now);
+  const aboutAt = anyDay ? asks.search(new RegExp(`\\b(?:about|regarding|re:?)\\s+(?:this\\s+|next\\s+)?${anyDay.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[.!?]*$`)) : -1;
+  const soon = when.time || (anyDay && anyDay.iso !== today && aboutAt < 0) ? null : matchSoon(lower, today, ctx.now);
   const heard: TimeHit | null = when.time ?? soon ?? (remindLead ? partOfDayTime(lower, ctx.morning) : null);
   // "EMAIL JOSH ABOUT FRIDAY" IS ABOUT FRIDAY (10/10 item 07): a day that is what the thing is about is not when it is due. It was
   // filed as "Email Josh About", due Friday. With a clock beside it the day is a time again ("call Kim about the trip Friday at 5").
-  const dayHit = anyDay && !heard && new RegExp(`\\b(?:about|regarding|re:?)\\s+(?:this\\s+|next\\s+)?${anyDay.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[.!?]*$`).test(lower) ? null : anyDay;
+  // A clock said before it is the clock of the call, and the day is still what it is about ("remind me at 9 to email Josh about Friday", 1 January 2027).
+  const clockAt = heard ? asks.indexOf(heard.text) : -1;
+  const dayHit = aboutAt >= 0 && (!heard || (clockAt >= 0 && clockAt < aboutAt)) ? null : anyDay;
   // "Call the plumber next week": a stretch, and for a thing to do it is a day. A meeting next week has no day yet, and "I'm off next week" is all of it.
-  const due = !heard && !anyDay && !repeat && (remindLead || sureOpener(t) || SAID_TODO.test(t) || !(AWAY.test(t) || OUT.test(t) || EVENT_WORD.test(lower) || /\?\s*$/.test(t))) ? matchDue(lower, today) : null;
+  // "Remind me next week at 11 to send the clips": the stretch is when he is told, and the day it begins is the day, the same as with no clock said.
+  const apart = (d: { text: string; at: number }) => { const c = heard ? asks.indexOf(heard.text) : -1, job = asks.search(/\bto\s+(?!\d|noon\b|midnight\b)[a-z]/); return !(c >= 0 && /^\s*,?\s*$/.test(c > d.at ? asks.slice(d.at + d.text.length, c) : asks.slice(c + heard!.text.length, d.at))) && !(remindLead && job > d.at); };
+  const told_ = remindLead && heard && !anyDay && !repeat && !soon ? matchDue(asks, today) : null;
+  const due = told_ && !apart(told_) ? told_ : !heard && !anyDay && !repeat && (remindLead || sureOpener(t) || SAID_TODO.test(t) || !(AWAY.test(t) || OUT.test(t) || EVENT_WORD.test(lower) || /\?\s*$/.test(t))) ? matchDue(lower, today) : null;
   const begins = repeat && !soon?.date && !dayHit ? matchBegins(lower, today) : null;
   const named = soon?.date ?? dayHit?.iso ?? due?.iso ?? begins?.iso ?? null;
+  // A CLOCK WITH NO DAY IS TODAY'S OR TOMORROW'S ONLY WHEN HE SAID NO DAY (30 December 2026; noDay.ts). What he did say goes back to him as a question.
+  const lost = named || repeat || soon ? null : noDayIn(asks, today);
+  const doing_ = remindLead || sureOpener(t), noDay = lost && (lost.why === "never" || (when.time && !(doing_ && (lost.why === "past" || apart(lost))))) ? lost : when.time && !named && !repeat && !soon && !doing_ && when.day?.past ? { text: when.day.text, at: when.day.at, why: "past" as const } : null;
   // AM OR PM NOBODY SAID is settled from the sentence, the clock now and his own calendar before it is ever called open (when.ts).
-  const timeHit = heard ? settle(heard, lower, { today, date: named ?? ctx.day, ...(repeat ? {} : { now: ctx.now, after: ctx.after, before: ctx.before }), habit: ctx.habit }) : null;
+  const timeHit = heard ? settle(heard, lower, { today, date: named ?? ctx.day, namedDay: named != null || ctx.day != null, ...(repeat ? {} : { now: ctx.now, after: ctx.after, before: ctx.before }), habit: ctx.habit }) : null;
   const time = timeHit?.hhmm ?? null;
   // The day: the one he named, the one the sentence is on, or the first a repeat lands on.
   // A repeat with days of its own starts on one of them: "practice every Tuesday starting January 1st" is not on that Friday.
@@ -497,7 +526,8 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   const sum = matchAmount(lower), knows = !!sum && [...(ctx.knows ?? []), ...(ctx.people ?? []).flatMap((p) => [p.name, ...(p.aliases ?? [])])].some((n) => namePatterns(n, []).some((re) => re.test(t)));
   const money = sum && billed(t, { again: !!repeat || RATE.test(lower.slice(lower.indexOf(sum.text) + sum.text.length)), day: !!date, remind: remindLead, knows }) ? sum : null;
   const remindMe = remindLead ? REMIND_RE.exec(t) : null;
-  const spans = [begins?.text, dayHit?.text, due?.text, timeHit?.text, repeat && !repeat.odd ? repeat.text : null, when.until?.text, money?.text, remindMe?.[0]].filter(Boolean) as string[];
+  const names = dayHit && !other?.day && whose.test(asks) && new RegExp(`\\b${dayHit.text.replace(/['\u2019]s$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}['\\u2019]s\\s`).test(lower);
+  const spans = [begins?.text, names ? null : dayHit?.text, due?.text, timeHit?.text, repeat && !repeat.odd ? repeat.text : null, when.until?.text, money?.text, remindMe?.[0]].filter(Boolean) as string[];
 
   // WHO AND WHICH PROJECT. Attached to whatever the line turns out to be,
   // because "call Marco about the Kitchen remodel invoice" is one line with
@@ -533,7 +563,8 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   const bare = clause ? clause : remindMe ? rest.replace(/^[\s,;:-]*(?:to\s+|(?:about|of)\s+(?:(?:the|my|our)\s+(?=\S+\s*$|\S+\s+\S))?)?(?=\S)/i, "").replace(/\s+(?:until|till|unless)\s+(?:it(?:['\u2019]s|\s+is)|i(?:['\u2019]ve)?|they(?:['\u2019]re|\s+are))\s+(?:done|finished|did(?:\s+it)?|do(?:\s+it)?|have\s+done\s+it|complete|gone)$/i, "") : rest;
   // "Gym bag in the car, remind me when I leave tonight": with a clock on it, "when I leave" has said its piece. With none it stays, because it is all there is.
   // "Remind me my mom's birthday is March 3": the day is out, and the "is" that led to it goes with it.
-  const bared = remindMe && dayHit && /\s(?:is|are|was|were)$/i.test(bare) && bare.split(/\s+/).length > 2 ? bare.replace(/\s+(?:is|are|was|were)$/i, "") : bare;
+  // "Remind me to call Kim about Friday at 9": the day went to the clock, and the "about" that led to it goes with it.
+  const bared = remindMe && dayHit && /\s(?:is|are|was|were)$/i.test(bare) && bare.split(/\s+/).length > 2 ? bare.replace(/\s+(?:is|are|was|were)$/i, "") : remindMe && dayHit ? bare.replace(/(?<=\S\s+\S+)\s+(?:about|regarding|re:?)$/i, "") : bare;
   const words = remindMe && time ? bared.replace(WHEN_I, "").replace(/[\s,]+$/, "").trim() || bared : bared;
   const clocks = (withDay: boolean): Pick<ParsedEntity, "clocks"> => {
     if (!timeHit?.other) return {};
@@ -614,7 +645,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // Bare "note" with no colon or comma is left alone, because "Note the score" is something to do.
   // "Idea: canoe day for camp", "jot down that Kim prefers mornings" and "make a note that ..." say it as plainly (26 December 2026). An idea is
   // found again by that word, so the note keeps it.
-  const noteLead = orig.match(/^\s*(?:(?:please|can you|could you)\s+)*(note to self\s*[:,.\-]?|note\s*[:,]|note that\b|note\b(?=\s+(?:the|my|our|his|her|their|this|[\w'\u2019-]+['\u2019]s)\s+.*\b(?:is|are|was|were|has|have|had|will|needs?|opens?|closes?|starts?|ends?|changed|changes|costs?|wants?|goes)\b)|(?:new\s+)?ideas?\s*[:\-]|jot (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|write (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|(?:make|take|add|save) a note\s*(?:[:,]|\bthat\b|\bsaying\b|\bto self\b)[:,]?)\s*(.+)$/is);
+  const noteLead = NOTE_LEAD.exec(orig);
   if (noteLead && noteLead[2]!.trim()) {
     const said = noteLead[2]!.trim(), body = /^(?:new\s+)?idea/i.test(noteLead[1]!) ? orig.trim() : said[0]!.toUpperCase() + said.slice(1);
     return { kind: "note", title: titleCase(headline(said, 6)), body, confident: true, raw: orig, inferred: [] };
@@ -622,6 +653,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   if (THEY_SAID.test(t) && !ABOUT_US.test(t) && !/\?\s*$/.test(t) && t.length <= 400) {
     return { kind: "note", title: titleCase(headline(t, 8)), body: orig.trim(), confident: !THEIR_WORD.test(t), raw: orig, inferred: [] };
   }
+  if (noDay && !FREE.test(t)) return { kind: "task", title: titleCase(t.replace(/[.!]+$/, "")), noDay, confident: false, raw: orig, ...who };
   // "REMIND ME" ON A DAY IS A REMINDER THAT RUNS ONCE (the speech box, 2026-10-31). "Remind me to email the landlord tomorrow
   // morning" was filed for today, repeating every day: a reminder could not run once when this lane was written, so a dated
   // "remind me" was sent to the event branch instead and the model filled the gap. A reminder runs once on its start date now
@@ -846,11 +878,40 @@ export function eachDay(e: ParsedEntity): ParsedEntity[] {
   return [first, ...(also ?? []).map((x) => ({ ...first, ...x }))].flatMap((x) => [x, ...(alsoOn ?? []).map((date) => ({ ...x, date }))]);
 }
 
+/** A structured list supplies the intent even for short labels without a verb.
+ * Its headings are context. Explicit dates and tags on an item take priority. */
+export function parseList(text: string, today: string, ctx: CaptureContext = {}): { entities: ParsedEntity[]; day?: string } | null {
+  if (!/[\r\n\v\f\u0085\u2028\u2029]/.test(text.trim())) return null;
+  const note = (raw: string, body: string): ParsedEntity => ({ kind: "note", title: titleCase(headline(body, 6)), raw: raw.trim(), body, confident: true, inferred: [] });
+  const body = noteBody(text);
+  if (body) return { entities: [note(text, body)] };
+  const rows = listRows(text, today, ctx, sureTask);
+  if (!rows) return null;
+  const entities = rows.flatMap(({ words, day, heading, category, projectId }) => {
+    const asked = noteBody(words);
+    const e = asked ? note(words, asked) : classifyLine(words, today, { ...ctx, day: day ?? ctx.day });
+    if (e.kind === "note" && !asked && !NOTE_LEAD.test(words)) {
+      // A URL or a long action in a checklist is still an action.
+      return [{ kind: "task" as const, title: titleCase(words), raw: words, confident: true, inferred: [], date: day ?? ctx.day, heading, category, projectId }];
+    }
+    if (e.kind === "task" && !e.bill && !e.expense) {
+      if (!e.often && !e.dayClash) e.confident = true;
+      if (projectId && (!e.category || e.category === category)) e.projectId = projectId;
+      if (heading) e.heading = heading;
+    }
+    if (category && !e.category && !e.bill && !e.expense) e.category = category;
+    return eachDay(e);
+  });
+  return { entities, day: rows.at(-1)?.day };
+}
+
 // The whole paste. Multi-entity ONLY on the unambiguous split: two or more
 // non-empty lines, each read on its own. Anything single-line is one entity.
 // A paste of many long lines that all read as notes collapses to ONE note
 // holding the paste verbatim (splitting an article into 14 notes helps nobody).
 export function parsePaste(text: string, today: string, ctx: CaptureContext = {}): ParseOutcome {
+  const list = parseList(text, today, ctx);
+  if (list) return { entities: list.entities, confident: list.entities.every((e) => e.confident) };
   const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
   if (lines.length === 0) return { entities: [], confident: true };
   if (lines.length === 1) {

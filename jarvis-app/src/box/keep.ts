@@ -26,12 +26,14 @@ export function readBox(key: string | null): BoxDraft {
     return v && typeof v.text === "string" ? { ...v, text: v.text, files: Array.isArray(v.files) ? v.files : [] } : EMPTY;
   } catch { return EMPTY; }
 }
-export function keepBox(key: string | null, draft: BoxDraft): void {
-  if (!key) return;
+export class BoxStorageError extends Error {}
+export function keepBox(key: string | null, draft: BoxDraft): boolean {
+  if (!key) return true;
   try {
     if (draft.text.trim() || draft.files.length) localStorage.setItem(KEY + key, JSON.stringify(draft));
     else localStorage.removeItem(KEY + key);
-  } catch { /* private mode, or full: the box still holds them while it is open */ }
+  } catch { return false; }
+  return true;
 }
 
 const boxes = new Map<string, (words: string) => void>();

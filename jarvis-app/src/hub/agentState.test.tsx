@@ -5,6 +5,7 @@ import "@testing-library/jest-dom";
 import RoomScreen from "./RoomScreen";
 import { flagLines, lookFact, needsHim, whoLines } from "./agentState";
 import { useRoomRefresh, type RoomFreshness } from "./useRoomRefresh";
+import { PULLED } from "../shared/useTouchMoves";
 import { forgetTrace, traces } from "../box/trace";
 import type { AgentFlag, AgentHub, HubAgent, RoomState, RpcClient, SeatLine } from "./hubClient";
 
@@ -126,14 +127,17 @@ describe("the Room draws it", () => {
     room({ fresh: { behind: false, live: true, readAt: Date.now() } });
     expect(screen.queryByRole("status")).toBeNull();
     cleanup();
-    room({ fresh: { behind: true, live: true, readAt: Date.now() } });
+    const refresh = vi.fn();
+    room({ fresh: { behind: true, live: true, readAt: Date.now(), refresh } });
     expect(screen.getByRole("status")).toHaveTextContent("Not Current");
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(refresh).toHaveBeenCalledOnce();
   });
 });
 
 describe("the open Room's reads", () => {
   function Probe({ client, onHub, onFresh }: { client: RpcClient; onHub: (h: AgentHub) => void; onFresh: (f: RoomFreshness) => void }) {
-    useRoomRefresh(client, true, false, onHub, 1000, undefined, undefined, onFresh);
+    useRoomRefresh(client, true, false, onHub, undefined, undefined, onFresh);
     return null;
   }
   it("an older read that comes back last never replaces a newer one", async () => {
@@ -142,7 +146,7 @@ describe("the open Room's reads", () => {
     const got: string[] = [];
     render(<Probe client={{ rpc: () => new Promise((r) => { waiting.push(r as (v: unknown) => void); }) } as unknown as RpcClient}
       onHub={(h) => got.push(h.room[0]!.id)} onFresh={() => {}} />);
-    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    await act(async () => { window.dispatchEvent(new Event(PULLED)); window.dispatchEvent(new Event(PULLED)); });
     const hub = (id: string) => ({ data: { agents: [], room: [{ id }] }, error: null });
     await act(async () => { waiting[1]!(hub("new")); await vi.advanceTimersByTimeAsync(0); waiting[0]!(hub("old")); await vi.advanceTimersByTimeAsync(0); });
     expect(got).toEqual(["new"]);
@@ -155,12 +159,15 @@ describe("the open Room's reads", () => {
     const client = { rpc: () => Promise.resolve(fail-- > 0 ? { data: null, error: { message: "Load failed" } } : { data: { agents: [], room: [] }, error: null }) } as unknown as RpcClient;
     render(<Probe client={client} onHub={() => {}} onFresh={(f) => marks.push(f)} />);
     expect(marks[0]!.readAt).toBeNull();
-    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    await act(async () => { window.dispatchEvent(new Event(PULLED)); await vi.advanceTimersByTimeAsync(3000); });
     expect(marks.some((m) => m.behind)).toBe(false);
+    expect(marks.at(-1)!.readAt).toBe(Date.now());
     fail = 2;
-    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    await act(async () => { window.dispatchEvent(new Event(PULLED)); await vi.advanceTimersByTimeAsync(3000); });
     expect(marks.at(-1)!.behind).toBe(true);
-    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(90_000); });
+    expect(fail, "a failed retry waits for the next signal").toBe(0);
+    await act(async () => { window.dispatchEvent(new Event(PULLED)); });
     expect(marks.at(-1)!.behind).toBe(false);
   });
   it("a read that never returns is said out loud, a dropped channel too, and both clear when they recover", async () => {
@@ -170,12 +177,12 @@ describe("the open Room's reads", () => {
     const ch = { on: () => ch, subscribe: (cb?: (s: string) => void) => { if (cb) status = cb; return ch; } };
     const client = { rpc: () => answer ? Promise.resolve({ data: { agents: [], room: [] }, error: null }) : new Promise(() => {}), channel: () => ch, removeChannel: () => {} } as unknown as RpcClient;
     render(<Probe client={client} onHub={() => {}} onFresh={(f) => marks.push((f.behind ? "behind" : "current") + (f.live ? "" : ",slow"))} />);
-    await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+    await act(async () => { status("SUBSCRIBED"); await vi.advanceTimersByTimeAsync(6000); });
     expect(marks.at(-1)).toBe("behind");
     answer = true;
-    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    await act(async () => { window.dispatchEvent(new Event(PULLED)); });
     expect(marks.at(-1)).toBe("current");
-    await act(async () => { status("SUBSCRIBED"); status("CHANNEL_ERROR"); });
+    await act(async () => { status("CHANNEL_ERROR"); });
     expect(marks.at(-1)).toBe("current,slow");
     // The drop leaves a trail of its own (box/trace.ts, item 05), so the server's watch can flag a channel that stays down.
     const drop = () => traces().filter((t) => t.kind === "live").at(-1);

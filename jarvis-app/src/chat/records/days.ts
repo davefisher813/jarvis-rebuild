@@ -9,6 +9,7 @@ import { addDays, addMinutes, daysBetween, fmtTime, isAllDay, minToHHMM, minutes
 import { leaveByOf, leadFor } from "../../schedule/leaveBy";
 import { lineCase, titleCase } from "../../shared/casing";
 import { againWords, type Again } from "../../shared/rhythm";
+import { holidaysIn } from "../../shared/holidays";
 import { mentions } from "../../people/mentions";
 import { shortDate, weekdayShortDate } from "../../shared/dateFormat";
 import { readWhen } from "../../paste/when";
@@ -16,7 +17,6 @@ import { eventsNamed, slotWords, type NamedEvent } from "../eventChange";
 import type { Desk } from "../desk";
 import { dayAskAnswer } from "../readLine";
 import { dayLabel, eachDayOf, readPart, readSpan, type AskSpan, type DayPart } from "../askSpan";
-import { holiday } from "../holidays";
 import { whichNamed } from "../matching";
 import { aTopic, answered, several, subjectOf } from "./question";
 import { peopleSaid } from "./who";
@@ -49,7 +49,7 @@ export function dayAndPart(s: AskSpan, today: string): string {
 
 // ---- FREE OR BUSY ----
 
-const FREE = /\b(?:free|busy|available|availability|openings?|open slots?|booked(?: up)?|slammed|packed|gaps?|tied up|(?:have|got|any|enough|there) (?:room|time)|time for|squeeze|fit)\b/, OPEN = /\bopen\b/;
+const FREE = /\b(?:free|busy|available|availability|openings?(?!\s+(?:day|night|weekend|week|game|match|season|ceremony|party|line|act|pitch|remarks)\b)|open slots?|booked(?: up)?|slammed|packed|gaps?|tied up|(?:have|got|any|enough|there) (?:room|time)|time for|squeeze|fit)\b/, OPEN = /\bopen\b/;
 interface Gap { from: number; to: number }
 /** The stretches of a window nothing stands in, half an hour or more. */
 function gapsIn(rows: readonly EventItem[], from: number, to: number): Gap[] {
@@ -280,6 +280,11 @@ async function oneEvent(w: World, words: string[], s: AskSpan | null, past: bool
 
 // ---- HOW FAR OFF A DAY IS ----
 
+/** A holiday by its name, the next time it comes round (shared/holidays.ts). "Until the new year" is its first day. */
+function holiday(q: string, today: string): { day: string; name: string } | null {
+  const h = holidaysIn(q.replace(/\bnew year\b(?!['\u2019]?s?\s+(?:day|eve)|['\u2019])/g, "new year's day"), today)[0];
+  return h ? { day: h.iso, name: h.name } : null;
+}
 async function howFar(w: World): Promise<Read | null> {
   const { q } = w.ask, today = w.desk.today, day = /\b(?:what|which) day (?:of the week )?(?:is|does|will)\b|\bwhat day'?s?\b|\bwhen is\b|\bwhat (?:date|is the date)\b|\bfall on\b/.test(q);
   if (!UNTIL.test(q) && !day) return null;

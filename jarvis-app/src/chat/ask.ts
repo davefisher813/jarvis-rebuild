@@ -96,7 +96,11 @@ export interface Ask {
 /** A card is good for this long from when it was drawn (tools/proposals.ts, APPROVAL_MS). */
 export const CARD_MS = 5 * 60_000;
 /** A record of the conversation that holds several jobs: the outcome in his words. Its jobs are asks of their own (`Ask.plan`). */
-export interface Plan { title: string; n: number }
+export interface Plan {
+  title: string; n: number;
+  /** Every job of it, with the line it goes on, written in the same breath as the plan: the app can close between two lines, and the rest are still known. */
+  all?: { id: string; ask: Ask }[];
+}
 
 /** How long an Undo stays on the line. */
 export const UNDO_FOR_MS = 7 * 86_400_000;
