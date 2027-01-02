@@ -73,13 +73,21 @@ export function listTarget(text: string, today: string, before: ChatMessage[], q
     const more = listRequest(text, today, shown.save.plan.length);
     if (more && !more.check && /^(?:all|all of (?:them|these|those))$/.test(more.what)) shown = displayed(source(shown.save.remaining));
   }
-  const p = message?.data.provenance;
-  const refs = p?.shown ?? p?.refs ?? [];
-  const saved = refs.length && refs.every((r) => r.kind === "task") && !p?.ask?.rest && (!p?.ask || p.ask.state === "done") ? refs : [];
+  // Several things done off one line are a message each ("add buy cones, call the printer and order jerseys"), and "them all" is every one of them. The last was
+  // the only one read, so "make them all due Monday" moved one of three (1 January 2027).
+  const plan = message?.data.provenance?.ask?.plan, n = (m: ChatMessage) => m.data.provenance?.ask?.plan?.n ?? 0;
+  const together = plan ? before.filter((m) => m.data.provenance?.ask?.plan?.id === plan.id).sort((a, b) => n(a) - n(b)) : message ? [message] : [];
+  const saves = together.map((m) => {
+    const p = m.data.provenance, refs = p?.shown ?? p?.refs ?? [];
+    return refs.length && refs.every((r) => r.kind === "task") && !p?.ask?.rest && (!p?.ask || p.ask.state === "done") ? refs : [];
+  });
+  const saved = saves.every((r) => r.length) ? saves.flat() : [];
   const rows = shown ? shown.save.plan.map((r) => ({ id: r.write?.id, title: r.title })) : saved.map((r) => ({ id: r.id, title: r.label }));
   const order = view ? view.ids.map((id) => rows.findIndex((r) => r.id === id)) : rows.map((_, i) => i);
   const request = listRequest(text, today, order.length);
   if (!request) return null;
+  // With an event among them it is no list of tasks, and what was just done has a reader of its own (oneThing.ts, aboutJustDone).
+  if (!shown && !request.check && together.length > 1 && !saved.length) return null;
   // Single saved records already have dedicated readers for "save that", reminders and edits.
   if (!shown && !view && !request.check && /^(?:that|it|this)(?: one)?$/.test(request.what)) return null;
   const indices = request.indices.map((i) => order[i]!);

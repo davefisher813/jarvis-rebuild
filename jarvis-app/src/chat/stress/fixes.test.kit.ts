@@ -68,7 +68,7 @@ export const THIRD: Scn[] = [
 export const LAST: Scn[] = [
   ...many("DM", "Never mind", [], ["add buy cones, actually never mind", "buy cones, never mind", "add buy cones never mind", "remind me to buy cones tomorrow, no wait, forget it", "dentist friday at 3, scratch that", "add buy cones... nvm", "buy cones, you know what, never mind", "add buy cones. actually don't bother"], { add: [], says: /nothing was saved|got it/i }),
   ...many("DN", "Never mind", [], ["tell Kim never mind", "I'll never forget it"], { anyNew: true, never: /Nothing was saved/ }),
-  ...many("DO", "All of them", [THREE], ["all of those by monday", "all of them by monday", "those are for monday", "all due monday", "make them all due monday"], { add: [task(/^buy cones$/i, { due: MON }), task(/^call the printer$/i, { due: MON }), task(/^order jerseys$/i, { due: MON })] }),
+  ...many("DO", "All of them", [THREE], ["all of those by monday", "all of them by monday", "those are for monday", "all due monday", "make them all due monday", "put them all on monday", "make all of them due monday", "make these due monday", "put all three on monday"], { add: [task(/^buy cones$/i, { due: MON }), task(/^call the printer$/i, { due: MON }), task(/^order jerseys$/i, { due: MON })] }),
   ...many("DP", "One from a few lines ago", ["dentist tuesday at 3pm", "haircut thursday at 11am"], ["the dentist is actually at 4pm", "dentist is actually at 4pm", "actually the dentist is at 4pm", "the dentist is supposed to be at 4pm"], { add: [ev(/^dentist$/i, TUE, "16:00"), HAIR] }),
 ];
 /** The clock: an hour that has gone, one that is not there, and hours counted across the night it changes. */
