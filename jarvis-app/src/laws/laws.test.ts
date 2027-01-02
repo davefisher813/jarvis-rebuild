@@ -1062,6 +1062,9 @@ describe("LAW: one filled red per screen", () => {
       // Notes template pages: the score walk (Next / Finish) and the golf walk (Next Hole) are each an early return on `view`, so no
       // two of them, and none of them with the page itself, ever render together.
       "notes/pages/PageScreen.tsx": "the score walk and the hole walk are early returns on `view`; the page view draws no primary",
+      // fine:81 (29 December 2026): a guest moves their own booking. Each phase is an early return with one filled button; on the booking
+      // itself Move is the filled one and Cancel is words only, and Cancel is filled only where Move is not drawn.
+      "booking/PublicCancelPage.tsx": "phase machine: the booking, the open times and the moved page are early returns, one filled button each",
     };
 
     const bad: string[] = [];

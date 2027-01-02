@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import SignIn from "./SignIn";
+import type { Passkeys } from "../auth/passkeys";
 
 // S3-Q18 (2026-09-04): SignIn had no test file before this one. Three
 // separate gaps closed here: no Forgot Password anywhere, and the Terms /
@@ -189,5 +190,73 @@ describe("SignIn: Apple and the magic link", () => {
     fireEvent.click(screen.getByText("Use a Password Instead"));
     expect(screen.getByPlaceholderText("At Least 6 Characters")).toBeInTheDocument();
     expect(screen.getByText("Sign In", { selector: "button" })).toBeInTheDocument();
+  });
+});
+
+// PASSKEYS (his pick fine:49: "Passkey plus email fallback"). The button is drawn only on the sign-in server's own yes, and email is
+// always there beside it.
+describe("Sign In With a Passkey", () => {
+  function keys(over: Partial<Record<keyof Passkeys, unknown>> = {}) {
+    const k = {
+      can: vi.fn(() => true), usedHere: vi.fn(() => false), offered: vi.fn(async () => "on"),
+      signIn: vi.fn(async () => ({ ok: true })), list: vi.fn(), add: vi.fn(), remove: vi.fn(), ...over,
+    };
+    return k as unknown as Passkeys & typeof k;
+  }
+
+  it("is not drawn when the server has passkeys switched off, or gave no answer", async () => {
+    appleEnabled = false;
+    for (const answer of ["off", "unknown"]) {
+      const k = keys({ offered: vi.fn(async () => answer) });
+      const { unmount } = render(<SignIn passkeys={k} />);
+      await waitFor(() => expect(k.offered).toHaveBeenCalled());
+      expect(screen.queryByText("Sign In With a Passkey")).toBeNull();
+      expect(screen.getByText("Continue with Email").closest("button")).toHaveClass("btn-primary");
+      unmount();
+    }
+  });
+
+  it("on a new phone it stands under email, which stays the filled button", async () => {
+    appleEnabled = false;
+    render(<SignIn passkeys={keys()} />);
+    const b = (await screen.findByText("Sign In With a Passkey")).closest("button")!;
+    expect(b).toHaveClass("btn-secondary");
+    expect(screen.getByText("Continue with Email").closest("button")).toHaveClass("btn-primary");
+    const all = screen.getAllByRole("button").map((x) => x.textContent?.trim());
+    expect(all.indexOf("Continue with Email")).toBeLessThan(all.indexOf("Sign In With a Passkey"));
+  });
+
+  it("on a phone that has signed in by passkey it leads and is the one filled button, with email still under it", async () => {
+    render(<SignIn passkeys={keys({ usedHere: vi.fn(() => true) })} />);
+    const b = (await screen.findByText("Sign In With a Passkey")).closest("button")!;
+    expect(b).toHaveClass("btn-primary");
+    expect(screen.getByText("Continue with Apple").closest("button")).toHaveClass("btn-secondary");
+    expect(screen.getByText("Continue with Email").closest("button")).toHaveClass("btn-secondary");
+    expect(document.querySelectorAll(".signin-actions .btn-primary")).toHaveLength(1);
+    expect(screen.getAllByRole("button")[0]).toBe(b);
+  });
+
+  it("a tap signs in and says nothing: the session arrives by itself", async () => {
+    const k = keys();
+    render(<SignIn passkeys={k} />);
+    fireEvent.click(await screen.findByText("Sign In With a Passkey"));
+    await waitFor(() => expect(k.signIn).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByText("Sign In With a Passkey").closest("button")).not.toBeDisabled());
+    expect(document.querySelector(".input-error")).toBeNull();
+  });
+
+  it("no passkey used says so and points at email, and the button stays", async () => {
+    render(<SignIn passkeys={keys({ signIn: vi.fn(async () => ({ ok: false, why: "cancelled" })) })} />);
+    fireEvent.click(await screen.findByText("Sign In With a Passkey"));
+    expect(await screen.findByText("No Passkey Was Used \u00b7 Try Again or Continue With Email")).toBeInTheDocument();
+    expect(screen.getByText("Sign In With a Passkey")).toBeInTheDocument();
+    expect(screen.getByText("Continue with Email")).toBeInTheDocument();
+  });
+
+  it("a server that switched passkeys off takes the button away and says to use email", async () => {
+    render(<SignIn passkeys={keys({ signIn: vi.fn(async () => ({ ok: false, why: "off" })) })} />);
+    fireEvent.click(await screen.findByText("Sign In With a Passkey"));
+    expect(await screen.findByText("Passkeys Are Not Switched On Yet \u00b7 Continue With Email")).toBeInTheDocument();
+    expect(screen.queryByText("Sign In With a Passkey")).toBeNull();
   });
 });

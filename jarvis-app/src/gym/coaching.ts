@@ -18,6 +18,9 @@ export interface Actual { index:number; name:string; load:number; reps:number; a
 export interface Session { plan:Plan; day:string; actual:Actual[]; signed:string; time:string; id:string;
   /** The signed log this one corrects, and when that work was done (M088, fine:70): the original stays beside it. */
   amends?:string; done?:string }
+/** One hand-over of a signed session (fine:95, "Show viewers on each record"): who it was made for, when, and whether the phone's share sheet
+ *  took it or a file was made on this phone. It is kept on the phone that sent it. It never says a file arrived or was opened: nothing knows that. */
+export interface Sent { to:string; at:string; how:"shared"|"file" }
 export const definition = "20261220.1";
 export const library = (name:string) => STARTER_EXERCISES.find(x=>x.name.toLowerCase()===name.trim().toLowerCase());
 export function classify(name:string) {
@@ -88,4 +91,24 @@ export function readPackage(raw:string):{plan:Plan;session?:Session}{
     !s.actual.every((a:Actual)=>Number.isInteger(a.index)&&p.lifts[a.index]?.day===s.day&&str(a.name)&&a.name.trim()&&[p.coach,p.client].includes(a.author)
       &&valid(a.load,0,5000)&&Number.isInteger(a.reps)&&valid(a.reps,1,999))))throw Error();
   return {plan:p,...(s?{session:{...s,plan:p}}:{})};
+}
+
+// WHO HOLDS A RECORD (fine:95), AS FAR AS THIS PHONE KNOWS. A session leaves only as a file he sends himself (his picks M085 to M089), so the
+// only viewer a record can have is the person a file of it was made for. What is said is what happened here: the share sheet took it, or a
+// file was made. Never "seen", "opened" or "delivered".
+export function sentLine(list:Sent[]|undefined):string{
+  if(!list?.length)return "Only on This Phone";
+  const last=list[list.length-1]!;
+  const first=(last.how==="shared"?"Handed to Your Share Sheet for ":"File Made for ")+last.to+" · "+stamp(last.at);
+  return list.length>1?first+" · "+list.length+" Times":first;
+}
+/** The signed sessions of one client and coach that were handed over, newest first: what a coach already holds when sharing stops (fine:75). */
+export function handedOver(sent:Record<string,Sent[]>|undefined,logs:Session[],plan:Plan):Session[]{
+  return logs.filter(l=>same(l.plan,plan)&&!!sent?.[l.id]?.length).sort((a,b)=>b.time.localeCompare(a.time));
+}
+/** The receipt under Stop Sharing (fine:75, "Revoke future access and show receipt"): what stopped, and what stays where it already went. */
+export function stopReceipt(sent:Record<string,Sent[]>|undefined,logs:Session[],plan:Plan):string{
+  const n=handedOver(sent,logs,plan).length;
+  if(!n)return "No Session Was Handed Over · "+plan.coach+" Holds Nothing From This Phone";
+  return (n===1?"1 Session":n+" Sessions")+" Already Handed Over "+(n===1?"Stays":"Stay")+" With "+plan.coach+" · Nothing New Is Sent";
 }

@@ -1,4 +1,4 @@
-import { buildReceipt, buildCancellation, safeZone, type Receipt } from "../src/booking/receipt";
+import { buildReceipt, buildCancellation, buildMoved, safeZone, type Receipt } from "../src/booking/receipt";
 import { encodeEmail } from "../src/connections/google/map";
 import { ownerMailbox, sendRaw } from "./_google";
 
@@ -52,13 +52,18 @@ export function sendBookingReceipt(job: ReceiptJob): Promise<boolean> {
  *  time this runs, so a mail that cannot go out must not undo it. The guest
  *  being told is the point, though, so the caller passes the answer on rather
  *  than swallowing it. */
-export function sendBookingCancellation(job: ReceiptJob & { reason?: string }): Promise<boolean> {
+export function sendBookingCancellation(job: ReceiptJob & { reason?: string; sequence?: number }): Promise<boolean> {
   return send(job, buildCancellation);
 }
 
-type Build = (i: Parameters<typeof buildReceipt>[0] & { reason?: string }) => Receipt;
+/** Tell the guest where their meeting moved to (fine:81). The move has already happened in the database by the time this runs. */
+export function sendBookingMoved(job: ReceiptJob & { wasStartMs?: number; sequence?: number }): Promise<boolean> {
+  return send(job, buildMoved);
+}
 
-async function send(job: ReceiptJob & { reason?: string }, build: Build): Promise<boolean> {
+type Build = (i: Parameters<typeof buildReceipt>[0] & { reason?: string; wasStartMs?: number; sequence?: number }) => Receipt;
+
+async function send(job: ReceiptJob & { reason?: string; wasStartMs?: number; sequence?: number }, build: Build): Promise<boolean> {
   const mailbox = await ownerMailbox({
     supaUrl: process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "",
     service: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
@@ -83,6 +88,8 @@ async function send(job: ReceiptJob & { reason?: string }, build: Build): Promis
     hostEmail: mailbox.email,
     bookingId: job.bookingId,
     ...(job.reason ? { reason: job.reason } : {}),
+    ...(job.wasStartMs === undefined ? {} : { wasStartMs: job.wasStartMs }),
+    ...(job.sequence === undefined ? {} : { sequence: job.sequence }),
     ...(job.cancelUrl ? { cancelUrl: job.cancelUrl } : {}),
   });
 

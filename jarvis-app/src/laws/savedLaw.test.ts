@@ -147,6 +147,9 @@ const HONEST_RPC: Record<string, string> = {
   "notes/NotesFlow.tsx · message: type === \"photo\" ? \"Photo Added\" : ": "attachFile answers ok only after fileStore.upload reached storage AND the block write landed through the queue; a failed block write removes the upload and answers false",
   // The limit moved to Your Subscription with Settings' closed five (26 December 2026); the toast and its proof are as they were.
   "settings/AllowanceSection.tsx · Limit Saved \\u00b7 ${formatLimit(d.budget.li": "a fetch to api/ai-usage; the toast fires on r.ok with the server's own budget row in hand",
+  // fine:49 (2 January 2027): a passkey is the sign-in server's, never a Store row. auth/passkeys.ts `add` answers ok only after the
+  // server verified the new key; a cancelled or refused one is said on the page and raises no toast.
+  "settings/PasskeyRows.tsx · Passkey Added \\u00b7 This Phone Can Sign You": "the sign-in server's own answer: the toast fires only after registerPasskey's verify came back with the new passkey",
 };
 
 // The thing saved lives on this phone by design, and the words say so.

@@ -46,9 +46,17 @@ describe("the worker never answers the version check from a cache", () => {
     expect(ask(handler, "/", "navigate")).toHaveBeenCalledTimes(1);
   });
 
-  it("the stable cache is renamed, so the stale /index.html entry the old worker kept is purged on activate", () => {
+  // v7 (2 January 2027, fine:81): the same fault, for the app's own server. A guest told a time was taken was handed the previous
+  // list of open times, the taken one still on it; an owner's list of bookings was one open behind.
+  it("an answer from the app's own server passes straight through to the network", () => {
+    expect(ask(handler, "/api/book?cancel=abc&times=1")).not.toHaveBeenCalled();
+    expect(ask(handler, "/api/bookings")).not.toHaveBeenCalled();
+    expect(ask(handler, "/api/booking-link")).not.toHaveBeenCalled();
+  });
+
+  it("the stable cache is renamed, so every stale answer the old worker kept is purged on activate", () => {
     const src = readFileSync(join(process.cwd(), "public", "sw.js"), "utf8");
-    expect(src).toMatch(/STABLE_CACHE = "jarvis-shell-v6"/);
-    expect(src).not.toMatch(/jarvis-shell-v[45]/);
+    expect(src).toMatch(/STABLE_CACHE = "jarvis-shell-v7"/);
+    expect(src).not.toMatch(/jarvis-shell-v[456]"/);
   });
 });

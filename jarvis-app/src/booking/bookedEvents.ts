@@ -96,6 +96,12 @@ export function cancelledToast(removed: number): string | null {
   return removed === 1 ? "A Booking Was Cancelled" : `${removed} Bookings Were Cancelled`;
 }
 
+/** A guest moving their own booking (fine:81) is said the same way and for the same reason: an hour changed while he was not looking. */
+export function movedToast(moved: number): string | null {
+  if (moved < 1) return null;
+  return moved === 1 ? "A Booking Was Moved \u00b7 Your Schedule Has the New Time" : `${moved} Bookings Were Moved \u00b7 Your Schedule Has the New Times`;
+}
+
 /** Whether a stored event came from a booking that this fetch can vouch for.
  *
  *  The same timidity the Google import learned the hard way: a booking event

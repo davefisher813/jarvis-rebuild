@@ -93,6 +93,12 @@ the ones a future session would otherwise get wrong.
   NEW runs at the gateway (`startsARun`, `RUNS_PAUSED`) and is ONE Needs You line. Its switch and time are on Needs You, This Page, never in Settings. A field in an `OptionsSheet`
   is outside `.ruled`: give it the scope or it is the browser's raw field. 0114 to 0116 are NOT applied live; 0115's 12 hour purge ends a chat forget's Undo before R3's 7 days, which is
   Alfred's to settle before it is run. Walk: `tools/speech/morningReport.mjs` (13).
+- **Round 3** (2 January 2027; `docs/catalog/builders/G.md`). A guest moves their own booking from their link (fine:81): the policy is the owner's setting on the service, one module for the
+  route, the guest's page and the owner's page (`booking/guestPolicy.ts`, `api/_bookMove.ts`); a move is the same booking and the same calendar event, never a second. Track 3's 0008 is NOT
+  applied; without it a move works under "any time, no limit" and the owner's policy lines are not drawn. **The worker never answers `/api/` from a cache** (`public/sw.js` v7). Passkeys
+  (fine:49, `auth/passkeys.ts`) are drawn only on the sign-in server's own yes; the dashboard switch is NOT made: do not report passkeys as in his hands until it is and one has signed in on
+  his phone. **Live coach sharing is parked, not built** (`jarvis-core/supabase/parked/`): it is account sync, which M085 to M089 rule out. Do not number or run it without his word.
+  Walks: `tools/speech/buildersG.mjs` (56), `pingForAll.mjs` (14; a stand-in `hub_overview` connection needs a real `mode`, or the Hub throws).
 - 0109 (`jarvis_hub_waiting` hands the newest 50 unseen Room messages and `room_more`) is NOT applied live by the session that wrote it. Proof: `tests/hubwaitinglimit.sh` (15).
 
 ## A door per named agent (Dave through Alfred, 27 December 2026). Record: `docs/catalog/NAMED-DOORS-2026-12-27.md`

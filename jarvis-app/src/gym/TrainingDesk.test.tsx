@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {it,expect} from "vitest";
-import {render,screen,fireEvent} from "@testing-library/react";
+import {render,screen,fireEvent,waitFor} from "@testing-library/react";
 import "@testing-library/jest-dom";
 import TrainingDesk from "./TrainingDesk";
 import {parsePlan} from "./coaching";
@@ -196,5 +196,96 @@ it("revocation stops new access: Stop Sharing closes the only door a session lea
   expect(screen.getByText("Sharing Stopped · Sessions Already Sent Stay With Trainer")).toBeTruthy();
   expect(screen.getByText(/^Not Sharing With Trainer/)).toBeTruthy();
   expect(screen.queryByText("Stop Sharing With Trainer")).toBeNull();
+  view.unmount();
+});
+
+// WHO HOLDS A RECORD, AND THE RECEIPT WHEN SHARING STOPS (fine:95, fine:75). Still a file he sends himself (M085 to M089): what is written
+// down is what this phone did, never that a file arrived. Every time here is built from the clock.
+import {sentLine,stopReceipt,handedOver,stamp,type Sent} from "./coaching";
+const ago=(hours:number)=>new Date(Date.now()-hours*3_600_000).toISOString();
+const consented=(shares=true)=>({[JSON.stringify(["Athlete","Trainer"])]:{at:ago(48),shares}});
+
+it("a record that never left says so, and one that left says who the file was made for, when and how, never that it arrived",()=>{
+  expect(sentLine(undefined)).toBe("Only on This Phone");
+  expect(sentLine([])).toBe("Only on This Phone");
+  const at=ago(3);
+  expect(sentLine([{to:"Trainer",at,how:"shared"}])).toBe("Handed to Your Share Sheet for Trainer · "+stamp(at));
+  expect(sentLine([{to:"Trainer",at,how:"file"}])).toBe("File Made for Trainer · "+stamp(at));
+  expect(sentLine([{to:"Trainer",at:ago(30),how:"file"},{to:"Trainer",at,how:"shared"}])).toBe("Handed to Your Share Sheet for Trainer · "+stamp(at)+" · 2 Times");
+  for(const how of ["shared","file"] as const)expect(sentLine([{to:"Trainer",at,how}])).not.toMatch(/seen|opened|delivered|received/i);
+});
+
+it("the stop receipt counts what this phone handed over for that coach and nobody else's",()=>{
+  const mine=did(), other:Session={...did(),id:"s2",plan:{...asked(),coach:"Someone Else"}}, kept:Session={...did(),id:"s3"};
+  const sent:Record<string,Sent[]>={s1:[{to:"Trainer",at:ago(5),how:"shared"}],s2:[{to:"Someone Else",at:ago(4),how:"shared"}]};
+  expect(handedOver(sent,[mine,other,kept],asked()).map(l=>l.id)).toEqual(["s1"]);
+  expect(stopReceipt(sent,[mine,other,kept],asked())).toBe("1 Session Already Handed Over Stays With Trainer · Nothing New Is Sent");
+  expect(stopReceipt({...sent,s3:[{to:"Trainer",at:ago(1),how:"file"}]},[mine,other,kept],asked())).toBe("2 Sessions Already Handed Over Stay With Trainer · Nothing New Is Sent");
+  expect(stopReceipt(undefined,[mine],asked())).toBe("No Session Was Handed Over · Trainer Holds Nothing From This Phone");
+});
+
+it("sharing a signed session writes down who it was handed over for, on that record, only once the share sheet took it",async()=>{
+  const shared:File[][]=[];
+  const nav=navigator as unknown as {canShare?:unknown;share?:unknown};
+  const had={canShare:nav.canShare,share:nav.share};
+  nav.canShare=()=>true;
+  nav.share=async(d:{files:File[]})=>{shared.push(d.files)};
+  try{
+    const {book,click,view}=open("seen-by",{plans:[asked()],logs:[did()],consent:consented()});
+    click("See It as a Client");
+    expect(view.container.querySelector("[data-seen-by]")!.textContent).toBe("Only on This Phone");
+    click("Share with Trainer");
+    expect(book().sent).toBeUndefined();
+    click("Approve and Share");
+    await waitFor(()=>expect(book().sent?.s1).toHaveLength(1));
+    expect(shared).toHaveLength(1);
+    expect(book().sent.s1[0]).toMatchObject({to:"Trainer",how:"shared"});
+    expect(Math.abs(Date.parse(book().sent.s1[0].at)-Date.now())).toBeLessThan(60_000);
+    expect(view.container.querySelector("[data-seen-by]")!.textContent).toBe(sentLine(book().sent.s1));
+    // The file that left is the one he previewed, and the phone's own note of sending it is not in it.
+    const words=await new Promise<string>((ok)=>{const r=new FileReader();r.onload=()=>ok(String(r.result));r.readAsText(shared[0]![0]!)});
+    expect(Object.keys(JSON.parse(words)).sort()).toEqual(["plan","session","version"]);
+    view.unmount();
+  }finally{nav.canShare=had.canShare;nav.share=had.share}
+});
+
+it("a share he backs out of writes nothing down",async()=>{
+  const nav=navigator as unknown as {canShare?:unknown;share?:unknown};
+  const had={canShare:nav.canShare,share:nav.share};
+  nav.canShare=()=>true;
+  nav.share=async()=>{throw Object.assign(new Error("cancelled"),{name:"AbortError"})};
+  try{
+    const {book,click,view}=open("seen-by-cancel",{plans:[asked()],logs:[did()],consent:consented()});
+    click("See It as a Client");
+    click("Share with Trainer");
+    click("Approve and Share");
+    expect(await screen.findByText(/^Sharing didn’t finish/)).toBeTruthy();
+    expect(book().sent).toBeUndefined();
+    expect(view.container.querySelector("[data-seen-by]")!.textContent).toBe("Only on This Phone");
+    view.unmount();
+  }finally{nav.canShare=had.canShare;nav.share=had.share}
+});
+
+it("Stop Sharing leaves a receipt that stays on the page: what stopped, and what the coach already holds",()=>{
+  const sent={s1:[{to:"Trainer",at:ago(6),how:"shared"}]};
+  const {book,click,view}=open("stop-receipt",{plans:[asked()],logs:[did()],consent:consented(),sent});
+  click("See It as a Client");
+  expect(view.container.querySelector("[data-stop-receipt]")).toBeNull();
+  click("Stop Sharing With Trainer");
+  expect(view.container.querySelector("[data-stop-receipt]")!.textContent).toBe("1 Session Already Handed Over Stays With Trainer · Nothing New Is Sent");
+  // Stopping takes nothing back and forgets nothing: the record of what left is still the record.
+  expect(book().sent).toEqual(sent);
+  expect(view.container.querySelector("[data-seen-by]")!.textContent).toBe(sentLine(sent.s1 as Sent[]));
+  view.unmount();
+  // And it is still there the next time the page opens.
+  const again=render(<TrainingDesk owner="stop-receipt" back={()=>{}}/>);
+  fireEvent.click(screen.getByText("See It as a Client"));
+  expect(again.container.querySelector("[data-stop-receipt]")!.textContent).toMatch(/^1 Session Already Handed Over Stays With Trainer/);
+  again.unmount();
+});
+
+it("a coach's side draws no holder line: the copy there came from the client",()=>{
+  const {view}=open("coach-side",{plans:[asked()],logs:[did()]});
+  expect(view.container.querySelector("[data-seen-by]")).toBeNull();
   view.unmount();
 });

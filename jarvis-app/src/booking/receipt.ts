@@ -80,6 +80,8 @@ export interface IcsInput {
   /** PUBLISH by default. CANCEL takes the event back off the calendar, and
    *  only works against the same uid with a higher sequence. */
   cancel?: boolean;
+  /** How many times the meeting has moved (fine:81). A calendar replaces the event it holds only when this goes up. */
+  sequence?: number;
 }
 
 /** The one place a booking's calendar uid is built. Two messages about the
@@ -101,7 +103,8 @@ export function buildIcs(i: IcsInput): string {
     "BEGIN:VEVENT",
     "UID:" + i.uid,
     // A client only replaces what it already holds when the sequence advances.
-    "SEQUENCE:" + (i.cancel ? "1" : "0"),
+    // A moved meeting carries its move count; a cancellation is always one past whatever was last sent.
+    "SEQUENCE:" + String(Math.max(0, Math.round(i.sequence ?? 0)) + (i.cancel ? 1 : 0)),
     "DTSTAMP:" + icsStamp(i.stampMs ?? Date.now()),
     "DTSTART:" + icsStamp(i.startMs),
     "DTEND:" + icsStamp(i.endMs),
@@ -170,8 +173,33 @@ export function receiptWords(i: ReceiptInput): { subject: string; body: string }
     // A LINK, NOT A REQUEST (2026-09-19). "Reply and ask" puts the work on the
     // host and leaves the visitor unsure whether anything happened, which is
     // how a cancellation becomes a no-show. One address, one tap, done.
-    ...(i.cancelUrl ? [`Cannot make it? Cancel it here: ${i.cancelUrl}`, ""] : []),
-    `To move it, or for anything else, reply to this email and it reaches ${i.hostEmail} directly.`,
+    // MOVE IT THERE TOO (fine:81, 29 December 2026): the same address shows what can still be done with it and does it.
+    ...(i.cancelUrl ? [`Cannot make it? Move or cancel it here: ${i.cancelUrl}`, ""] : []),
+    `${i.cancelUrl ? "For anything else" : "To move it, or for anything else"}, reply to this email and it reaches ${i.hostEmail} directly.`,
+  ];
+  return { subject, body: lines.join("\n") };
+}
+
+/** The words for a meeting the guest moved themselves. It leads with the new time, because that is the one to turn up at, and says the
+ *  old one once so nobody keeps both. */
+export function movedWords(i: ReceiptInput & { wasStartMs?: number }): { subject: string; body: string } {
+  const day = dayIn(i.startMs, i.guestZone);
+  const from = timeIn(i.startMs, i.guestZone);
+  const to = timeIn(i.endMs, i.guestZone);
+  const subject = `Moved: ${i.typeName}, now ${day} at ${from}`;
+  const sameZone = i.guestZone === i.hostZone;
+  const lines = [
+    `${i.guestName}, your ${i.typeName.toLowerCase()} has moved.`,
+    "",
+    `${day}`,
+    `${from} to ${to} (${i.guestZone})`,
+    ...(sameZone ? [] : [`${timeIn(i.startMs, i.hostZone)} in ${i.hostZone}`]),
+    ...(i.wasStartMs === undefined ? [] : ["", `It was ${dayIn(i.wasStartMs, i.guestZone)} at ${timeIn(i.wasStartMs, i.guestZone)}. That time is free again.`]),
+    "",
+    "The calendar file attached replaces the one you had.",
+    "",
+    ...(i.cancelUrl ? [`Need to change it again? Move or cancel it here: ${i.cancelUrl}`, ""] : []),
+    `For anything else, reply to this email and it reaches ${i.hostEmail} directly.`,
   ];
   return { subject, body: lines.join("\n") };
 }
@@ -226,7 +254,7 @@ export function buildReceipt(i: ReceiptInput & { bookingId: string; guestEmail: 
 /** The cancellation, ready for the sender. The attached file carries the same
  *  uid as the confirmation did and a higher sequence, which is what makes a
  *  calendar remove the event rather than add a second one. */
-export function buildCancellation(i: ReceiptInput & { bookingId: string; guestEmail: string; reason?: string; stampMs?: number }): Receipt {
+export function buildCancellation(i: ReceiptInput & { bookingId: string; guestEmail: string; reason?: string; sequence?: number; stampMs?: number }): Receipt {
   const { subject, body } = cancelWords(i);
   const ics = buildIcs({
     uid: icsUid(i.bookingId),
@@ -237,6 +265,8 @@ export function buildCancellation(i: ReceiptInput & { bookingId: string; guestEm
     guestEmail: i.guestEmail,
     guestName: i.guestName,
     cancel: true,
+    // A meeting the guest had moved was last sent with its move count; the cancellation has to be past it to take the event off.
+    ...(i.sequence === undefined ? {} : { sequence: i.sequence }),
     ...(i.stampMs === undefined ? {} : { stampMs: i.stampMs }),
   });
   return {
@@ -244,5 +274,29 @@ export function buildCancellation(i: ReceiptInput & { bookingId: string; guestEm
     subject,
     body,
     attachment: { filename: "cancelled.ics", mimeType: "text/calendar; charset=UTF-8; method=CANCEL", content: ics },
+  };
+}
+
+/** The move, ready for the sender. The attached file carries the same uid as the confirmation did and a higher sequence, which is what
+ *  makes a calendar move the event it holds rather than add a second one. */
+export function buildMoved(i: ReceiptInput & { bookingId: string; guestEmail: string; wasStartMs?: number; sequence?: number; stampMs?: number }): Receipt {
+  const { subject, body } = movedWords(i);
+  const ics = buildIcs({
+    uid: icsUid(i.bookingId),
+    startMs: i.startMs,
+    endMs: i.endMs,
+    summary: `${i.typeName} with ${i.guestName}`,
+    description: body,
+    hostEmail: i.hostEmail,
+    guestEmail: i.guestEmail,
+    guestName: i.guestName,
+    sequence: Math.max(1, i.sequence ?? 1),
+    ...(i.stampMs === undefined ? {} : { stampMs: i.stampMs }),
+  });
+  return {
+    to: i.guestEmail,
+    subject,
+    body,
+    attachment: { filename: "invite.ics", mimeType: "text/calendar; charset=UTF-8; method=PUBLISH", content: ics },
   };
 }

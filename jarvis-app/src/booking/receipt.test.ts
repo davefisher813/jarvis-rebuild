@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { escapeIcsText, foldIcsLine, icsStamp, buildIcs, safeZone, receiptWords, buildReceipt, cancelWords, buildCancellation, icsUid } from "./receipt";
+import { escapeIcsText, foldIcsLine, icsStamp, buildIcs, safeZone, receiptWords, buildReceipt, cancelWords, buildCancellation, buildMoved, icsUid } from "./receipt";
 
 const START = Date.parse("2026-09-22T18:00:00.000Z"); // 2pm New York, 11am Los Angeles
 const END = Date.parse("2026-09-22T18:30:00.000Z");
@@ -195,7 +195,7 @@ describe("buildCancellation", () => {
 describe("the way out of a receipt", () => {
   it("gives them one address to tap, rather than asking them to write", () => {
     const { body } = receiptWords({ ...input, cancelUrl: "https://j.example/book/w?cancel=b-1" });
-    expect(body).toContain("Cannot make it? Cancel it here: https://j.example/book/w?cancel=b-1");
+    expect(body).toContain("Cannot make it? Move or cancel it here: https://j.example/book/w?cancel=b-1");
   });
   it("still says to reply, which was true before there was a link and still is", () => {
     const { body } = receiptWords({ ...input, cancelUrl: "https://j.example/book/w?cancel=b-1" });
@@ -204,18 +204,50 @@ describe("the way out of a receipt", () => {
   // The server can only build the link when it knows its own address. Behind a
   // proxy that strips the origin the receipt is still a receipt.
   it("leaves the line out entirely when there is no link to give", () => {
-    expect(receiptWords(input).body).not.toContain("Cancel it here");
+    expect(receiptWords(input).body).not.toContain("cancel it here");
     expect(receiptWords(input).body).toContain("reply to this email");
   });
   it("carries it through the whole message, not just the words", () => {
     const r = buildReceipt({ ...input, cancelUrl: "https://j.example/book/w?cancel=b-1" });
-    expect(r.body).toContain("Cancel it here");
+    expect(r.body).toContain("cancel it here");
     // And into the calendar entry's own description, which is where somebody
     // looking at the event later will go.
-    expect(r.attachment.content).toContain("Cancel it here");
+    expect(r.attachment.content).toContain("cancel it here");
   });
   // A cancellation does not need a way out of itself.
   it("a cancellation carries no cancel link", () => {
-    expect(buildCancellation({ ...input, cancelUrl: "https://j.example/x" }).body).not.toContain("Cancel it here");
+    expect(buildCancellation({ ...input, cancelUrl: "https://j.example/x" }).body).not.toContain("cancel it here");
+  });
+});
+
+// A MEETING THE GUEST MOVED THEMSELVES (fine:81). The calendar file is the same event, numbered past the last one they were sent.
+describe("the moved confirmation", () => {
+  const NEW = { ...input, startMs: START + 86_400_000, endMs: END + 86_400_000 };
+  const m = buildMoved({ ...NEW, wasStartMs: START, sequence: 1, cancelUrl: "https://j.example/book/w?cancel=b-1" });
+  it("leads with the new time and says the old one once", () => {
+    expect(m.subject.startsWith("Moved: Meeting, now ")).toBe(true);
+    expect(m.body).toContain("has moved.");
+    expect(m.body.match(/It was /g)).toHaveLength(1);
+    expect(m.body).toContain("That time is free again.");
+  });
+  it("replaces the event the confirmation made, and a calendar will take it", () => {
+    expect(m.attachment.content).toContain("UID:" + icsUid("b-1"));
+    expect(m.attachment.content).toContain("SEQUENCE:1");
+    expect(m.attachment.content).toContain("METHOD:PUBLISH");
+    expect(m.attachment.content).not.toContain("STATUS:CANCELLED");
+  });
+  it("a second move is numbered past the first, and never below one", () => {
+    expect(buildMoved({ ...NEW, sequence: 2 }).attachment.content).toContain("SEQUENCE:2");
+    expect(buildMoved({ ...NEW }).attachment.content).toContain("SEQUENCE:1");
+  });
+  it("a cancellation after a move is numbered past the move", () => {
+    expect(buildCancellation({ ...NEW, sequence: 2 }).attachment.content).toContain("SEQUENCE:3");
+  });
+  it("still gives the one address that moves or cancels it, and goes to the guest alone", () => {
+    expect(m.body).toContain("Move or cancel it here: https://j.example/book/w?cancel=b-1");
+    expect(m.to).toBe("ada@example.com");
+  });
+  it("has no dash in it", () => {
+    expect(m.subject + m.body).not.toMatch(/[\u2013\u2014]/);
   });
 });

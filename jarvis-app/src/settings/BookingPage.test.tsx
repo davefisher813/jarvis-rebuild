@@ -316,3 +316,38 @@ describe("BookingPage", () => {
     });
   });
 });
+
+// WHAT A GUEST CAN CHANGE (fine:81). The owner's two controls, drawn only where the booking server keeps the policy.
+describe("BookingPage, what a guest can change", () => {
+  beforeEach(() => { localStorage.clear(); resetToasts(); });
+  const KEPT = { ...LINK, policy: { noticeHours: 24, maxMoves: 1 } };
+
+  it("is not drawn when the server has nowhere to keep it, and nothing else on the page changes", async () => {
+    render(<BookingPage onBack={() => {}} {...published([])} />);
+    expect(await screen.findByText("Booked So Far")).toBeInTheDocument();
+    expect(screen.queryByText("What a Guest Can Change")).toBeNull();
+  });
+
+  it("is not drawn before there is a link either", () => {
+    render(<BookingPage onBack={() => {}} {...noDays} readLinkImpl={async () => null} readBookingsImpl={async () => null} />);
+    expect(screen.queryByText("What a Guest Can Change")).toBeNull();
+  });
+
+  it("shows the server's policy, takes it onto this phone, and says it in a sentence", async () => {
+    render(<BookingPage onBack={() => {}} {...published([])} readLinkImpl={async () => KEPT} />);
+    expect(await screen.findByText("What a Guest Can Change")).toBeInTheDocument();
+    expect(screen.getByText("A guest can cancel until 24 Hours before a meeting, and can move it once")).toBeInTheDocument();
+    expect(readBookingSettings().changeNoticeHours).toBe(24);
+    expect(readBookingSettings().maxMoves).toBe(1);
+  });
+
+  it("publishes the policy with the link, and only then", async () => {
+    const saveLinkImpl = vi.fn(async (s: { changeNoticeHours: number; maxMoves: number | null }) => ({ ...LINK, policy: { noticeHours: s.changeNoticeHours, maxMoves: s.maxMoves } }));
+    render(<BookingPage onBack={() => {}} {...published([])} readLinkImpl={async () => KEPT} saveLinkImpl={saveLinkImpl as never} />);
+    await screen.findByText("What a Guest Can Change");
+    expect(saveLinkImpl).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Republish" }));
+    await waitFor(() => expect(saveLinkImpl).toHaveBeenCalledTimes(1));
+    expect(saveLinkImpl.mock.calls[0]![0]).toMatchObject({ changeNoticeHours: 24, maxMoves: 1 });
+  });
+});
