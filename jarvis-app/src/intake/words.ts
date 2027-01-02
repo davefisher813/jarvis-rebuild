@@ -69,6 +69,14 @@ export const HAND_OFF_SAYS = {
   close: "He tapped Hand It to the Team. Nothing here is his approval of a change.",
 } as const;
 
+/** What his assistants read when he hands over a door that cannot wake anyone yet (hub/doors.ts, 0110). The settings are on the server and
+ *  are named here by NAME only: no value, no address and no key is ever in the app. No screen draws these. */
+export const DOOR_NEEDS: Record<string, string> = {
+  wake_email: "The server needs JARVIS_WAKE_EMAIL_KEY, JARVIS_WAKE_EMAIL_FROM and JARVIS_WAKE_EMAIL_TO, from a mail provider account with a verified sender.",
+  webhook: "The server needs that door's JARVIS_KNOCK_<NAME>_URL (https, a public name) and JARVIS_KNOCK_<NAME>_TOKEN.",
+  claude_task: "The server needs that door's start key, JARVIS_KNOCK_<NAME>_TOKEN.",
+};
+
 /** What his assistants read when he takes back a message he wrote in the Room (hub/roomEdits.ts, 27 December 2026). It is posted as a
  *  cancellation in reply to the message, the first lines of that message are quoted under it, and no screen draws it. */
 export const ROOM_SAYS = {

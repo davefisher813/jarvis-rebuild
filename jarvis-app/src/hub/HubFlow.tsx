@@ -63,7 +63,7 @@ import StageSheet from "./StageSheet";
 import { isYours } from "./WorkSection";
 import RoomScreen from "./RoomScreen";
 import { useRoomRefresh, type RoomFreshness } from "./useRoomRefresh";
-import { ackFlag, agentHub, cancelWork, roomJobs, roomState, settleFlag, type AgentHub, type RoomJobs, type RoomState } from "./hubClient";
+import { ackFlag, agentHub, cancelWork, roomJobs, roomState, settleFlag, wakeProofBoard, type AgentHub, type RoomJobs, type RoomState, type WakeProofBoard } from "./hubClient";
 import type { JobUndo } from "../chat/tools/jobUndo";
 import { ROOM_WORDS } from "./hubWords";
 import { useAgentRequests } from "../chat/tools/useChatTools";
@@ -130,6 +130,8 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   const [jobs, setJobs] = useState<RoomJobs | null>(null);
   // The one state (0084, 0085): who is here and what needs a look. Without it the Room and the Hub draw as they did before.
   const [state, setState] = useState<RoomState | null>(null);
+  // Last night's wake check (0111). Read beside the rest and waited on by nothing; a server without it, or a read that fails, draws nothing.
+  const [wakeProof, setWakeProof] = useState<WakeProofBoard | null>(null);
   const [fresh, setFresh] = useState<RoomFreshness | null>(null);
   const [adding, setAdding] = useState(false);
   const [asking, setAsking] = useState<WorkQuestion | null>(null);
@@ -165,6 +167,8 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
     // simply not drawn, and nothing else on the Hub depends on it.
     // The hub (0078): the room, each assistant's check-in and tiers. Without it the Room says it opens once assistants are connected.
     const [r, w] = await Promise.all([hubOverview(client), continuityOverview(client), room, cards, who]);
+    // Last night's wake check (0111), asked after the page's own reads and waited on by nothing.
+    void wakeProofBoard(client).then((b) => { if (b) setWakeProof(b); }, () => {});
     setWork(w.ok ? w.value : null);
     // An answer with nothing in it is no overview: reading it threw, and the page stayed on its bars for good.
     if (r.ok && r.value) {
@@ -561,7 +565,7 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
         <><RecentWork client={client} refresh={refreshKey} open={actionId=>setScreen({kind:"receipt",actionId})}/>
         <AgentsTab connections={overview.connections} aiOn={aiOn} adminOff={adminOff} canToggle={!!profile} onToggleAI={() => void toggleAI()}
           onOpenAgent={(id) => setScreen({ kind: "agent", id })} onAdd={() => setAdding(true)} onSweep={() => void sweep()} sweeping={sweeping} work={work} onOpenQuestion={openQuestion} onOpenRequest={openRequest} onOpenWork={openWork}
-          hub={hub} state={state} onOpenRoom={() => { if (hub) setScreen({ kind: "room" }); else showToast({ message: ROOM_WORDS.closed }); }} /></>
+          hub={hub} state={state} proof={wakeProof} onOpenRoom={() => { if (hub) setScreen({ kind: "room" }); else showToast({ message: ROOM_WORDS.closed }); }} /></>
       )}
       {overview && client && tab === "review" && (
         <ReviewTab client={client} overview={overview} projectId={projectId} onPickProject={setProjectId} segment={segment} onSegment={setSegment} offline={offline} taskOptions={taskOptions}

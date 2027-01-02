@@ -214,6 +214,7 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
   const wake = req.quietRoom || NO_LEAD.has(method) ? null
     : await leadRoom(deps, owner, conn, seat, method);
   const out = method === "room.wait" ? await roomWait(deps, owner, conn, (await entry) ? { ...p, wait_seconds: 0 } : p, cid, began)
+    : method === "knock.wait" ? await knockWait(deps, owner, conn, p, cid, began)
     : await dispatch(method, p, owner, conn, cid, deps);
   await again;
   if (!out.body || typeof out.body !== "object" || Array.isArray(out.body)) return out;
@@ -226,7 +227,7 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
 /** What never leads with the intake: what hands it over or answers it itself, an acknowledgement, what is over the moment it is done, and an app's
  *  own feed, which is no assistant's. */
 const NO_ENTRY: ReadonlySet<AgentMethod> = new Set([
-  "checkin", "intake", "intake.answer", "intake.undo", "intake.section", "room.ack", "wake.open", "connection.revoke", "record.push",
+  "checkin", "intake", "intake.answer", "intake.undo", "intake.section", "room.ack", "wake.open", "knock.wait", "connection.revoke", "record.push",
 ]);
 
 /** The intake this call is to lead with, if its seat is coming in. `claim` says whether it is this call's to hand over, and writes that down. */
@@ -292,7 +293,7 @@ export function roomPage<T>(messages: T[], waiting: unknown): { messages: T[]; m
 }
 
 /** The methods that never lead with the Room under 0083: the wait hands it over itself, an ack is the answer to it. */
-const NO_LEAD: ReadonlySet<AgentMethod> = new Set(["room.wait", "room.ack", "wake.open", "connection.revoke"]);
+const NO_LEAD: ReadonlySet<AgentMethod> = new Set(["room.wait", "room.ack", "wake.open", "knock.wait", "connection.revoke"]);
 
 /** The lead: 0083's delivery when the database has it, and 0080's take only when it does not. A 0083 database with nothing owed
  *  leads with nothing; falling through to the take there would hand the same message over twice. */
@@ -625,6 +626,7 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
       return page.more ? { ...out, body: { ...(out.body as Record<string, unknown>), messages: page.messages, more: page.more } } : out;
     }
     case "room.wait":
+    case "knock.wait":
       return fail("UNAVAILABLE", cid); // answered before the switch: it needs to know when the call began
     case "connection.revoke":
       // A person revokes, from JARVIS, signed in as themselves. An agent
@@ -642,6 +644,25 @@ const ROOM_RECEIPT = {
   seat: "Leave it out unless two runtimes share this key; acknowledge with the seat that was handed the message",
   rule: "Only ids acknowledge, never the cursor; an unacknowledged message is handed over again, so deduplicate by id",
 } as const;
+
+// THE POLL DOOR'S PICKUP (0110, 29 December 2026). An assistant that runs on its own machine cannot be started by any server: its loop asks
+// here, "is a knock waiting for me?", and the call is held open like room.wait so the answer comes the moment one is. Each look is one
+// short call to the database (continuity_knock_wait), which marks the knock picked up and writes the time down; the pause between two
+// looks is here, so a waiting machine keeps nothing open in the database. It answers which message to read and grants nothing: the message
+// is still handed over and confirmed by the seat itself, as every message is. A database without 0110 answers UNAVAILABLE.
+async function knockWait(deps: GatewayDeps, owner: string, conn: string, p: Record<string, unknown>, cid: string, began: number): Promise<GatewayResponse> {
+  const now = () => (deps.now ? deps.now() : new Date()).getTime();
+  const until = Math.min(now() + (deps.sleep ? ((p.wait_seconds as number | undefined) ?? 0) : 0) * 1000, began + LIMITS.waitEndsMs);
+  for (;;) {
+    const r = await deps.rpc("continuity_knock_wait", { p_owner: owner, p_connection: conn, p_seat: typeof p.seat === "string" ? p.seat : "" });
+    if (r.error) return fail("UNAVAILABLE", cid);
+    const body = r.data as { waiting?: unknown; door?: unknown } | null;
+    // A knock, a refusal, no door to wait at, or the time is up: the answer as the database gave it.
+    if (errorOf(r.data) || !body || body.waiting === true || body.door !== true || now() + KNOCK_LOOK_MS > until || !deps.sleep) return answer(r, cid);
+    await deps.sleep(KNOCK_LOOK_MS);
+  }
+}
+const KNOCK_LOOK_MS = 1000;
 
 interface RoomMessage { id: string; from_connection: string | null; at: string }
 

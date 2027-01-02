@@ -9,6 +9,7 @@
 //   /?open=hub&what=question&id=<uuid>     the Hub, that question's own sheet
 //   /?open=hub&what=request&id=<uuid>      the Hub, that request's own card
 //   /?open=hub&what=trouble&id=<uuid>      Needs You, at that line
+//   /?open=needs                           Needs You itself (0112: two events about to overlap lead that page)
 //
 // `open` is still the place, so a phone running an older build of the app lands where it always did. An address with no id, or one
 // whose kind does not belong in its place, is the place and no more. Nothing here grants anything: a tap opens a page.
@@ -16,7 +17,8 @@
 // Pure, and shared by the sender (api/_pingWorker.ts builds the address) and the phone (push/usePhonePings.ts reads it). What a tap
 // still owes the screen is push/pingOwed.ts.
 
-export type PingPlace = "room" | "hub";
+/** needs: the Needs You page itself, for a moment his phone left the server (0112) that has no id the server could name, a clash. */
+export type PingPlace = "room" | "hub" | "needs";
 export type ThingKind = "message" | "question" | "request" | "trouble";
 export interface PingThing { kind: ThingKind; id: string }
 export interface PingTarget { place: PingPlace; thing: PingThing | null }
@@ -33,7 +35,7 @@ function params(url: string): URLSearchParams | null {
 /** Where an alert's address points, or null for anything else. Only the two places a ping is ever about. */
 export function placeOf(url: string): PingPlace | null {
   const open = params(url)?.get("open");
-  return open === "room" || open === "hub" ? open : null;
+  return open === "room" || open === "hub" || open === "needs" ? open : null;
 }
 
 /** The place, and the one thing in it when the address names one that belongs there. */

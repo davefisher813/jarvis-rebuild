@@ -7,6 +7,9 @@ import { ackFlag, answerQuestion, questionSeen, roomState, settleFlag, type Room
 import QuestionSheet from "../hub/QuestionSheet";
 import { STATE_WORDS, flagLines, needsHim, type FlagLine } from "../hub/agentState";
 import OptionsSheet from "../shared/OptionsSheet";
+import { doorTrouble, roomDoors, type DoorTrouble } from "../hub/doors";
+import { leaveMoments, momentsOf } from "../deliver/moments";
+import { HAND_OFF, HANDED, handOff, wasHanded } from "../shared/handOff";
 import { moveReceipts, reverseReceipt, SECTION_NAME } from "../email/sections";
 import { setAsked, setListed } from "../shell/shelfCount";
 import { useOptionalSession } from "../auth/AuthProvider";
@@ -29,7 +32,7 @@ import { promptFact } from "../email/followUp";
 import { tokenOf } from "./EmailToday";
 import { fit, pressing, rankNeeds, type Need } from "./needsQueue";
 import { laneOf } from "../deliver/lanes";
-import { nextLikelyOpen } from "../deliver/opens";
+import { nextLikelyOpen, readOpens, usualGap } from "../deliver/opens";
 import { handed, setHandover, type Handing } from "../deliver/handover";
 import { dropNeedsNow, setNeedsNow, type NeedsNow } from "../deliver/queue";
 import { urgencyFor } from "../tasks/grouping";
@@ -122,6 +125,10 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,finish,owner,
   const [questions,set]=useState<WorkQuestion[]>([]);
   const [state,setState]=useState<RoomState|null>(null);
   const [looking,look]=useState<FlagLine|null>(null);
+  // A DOOR THAT CANNOT WAKE ITS ASSISTANT (0110). The server says which of its doors lacks a setting; no tap of his can set one, so the
+  // line's fix is Hand It to the Team. A server that does not say (no 0110, or nothing reported) draws nothing.
+  const [doorsOff,setDoorsOff]=useState<DoorTrouble[]>([]);
+  const [doorOpen,setDoorOpen]=useState<DoorTrouble|null>(null);
   // THE INTAKE'S ONE LINE (Dave, 24 December 2026: "I don't see anybody going and looking at the schedule and then bringing it to my
   // attention, ever."). Everything his assistants raised is one line here, never one line each; a tap lists them.
   const [raisedAll,setRaised]=useState<RaisedFinding[]>([]);
@@ -189,7 +196,9 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,finish,owner,
       const room=roomState(supabase as unknown as RpcClient).then(r=>{if(!live) return; if(r.ok) setState(r.value); setUnread(!r.ok);},()=>{if(live) setUnread(true);});
       // What his assistants raised from his own day at check-in (0093). A database without it answers an error and nothing is drawn.
       const digest=intakeDigest(supabase as unknown as RpcClient).then(r=>{if(live && r.ok) setRaised(r.value.raised);},()=>{});
-      return Promise.all([room,digest]);
+      // Which doors the server says cannot work yet (0110). A server that tells no doors, or does not say, answers nothing and no line is drawn.
+      const doors=roomDoors(supabase as unknown as RpcClient).then(d=>{if(live) setDoorsOff(doorTrouble(d));},()=>{});
+      return Promise.all([room,digest,doors]);
     };
     // The allowance line above counts too, so its read (the same one, shared) is waited on with the rest.
     void Promise.all([load().catch(()=>{}),looks(),readAllowance(token).catch(()=>null)]).then(()=>{ if(live) setSeen(true); });
@@ -233,6 +242,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,finish,owner,
     // Handled is the first button on the sheet this line opens; with their answer on the thread it keeps which message settled it, as that button does.
     ...(waiting && openWaiting ? {swipe:{rail:"Handled",menu:"Mark Handled",run:()=>{ setFollow(l=>l.filter(x=>x.id!==f.id)); void markHandled(waiting,f.id,{...(f.answered ? {by:{kind:"reply" as const,...f.answered}} : {}),after:readWaiting}).then(ok=>{ if(!ok) readWaiting(); }); }}} : {})});
   // An action nobody can check holds its job until he says which way it went; the watchdog stopping is trouble that must show.
+  for(const d of doorsOff) lines.push({key:"door:"+d.key,about:"door:"+d.key,cls:"blocker",kind:"assistant",title:d.title,why:d.why,list:"look",open:()=>{fail("");setDoorOpen(d);}});
   for(const l of looks) lines.push({key:"flag:"+l.id,about:"flag:"+l.id,cls:l.act==="settle" ? "decision" : "blocker",kind:"assistant",title:l.lines[0],...(l.lines[1] ? {why:l.lines[1]} : {}),
     ...(l.act==="settle" ? {blocks:true} : {}),...(l.id==="watchdog" ? {always:true} : {}),list:"look",open:()=>{fail("");look(l);}});
   for(const q of questions) { const at=q.deadline ? Date.parse(q.deadline) : NaN, held=(q.blocked_work?.length ?? 0)>0;
@@ -305,6 +315,12 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,finish,owner,
   const handKey=handing ? [handing.about,handing.sign,handing.title,handing.why,handing.lane].join("|") : "";
   useEffect(()=>{ setHandover(handing); if(handing && !countOnly) handed(owner,handing,day); },[handKey,countOnly,owner,day]);
   useEffect(()=>()=>setHandover(null),[]);
+  // THE SAME LANE WITH THE APP SHUT (0112, deliver/moments.ts). Once this list has read everything, the moments at which a clock time would
+  // interrupt him are left with the server: ids, times and a kind, never a word. The list replaces the last, so what is answered or moved is
+  // taken off before it is sent. A server without 0112 is asked once and nothing here changes.
+  const moments=ready ? momentsOf([...(clash ? [{about:clash.about,due:clash.at,clock:true,list:"clash"}] : []),...queue],now,usualGap(readOpens(owner))) : null;
+  const momentsKey=moments ? moments.map(m=>m.kind+m.ref+m.due).join("|") : null;
+  useEffect(()=>{ if(moments && supabase) void leaveMoments(client,owner,moments); },[momentsKey,owner]);
   // A TAPPED ALERT ABOUT TROUBLE OPENS THIS PAGE AT THAT LINE (27 December 2026, line 27 of his list; push/pingOwed.ts). The shell opened
   // Needs You; the flag the alert named is taken by the copy of this list that is drawn, never the one counting behind the conversation.
   // What needs a look is read once more first, because the page may be older than the alert. On the page, the line is gone to and
@@ -349,6 +365,10 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,finish,owner,
       ...(looking.act==="settle" ? [{key:"yes",icon:"check" as const,label:STATE_WORDS.happened,onClick:()=>void settle(looking.id,"happened")},{key:"no",icon:"cancel" as const,label:STATE_WORDS.didNot,onClick:()=>void settle(looking.id,"didNot")}]
         : looking.act==="ack" ? [{key:"seen",icon:"check" as const,label:STATE_WORDS.gotIt,onClick:()=>void settle(looking.id,"seen")}] : []),
       {key:"hub",icon:"ai",label:STATE_WORDS.open,onClick:()=>{look(null);hub();}},
+    ]} />}
+    {doorOpen && <OptionsSheet title={doorOpen.title} onClose={()=>setDoorOpen(null)} rows={[
+      {key:"hand",icon:"send" as const,label:wasHanded(doorOpen.says) ? HANDED : HAND_OFF,value:doorOpen.why,onClick:()=>{ const d=doorOpen; setDoorOpen(null); if(!wasHanded(d.says)) void handOff(d.says,"Needs You"); }},
+      {key:"hub",icon:"ai",label:STATE_WORDS.open,onClick:()=>{setDoorOpen(null);hub();}},
     ]} />}
     {raisedOpen && raised.length>0 && <OptionsSheet title={raisedHead(raised.length)} onClose={()=>setRaisedOpen(false)} rows={[
       ...raised.map(f=>{ const l=raisedLine(f,titleOf,new Set(raised.map(r=>r.by)).size>1); const k=kindOfKey(f.key); return {key:f.key,icon:kindMark(k==="task"?"task":k==="reminder"?"reminder":k==="event"||k==="clash"?"event":k==="waiting"?"person":k==="question"||k==="request"?"decision":"assistant"),label:l.title,...(l.words ? {words:l.words} : {}),value:l.detail,onClick:()=>openRaised(f)}; }),

@@ -31,7 +31,8 @@ import ChatBox, { type ChatBoxHandle } from "../box/ChatBox";
 import { MessageMarks, useMessageMenu } from "../chat/MessageMenu";
 import { quoteOf } from "../chat/types";
 import { useLongPress } from "../shared/useLongPress";
-import { picks, pickKey, roomDoors, REACH_WORDS, type Door } from "./doors";
+import { picks, pickKey, roomDoors, withDoor, REACH_WORDS, type Door } from "./doors";
+import { useRoomMarksSync } from "./roomMarksSync";
 import RowMenuButton from "../shared/RowMenuButton";
 import { usePicture } from "../box/usePicture";
 import { readBox, type BoxFile } from "../box/keep";
@@ -93,6 +94,9 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   // WHO HE IS TALKING TO (27 December 2026, hub/doors.ts): each named agent is one he can pick, and a connection several of them share is
   // shown as them. The names and what his message does on the way to each are the server's own (its doors, and who is here), read when the
   // Room opens and when his assistants change. A server that has no doors to tell draws his assistants as it did.
+  // His stars, pins and reactions on Room messages go with him to his other phone (0113, hub/roomMarksSync.ts). A server without it
+  // is asked once and they stay on this phone, as before.
+  useRoomMarksSync(client, owner);
   const [doors, setDoors] = useState<Door[] | null>(null);
   useEffect(() => { let on = true; void roomDoors(client).then((d) => { if (on) setDoors(d); }, () => {}); return () => { on = false; }; }, [client, live.length]);
   const choices = useMemo(() => picks(live, doors, state), [agents, doors, state]);
@@ -172,8 +176,9 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   // A connection several named agents share is shown as them here too, each by whether its own session is holding the line.
   const who = whoLines(live, state, now).flatMap((w) => {
     const named = choices.filter((c) => c.id === w.id && c.seat);
-    if (named.length === 0) return [w];
-    return named.map((c) => ({ ...w, id: c.key, name: c.name, ...(c.reach === "here" ? (w.state.text.startsWith("Here") ? {} : { state: { text: "Here Now" }, at: "" }) : w.state.text.startsWith("Here") ? { state: { text: "Away" }, at: "" } : {}) }));
+    // 0110: an assistant that is away and whose door the server says cannot work yet reads so, never as merely away.
+    if (named.length === 0) return [withDoor(w, choices.find((c) => c.id === w.id))];
+    return named.map((c) => withDoor({ ...w, id: c.key, name: c.name, ...(c.reach === "here" ? (w.state.text.startsWith("Here") ? {} : { state: { text: "Here Now" }, at: "" }) : w.state.text.startsWith("Here") ? { state: { text: "Away" }, at: "" } : {}) }, c));
   });
   const flags = flagLines(state, now);
   const waiting = (jobs?.waiting ?? []).map((r) => waitingCard(r, now));

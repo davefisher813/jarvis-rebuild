@@ -845,7 +845,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     destinationAsked();
     closeSide();
     if (where === "room") { goHome(); setWithAgents(true); }
-    else if (thing?.kind === "trouble") sideDoors.needs();
+    else if (where === "needs" || thing?.kind === "trouble") sideDoors.needs();
     else jump(() => { brainIntent.fire("aihub"); setActive("brain"); });
   });
   const spot = active + ":" + (agents ? "agents" : thread ?? "");

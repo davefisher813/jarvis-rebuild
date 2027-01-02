@@ -196,7 +196,8 @@ function plainWords(title, body, tag) {
   const kind = String(tag || "").split(":")[0];
   const open = "Open HAiGEN to See It";
   if (kind === "trouble" || kind === "test") return { title, body };
-  if (kind === "question" || kind === "request") return { title, body: open };
+  // A moment (0112) is the same: its title is the kind ("A Question Is Due Soon") and the server holds no word of his to send.
+  if (kind === "question" || kind === "request" || kind === "moment") return { title, body: open };
   if (kind === "message") return { title: "New Message", body: open };
   return { title: "HAiGEN", body: body ? open : "" };
 }

@@ -33,6 +33,8 @@ revoke all on function public.room_knock_kick() from public, anon, authenticated
 drop trigger if exists room_knock_kick on public.agent_room_message;
 create trigger room_knock_kick after insert on public.agent_room_message
 for each row when ((new.author_kind='user' and new.to_kind in ('everyone','agent'))
-  or (new.author_kind='agent' and new.to_kind='agent' and new.purpose in ('question','assignment')))
+  or (new.author_kind='agent' and new.to_kind='agent' and new.purpose in ('question','assignment'))
+  -- 0110: an assistant's question or assignment to everyone can call a door by its leading @Name. Harmless before 0110: nothing is due.
+  or (new.author_kind='agent' and new.to_kind='everyone' and new.purpose in ('question','assignment') and left(ltrim(new.body),1)='@'))
 execute function public.room_knock_kick();
 commit;

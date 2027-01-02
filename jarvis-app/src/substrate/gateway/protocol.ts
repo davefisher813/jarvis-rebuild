@@ -46,6 +46,9 @@ export const AGENT_METHODS = [
   "offer.urgent",
   // The wake email (0089): the one-use ID a wake email carried, spent once. It says which message to read and grants nothing.
   "wake.open",
+  // The poll door (0110): a machine on its own loop asks "is a knock waiting for me?" and the server writes down when it was picked up.
+  // Held open up to 20 seconds, like room.wait. It says which message to read and grants nothing.
+  "knock.wait",
   // The automatic intake (0093; Dave, 24 December 2026: "when an agent goes into HAiGEN there's a handful of things it automatically does
   // initially, right away"). checkin leads with it; `intake` reads it again; each finding is answered once, by one assistant.
   // Since 27 December 2026 an assistant is handed it whatever it calls first (entry.ts), answers several findings in one call, and takes an
@@ -566,6 +569,7 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
   },
   "room.ack": { type: "object", fields: { ids: uuids(200), seat: SEAT }, optional: ["seat"] },
   "wake.open": { type: "object", fields: { wake: { type: "string", min: 32, max: 32, pattern: /^[0-9a-f]{32}$/ } } },
+  "knock.wait": { type: "object", fields: { wait_seconds: { type: "integer", min: 0, max: 20 }, seat: SEAT }, optional: ["wait_seconds", "seat"] },
   // `after` is a block's own `next` ("late_and_due:12"): the findings a capped block did not carry, twelve at a time.
   intake: { type: "object", fields: { after: { type: "string", min: 3, max: 24, pattern: /^(now|late_and_due|idle|waiting_on_him):\d{1,5}$/ }, seat: SEAT }, optional: ["after", "seat"] },
   // One finding, or several at once in `answers`. Which of the two is the handler's to ask for: a tool whose schema is a choice is refused by
@@ -590,7 +594,7 @@ export type HubTier = "free" | "ask" | "never";
 export const ACTION_OF: Partial<Record<AgentMethod, HubAction>> = {
   inbox: "read", resume: "read", "rules.resolve": "read", board: "read", preflight: "read", "request.status": "read",
   intake: "read", "intake.answer": "read", "intake.undo": "read", "intake.section": "read",
-  "room.post": "talk", "room.read": "talk", "room.wait": "talk", "room.ack": "talk", "wake.open": "talk",
+  "room.post": "talk", "room.read": "talk", "room.wait": "talk", "room.ack": "talk", "wake.open": "talk", "knock.wait": "talk",
   ask: "ask", answer: "ask", "question.applied": "ask",
   claim: "coordinate", release: "coordinate", "handoff.offer": "coordinate", "handoff.accept": "coordinate", "handoff.decline": "coordinate",
   "claim.start": "coordinate", "effect.begin": "coordinate", "effect.settle": "coordinate", "offer.urgent": "coordinate",
@@ -613,7 +617,7 @@ export const GOES_ON_WHEN_STOPPED: readonly AgentMethod[] = [
   "claim", "release", "handoff.offer", "handoff.accept", "handoff.decline", "ask", "answer", "question.applied",
   "preflight", "request.status", "request.withdraw", "stage",
   "checkin", "room.post", "room.read", "room.wait", "room.ack",
-  "claim.start", "effect.settle", "wake.open", "intake", "intake.answer", "intake.undo", "intake.section",
+  "claim.start", "effect.settle", "wake.open", "knock.wait", "intake", "intake.answer", "intake.undo", "intake.section",
 ];
 
 export const REQUEST_SCHEMA: Schema = {
