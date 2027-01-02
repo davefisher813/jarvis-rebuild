@@ -40,7 +40,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { createPortal } from "react-dom";
 import { refileWith, type Undo } from "./refile";
 import PageHeader from "../shared/PageHeader";
-import { ArrowDown, CornerUpLeft, Volume2, X as XClose } from "../shared/icons";
+import { ArrowDown, CornerUpLeft, Type, Volume2, X as XClose } from "../shared/icons";
 import { RecordDoor, type JobProof } from "../core/recordViews";
 import { continuityOverview } from "../hub/hubClient";
 import { STAGE_WORDS } from "../hub/stages";
@@ -49,6 +49,7 @@ import { clearAbout, openChat, readAbout, useAboutRecord, type AboutRecord } fro
 import ConversationTools from "./ConversationTools";
 import { jumpToMessage, openChatTool, oweJump } from "./chatTools";
 import { clearReply, giveReply, replyForModel, takeReply, useReply } from "./replyTo";
+import { answeredWith, cameToNothing, insteadOf, onlySaid, setInstead, takesOn, takeThePlaceOf, turnOf, useInstead } from "./inPlaceOf";
 import { readFrom, type Quoted } from "./quoted";
 import { readKeepThat } from "./keepThat";
 import HandoverLine from "./HandoverLine";
@@ -57,7 +58,7 @@ import { useFreshLists } from "../data/useFreshLists";
 import { COACH_THREAD } from "./coachThread";
 import { COACH_PRIVATE, COACH_UNREAD, coachInstructions, coachScene } from "../gym/coach";
 import { healthIsPrivate } from "../categories/privateAreas";
-import { actOf, askOf, canUndo, CARD_MS, CUT_OFF_MS, didThings, filledIn, isOpen, jobsOf, keepAct, wasCutOff, type Ask, type AskOption } from "./ask";
+import { actOf, askOf, canUndo, CARD_MS, CUT_OFF_MS, didThings, filledIn, isOpen, jobsOf, keepAct, saidBy, wasCutOff, type Ask, type AskOption } from "./ask";
 import AskLine, { PlanLine, type LineAct } from "./AskLine";
 import { useAsks } from "./useAsks";
 import { useIdeas } from "./useIdeas";
@@ -114,7 +115,7 @@ import AskCard from "./AskCard";
 import { clashWords, homeZone, repairFor, trueClashes } from "../schedule/reality";
 import type { HoldVerdict } from "../core/picks";
 import { canShow, FILES_ROOM, goesByLink, lately, show, type SentFile } from "./pictures";
-import { takePasted } from "./pastedWords";
+import { mostlyPasted, takePasted } from "./pastedWords";
 import { changedSince } from "./heldSince";
 import ChatBox, { type ChatBoxHandle, type Sent } from "../box/ChatBox";
 import { chatBegun, fileOf, dropFile, type BoxFile } from "../box/keep";
@@ -154,7 +155,8 @@ import { removeLogged, setScene } from "../capture/logSpokenSet";
 import type { ChatMessage } from "./ChatService";
 import { hashPayload } from "../substrate/canonical";
 import type { Json } from "../substrate/contracts";
-import { ENTITY_CHAT, type ChatProvenance } from "./types";
+import type { ItemData } from "@core";
+import { ENTITY_CHAT, quoteOf, type ChatProvenance } from "./types";
 import type { EventItem } from "../schedule/types";
 import type { SheetCategory } from "../tasks/screens/TaskSheet";
 import { emit } from "../events";
@@ -221,6 +223,7 @@ const TRAINING = "training";
 const ROOM = [{ kind: "room", id: "room", label: "Open The Room" }];
 
 const offline = () => navigator.onLine === false;
+const NONE_GONE: ReadonlySet<string> = new Set();
 /** A job in his words. The rest of a long one is in the conversation that goes with it. */
 const LONG_JOB = 4_000;
 /** Things one card holds: the longest season on one sheet of paper, and then some. */
@@ -324,6 +327,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const about = useAboutRecord(owner);
   /** The message his next line answers (replyTo.ts), named above the box until he sends it or takes it off. */
   const replying = useReply(thread);
+  /** The earlier line his next one is sent in place of (inPlaceOf.ts), named above the box until he sends it or keeps both. */
+  const changing = useInstead(boxKey);
+  /** What is being taken the place of, out of sight while what takes its place is on the way. */
+  const [gone, setGone] = useState<ReadonlySet<string>>(NONE_GONE);
   // DETAIL B: a task, an event or a person named in the conversation opens in the one reading sheet, over it, and Close comes back to this line.
   const [record, setRecord] = useState<RecordRef | null>(null);
   const open = useCallback((kind: string, id: string) => {
@@ -358,9 +365,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // THE BOX (box/ChatBox.tsx) holds his words; this screen hears of them when he sends. Unsent words are in it again when he comes back.
   const box = useRef<ChatBoxHandle>(null);
   // Something he picked for the box (an old message to change, a starter). Words already there are never lost to it.
-  const putInBox = (text: string) => {
+  const putInBox = (text: string, pasted?: true) => {
     const was = box.current?.draft();
-    if (!box.current?.give({ text }, true)) return;
+    if (!box.current?.give({ text, ...(pasted ? { pasted: text } : {}) }, true)) return;
     box.current.focus();
     if (was && (was.text.trim() || was.files.length) && was.text !== text) showToast({ message: "Your Unsent Words Were Set Aside", actionLabel: "Undo", onAction: () => { box.current?.give(was, true); } });
   };
@@ -674,7 +681,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     busy: capturing,
   });
   // The box answers one thing at a time: a message he picks to reply to takes the place of the question he had opened.
-  useEffect(() => { if (replying) setAnswering(null); }, [replying]);
+  useEffect(() => { if (replying) { setAnswering(null); setInstead(boxKey, null); } }, [replying]);
   // The ask he was answering has been settled, here or on his other device: the box is only the box again.
   useEffect(() => { if (answering && !isOpen(askOf(msgs.find((m) => m.id === answering.id)))) setAnswering(null); }, [msgs, answering]);
   // What was being done when the app went away goes on from where its record stands (asks.ts, resume). Once for each conversation opened.
@@ -1004,10 +1011,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     atFoot.current = true;
     setBack(null);
     // The message it answers goes with it from here, so what he picks while this one waits its turn is the next line's.
-    const reply = takeReply(thread);
+    // Sent in place of an earlier line (inPlaceOf.ts). One from another day is only where its words came from, and somebody else's words that he put right in a place are
+    // still somebody else's.
+    const reply = takeReply(thread), on = insteadOf(boxKey), first = on ? msgs.find((x) => x.id === on.id) : undefined, was = first && !isEarlier(first) ? first : undefined;
     let s: Saying;
-    try { s = sayNext(boxKey, { ...m, reply }, m.again?.id, true); }
+    try { s = sayNext(boxKey, { ...m, pasted: m.pasted ?? (was?.data.pasted && mostlyPasted(m.text, was.data.text) ? m.text : null), reply, instead: was ? takesOn(was) : null }, m.again?.id, true); }
     catch (e) { if (reply) giveReply(thread, reply); throw e; }
+    setInstead(boxKey, null);
     // WHAT HE SAYS IS NEVER AN ANSWER TO A CARD (26 December 2026: his next message turned down every card he had not got to). A card stays
     // where it is until he taps it, or tells it never mind. Words he sends while he is answering one belong to that one.
     if (answering) { answers.current.set(s.id, answering.id); setAnswering(null); }
@@ -1100,7 +1110,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   };
 
   /** Answered before the line is read for what it holds: a no to the card that was open, a bare mark, an undo. */
-  const settle = async (text: string, history: ChatMessage[], of: Quoted | null): Promise<boolean | string> => {
+  const settle = async (text: string, history: ChatMessage[], of: Quoted | null, lineId: string): Promise<boolean | string> => {
     // WHAT HE SAYS TO THE CARD THAT WAS OPEN WHEN HE BEGAN THE LINE answers it, typed or spoken, as the tap does (saidToCard.ts). The ones folded under it are
     // left where they are. A yes is only the card's when nothing else was said after it, or when he opened it himself.
     // Said to one message, it is about that one: the card he answers is that card, wherever it stands, and what is taken back is what that line did.
@@ -1108,7 +1118,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const since = open ? history.slice(history.indexOf(open) + 1).some((m) => m.data.role === "jarvis" && !askOf(m)) : false;
     if (open && asked && to && !(since && !was!.his && "yes" in to)) {
       spoke.current = true;
-      await saidTo(open, asked, to);
+      await saidTo(open, saidBy(asked, lineId), to);
       if ("which" in to) await records(asked.options ? "Which one? · Tap it, or say it" : `${asked.title} · Yes or no`);
       if ("wait" in to) await records("Take your time · Nothing has changed");
       // "Yes, and add buy eggs": the card is answered, and the rest is a line of his like any other.
@@ -1596,6 +1606,34 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     }
   };
 
+  /** An earlier line is being taken the place of in this turn. */
+  const replacing = useRef(false);
+  /** What an earlier line did is taken back and it leaves, with this one in its place. A line that was itself waiting to take one hands that on. Where `ready` says no,
+   *  what the first did stands for now, and this one still has its place to take. Hands back the card the first was the answer to, which asks again. */
+  const standFor = async (first: string, line: string, ready: () => Promise<boolean>): Promise<string | undefined> => {
+    replacing.current = true;
+    let at: string | undefined = first, able: boolean | undefined, asksAgain: string | undefined;
+    for (let n = 0; at && n < 20; n++) {
+      const list = await chat.list(), was = list.find((m) => m.id === at), told = answeredWith(list, at);
+      if (was && !cameToNothing(list, at) && !(able ??= await ready())) break;
+      setGone((g) => new Set([...g, ...turnOf(list, at!).map((m) => m.id)]));
+      if (was) await takeThePlaceOf(at, { list: () => chat.list(), undo: (id) => asks.undo(id), now: Date.now, leave: async (m) => {
+        const left = await chat.remove(m.id);
+        // His own words are never gone for good: they wait in the Trash with everything else he took out. What he sent with them goes on with the new line.
+        if (left && m.data.role === "user") await trash?.keep({ id: m.id, entityType: ENTITY_CHAT, data: { ...left.data, files: undefined } as unknown as ItemData, deletedAt: new Date().toISOString() });
+      } });
+      if (told && await asks.reopen(told.id)) asksAgain = told.id;
+      at = was?.data.instead;
+    }
+    await chat.mark(line, { instead: at });
+    return asksAgain;
+  };
+  /** Somebody can read this line now: the AI can be asked, or code is sure of it. */
+  const canRead = async (text: string, line: Parameters<typeof readied>[1]): Promise<boolean> => {
+    if ((aiOn() && !offline()) || multiline(text)) return true;
+    const l = await readied(text, line);
+    return (await wholeLine(text, l.desk, l.c, l.asked)).every((p) => p.read.kind !== "unsure" && p.read.kind !== "unread");
+  };
   /** `retryOf` answers words that are in the thread already: a line tried again, one that was being held (`held`), or one the app was closed on. `pin`:
    *  the one he picked, of several his words fit. `line`: the message they came from. `at`: when he said them. */
   const send = async (retryOf?: string, say_?: Saying, o: { pin?: string; line?: string; at?: number; held?: { l: Later; id: string }; doc?: "pull" | "sum" } = {}): Promise<"held" | "went" | "there"> => {
@@ -1608,7 +1646,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const pasted = !!pastedWords.current && text.includes(pastedWords.current);
     if (!pasted) pastedWords.current = null;
     const from = o.line ?? say_?.id ?? [...msgs].reverse().find((m) => m.data.role === "user" && m.data.text === text)?.id ?? crypto.randomUUID();
-    const with_ = say_ || o.doc ? [] : (msgs.find((m) => m.id === from)?.data.files ?? []).filter(canShow);
+    // Sent in place of an earlier line, it still answers what that one answered, the picture that went with it goes with this one, and so do his marks.
+    const was = say_?.instead, along = was?.files ?? [];
+    if (was) setGone(new Set(turnOf(msgs, was.id).map((m) => m.id)));
+    const with_ = o.doc ? [] : (say_ ? along : msgs.find((m) => m.id === from)?.data.files ?? []).filter(canShow);
     lineNow.current = { id: [from, o.pin, o.doc, o.held?.l.left?.join("\n")].filter(Boolean).join(":"), n: 0, text, ...(say_?.files.length || with_.length ? { sent: from } : {}) };
     const line = { text, from, pasted, at: new Date(o.at ?? Date.now()), about: o.held ? (o.held.l.about ?? null) : about, ...(o.pin ? { pin: o.pin } : {}), ...(o.held ? { held: o.held } : {}), ...(o.doc ? { doc: o.doc } : {}) };
     spoke.current = false;
@@ -1641,19 +1682,30 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     try {
       if (say_) {
         setSaying(boxKey, say_.id, "saving");
-        const files = say_.files.map((f) => ({ name: f.name, mime: f.mime, held: f.id }));
+        const files = [...say_.files.map((f) => ({ name: f.name, mime: f.mime, held: f.id })), ...along], reply = say_.reply ?? was?.reply;
         // Pasted words are kept as pasted: they may be somebody else's, and nothing in them is ever taken for his own (tools/own.ts).
-        const said = { role: "user" as const, text, ...(files.length ? { files } : {}), ...(pasted ? { pasted: true as const } : {}), ...(say_.reply ? { reply: say_.reply } : {}) };
-        if (files.length) holdOwed(say_.id);
+        const said = { role: "user" as const, text, ...(files.length ? { files } : {}), ...(pasted ? { pasted: true as const } : {}), ...(reply ? { reply } : {}), ...(was ? { instead: was.id, ...(was.star ? { star: was.star } : {}), ...(was.pin ? { pin: was.pin } : {}) } : {}) };
+        if (say_.files.length) holdOwed(say_.id);
         // Saved with a picture: the picture is owed to the line before the line leaves this list, so there is no moment when nothing holds it.
-        const stored = await chat.append(said, draw(said, say_.id), (ok) => { if (!ok) { setSaying(boxKey, say_.id, "failed"); return; } if (files.length) owe(boxKey, say_.id, say_.files); savedIt(boxKey, say_.id); }).then(() => true, () => false);
+        const stored = await chat.append(said, draw(said, say_.id), (ok) => { if (!ok) { setSaying(boxKey, say_.id, "failed"); return; } if (say_.files.length) owe(boxKey, say_.id, [...say_.files, ...along.map((f) => ({ ...f, id: f.path!, bytes: 0 }))]); savedIt(boxKey, say_.id); }).then(() => true, () => false);
         // Refused: the line comes off the page and goes back to him (the effect below), and the one note above the box says so. A second notice for
         // the same thing stood over the first and told him to check a connection that was fine.
         if (!stored) { setMsgs((list) => list.filter((m) => m.id !== say_.id)); setSaying(boxKey, say_.id, "failed"); return "went"; }
       }
       try {
-        const history = await reload();
+        let history = await reload();
         if (turn.current !== mine) return "went";
+        // HE CHANGED AN EARLIER LINE AND SENT IT AGAIN (inPlaceOf.ts). Where nobody can read the new one yet, what the first did stands until somebody can.
+        const first = history.find((m) => m.id === from)?.data.instead;
+        let toldTo: string | undefined;
+        if (first) {
+          const again_ = await standFor(first, from, async () => !!o.held || pasted || canRead(text, { ...line, history }));
+          history = await reload();
+          if (turn.current !== mine) return "went";
+          // The first one was his answer to a card, which asks again: this one is said to it. A question with no gap to fill takes whatever he says.
+          const a = askOf(history.find((m) => m.id === again_));
+          if (again_ && a) { if (a.kind === "question" && a.fill === undefined) toldTo = again_; else upThen.current = { id: again_, his: true }; }
+        }
         // What every reader below is given: his line spelled out, with the talk around it gone (plainWords.ts). `text` is what he typed, and is what is kept, held and
         // sent on. Read only here: his words are on the screen by now, and nothing he sends waits to be drawn until it has been read.
         const heard = pasted ? text : bareWords(text, todayISO());
@@ -1663,7 +1715,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         // SAID TO A QUESTION. He opened it and answered in his own words, or what he said is only what it asked for (onlyAnswer.ts).
         const of = readFrom(history, from, line.at.getTime()), card = askOf(of?.to);
         // A question of the app's that he answers from its own message, in words that are not one of its ways on, is answered with them.
-        const askedId = (say_ ? answers.current.get(say_.id) : undefined) ?? (of && card && isOpen(card) && (card.kind === "question" || card.kind === "choice") && !saidToCard(card, heard) ? of.to.id : undefined);
+        const askedId = toldTo ?? (say_ ? answers.current.get(say_.id) : undefined) ?? (of && card && isOpen(card) && (card.kind === "question" || card.kind === "choice") && !saidToCard(card, heard) ? of.to.id : undefined);
         if (say_) answers.current.delete(say_.id);
         let bare: string | null = null;
         const before = history.slice(0, history.findIndex((m) => m.id === from)), last = before.map((m) => m.data.role).lastIndexOf("user");
@@ -1674,7 +1726,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           return !!bare;
         })), said_to = askOf(to_);
         if (to_ && isOpen(said_to) && !pasted) {
-          await asks.words(to_.id, said_to, text);
+          await asks.words(to_.id, saidBy(said_to, from), text);
           // One of his agents asked it: the answer is theirs.
           if (said_to.by) { spoke.current = true; await team.tell(said_to, { key: "", label: text, say: text }, to_.id); return "went"; }
           if (said_to.fill !== undefined) return (await send(filledIn(todayISO(new Date(said_to.at)) === todayISO() ? said_to.fill : datedFrom(said_to.fill, todayISO(new Date(said_to.at))), bare ?? text), undefined, { line: from })) === "held" ? "held" : "went";
@@ -1688,7 +1740,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         }
         if (!pasted && whole && !line.about && await followList(heard, before, of, () => readied(text, { ...line, history }))) return there();
         if (!pasted && !line.about && await sayASet(heard)) return there();
-        const settled = !pasted && whole ? await settle(heard, history, of) : false;
+        const settled = !pasted && whole ? await settle(heard, history, of, from) : false;
         if (settled === true) return there();
         if (settled) return (await send(settled, undefined, { line: from })) === "held" ? "held" : "went";
         // "Ask this again", said to a question of his, is that question.
@@ -1730,6 +1782,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       return ended === "went" && inPlace.current ? (inPlace.current as { used: boolean }).used ? "there" : "went" : ended;
     } finally {
       underway.current--;
+      if (was || replacing.current) { replacing.current = false; setGone(NONE_GONE); }
       clearTimeout(clock);
       if (marked.current === from) { marked.current = null; endTurn(boxKey, from); }
       inPlace.current = null;
@@ -1738,6 +1791,31 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       if (say_?.files.length) { releaseOwed(say_.id); payUp.current(); }
     }
   };
+  /** EDIT AND RESEND: his words are in the box again, and what he sends stands for the line they came from. One from another day is only a start for a new one. */
+  const changeLine = (m: ChatMessage) => {
+    clearReply(thread);
+    setAnswering(null);
+    putInBox(m.data.text, m.data.pasted);
+    setInstead(boxKey, isEarlier(m) || m.data.files?.some((f) => !f.path) ? null : { id: m.id, text: quoteOf(m.data.text) });
+  };
+  /** TRY AGAIN: what the first try said leaves when there is a second. What it did, and what it asks of him, stands. */
+  const again = async (line: ChatMessage) => {
+    const had = new Set(msgs.map((m) => m.id)), first = onlySaid(msgs, line.id);
+    setGone(new Set(first.map((m) => m.id)));
+    try {
+      await send(line.data.text, undefined, { line: line.id });
+      const came = turnOf(await chat.list(), line.id).filter((m) => !had.has(m.id));
+      if (came.length && !came.some((m) => m.data.provenance?.later || m.data.provenance?.kind === "error" || m.data.text === "Stopped")) for (const m of first) await chat.remove(m.id);
+    } catch { /* the first answer is there as it was */ } finally { setGone(NONE_GONE); }
+  };
+  // The line his next one is for is gone, or is another day's by now, or he cleared the box and left: what he says next is a new line.
+  const opened_ = useRef(false);
+  useEffect(() => {
+    if (!msgs.length) return;
+    const on = insteadOf(boxKey), l = on ? msgs.find((m) => m.id === on.id) : undefined;
+    if (on && (!l || isEarlier(l) || (!opened_.current && !box.current?.draft().text.trim()))) setInstead(boxKey, null);
+    opened_.current = true;
+  }, [msgs, boxKey]);
   const sendRef = useRef(send);
   sendRef.current = send;
   // One he picked that stands for words is answered like a line of his, once nothing else is being answered.
@@ -1749,7 +1827,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const [back, setBack] = useState<"words" | "file" | null>(null);
   useEffect(() => {
     const s = said_.find((x) => x.state === "failed");
-    if (s && box.current?.give({ text: s.text, files: s.files, pasted: s.pasted, was: { id: s.id, text: s.text, files: s.files.map((f) => f.id), to: null } })) { saidIt(boxKey, s.id); if (s.reply) giveReply(thread, s.reply); setBack(s.text ? "words" : "file"); }
+    if (s && box.current?.give({ text: s.text, files: s.files, pasted: s.pasted, was: { id: s.id, text: s.text, files: s.files.map((f) => f.id), to: null } })) { saidIt(boxKey, s.id); if (s.reply) giveReply(thread, s.reply); if (s.instead) setInstead(boxKey, { id: s.instead.id, text: quoteOf(s.instead.text) }); setBack(s.text ? "words" : "file"); }
   }, [said_, boxKey, thread]);
   // The app was closed while a line was being saved. It is said again as it was, under the same id, so it is the same line however often it is done, and
   // what it makes is made once. One that got there and has something under it is only let go of here.
@@ -2145,15 +2223,15 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const isEarlier = useCallback((m: ChatMessage) => main && Date.parse(m.data.ts) < morning && !going(msgs, m), [main, morning, msgs]);
   const openPast = useCallback(() => setPast(true), []);
   const earlier = msgs.filter(isEarlier);
-  const shown = main ? msgs.filter((m) => !isEarlier(m)) : msgs;
+  const shown = (main ? msgs.filter((m) => !isEarlier(m)) : msgs).filter((m) => !gone.has(m.id));
   // The newest answer wears its actions. Try Again is there only for the AI's own words: a receipt or an answer read from his records
   // would come out the same, and asking twice for a change could make it twice.
   const newestAnswer = shown.at(-1)?.data.role === "jarvis" ? shown.at(-1) : undefined;
-  const askedBefore = newestAnswer?.data.provenance?.kind === "ai" ? [...shown].reverse().find((m) => m.data.role === "user")?.data.text ?? null : null;
+  const askedBefore = newestAnswer?.data.provenance?.kind === "ai" ? [...shown].reverse().find((m) => m.data.role === "user") ?? null : null;
   // A KEY REDRAWS THE BOX, NEVER THE THREAD: the lines are kept as drawn until the conversation itself changes. What a line can do is read from
   // `now`, so a kept line never acts on an old page.
-  const now = useRef({ send, openMessageFiling, checkHold, onOpen, putInBox, tap, fileByHand, goNow, handAct });
-  now.current = { send, openMessageFiling, checkHold, onOpen, putInBox, tap, fileByHand, goNow, handAct };
+  const now = useRef({ again, openMessageFiling, checkHold, onOpen, changeLine, tap, fileByHand, goNow, handAct });
+  now.current = { again, openMessageFiling, checkHold, onOpen, changeLine, tap, fileByHand, goNow, handAct };
   const onSend = useCallback((m: Sent) => now.current.tap(m), []);
   const onStop = useCallback(() => thinking?.abort(), [thinking]);
   const lookAgain = useCallback((m: ChatMessage) => now.current.checkHold(m), []);
@@ -2166,8 +2244,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       refs={refsOf(m)}
       {...(onOpen ? { onOpen: (k: string, id: string) => now.current.onOpen?.(k, id) } : {})}
       {...(brainMemory ? { onFile: (x: ChatMessage) => now.current.openMessageFiling(x) } : {})}
-      {...(m.data.role === "user" ? { onEdit: (x: ChatMessage) => now.current.putInBox(x.data.text) } : {})}
-      {...(m.id === newestAnswer?.id && !busy ? { onAgain: askedBefore ? () => void now.current.send(askedBefore) : null } : {})}
+      {...(m.data.role === "user" ? { onEdit: (x: ChatMessage) => now.current.changeLine(x) } : {})}
+      {...(m.id === newestAnswer?.id && !busy ? { onAgain: askedBefore ? () => void now.current.again(askedBefore) : null } : {})}
       holdCheck={lookAgain}
     />
   );
@@ -2287,7 +2365,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             switch carry neither: their words say where they are moved. */}
         {(retryText || (handText && canHandOff())) && !busy && (
           <div className="chip-row chat-refs">
-            {retryText && <button type="button" className="chip chip-act" onClick={() => void send(retryText)}>Try Again</button>}
+            {retryText && <button type="button" className="chip chip-act" onClick={() => { const l = [...shown].reverse().find((m) => m.data.role === "user" && m.data.text === retryText); void (l ? again(l) : send(retryText)); }}>Try Again</button>}
             {handText && canHandOff() && <button type="button" className="chip chip-act" onClick={() => { const w = handText; void handOff(w, "The Conversation").then((ok) => { if (ok) setHandText(null); }); }}>{HAND_OFF}</button>}
           </div>
         )}
@@ -2360,6 +2438,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       {replying && <div className="chat-about" data-replying>
         <button type="button" className="chat-about-name" onClick={() => jumpToMessage(replying.id)}><CornerUpLeft className="ic" /><span className="chat-about-words">Replying to {replying.role === "user" ? "You" : "HAiGEN"}: {replying.text}</span></button>
         <button type="button" className="shell-btn" aria-label="Stop Replying" onClick={() => clearReply(thread)}><XClose className="ic" /></button>
+      </div>}
+      {/* The line his next one is sent in place of. The X keeps both. */}
+      {changing && <div className="chat-about" data-changing>
+        <button type="button" className="chat-about-name" onClick={() => jumpToMessage(changing.id)}><Type className="ic" /><span className="chat-about-words">In Place of: {changing.text}</span></button>
+        <button type="button" className="shell-btn" aria-label="Keep Both" onClick={() => setInstead(boxKey, null)}><XClose className="ic" /></button>
       </div>}
       {about && <div className="chat-about">
         <button type="button" className="chat-about-name" onClick={() => onOpen?.(about.kind, about.id)}><KindGlyph kind={kindOf(about.kind)} /><span className="chat-about-words">About {about.label}</span></button>

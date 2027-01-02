@@ -1442,7 +1442,9 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
     // "Call the plumber tomorrow", with calling the plumber on his list and no day on it: it gets the day.
     if (x.kind === "task" && x.date && !x.reminder && !x.recurrence && !x.bill && !x.alsoOn?.length && !c.part) {
       const same = open(await desk.tasks()).filter((t) => !t.data.due && !t.data.recurrence && !t.data.bill && !t.data.reminder && plainName(t.data.text) === plainName(x.title));
-      if (same.length === 1) return doing({ kind: "edit", of: "task", items: [{ id: same[0]!.id, title: same[0]!.data.text }], set: { act: "due", due: x.date } });
+      // "Buy cones", and a little later "buy cones for Saturday too": that is another one, and the first keeps to itself.
+      const another = c.last.lately.some((x) => x.id === same[0]?.id) && /\s(?:too|as\s+well|also)[\s.!]*$/i.test(text);
+      if (same.length === 1 && !another) return doing({ kind: "edit", of: "task", items: [{ id: same[0]!.id, title: same[0]!.data.text }], set: { act: "due", due: x.date } });
     }
     if (x.kind === "task" && !x.reminder && !x.recurrence && !x.bill) {
       const had = onList(x.title, x.date, await desk.tasks());

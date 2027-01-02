@@ -88,6 +88,13 @@ export const FOLLOWS: Scn[] = [
   S("NB19", B, "something to know, and a task", ["Kim likes oat milk. buy cones"], { add: [["brain_memory", /./, { text: /oat milk$/i }], task(C)] }),
   S("NM03", M, "his week", ["monday film at 9am\ntuesday lift at 7am\nfriday game at 6pm"], { add: [ev(/film/i, MON, "09:00"), ev(/lift/i, TUE, "07:00"), ev(/game/i, FRI, "18:00")] }),
   S("NM04", M, "ingredients under a name stay with the name", ["chili:\nbeans\nbeef\ntomatoes"], { add: [task(/^beans$/i), task(/^beef$/i), task(/^tomatoes$/i)], ask: true, anyNew: true }),
+  // ---- "too" on the end joins it on to the last one ----
+  S("NT01", A, "the same thing, for another day too", ["buy cones", "buy cones for Saturday too"], { add: [task(C), task(C, { due: "2027-01-02" })] }),
+  S("NT02", A, "and for somebody else as well", ["buy cones", "buy cones for the 10U kids as well"], { add: [task(C), task(/^buy cones for the 10U kids$/i)] }),
+  S("NT03", A, "money, twice", ["spent 20 on gas", "spent 12 on coffee too"], { add: [money(/^gas$/i, 2000), money(/^coffee$/i, 1200)] }),
+  S("NT04", A, "two on one day", ["dentist friday at 3pm", "haircut friday at 5pm too"], { add: [ev(/^dentist$/i, FRI, "15:00"), ev(/^haircut$/i, FRI, "17:00")] }),
+  S("NT06", A, "the same thing for another day too, two lines later", ["buy cones", "call the printer", "buy cones for Saturday too"], { add: [task(C), task(P), task(C, { due: "2027-01-02" })] }),
+  S("NT05", A, "one he has already, with a day, said after something else", ["buy tape tomorrow", "call the plumber tomorrow too"], { add: [task(/^buy tape$/i, { due: TOM })], change: [["task", /^call the plumber$/i, { due: TOM }]] }),
   // ---- turned down ----
   S("NR01", A, "nah just forget it, right after", ["buy cones", "nah just forget it"], { add: [] }),
   S("NR02", A, "never mind all that", [THREE, "never mind all that"], { add: [] }),

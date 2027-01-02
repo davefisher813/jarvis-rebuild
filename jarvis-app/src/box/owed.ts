@@ -41,10 +41,10 @@ export function payOwed(key: string, store: FileStore, chat: Keeper): Promise<bo
     let any = false;
     for (const o of read(key)) {
       if (busy.has(o.id)) continue;
-      const up: { name: string; mime: string; path?: string }[] = [];
+      const up: { name: string; mime: string; path?: string; of?: string }[] = [];
       let later = false;
       for (const f of o.files) {
-        if (f.path) { up.push({ name: f.name, mime: f.mime, path: f.path }); continue; }
+        if (f.path) { up.push({ name: f.name, mime: f.mime, path: f.path, ...(f.of ? { of: f.of } : {}) }); continue; }
         const file = await fileOf(f);
         if (!file) { up.push({ name: f.name, mime: f.mime }); continue; }
         try {

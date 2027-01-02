@@ -81,7 +81,8 @@ export interface ChatMessageData {
   /** The words, or some of them, were pasted. They may be somebody else's, so nothing in them is ever taken for his own (tools/own.ts). */
   pasted?: true;
   /** What he sent with the words. `path` is where it is in his storage, once it is there. */
-  files?: { name: string; mime: string; path?: string; /** Until then: which file on this phone it is. */ held?: string }[];
+  files?: { name: string; mime: string; path?: string; /** Until then: which file on this phone it is. */ held?: string;
+    /** The earlier line whose folder it is in: this one was sent in that one's place and took the picture on (chat/inPlaceOf.ts). */ of?: string }[];
   ts: string; // ISO
   /** The bare record of a change whose chat was deleted (R1). It is never drawn in a conversation. */
   receipt?: true;
@@ -96,6 +97,8 @@ export interface ChatMessageData {
   edited?: string;
   /** The message his line answers: enough of it to quote, and its id to go back to it. */
   reply?: ChatQuote;
+  /** He changed an earlier line and sent it again: that line's id, until this one has taken its place (chat/inPlaceOf.ts). */
+  instead?: string;
   /** When he starred it. Starred messages are listed in one place, across every chat. */
   star?: string;
   /** When he pinned it. A pinned message is named at the top of its own conversation. */

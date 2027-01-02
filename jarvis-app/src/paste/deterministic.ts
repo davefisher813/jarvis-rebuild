@@ -494,8 +494,22 @@ const WHICH_DAYS_NIGHT = /\b(?:today|(?:sun|mon|tues|wednes|thurs|fri|satur)day)
 /** "Remind me at 9 that the roster is due Monday": when is 9, and the rest is what he is told then, whole. It was kept as "That the Roster". */
 const TOLD = /^(?:please\s+)?remind\s+me\s+(\S.*?)\s+that\s+(\S+\s+\S.*)$/i;
 const NOTE_LEAD = /^\s*(?:(?:please|can you|could you)\s+)*(note to self\s*[:,.\-]?|note\s*[:,]|note that\b|note\b(?=\s+(?:the|my|our|his|her|their|this|[\w'\u2019-]+['\u2019]s)\s+.*\b(?:is|are|was|were|has|have|had|will|needs?|opens?|closes?|starts?|ends?|changed|changes|costs?|wants?|goes)\b)|(?:new\s+)?ideas?\s*[:\-]|jot (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|write (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|(?:make|take|add|save) a note\s*(?:[:,]|\bthat\b|\bsaying\b|\bto self\b)[:,]?)\s*(.+)$/is;
+/** "Buy cones too", "spent 20 on gas as well": it joins this one on to the last, and is no part of its name (2 January 2027: it was kept as Buy Cones Too, and as a shop called Gas Too).
+ *  "Find out if Marco is coming too" ends on what somebody else does, and "Me Too" is a name. */
+const JOINS_ON = /\s+(?:too|as\s+well|also)$/i, JOINED = /\s(?:too|as\s+well|also)[\s.!]*$/, A_CLAUSE = /\b(?:if|that|who|whether|when|where|what|because|is|are|was|were|has|have|wants?|wanted|does|did|do|will)\b/i;
+function joinedOn(e: ParsedEntity, line: string): string {
+  const rest = e.title.replace(JOINS_ON, "");
+  return rest !== e.title && (e.kind === "task" || e.kind === "event") && JOINED.test(line) && !A_CLAUSE.test(rest) && (e.kind !== "task" || !!e.expense || !!e.bill || /\S\s+\S/.test(rest)) ? rest : e.title;
+}
+/** The same words on the end of where it went, or of what it was for. */
+function joinedMoney(e: ParsedEntity, line: string): ParsedEntity {
+  const x = e.expense;
+  if (!x || !JOINED.test(line)) return e;
+  const merchant = x.merchant.replace(JOINS_ON, ""), what = x.what?.replace(JOINS_ON, "");
+  return merchant === x.merchant && what === x.what ? e : { ...e, expense: { ...x, merchant, ...(what ? { what } : {}) } };
+}
 export function classifyLine(line: string, today: string, ctx: CaptureContext = {}): ParsedEntity {
-  const read = lineAsRead(line, today, ctx), title = hisDayBack(read.title, plainWords(normalizeSpoken(line.trim())), today, ctx.now);
+  const read = joinedMoney(lineAsRead(line, today, ctx), line), title = hisDayBack(joinedOn(read, line), plainWords(normalizeSpoken(line.trim())), today, ctx.now);
   return title === read.title ? read : { ...read, title };
 }
 

@@ -2,7 +2,7 @@
 // against a conversation held in memory and an executor that says what it was asked to do.
 import { describe, it, expect, beforeEach } from "vitest";
 import { Asks, THUMB_MS, type AskDeps, type PlanJob } from "./asks";
-import { askOf, actOf, whichOpen, jobsOf, CARD_MS, CUT_OFF_MS, type Ask } from "./ask";
+import { askOf, actOf, saidBy, whichOpen, jobsOf, CARD_MS, CUT_OFF_MS, type Ask } from "./ask";
 import type { ChatMessage } from "./ChatService";
 import type { ChatProvenance } from "./types";
 import type { ProposalContent } from "./tools/proposals";
@@ -308,5 +308,42 @@ describe("several jobs in one ask", () => {
     await asks.resume(msgs);
     expect(ran).toHaveLength(0);
     expect(ask(id).state).toBe("open");
+  });
+});
+
+describe("the words he answered a card with, changed", () => {
+  const up = async (): Promise<string> => { const r = await asks.place(drop("Call the plumber"), { own: true, seed: "d1" }); return (r as { id: string }).id; };
+  it("a yes is taken back, and the card asks again as it did", async () => {
+    const id = await up(), was = ask(id);
+    now += THUMB_MS + 1;
+    await asks.yes(id, saidBy(was, "u9"));
+    expect(ask(id)).toMatchObject({ state: "done", said: { line: "u9" } });
+    expect(await asks.reopen(id)).toBe(true);
+    expect(undone).toHaveLength(1);
+    expect(ask(id)).toEqual({ ...was, at: now });
+  });
+  it("a no has nothing to take back, and asks again", async () => {
+    const id = await up(), was = ask(id);
+    now += THUMB_MS + 1;
+    await asks.no(id, saidBy(was, "u9"));
+    expect(await asks.reopen(id)).toBe(true);
+    expect(undone).toEqual([]);
+    expect(ask(id)).toMatchObject({ state: "open", title: was.title, act: was.act });
+  });
+  it("one of two answers, and it asks with both again", async () => {
+    const id = await asks.choose("Which Jesse?", [{ key: "a", label: "Jesse Reed", say: "reed" }, { key: "b", label: "Jesse Miller", say: "miller" }], { seed: "c1" }), was = ask(id);
+    expect(await asks.pick(id, saidBy(was, "u9"), "a")).toEqual({ say: "reed" });
+    expect(await asks.reopen(id)).toBe(true);
+    expect(ask(id)).toMatchObject({ state: "open", options: was.options });
+  });
+  it("a tap is no line of his, and an answer one of his agents has is theirs", async () => {
+    const id = await up();
+    now += THUMB_MS + 1;
+    await asks.yes(id, ask(id));
+    expect(await asks.reopen(id)).toBe(false);
+    const q = await asks.choose("Which Field?", [{ key: "a", label: "Main" }], { seed: "q1" });
+    msgs = msgs.map((m) => (m.id === q ? { ...m, data: { ...m.data, provenance: { kind: "records", ask: { ...askOf(m)!, by: "Alfred" } } } } : m));
+    await asks.pick(q, saidBy(ask(q), "u9"), "a");
+    expect(await asks.reopen(q)).toBe(false);
   });
 });

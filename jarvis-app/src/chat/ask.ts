@@ -79,6 +79,9 @@ export interface Ask {
   plan?: { id: string; n: number; after?: number };
   /** `owed`: it is his answer to one of his agents and has not reached them yet. It goes by itself (useTeam.ts). */
   answer?: { key?: string; words?: string; at: number; owed?: true };
+  /** He answered it in words and not with a tap: which line of his that was, and the card as it stood before it, as text. Changed and sent again, that line is said to
+   *  the same card (inPlaceOf.ts; asks.ts, reopen). */
+  said?: { line: string; was: string };
   /** Why it failed, or what it waits on. `look`: the record is not what the card showed, so it has to be drawn again first. */
   error?: string;
   look?: true;
@@ -121,6 +124,9 @@ export const didThings = (m: ChatMessage): boolean => {
   const p = m.data.provenance, a = askOf(m);
   return m.data.role === "jarvis" && !p?.plan && (a ? (a.state === "done" || a.state === "undone") && !!(a.act || a.undo || a.back) : p?.kind === "action");
 };
+
+/** The card, as it is when that line of his answers it. */
+export const saidBy = (a: Ask, line: string): Ask => { const { said: _s, ...was } = a; return { ...was, said: { line, was: JSON.stringify(was) } }; };
 
 /** Is it waiting on him? */
 export const isOpen = (a: Ask | null): a is Ask => a?.state === "open";

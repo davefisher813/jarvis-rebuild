@@ -146,6 +146,23 @@ describe("the file a deleted message carried", () => {
     expect(go).toHaveBeenCalledTimes(1);
   });
 
+  it("a picture a changed line took on stays as long as that line does, and goes when it is gone for good (chat/inPlaceOf.ts)", async () => {
+    // The first line left without its picture, which stands in its folder and is the new line's now.
+    const { store, trash, chat, go, id, was } = await deleted();
+    await trash.keep({ id, entityType: "chat_message", data: { ...was.data, files: undefined } as never, deletedAt: new Date().toISOString() });
+    const next = await chat.append({ role: "user", text: "Here is the receipt for the net", files: [{ name: "receipt.png", mime: "image/png", path: `${U}/${id}/receipt.png`, of: id }] });
+    later(TRASH_DAYS + 1);
+    await trash.tidy();
+    expect(go).not.toHaveBeenCalled();
+    const gone = (await chat.remove(next))!;
+    const entry = { id: next, entityType: "chat_message", data: gone.data as never, deletedAt: new Date().toISOString() };
+    await trash.keep(entry);
+    await (await trash.gone(entry)).settled;
+    expect(go.mock.calls.map(([x]) => x).sort()).toEqual([id, next].sort());
+    expect(trash.filesOwed()).toEqual([]);
+    expect(await store.listForUser(U, "chat_message")).toEqual([]);
+  });
+
   it("is removed once the message ages out of the account's Trash, and a message that carried nothing asks for nothing", async () => {
     const a = account();
     const { trash, go, id } = await deleted(a);

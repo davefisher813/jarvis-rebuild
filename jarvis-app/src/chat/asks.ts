@@ -12,7 +12,7 @@
 // No React and no service in here: everything it touches is handed in, so every rule above is tested without a screen.
 
 import { beginDoing, endDoing, leftDoing } from "./turnMark";
-import { actOf, askOf, askWords, CUT_OFF_MS, isStale, jobsOf, keepAct, openAsks, planNext, wasCutOff, type Ask, type AskOption, type Plan } from "./ask";
+import { actOf, askOf, askWords, canUndo, CUT_OFF_MS, didThings, isStale, jobsOf, keepAct, openAsks, planNext, wasCutOff, type Ask, type AskOption, type Plan } from "./ask";
 import type { Displayed } from "./listFollow";
 import type { ChatMessage } from "./ChatService";
 import type { ChatProvenance } from "./types";
@@ -418,6 +418,19 @@ export class Asks {
     if (this.at.has(id)) return;
     this.at.add(id);
     try { await takeBack(this.d(), id); } finally { this.at.delete(id); }
+  }
+
+  /** The line he answered it with was changed and sent again: what that answer did is taken back, and the card asks again as it did. False: it is not to be had
+   *  back (one of his agents has the answer, or he changed what it made since). */
+  async reopen(id: string): Promise<boolean> {
+    const now = async () => (await this.d().list()).find((m) => m.id === id);
+    let m = await now();
+    if (canUndo(askOf(m), this.d().now())) { await this.undo(id); m = await now(); }
+    const a = askOf(m);
+    if (!m || !a?.said || a.by || a.plan || a.idea?.raised || a.state === "running" || (a.state !== "undone" && didThings(m))) return false;
+    const ask: Ask = { ...(JSON.parse(a.said.was) as Ask), state: "open", at: this.d().now() };
+    await this.settle(id, ask, askWords(ask));
+    return true;
   }
 
   // ---- A PLAN ----

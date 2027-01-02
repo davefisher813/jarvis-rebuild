@@ -7,6 +7,8 @@ export interface BoxFile {
   id: string; name: string; mime: string; bytes: number;
   /** Where it is in his storage, once it is up: a later try starts from here and never sends the picture twice. */
   path?: string;
+  /** The earlier line whose folder it is in (chat/inPlaceOf.ts). */
+  of?: string;
   /** The words an assistant opens it by. */
   line?: string;
 }

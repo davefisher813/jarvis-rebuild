@@ -210,7 +210,7 @@ export class ChatService {
   // HIS OWN HAND ON ONE MESSAGE (26 December 2026). Each of these is one message, by id, in whichever chat it stands, and each tells the open
   // conversation at once. False: it is not there any more.
   /** A star, a pin, a reaction: set, or taken off with `undefined`. */
-  async mark(id: string, fields: Pick<ChatMessageData, "star" | "pin" | "react">): Promise<boolean> {
+  async mark(id: string, fields: Pick<ChatMessageData, "star" | "pin" | "react" | "instead">): Promise<boolean> {
     const row = await this.store.read(this.ownerId, id);
     if (!row || row.entityType !== ENTITY_CHAT) return false;
     // A field taken off is written as null, which the store keeps as "not set": an absent key would leave the old value standing.
