@@ -37,6 +37,7 @@ import { pasteSeenAge, readRecentCaptures, dropCapture, type RecentCapture } fro
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
 import { showToast } from "../shared/toast";
 import AlertWords from "../shared/AlertWords";
+import SwipeAway from "../shared/SwipeAway";
 import { haptics } from "../shared/haptics";
 import { weekdayLongDate, shortDateFromMs } from "../shared/dateFormat";
 import { formatMoney } from "../money/types";
@@ -994,10 +995,10 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
                     )}
                     {/* W8: the fix he just made is his rule from now, said here with its way back. */}
                     {kept?.for === s.id && (
-                      <div className="email-note quiet" role="status" data-kept-rule="">
+                      <SwipeAway id={"kept-rule:" + s.id} sign={kept.words} label="What It Remembered" onAway={() => setKept(null)} className="email-note quiet" role="status" data-kept-rule="">
                         <AlertWords text={kept.words} />
                         <button className="quiet-action" onClick={forgetKept}>Undo</button>
-                      </div>
+                      </SwipeAway>
                     )}
                   </div>
                 );

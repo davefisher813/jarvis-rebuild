@@ -84,6 +84,10 @@ the ones a future session would otherwise get wrong.
   A restore from the Trash puts links back and says how many (`data/trash.ts` `restore`). A held save says Pending, mail in the queue says Queued (`data/heldEntries.ts`).
 - **Twelve settled laws have a machine check with a planted violation** (`laws/settledLaws.test.ts`; what still has none, and why, is `docs/catalog/builders/L.md`).
   Nothing opens a microphone but `speech/mic.ts`. The support address is written in its four places and nowhere else; a fixture's address is invented.
+- **An assistant can ask for a delete and never makes one** (Job 5; `hub/deleteRequest.ts`, 0121): one card on the Hub, his tap moves what still matches to the Trash,
+  with a receipt and Undo. `HubFlow` branches on `record.delete` before the chat's executor. Ship the app before 0121 is run.
+- **The nightly proof's knocks count inside the day's 24** (0110, 0111). One the ceiling held reads "No Wakes Left" and is never a miss. Never exempt a class of knocks
+  from the count: that is a raise. 0110 to 0113 and 0121 are NOT applied live, no night has run, and by-name wake for everyone is not proven (`PING-STATE.md`).
 - 0108 (an assistant's alternative on a request) is NOT applied live. Walks: `tools/speech/rounds.mjs` (8), `buildersA.mjs` (19), `buildersB.mjs` (15), `buildersH.mjs` (33).
 - 0109 (`jarvis_hub_waiting` hands the newest 50 unseen Room messages and `room_more`) is NOT applied live by the session that wrote it. Proof: `tests/hubwaitinglimit.sh` (15).
 
