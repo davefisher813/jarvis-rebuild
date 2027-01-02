@@ -175,6 +175,11 @@ describe("which day", () => {
   ])("%s", (line, date) => {
     expect(read(line)).toMatchObject({ title: "Call Sam", date });
   });
+  it.each([
+    // Said on a Wednesday. Days named in the order they come are in a row, and one that has begun this week is not split over two.
+    ["I'm off Wednesday, Thursday and Friday", "2026-12-30", ["2026-12-31", "2027-01-01"]], ["practice Monday, Wednesday and Friday at 5", "2026-12-28", ["2026-12-30", "2027-01-01"]],
+    ["practice Thursday and Friday at 5", "2026-12-24", ["2026-12-25"]], ["practice Friday and Tuesday at 5", "2026-12-25", ["2026-12-29"]],
+  ])("several days: %s", (line, first, rest) => { expect(classifyLine(line, WED)).toMatchObject({ date: first, alsoOn: rest }); });
   it("a time that has passed today is tomorrow's", () => {
     expect(read("gym 6am", "22:40")).toMatchObject({ kind: "event", title: "Gym", start: "06:00", date: "2026-12-24" });
     expect(read("gym 6am", "05:00").date).toBe(WED);
@@ -208,6 +213,16 @@ describe("a time counted from now", () => {
   });
   it("with no clock to count from it never makes one up", () => {
     expect(classifyLine("call mom in 30 minutes", WED)).toMatchObject({ kind: "task", title: "Call Mom" });
+  });
+});
+
+describe("a line is never so long that it hangs", () => {
+  // Two ways to read the ", " between two days made every day in the list double the work. Forty of them never came back.
+  it("forty days in a row, however they are joined", () => {
+    for (const join of [", ", " ", " and ", ", and ", " / "]) for (const end of ["mornings", "at 5", ""]) {
+      const days = Array.from({ length: 40 }, (_, i) => ["Monday", "Tuesday", "Wednesday", "Thursday"][i % 4]).join(join);
+      expect(classifyLine(`practice ${days} ${end}`.trim(), WED).kind, `${join}|${end}`).toBeTruthy();
+    }
   });
 });
 

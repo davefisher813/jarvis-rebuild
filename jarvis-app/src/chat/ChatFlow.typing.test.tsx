@@ -296,7 +296,9 @@ describe("the front door knows his team", () => {
   it("tells the model who they are, so it can never say there is no team", async () => {
     await start();
     await send("How should a coach plan a deload week for a client?");
-    await wait(1_000);
+    // As long as it takes the machine it runs on: what is asked here is what the model is told, not how soon. `wait` moves only the pretend clock, and with the whole suite beside
+    // it that ran out while the line was still on its way (2 January 2027: asked 70 ms later). This one waits in real time.
+    await act(async () => { await vi.waitFor(() => { expect(ai.complete.mock.calls.length + ai.completeTurn.mock.calls.length).toBeGreaterThan(0); }, { timeout: 20_000, interval: 50 }); });
     const sent = JSON.stringify([...ai.complete.mock.calls, ...ai.completeTurn.mock.calls]);
     expect(sent).toContain("real team of AI agents");
     expect(sent).toContain("Alfred, who runs the team");

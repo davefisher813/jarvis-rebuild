@@ -20,6 +20,7 @@
 import { isDuplicateKey } from "@core";
 import { eligible } from "./freedom";
 import type { TaskData } from "../../notes/types";
+import { titleCase } from "../../shared/casing";
 import { weekdayShortDate } from "../../shared/dateFormat";
 import type { RecordRef } from "./dispatcher";
 import { carryOut, type OwnWrites } from "./carryOut";
@@ -100,7 +101,8 @@ export async function executeProposal(c: ProposalContent, deps: WriteDeps, free?
         const saved = await deps.task(id).catch(() => null), title = plain(saved?.text ?? c.text);
         return {
           ok: true, ...(!saved ? { unverified: true as const } : {}),
-          receipt: `Added: ${title}`,
+          // What was put on it stands on its receipt, as it does on every other one, from the record as it was saved: a day nobody was shown is a day nobody can put right.
+          receipt: [`Added: ${title}`, ...onIt(saved ?? { due: c.due, priority: c.priority }), ...(c.personName && (!saved || saved.personId === c.personId) ? [`About ${plain(c.personName)}`] : [])].join("\n"),
           toast: "Task added",
           refs: [{ kind: "task", id, label: title }],
           undo: () => deps.deleteTask(id),
@@ -177,6 +179,8 @@ export async function executeProposal(c: ProposalContent, deps: WriteDeps, free?
   }
 }
 
+/** The day and the priority a new task has, each on a line of its own. */
+const onIt = (t: { due?: string | null; priority?: string | null }): string[] => [...(t.due ? [`Due ${weekdayShortDate(t.due)}`] : []), ...(t.priority ? [`${titleCase(t.priority)} Priority`] : [])];
 /** The thread's line for an update, from the change that was made. */
 function receiptFor(c: Extract<ProposalContent, { kind: "update_task" }>, ticked: { rolled: boolean; nextDue?: string } | null, title: string, saved: TaskData | null): string {
   const ch = c.change;
@@ -189,5 +193,8 @@ function receiptFor(c: Extract<ProposalContent, { kind: "update_task" }>, ticked
     return due ? `Moved to ${weekdayShortDate(due)}: ${title}` : `Cleared the date: ${title}`;
   }
   if (keys.length === 1 && ch.text !== undefined) return `Renamed: ${title}`;
-  return `Changed: ${title}`;
+  // "Changed: Book the Hotel" said nothing of what was changed. What it says is what the record holds now.
+  const is = saved ?? { due: ch.due ?? undefined, priority: ch.priority ?? undefined };
+  const says = [...(ch.priority !== undefined ? [is.priority ? `${titleCase(is.priority)} Priority` : "No Priority"] : []), ...(ch.done ? ["Done"] : []), ...(ch.due !== undefined ? [is.due ? `Due ${weekdayShortDate(is.due)}` : "No Due Date"] : [])];
+  return `Changed: ${title}${says.length ? ` · ${says.join(" · ")}` : ""}`;
 }

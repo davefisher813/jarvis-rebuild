@@ -16,6 +16,8 @@ conversation itself. Nothing on the menu sends, pays, buys or reaches outside hi
 
 ```
 ChatFlow.askModel             the thread (chat/thread.ts), what the app knows right now, and what of his line is already done
+  ├ inHand (atHand.ts)        what he has, in front of his line: his calendar, his open tasks and reminders, what he waits on, his bills, and the records nearest to
+  │                           what he said, each with its ref, its day and its hours (brief.ts). What does not fit is counted. What he closed to the AI is not there
   └ useChatTools.run          who may see what, which tools are on
       └ runToolTurn           a plain for loop, at most MAX_STEPS (8) model calls
           ├ AIService.completeTurn   POST /api/ai with tool NAMES, never definitions
@@ -36,20 +38,21 @@ Every no goes back to the model as the call's own result, so it can ask a differ
 1. the name is on the menu and he has not turned its kind off;
 2. the turn's budget is not spent;
 3. the input passes the tool's own closed schema (`validate.ts`);
-4. every field shaped like a ref is a ref a search in this conversation returned, or one the thread itself shows (`namedIn`), so a record cannot be
-   made up or pointed at unseen;
+4. every field shaped like a ref is a ref a search in this conversation returned, one the thread itself shows (`namedIn`), or one on the list in front of his
+   line (`atHand.ts`), so a record cannot be made up or pointed at unseen;
 5. a lookup runs; a change is judged against the record as it is now (`propose.ts`) and then takes ONE of three roads, below.
 
 ## The three roads to a change
 
 | Road | When | Where it is decided |
 |---|---|---|
-| **His own words** | Every word that carries the thing, its day, its time and its amount is in a line of his (`own.ts`), and his setting lets it through | `chat/ownRule.ts` `ruleFor`; done by `runOwnWords`, with a receipt and Undo |
+| **His own words** | The thing, its day, its time and its amount are in his lines, in any form he could say them (`own.ts`; `hisWords.ts` for the words, `saidSo.ts` for a number, a day and an hour, `telling.ts` for whether he is telling or asking), and his setting lets it through | `chat/ownRule.ts` `ruleFor`; done by `runOwnWords`, with a receipt and Undo |
 | **His standing grant** | The AI's own idea, on his own task inbox only: add, move, finish. Five uses, thirty days, his 18 December ruling. Never from anything pasted or read off a picture | `freedom.ts`, `limits.ts` |
 | **A card** | Everything else, and always: a delete, a cancel, a bill, a subscription, a message to somebody, a decision taken back | `chat/ask.ts`; his tap is the approval, bound to a hash of exactly what the card says, five minutes, one use (`proposals.ts`, `approval.ts`) |
 
 `approval.ts` is the only module that reaches `execute.ts`, and `writeDeps.ts` the only file in the layer that calls a service write. A record that
-changed since the card was drawn is not written over: the card is drawn again and says what changed. A step that fails puts back the ones before it,
+changed since the card was drawn is not written over: the card is drawn again and says what changed. What the model put on a change that he never said is
+taken off, what he did say is saved, and the model is told what was left off (`left_off`), so nothing he said is lost and nothing he did not say is kept. A step that fails puts back the ones before it,
 and what could not be put back is said.
 
 ## The tools
@@ -58,7 +61,7 @@ and what could not be put back is said.
 
 | Tool | What it returns |
 | --- | --- |
-| `search_items` | Hits across his tasks, reminders, events, notes, people, projects, goals, decisions, files, facts, waiting, bills and spending, each with a ref |
+| `search_items` | Hits across his tasks, reminders, events, notes, people, projects, goals, decisions, files, facts, waiting, bills and spending, each with a ref and, in a few words, its day, hours, place, repeat or amount (`about`) |
 | `read_document` | One record by its ref, whole up to 6,000 characters: a note's words, an event's fields, a mail, a picture or a PDF as itself |
 | `get_schedule` | His events (repeats worked out) and open tasks between two days, at most 31, and what is late when that reaches today |
 | `search_email` | Threads from the connected mail. Search only |
@@ -73,6 +76,10 @@ and what could not be put back is said.
 `capture_decision`, `log_expense`, `add_bill`, `set_money`, `track_waiting`, `save_contact`, `draft_message`, `start_project`, `update_record`,
 `log_health`, `delete_items`. A draft is only ever a draft: he sends it from Messages or the mail draft himself. The exact fields are in
 `registry.ts`, which the server reads too.
+
+Since 28 December 2026: an event with a day and no hour comes back to him as one question with likely hours, asked by the app and not by the model (`build.ts` `askTime`);
+`create_event` and `create_task` carry a note; `update_record` changes words inside a note (`find`, `put`); `log_expense` says what it was for as well as where
+(`what_for`), kept on the record beside where it was, and `update_record` can say it afterwards; a kind of spending only where it is plainly one of his.
 
 **The conversation (tier 1)**
 
@@ -95,17 +102,22 @@ dispatcher: what a lookup returns is text, and text can approve nothing.
   (`turnWords.ts`), and the model is told once to use the tool instead.
 - **An answer that ends nowhere is not shown** (`deadEnds.ts`): "I can't", "I don't have a way to", an offer to do what he plainly asked for, or a
   thing claimed and not done. The model is asked once more with what it missed; after that the job goes to his agents.
-- A turn that ran out of steps or came back empty is asked again, then handed on or held. He is not told to try again.
+- A turn that ran out of steps or came back empty is asked again, then handed on or held. He is not told to try again. Nothing is asked again after a change
+  that was done, a card, a question in taps or a hand-off: what is on the screen has said it.
+- **Where the app had done part of the line already** and the rest turns out to ask for nothing, the model ends with `NOTHING LEFT` (`toolPrompt.ts`). It is never drawn (`liveWords.ts`), and the turn ends on
+  the receipts. Where he did ask for more and nothing came back, that is said.
+- A question in words is only for where there is nothing to choose from. Anything with likely answers is `offer_choices`.
 
 ## Laws and tests
 
 `laws/chatTools.test.ts` holds the roster (a new tool is a decision made there), closed and bounded inputs, no escape hatch (`run_query`, `call_api`),
 one place for reads, one for writes, three roads and no fourth, and the list of what always asks. `everyTool.test.ts` puts every tool through the real
 services and takes it back; `everyChange.test.ts` does the same for every change; `asItStands.test.ts` holds a card to the record as it is;
-`own.test.ts` holds what counts as his words; `deadEnds.test.ts` holds what may never be shown.
+`own.test.ts` and `saidSo.test.ts` hold what counts as his words; `atHand.test.ts` what stands in front of his line; `deadEnds.test.ts` holds what may never be shown.
 
 ## Not built, on purpose
 
 - **Sending, paying, buying, booking.** Nothing in the app can. A send is his tap; the rest goes to his agents, who need his yes too.
 - **The web for the model.** Live facts go to his agents.
-- **Answers word by word.** An answer is checked for a false "done" before he sees any of it.
+- **The model's raw words.** Answers arrive as they are written (27 December 2026, `api/_aiStream.ts`, `liveWords.ts`), a whole sentence at a time, each checked for a
+  false "done" before it is drawn.

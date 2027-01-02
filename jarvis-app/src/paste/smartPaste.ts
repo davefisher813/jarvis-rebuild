@@ -64,7 +64,7 @@ export interface SavedEntity {
   reminder?: { time: string; days?: number[]; repeat?: import("../notes/types").RepeatRule; startDate?: string };
   bill?: { amount: number };
   // "expense": a payment already made, filed in Money's tracker; Undo removes it.
-  expense?: { amountCents: number; merchant: string };
+  expense?: { amountCents: number; merchant: string; /** Its kind, when that is plain. */ category?: string; /** What it was for, when he said that as well as where. */ what?: string };
   personId?: string;
   // More than one contact answered to the line, so nobody was filed and the
   // receipt asks (the Uncertainty Protocol).
@@ -252,6 +252,7 @@ function toCaptureResult(e: ParsedEntity, kind: CaptureResult["kind"]): CaptureR
     // words named ride through to the writer (applyCapture).
     ...(e.estimateMin ? { estimateMin: e.estimateMin } : {}),
     ...(e.end ? { end: e.end } : {}),
+    ...(e.place ? { place: e.place } : {}),
     ...(kind === "event" ? { ...(e.days ? { days: e.days } : {}), ...(e.interval ? { interval: e.interval } : {}), ...(e.nth ? { nth: e.nth } : {}), ...(e.until ? { until: e.until } : {}) } : e.bill && e.interval ? { interval: e.interval } : {}),
     ...(e.category ? { category: e.category } : {}),
   };

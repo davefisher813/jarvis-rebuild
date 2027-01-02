@@ -14,6 +14,8 @@ const HARD = "(?:(?:really|absolutely|just|still|also|actually|definitely)\\s+)*
 const re = (s: string) => new RegExp(s, "i");
 /** "The one thing I need to do tomorrow is", "what I can't forget is to", "the main thing for Monday is". What follows has to be something to do. */
 const THE_THING = re(`(?:^|[,.;!?]\\s+|\\b(?:anyway|so|but|and)\\s+)(?:(?:anyway|anyways|so|but|and|ok|okay)[,\\s]+)*(?:the\\s+|my\\s+)?(?:(?:one|main|only|big|biggest|first|most\\s+important|real|number\\s+one)\\s+)*(?:(?:thing|what)\\s+(?:that\\s+)?i\\s+${HARD}(?:(?:can['\\u2019]?t|cannot|can\\s+not|mustn['\\u2019]?t|shouldn['\\u2019]?t)\\s+forget(?:\\s+to\\s+do)?|(?:need|have|got|gotta|must|should|want|ought)\\s+(?:to\\s+)?(?:do|remember|get\\s+done|take\\s+care\\s+of|not\\s+forget)|(?:keep|always)\\s+forget(?:ting)?)|(?:one|main|only|big|biggest|first|most\\s+important|number\\s+one)\\s+(?:thing|job|task))(?:\\s+(?:for|on|by)?\\s*(${DAY}))?\\s*(?:\\s(?:is|was)(?:\\s+(?:that\\s+)?i\\s+(?:need|have|got)\\s+to|\\s+to)?|\\s*[,:])\\s+(?=${DOES}\\b)`);
+/** "The only thing I have tomorrow is dentist at 3", "all I've got Monday is film at 9": tomorrow he has the dentist at 3. */
+const ALL_I_HAVE = re(`^(?:(?:and|so|but|anyway)[,\\s]+)*(?:(?:the|my)\\s+(?:(?:only|one|main|big|biggest|first|last|next|other)\\s+)*(?:thing|event|appointment|meeting|stop)|all|what)\\s+(?:that\\s+)?i(?:['\\u2019]ve\\s+got|\\s+(?:have|got))(?:\\s+(?:on\\s+)?(${DAY}))?(?:\\s+on\\s+(?:my|the)\\s+(?:calendar|schedule))?\\s+(?:is|are)\\s+(?=\\S)`);
 /** How he is, said before what he has to do. "I'm meeting Kim but I need to call" says something, and stays. */
 const HOW_I_AM = re(`^(?:(?:i['\\u2019]?m|i\\s+am|i\\s+feel|feeling)\\s+|(?=running\\s))(?:(?:so|really|totally|completely|just|a\\s+bit|kinda|pretty|super|too|way)\\s+)*(?:wiped(?:\\s+out)?|tired|exhausted|beat|dead|fried|sick|busy|slammed|swamped|stressed(?:\\s+out)?|behind|running\\s+(?:late|behind)|late|good|fine|ok|okay|spent|drained|half\\s+asleep|losing\\s+it|all\\s+over\\s+the\\s+place|overwhelmed|not\\s+feeling\\s+(?:great|well|good))(?:\\s+(?:today|right\\s+now|tonight))?\\s*(?:,|\\s(?:but|and|so)\\b)+\\s*(?=(?:i\\s+${HARD}(?:need|have|got|gotta|must|should)\\b|remind\\s+me|don['\\u2019]?t\\s+let\\s+me))`);
 const CANT_FORGET = re(`^i\\s+(?:can['\\u2019]?t|cannot|must\\s+not)\\s+forget\\s*[,:]?\\s*(?:to\\s+)?(?=${DOES}\\b)`);
@@ -60,6 +62,8 @@ export function roundIt(line: string, today: string): string {
     const rest = t.slice(thing.index + thing[0].length);
     t = thing[1] && !daysIn(rest.toLowerCase(), today).length ? `${rest.replace(/[.!]+$/, "")} ${thing[1]}` : rest;
   }
+  const have = thing ? null : ALL_I_HAVE.exec(t), has = have && t.slice(have[0].length);
+  if (have && has && (have[1] || /\d/.test(has))) t = `${have[1] && !daysIn(has.toLowerCase(), today).length ? `${have[1]} ` : ""}I have ${has}`;
   // "Add milk too": as well as what is there, and no part of its name.
   t = t.replace(/^((?:please\s+)?(?:add|put)\s+(?!.*\b(?:sun|mon|tues|wednes|thurs|fri|satur)days?\b)\S.*?)\s+(?:too|also|as\s+well)(?=[.!]*$)/i, "$1");
   t = t.replace(WHAT_A, "").replace(HOW_I_AM, "").replace(CANT_FORGET, "").replace(DAY_CALL, "$1$3 $2");

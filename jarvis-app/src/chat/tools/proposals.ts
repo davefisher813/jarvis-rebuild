@@ -264,35 +264,30 @@ export class ProposalStore {
 // Drawn from the content alone, as lines of text: the question first, then the facts of the change, one to a line. A line is never a run of
 // facts joined by a separator (the catalog draws those as spans), and nothing is cut: a task's words show whole, however long.
 
-/** "Fri, Oct 30", and the year only where the day could be taken for another year's: a card must not show 2025 and 2026 as the same day, and a bill due on
- *  January 2 is not "Sat, Jan 2, 2027" on New Year's Eve (1 January 2027). Within six months either way the nearest day of that name is the one meant. */
-function dayLabel(iso: string, now: Date): string {
-  const year = Number(iso.slice(0, 4)), off = Math.abs(new Date(`${iso}T12:00:00`).getTime() - now.getTime()) / 86_400_000;
-  return year === now.getFullYear() || off <= 183 ? weekdayShortDate(iso) : `${weekdayShortDate(iso)}, ${year}`;
-}
-
 const only = (text: string): CardRow => [{ text }];
-const dueRow = (due: string, now: Date, was = ""): CardRow =>
-  [{ text: "Due" }, { text: dayLabel(due, now), edit: { key: "due", kind: "day", value: due, label: "Change the Day" } }, ...(was ? [{ text: was }] : [])];
+/** NO YEAR ON A DUE LINE, EVER (Dave through Alfred, 29 December 2026: "Due Fri, Oct 30, 2026" on a card where the settled words are "Due Fri, Oct 30"). Not across
+ *  New Year's, and not for a day a year off. */
+const dueRow = (due: string, was = ""): CardRow =>
+  [{ text: "Due" }, { text: weekdayShortDate(due), edit: { key: "due", kind: "day", value: due, label: "Change the Day" } }, ...(was ? [{ text: was }] : [])];
 
 /** The card: its question, its lines (a day or a time in them can be tapped), and whether it takes something away. */
-export function cardFace(c: ProposalContent, now: Date = new Date()): { title: string; rows: CardRow[]; danger?: true } {
+export function cardFace(c: ProposalContent): { title: string; rows: CardRow[]; danger?: true } {
   switch (c.kind) {
     case "create_task":
       return { title: "Add this task?", rows: [
         only(c.text),
-        ...(c.due ? [dueRow(c.due, now)] : []),
+        ...(c.due ? [dueRow(c.due)] : []),
         ...(c.priority ? [only(`${titleCase(c.priority)} Priority`)] : []),
         ...(c.personName ? [only(`About ${plain(c.personName)}`)] : []),
       ] };
     case "update_task": {
       const rows = [only(plain(c.title))];
       const ch = c.change;
-      if (ch.done) rows.push(only(c.rollsTo ? `Tick it off for today (repeats, next due ${dayLabel(c.rollsTo, now)})` : "Mark it done"));
+      if (ch.done) rows.push(only(c.rollsTo ? `Tick it off for today (repeats, next due ${weekdayShortDate(c.rollsTo)})` : "Mark it done"));
       if (ch.text !== undefined) rows.push(only(`New words: ${ch.text}`), only(`Old words: ${plain(c.basis.text)}`));
       if (ch.due !== undefined) {
-        const was = c.basis.due ? `(was ${dayLabel(c.basis.due, now)})` : "";
-        rows.push(ch.due === null ? only(`Clear the due date${was ? " " + was : ""}`) : dueRow(ch.due, now, was));
+        const was = c.basis.due ? `(was ${weekdayShortDate(c.basis.due)})` : "";
+        rows.push(ch.due === null ? only(`Clear the due date${was ? " " + was : ""}`) : dueRow(ch.due, was));
       }
       if (ch.priority !== undefined) rows.push(only((ch.priority === null ? "Clear the priority" : `${titleCase(ch.priority)} Priority`) + ` (was ${c.basis.priority ? titleCase(c.basis.priority) : "None"})`));
       return { title: "Change this task?", rows };
@@ -306,8 +301,8 @@ export function cardFace(c: ProposalContent, now: Date = new Date()): { title: s
   }
 }
 
-export function cardLines(c: ProposalContent, now: Date = new Date()): string[] {
-  const f = cardFace(c, now);
+export function cardLines(c: ProposalContent): string[] {
+  const f = cardFace(c);
   return [f.title, ...f.rows.map(rowText)];
 }
 

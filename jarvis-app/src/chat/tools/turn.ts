@@ -31,8 +31,15 @@ export interface TurnDeps {
   /** Told, in words, what is being looked at while a call runs ("Checking your schedule"); null when the turn is over. */
   working?(line: string | null): void;
   recordRead?: (tool: string) => Promise<void>;
+  /** Told, before each change, which events the calls after it in the same step are about to move: two lessons that trade hours never run into each other. */
+  soon?(events: string[]): void;
   maxSteps?: number;
 }
+
+/** The events these calls move to another day or hour, or take off. */
+const moving = (calls: readonly { name: string; input: Record<string, unknown> }[]): string[] =>
+  calls.flatMap((c) => (c.name === "update_event" && typeof c.input.ref === "string" && (c.input.date !== undefined || c.input.start !== undefined) ? [c.input.ref.slice(c.input.ref.indexOf(":") + 1)]
+    : c.name === "delete_items" && Array.isArray(c.input.refs) ? c.input.refs.flatMap((r) => (typeof r === "string" && r.startsWith("event:") ? [r.slice(6)] : [])) : []));
 
 export interface TurnResult {
   text: string;
@@ -126,8 +133,10 @@ export async function runToolTurn(history: AIMessage[], deps: TurnDeps): Promise
       let { turn, text: said, joined, cut } = await ask(step === max);
       // AN EMPTY REPLY IS ASKED AGAIN, ONCE (26 December 2026: "I didn't get an answer back · Try again" on a message the server had
       // answered with a 200). The model sometimes ends a turn with no words and no call. Nothing was done with that reply, so the same
-      // step is asked once more, with a line saying what happened; only a second empty one reaches him. One that declined would decline again.
-      if (turn.toolCalls.length === 0 && !said.trim() && !before && turn.stop !== "refusal" && emptyLeft-- > 0) {
+      // step is asked once more, with a line saying what happened; only a second empty one reaches him. One that declined would decline again. After a change
+      // it made, nothing more to say is what it was told it may say (DONE_NOTE), and asking again only makes it say the receipt twice. So it is with a card,
+      // a choice or a hand-off it put in front of him: the conversation shows it, and there is nothing it owes him beside it.
+      if (turn.toolCalls.length === 0 && !said.trim() && !before && turn.stop !== "refusal" && !outcomes.some((o) => o.state === "done" || o.state === "proposed" || o.talk) && emptyLeft-- > 0) {
         const last = messages.at(-1);
         const nudged: AIMessage[] = last && last.role === "user"
           ? [...messages.slice(0, -1), { role: "user", content: typeof last.content === "string" ? `${last.content}\n\n${EMPTY_AGAIN}` : [...last.content, { type: "text", text: EMPTY_AGAIN }] }]
@@ -152,8 +161,9 @@ export async function runToolTurn(history: AIMessage[], deps: TurnDeps): Promise
       messages.push({ role: "assistant", content: asked });
 
       const results: AIBlock[] = [];
-      for (const call of turn.toolCalls) {
+      for (const [i, call] of turn.toolCalls.entries()) {
         deps.working?.(TOOL_REGISTRY[call.name]?.working ?? null);
+        deps.soon?.(moving(turn.toolCalls.slice(i + 1)));
         const o = await dispatch(call, { ...deps.dispatch, budget });
         if (o.state === "ran" && !o.talk) await deps.recordRead?.(call.name);
         outcomes.push(o);

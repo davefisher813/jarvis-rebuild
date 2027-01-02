@@ -146,6 +146,13 @@ export function doesToWhat(title: string): { ask: string; word: string } | null 
 /** Nothing in it but the word that points: "It", "That", "Do the First One", "Save That". It is never the name of anything. */
 export const onlyPoints = (title: string): boolean => /^(?:just\s+|only\s+)?(?:every|each|this|that)\s+(?:one|time)$/i.test(title.trim()) || /^(?:(?:do|get|save|note|add|keep|put|log|make|remember|handle|finish)\s+)?(?:about\s+)?(?:it|that|this|(?:them|those|these|that|it|this)\s+(?:all|both)|them|those|these|both|(?:all|both)\s+of\s+(?:it|them|those|these|that|this)|(?:this|that)\s+one|(?:the\s+)?(?:first|second|third|fourth|fifth|last|top|other|next)(?:\s+(?:one|ones|two|three|couple|thing|task|item))?)(?:\s+(?:down|too|also))?[.!]*$/i.test(title.trim());
 
+/** WHICH OF WHAT WAS SAID (2 January 2027). "Go through everything we said and put the jobs on my list" was a task called "The Jobs", and "Everything", "The Important
+ *  Ones" and "The Steps" were the same. Words that only say which of the things in front of him he means name none of them. Asked where a thing to do with no
+ *  reminder on it would be called that: "remind me about the camp stuff at 9" names its own. */
+const ANY_OF_THEM = "(?:jobs|tasks|to-?\\s?dos|things?|stuff|items?|ones?|ideas|steps|suggestions|options|recommendations|points|action\\s+items|next\\s+steps|follow-?\\s?ups|rest|others?)";
+const POINTS_BACK = new RegExp(`^(?:all\\s+(?:of\\s+)?)?(?:the|my|our|your|those|these|any\\s+of\\s+the|some\\s+of\\s+the)\\s+(?:(?!(?:for|of|from|to|with|about)\\b)[\\w'\u2019-]+\\s+){0,3}?${ANY_OF_THEM}(?:\\s+(?:(?:that\\s+)?(?:i|we|you|he|she|they)\\b.*|(?:from|in|on|about|for|of|above|below|before|earlier|again|too|also)\\b.*))?[.!]*$|^(?:(?:everything|anything|all)(?:\\s+(?:else|of\\s+(?:it|that|this)|(?:that\\s+)?(?:i|we|you|he|she|they)\\b.*|(?:from|in|on|about|for)\\b.*))?|what(?:ever)?\\s+(?:i|we|you|he|she|they)\\b.*|the\\s+(?:whole|entire)\\s+(?:thing|list|lot))[.!]*$`, "i");
+export const pointsBack = (title: string): boolean => POINTS_BACK.test(title.trim());
+
 const THAT_DAY = /\b(?:on\s+)?that\s+(morning|afternoon|evening|night|day)\b/i;
 /** "Call her that morning": the day the line before was about, written out. */
 export function thatDay(text: string, history: readonly ChatMessage[], today: string): string {

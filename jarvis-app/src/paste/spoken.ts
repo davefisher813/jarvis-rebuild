@@ -44,6 +44,7 @@ const DAY_WORD = "today|tonight|tomorrow|this|next|every|sun|mon|tue|wed|thu|fri
 /** What may stand behind a bare hour said as a word, and nothing else: "at seven tonight", never "at one of the fields". */
 const AFTER_HOUR = `(?=\\s*(?:$|[,.;!?]|-\\s*(?:\\d|${WORD})|(?:to|till|until)\\s+(?:\\d|${WORD}|noon|midnight)|(?:on|for|with|and|then|in\\s+the|at|sharp|or|because|so|but|if|unless|before|after|no|wait|actually|sorry)\\b|(?:${DAY_WORD})))`;
 
+const GROWS = /\b(?:rais(?:e|ed|ing)|went|gone|goes|jump(?:s|ed)?|drop(?:s|ped)?|increas(?:e|ed|es)|lower(?:s|ed)?|grew|grow(?:s|n)?|cut|climb(?:s|ed)?|score|won|lost|bench(?:ed)?|squat(?:ted)?)\b[^,.;]{0,30}$/i;
 /** "Half past ten", "ten thirty", "seven o'clock", "from ten to eleven", "at 1030", "noon to 2": written the way a keyboard writes them. */
 export function clocksSaid(line: string): string {
   let t = line;
@@ -70,7 +71,8 @@ export function clocksSaid(line: string): string {
   // "At 6, no wait, seven": the hour he changed it to is as much an hour as the one he said first.
   t = t.replace(new RegExp(`(\\b\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)?[,.\\s]+(?:(?:oh|no|nah|wait|actually|sorry|make\\s+(?:it|that)|i\\s+mean|i\\s+meant|scratch\\s+that|my\\s+bad|or\\s+rather)\\b[,.\\s]*)+(?:at\\s+)?)(${WORD})\\b${AFTER_HOUR}`, "gi"), (_m, lead: string, h: string) => `${lead}${hourOf(h)}`);
   // The two ends of a stretch: "ten to 11am", "ten to eleven", "5 to seven". "One to one" is a meeting, not an hour.
-  t = t.replace(new RegExp(`\\b(${WORD})(\\s*(?:-|to|till|until)\\s*)(?=\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)\\b|(?:\\d{1,2}(?!\\d)|(?:${WORD})\\b)${NOT_COUNTED})`, "gi"), (all, h: string, to: string, at: number, whole: string) => {
+  // "Move the second one to 3": one of what he was shown, and no hour.
+  t = t.replace(new RegExp(`(?<!\\b(?:first|second|third|fourth|fifth|last|next|that|this|other|which|early|earlier|late|later|same)\\s+(?=one\\b))(?<!\\b(?:move|push|bump|shift|change|switch|make|set|put|reschedule)\\s[^,.;?\\d]{1,50}\\s(?=one\\b))\\b(${WORD})(\\s*(?:-|to|till|until)\\s*)(?=\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)\\b|(?:\\d{1,2}(?!\\d)|(?:${WORD})\\b)${NOT_COUNTED})`, "gi"), (all, h: string, to: string, at: number, whole: string) => {
     const next = new RegExp(`^(\\d{1,2}(?!\\d)|(?:${WORD})\\b)`, "i").exec(whole.slice(at + all.length))?.[1];
     return next && hourOf(next) !== hourOf(h) && isHour(hourOf(next)) ? `${hourOf(h)}${to}` : all;
   });
@@ -79,6 +81,9 @@ export function clocksSaid(line: string): string {
   t = t.replace(/\b(0?[1-9]|1[0-2])([0-5]\d)\s*(am|pm)\b/gi, (_m, h: string, m: string, ap: string) => `${Number(h)}:${m}${ap.toLowerCase()}`);
   t = t.replace(/(?<![$\d:/.])\b(0?[1-9]|1[0-2])([0-5]\d)(\s*(?:-|\bto\b|\buntil\b|\btill\b)\s*)(0?[1-9]|1[0-2])([0-5]\d)\b(?![:\d%])/gi, (all, h: string, m: string, to: string, h2: string, m2: string) =>
     (/^(?:15|30|45)$/.test(m) || /^(?:15|30|45)$/.test(m2) ? `${Number(h)}:${m}${to}${Number(h2)}:${m2}` : all));
+  // "Practice Friday 4 to 530", "430 to 6": only one end of it has minutes. "Went from 8 to 115" is no stretch of a day.
+  t = t.replace(new RegExp(`(?<![$\\d:/.#-])\\b(0?[1-9]|1[0-2])(15|30|45)?(\\s*(?:-|\\bto\\b|\\buntil\\b|\\btill\\b)\\s*)(0?[1-9]|1[0-2])(15|30|45)?\\b(?![:\\d%])${AFTER_HOUR}`, "gi"), (all, h: string, m: string | undefined, to: string, h2: string, m2: string | undefined, at: number, whole: string) =>
+    (!m === !m2 || GROWS.test(whole.slice(0, at)) || ((Number(h2) % 12) - (Number(h) % 12) + 12) % 12 > 8 || (h === h2 && !m2) ? all : `${Number(h)}${m ? `:${m}` : ""}${to}${Number(h2)}${m2 ? `:${m2}` : ""}`));
   t = t.replace(new RegExp(`(\\b(?:at|from|until|till|by)\\s+)(0?[1-9]|1[0-2])(15|30|45)\\b(?![:\\d%])${AFTER_HOUR}`, "gi"), (_m, lead: string, h: string, m: string) => `${lead}${Number(h)}:${m}`);
   // "10 30 to 12 30": a transcript that dropped both colons.
   t = t.replace(/(?<![$\d:/.])\b(0?[1-9]|1[0-2])\s([0-5][05])(\s*(?:-|\bto\b|\buntil\b|\btill\b)\s*)(0?[1-9]|1[0-2])\s([0-5][05])\b(?![:\d%])/gi, (_m, h: string, m: string, to: string, h2: string, m2: string) => `${Number(h)}:${m}${to}${Number(h2)}:${m2}`);
@@ -117,12 +122,19 @@ const MONTH_WORD = "january|jan|february|feb|march|mar|april|apr|may|june|jun|ju
 const nth = (n: number): string => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 const dayOf = (w: string): number | undefined => ORDINAL[w.toLowerCase().replace(/[-\s]+/g, " ")];
 
-/** "January fifth", "the fifth of January", "on the thirtieth". "The first practice" and "the second floor" are not days. */
-function daysSaid(line: string): string {
+/** From the fourth on, "the fourteenth" by itself is a day; "the first", "the second" and "the third" are as often the first of some things, and need a word in front. */
+const LATER_ORDINAL = `(?:twenty|thirty)[- ](?:${ORDINALS.slice(0, 9).join("|")})|${ORDINALS.slice(3).join("|")}|thirtieth`;
+const AFTER_DAY = "(?=\\s*(?:$|[,.;!?]|(?:at|from|to|for|with|and|then|or|instead|please|in\\s+the|around|same|(?:be)?cause|cuz|so|but)\\b))";
+const MOVES = "(?:moved?|push(?:ed)?|bump(?:ed)?|shift(?:ed)?|changed?|switch(?:ed)?|rescheduled?|slide|slid|scoot|kick(?:ed)?|put|set|make)";
+/** "January fifth", "the fifth of January", "on the thirtieth", "move it to the fourteenth". "The first practice", "the second floor" and "in the fourth" are not days. */
+export function daysSaid(line: string): string {
+  const on = (all: string, lead: string, o: string) => (dayOf(o) ? `${lead}${nth(dayOf(o)!)}` : all);
   return line
     .replace(new RegExp(`\\b(${MONTH_WORD})\\s+(?:the\\s+)?(${ORDINAL_WORD})\\b`, "gi"), (all, mon: string, o: string) => (dayOf(o) ? `${mon} ${nth(dayOf(o)!)}` : all))
     .replace(new RegExp(`\\b(${ORDINAL_WORD})(\\s+of\\s+(?:${MONTH_WORD})\\b)`, "gi"), (all, o: string, of: string) => (dayOf(o) ? `${nth(dayOf(o)!)}${of}` : all))
-    .replace(new RegExp(`(\\b(?:on|by|until|till|through|before|day)\\s+the\\s+)(${ORDINAL_WORD})\\b(?=\\s*(?:$|[,.;!?]|(?:at|from|to|for|with|and|then|in\\s+the)\\b))`, "gi"), (all, lead: string, o: string) => (dayOf(o) ? `${lead}${nth(dayOf(o)!)}` : all));
+    .replace(new RegExp(`(\\b(?:on|by|until|till|through|thru|before|since|day|(?:week(?:end)?|night|morning|evening)\\s+of)\\s+the\\s+)(${ORDINAL_WORD})\\b${AFTER_DAY}`, "gi"), on)
+    .replace(new RegExp(`(\\b${MOVES}\\b[^,.;?]{1,60}?\\s(?:to|for|from)\\s+the\\s+)(${ORDINAL_WORD})\\b${AFTER_DAY}`, "gi"), on)
+    .replace(new RegExp(`(?<!\\b(?:in|of|hit|hits|hitting|bat|bats|batting|hole|round|grade)\\s)(\\bthe\\s+)(${LATER_ORDINAL})\\b${AFTER_DAY}`, "gi"), on);
 }
 
 export function normalizeSpoken(line: string): string {
@@ -140,7 +152,8 @@ export function normalizeSpoken(line: string): string {
     return minutes === "00" ? `${hour}${ap.toLowerCase()}` : `${hour}:${minutes}${ap.toLowerCase()}`;
   });
   // "7 30 pm" (a transcript that dropped the colon) -> "7:30 pm".
-  t = t.replace(/\b(\d{1,2})\s(\d{2})\s*(am|pm)\b/gi, (_m, h: string, mm: string, ap: string) => (Number(mm) < 60 ? `${h}:${mm} ${ap.toLowerCase()}` : _m));
+  // "Saturday Jan 9 10am scrimmage" is the ninth at ten, never ten past nine (2 January 2027).
+  t = t.replace(/(?<!\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s(?:the\s)?)(?<![\d/.:-])\b(\d{1,2})\s(\d{2})\s*(am|pm)\b/gi, (_m, h: string, mm: string, ap: string) => (Number(mm) < 60 ? `${h}:${mm} ${ap.toLowerCase()}` : _m));
   // "42 dollars", "42 bucks", "42.50 dollars" -> "$42". Money said aloud.
   t = t.replace(/\b(\d+(?:\.\d{1,2})?)\s*(?:dollars?|bucks)\b/gi, (_m, n: string) => `$${n}`);
   return daysSaid(lengthsSaid(clocksSaid(t)));

@@ -116,6 +116,7 @@ export function saidToCard(a: Ask, raw: string): SaidToCard | null {
 const REASON = /^(?:it'?s|that'?s|it is|it was|i|we|he|she|they|because|since|no need)\b.*\b(?:done|did|already|any ?more|gone|over|cancel\w*|don'?t (?:need|want)|not (?:going|doing|happening)|changed|moved on|useless|old|wrong|mistake|duplicate|twice)\b/i;
 /** "Yes, but make it 7": the card is nearly right, so what it says is not what he agrees to. */
 const CHANGES = /^(?:(?:just|only|please)\s+)*(?:make\s+it|say|have\s+it|change|move\s+it|at|to|on|for|with|not|it\s+should|tell\s+(?:him|her|them)|the\s+other|only|keep|leave|without|instead|\d)\b/i;
+const DID_IT = /^(?:i|we)(?:['\u2019]ve|\s+have)?\s+(?:(?:just|already)\s+)?(?:did|done|finished|handled|took\s+care\s+of|taken\s+care\s+of)\s+(?:it|that|this|that\s+one)(?:\s+(?:already|yesterday|today|earlier|this\s+morning|last\s+night))?[.!]*$/i;
 /** AN ANSWER WITH MORE BEHIND IT: "yes, and add buy eggs", "no, make it 7". The answer is the card's and the rest is a line of its own. "Yes, but make it 7" is
  *  not a yes to what the card says, so only the rest is read. Null: it does not start with an answer. */
 export function answerAndMore(a: Ask, raw: string): { how: SaidToCard | null; rest: string } | null {
@@ -125,12 +126,15 @@ export function answerAndMore(a: Ask, raw: string): { how: SaidToCard | null; re
   for (let n = Math.min(4, w.length - 2); n >= 1; n--) {
     const head = w.slice(0, n).join(" "), stop = /[,.;!:]$/.test(head), tail = w.slice(n).join(" ");
     const join = /^(and(?:\s+(?:then|also))?|then|also|plus|but(?:\s+also)?|except|only)\s+/i.exec(tail), how = saidToCard(a, head.replace(/[,;:\u2013-\u2015-]+$/, ""));
-    if (!how || "which" in how || "wait" in how) continue;
+    // "No wait don't | cancel it just move it": what he says not to do is said whole, never as an order with its "don't" cut off.
+    if (!how || "which" in how || "wait" in how || /\b(?:don['\u2019]?t|do\s+not|not|never)$/i.test(head)) continue;
     if ("yes" in how && REASON.test(tail)) return { how, rest: "" };
     // "No make it 8", "no delete the milk one": said without a breath, and what comes after it is an order of its own.
     if (!stop && !join && !("no" in how && /^(?:don['\u2019]?t|do\s+not|leave|never\s?mind|forget|scratch|stop|i\s+changed|make|move|delete|cancel|change|add|put|say|text|email|tell|remind|show|do|keep|the\s+other|(?:it|that)(?:['\u2019]?s|\s+(?:is|was))|(?:i|we)(?:['\u2019]ve)?\s+(?:did|already|finished|have|just))\b/i.test(tail))) continue;
     const rest = (join ? tail.slice(join[0].length) : tail).trim();
     if (rest.split(" ").length < 2) continue;
+    // "No, I already did it", over a card that asks to delete a task: it is done, and that is what he wants kept of it.
+    if ("no" in how && DID_IT.test(rest) && /\b(?:task|reminder)\b/i.test(a.title ?? "")) return { how, rest: "it's already done" };
     // "No, it's fine", "yes, that sounds good": talk behind an answer is part of the answer.
     if (readChatter(rest) && readChatter(rest)!.kind !== "request") return { how, rest: "" };
     // Said all one way is one answer: "no, leave it", "yes, delete it".

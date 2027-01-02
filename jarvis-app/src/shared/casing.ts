@@ -21,6 +21,9 @@ const SMALL = new Set(["a", "an", "and", "as", "at", "by", "for", "from", "in", 
 // of it so "$500 of $2,000 saved" is treated as number-led too.
 const NUMBER_WORD = /^[^A-Za-z]*\d[\d.,:/$%x-]*$/;
 
+/** An hour, and the word that says which half of the day it is in. */
+const CLOCK = /^(?:1[0-2]|0?[1-9])(?::[0-5]\d)?$/, MERIDIEM = /^[ap]\.?m\.?$/i;
+
 function capFirst(w: string): string {
   const i = w.search(/[A-Za-z]/);
   return i < 0 ? w : w.slice(0, i) + w[i]!.toUpperCase() + w.slice(i + 1);
@@ -70,6 +73,8 @@ export function titleCase(text: string): string {
     .map((w, i) => {
       const isEdge = i === firstWord || i === 0 || i === words.length - 1;
       const lower = w.toLowerCase();
+      // "5 pm" in a name he typed is 5 PM, as every other time in the app is written (28 December 2026: "Do Homework by 5 Pm").
+      if (i > 0 && MERIDIEM.test(w) && CLOCK.test(words[i - 1] ?? "")) return w.replace(/\./g, "").toUpperCase();
       if (!isEdge && (SMALL.has(lower) || SMALL_FORMS.has(lower))) return lower;
       if (ownSpelling(w)) return w;
       // A compact clock or count keeps its shape in a title too ("Sleep 8h",
@@ -172,7 +177,7 @@ function ownSpelling(w: string): boolean {
 // Advisor" must read "AI"). Only words that cannot be anything else: no IT, OK, US or PR, which are also words.
 const ACRONYMS = new Set([
   "ai", "api", "asap", "ceo", "cfo", "coo", "crm", "diy", "eod", "eta", "faq", "fyi", "gps", "hr", "hvac", "ein", "irs",
-  "kpi", "llc", "pdf", "pto", "qa", "roi", "seo", "sms", "ssn", "tv", "ui", "url", "ux", "vip", "vp",
+  "kpi", "llc", "pdf", "pt", "pto", "qa", "roi", "seo", "sms", "ssn", "tv", "ui", "url", "ux", "vip", "vp",
 ]);
 
 function capWord(w: string): string {

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { APPROVAL_MS, CANCEL_LABEL, ProposalStore, cardLines, confirmLabel, contentHash, plain, subjectOf, type ProposalContent } from "./proposals";
 
 // WHAT THE PERSON IS ASKED TO APPROVE (chat box order, 2026-10-24): "hash-bound, 5-minute expiry, single use", and "any edit invalidates".
@@ -264,26 +264,22 @@ describe("setting a card aside, and finishing one", () => {
 });
 
 describe("what the card says", () => {
-  // The examples below compare dates in the same calendar year.
-  const shownAt = new Date("2026-10-26T12:00:00");
-  // The cards here are for October 2026, so they are drawn in it: once it is another year, each of their days says its own.
-  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-26T12:00:00") }); });
   afterEach(() => { vi.useRealTimers(); });
   it("a new task: the question, the exact words, then each fact on its own line", () => {
-    expect(cardLines(addTask, shownAt)).toEqual(["Add this task?", "Call the plumber", "Due Fri, Oct 30", "High Priority", "About Marco"]);
+    expect(cardLines(addTask)).toEqual(["Add this task?", "Call the plumber", "Due Fri, Oct 30", "High Priority", "About Marco"]);
     expect(cardLines({ kind: "create_task", text: "Pay rent" })).toEqual(["Add this task?", "Pay rent"]);
   });
 
   it("a change to a task: what it is now, then only what would change, with what it was", () => {
-    expect(cardLines(moveTask, shownAt)).toEqual(["Change this task?", "Call the plumber", "Due Fri, Oct 30 (was Thu, Oct 29)"]);
+    expect(cardLines(moveTask)).toEqual(["Change this task?", "Call the plumber", "Due Fri, Oct 30 (was Thu, Oct 29)"]);
     expect(cardLines({ ...moveTask, change: { done: true } })).toEqual(["Change this task?", "Call the plumber", "Mark it done"]);
-    expect(cardLines({ ...moveTask, change: { due: null } }, shownAt)).toEqual(["Change this task?", "Call the plumber", "Clear the due date (was Thu, Oct 29)"]);
+    expect(cardLines({ ...moveTask, change: { due: null } })).toEqual(["Change this task?", "Call the plumber", "Clear the due date (was Thu, Oct 29)"]);
     const undated: ProposalContent = {
       kind: "update_task", taskId: "t1", title: "Call the plumber",
       basis: { text: "Call the plumber", due: null, done: false, priority: null },
       change: { due: "2026-11-02", priority: "low", text: "Call the plumber about the leak" },
     };
-    expect(cardLines(undated, shownAt)).toEqual(["Change this task?", "Call the plumber", "New words: Call the plumber about the leak", "Old words: Call the plumber", "Due Mon, Nov 2", "Low Priority (was None)"]); // C1, his pick: every change with what it was
+    expect(cardLines(undated)).toEqual(["Change this task?", "Call the plumber", "New words: Call the plumber about the leak", "Old words: Call the plumber", "Due Mon, Nov 2", "Low Priority (was None)"]); // C1, his pick: every change with what it was
     expect(cardLines({ ...moveTask, change: { priority: null } })).toContain("Clear the priority (was None)");
   });
 
@@ -299,28 +295,29 @@ describe("what the card says", () => {
     for (const c of [addTask, moveTask, decision]) for (const l of cardLines(c)) expect(l.includes(" · "), l).toBe(false);
   });
 
-  it("says the year when a date is not this one: a card must not show 2025 and 2026 as the same day", () => {
-    const now = new Date("2026-10-26T12:00:00");
-    expect(cardLines({ kind: "create_task", text: "Renew", due: "2026-10-30" }, now)).toContain("Due Fri, Oct 30");
-    expect(cardLines({ kind: "create_task", text: "Renew", due: "2027-10-30" }, now)).toContain("Due Sat, Oct 30, 2027");
-    expect(cardLines({ kind: "create_task", text: "Renew", due: "2025-10-31" }, now)).toContain("Due Fri, Oct 31, 2025");
-    expect(cardLines({ ...moveTask, basis: { text: "Call the plumber", due: "2025-10-29", done: false, priority: null } }, now)).toContain("Due Fri, Oct 30 (was Wed, Oct 29, 2025)");
-  });
-
-  it("New Year's Eve and New Year's Day put no year on a day a week or a season off, either way across the line (1 January 2027)", () => {
-    const due = (on: string, now: string) => cardLines({ kind: "create_task", text: "Renew", due: on }, new Date(now)).find((l) => l.startsWith("Due"));
-    expect(due("2027-01-02", "2026-12-31T23:50:00")).toBe("Due Sat, Jan 2");
-    expect(due("2026-12-31", "2027-01-01T00:10:00")).toBe("Due Thu, Dec 31");
-    expect(due("2026-10-30", "2027-01-01T00:10:00")).toBe("Due Fri, Oct 30");
-    expect(due("2027-03-15", "2026-12-31T20:00:00")).toBe("Due Mon, Mar 15");
-    // Close to a year off, the day of that name this side of the line is the one he would take it for.
-    expect(due("2027-12-30", "2026-12-31T20:00:00")).toBe("Due Thu, Dec 30, 2027");
-    expect(due("2025-12-31", "2027-01-01T00:10:00")).toBe("Due Wed, Dec 31, 2025");
+  // Both sides of New Year's, a day away, a season away and a year away, in every line of a card that has a due day in it.
+  it("no year on the due line, ever: not across New Year's, and not for a day a year off", () => {
+    const DAYS = [["2026-10-30", "Fri, Oct 30"], ["2026-12-31", "Thu, Dec 31"], ["2027-01-01", "Fri, Jan 1"], ["2027-01-02", "Sat, Jan 2"], ["2027-10-30", "Sat, Oct 30"], ["2025-10-29", "Wed, Oct 29"], ["2028-02-29", "Tue, Feb 29"]] as const;
+    for (const now of ["2026-10-26T12:00:00", "2026-12-31T23:59:00", "2027-01-01T00:01:00", "2027-06-15T09:00:00"]) {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+      for (const [iso, says] of DAYS) {
+        const cards: [ProposalContent, string][] = [
+          [{ kind: "create_task", text: "Renew", due: iso }, `Due ${says}`],
+          [{ ...moveTask, change: { due: iso } } as ProposalContent, `Due ${says} (was Thu, Oct 29)`],
+          [{ ...moveTask, basis: { text: "Call the plumber", due: iso, done: false, priority: null } } as ProposalContent, `Due Fri, Oct 30 (was ${says})`],
+          [{ ...moveTask, basis: { text: "Call the plumber", due: iso, done: false, priority: null }, change: { due: null } } as ProposalContent, `Clear the due date (was ${says})`],
+          [{ ...moveTask, change: { done: true }, rollsTo: iso } as ProposalContent, `Tick it off for today (repeats, next due ${says})`],
+          [{ kind: "track", side: "owed", what: "the quote", title: "The Quote", who: "Marco", due: iso, at: now } as unknown as ProposalContent, `Due ${says}`],
+          [{ kind: "edit", of: "task", items: [{ id: "t1", title: "Call the plumber" }], set: { act: "due", due: iso } } as ProposalContent, `Due ${says}`],
+        ];
+        for (const [card, line] of cards) { const lines = cardLines(card); expect(lines, `${now} ${card.kind}`).toContain(line); expect(lines.join("\n"), `${now} ${card.kind}`).not.toMatch(/\b20\d\d\b/); }
+      }
+    }
   });
 
   it("a repeating task's tick says what a tick does to it: done for today, and the date it moves to", () => {
     const rolls: ProposalContent = { ...moveTask, change: { done: true }, rollsTo: "2026-10-27" };
-    expect(cardLines(rolls, new Date("2026-10-26T12:00:00"))).toEqual(["Change this task?", "Call the plumber", "Tick it off for today (repeats, next due Tue, Oct 27)"]);
+    expect(cardLines(rolls)).toEqual(["Change this task?", "Call the plumber", "Tick it off for today (repeats, next due Tue, Oct 27)"]);
     expect(confirmLabel(rolls)).toBe("Tick Off Today");
     expect(confirmLabel({ ...moveTask, change: { done: true } })).toBe("Mark Done");
     expect(cardLines({ ...moveTask, change: { done: true } })).toContain("Mark it done");

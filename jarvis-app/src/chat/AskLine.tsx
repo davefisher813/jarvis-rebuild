@@ -60,7 +60,7 @@ export default function AskLine({ m, a, open, now, on, line }: {
 }) {
   const c = actOf(a.act);
   if (a.state === "running" || (a.state === "open" && open && !isStale(a, now))) {
-    const face = c ? cardFace(c, new Date(now)) : null, few = a.options && a.options.length <= 2 && !a.options.some((o) => o.sub) ? a.options : null;
+    const face = c ? cardFace(c) : null, few = a.options && a.options.length <= 2 && !a.options.some((o) => o.sub) ? a.options : null;
     const words = { name: askName(a), mid: m.id, ...(a.by ? { by: a.by } : {}), lines: [a.title, ...(a.lines ?? [])], ...(face ? { rows: face.rows } : {}), ...(a.clash ? { clash: a.clash } : {}), ...(a.why ? { why: a.why } : {}), ...(a.quoted ? { quoted: true } : {}), danger: !!a.danger, working: a.state === "running", onNo: () => on.no(m, a) };
     if (a.kind === "choice" || (a.kind === "question" && a.options?.length)) {
       // One way offered, and a gap his own words fill ("What Time?" and All Day): saying it is the way, and the one offered is the other.

@@ -77,3 +77,17 @@ export function holidaysIn(lower: string, today: string): Holiday[] {
   all.sort((a, b) => a.at - b.at || b.end - a.end);
   return all.filter((h, i) => !all.slice(0, i).some((x) => h.at < x.end));
 }
+
+/** The words with the name of each of these dates taken out: "order flowers on Valentine's Day", once it is for February 14, is "order flowers on". */
+export const withoutNamedDays = (lower: string, dates: readonly string[]): string =>
+  NAMED.reduce((t, { re, day }) => t.replace(re, (m) => (dates.some((d) => day(Number(d.slice(0, 4))) === d) ? " " : m)), lower);
+
+/** "Since New Year's", "since last Thanksgiving", "since the new year". */
+export const SINCE_A_HOLIDAY = new RegExp(`\\bsince\\s+(?:last\\s+)?(${DAYS.map(([src]) => `(?:${src})`).join("|")}|(?:the\\s+)?new\\s+year)(?![\\w'\\u2019])`);
+/** The last time it came round, today counted. Null: the line says "since" no such day. */
+export function sinceHoliday(lower: string, today: string): string | null {
+  const said = SINCE_A_HOLIDAY.exec(lower)?.[1];
+  if (!said) return null;
+  const day = (/^(?:the\s+)?new\s+year$/.test(said) ? on(0, 1) : DAYS.find(([src]) => new RegExp(`^(?:${src})$`).test(said))?.[1]), y = Number(today.slice(0, 4));
+  return !day ? null : day(y) <= today ? day(y) : day(y - 1);
+}

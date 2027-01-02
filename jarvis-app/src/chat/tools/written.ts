@@ -33,7 +33,9 @@ export function writtenLine(p: PlannedSave, s: SavedEntity, row: Written | null 
     result = { kind, title, category: row.category, notes: row.blocks.map((b) => b.text).filter(Boolean).join("\n") };
   } else if (row && kind === "expense" && "merchant" in row) {
     title = plain(row.merchant);
-    result = { kind: "task", title, expense: { merchant: row.merchant, amountCents: row.amountCents }, date: row.date };
+    // What he had it for is its own word on the row, and only where it is not the place said again.
+    const what = plain(row.name ?? "");
+    result = { kind: "task", title, expense: { merchant: row.merchant, amountCents: row.amountCents, ...(what && what.toLowerCase() !== title.toLowerCase() ? { what } : {}) }, date: row.date };
   } else if (row && kind === "bill" && "vendor" in row) {
     title = plain(row.vendor);
     result = { kind: "task", title, bill: { amount: row.amountCents / 100 }, date: row.dueDate, ...(row.recurrence ? { recurrence: s.recurrence, interval: p.result?.interval } : {}) };

@@ -33,6 +33,9 @@ describe("what kind of line it is", () => {
   it("what it cannot do asks for the missing pieces", () => {
     expect(readErrand("Book me a flight to Boston.")).toEqual({ task: "Book Me a Flight to Boston".replace("Me ", ""), needs: expect.stringContaining("What day do you leave") });
     expect(readErrand("can you order a pizza")?.needs).toBeTruthy();
+    // What is to be booked is what he just said. With an hour in it, "book that" is his own calendar.
+    expect(readErrand("I gotta fly to Boston can you book that for me")?.task).toBe("I Gotta Fly to Boston");
+    for (const s of ["dinner with Kim Friday at 7, can you book that", "I booked that for you"]) expect(readErrand(s), s).toBeNull();
     for (const s of ["Can you schedule lunch with Sam Friday", "send me a reminder", "Can you remind me to call Mom?", "Get me the notes on Ridgeline"]) expect(readErrand(s), s).toBeNull();
   });
 });
@@ -44,6 +47,14 @@ describe("the app knows what day it is", () => {
     expect(readDayAsk("what's on my schedule this weekend?")?.days.length).toBeGreaterThan(0);
     expect(readDayAsk("what's on next week")?.days).toHaveLength(7);
     for (const s of ["What time is dinner tomorrow?", "what tasks are due tomorrow", "Lunch with Sam tomorrow", "Call Mom tomorrow", "am I free tomorrow at 3"]) expect(readDayAsk(s), s).toBeNull();
+  });
+  it("a weekend is two days, and the one with nothing on it is half of the answer", async () => {
+    const ask = readDayAsk("what's on my schedule this weekend?", new Date(2027, 5, 16, 14))!, on = async (day: string) => (day === "2027-06-19" ? [{ id: "g", data: { title: "Game", start: "13:00", end: "15:00" } }] : []);
+    expect((await dayAskAnswer(ask, on, [])).text).toBe("This Weekend \u00b7 1 Event\nSat \u00b7 Game \u00b7 1:00 PM to 3:00 PM\nSun \u00b7 Nothing Scheduled");
+    // Something due that day is something, and a day by itself, a week, and a weekend with nothing in it at all say it once.
+    expect((await dayAskAnswer(ask, on, [{ id: "t", data: { text: "Print the roster", due: "2027-06-20", done: false } }])).text).not.toContain("Nothing Scheduled");
+    expect((await dayAskAnswer(ask, async () => [], [])).text).toBe("This Weekend \u00b7 Nothing Scheduled");
+    expect((await dayAskAnswer(readDayAsk("what's on next week", new Date(2027, 5, 9, 14))!, on, [])).text).not.toContain("Nothing Scheduled");
   });
   it("is right one minute before midnight, over a clock change and at the year's end", () => {
     expect(readDayAsk("what's my schedule tomorrow", new Date(2026, 11, 31, 23, 59))?.days).toEqual(["2027-01-01"]);

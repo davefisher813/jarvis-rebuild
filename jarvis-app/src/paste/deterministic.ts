@@ -42,7 +42,7 @@ export interface ParsedEntity {
   bill?: { amount: number };
   // A payment already made ("Spent 30 on gas"): Money's transaction, never a
   // task and never a bill (a bill is owed; this is paid). Stated words only.
-  expense?: { amountCents: number; merchant: string };
+  expense?: { amountCents: number; merchant: string; /** What it was for, when he said that as well as where. */ what?: string };
   personId?: string;
   // The contacts whose whole name (or alias) the line wrote. Never filed, only
   // offered (2026-10-27): the receipt shows them as chips and a tap attaches
@@ -108,10 +108,13 @@ export interface ParsedEntity {
   raw: string;
   /** One part of a line, with what the first part said for it put back: "buy milk" after "remind me to call Kim and" (parts.ts). */
   words?: string;
+  /** Where it is, when a line of an invite says so (block.ts). */
+  place?: string;
   /** The list this item came from, to keep in its own task details. */
   heading?: string;
 }
 
+import { readBlock, wroteToHim } from "./block";
 import { selfFact } from "./selfFact";
 import { decisionLine } from "./decisionLine";
 import { personLine, type PersonLine } from "./personLine";
@@ -126,7 +129,7 @@ import { EVENT_WORD, clocksOf, endAfter, firstDay, firstOf, matchDue, matchSoon,
 import { eventTitle } from "./eventTitle";
 import { noDayIn, type NoDay } from "./noDay";
 import { readParts } from "./parts";
-import { listRows, noteBody } from "./listRows";
+import { allThings, listRows, noteBody, sumRow } from "./listRows";
 export { resolveDay, resolveRepeat, resolveTime } from "./when";
 
 // Title Case is one implementation for the whole app; the number rule lives
@@ -243,10 +246,22 @@ const BOUGHT_AT = new RegExp(`^(?:(?:i|we)\\s+)?(?:just\\s+)?(?:bought|got|grabb
 const COST = /^(?:the\s+|my\s+)?(.+?)\s+(?:was|cost(?:\s+(?:me|us))?|came to|ran me|set me back)\s+(\$\s?\d[\d,]*(?:\.\d{1,2})?|\d[\d,]*\.\d{2}|\d[\d,]*(?:\.\d{1,2})?(?=\s*(?:dollars|bucks)))(?:\s*(?:dollars|bucks))?$/i, COST_ME = /\bcost(?:\s+(?:me|us))\b/i;
 const PAID_NAME = /^(?:(?:i|we)\s+)?(?:just\s+|already\s+)?paid\s+(?:the\s+|my\s+)?([a-z][^\d$]*?)\s*[:,]?\s+\$?(\d[\d,]*(?:\.\d{1,2})?)(?:\s*(?:dollars|bucks))?$/i;
 const cutSpans = (t: string, spans: readonly string[]) => spans.reduce((s, sp) => (sp ? s.replace(new RegExp("\\s*(?:\\b(?:at|on|from)\\s+)?\\b" + sp.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i"), " ") : s), t).replace(/\s+(?:today|yesterday|tonight|just now|already)\b/gi, " ").replace(/\s{2,}/g, " ").trim().replace(/[.!,]+$/, "");
+/** "At Lowes on tape", "on tape at Lowes", "to Marco for the jerseys": where it went is one thing and what it was for is another (2 January 2027: the place was called "Lowes
+ *  on Tape"). "At the deli on Main Street" is where, all of it, and "on gifts for the kids" is what. */
+const A_PLACE = "(?!(?:home|work|night|noon|least|once|first|last|all)\\b)[\\p{L}\\p{N}][\\p{L}\\p{N}.'&\\u2019-]*(?:\\s+(?!(?:on|for|at|from|to|and|with)\\b)[\\p{L}\\p{N}.'&\\u2019-]+){0,4}", THE = "(?:(?:the|my|our|an?|some)\\s+)?";
+const WHERE_FIRST = new RegExp(`^\\s*(?:at|from|to)\\s+${THE}(${A_PLACE})\\s+(on|for|getting|buying|to\\s+(?:get|buy))\\s+(\\S.*?)[\\s.!]*$`, "iu"), WHAT_FIRST = new RegExp(`^\\s*(?:on|for)\\s+(\\S.*?)\\s+(?:at|from)\\s+${THE}(${A_PLACE})[\\s.!]*$`, "iu");
+const NO_WHAT = /^(?:(?:the\s+)?(?:way|road|corner|phone|web|internet|weekend)|sale|credit|time|purpose|amex|visa|(?:my|the|a|our)\s+(?:\S+\s+)?(?:card|account)|now|free|real|good|sure|me|us|nothing|\d.*|.*\b(?:street|st|avenue|ave|road|rd|blvd|drive|lane|main|route|rt|highway|hwy))$/i;
+/** "Paid Marco 60 for the jerseys": who it went to stands before the sum. */
+const WHO_FIRST = new RegExp(`^(?:(?:i|we)\\s+)?(?:just\\s+|already\\s+)?paid\\s+${THE}(${A_PLACE})\\s+\\$?\\s?(\\d[\\d,]*(?:\\.\\d{1,2})?)(?:\\s*(?:dollars|bucks))?\\s+for\\s+(\\S.*?)[\\s.!]*$`, "iu");
+const whereAndWhat = (s: string): { at: string; what?: string } | null => {
+  const a = WHERE_FIRST.exec(s), b = a ? null : WHAT_FIRST.exec(s), what = (a?.[3] ?? b?.[1])?.trim().replace(/^(?:an?|some)\s+/i, "");
+  // "On my card at Target", "on sale at Target": how, and not what. The place is the place all the same.
+  return !what || (a && NO_WHAT.test(what)) ? null : { at: (a?.[1] ?? b![2])!.trim(), ...(NO_WHAT.test(what) ? {} : { what }) };
+};
 const payee = (s: string | undefined) => (s ?? "").replace(/^(?:the|my|a|an|some)\s+/i, "").replace(/\s+/g, " ").trim();
 
 /** The money a line says moved, or null. `spans` are the day and time words already read, cut from the payee. Below nothing is money in. */
-export function readExpense(raw: string, spans: string[]): { amountCents: number; merchant: string } | null {
+export function readExpense(raw: string, spans: string[]): { amountCents: number; merchant: string; what?: string } | null {
   if (NOT_DONE.test(raw)) return null;
   const said = cutSpans(raw, spans), of = (n: string) => Math.round(Number(n.replace(/[$,\s]/g, "")) * 100);
   for (const [re, get] of CAME_IN) {
@@ -257,14 +272,18 @@ export function readExpense(raw: string, spans: string[]): { amountCents: number
     return { amountCents: -of(got[0]), merchant: payee(got[1]) || "Paycheck" };
   }
   const at = BOUGHT_AT.exec(said), b = at ? null : BOUGHT.exec(said), priced = b && (/\$|\.\d{2}\b/.test(b[3]!) || b[4] || b[5] || (/^(?:bought|purchased)$/i.test(b[1]!) && of(b[3]!) >= 1000));
-  if (at && of(at[3]!)) return { amountCents: of(at[3]!), merchant: payee(at[2]) };
-  if (b && priced && of(b[3]!)) return { amountCents: of(b[3]!), merchant: payee(b[5]) || payee(b[2]) };
+  // What he got and where he got it are both his words: the place is where it went, and the thing is what it was for.
+  const got = (place: string, thing: string) => (payee(thing) && !/^(?:it|that|this|them|these|those|stuff|something|things)$/i.test(payee(thing)) ? { merchant: place, what: payee(thing) } : { merchant: place });
+  if (at && of(at[3]!)) return { amountCents: of(at[3]!), ...got(payee(at[2]), at[1]!) };
+  if (b && priced && of(b[3]!)) return { amountCents: of(b[3]!), ...(payee(b[5]) ? got(payee(b[5]), b[2]!) : { merchant: payee(b[2]) }) };
   const c = COST.exec(said) ?? (COST_ME.test(said) ? /^(?:the\s+|my\s+)?(.+?)\s+cost\s+(?:me|us)\s+(\d[\d,]*(?:\.\d{1,2})?)$/i.exec(said) : null);
   if (c && of(c[2]!) && !/^(?:it|that|this|he|she|they|i|we|what|how|which)$|\b(?:budget|balance|account|bill|rent|goal|limit)\b/i.test(c[1]!)) return { amountCents: of(c[2]!), merchant: payee(c[1]) };
   const t = raw;
   if (!PAID_WORD.test(t)) return null;
   const n = PAID_NAME.exec(said);
   if (n && of(n[2]!) && !/\b(?:for|on|to|at)\s*$/i.test(n[1]!)) return { amountCents: of(n[2]!), merchant: payee(n[1]) };
+  const who = WHO_FIRST.exec(said);
+  if (who && of(who[2]!) && !NO_WHAT.test(who[3]!)) return { amountCents: of(who[2]!), merchant: who[1]!.trim(), what: who[3]! };
   const dollar = DOLLAR_AMOUNT.exec(t);
   const bare = dollar ? null : BARE_AMOUNT.exec(t);
   const m = dollar ?? bare;
@@ -278,6 +297,8 @@ export function readExpense(raw: string, spans: string[]): { amountCents: number
     .replace(/\b(?:i|we|i've|we've|already|just|have|had)\b/gi, " ")
     .replace(/\b(?:paid|spent)\b/gi, " ")
     .replace(/[.\u2026]{2,}/g, " ");
+  const two = whereAndWhat(rest);
+  if (two) return { amountCents: Math.round(amount * 100), merchant: two.at, ...(two.what ? { what: two.what } : {}) };
   // Glue words at either end are not the payee.
   for (let i = 0; i < 6; i++) {
     const next = rest.replace(/^[\s,.:;!-]+|[\s,.:;!-]+$/g, "").replace(/^(?:on|at|for|to|via|with|the|a|an|my|our)\s+/i, "").replace(/\s+(?:already|today|yesterday|ok|okay)$/i, "").replace(/^yesterday\b/i, "");
@@ -318,10 +339,16 @@ const JOTTED = [
   new RegExp(`^(?:the\\s+)?(${SPENDS})(\\s+with\\s+[\\w'\u2019&. -]{2,40}?)?(?:\\s+(?:at|from)\\s+([\\w'\u2019&. -]{2,40}?))?\\s*[:,-]?\\s+(?:for\\s+)?(\\$?\\s?\\d[\\d,]*(?:\\.\\d{1,2})?)$`, "i"),
   new RegExp(`^(\\$\\s?\\d[\\d,]*(?:\\.\\d{1,2})?|\\d[\\d,]*(?:\\.\\d{1,2})?(?=\\s+(?:for|on|in)\\s))\\s+(?:for\\s+|on\\s+|in\\s+)?(?:the\\s+|some\\s+)?(${SPENDS})(?:\\s+(?:at|from|with)\\s+(.{2,40}))?$`, "i"),
   /^(\$\s?\d[\d,]*(?:\.\d{1,2})?)\s+at\s+(?!\d)(.{2,40})$/i];
-function jotted(line: string): { amountCents: number; merchant: string } | null {
+/** "Harvest Market 38.20", "cvs 12.47": a name, and a price to the cent. Nothing else is written that way, but for a time ("practice 5.30") and what is
+ *  measured ("ran 3.25", "weight 181.40"). */
+const TO_THE_CENT = /^([A-Za-z][\w'\u2019&.-]*(?:\s+[\w'\u2019&.-]+){0,3}?)\s*[:,-]?\s+(\$?\s?\d{1,3}(?:,\d{3})*\.\d{2})$/;
+const NO_PRICE = /\b(?:practices?|games?|lessons?|sessions?|meetings?|class|workouts?|appointments?|camp|tournament|tryouts?|flight|train|call|weigh\w*|weight|score|gpa|pace|runs?|ran|miles?|avg|average|version|page|chapter|section|times?|sprint|dash|split|temp|temperature|ratio|level|era|whip|batting|at|to|by|for|from|is|was|until|till|budget|balance|goal|limit|owes?|owed|pay|send|give|venmo|zelle|bring|collect|charge|invoice|need|want|set|change|move|make|add|and|or|the|my|a|an)$/i;
+function jotted(line: string): { amountCents: number; merchant: string; what?: string } | null {
   // "20 for dinner" may be how many are coming: a bare number for a meal counts as money only when he says to write it down.
   const t = line.replace(/^(?:please\s+)?(?:log|record|enter|track|note|jot\s+down|put\s+down|write\s+down|mark\s+down|add)\s+/i, ""), told = t !== line;
   if (!told && /^\d[\d,.]*\s+(?:for|on)\s+(?:the\s+)?(?:breakfast|brunch|lunch|dinner|food|snacks?|drinks?|beers?|pizza|donuts?|ice cream)\b/i.test(t)) return null;
+  const cents = TO_THE_CENT.exec(t), own = cents?.[1]!.trim();
+  if (cents && own && !JOTTED.some((is) => is.test(t)) && !NO_PRICE.test(own) && !sureOpener(own) && !WITH_MONEY.test(own) && !/^(?:pay|owe|owes|he|she|they|we|i|it|this|that)\b/i.test(own)) return { amountCents: Math.round(Number(cents[2]!.replace(/[$,\s]/g, "")) * 100), merchant: own };
   const [a, b, c] = [JOTTED[0]!.exec(t), JOTTED[1]!.exec(t), JOTTED[2]!.exec(t)], sum = (a?.[4] ?? b?.[1] ?? c?.[1])?.trim(), n = Number(sum?.replace(/[$,\s]/g, ""));
   if (!sum || !n || (!/\$|\./.test(sum) && !(n > 12 && n < 1000))) return null;
   return { amountCents: Math.round(n * 100), merchant: (a ? a[3] ?? `${a[1]}${a[2] ?? ""}` : b ? b[3] ?? b[2] : c![2])!.trim() };
@@ -467,8 +494,22 @@ const WHICH_DAYS_NIGHT = /\b(?:today|(?:sun|mon|tues|wednes|thurs|fri|satur)day)
 /** "Remind me at 9 that the roster is due Monday": when is 9, and the rest is what he is told then, whole. It was kept as "That the Roster". */
 const TOLD = /^(?:please\s+)?remind\s+me\s+(\S.*?)\s+that\s+(\S+\s+\S.*)$/i;
 const NOTE_LEAD = /^\s*(?:(?:please|can you|could you)\s+)*(note to self\s*[:,.\-]?|note\s*[:,]|note that\b|note\b(?=\s+(?:the|my|our|his|her|their|this|[\w'\u2019-]+['\u2019]s)\s+.*\b(?:is|are|was|were|has|have|had|will|needs?|opens?|closes?|starts?|ends?|changed|changes|costs?|wants?|goes)\b)|(?:new\s+)?ideas?\s*[:\-]|jot (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|write (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|(?:make|take|add|save) a note\s*(?:[:,]|\bthat\b|\bsaying\b|\bto self\b)[:,]?)\s*(.+)$/is;
+/** "Buy cones too", "spent 20 on gas as well": it joins this one on to the last, and is no part of its name (2 January 2027: it was kept as Buy Cones Too, and as a shop called Gas Too).
+ *  "Find out if Marco is coming too" ends on what somebody else does, and "Me Too" is a name. */
+const JOINS_ON = /\s+(?:too|as\s+well|also)$/i, JOINED = /\s(?:too|as\s+well|also)[\s.!]*$/, A_CLAUSE = /\b(?:if|that|who|whether|when|where|what|because|is|are|was|were|has|have|wants?|wanted|does|did|do|will)\b/i;
+function joinedOn(e: ParsedEntity, line: string): string {
+  const rest = e.title.replace(JOINS_ON, "");
+  return rest !== e.title && (e.kind === "task" || e.kind === "event") && JOINED.test(line) && !A_CLAUSE.test(rest) && (e.kind !== "task" || !!e.expense || !!e.bill || /\S\s+\S/.test(rest)) ? rest : e.title;
+}
+/** The same words on the end of where it went, or of what it was for. */
+function joinedMoney(e: ParsedEntity, line: string): ParsedEntity {
+  const x = e.expense;
+  if (!x || !JOINED.test(line)) return e;
+  const merchant = x.merchant.replace(JOINS_ON, ""), what = x.what?.replace(JOINS_ON, "");
+  return merchant === x.merchant && what === x.what ? e : { ...e, expense: { ...x, merchant, ...(what ? { what } : {}) } };
+}
 export function classifyLine(line: string, today: string, ctx: CaptureContext = {}): ParsedEntity {
-  const read = lineAsRead(line, today, ctx), title = hisDayBack(read.title, plainWords(normalizeSpoken(line.trim())), today, ctx.now);
+  const read = joinedMoney(lineAsRead(line, today, ctx), line), title = hisDayBack(joinedOn(read, line), plainWords(normalizeSpoken(line.trim())), today, ctx.now);
   return title === read.title ? read : { ...read, title };
 }
 
@@ -625,7 +666,7 @@ function lineAsRead(line: string, today: string, ctx: CaptureContext): ParsedEnt
     return {
       kind: "task",
       title: merchant,
-      expense: { amountCents: spent.amountCents, merchant },
+      expense: { amountCents: spent.amountCents, merchant, ...(spent.what ? { what: titleCase(spent.what) } : {}) },
       date: gone?.iso ?? date ?? (saidYesterday ? addDays(today, -1) : today),
       confident: true,
       raw: orig,
@@ -708,7 +749,7 @@ function lineAsRead(line: string, today: string, ctx: CaptureContext): ParsedEnt
   // with Ridgeline" names a thing, not a person.
   const decided = decisionLine(t);
   if (decided) {
-    return { kind: "decision", title: decided.decision, confident: true, raw: orig, inferred: [] };
+    return { kind: "decision", title: decided.decision[0]!.toUpperCase() + decided.decision.slice(1), confident: true, raw: orig, inferred: [] };
   }
   // `who` above is already the person and project this line is ABOUT
   // (UP-CORE-01); this is the person the line is a FACT about, which is a
@@ -853,6 +894,8 @@ export function stripDateWords(t: string, spans: string[]): string {
     .trim()
     .replace(/[,.\s]+$/, "")
     .replace(/^\s*(at|on)\s+/i, "");
+  // The dash, the bar or the dot a flyer puts between a name, a day and a clock goes with them.
+  if (cut) out = out.replace(/\s*[|\u00B7\u2022@\u2013-\u2015-]\s*(?=[|\u00B7\u2022@\u2013-\u2015-]|$)/g, "").replace(/^[|\u00B7\u2022@\u2013-\u2015-]\s+/, "").trim() || out;
   // And one left hanging at the end by a day and a time taken out together ("... on the calendar for").
   if (cut) out = out.replace(/\s+(?:at|on|by|before|until|till|due|for|(?:(?:that|which|who)\s+)?(?:is|are)(?:\s+due)?)$/i, "").trim() || out;
   if (!out) out = t.trim();
@@ -874,16 +917,25 @@ export function eachDay(e: ParsedEntity): ParsedEntity[] {
 
 /** A structured list supplies the intent even for short labels without a verb.
  * Its headings are context. Explicit dates and tags on an item take priority. */
-export function parseList(text: string, today: string, ctx: CaptureContext = {}): { entities: ParsedEntity[]; day?: string } | null {
+/** Said to the app about something that is there already: "move dinner with Marco to 8pm", "cancel Friday". */
+const ABOUT_HIS = /^(?:please\s+)?(?:move|reschedule|push|bump|shift|cancel|delete|remove|erase|undo|rename|change|mark|complete|unmark|clear|skip|reopen|restore|show|find|look\s+up|search)\b/i;
+export function parseList(text: string, today: string, ctx: CaptureContext = {}): { entities: ParsedEntity[]; day?: string; /** It says it is a list: a heading, or a mark on its lines. */ structured?: boolean; /** Every line of it is a thing or a job. */ things?: boolean; /** Every line of it is a job, and none of them an order about something he has. */ jobs?: boolean } | null {
   if (!/[\r\n\v\f\u0085\u2028\u2029]/.test(text.trim())) return null;
   const note = (raw: string, body: string): ParsedEntity => ({ kind: "note", title: titleCase(headline(body, 6)), raw: raw.trim(), body, confident: true, inferred: [] });
   const body = noteBody(text);
   if (body) return { entities: [note(text, body)] };
+  // Several lines about one thing are that thing, and what people wrote to each other is no list (block.ts).
+  const block = readBlock(text, { today, line: (l) => classifyLine(l, today, ctx), action: sureTask });
+  if (block) return block === "talk" ? null : { entities: block, structured: true, things: true, jobs: true };
   const rows = listRows(text, today, ctx, sureTask);
   if (!rows) return null;
-  const entities = rows.flatMap(({ words, day, heading, category, projectId }) => {
-    const asked = noteBody(words);
-    const e = asked ? note(words, asked) : classifyLine(words, today, { ...ctx, day: day ?? ctx.day });
+  // WHAT HE SPENT, a line each: the heading says so, or every line is a name and a sum and one of them can be nothing but money ("gas 40, lunch 12, cones 45").
+  const sums = rows.map((r) => sumRow(r.words)), money = rows.length > 0 && sums.every(Boolean) && (rows.every((r) => r.spent) || rows.some((r) => { const e = classifyLine(r.words, today, ctx); return !!e.expense && e.confident; }));
+  const entities = rows.flatMap(({ words, day, heading: over, category, projectId, remind, details }, i) => {
+    const asked = noteBody(words), heading = [over, ...(details ?? [])].filter(Boolean).join("\n") || undefined;
+    // Under "Reminders:" each line is one, unless it says what else it is.
+    const line = money ? sums[i]! : remind && !asked && !/^(?:remind|event|task|note|decision)\b/i.test(words) ? `remind me to ${words}` : words;
+    const e = asked ? note(words, asked) : classifyLine(line, today, { ...ctx, day: day ?? ctx.day });
     if (e.kind === "note" && !asked && !NOTE_LEAD.test(words)) {
       // A URL or a long action in a checklist is still an action.
       return [{ kind: "task" as const, title: titleCase(words), raw: words, confident: true, inferred: [], date: day ?? ctx.day, heading, category, projectId }];
@@ -896,7 +948,7 @@ export function parseList(text: string, today: string, ctx: CaptureContext = {})
     if (category && !e.category && !e.bill && !e.expense) e.category = category;
     return eachDay(e);
   });
-  return { entities, day: rows.at(-1)?.day };
+  return { entities, day: rows.at(-1)?.day, structured: !!rows.structured, things: money || (allThings(rows, sureTask) && !sums.every(Boolean)), jobs: money || rows.every((r) => sureTask(r.words) && !ABOUT_HIS.test(r.words)) };
 }
 
 // The whole paste. Multi-entity ONLY on the unambiguous split: two or more
@@ -908,6 +960,8 @@ export function parsePaste(text: string, today: string, ctx: CaptureContext = {}
   if (list) return { entities: list.entities, confident: list.entities.every((e) => e.confident) };
   const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
   if (lines.length === 0) return { entities: [], confident: true };
+  // What people wrote to each other is not read a line at a time: "Me: sure" is no task of his. Whoever can read it says what is in it.
+  if (wroteToHim(text) || readBlock(text, { today, line: (l) => classifyLine(l, today, ctx), action: sureTask }) === "talk") return { entities: [{ kind: "note", title: titleCase(headline(text.trim(), 6)), body: text.trim(), confident: false, raw: text.trim(), inferred: [] }], confident: false };
   if (lines.length === 1) {
     // ONE SENTENCE, SEVERAL THINGS (Dave, 26 December 2026: "Tomorrow I have an elite squad workout from 10:30 to 12:30 and then a lesson
     // with Ryan Lem from 12:30 to 1:30"). Split only when every part of it is sure on its own; otherwise it is read whole, as it always was.

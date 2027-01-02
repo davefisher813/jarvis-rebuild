@@ -170,6 +170,7 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
           case "note": return ok(notes.addLines(id, [set.add]));
           case "pin": return !!(await notes.note(id))?.pinned === set.on ? same : ok(notes.setPinned(id, set.on));
           case "tick": return ok(notes.tickLine(id, set.line, set.done));
+          case "reword": return ok(notes.rewordLine(id, set.line, set.to));
           default: return no;
         }
       }
@@ -223,7 +224,9 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
         switch (set.act) {
           case "amount": return x.amountCents === (x.amountCents < 0 ? -set.cents : set.cents) ? same : put({ amountCents: x.amountCents < 0 ? -set.cents : set.cents });
           case "category": return put({ category: set.to });
-          case "rename": return put({ merchant: set.to, name: set.to });
+          // What it was for is kept beside where it was (name), and a new name for where it was leaves it alone.
+          case "note": return put({ name: set.add });
+          case "rename": return put({ merchant: set.to, ...(x.name === x.merchant ? { name: set.to } : {}) });
           case "due": return set.due ? put({ date: set.due }) : no;
           default: return no;
         }
@@ -290,6 +293,7 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
     },
     cut: (id, lines) => s.kept.notes.cutLines(id, lines),
     tick: (id, line, done) => s.kept.notes.tickLine(id, line, done),
+    reword: (id, line, to, after) => s.kept.notes.rewordLine(id, line, to, after),
     other: (c) => makeOther(c, s, once),
     putOther: (c, id, was) => putOther(c, id, was, s),
     remove: async (of, id) => {

@@ -9,7 +9,7 @@ import { lastCategoryFor } from "./categoryDefault";
 /** Saves the payment, returning its id (null when the tracker refused it, which saveTx does for an empty merchant, day or amount). */
 export async function fileTrackerPayment(
   tracker: Pick<TrackerService, "saveTx" | "load">,
-  p: { merchant: string; amountCents: number; date: string },
+  p: { merchant: string; amountCents: number; date: string; /** What it was read to be, for a merchant his records say nothing about yet. */ category?: string; /** What it was for, said beside where it was. */ what?: string },
   given?: string,
 ): Promise<string | null> {
   // Money in is a minus, and it is income whoever it came from; it never takes the category of what was spent there.
@@ -18,13 +18,13 @@ export async function fileTrackerPayment(
   let account = "";
   try {
     const data = await tracker.load();
-    if (!came) category = lastCategoryFor(p.merchant, data.txs, []) ?? category;
+    if (!came) category = lastCategoryFor(p.merchant, data.txs, []) ?? p.category ?? category;
     account = data.accounts[0]?.data.name ?? "";
   } catch {
     /* defaults only */
   }
   return tracker.saveTx(null, {
-    date: p.date, month: p.date.slice(0, 7), merchant: p.merchant, name: p.merchant,
+    date: p.date, month: p.date.slice(0, 7), merchant: p.merchant, name: p.what ?? p.merchant,
     amountCents: p.amountCents, category, account,
   }, ...(given ? [given] as const : []));
 }

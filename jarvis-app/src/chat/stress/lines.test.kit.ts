@@ -40,7 +40,8 @@ export const A: Scn[] = [
   { id: "A26", g: P, t: "a list pasted twice by mistake", turns: [{ paste: "Buy cones\nCall the printer" }, OK, { paste: "Buy cones\nCall the printer" }, { maybe: /^Approve/ }], add: [task(/buy cones/i), task(/call the printer/i)] },
   { id: "A27", g: P, t: "a list under 'Reminders:' with times", turns: [{ paste: "Reminders:\nCall the bank tomorrow 9am\nTake the bins out Monday 7pm" }, OK], add: [["task", /call the bank/i, { reminder: { time: "09:00", startDate: "2026-12-27" } }], ["task", /bins/i, { reminder: { time: "19:00", startDate: "2026-12-28" } }]] },
 
-  { id: "A28", g: P, t: "seven lines while the AI can't be reached, then Save as Task", ways: ["unreachable"], turns: [{ paste: SEVEN.join("\n") }, { tap: /^Save as Task/ }], add: seven },
+  // They are one card now, with no AI to ask, so there is nothing left waiting for Save as Task (2 January 2027).
+  { id: "A28", g: P, t: "seven lines while the AI can't be reached, then the button that saves them", ways: ["unreachable"], turns: [{ paste: SEVEN.join("\n") }, { tap: /^(?:Approve|Save as Task)/ }], add: seven },
   { id: "A29", g: P, t: "seven lines while the AI can't be reached, left alone", ways: ["unreachable"], turns: [{ paste: SEVEN.join("\n") }], add: seven, ask: true },
   { id: "B11", g: T, t: "typed three lines while the AI is on and answers nothing", ways: ["on"], turns: ["Buy cones\nCall the printer\nOrder jerseys"], add: [task(/^buy cones$/i), task(/^call the printer$/i), task(/^order jerseys$/i)] },
   { id: "B01", g: T, t: "typed three lines", turns: ["Buy cones\nCall the printer\nOrder jerseys"], add: [task(/buy cones/i), task(/call the printer/i), task(/order jerseys/i)] },

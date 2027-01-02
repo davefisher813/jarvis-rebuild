@@ -55,35 +55,91 @@ day could not be read back; the pieces quoted in the order are the source.
 8. What is left goes to the model with the whole thread and the tools (`tools/turn.ts`). Out of reach, the line is held and goes again by
    itself (`later.ts`, `useHeld.ts`). Off, or past what the app can do, it goes to his agents (`hand.ts`, `useTeam.ts`).
 
-### His line in plain words, before step 6 (27 December 2026)
+### His line in plain words, before step 6 (27 and 28 December 2026)
 
-Every reader in this app knows one way of saying a thing. He says it in a hundred. So his line is put into the words the readers know once, in one place (`wholeLine.ts` `means()`), and
-every reader after it gets the benefit. What he said stays in the conversation as he said it, and pasted words are never put through it. In this order:
+Every reader in this app knows one way of saying a thing. He says it in a hundred. So his line is put into the words the readers know once, in one place and one order (`plainWords.ts`), and
+every reader after it gets the benefit. Every part of a longer line goes through the same. What he said stays in the conversation as he said it, and pasted words are never put through it. In this order:
 
-1. `spelled.ts`: his shorthand and his typos. "tmrw 5pm w marco" is "tomorrow 5pm with Marco". A slip is mended only where it can be one word (`typos.ts`): one wrong letter in the
-   app's own long words ("calender", "dentidt"), two letters swapped or one left out of an everyday one ("emial", "somethng"). It was run against 275,000 English words and 5,000 names, and what is something in
-   itself is left as he typed it. A word with a capital in the middle of a line is a name and is left. An hour said in words is written as an hour here too, by the one reader of spoken times both doors
-   share (`paste/spoken.ts` `clocksSaid`): add a way of saying a time there and nowhere else. "At one of the fields" and "switch to one of the others" are no times, and its test holds them.
-2. `toThePoint.ts`: what he says on the way to it. "Yeah so I'm gonna be meeting up with Marco and that's tomorrow at 5 so go ahead and put that in there" is "meeting with Marco tomorrow at 5".
-3. `otherWay.ts`: the same thing, another way round. "My tasks, delete all of them", "practice at 5 instead of 4", "42 bucks went to gas", "Marco needs a text that says I'm late",
-   "ping me at 9 about the bank", and where it goes said on the end of it ("dinner with Marco Friday at 7, put it on my calendar", "I need milk, throw it on the list").
-4. `records/sameAsk.ts`: a question, matched to the one the answers know. "Who still has to get back to me" is "who am I waiting on".
+1. `phoneMarks.ts`, `stops.ts`: the marks and the stops the phone puts in by itself. "Remind me, tomorrow, around 7 PM to charge the camera." is one order, not three pieces.
+2. `spelled.ts`, `roughTime.ts`, `typos.ts`, `apostrophes.ts`: his shorthand, rough times and slips. "tmrw 5pm w marco" is "tomorrow 5pm with Marco", and "twelve ninety nine a month" is $12.99. A slip is mended only where it
+   can be one word: one wrong letter in the app's own long words ("calender", "dentidt"), two letters swapped or one left out of an everyday one ("emial", "somethng"). It was run against 275,000 English words and 5,000
+   names, and what is something in itself is left as he typed it. A word with a capital in the middle of a line is a name and is left. An hour said in words is written as an hour by the one reader of spoken times both
+   doors share (`paste/spoken.ts` `clocksSaid`): add a way of saying a time there and nowhere else. "At one of the fields" and "switch to one of the others" are no times, and its test holds them.
+3. `toThePoint.ts`: what he says on the way to it. "Yeah so I'm gonna be meeting up with Marco and that's tomorrow at 5 so go ahead and put that in there" is "meeting with Marco tomorrow at 5".
+4. `pauses.ts`: the pauses he left out go back, where the next words can only begin something new.
+5. `otherWay.ts`: the same thing, another way round. "My tasks, delete all of them", "practice at 5 instead of 4", "42 bucks went to gas", "ping me at 9 about the bank", "the 4pm reminder needs to be 5pm", "put lunch with
+   Kim on there Friday at noon", "I gotta call the tent people, that's the number one thing".
+6. `finalMeaning.ts`: a change of mind. The hour he ends on is the hour, whatever comes after it ("at 6, no wait, 7 tomorrow"), and only one end of a stretch is changed when he puts one end right ("from 4 to 5, no, 5:30").
+7. `records/sameAsk.ts`, for a question: matched to the one the answers know. "Who still has to get back to me" is "who am I waiting on". A day named as a holiday is one list, for every reader in the app (`shared/holidays.ts`).
 
-Three guards stand behind it, because a reading can still be wrong:
+A new way of saying an old thing goes into one of those, as the shape of a sentence and never as one phrase, with lines it must leave alone in its test.
 
-- **A scrap of a sentence is no name** (`alsoHeard.ts` `aScrap`). When what a thing would be called has the signs of one on it ("That's Going", "Get That Booked for Me"), nothing in that line is saved by
-  code. The AI reads the whole line, or it is held as he said it.
-- **He is never waved off** (`alsoHeard.ts` `wantsDone`). "Got it · Nothing was saved" is only for a line that asks for nothing. With an order, a question or money he paid anywhere in it, the line is
-  held (AI off) or read by the AI.
-- **An answer never says a scrap back to him** (`records/question.ts` `aTopic`). "Nothing Recorded on End" is not an answer. Where what is left over is no topic, the line goes on.
+Two rules for whoever adds one:
 
-A new way of saying an old thing goes into one of those four as the shape of a sentence, never as one phrase, with lines it must leave alone in its test.
+- **His words are on the screen and saved before any of them is read** (`ChatFlow.send`, held by `chat.test.ts`). Every pattern is made ready the first time it is used, so the first line after the app opens takes the longest: about
+  0.8 seconds on the build machine (0.6 before 28 December), and about a tenth of one for the lines after it. Not measured on his iPhone.
+- **A pattern has one way to read each thing.** `,\s*` with `\s*` beside it is two ways to read one space. Each comma in a list of days doubled the work, and forty of them never came back (`whenItSays.test.ts`).
 
-After those four, `finalMeaning.ts` reads a change of mind. The hour he ends on is the hour, whatever comes after it ("at 6, no wait, 7 tomorrow" was read as 6), and only one end of a stretch is changed when he puts one
-end right ("from 4 to 5, no, 5:30").
+### Was all of it read, asked at the very end (28 December 2026)
 
-How well this does on words nobody here had thought of is measured in `BATTERY-2026-12-27.md`: about half are done at once, about 4 in 10 are held or go to the AI, about 1 in 8 came out wrong. To
-measure it again, have the meanings written fresh by somebody who has not seen the code, and score them BEFORE anything is changed because of them. After that they are tests, not a measure.
+A reading can be sure of itself and still be of half a line. So what came of a line is held against what he said before any of it is done (`accounted.ts`, `properName.ts`, called last in `wholeLine.ts`):
+
+- **A name that is a piece of what he said is no name.** "Quick Ones Gas Was Fifty One Caleb", "He's Coming", "We Finally Got the Turf It's Monday Nights". Nothing from that line is saved by code: the AI reads the whole
+  of it, or it is held as he said it. The same for an order about one of his that could not be read ("the 4pm reminder ..."): it is never made into a new thing.
+- **Something he said that no part of the reading used** hands that part to the AI, with what was left out told to it. With nobody to ask, the app's own reading stands and the receipt shows what it holds.
+- **With no AI to ask, the app's own reading is looked at the same way** (`stands`). It used to be let through: with the AI off, news that settled one of his own things ("new wipers are on") was answered "Got it". Now it
+  is held, and plain talk about a thing ("camp was amazing") is still only talk.
+- **A long line is cut where he stopped for breath**, and done by code only where every piece is sure (`inPieces`).
+- **He is never waved off** (`alsoHeard.ts` `wantsDone`). "Got it · Nothing was saved" is only for a line that asks for nothing. An answer never says a scrap back to him either (`records/question.ts` `aTopic`).
+
+A new reader does not get round this. Loosen it only with the lines it caught in front of you.
+
+### When the app settles a line by itself (28 December 2026)
+
+On lines nobody here had thought of, what the app was sure of by itself came out right 5 times in 10, and after a round of fixes still only 6 or 7 on lines that were new again. What the AI read came out right 9 times in 10 and
+never wrong. A list of what can be wrong with a reading is never finished. So `certain.ts` is a list of what is right with one, and a reading that is not all of it goes to the AI:
+
+- What a thing would be called is words that name one: no "it", no "me", no "because", no day, no stop, no number that counts nothing.
+- Every number, day, month and length of time he said is in what comes of the line, as he said it or as what it comes to ("an hour later" is the new hour).
+- No word that turns a meaning round is let go of: "not", "only", "except", "just this week", "instead".
+- A message reads as something said to them. An answer covers what he asked, "since" and "yet" included. He is asked only for what he did not say.
+
+It is asked last (`wholeLine.ts`), changes nothing by itself, and is asked only when there is an AI to ask. With none, the app's own reading is what there is, and `misread` holds the ones that are plainly a piece of a sentence.
+
+**To loosen it:** a line that need not have gone to the AI costs him a second or two; one that should have gone and did not is done wrong. So loosen it only when the starred conversations in `everyday.transcript.txt` (AI on, the
+AI asked nothing; 429 of them on 2 January 2027) say so, and look at what else gets through. **To tighten it:** the same ones must still ask nothing.
+
+Other things settled the same day:
+
+- **A name by ear** (`stems.ts` `soundsLike`): "Carrigan" is Kerrigan when he has a Kerrigan. Five letters or more, every consonant in order, one vowel different at most, and only against what is already his.
+- **A place he has is a place** (`wholeLine.ts` `atHisPlace`): "team dinner at Rosie's" is Team Dinner, at Rosie's, when Rosie's is where something on his calendar already is.
+- **What he takes off in the same breath is not in the way of what takes its place** (`asks.ts` `clash`).
+- **What a purchase was for is kept in the record's `name`, beside where it was (`merchant`)** (`ai/capture.ts`, `update_record` `what_for`). On a line the bank sent, `name` is the bank's own and is never read as his (`tools/recordFields.ts` `wasFor`).
+
+### What the AI is given, and what it may do with his own words (28 December 2026)
+
+- What he has, each with its ref, stands in front of his line when it goes to the AI (`tools/atHand.ts`, `brief.ts`), so a plain change takes no search. What code did from the same line a moment before is told to it, and
+  its lists are read again after that. What somebody answered him is there in their own words, as a quote.
+- What it asks for is his when the thing, its day, its time and its amount are in his line in any form he could say them (`tools/own.ts`). Since 28 December that takes in how often ("Monday nights"), how much it matters ("the
+  number one thing"), that a thing is on or in ("new wipers are on"), what he wants no more of ("stop asking me ..."), and one event he points at by its day and hour. What it added is taken off, and it is told.
+
+### How well this does on words nobody here had thought of
+
+Measured twice on 28 December 2026, on lines written by Claude agents that had not seen the code (they had the project's notes in front of them, as every agent here does), each set kept sealed until the work it measures was
+done and scored once, before anything was changed because of it. Claude agents played the model with the app's real prompt and tools. It was not the live connection. The grades are the builder's.
+
+| With the AI | Right | Close, or not found | Asked, or put on a card, when it should have known | Wrong |
+|---|---|---|---|---|
+| 136 lines, before the app had to show it read all of a line | 118 (87%) | 2 | 5 | 11 (8%) |
+| 100 new lines, after | 86 (86%) | 7 | 4 | 3 (3%) |
+
+- About 1 in 7 is still not fully right, and that did not move. What moved is how it misses: 8 in 100 wrong, then 3.
+- Every wrong one was the app's own code. Of the 178 lines the AI read in the two sets, none came out wrong: 162 right, 7 close or not found, 9 asked or on a card for nothing.
+- Settled by the app alone, of the same 100: the build before, 48, with 19 wrong; after, 29, with 3 wrong. Kept conversations: all 407 there were that day still settled at once with the AI asked nothing.
+- With the AI off, of the same 100: about 29 right, 49 held as he said it, 8 close or done in part, 14 wrong or waved off. (Of the 136: about 19, 73 and 44.)
+
+The shapes behind the misses were then fixed, once, as shapes and not as lines. From then on these lines are tests, not a measure. To measure it again, have new ones written by somebody who has not seen the code, and score them
+BEFORE anything is changed because of them. The measure before these is in `BATTERY-2026-12-27.md` (sixty lines, no model behind it: about 1 in 8 came out wrong or asked for nothing, and what the AI did with its share was not seen).
 
 ### Answers as they are written (27 December 2026)
 
@@ -287,11 +343,12 @@ phone width. None of it is his iPhone or the live model.
 - **The live model.** It could not be called from a code seat. Which model answers, how well and at what price is seen in the server log and
   the provider's console, not here. If the provider account keeps nothing for 30 days, Fable 5.2 and Opus 5.6 refuse and Opus 5.5 answers.
 - **The Room with real agents.** The hand-off was proven against a stand-in Room. How soon someone answers is theirs (`PING-STATE.md`).
-- **Migration 0105** (an open monthly or weekday repeat on an assistant's check-in) is written and proven on a local database and not applied live. The
-  steps are in `AGENT-INTAKE-SQL.md`. The chat seat was given it on 27 December and cannot reach the live database. The chat does not need it.
+- **Migration 0105** (an open monthly or weekday repeat on an assistant's check-in) is written, proven on a local database, and run live by Alfred on 28 December
+  2026 (his report: "Success. No rows returned"; the chat seat cannot read the live database). The chat does not need it.
 - Battery lines 31 to 40 ask about his own life. They pass on made-up records; the true answers are his.
 - A timer or an alarm is a reminder with a time, not a ringing clock. A reminder at a place asks for an hour, because the app cannot tell where he is.
 - An all-day event still reads 12:00 AM on the frozen Today guide. The guide is not touched without his word.
 - With the AI off, writing, translating and advice go to his agents when one is connected, and wait when none is.
+- The box itself (sending, Stop, Copy, Edit and Resend, Try Again, dictation), pasted blocks, lists, and several days in one line: `CHAT-PARITY-2027-01-02.md`.
 - Two readings of a bare clock time changed on purpose: "call mom at 9:15" said at noon is tonight's, and "meet Marco at seven" is read as 7.
-- PRODUCT.md, DESIGN.md and SECURITY.md are not in the repository. This was reviewed against CLAUDE.md and these records.
+- PRODUCT.md, DESIGN.md and SECURITY.md were not in the repository when this was written. They are at its root since 2 January 2027, and the round of that day was read against all three.

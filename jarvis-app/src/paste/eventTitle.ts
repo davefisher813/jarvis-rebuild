@@ -26,6 +26,8 @@ const PLAN_A = /^(?:plan|do|grab|get)\s+(?=(?:an?\s+)?(?:lunch|dinner|breakfast|
 const HAVE = new RegExp("^(?:" + [
   `(?:i|we)${KEEP_GOING}\\s+(?:have|had|got)(?:\\s+got)?`,
   `(?:i|we)['\\u2019]ve${KEEP_GOING}(?:\\s+got)?`,
+  // "Got the barn Saturday 1 to 3": it is his then.
+  "got(?=\\s+(?:the|my|our|an?)\\s)",
   `${I_WILL}${KEEP_GOING}\\s+(?:have|be\\s+having|be\\s+doing|do)`,
   "there(?:['\\u2019]s|\\s+is|\\s+are|\\s+will\\s+be)(?:\\s+going\\s+to\\s+be)?",
   "my\\s+(?:day|schedule|calendar)\\s+has",
@@ -69,6 +71,9 @@ const TWO = /^(?:(?:me|myself)\s+and\s+(.+?)|(.+?)\s+and\s+(?:i|me))\s+(?:are\s+
 /** "They're delivering the couch": what is on is the couch being delivered. */
 const THEY = /^(?:they|he|she|it|somebody|someone)(?:['\u2019](?:re|s|ll\s+be)|\s+(?:are|is|will\s+be))\s+(?=[a-z]+ing\s+\S)/i;
 
+/** "The plumber is coming", "the gym is closed", "Kim's coming over": said of them, and what is on is Plumber Coming, Gym Closed, Kim Coming Over, as Kim Out of Town is. */
+const IS_SO = /^(?!(?:it|that|this|he|she|they|we|i|there|who|what|everybody|everyone|nobody|somebody|someone)\b)(\S+(?:\s+(?!(?:is|are|was|were|and|or|that|who)\b)\S+){0,3}?)(?:['\u2019]s|\s+(?:is|are|will\s+be))\s+(?=(?:coming|closed|open|off|out|away|visiting|arriving|leaving|landing|in\s+town)\b)/i;
+
 export function eventTitle(line: string): string {
   const t = line.replace(JOINED, "").replace(FULL, "").replace(THEY, "").replace(/\s+all$/i, "").trim();
   // "We need to be there at 5", "I gotta be at the school by 7": where he has to be is what it is called.
@@ -100,7 +105,7 @@ export function eventTitle(line: string): string {
   cut(ARTICLE);
   cut(THE);
   for (let i = 0; i < 3; i++) if (!cut(SAYS) && !cut(HANGING)) break;
-  out = out.replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, "");
+  out = out.replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, "").replace(IS_SO, "$1 ");
   // "He's coming": the coming is all there is to call it.
   return !out || /^(?:he|she|they|it|who|somebody|someone)(?:['\u2019]\w+)?$/i.test(out) ? t : out;
 }

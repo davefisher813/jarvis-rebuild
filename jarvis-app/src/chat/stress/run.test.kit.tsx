@@ -8,7 +8,9 @@ import { OPEN } from "./open.test.kit";
 import { OUT } from "./bench.test.kit";
 export type Exp = [type: string, name: RegExp, fields?: Record<string, unknown>];
 export type Turn = string | { paste: string; typed?: string } | { tap: RegExp } | { twice: RegExp } | { when: string } | { ai: boolean } | { reopen: true } | { double: string }
-  | { model: ReturnType<typeof answers>[] } | { do: (x: typeof s) => Promise<unknown>; why: string } | { maybe: RegExp } | { killed: true } | { wait: number };
+  | { model: ReturnType<typeof answers>[] } | { do: (x: typeof s) => Promise<unknown>; why: string } | { maybe: RegExp } | { killed: true } | { wait: number }
+  /** Edit and Resend from the message's own menu: the newest line of his that has `of` in it, changed to `resend` and sent. `keep`: he taps Keep Both first. */
+  | { resend: string; of: RegExp; keep?: true };
 export interface Scn { id: string; g: string; t: string; ways?: Way[]; when?: string; seed?: "plain" | "none" | ((x: typeof s) => Promise<unknown>); turns: Turn[];
   add?: Exp[]; change?: Exp[]; remove?: RegExp[]; /** Asking, or handing it on, with nothing saved is also right. */ ask?: true; /** What else the line saves is not what is graded here. */ anyNew?: true; says?: RegExp; never?: RegExp; mk?: () => Store }
 export { answers, calls };
@@ -71,6 +73,22 @@ export async function play(c: Scn, way: Way) {
     else if ("killed" in t) { said = "[the app is killed and opened again]"; await restart(way); }
     else if ("wait" in t) { said = `[${t.wait / 1000} s pass]`; await wait(t.wait); }
     else if ("reopen" in t) { said = "[app closed and opened]"; await reopen(); await wait(300); }
+    else if ("resend" in t) {
+      said = `[edit and resend] ${t.resend}`;
+      const line = [...document.querySelectorAll<HTMLElement>(".chat-row-user")].filter((x) => t.of.test(x.querySelector("[data-user-text]")?.textContent ?? "")).at(-1), menu = line?.querySelector<HTMLElement>("[aria-label^='More Actions']");
+      if (!menu) got = "NO MENU ON THAT LINE"; else {
+        await act(async () => { fireEvent.click(menu); });
+        await act(async () => { fireEvent.click(await screen.findByText("More")); });
+        await act(async () => { fireEvent.click(await screen.findByText("Edit and Resend")); });
+        if (t.keep) await act(async () => { fireEvent.click(await screen.findByRole("button", { name: "Keep Both" })); });
+        // What is drawn can be no more than it was: the first line and its answer are gone. So it is over when nothing is being worked on.
+        fireEvent.change(await screen.findByRole("textbox"), { target: { value: t.resend } });
+        await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
+        await wait(700);
+        for (let w = 0; w < 3000 && document.querySelector('.chat-thread .chat-thinking, .chat-thread [aria-busy="true"]'); w += 20) await wait(20);
+        got = drawn().slice(-2).map(words).join(" | ");
+      }
+    }
     else if ("model" in t) { said = "[stand-in model is told what to answer next]"; script(...t.model); }
     else { said = `[${t.why}]`; await act(async () => { await t.do(s); }); await wait(60); }
     reads.push(got);

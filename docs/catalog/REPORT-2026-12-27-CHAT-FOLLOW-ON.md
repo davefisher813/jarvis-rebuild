@@ -42,6 +42,7 @@ The walks are Chromium with a stand-in account and a scripted model. Nothing of 
 - **Migration 0105 is not run on the live database.** It was given to this seat, and this seat cannot reach that database: the Supabase connection here is signed in to another account and shows two other projects.
   Either somebody pastes `jarvis-core/supabase/migrations/0105_intake_repeats.sql` in the live project's SQL Editor (it checks itself, and is safe to run twice), or the connection is signed in again with the account that owns
   the live project, and this seat runs it. Until then an assistant's check-in can be wrong about an event on "the first Monday" and a reminder that has ended. The app itself is right either way.
+  **Since then (28 December 2026): it is run.** Alfred ran it himself in the live project's SQL Editor and Supabase answered "Success. No rows returned". That is his report; this seat cannot read that database.
 - **Lines 31 to 40 are not graded against his real life.** The true answers were not in the Room when this was written. They are graded on made-up records.
 - **A ringing alarm, and a reminder when he gets somewhere or leaves.** An alarm is a reminder with a time. "When I leave tonight" is saved for 8:00 PM and says so.
 - **With the AI off, a long dictated line it cannot read for sure is held**, not answered. It says so, and goes by itself when the AI is back.

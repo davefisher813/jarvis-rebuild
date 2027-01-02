@@ -1,4 +1,6 @@
 import { dayPlus, isoOf, mondayOf } from "../ai/clock";
+import { ALL_OF_IT, ON_THE_WAY } from "./smallTalk";
+import { PLACE } from "./pointing";
 import { readWhen } from "../messages/meetingRead";
 import { shortDate } from "../shared/dateFormat";
 import { lineCase, titleCase } from "../shared/casing";
@@ -124,9 +126,18 @@ export interface Errand { /** The task it can become: "Book a Flight to Boston".
 const TO_ME = /^(?:hey\s+)?(?:(?:haigen|jarvis)[,\s]+)?(?:(?:please|can you|could you|would you|will you|i need you to|i want you to)\s+(?:please\s+)?)?(book|order|buy|reserve|get|find|call|hire|rent|pay|send|text|email)\s+(?:me|us)\s+(.+)$/i;
 const POLITE = /^(?:hey\s+)?(?:(?:haigen|jarvis)[,\s]+)?(?:please|can you|could you|would you|will you|i need you to|i want you to)\s+(?:please\s+)?(book|order|buy|reserve|call|hire|rent|pay)\s+(.+)$/i;
 
+// "Call Eastside Auto for me and see if they can squeeze the van in": the call is what he asks for, and the app does not ring anybody.
+const RING_FOR_ME = /^(?:(?:please|can you|could you|would you|will you|i need you to)\s+)*(call|phone|ring)\s+(?!(?:it|me|them|him|her)\b)(\S.{0,60}?)\s+for\s+me\s+((?:and|to)\s+(?:see|ask|find\s+out|check|tell|let|get|have|try|make|set|book|order|cancel|move|change)\b.+)$/i;
+
+// "I gotta fly to Boston, can you book that for me": what is to be booked is what he just said. With an hour in it, "book it" is his calendar.
+const BOOK_THAT = /^\S.{6,120}?[\s,.;]+(?:so\s+)?(?:can|could|will|would)\s+you\s+(?:please\s+|just\s+)?(?:book|reserve|order|arrange)\s+(?:that|it|one|them|this|those)(?:\s+for\s+(?:me|us))?(?:\s+please)?[?.!]*$/i, AN_HOUR = /\b\d{1,2}(?::\d\d)?\s*(?:am|pm)\b|\bat\s+\d|\b\d{1,2}:\d\d\b/i;
+
 export function readErrand(raw: string): Errand | null {
   const t = tidy(raw);
   if (t.length > 200 || /\n|[;]/.test(t)) return null;
+  const ring = RING_FOR_ME.exec(t);
+  if (ring) return { task: titleCase(`${ring[1]!.toLowerCase()} ${ring[2]} ${ring[3]}`), needs: "What should be said, and by when?" };
+  if (BOOK_THAT.test(t) && !AN_HOUR.test(t)) return { task: titleCase(t.replace(/[\s,.;]+(?:so\s+)?(?:can|could|will|would)\s+you\s+.*$/i, "")), needs: "Which one, how many, and by when?" };
   const m = TO_ME.exec(t) ?? POLITE.exec(t);
   if (!m) return null;
   const verb = m[1]!.toLowerCase(), what = m[2]!.trim();
@@ -243,7 +254,9 @@ export async function dayAskAnswer(ask: DayAsk, on: (day: string) => Promise<{ i
   const slot = (e: { start: string; end?: string }) => (isAllDay(e) ? "All Day" : at(e.start) + (e.end ? ` to ${at(e.end)}` : ""));
   const head = `${ask.label} · ` + (all.length ? lineCase(`${all.length} ${all.length === 1 ? "event" : "events"}`) : "Nothing Scheduled") + (due ? " · " + lineCase(`${due} ${due === 1 ? "task" : "tasks"} due`) : "");
   const cap = many ? 14 : 12;
-  const lines = [...days.flatMap((d) => d.events.map((e) => (many ? `${wd(d.day)} · ` : "") + `${e.data.title} · ${slot(e.data)}`)), ...dueLines];
+  // A weekend is two days, and the one with nothing on it is half of the answer.
+  const open = (d: { day: string; events: readonly unknown[] }) => (many && days.length < 4 && all.length && !d.events.length && !owed.some((t) => t.data.due === d.day) ? [`${wd(d.day)} · Nothing Scheduled`] : []);
+  const lines = [...days.flatMap((d) => [...open(d), ...d.events.map((e) => (many ? `${wd(d.day)} · ` : "") + `${e.data.title} · ${slot(e.data)}`)]), ...dueLines];
   const refs = [...[...new Map(all.map((e) => [e.id, { kind: "event", id: e.id, label: e.data.title }])).values()], ...dueRefs].slice(0, 4);
   return { text: [head, ...lines.slice(0, cap), ...(lines.length > cap ? [`${lines.length - cap} More on the Schedule`] : [])].join("\n"), refs };
 }
@@ -267,8 +280,11 @@ export const readUndo = (raw: string): boolean => UNDO_TOO.test(tidy(raw)) || /^
 /** "Take it off", "get that off my list": the one just said or shown, taken away. The word that points at it, or null. "Take that down" is a note to write and
  *  "take it off the wall" a chore. It was kept as a task called Take It Off (27 December 2026). */
 export const readOffIt = (raw: string): string | null => /^(?:(?:no|ok|okay|and|just|please|actually|wait|oops|can you|could you|you can)[,\s]+)*(?:take|get|pull)\s+(it|that|this|them|those|these|both|that one|this one)\s+(?:back\s+)?(?:off(?:\s+(?:of\s+)?(?:there|here|(?:my|the)\s+(?:(?:to-?\s?do|task|reminders?)\s+)?(?:lists?|calendar|schedule|tasks?|to-?\s?dos?|reminders?|plate|agenda)))?|out\s+of\s+(?:there|here|(?:my|the)\s+(?:(?:to-?\s?do|task)\s+)?(?:lists?|calendar|schedule|tasks?|reminders?)))$/i.exec(tidy(raw))?.[1]?.toLowerCase() ?? null;
+/** "TAKE THE SECOND ONE OFF", "remove the last two", "drop all of those", "never mind the first one": some of what he was just shown, by where they stand. His words for which. */
+const AWAY = new RegExp(`^(?:(?:no|ok|okay|and|just|please|actually|wait|oops|but|so|also|then|can you|could you|you can)[,\\s]+)*(?:(?:take|get|pull|knock|strike)\\s+(${PLACE})\\s+(?:back\\s+)?(?:off|out|away|down)|(?:remove|delete|drop|scratch|scrap|ditch|lose|kill|erase|nix|trash|forget(?:\\s+about)?|never\\s*mind(?:\\s+about)?,?|get\\s+rid\\s+of|(?:i\\s+)?(?:don['\u2019]?t|do\\s+not)\\s+(?:need|want|add|do|bother\\s+with))\\s+(${PLACE}))(?:\\s+(?:off|from|out\\s+of|on)\\s+(?:of\\s+)?(?:(?:my|the|that|this)\\s+)?(?:(?:to-?\\s?do|task)\\s+)?(?:lists?|tasks?|to-?\\s?dos?|there|here))?(?:\\s+(?:please|anymore|any\\s+more|after\\s+all|now|then|too|thanks))*[.!]*$`, "i");
+export const readAway = (raw: string): string | null => { const m = AWAY.exec(raw.trim()); return m?.[1] ?? m?.[2] ?? null; };
 /** "Cancel that", said right under what was just done, is about that. Anywhere else it is about whatever was being talked about. */
-export const readTakeBack = (raw: string): boolean => !!readOffIt(raw) || /^(?:(?:no|wait|oops|actually),?\s+)*(?:cancel (?:that|it)|never\s?mind (?:that|it)|forget (?:that|it)(?: one)?|remove (?:that|it)|delete (?:that|it)|erase (?:that|it))$/i.test(tidy(raw));
+export const readTakeBack = (raw: string): boolean => !!readOffIt(raw) || new RegExp(`^${ON_THE_WAY}(?:never ?mind|forget) ${ALL_OF_IT}$`, "i").test(tidy(raw)) || /^(?:(?:no|wait|oops|actually),?\s+)*(?:cancel (?:that|it)|forget that one|remove (?:that|it)|delete (?:that|it)|erase (?:that|it)|(?:please )?stop (?:that|it|this)|(?:i )?(?:don['\u2019]?t|do not) (?:do|want|need|add|save) (?:that|it|this)(?: any ?more)?|i did(?:n['\u2019]?t| not) (?:want|need|ask for|mean|say) (?:that|it|this))$/i.test(tidy(raw));
 
 /** Does this line belong in the conversation and never in a filing lane, whichever box it was typed in? */
 export const neverFiled = (raw: string, names: readonly string[] = []): boolean =>
@@ -276,6 +292,7 @@ export const neverFiled = (raw: string, names: readonly string[] = []): boolean 
 
 /** "Never mind", "no", "cancel that": said over a card, it is his no. */
 export const readNeverMind = (raw: string): boolean =>
+  new RegExp(`^${ON_THE_WAY}(?:never ?mind|forget) ${ALL_OF_IT}$`, "i").test(tidy(raw)) ||
   /^(?:(?:actually|oh|wait|ok|no|nah|nope|eh|hmm+|ugh|just|well),?\s+)*(?:never\s?mind|nvm|no|nope|cancel(?: that| it)?|stop|don't|dont|forget it|forget that|leave it|not now|scratch that|(?:please\s+)?(?:don['\u2019]?t|do not)\s+(?:add|save|keep|log|put|file|do|make|create|schedule|track|record|send|change|move|delete|remove|cancel|erase|touch)\s+(?:it|that|this|those|these|them|any(?:thing)?(?: of (?:it|that|those|this|them))?)(?:\s+(?:to|on|in)\s+(?:my|the)\s+(?:calendar|list|notes))?(?:\s+(?:yet|now|right now|please|down))*)$/i.test(tidy(raw));
 
 // ---- A VERY LONG LINE ----

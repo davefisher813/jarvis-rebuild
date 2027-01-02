@@ -20,7 +20,9 @@ const SEAM = /\s*,\s*(?:(?:and|but)\s+)?(?:(?:then|also)\s+)?|\s+(?:and|then|so|
 /** Nothing is to ring for it. */
 const QUIET = /^(?:(?:with\s+)?no|without\s+(?:an?|any)|(?:i\s+)?(?:don['\u2019]?t|do\s+not)\s+(?:need|want)\s+(?:an?|any|the))\s+(?:reminders?|alerts?|notifications?)(?:\s+(?:for|on|about)\s+(?:it|that|this))?$|^(?:don['\u2019]?t|do\s+not|no\s+need\s+to)\s+(?:remind|alert|ping|notify|warn)\s+me(?:\s+(?:about|of|for)\s+(?:it|that|this))?$/i;
 const IT = /^(?:it|that|this|them|those|these|(?:that|this)\s+one)$/i;
-const ACTS = new Set<RecordEdit["act"]>(["priority", "area", "place", "note", "due", "repeat", "alert", "done"]);
+const ACTS = new Set<RecordEdit["act"]>(["priority", "area", "place", "note", "due", "repeat", "alert", "done", "rename"]);
+/** "Make it due the 29th and call it practice plan": another name for the same one. "Call it a day" is no name, and "call it off" is no name either. */
+const CALL_IT = /^(?:call|name|rename|title|retitle)\s+(?:it|that|this)\s+(?:to\s+|as\s+)?(?!(?:a\s+(?:day|night|week|wash|draw|wrap)|quits|even|off|in|back|up|out)\b)(\S.*)$/i;
 const CLOCK = "(?:\\d|noon\\b|midnight\\b|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|quarter)\\b)";
 const PUT_AT = new RegExp(`^(?:(?:put|have|hold|do)\\s+(?:it|that|this)|(?:it|that)(?:['\\u2019]s|\\s+is|\\s+will\\s+be))\\s+at\\s+(?!${CLOCK})(\\S.*)$`, "i");
 const A_NOTE = /^(?:add|put|leave|make)\s+(?:an?\s+)?(?:quick\s+)?note\s*(?:(?:to|on)\s+(?:it|that|this)\s*)?(?::|,|\s(?:saying|that\s+says|that))\s*(\S.*)$/i;
@@ -37,6 +39,8 @@ export interface Half {
 function about(words: string, areas: readonly string[]): RecordEdit | null {
   const t = words.trim().replace(/[.!]+$/, "").replace(/^(?:(?:so|please|just|also|now|go\s+ahead\s+and|you\s+can|can\s+you|could\s+you)\s+)+/i, ""), at = PUT_AT.exec(t)?.[1], note = A_NOTE.exec(t)?.[1];
   if (note) return { act: "note", query: "it", add: note };
+  const called = CALL_IT.exec(t)?.[1];
+  if (called) return { act: "rename", query: "it", to: called };
   if (QUIET.test(t)) return { act: "alert", query: "it", mins: NO_REMINDER };
   const mins = minutesAhead(t);
   if (mins) return { act: "alert", query: "it", mins };

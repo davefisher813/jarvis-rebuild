@@ -63,6 +63,13 @@ describe("search_items", () => {
     expect(refsIn((await run(all, "search_items", { query: "ridgeline", limit: 10 })).body).sort()).toEqual(["bill:b1", "decision:d1", "expense:x1", "fact:f1", "waiting:w1"]);
   });
 
+  it("finds what he spent by what it was for, and never calls the bank's own line that", async () => {
+    const tx = (id: string, over: object) => ({ id, data: { date: "2026-10-02", merchant: "Hilltop", name: "Scorebooks", amountCents: 6250, category: "Other", ...over } }) as unknown as TrackerTx;
+    const all = deps({ ...having({}), spent: async () => [tx("x1", {}), tx("x2", { merchant: "Ridgeline Roofing", name: "PURCHASE AUTHORIZED ON 10/01 RIDGELINE", source: "import" })] });
+    expect(refsIn((await run(all, "search_items", { query: "scorebooks", limit: 10 })).body)).toEqual(["expense:x1"]);
+    expect(refsIn((await run(all, "search_items", { query: "authorized", limit: 10 })).body)).toEqual([]);
+  });
+
   it("says why a note matched when the title did not carry it", async () => {
     const { body } = await run(d(), "search_items", { query: "555-0100" });
     expect(body.items).toHaveLength(1);

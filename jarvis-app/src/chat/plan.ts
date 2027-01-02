@@ -31,6 +31,9 @@ const TELL = /^(?:please\s+)?(?:notify|tell|email|text|message|ping|let)\s+(.+?)
 const ASK = /^(?:please\s+)?ask\s+(.+?)\s+(?:if|whether)\s+(?:that|it|this|the\s+new\s+(?:time|day))(?:['\u2019]s|\s+is|\s+works?|\s+will\s+work|\s+would\s+work)(?:\s+(?:ok(?:ay)?|fine|good|alright|all\s+right))?(?:\s+(?:for|with)\s+(?:him|her|them))?$/i;
 const WATCH = /^(?:please\s+)?(?:(?:watch|wait|look(?:\s+out)?|listen|keep\s+(?:an\s+)?(?:eye|watch)(?:\s+out)?)\s+for\s+(?:a\s+|the\s+|an\s+|any\s+|their\s+|his\s+|her\s+)?(?:reply|response|answer)(?:\s+from\s+\S.*)?|track\s+(?:the\s+|a\s+|their\s+|his\s+|her\s+)?(?:reply|response|answer)|(?:tell|let)\s+me(?:\s+know)?\s+(?:if|when)\s+(?:they|he|she)\s+(?:repl(?:y|ies)|answers?|responds?|writes?\s+back|gets?\s+back(?:\s+to\s+me)?))$/i;
 
+/** "Text Kim I'm running late": more than who. What he wants said is in his own words and is not about the change, so it is a message of its own. It went out as
+ *  "dinner is moving, does the new time work for you" (28 December 2026). "Text Kim the new time" is about the change. */
+const SAYS_MORE = /\s(?:i|i['\u2019]?(?:m|ll|ve|d)|we|we['\u2019]?(?:re|ll|ve|d)|its?|it['\u2019]s|he|she|they|you|your|is|are|was|were|will|won['\u2019]?t|can|can['\u2019]?t|to|at|by|in|on|for|with|from|about|that|this|when|where|what|how|if|so|because|cause|not|no|yes|yeah|thanks|thank|sorry|ok|okay|good|great|running|be|the\s+(?!(?:new|right|correct)\b)\S+|\d\S*)(?=[\s'\u2019.!]|$)/i;
 /** The steps a line asks for, in order, or null when it is not a plan the app can run whole. */
 export function readPlan(raw: string, today: string): PlanStep[] | null {
   const text = raw.trim().replace(/[.!]+$/, "");
@@ -57,7 +60,7 @@ export function readPlan(raw: string, today: string): PlanStep[] | null {
     const tell = TELL.exec(part) ?? ASK.exec(part);
     if (!tell || steps.some((s) => s.kind !== "change" && s.kind !== "remind")) return null;
     const who = tell[1]!.trim();
-    if (/^me$/i.test(who)) return null;
+    if (/^me$/i.test(who) || (!THEM.test(who) && SAYS_MORE.test(who))) return null;
     const by = /^(?:please\s+)?text\b/i.test(part) ? "text" as const : /^(?:please\s+)?email\b/i.test(part) ? "email" as const : undefined;
     steps.push({ kind: "tell", who: THEM.test(who) ? null : who, ...(by ? { by } : {}) });
   }

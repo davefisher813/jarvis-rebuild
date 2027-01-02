@@ -13,6 +13,8 @@ import { formatMoney } from "../../money/types";
 import { plain } from "./plain";
 
 export type EditOf = "task" | "event" | "note" | "waiting" | "project" | "goal" | "expense" | "bill";
+/** What money was for, said after the word for it: "For the Team". */
+export const forWhat = (s: string): string => `For ${s.replace(/^(?:The|My|Our|An?)\b/, (m) => m.toLowerCase())}`;
 export const EDIT_NOUN: Record<EditOf, string> = { task: "Task", event: "Event", note: "Note", waiting: "Follow-Up", project: "Project", goal: "Goal", expense: "Expense", bill: "Bill" };
 export type RecordSet =
   | { act: "done" } | { act: "reopen" }
@@ -38,6 +40,8 @@ export type RecordSet =
   | { act: "steps"; add: string[] }
   /** One line of a list ticked off, or a step of a task. */
   | { act: "tick"; line: string; done: boolean }
+  /** One line of a note as it stands, and as it will read. Nothing in `to`: the line comes out. Nothing in `line`: `to` goes in under `after`, or at the top. */
+  | { act: "reword"; line: string; to: string; after?: string }
   | { act: "pin"; on: boolean }
   /** What something he bought really cost, and what it was for. */
   | { act: "amount"; cents: number }
@@ -68,6 +72,7 @@ export function fieldsOf(of: EditOf, set: RecordSet, reminder: boolean): string[
     case "person": return ["personId"];
     case "steps": return ["steps"];
     case "tick": return of === "task" ? ["steps"] : [];
+    case "reword": return [];
     case "pin": return ["pinned"];
     case "hold": case "amount": case "category": case "saved": return [];
     case "note": return ["notes"];
@@ -112,6 +117,7 @@ export function saysOf(set: RecordSet): string {
     case "person": return set.person ? `With ${set.name}` : "No Person";
     case "steps": return set.add.length === 1 ? `Step: ${plain(set.add[0]!)}` : `Steps: ${set.add.map(plain).join(", ")}`;
     case "tick": return `${plain(set.line)} ${set.done ? "Checked Off" : "Back On"}`;
+    case "reword": return set.to ? `Now Says ${plain(set.to)}` : `Takes Out ${plain(set.line)}`;
     case "pin": return set.on ? "Pinned" : "Unpinned";
     case "amount": return formatMoney(set.cents / 100, { always: true });
     case "category": return `In ${set.to}`;
@@ -139,7 +145,8 @@ export function editReceipt(set: RecordSet, names: string[], next?: string, of: 
     case "pause": return many ? `${set.paused ? "Turned Off" : "Turned On"}: ${count}${list}` : lineCase(`${one} · ${saysOf(set)}`);
     case "due": return set.due ? (many ? `Moved ${count} to ${weekdayShortDate(set.due)}${list}` : `Moved to ${weekdayShortDate(set.due)}: ${one}`) : `Cleared the date: ${many ? count + list : one}`;
     case "rename": return `Renamed: ${plain(set.to)}\nWas ${one}`;
-    case "note": return `Added to ${one}\n${plain(set.add)}`;
+    case "note": return `Added to ${one}\n${of === "expense" ? forWhat(plain(set.add)) : plain(set.add)}`;
+    case "reword": return set.to ? `Changed ${one}\n${plain(set.to)}${set.line ? `\nWas ${plain(set.line)}` : ""}` : `Taken Out of ${one}\n${plain(set.line)}`;
     case "repeat": return `${lineCase(`${one} · ${saysOf(set)}`)}\n${set.again ? `From ${weekdayShortDate(set.day)}${set.start ? `, ${at(set.start)}` : ""}${set.until ? ` · Through ${weekdayShortDate(set.until)}` : ""}` : `The Last One Is ${weekdayShortDate(set.day)}`}`;
     case "skip": return many ? `${saysOf(set)}: ${count}${list}` : `${lineCase(`${one} · ${saysOf(set)}`)}${set.next ? `\nNext Is ${weekdayShortDate(set.next)}` : ""}`;
     default: return many ? `${saysOf(set)}: ${count}${list}` : lineCase(`${one} · ${saysOf(set)}`);

@@ -8,6 +8,7 @@
 // Pure.
 import { doThis } from "../../paste/doThis";
 import { normalizeSpoken } from "../../paste/spoken";
+import { SINCE_A_HOLIDAY } from "../../shared/holidays";
 import type { AnswerCard } from "../types";
 import type { Refs } from "../oneThing";
 
@@ -77,11 +78,11 @@ export function readQuestion(raw: string): Question {
 }
 
 const GLUE = new Set("a an the my our your his her their its mine i we you me us he him she they them it is are was were am be been being do does did done have has had having got get getting can could should would will shall may might must to of for on in at by with from about around and or but if any some all every each that this these those there here what when where who whom whose which why how much many long far just still also so please right now again ever even really actually currently already yet up out off over there's then not no yes one ones else thing things stuff anything something everything nothing someone anyone anybody somebody everyone us exactly supposed want need like know going go went come coming".split(" "));
-const DAYS = /\b(?:the )?(?:day (?:after|before) (?:tomorrow|yesterday)|today|tonight|tomorrow|yesterday|(?:sun|mon|tues|wednes|thurs|fri|satur)days?|(?:this|next|last|past|coming|upcoming|rest of the|rest of) (?:week|weekend|month|year|day|night|morning|afternoon|evening|few|couple)s?|(?:rest|remainder) of|so far|week(?:end)?s?|months?|years?|days?|hours?|minutes?|mornings?|afternoons?|evenings?|nights?|noon|midnight|january|february|april|june|july|august|september|october|november|december|(?:jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\b(?= \d)|(?:march|may)(?= \d)|since|until|till|between|after|before|ago|later|earlier|this|next|last|past)\b|\b\d{1,2}(?::\d{2})?\s?(?:am|pm)\b|\b\d{1,2}(?:st|nd|rd|th)\b|\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b|\b\d+(?::\d{2})?\b/g;
+const DAYS = /\b(?:the )?(?:day (?:after|before) (?:tomorrow|yesterday)|today|tonight|tomorrow|yesterday|(?:sun|mon|tues|wednes|thurs|fri|satur)days?|(?:this|next|last|past|coming|upcoming|rest of the|rest of) (?:week|weekend|month|year|day|night|morning|afternoon|evening|few|couple)s?|(?:rest|remainder|(?:very )?end|start|beginning|middle) of|so far|now and|from now|week(?:end)?s?|months?|years?|days?|hours?|minutes?|mornings?|afternoons?|evenings?|nights?|noon|midnight|january|february|april|june|july|august|september|october|november|december|(?:jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\b(?= \d)|(?:march|may)(?= \d)|since|until|till|through|thru|between|after|before|ago|later|earlier|this|next|last|past)\b|\b\d{1,2}(?::\d{2})?\s?(?:am|pm)\b|\b\d{1,2}(?:st|nd|rd|th)\b|\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b|\b\d+(?::\d{2})?\b/g;
 /** The words left when the shape of the question, its days and its clocks, and the topic's own words are taken out: the thing it names. */
 export function subjectOf(q: string, topic?: RegExp): string[] {
   const t = topic ? q.replace(new RegExp(topic.source, "g"), " ") : q;
-  return t.replace(DAYS, " ").replace(/'s\b/g, "").split(/[^a-z0-9$&'-]+/).filter((w) => w.length > 1 && !GLUE.has(w));
+  return t.replace(SINCE_A_HOLIDAY, " ").replace(DAYS, " ").replace(/'s\b/g, "").split(/[^a-z0-9$&'-]+/).filter((w) => w.length > 1 && !GLUE.has(w));
 }
 
 /** A TOPIC AN ANSWER MAY SAY BACK TO HIM (27 December 2026). "Nothing Recorded on End" and "No Answer About Asking" each named a piece of his sentence as

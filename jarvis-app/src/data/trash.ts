@@ -126,6 +126,9 @@ const OWED_FILES = "jarvis.trash.files.v1";
 /** Removes everything a message carried. It throws when storage did not answer, so the removal is still owed. */
 export type FilesGo = (messageId: string) => Promise<void>;
 const carried = (e: Pick<TrashEntry, "entityType" | "data">): boolean => e.entityType === ENTITY_CHAT && Array.isArray(e.data.files) && e.data.files.length > 0;
+/** Whose folders its files stand in: its own, and the earlier line's whose picture it took on when it was sent in place of that one (chat/inPlaceOf.ts). */
+const folders = (e: Pick<TrashEntry, "id" | "data">): string[] =>
+  [...new Set([e.id, ...(e.data.files as { of?: unknown }[]).flatMap((f) => (typeof f.of === "string" ? [f.of] : []))])];
 const ids = (key: string): string[] => {
   try { const v: unknown = JSON.parse(localStorage.getItem(key) ?? "[]"); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; }
 };
@@ -186,7 +189,7 @@ export class TrashService {
   private age(): void {
     const all = read(this.key), old = all.filter((x) => !this.fresh(x));
     if (!old.length) return;
-    this.owe(old.filter(carried).map((x) => x.id));
+    this.owe(old.filter(carried).flatMap(folders));
     this.local(all.filter((x) => this.fresh(x)));
   }
 
@@ -219,7 +222,7 @@ export class TrashService {
     // this time, so no file is ever left behind by a purge that did not know about it.
     const { data, error } = await client.from(TABLE).select("value").eq("owner_id", this.ownerId).like("key", PREFIX + "%").lt("updated_at", before);
     if (error) return;
-    this.owe(((data ?? []) as { value: TrashEntry | null }[]).flatMap((r) => (r.value?.id && carried(r.value) ? [r.value.id] : [])));
+    this.owe(((data ?? []) as { value: TrashEntry | null }[]).flatMap((r) => (r.value?.id && carried(r.value) ? folders(r.value) : [])));
     await client.from(TABLE).delete().eq("owner_id", this.ownerId).like("key", PREFIX + "%").lt("updated_at", before);
   }
 
@@ -261,7 +264,7 @@ export class TrashService {
    *  still has its file. Throws as `forget` does. `settled` is for a caller that wants to know the removal has been tried. */
   async gone(e: TrashEntry): Promise<{ settled: Promise<void> }> {
     await this.forget(e.id);
-    if (carried(e)) this.owe([e.id]);
+    if (carried(e)) this.owe(folders(e));
     return { settled: this.settle() };
   }
 }

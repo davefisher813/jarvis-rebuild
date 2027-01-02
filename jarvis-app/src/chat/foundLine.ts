@@ -30,7 +30,8 @@ export function showFound(find: () => HTMLElement | null, wait = false, left?: (
       left?.();
       page.scrollTop += r.top - p.top - Math.max(0, (p.height - r.height) / 2);
       // A card gone to from Needs You opens as he lands on it, and is taller than the line it was: the whole of it is brought into sight, once.
-      if (again) { again = false; setTimeout(() => { const now = find(); if (now && Math.abs(now.getBoundingClientRect().height - r.height) > 4) go(); }, 250); }
+      // Gone from that page by then, there is nothing to look at again.
+      if (again) { again = false; setTimeout(() => { const now = page.isConnected ? find() : null; if (now && Math.abs(now.getBoundingClientRect().height - r.height) > 4) go(); }, 250); }
       // The conversation keeps itself at its foot while he is there (ChatFlow's atFoot), and it learns he has left from a scroll event. The
       // browser sends that a frame late: the unfolding days resized the thread first, and the page was pulled back to the foot under the
       // jump, some of the time. Said now, in the same breath as the move.
