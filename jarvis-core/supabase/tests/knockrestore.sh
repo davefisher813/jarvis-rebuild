@@ -53,8 +53,13 @@ check "and the take that knocks fails with it" "42883" "$(code $NIGHT -c "select
 check "0089 run again cut a Room message back to 4000 characters" "1" "$(q $NIGHT -c "select count(*) from pg_proc where proname = 'jarvis_room_post_0083' and prosrc ~ 'between 1 and 4000'")"
 check "two things differ from the database as it should stand" "3" "$(differ $GOOD $NIGHT)"
 
-echo "-- the mend: 0090 again, 0104, 0122"
-run $NIGHT "$(mig 0090)"; run $NIGHT "$(mig 0104)"; run $NIGHT "$M"
+echo "-- the mend: 0122 by itself brings the wake back; 0090 again and 0104 are the Room's message length"
+# 2 January 2027: the first file of the mend stopped live, and the wake waited behind it for no reason. 0122 needs neither of the others.
+run $NIGHT "$M"
+check "0122 by itself: the wake rule answers again" "0" "$(q $NIGHT -c "select count(*) from jarvis_knock_due()")"
+check "0122 by itself: the take that knocks runs again" "" "$(qerr $NIGHT -c "select room_knock_take()")"
+check "what still differs is the Room message's length alone" "2" "$(differ $GOOD $NIGHT)"
+run $NIGHT "$(mig 0090)"; run $NIGHT "$(mig 0104)"
 check "nothing differs from the database as it should stand" "0" "$(differ $GOOD $NIGHT)"
 check "the wake rule answers again" "0" "$(q $NIGHT -c "select count(*) from jarvis_knock_due()")"
 check "the take that knocks runs again" "" "$(qerr $NIGHT -c "select room_knock_take()")"
