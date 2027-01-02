@@ -869,6 +869,12 @@ html[data-theme="light"] .ruled .st-warn { background: color-mix(in srgb, var(--
 .ruled .sched-title > .sched-t { flex: 0 1 auto; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
 .ruled .sched-title > .sched-badge, .ruled .sched-title > .sched-join, .ruled .sched-title > .sched-notes { flex: 0 0 auto; margin-left: 0; }
+/* THE NAME IS NEVER SQUEEZED TO NOTHING (2 January 2027, the inside walk at large text: on the Planner's day, "Morning Standup" beside
+   Booked and the Overlaps capsule was 0 points wide and its words were gone, because the marks do not shrink and the name did). The line
+   wraps now: the name keeps five letters' width or the marks go under it. Where there was room nothing moves: the name still ends
+   where its words end (max-content), so a mark stands right after it as before. The frozen guide's rows are left as they were. */
+.ruled .sched-title:not(.sched-ticker .sched-title) { flex-wrap: wrap; row-gap: var(--s-0h); }
+.ruled .sched-title:not(.sched-ticker .sched-title) > .sched-t { flex: 1 1 5em; max-width: max-content; }
 /* §AM F4: TWO SIZES CARRY SUBTEXT, 14 and 11 caps. This dropped the whole
    schedule meta line to 13, which made a third rung out of the one line in
    the app that most needed to be ordinary. It was kept on the theory that 14
