@@ -401,7 +401,7 @@ export default function RemindersPage({
             hero={<PageHero kicker={dateWord} title="Reminders" lead="What HAiGEN will nudge you about, and when." />}>{header}</PageHeader>}
 
       {!loadFailed && (tab !== "all" || !!area || !!query) && (
-        <div className="core-tools"><CoreDoor mark={lineMark("bell")} onClick={showAll}>All Reminders</CoreDoor></div>
+        <div className="core-tools core-tools-under"><CoreDoor mark={lineMark("bell")} onClick={showAll}>All Reminders</CoreDoor></div>
       )}
       {shownSections.length === 0 && loadFailed && <LoadFailed what="Your Reminders" onRetry={() => onRetryLoad?.()} />}
       {shownSections.length === 0 && !loadFailed && (

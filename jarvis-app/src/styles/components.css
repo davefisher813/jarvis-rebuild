@@ -218,7 +218,9 @@ html.overlay-open { overflow: hidden; }
 .sched-badge-btn { background-color: var(--capsule-fill); border: 0; border-radius: var(--r-pill); padding: 0 var(--s-1h);
   color: var(--tint); font-family: var(--f); position: relative; }
 [data-theme="light"] .sched-badge-btn { color: var(--on-light-red); }
-.sched-badge-btn::after { content: ""; position: absolute; inset: -4px -8px; }
+/* 6 is the most a control inside a tappable row may reach up or down (laws.test.ts, "a row that is a button keeps its area"): the row
+   under it opens the event. It was 4; the walk inside the Planner (2 January 2027) measured the tap at 29, and this makes it 33. */
+.sched-badge-btn::after { content: ""; position: absolute; inset: -6px -8px; }
 /* UP-CORE-08 (2026-09-05): the meeting's own page, from its row. Quiet ink
    until the note exists, then the app's tint, so the row says at a glance
    whether there is anything to open. Same -4px/-8px touch pad the badge

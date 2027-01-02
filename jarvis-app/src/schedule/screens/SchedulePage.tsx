@@ -516,7 +516,8 @@ export default function SchedulePage({
           repeats list is open, Month stays the lit segment it came from. */}
       <div className="sched-seg"><div className="segmented">
         {(["day", "week", "month"] as Mode[]).map((m) => (
-          <button key={m} className={"seg" + (mode === m || (m === "month" && mode === "repeats") ? " active" : "")} onClick={() => onMode?.(m)}>{m[0]!.toUpperCase() + m.slice(1)}</button>
+          <button key={m} className={"seg" + (mode === m || (m === "month" && mode === "repeats") ? " active" : "")}
+            aria-pressed={mode === m || (m === "month" && mode === "repeats")} onClick={() => onMode?.(m)}>{m[0]!.toUpperCase() + m.slice(1)}</button>
         ))}
       </div></div>
 

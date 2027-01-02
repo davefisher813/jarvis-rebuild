@@ -134,7 +134,7 @@ export default function GoalSheet({ mode, initial, categories = [], onSave, onDe
       {categories.length > 0 && (
         <>
           <Group label="Areas It Covers" optional>
-            <Row tone="blue" glyph={<Tag className="ic" />} label="Areas">
+            <Row tone="blue" glyph={<Tag className="ic" />} label="Areas" forwardTo=".dd">
               <HeadMenu variant="value" ariaLabel="Areas" value={tags[0] ?? ""} label={areaWord} off={tags.length === 0} multi picked={tags}
                 options={[{ value: "", label: "None" }, ...categories.map((c) => ({ value: c.id, label: c.data.name, dot: c.data.color as string }))]}
                 onPick={toggleTag} />

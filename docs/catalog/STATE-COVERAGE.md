@@ -94,8 +94,9 @@ again on the tree that shipped, after the handover line was redrawn.
 
 Said plainly, because a walk that looks complete is worse than an obvious gap.
 
-- **Pages and sheets inside a place.** It measures the 53 places the map names. A task's sheet, a contact's page, the workout session,
-  Compose, each Edit sheet: not walked. The older `tools/visual-audit.mjs` did walk them (106 screens, 42 sheets on 30 October), but it
+- **Pages and sheets inside a place: one step in since 2 January 2027** (`INSIDE=1`, below). Before that, and still for anything
+  two steps in: it measures the places the map names. A task's sheet, a contact's page, the workout session,
+  Compose, each Edit sheet: not walked by the plain run. The older `tools/visual-audit.mjs` did walk them (106 screens, 42 sheets on 30 October), but it
   finds its way by the tab bar, which is gone, so it can no longer run. Still owed: its measurements moved onto this walk, one level
   deeper. Sheets and flows that have their own browser walk: the conversation (`laws/journeys.test.ts`, eleven journeys), speech and
   problems (`tools/speech/*.mjs`), the day card (`laws/wholeDayRender.test.ts`), the top bar (`laws/topBarSharp.test.ts`).
@@ -111,6 +112,35 @@ Said plainly, because a walk that looks complete is worse than an obvious gap.
   VoiceOver reads the page in a sane order. Chromium on Linux draws a wider fallback font than his iPhone, so a label that fits here
   fits there; the reverse is not promised. Tab order here is Chromium's.
 - **320 wide.** Not a supported width (Dave, 20 September 2026).
+
+## One step in (`INSIDE=1`, 2 January 2027)
+
+With `INSIDE=1` the walk, on every place, presses up to `INSIDE_MAX` (10) of the things on it that open something, one at a time, and
+runs the same twelve checks on what opened: a sheet, or the page behind a line. It picks one of each kind of control (by its tag and
+first two classes), so a list of forty tasks is one press, not forty.
+
+- **It never presses what leaves the app or starts something outside it:** the microphone, an upload, share, export, download, copy,
+  print, install, connect, import, sign in or out, a passkey. Nothing in the top bar, the menu, the chat box or a toast is pressed.
+- **A check on a sheet measures the sheet.** `small-tap` looks only inside the layer that is open; a control inside a fold that is shut
+  (`<details>`) is not on the screen. A removal in the key's red (Delete, Remove) is a kind of action, not a state shown by colour.
+- **After a place's presses the account is put back** (the phone's stores cleared, the app opened again). A press can start something
+  that stays: a workout begun left a page with no menu, and the first full run lost every place after Training to it.
+- **Its planted case goes inside the open layer** (`PLANT=1 INSIDE=1`): a 24 point button, and every sheet and inner page must report
+  it. The first planted run caught 9 of 12 because the plant was put on the page under the sheet, where the check rightly does not
+  look. 12 of 12 since.
+- **What it reached on 2 January 2027, 430 wide:** a full account, light and dark, 61 sheets and 34 pages each; an empty account, light,
+  34 sheets and 25 pages. No findings on the tree that shipped.
+- **What it still does not reach:** a sheet opened from a sheet, the second page in, the eleventh kind of control on a page, the
+  conversation's own cards, and the six other passes (it was run at 430 light and dark; `PASS` picks others, at about three minutes each).
+
+What the first inside run found in the app, and what was done:
+
+| Where | What | Done |
+| --- | --- | --- |
+| The Planner, a line that overlaps another | The "Overlaps" capsule took a tap 29 tall | 33, the most a control inside a line that is itself a button may reach (`laws.test.ts`, "a row that is a button keeps its area"); it is measured on that rung now, with the two beside it |
+| The Planner | Day, Week, Month: the picked one was said by its fill alone | `aria-pressed` on the picked one |
+| A goal's sheet, Areas; a project's page, Area and Goal | Only the word at the right (11 by 7 when it says None) took the tap | The whole line takes it (`forwardTo`, `fieldDoor`) |
+| Reminders, with a filter on | "All Reminders" stood on the screen's edge, not the margin | On the margin (22), as the line under the list is |
 
 ## Where each state is held when the walk cannot reach it
 

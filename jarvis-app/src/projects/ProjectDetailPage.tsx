@@ -13,6 +13,7 @@ import type { Goal } from "../life/types";
 import type { Category } from "../categories/types";
 import { fmtDay } from "../decisions/DecisionsFlow";
 import HeadMenu from "../shared/HeadMenu";
+import { fieldDoor } from "../shared/FormSheet";
 import { distanceFor } from "../tasks/grouping";
 import { dayPhrase } from "../money/bills";
 import { dayTone } from "../messages/factsLine";
@@ -462,7 +463,7 @@ export default function ProjectDetailPage({
           before the finish. The Status row went: the head above already says it, once. */}
       <div className="sh2 sh2-quiet"><span className="t">Details</span></div>
       <div className="pad-x"><div className="card list-card-ruled">
-        <div className="row"><div className="row-grow"><div className="conn-name">Area</div></div>
+        <div className="row" {...fieldDoor}><div className="row-grow"><div className="conn-name">Area</div></div>
           {projectsSvc && catList.length > 0 ? (
             <HeadMenu variant="value" ariaLabel="Area" value={data.category ?? ""} off={!hasCat}
               options={[{ value: "", label: "None" }, ...catList.map((c) => ({ value: c.id, label: c.data.name, dot: c.data.color as string }))]}
@@ -477,7 +478,7 @@ export default function ProjectDetailPage({
             <span className={"cat-dot cat-bg-" + catColor(guessedArea)} />
           </div>
         )}
-        <div className="row"><div className="row-grow"><div className="conn-name">Goal</div></div>
+        <div className="row" {...fieldDoor}><div className="row-grow"><div className="conn-name">Goal</div></div>
           {projectsSvc && goalList.length > 0 ? (
             <HeadMenu variant="value" ariaLabel="Goal" value={data.goalId ?? ""} off={!data.goalId}
               // LIFE-F-26 (2026-09-05): this dropped achieved goals and kept
