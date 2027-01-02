@@ -554,10 +554,13 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
       // cursor with no limit at all, and the cursor only moves when a check-in lands, so a connection whose answers keep dying
       // in transit faces a bigger payload on every retry. The newest page is handed over and the rest is counted in room_more;
       // nothing is lost to the Room itself: room.read reads by time, not by the check-in cursor.
+      // 0109 (2 January 2027) cuts the list in the database too, to the newest 50, and says how many older ones it left out (`room_more`);
+      // what the byte page leaves out here is added to that, so the one number is everything not handed over. Without 0109 it is as it was.
       const waiting = (out.body as { room?: unknown }).room;
+      const older = Number((out.body as { room_more?: unknown }).room_more) || 0;
       const page = Array.isArray(waiting) ? roomBytePage(waiting) : null;
       // How receipt works, handed over at the first touch (Dot, 22 December: "My checkin does not advertise an ACK method or seat").
-      return { ...out, body: { intake, ...(out.body as Record<string, unknown>), ...(page && page.more ? { room: page.messages, room_more: page.more } : {}), receipt: ROOM_RECEIPT } };
+      return { ...out, body: { intake, ...(out.body as Record<string, unknown>), ...(page && page.more ? { room: page.messages, room_more: page.more + older } : {}), receipt: ROOM_RECEIPT } };
     }
     case "intake": {
       return { status: 200, body: { protocol_version: PROTOCOL_VERSION, intake: await handOver(deps, owner, conn, p) } };
