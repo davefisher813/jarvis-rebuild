@@ -1,3 +1,4 @@
+import { markHandled } from "../tasks/waitingHandled";
 import { intakeDates } from "../people/intakeReview";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import RecordSheet, { type RecordAction, type RecordFact, type RecordRef, type RecordView } from "./RecordSheet";
@@ -344,7 +345,8 @@ export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged, personA
     const svc = new WaitingService(store!, owner!);
     // With their answer on the thread, Handled keeps WHICH message settled it. Without one it is his word.
     const by = prompt?.kind === "review" && w.id === open.id ? { kind: "reply" as const, at: prompt.at, from: prompt.from } : undefined;
-    if (await attemptWrite(async () => { if (!(await svc.resolve(w.id, undefined, by))) throw new Error("not written"); })) say("Marked Handled", () => attemptWrite(async () => { await svc.reopen(w.id); }));
+    // ONE HANDLED (tasks/waitingHandled.ts): the sheet's button and the line's swipe are the same write, the same words and the same Undo.
+    await markHandled(svc, w.id, { ...(by ? { by } : {}), ...(onChanged ? { after: onChanged } : {}) });
   };
   const reopen = async (w: WaitingItem) => {
     const svc = new WaitingService(store!, owner!);

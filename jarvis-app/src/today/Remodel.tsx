@@ -41,6 +41,8 @@ import { useSettingsDoors } from "../more/doors";
 import { oweThing, owedThing, takeThing, useOwedThing } from "../push/pingOwed";
 import { PING_WORDS } from "../push/pingTarget";
 import { lineBy, showFound } from "../chat/foundLine";
+import GymSwipeRow from "../gym/GymSwipeRow";
+import { markHandled } from "../tasks/waitingHandled";
 
 export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[], today:string) {
   const due=mergedBills(ledger,tasks,today).filter(b=>{
@@ -55,10 +57,16 @@ export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[
 }
 
 /** A line of the queue, with what a tap on it does. */
-type Line=Need&{open:()=>void;follow?:string;parts?:readonly string[]};
+type Line=Need&{open:()=>void;follow?:string;parts?:readonly string[];
+  /** THE LINE'S ONE SAFE FINISH, AS A SWIPE RIGHT (Dave, 28 December 2026: "We should have swipe actions in Haigen. On all items that make sense.").
+   *  Only his own task (Done) and a thing he is waiting on (Handled): each is the first button on the sheet the line's tap opens, and each has
+   *  its Undo. Nothing that is an approval, an answer, a spend, a message or a delete is ever a swipe: those are a tap on their own card. */
+  swipe?:{rail:string;menu:string;run:()=>void}};
 const DAY_MS=86_400_000;
 
-export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,more,allTasks,waiting,today,openWaiting,addressesOf,above,onLead,clash,countOnly,also,onUnread,asks}:{limit:number;
+export function Needs({limit,tasks,everyTask,events,openEvent,open,finish,owner,hub,more,allTasks,waiting,today,openWaiting,addressesOf,above,onLead,clash,countOnly,also,onUnread,asks}:{limit:number;
+  /** Tick one of the tasks listed here off, with the caller's own Undo: what a swipe right on its line does. Absent, a task line does not swipe. */
+  finish?:(id:string)=>void;
   /** WHAT HE LEFT WAITING IN A CONVERSATION (Dave's order, 26 December 2026: "anything needing him parks in Needs You"): each card still open in any of
    *  his chats is one line here, the card itself and never a copy of it. Null: not read yet, so nothing is said about the count. */
   asks?:readonly AskNeed[]|null;tasks:TaskItem[];open:(id:string)=>void;owner:string;hub:()=>void;more:()=>void;
@@ -83,7 +91,9 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   onUnread?:(unread:boolean)=>void;
   /** FOLLOW-UP THAT STOPS ITSELF (10/10 item 13). What he is waiting on, and the day; each open record gets at most one line here. */
   waiting?:WaitingService|null;today?:string;openWaiting?:(id:string)=>void;addressesOf?:(contactId:string)=>readonly string[]}) {
-  const [follow,setFollow]=useState<{id:string;title:string;fact:{text:string;tone:"warn"|"red"}}[]>([]);
+  const [follow,setFollow]=useState<{id:string;title:string;fact:{text:string;tone:"warn"|"red"};answered?:{at:string;from:string}}[]>([]);
+  // Handled from the line, or its Undo: what he is waiting on is read again.
+  const [handledAt,readWaiting]=useReducer((n:number)=>n+1,0);
   useEffect(()=>{
     if(!waiting || !today) return;
     let live=true;
@@ -96,7 +106,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
         const draw=async()=>{
           const prompts=await watchWaiting(db,list,today,deps);
           if(!live) return;
-          setFollow(list.flatMap(w=>{ const p=prompts[w.id]; const fact=p ? promptFact(p) : null; return fact ? [{id:w.id,title:w.data.title,fact,late:p!.kind==="follow_up" && p!.overdue}] : []; })
+          setFollow(list.flatMap(w=>{ const p=prompts[w.id]; const fact=p ? promptFact(p) : null; return fact ? [{id:w.id,title:w.data.title,fact,late:p!.kind==="follow_up" && p!.overdue,...(p!.kind==="review" ? {answered:{at:p!.at,from:p!.from}} : {})}] : []; })
             .sort((x,y)=>Number(y.late)-Number(x.late)));
         };
         await draw();
@@ -107,7 +117,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
     read();
     document.addEventListener("visibilitychange",read);
     return ()=>{live=false;document.removeEventListener("visibilitychange",read);};
-  },[waiting,today,owner]);
+  },[waiting,today,owner,handledAt]);
   const [waits,setWaits]=useState<readonly WaitingItem[]|null>(null);
   const [questions,set]=useState<WorkQuestion[]>([]);
   const [state,setState]=useState<RoomState|null>(null);
@@ -219,7 +229,9 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   const lines:Line[]=[];
   if(spent) lines.push({key:"allowance",about:"allowance",cls:"blocker",kind:"assistant",title:SPENT.title,why:SPENT.why,always:true,list:"allowance",open:()=>{fail("");setSpentOpen(true);}});
   if(quietPhone) lines.push({key:"phone",about:"phone",cls:"blocker",kind:"assistant",title:"This Phone Is Not Getting Pings",why:blocked ? "Alerts Are Blocked in iPhone Settings" : "Tap to Turn On Alerts",always:true,list:"phone",open:turnOn});
-  for(const f of follow) lines.push({key:"follow:"+f.id,about:"waiting:"+f.id,cls:"consequence",kind:"mail",title:f.title,why:f.fact.text,tone:f.fact.tone,due:f.fact.tone==="red" ? dayStart : dayEnd,list:"follow",follow:f.id,open:()=>openWaiting?.(f.id)});
+  for(const f of follow) lines.push({key:"follow:"+f.id,about:"waiting:"+f.id,cls:"consequence",kind:"mail",title:f.title,why:f.fact.text,tone:f.fact.tone,due:f.fact.tone==="red" ? dayStart : dayEnd,list:"follow",follow:f.id,open:()=>openWaiting?.(f.id),
+    // Handled is the first button on the sheet this line opens; with their answer on the thread it keeps which message settled it, as that button does.
+    ...(waiting && openWaiting ? {swipe:{rail:"Handled",menu:"Mark Handled",run:()=>{ setFollow(l=>l.filter(x=>x.id!==f.id)); void markHandled(waiting,f.id,{...(f.answered ? {by:{kind:"reply" as const,...f.answered}} : {}),after:readWaiting}).then(ok=>{ if(!ok) readWaiting(); }); }}} : {})});
   // An action nobody can check holds its job until he says which way it went; the watchdog stopping is trouble that must show.
   for(const l of looks) lines.push({key:"flag:"+l.id,about:"flag:"+l.id,cls:l.act==="settle" ? "decision" : "blocker",kind:"assistant",title:l.lines[0],...(l.lines[1] ? {why:l.lines[1]} : {}),
     ...(l.act==="settle" ? {blocks:true} : {}),...(l.id==="watchdog" ? {always:true} : {}),list:"look",open:()=>{fail("");look(l);}});
@@ -229,7 +241,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
       ...(!Number.isNaN(at) ? {due:at,clock:true} : {}),...(held ? {blocks:true} : {}),list:"question",open:()=>{fail("");ask(q);void questionSeen(client,q.id);}}); }
   for(const t of due) { const u=urgencyFor(t.data,day), late=u?.kind==="overdue" && t.data.due ? Math.round((dayStart-new Date(t.data.due+"T00:00:00").getTime())/DAY_MS) : 0;
     lines.push({key:"task:"+t.id,about:"task:"+t.id,cls:"consequence",kind:"task",title:titleCase(t.data.text),...(late>0 ? {why:`${late} Day${late===1?"":"s"} Late`,tone:"red" as const,due:dayStart-late*DAY_MS} : u?.kind==="today" ? {why:"Due Today",tone:"warn" as const,due:dayEnd} : {}),
-      list:"task",open:()=>open(t.id)}); }
+      list:"task",open:()=>open(t.id),...(finish ? {swipe:{rail:"Done",menu:"Mark Done",run:()=>finish(t.id)}} : {})}); }
   // ONE LINE PER THING: what an assistant raised about something that already has its own line here, or just above, is that same thing.
   const said=new Set<string>([...(above ?? []),...lines.map(l=>l.about),...due.map(t=>"reminder:"+t.id)]);
   const titleOf=(key:string)=>{ const id=recordOfKey(key), kind=kindOfKey(key);
@@ -322,8 +334,12 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   },[found,state]);
   if(countOnly) return null;
   return <>
-    {shown.map(n=>{ const l=byKey.get(n.key)!; return <button className="hg-line" key={n.key} {...(l.follow ? {"data-follow":l.follow} : {})} {...(l.list==="look" ? {"data-about":l.about} : {})} onClick={l.open}><KindGlyph kind={n.kind} /><span className="hg-line-words">{n.title}
-      {l.parts ? <span className="detail">{l.parts.map((w,i)=><span className="core-fact" key={i}>{w}</span>)}</span> : n.why && <span className="detail">{n.tone ? <span className={"fact "+n.tone}>{n.why}</span> : n.why}</span>}</span></button>; })}
+    {shown.map(n=>{ const l=byKey.get(n.key)!; const sw=l.swipe; const at={...(l.follow ? {"data-follow":l.follow} : {}), ...(l.list==="look" ? {"data-about":l.about} : {})};
+      const words=<span className="hg-line-words">{n.title}
+      {l.parts ? <span className="detail">{l.parts.map((w,i)=><span className="core-fact" key={i}>{w}</span>)}</span> : n.why && <span className="detail">{n.tone ? <span className={"fact "+n.tone}>{n.why}</span> : n.why}</span>}</span>;
+      // A SECOND WAY, NEVER THE ONLY ONE: the tap still opens the line's sheet, which leads with the same finish, and a hold lists both.
+      return sw ? <GymSwipeRow key={n.key} name={n.title} complete={{label:sw.rail,run:sw.run}} menu={[{label:"Open",onPick:l.open},{label:sw.menu,onPick:sw.run}]}><button className="hg-line" {...at} onClick={l.open}><KindGlyph kind={n.kind} />{words}</button></GymSwipeRow>
+        : <button className="hg-line" key={n.key} {...at} onClick={l.open}><KindGlyph kind={n.kind} />{words}</button>; })}
     {!!left.ask && <HomeDoor kind="decision" onClick={()=>byKey.get(queue.filter(n=>n.list==="ask" && !shown.includes(n))[0]!.key)?.open()} left={left.ask}>All Waiting in the Chat</HomeDoor>}
     {!!left.follow && <HomeDoor kind="mail" onClick={allTasks ? ()=>allTasks("waiting") : more} left={left.follow}>All You’re Waiting On</HomeDoor>}
     {!!left.look && <HomeDoor kind="assistant" onClick={hub} left={left.look}>{STATE_WORDS.all}</HomeDoor>}

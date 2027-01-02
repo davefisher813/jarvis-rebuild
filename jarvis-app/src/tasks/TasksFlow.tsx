@@ -11,6 +11,7 @@ import { useTasks, useCategories, useSchedule, useRoutine, useNotes, usePeople, 
 import AllTasksPage from "./screens/AllTasksPage";
 import { allTasks } from "./allTasks";
 import WaitingSheet, { waitingPatch, type WaitingFields } from "./WaitingSheet";
+import { markHandled } from "./waitingHandled";
 import { WaitingService } from "../substrate/waiting/WaitingService";
 import { ENTITY_WAITING, type WaitingItem } from "../substrate/waiting/types";
 import { orderWaiting } from "../email/waiting";
@@ -1434,7 +1435,7 @@ export default function TasksFlow({ waitingIntent, openId, openNonce, onOpenCons
       {conflictSheet}
       {!host && all && <AllTasksPage
         groups={allTasks(allItems, today)} waiting={waiting} today={today} loading={loading} loadFailed={loadFailed} onRetryLoad={() => { setLoading(true); void reload(); }}
-        onNew={() => setSheet({ mode: "new", initial: undefined })} onAddWaiting={() => setWaitingAdd(true)} onOpenWaiting={setWaitingOpen} goTo={goTo ?? null} onOpenPlace={(to) => to === "trash" ? setTrashOpen(true) : onOpenPlace?.(to)}
+        onNew={() => setSheet({ mode: "new", initial: undefined })} onAddWaiting={() => setWaitingAdd(true)} onOpenWaiting={setWaitingOpen} {...(waitingSvc ? { onHandleWaiting: (id: string) => void markHandled(waitingSvc, id, { after: async () => { await reloadWaiting(); await reload(); } }) } : {})} goTo={goTo ?? null} onOpenPlace={(to) => to === "trash" ? setTrashOpen(true) : onOpenPlace?.(to)}
         deleted={deleted}
         many={{
           onDelete: (ids) => void onDeleteMany(ids), onDone: (ids) => void onDoneMany(ids),

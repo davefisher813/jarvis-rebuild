@@ -7,6 +7,7 @@ import { TRASH_DAYS, type TrashEntry } from "../data/trash";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import LoadFailed from "../shared/LoadFailed";
 import RowActionSheet from "../shared/RowActionSheet";
+import GymSwipeRow from "../gym/GymSwipeRow";
 import { attemptWrite } from "../shared/guard";
 import { deletedNotes, kindOf, nameOf } from "../data/trashLabels";
 import { showToast } from "../shared/toast";
@@ -68,6 +69,10 @@ export default function TrashPage({ onBack, back = "System", kind, target }: { t
     showToast({ message: said });
     await load();
   };
+  const putBack = (e: TrashEntry) => void run(() => restore(e), `${kindOf(e).word} Restored`);
+  // What was sent with a message goes with it: the bytes are his, and for good means for good. A file that will not go is asked again
+  // at the next look (`TrashService.gone`); it never holds up the delete.
+  const goneForGood = (e: TrashEntry) => void run(() => forever(e), "Deleted for Good");
   return (
     <Wrap>
       <LargeTitleNav title="Trash" lead={`What you delete waits here for ${TRASH_DAYS} days.`} back={back} onBack={onBack} />
@@ -91,8 +96,13 @@ export default function TrashPage({ onBack, back = "System", kind, target }: { t
       {!failed && rows && rows.length > 0 && <>
         <Head label={only ? `Deleted ${MANY[only] ?? "Items"}` : "Deleted"} count={rows.length} />
         <Card>
-          {rows.map((e) => <Row key={e.id} icon={kindOf(e).icon} label={lineCase(nameOf(e))} meta={kindOf(e).word}
-            value={<span className="fact date">{shortDateFromMs(Date.parse(e.deletedAt))}</span>} chev onClick={() => setActing(e)} />)}
+          {/* A SWIPE RIGHT RESTORES (Dave, 28 December 2026: "We should have swipe actions in Haigen. On all items that make sense."). The same
+              Restore the line's own sheet leads with, one gesture sooner; it says what it restored, and the thing is back on its own list, where
+              its delete (and that delete's Undo) is the way back. Delete Forever has no Undo, so it is never a swipe: it stays on the sheet. */}
+          {rows.map((e) => <GymSwipeRow key={e.id} name={lineCase(nameOf(e))} complete={{ label: "Restore", run: () => putBack(e) }}
+            menu={[{ label: "Restore", onPick: () => putBack(e) }, { label: "Delete Forever", destructive: true, onPick: () => goneForGood(e) }]}>
+            <Row icon={kindOf(e).icon} label={lineCase(nameOf(e))} meta={kindOf(e).word}
+              value={<span className="fact date">{shortDateFromMs(Date.parse(e.deletedAt))}</span>} chev onClick={() => setActing(e)} /></GymSwipeRow>)}
         </Card>
       </>}
       {!failed && only && rest > 0 && (rows?.length ?? 0) > 0 && (
@@ -100,10 +110,8 @@ export default function TrashPage({ onBack, back = "System", kind, target }: { t
       )}
       {!notes && <Foot>Deleted notes wait in Notes, under Recently Deleted</Foot>}
       {acting && <RowActionSheet title={lineCase(nameOf(acting))} onCancel={() => setActing(null)} actions={[
-        { label: "Restore", onPick: () => { const e = acting; setActing(null); void run(() => restore(e), `${kindOf(e).word} Restored`); } },
-        // What was sent with a message goes with it: the bytes are his, and for good means for good. A file that will not go is asked again
-        // at the next look (`TrashService.gone`); it never holds up the delete.
-        { label: "Delete Forever", destructive: true, onPick: () => { const e = acting; setActing(null); void run(() => forever(e), "Deleted for Good"); } },
+        { label: "Restore", onPick: () => { const e = acting; setActing(null); putBack(e); } },
+        { label: "Delete Forever", destructive: true, onPick: () => { const e = acting; setActing(null); goneForGood(e); } },
       ]} />}
     </Wrap>
   );

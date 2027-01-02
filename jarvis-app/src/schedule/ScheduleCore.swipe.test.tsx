@@ -17,6 +17,24 @@ it("today's events swipe: one goes, a repeat skips the day, and the caller is as
   expect(onRemove.mock.calls).toEqual([["a", today], ["b", today]]);
 });
 
+// LATER SWIPES TOO (Dave, 28 December 2026: "We should have swipe actions in Haigen. On all items that make sense."). An event past the week is
+// his thing as much as today's: left is Delete through the caller (which asks once and offers Undo), a tap still opens it, and it never moves right.
+it("an event under Later swipes left to Delete with its own day, opens on a tap, and has no right swipe", () => {
+  const far = (() => { const d = new Date(today + "T12:00:00"); d.setDate(d.getDate() + 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+  const onRemove = vi.fn(), onOpenEvent = vi.fn();
+  render(<ScheduleCore today={today} dateLong="Today" events={[{ id: "f", data: { title: "Flight Home", date: far, start: "09:00", end: "09:30", category: "" } } as unknown as EventItem]} nowHHMM="09:00" onOpenEvent={onOpenEvent} onOpenPlanner={() => {}} onNew={() => {}} onRemove={onRemove} />);
+  const mover = screen.getByText("Flight Home").closest(".swipe-row") as HTMLElement;
+  expect(mover.parentElement!.querySelector(".task-done-rail")).toBeNull();
+  fireEvent.touchStart(mover, { touches: [{ clientX: 300, clientY: 100 }] });
+  fireEvent.touchMove(mover, { touches: [{ clientX: 220, clientY: 100 }] });
+  fireEvent.touchEnd(mover);
+  expect(mover.style.transform).toBe("translateX(-88px)");
+  expect(onRemove).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByLabelText("Delete Flight Home"));
+  expect(onRemove.mock.calls).toEqual([["f", far]]);
+  fireEvent.click(screen.getByText("Flight Home"));
+  expect(onOpenEvent).toHaveBeenCalledWith("f", far);
+});
 
 it("a day of the week is named for the day, with how full it is under it", () => {
   // The hierarchy sweep, 26 December 2026: "Today and This Week are the same row; the week's days do not read as days."
