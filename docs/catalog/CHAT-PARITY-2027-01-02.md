@@ -19,6 +19,7 @@ Edit and Resend put his words back in the box and sent them as one more line, so
 - **A line from another day is only where the words came from.** Nothing it did is touched.
 - **Where nobody can read the new line yet, the first stands until somebody can.** Changing a line by voice works the same way.
 - **Try Again leaves one answer**, on the phone and on the server. An answer he marked is his to keep.
+- **A first line the server will not let go of never holds up the new one.** It stays where it is, said to be undone, and the changed line is done.
 
 Left on purpose: a line an agent already has, a plan's own card and a flagged suggestion are not opened again.
 
@@ -53,6 +54,16 @@ writes to a stand-in server and reads what is there after. A change to sending, 
 - **"Too", "as well" and "also" on the end are no part of a name** (`paste/deterministic.ts` `JOINS_ON`), and "buy cones for Saturday too", right after "buy cones", is another one. "Watch Me Too" keeps its name.
 - **What is known about somebody is a whole thing said** (`paste/personLine.ts` through `parts.ts`): "Kim's number is 555-201-9999. buy cones" put the cones on the phone number.
 - **What it was for, and where** (`chat/spendFix.ts`): "that was for the team", "no, it was Home Depot", said after a purchase, land on that purchase.
+
+## Getting a thing back
+
+"I deleted buy milk by accident" made a new task called Buy Milk by Accident, and "get buy milk out of the trash" one called Get Buy Milk Out of the Trash. Now they are read as what he wants: the thing is back, with its receipt and Undo, and the AI
+is not asked (`otherWay.ts` `GONE_BY_MISTAKE` and `DONE_BY_MISTAKE`, `getBack.ts`).
+
+- Deleted, finished or ticked, by accident, by mistake, or never meant: each is the same ask. "Put it back" on the end is the same one.
+- **Only in the app's own words for it.** "I threw away my retainer by accident" and "I closed the garage by accident" are his day.
+- "Get X out of the trash" is this only when something by that name is in his Trash. Otherwise it is something he does with his hands.
+- "Didn't", "isn't" and "not" in these are what the change is, so they do not send the line to the AI (`certain.ts` `inAnotherForm`).
 
 ## Kept or left as it is, and why
 

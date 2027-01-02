@@ -79,7 +79,7 @@ and what could not be put back is said.
 
 Since 28 December 2026: an event with a day and no hour comes back to him as one question with likely hours, asked by the app and not by the model (`build.ts` `askTime`);
 `create_event` and `create_task` carry a note; `update_record` changes words inside a note (`find`, `put`); `log_expense` says what it was for as well as where
-(`what_for`), and a kind of spending only where it is plainly one of his.
+(`what_for`), kept on the record beside where it was, and `update_record` can say it afterwards; a kind of spending only where it is plainly one of his.
 
 **The conversation (tier 1)**
 

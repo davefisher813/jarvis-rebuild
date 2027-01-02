@@ -29,8 +29,17 @@ the ones a future session would otherwise get wrong.
 - **Nothing is made from half a line** (28 December 2026; `chat/accounted.ts`, `properName.ts`, asked at the very end of `wholeLine.ts`): a name that is a piece of what he said, or something he said that no part of the reading used, and the AI reads
   it, or it is held. An order about one of his that could not be read is never made into a new thing. A long line is cut where he stopped for breath and done by code only where every piece is sure (`inPieces`). An answer beside a change is read
   after the change. With nobody to ask, the app's own reading passes the same check (`stands`): news that settles or changes a thing of his is held, never "Got it", and talk about a thing is only talk. A new reader does not get round this: loosen it only with the lines it caught in front of you (`accounted.test.ts`, `pieces.test.ts`, `properName.test.ts`).
+- **The app settles a line by itself only when all of it is plain** (28 December 2026; `chat/certain.ts`, asked last in `wholeLine.ts` when there is an AI to ask): every number, day and length he said is in what comes of it, a name is a name, and no
+  word that turns a meaning round is let go of. Otherwise the AI reads it. On a hundred lines nobody had seen, the build before settled 48 alone with 19 wrong; this one 29 with 3. The list is of what is RIGHT with a reading: do not turn it into a list
+  of faults. Loosen or tighten it only against the starred conversations (429), which must still ask the AI nothing.
 - **A scrap of a sentence is never a name** (`chat/alsoHeard.ts` `aScrap`): where one would be, code saves nothing from that line and the whole of it goes on. An answer never says a scrap back either (`records/question.ts` `aTopic`).
 - **"Got it · Nothing was saved" is only for a line that asks for nothing** (`chat/alsoHeard.ts` `wantsDone`): an order, a question or money he paid anywhere in it, and it is held or read by the AI instead.
+- **The box does what Muse's does** (2 January 2027; record `docs/catalog/CHAT-PARITY-2027-01-02.md`): a line he sends again takes the place of the first (`chat/inPlaceOf.ts`): what it did is taken back by its own Undo, the two lines are never
+  up together, and Keep Both is over the box. Try Again leaves one answer. What the first hands on goes with the send itself (`takesOn`), or an app closed the instant after Send keeps both. A change to sending, the box or the thread runs
+  `tools/speech/parity.mjs` (30 checks at 430).
+- **What he pasted is looked at whole before it is a list** (`paste/block.ts`): an invite, a bill, a card, a roster or a text thread is about one thing. A list is `paste/listRows.ts`, and what he says about one on the screen is
+  `chat/listTake.ts`, never a task's name. A month said once goes for every day after it, "Tues" is one day, and no due line on a card says a year.
+- **The stress bench is the floor** (`chat/stress/`, graded on the records saved, never the words): a class that was fixed gets its lines there, with lines it must leave alone. `open.test.kit.ts` is empty and a line that was right is never put in it.
 - **To change how a line is read:** add it to `chat/everyday.transcript.txt`, run with `EVERYDAY_OUT=<path>`, and READ every line that changed before it is kept. Then the battery, the corpus and the journeys.
   Walk: `tools/speech/chatRebuild.mjs` (32 checks at 430). Proven in Chromium with a stand-in account, Room and model: NOT on his iPhone and NOT against the live model until the record says so.
 - It supersedes, below: "Still a card" for facts, decisions, money and changes to older tasks; `ProposalCards.tsx`; six reads and three proposals (`CHAT-TOOLS.md` has the thirty-two); the plan as one line.
@@ -230,7 +239,7 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
 - **A tap is measured by his ladder and as the HIT** (Dave, 20 September 2026: chips 28, capsules 34, the rest 44), never a flat 44 on the drawn box. A line that takes the tap for a small control inside it says so
   with `data-forwards` (a folded head does, `today/oneOpen.ts`). `.cb::after` is -13, not -11: the bleed is measured from inside the box's border.
 - **The bar's blank ground goes to the top** (`shell/TopBar.tsx` `toTop`), and the menu line of the page he is on does too (`Sidebar` `again`), never on the conversation.
-- **Not met, and not to be claimed:** Dot's evidence standard (a signed-in phone, a database diff). The live site cannot be signed into from a code seat. PRODUCT.md, DESIGN.md and SECURITY.md are not in the repository.
+- **Not met, and not to be claimed:** Dot's evidence standard (a signed-in phone, a database diff). The live site cannot be signed into from a code seat. PRODUCT.md, DESIGN.md and SECURITY.md are at the root since 2 January 2027: read them.
 - Still open: the emailed sign-in code (Duet's branch `claude/sign-in-code-2026-12-25`, waiting on the email template), reopen-where-he-left-off (his redesign opens on the conversation), sheets and pages inside a place not walked.
 
 ## Strong heads, the Full Day fold and the Briefing (Dave, 2026-12-26). Record: `docs/catalog/STRONG-HEADS-2026-12-26.md`

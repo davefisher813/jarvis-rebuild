@@ -70,7 +70,7 @@ every reader after it gets the benefit. Every part of a longer line goes through
 5. `otherWay.ts`: the same thing, another way round. "My tasks, delete all of them", "practice at 5 instead of 4", "42 bucks went to gas", "ping me at 9 about the bank", "the 4pm reminder needs to be 5pm", "put lunch with
    Kim on there Friday at noon", "I gotta call the tent people, that's the number one thing".
 6. `finalMeaning.ts`: a change of mind. The hour he ends on is the hour, whatever comes after it ("at 6, no wait, 7 tomorrow"), and only one end of a stretch is changed when he puts one end right ("from 4 to 5, no, 5:30").
-7. `records/sameAsk.ts`, for a question: matched to the one the answers know. "Who still has to get back to me" is "who am I waiting on". A day named as a holiday is one list for every question (`holidays.ts`).
+7. `records/sameAsk.ts`, for a question: matched to the one the answers know. "Who still has to get back to me" is "who am I waiting on". A day named as a holiday is one list, for every reader in the app (`shared/holidays.ts`).
 
 A new way of saying an old thing goes into one of those, as the shape of a sentence and never as one phrase, with lines it must leave alone in its test.
 
@@ -94,6 +94,28 @@ A reading can be sure of itself and still be of half a line. So what came of a l
 
 A new reader does not get round this. Loosen it only with the lines it caught in front of you.
 
+### When the app settles a line by itself (28 December 2026)
+
+On lines nobody here had thought of, what the app was sure of by itself came out right 5 times in 10, and after a round of fixes still only 6 or 7 on lines that were new again. What the AI read came out right 9 times in 10 and
+never wrong. A list of what can be wrong with a reading is never finished. So `certain.ts` is a list of what is right with one, and a reading that is not all of it goes to the AI:
+
+- What a thing would be called is words that name one: no "it", no "me", no "because", no day, no stop, no number that counts nothing.
+- Every number, day, month and length of time he said is in what comes of the line, as he said it or as what it comes to ("an hour later" is the new hour).
+- No word that turns a meaning round is let go of: "not", "only", "except", "just this week", "instead".
+- A message reads as something said to them. An answer covers what he asked, "since" and "yet" included. He is asked only for what he did not say.
+
+It is asked last (`wholeLine.ts`), changes nothing by itself, and is asked only when there is an AI to ask. With none, the app's own reading is what there is, and `misread` holds the ones that are plainly a piece of a sentence.
+
+**To loosen it:** a line that need not have gone to the AI costs him a second or two; one that should have gone and did not is done wrong. So loosen it only when the starred conversations in `everyday.transcript.txt` (AI on, the
+AI asked nothing; 429 of them on 2 January 2027) say so, and look at what else gets through. **To tighten it:** the same ones must still ask nothing.
+
+Other things settled the same day:
+
+- **A name by ear** (`stems.ts` `soundsLike`): "Carrigan" is Kerrigan when he has a Kerrigan. Five letters or more, every consonant in order, one vowel different at most, and only against what is already his.
+- **A place he has is a place** (`wholeLine.ts` `atHisPlace`): "team dinner at Rosie's" is Team Dinner, at Rosie's, when Rosie's is where something on his calendar already is.
+- **What he takes off in the same breath is not in the way of what takes its place** (`asks.ts` `clash`).
+- **What a purchase was for is kept in the record's `name`, beside where it was (`merchant`)** (`ai/capture.ts`, `update_record` `what_for`). On a line the bank sent, `name` is the bank's own and is never read as his (`tools/recordFields.ts` `wasFor`).
+
 ### What the AI is given, and what it may do with his own words (28 December 2026)
 
 - What he has, each with its ref, stands in front of his line when it goes to the AI (`tools/atHand.ts`, `brief.ts`), so a plain change takes no search. What code did from the same line a moment before is told to it, and
@@ -103,19 +125,21 @@ A new reader does not get round this. Loosen it only with the lines it caught in
 
 ### How well this does on words nobody here had thought of
 
-Measured on 28 December 2026, on 136 lines written by somebody who had not seen the code, kept sealed until the work was done and scored once, before anything was changed because of them. A model stood behind the chat: Claude
-agents given the app's real prompt and tools. It was not the live connection.
+Measured twice on 28 December 2026, on lines written by Claude agents that had not seen the code (they had the project's notes in front of them, as every agent here does), each set kept sealed until the work it measures was
+done and scored once, before anything was changed because of it. Claude agents played the model with the app's real prompt and tools. It was not the live connection. The grades are the builder's.
 
-| 136 new lines | With the AI | With it off |
-|---|---|---|
-| Right | 118 | about 19 |
-| Held as he said it, nothing lost | 0 | 73 |
-| Wrong, half done or waved off | 11, all by the app's own code | 44 |
-| Asked, or put on a card, when it should have known | 5 | in the 44 |
-| Did not find what was there, or only close | 2 | in the 44 |
+| With the AI | Right | Close, or not found | Asked, or put on a card, when it should have known | Wrong |
+|---|---|---|---|---|
+| 136 lines, before the app had to show it read all of a line | 118 (87%) | 2 | 5 | 11 (8%) |
+| 100 new lines, after | 86 (86%) | 7 | 4 | 3 (3%) |
 
-The shapes behind the misses were then fixed, as shapes and not as lines. From then on these lines are tests, not a measure. To measure it again, have new ones written by somebody who has not seen the code, and score them
-BEFORE anything is changed because of them. The measure before this one is in `BATTERY-2026-12-27.md` (sixty lines, no model: about 1 in 8 came out wrong).
+- About 1 in 7 is still not fully right, and that did not move. What moved is how it misses: 8 in 100 wrong, then 3.
+- Every wrong one was the app's own code. Of the 178 lines the AI read in the two sets, none came out wrong: 162 right, 7 close or not found, 9 asked or on a card for nothing.
+- Settled by the app alone, of the same 100: the build before, 48, with 19 wrong; after, 29, with 3 wrong. Kept conversations: all 407 there were that day still settled at once with the AI asked nothing.
+- With the AI off, of the same 100: about 29 right, 49 held as he said it, 8 close or done in part, 14 wrong or waved off. (Of the 136: about 19, 73 and 44.)
+
+The shapes behind the misses were then fixed, once, as shapes and not as lines. From then on these lines are tests, not a measure. To measure it again, have new ones written by somebody who has not seen the code, and score them
+BEFORE anything is changed because of them. The measure before these is in `BATTERY-2026-12-27.md` (sixty lines, no model behind it: about 1 in 8 came out wrong or asked for nothing, and what the AI did with its share was not seen).
 
 ### Answers as they are written (27 December 2026)
 
@@ -325,5 +349,6 @@ phone width. None of it is his iPhone or the live model.
 - A timer or an alarm is a reminder with a time, not a ringing clock. A reminder at a place asks for an hour, because the app cannot tell where he is.
 - An all-day event still reads 12:00 AM on the frozen Today guide. The guide is not touched without his word.
 - With the AI off, writing, translating and advice go to his agents when one is connected, and wait when none is.
+- The box itself (sending, Stop, Copy, Edit and Resend, Try Again, dictation), pasted blocks, lists, and several days in one line: `CHAT-PARITY-2027-01-02.md`.
 - Two readings of a bare clock time changed on purpose: "call mom at 9:15" said at noon is tonight's, and "meet Marco at seven" is read as 7.
-- PRODUCT.md, DESIGN.md and SECURITY.md are not in the repository. This was reviewed against CLAUDE.md and these records.
+- PRODUCT.md, DESIGN.md and SECURITY.md were not in the repository when this was written. They are at its root since 2 January 2027, and the round of that day was read against all three.
