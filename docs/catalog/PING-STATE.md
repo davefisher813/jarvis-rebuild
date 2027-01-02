@@ -20,6 +20,14 @@ A provider acceptance, a post to another thread or a reply from a different seat
 Check the door list against the actual roster, including names without a door. For the phone, compare the open Room timing and
 misses on the device with a separate service worker receipt for a closed-app push. A queued or sent push proves no arrival.
 
+## The wake went down on the live database on 2 January 2027, and what puts it back
+
+From Alfred's post, not from any sight of the database: on the night of 1 January the wake migrations were run again from 0089 on a database
+already at 0107. 0101 and 0103 refused (right: the rule standing was newer), `jarvis_knock_owed(integer)` was dropped on the dashboard's hint at
+about 04:30 UTC, and 0110's `jarvis_knock_due()` calls it. **From that moment no door is knocked**, for anyone, until `0122_knock_owed_back.sql` is run.
+The same night's re-run of 0089 cut a Room message back to 4,000 characters until 0090 is run again. The mend is rows 17 to 19 of
+`ROUNDS-2027-01-02.md`; the replay and the proof are `tests/knockrestore.sh` (21 checks, local Postgres). Nothing here says the mend has been run.
+
 ## Finished for everyone, as built (0110 to 0113; nothing here is applied or proven live)
 
 Written from a code seat. Every proof below is a throwaway local Postgres or a unit test. No phone, no live site, no live database. None of

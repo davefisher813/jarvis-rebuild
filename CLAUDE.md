@@ -102,6 +102,8 @@ the ones a future session would otherwise get wrong.
   Walks: `tools/speech/buildersG.mjs` (56), `pingForAll.mjs` (14; a stand-in `hub_overview` connection needs a real `mode`, or the Hub throws).
 - **A time zone put to a person is its plain name** (Round 4; `booking/zoneWords.ts` `zoneSays`: "Eastern Time", never "America/New_York"). The id is what is sent and stored; it is never drawn on a guest's page.
 - 0109 (`jarvis_hub_waiting` hands the newest 50 unseen Room messages and `room_more`) is NOT applied live by the session that wrote it. Proof: `tests/hubwaitinglimit.sh` (15).
+- **A wake migration already live is never run again, and a function is never dropped on the dashboard's hint** (2 January 2027; `PING-STATE.md`). 0089 and 0097 each paste an older function back; the drop of
+  `jarvis_knock_owed(integer)` stopped every knock. `0122_knock_owed_back.sql` puts back 0110's, after 0090 again and 0104 (`tests/knockrestore.sh`, 21). 0101 and 0103 refuse on a newer rule: that is right.
 
 ## A door per named agent (Dave through Alfred, 27 December 2026). Record: `docs/catalog/NAMED-DOORS-2026-12-27.md`
 
