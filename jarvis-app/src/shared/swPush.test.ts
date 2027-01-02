@@ -111,6 +111,11 @@ describe("the worker shows every push", () => {
     expect([x.title, x.opts.body]).toEqual(["HAiGEN", "Test Alert"]);
   });
 
+  it("the morning report's alert is the server's fixed words and counts, shown as sent (0114)", async () => {
+    const d = await shown({ title: "Your Morning Report", body: "3 Changes \u00b7 1 Needs You", tag: "digest:day", url: "/?open=hub" });
+    expect([d.title, d.opts.body]).toEqual(["Your Morning Report", "3 Changes \u00b7 1 Needs You"]);
+  });
+
   it("a kind the worker does not know is the app's name and no words of his", async () => {
     const { title, opts } = await shown({ title: "Rent to Marco", body: "$900 due Friday", tag: "bill:1", url: "/money" });
     expect(title).toBe("HAiGEN");

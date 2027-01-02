@@ -11,6 +11,11 @@ describe("the address an alert opens", () => {
     expect(exactUrl("/?open=hub", "request", ID)).toBe(`/?open=hub&what=request&id=${ID}`);
     expect(exactUrl("/?open=hub", "trouble", ID.toUpperCase())).toBe(`/?open=hub&what=trouble&id=${ID}`);
   });
+  it("the morning report's alert names its report, in the Hub's place, and the phone reads it back (0114)", () => {
+    expect(exactUrl("/?open=hub", "digest", ID)).toBe(`/?open=hub&what=digest&id=${ID}`);
+    expect(targetOf(`/?open=hub&what=digest&id=${ID}`)).toEqual({ place: "hub", thing: { kind: "digest", id: ID } });
+    expect(targetOf(`/?open=room&what=digest&id=${ID}`)).toEqual({ place: "room", thing: null });
+  });
   it("is the server's own address, untouched, for anything that does not fit", () => {
     expect(exactUrl("/", "test", ID)).toBe("/");
     expect(exactUrl("/?open=room", "message", undefined)).toBe("/?open=room");

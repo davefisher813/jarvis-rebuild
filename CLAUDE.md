@@ -89,6 +89,10 @@ the ones a future session would otherwise get wrong.
 - **The nightly proof's knocks count inside the day's 24** (0110, 0111). One the ceiling held reads "No Wakes Left" and is never a miss. Never exempt a class of knocks
   from the count: that is a raise. 0110 to 0113 and 0121 are NOT applied live, no night has run, and by-name wake for everyone is not proven (`PING-STATE.md`).
 - 0108 (an assistant's alternative on a request) is NOT applied live. Walks: `tools/speech/rounds.mjs` (8), `buildersA.mjs` (19), `buildersB.mjs` (15), `buildersH.mjs` (33).
+- **The morning report is one line at the head of While You Were Away** (Round 2; K1 to K5; `today/MorningReport.tsx`, 0114). Opening it is the acknowledgment; unread 12 hours it pauses
+  NEW runs at the gateway (`startsARun`, `RUNS_PAUSED`) and is ONE Needs You line. Its switch and time are on Needs You, This Page, never in Settings. A field in an `OptionsSheet`
+  is outside `.ruled`: give it the scope or it is the browser's raw field. 0114 to 0116 are NOT applied live; 0115's 12 hour purge ends a chat forget's Undo before R3's 7 days, which is
+  Alfred's to settle before it is run. Walk: `tools/speech/morningReport.mjs` (13).
 - 0109 (`jarvis_hub_waiting` hands the newest 50 unseen Room messages and `room_more`) is NOT applied live by the session that wrote it. Proof: `tests/hubwaitinglimit.sh` (15).
 
 ## A door per named agent (Dave through Alfred, 27 December 2026). Record: `docs/catalog/NAMED-DOORS-2026-12-27.md`
@@ -389,6 +393,9 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
   (`--wl-gold`), not the palette's signal, which is brown in light. A page's one Back finds its bar through `shared/backBar.ts`, so leaving a workout never leaves two. Every page behind
   Training opens at its top and gives History its place back (`usePushDepth` in `GymFlow.tsx`): count a new one there.
 - **Start is one tap** (31 December 2026, "Whatever is best", on pictures of both). A Start button on a page opens his first set; the sheet that fits a workout to his time is Short on Time, under it.
+- **The number he is typing is never covered** (1 January 2027, mid-workout on Incline Bench: the keypad filled the screen). The live numbers are read-only fields, so the phone never opens its own
+  keys under the pad; `shared/viewport.ts` does not count a read-only field as typing; the set is scrolled clear again each time the pad changes size (`bringUp` in `gym/LiveParts.tsx`).
+  `gym/numberPad.test.tsx` holds it. His iPhone has not proven it yet.
 
 ## The ping system (Dave, 2026-12-24, through Alfred: "The ping system has to be flawless though. We really, really have to focus on that.")
 

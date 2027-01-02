@@ -148,6 +148,8 @@ export function trackVisualViewport(): () => void {
   const typing = (): boolean => {
     const el = document.activeElement;
     if (!el || !(el instanceof HTMLElement)) return false;
+    // A read-only field is never given the keys (the workout's own number pad, gym/LiveParts.tsx), so a small band is a stale one there too.
+    if ((el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && el.readOnly) return false;
     return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable;
   };
   let guess: number | null = null, held: number | null = null;
