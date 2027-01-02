@@ -1,6 +1,6 @@
 // THE TRACKER'S SAMPLE IS MADE UP (28 December 2026). The real app at phone width, signed in to a stand-in account with nothing in it:
 // the Tracker offers sample data in those words, what it adds is named Sample on every line, the page says it is a sample while any is
-// left, and Remove takes all of it back out. It also reads every file of the build for the real data the seed once held.
+// left, and Remove takes all of it back out. It also reads every file of the build for an account ending and the old offer's words.
 // Chromium, not his iPhone; the database is a stand-in and nothing real is reached.
 //   node sample.mjs [light|dark] [width]      (build: $SPEECH_LAB/dist-new; pictures in $SPEECH_LAB/walk)
 import fs from "node:fs";
@@ -14,13 +14,16 @@ fs.mkdirSync(OUT, { recursive: true });
 const checks = [];
 const check = (name, ok, saw) => checks.push({ name, ok: !!ok, ...(ok ? {} : { saw }) });
 
-// What the seed once held. None of it may be in any file a visitor is served.
-const GONE = ["Stamford", "ShopRite", "Sterling Farms", "Uncorked", "Wienery", "WAY2SAVE", "EVERYDAY CHECKING", "BUSINESS CHECKING", "PLATINUM CARD", "Import September", "...0860", "...3305", "...3363", "...4975"];
+// No account ending may be in any file a visitor is served, and the old offer's words are gone. This list once spelled out the real
+// endings, merchants and town it was looking for, in a file anyone can read: a check never names what it guards (1 January 2027).
+// The two endings allowed are the made-up ones in the mail registry's own examples.
+const GONE = ["Import September"];
+const MADE_UP_ENDINGS = new Set(["1234", "5678"]);
 const files = [];
 (function walk(dir) { for (const f of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, f.name); if (f.isDirectory()) walk(p); else if (/\.(js|html|css|json|txt|map)$/.test(f.name)) files.push(p); } })(`${S}/dist-new`);
 const found = [];
-for (const p of files) { const text = fs.readFileSync(p, "utf8"); for (const w of GONE) if (text.includes(w)) found.push(`${w} in ${path.basename(p)}`); }
-check(`none of the old seed is in the build's ${files.length} files`, found.length === 0, found.slice(0, 6));
+for (const p of files) { const text = fs.readFileSync(p, "utf8"); for (const w of GONE) if (text.includes(w)) found.push(`${w} in ${path.basename(p)}`); for (const m of text.matchAll(/\.\.\.\s?(\d{4})(?!\d)/g)) if (!MADE_UP_ENDINGS.has(m[1])) found.push(`an account ending in ${path.basename(p)}`); }
+check(`no account ending and none of the old offer is in the build's ${files.length} files`, found.length === 0, found.slice(0, 6));
 
 const port = 4700 + Math.floor(Math.random() * 90);
 const srv = await serve(`${S}/dist-new`, port);

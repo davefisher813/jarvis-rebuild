@@ -47,6 +47,8 @@ the ones a future session would otherwise get wrong.
 - **Nothing real is compiled into the app** (28 December 2026). `money/trackerSeed.ts` held his own September statement, offered to every account and
   served to any visitor. It is made-up sample data now, every row named Sample and marked `sample`, with Remove on the page. A fixture, an example in
   a prompt or a placeholder is invented, never copied from his records. The old data is still in git history: rewriting that is his call.
+  A check that guards against real data never spells that data out (1 January 2027): it says what MAY stand (a name that begins with Sample, the app's
+  own words), in a test and in a walk alike (`money/tracker.test.ts`, `tools/speech/sample.mjs`). A test file is read as easily as the app.
 - **The E-list** (29 December 2026; record `docs/catalog/EASY-LIST-2026-12-29.md`). A record's sheet leads with its finish ("Mark Done"), then the
   day, then the rest, Delete last (`core/RecordSheet.tsx` `isFinish`, `inOrder`); its close word is Close. A page's foot that must stay in sight
   carries `data-page-foot` or Full Day's fold hides it (`today/oneOpen.ts`). How many tasks are open is ONE function for the page and the

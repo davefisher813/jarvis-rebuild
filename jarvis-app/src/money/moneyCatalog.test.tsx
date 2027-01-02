@@ -419,23 +419,23 @@ describe("the Tracker: transactions, budgets, subscriptions and the dashboard", 
   });
 
   it("a fee says what it was charged for: the purchase is the row's one grey with a white amount, the posted day small caps, and the sheet draws it as facts (2026-10-17)", async () => {
-    // The bank's record: four $35 overdraft fees on Sep 1 for separate purchases. Two of them, in this month, so the rows sort beside each other.
-    const about1 = { merchant: "MTA", amountCents: 1900, date: mday(1) };
-    const about2 = { merchant: "ShopRite", amountCents: 2351, date: mday(1) };
+    // A bank can charge separate fees of one amount on one day, each for its own purchase. Two of them, in this month, so the rows sort beside each other.
+    const about1 = { merchant: "Transit Pass", amountCents: 2000, date: mday(1) };
+    const about2 = { merchant: "Corner Market", amountCents: 2400, date: mday(1) };
     const fee = (over: Partial<TrackerTxData>): TrackerTxData => txData({
-      date: mday(2), merchant: "Overdraft Fee", name: "Overdraft fee business checking", amountCents: 3500, category: "Overdraft",
-      account: "BUSINESS CHECKING ...1002", source: "import", ...over,
+      date: mday(2), merchant: "Overdraft Fee", name: "Overdraft fee sample checking", amountCents: 3500, category: "Overdraft",
+      account: "SAMPLE CHECKING ...1002", source: "import", ...over,
     });
     const { container } = mount("cat-fee", async (h) => {
-      await h.tracker.saveTx(null, fee({ about: about1, ref: "wf-3305-x-od-mta-1900" }));
-      await h.tracker.saveTx(null, fee({ about: about2, ref: "wf-3305-x-od-shoprite-2351" }));
+      await h.tracker.saveTx(null, fee({ about: about1, ref: "bank-1002-x-od-transit-2000" }));
+      await h.tracker.saveTx(null, fee({ about: about2, ref: "bank-1002-x-od-market-2400" }));
     }, <TrackerScreen onBack={() => {}} />);
     await tab("Activity");
     const rows = (await screen.findAllByText("Overdraft Fee", { selector: ".task-name" })).map((n) => n.closest(".task-row") as HTMLElement);
     expect(rows).toHaveLength(2);
     const texts = rows.map((row) => [...row.querySelectorAll(".fact")].map((f) => f.textContent));
-    expect(texts).toContainEqual([`${MON} 2`, "For MTA $19.00", `${MON} 1`]);
-    expect(texts).toContainEqual([`${MON} 2`, "For ShopRite $23.51", `${MON} 1`]);
+    expect(texts).toContainEqual([`${MON} 2`, "For Transit Pass $20.00", `${MON} 1`]);
+    expect(texts).toContainEqual([`${MON} 2`, "For Corner Market $24.00", `${MON} 1`]);
     for (const row of rows) {
       // one grey (the purchase), its amount a white number inside it, the posted day a small-caps date, no category fact beside it
       expect([...row.querySelectorAll(".fact")].filter(isGrey).map((f) => f.textContent)).toEqual([expect.stringMatching(/^For /)]);
@@ -444,36 +444,36 @@ describe("the Tracker: transactions, budgets, subscriptions and the dashboard", 
     }
     expect(catalogViolations(container)).toEqual([]);
 
-    fireEvent.click(rows.find((r) => r.textContent!.includes("ShopRite"))!);
+    fireEvent.click(rows.find((r) => r.textContent!.includes("Corner Market"))!);
     await screen.findByText("Edit Transaction");
     const feeRow = (await screen.findByText("Charged For")).closest(".row") as HTMLElement;
-    expect([...feeRow.querySelectorAll(".conn-meta > .fact")].map((f) => f.textContent)).toEqual(["$23.51", `${MON} 1`, "ShopRite"]);
-    expect(feeRow.querySelector(".conn-meta > .fact > b")).toHaveTextContent("$23.51");
+    expect([...feeRow.querySelectorAll(".conn-meta > .fact")].map((f) => f.textContent)).toEqual(["$24.00", `${MON} 1`, "Corner Market"]);
+    expect(feeRow.querySelector(".conn-meta > .fact > b")).toHaveTextContent("$24.00");
     expect(feeRow.querySelector(".conn-meta > .fact.date")).toBeTruthy();
     expect(catalogViolations(document.body)).toEqual([]);
   });
 
-  it("a fee whose purchase has no posted day draws no date for it, is reachable in Activity from another month, and the sheet says only what the bank gave (the Aug 26 Ally fee, 2026-10-17)", async () => {
+  it("a fee whose purchase has no posted day draws no date for it, is reachable in Activity from another month, and the sheet says only what the bank gave (2026-10-17)", async () => {
     // Dated in the month BEFORE the one the Tracker opens on: the Activity list is every row, not the Dashboard's month.
     const prev = (() => { const [y, m] = MONTH.split("-").map(Number); const d = new Date(y!, m! - 2, 26); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-26`; })();
     const prevMon = new Date(prev + "T12:00:00").toLocaleString("en-US", { month: "short" });
-    const { container } = mount("cat-fee-ally", async (h) => {
+    const { container } = mount("cat-fee-loan", async (h) => {
       await h.tracker.saveTx(null, txData({
-        date: prev, month: prev.slice(0, 7), merchant: "Overdraft Fee", name: "Overdraft fee business checking", amountCents: 3500, category: "Overdraft",
-        account: "BUSINESS CHECKING ...1002", source: "import", about: { merchant: "Ally", amountCents: 77900 }, ref: "wf-3305-x-od-ally-77900",
+        date: prev, month: prev.slice(0, 7), merchant: "Overdraft Fee", name: "Overdraft fee sample checking", amountCents: 3500, category: "Overdraft",
+        account: "SAMPLE CHECKING ...1002", source: "import", about: { merchant: "Car Loan", amountCents: 50000 }, ref: "bank-1002-x-od-loan-50000",
       }));
     }, <TrackerScreen onBack={() => {}} />);
     await tab("Activity");
     const row = (await screen.findByText("Overdraft Fee", { selector: ".task-name" })).closest(".task-row") as HTMLElement;
-    expect([...row.querySelectorAll(".fact")].map((f) => f.textContent)).toEqual([`${prevMon} 26`, "For Ally $779.00"]);
+    expect([...row.querySelectorAll(".fact")].map((f) => f.textContent)).toEqual([`${prevMon} 26`, "For Car Loan $500.00"]);
     expect(row.querySelectorAll(".fact.date")).toHaveLength(1);
-    expect([...row.querySelectorAll(".fact")].filter(isGrey).map((f) => f.textContent)).toEqual(["For Ally $779.00"]);
+    expect([...row.querySelectorAll(".fact")].filter(isGrey).map((f) => f.textContent)).toEqual(["For Car Loan $500.00"]);
     expect(catalogViolations(container)).toEqual([]);
 
     fireEvent.click(row);
     await screen.findByText("Edit Transaction");
     const feeRow = (await screen.findByText("Charged For")).closest(".row") as HTMLElement;
-    expect([...feeRow.querySelectorAll(".conn-meta > .fact")].map((f) => f.textContent)).toEqual(["$779.00", "Ally"]);
+    expect([...feeRow.querySelectorAll(".conn-meta > .fact")].map((f) => f.textContent)).toEqual(["$500.00", "Car Loan"]);
     expect(feeRow.querySelector(".conn-meta > .fact.date")).toBeNull();
     expect(catalogViolations(document.body)).toEqual([]);
   });
