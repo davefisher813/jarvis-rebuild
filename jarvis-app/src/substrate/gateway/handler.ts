@@ -24,7 +24,7 @@ import { authorize, type Operation } from "../authz/engine";
 import type { Flag } from "../flagList";
 import type { AgentCapability, AgentMode } from "../contracts";
 import {
-  ACTION_OF, GOES_ON_WHEN_STOPPED, INTAKE_SAID, LIMITS, PARAM_SCHEMAS, PROTOCOL_ERRORS, PROTOCOL_VERSION, REQUEST_SCHEMA, isErrorCode, protocolError,
+  ACTION_OF, DELETE_OPERATION, GOES_ON_WHEN_STOPPED, INTAKE_SAID, LIMITS, PARAM_SCHEMAS, PROTOCOL_ERRORS, PROTOCOL_VERSION, REQUEST_SCHEMA, isErrorCode, protocolError, requestPairs,
   type AgentMethod, type ErrorCode, type ProtocolError,
 } from "./protocol";
 import { comingIn, connectedAgain, handed, handedAlready, notRead, type Visits } from "./entry";
@@ -515,15 +515,26 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
       return answer(r, cid);
     }
     // Phase 3 (migration 0076): execution, never unattended. The capability and the mode were checked above (a request is a proposal).
+    // A DELETE IS ASKED AT ITS OWN DOOR (0121, 2 January 2027): the same ask, card and tap as the three above it, through two functions
+    // of its own, so 0076's are not touched. It is a card or a refusal and never free. A database without 0121 answers as 0076 always
+    // has: the operation is not offered, and an ask for it is refused.
     case "preflight": {
+      if (p.operation === DELETE_OPERATION) {
+        const r = await deps.rpc("continuity_preflight_delete", { p_owner: owner, p_connection: conn, p_work: p.work_id ?? null });
+        if (noSuchFunction(r)) return answer({ data: { operation: DELETE_OPERATION, allowed: false, approval: "none", refused: "NOT_OFFERED", card_lasts_days: 7 }, error: null }, cid);
+        return answer(r, cid);
+      }
       const r = await deps.rpc("continuity_preflight", { p_owner: owner, p_connection: conn, p_operation: p.operation, p_work: p.work_id ?? null });
       return answer(r, cid);
     }
     case "request": {
-      const r = await deps.rpc("continuity_request", {
+      if (!requestPairs(p.operation, p.payload)) return fail("INVALID_PAYLOAD", cid);
+      const del = p.operation === DELETE_OPERATION;
+      const r = await deps.rpc(del ? "continuity_request_delete" : "continuity_request", {
         p_owner: owner, p_connection: conn,
         p_request: { request_id: p.request_id, operation: p.operation, payload: p.payload, ...(p.work_item_id ? { work_item_id: p.work_item_id } : {}), ...(p.reason ? { reason: p.reason } : {}), ...(typeof p.alternative === "string" && p.alternative.trim() ? { alternative: p.alternative.trim() } : {}) },
       });
+      if (del && noSuchFunction(r)) return fail("SCOPE_DENIED", cid);
       return answer(r, cid, 202);
     }
     case "request.status": {
@@ -745,6 +756,11 @@ function operationOf(method: AgentMethod, surface: unknown): Operation | null {
     case "request": return "propose";
     default: return null;
   }
+}
+
+/** The database has no such function (a migration not applied yet): PostgREST's 404, or its own code where a caller passes it through. */
+function noSuchFunction(r: RpcResult): boolean {
+  return !!r.error && /^(404|PGRST202|42883)$/.test(r.error.code ?? "");
 }
 
 function answer(r: RpcResult, cid: string, okStatus = 200): GatewayResponse {

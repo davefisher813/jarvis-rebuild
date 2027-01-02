@@ -96,8 +96,8 @@ const SAY: Partial<Record<AgentMethod, string>> = {
   ask: "Ask one decision maker a question, with the alternatives, your recommendation and what waiting costs.",
   answer: "Answer a question put to you.",
   "question.applied": "Say an answer you were given has been applied.",
-  preflight: "Before asking for a change: is this operation open to you now, and what would it need?",
-  request: "Ask for one change to Dave's things (a task to add or update, a decision to capture); it waits on his phone as a card; nothing changes until he approves; say why in `reason`, and in `alternative` what you will do instead if he says no (words for him, never run).",
+  preflight: "Before asking for a change: is this operation open to you now, and what would it need? (task.create, task.update, decision.capture, record.delete)",
+  request: "Ask for one change to Dave's things (a task to add or update, a decision to capture, or record.delete: up to 20 tasks, reminders or notes to delete, each named by id, kind and the title you saw, with the reason); it waits on his phone as a card; nothing changes until he approves; a delete is never yours to make: his approval moves the named records to his Trash, a record whose title changed or that is already gone is skipped, and request_status says what happened; say why in `reason`, and in `alternative` what you will do instead if he says no (words for him, never run).",
   "request.status": "Where a request you made stands: waiting, approved and done, declined, or stale.",
   "request.withdraw": "Withdraw a request you made that is still waiting.",
   stage: "Record a stage of a piece of work with its evidence, in order; approval is Dave's; nobody verifies their own work.",
@@ -158,7 +158,8 @@ const TITLES: Partial<Record<AgentMethod, string>> = {
 /** The tools that change nothing, read from each method's own dispatch in handler.ts. Everything else records,
  *  spends, posts, claims or asks, so it is not read-only. room.wait can acknowledge when `ack` is passed, so it is
  *  a write; room.read acknowledges nothing (0083), so it is a read. No tool deletes or destroys Dave's records,
- *  a change to his things is a `request` he approves, so no tool is destructive, and every tool works inside
+ *  a change to his things is a `request` he approves (a delete too, since 0121: the tool files the ask and his
+ *  tap moves the records to his Trash), so no tool is destructive, and every tool works inside
  *  HAiGEN alone, so none is open-world. ChatGPT's scan asks for these hints on every tool; they are hints only,
  *  and the gateway's own authority check is unchanged by them. */
 const READ_ONLY: readonly AgentMethod[] = [

@@ -229,6 +229,22 @@ export const INTAKE_SAID = {
   already: "It is open already.",
 } as const;
 
+/** THE DELETE REQUEST (0121, 2 January 2027). An assistant never deletes: it asks, naming the records, and the ask waits as one card on his
+ *  Hub. Only a task, a reminder or a note can be named, 1 to 20 of them, each once. The database holds the same limits. */
+export const DELETE_OPERATION = "record.delete";
+export const DELETE_KINDS = ["task", "reminder", "note"] as const;
+export const DELETE_LIMITS = { items: 20, title: 200 } as const;
+/** What the schema cannot say about a `request`: a delete request carries the delete payload and no other operation does; it names at least
+ *  one record, no record twice, and neither a name nor the reason is blank. Run after the schema, before the database. */
+export function requestPairs(operation: unknown, payload: unknown): boolean {
+  const items = (payload as { items?: unknown } | null)?.items;
+  if (operation !== DELETE_OPERATION) return items === undefined;
+  if (!Array.isArray(items) || items.length < 1 || items.length > DELETE_LIMITS.items) return false;
+  const list = items as { id: string; title: string }[];
+  if (new Set(list.map((i) => i.id.toLowerCase())).size !== list.length) return false;
+  return list.every((i) => i.title.trim().length > 0) && String((payload as { reason?: unknown }).reason ?? "").trim().length > 0;
+}
+
 const uuid: Schema = { type: "uuid" };
 const uuids = (max: number): Schema => ({ type: "array", items: uuid, max });
 const strings = (max: number, each: number): Schema => ({ type: "array", items: { type: "string", max: each }, max });
@@ -472,7 +488,7 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
       // M076: what the assistant would do instead if he says no, in one line. Words for him, never a second change: it is no part of the
       // payload, of its hash, or of what an approval runs (0108). A server without 0108 ignores it.
       alternative: text(500),
-      operation: { type: "string", enum: ["task.create", "task.update", "decision.capture"] },
+      operation: { type: "string", enum: ["task.create", "task.update", "decision.capture", DELETE_OPERATION] },
       payload: {
         type: "union",
         of: [
@@ -500,6 +516,15 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
           },
           // decision.capture
           { type: "object", fields: { decision: text(500), why: text(1000), ruled_out: text(500) }, optional: ["why", "ruled_out"] },
+          // record.delete (0121): the records named, each by id, kind and the name the assistant saw, and why. A kind is a task, a reminder
+          // or a note; an event, a person, money, a decision or a message cannot be named at all.
+          {
+            type: "object",
+            fields: {
+              items: { type: "array", max: DELETE_LIMITS.items, items: { type: "object", fields: { id: uuid, kind: { type: "string", enum: DELETE_KINDS }, title: text(DELETE_LIMITS.title) } } },
+              reason: text(1000),
+            },
+          },
         ],
       },
     },

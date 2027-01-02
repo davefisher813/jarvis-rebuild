@@ -81,7 +81,8 @@ Not offered to an assistant at all: deleting, contacting another person, spendin
 - `rules.resolve` `{ scope? }`: the rulings in force, for a scope like `remodel` or `remodel.stage5`.
 - `board` `{}`: the work board.
 - `preflight` `{ operation, work_id? }`: whether a `request` would be taken. Operations: `task.create`, `task.update`,
-  `decision.capture`. Says why not: `NOT_OFFERED`, `CAPABILITY_UNVERIFIED`, `MODE_CEILING` (Read Only), `HELD`.
+  `decision.capture`, `record.delete` (0121; `NOT_OFFERED` until it is applied). Says why not: `NOT_OFFERED`,
+  `CAPABILITY_UNVERIFIED`, `MODE_CEILING` (Read Only), `POLICY_NEVER`, `HELD`.
 - `request.status` `{ request_id }`: where your ask stands.
 
 **Talk**
@@ -151,6 +152,13 @@ Not offered to an assistant at all: deleting, contacting another person, spendin
   - `task.create`: `{ text, due?: "YYYY-MM-DD", priority?: "high" | "low" }`
   - `task.update`: `{ task_id, basis: { the task as you saw it }, change: { text?, due?, priority?, done? } }`
   - `decision.capture`: `{ decision, why?, ruled_out? }`
+  - `record.delete` (0121, written 2 January 2027, NOT applied live yet: until it is, the ask is refused `SCOPE_DENIED`):
+    `{ items: [{ id, kind: "task" | "reminder" | "note", title }], reason }`, 1 to 20 items, each id once. `title` is the name as
+    you saw it, 200 characters at most. Never an event, a person, money, a decision or a message. Every id must be a record of his
+    of that kind, or the whole ask is `NOT_FOUND`. He sees ONE card naming every record; his tap moves them to his Trash (30 days,
+    with Undo). At his tap each record is read again: one that is already gone, or whose name is no longer your `title`, is skipped
+    and nothing is deleted in its place. `request.status` then carries `result.receipt` ("3 Deleted · 1 Already Gone") and
+    `result.skipped` (`[{ id, why: "gone" | "changed" | "unread" | "failed" }]`). Delete is never yours to do, at any tier.
   Nothing changes until Dave taps Approve. An ask goes stale after seven days, or when a newer ruling or a hold lands first.
 - `request.withdraw` `{ request_id }`.
 

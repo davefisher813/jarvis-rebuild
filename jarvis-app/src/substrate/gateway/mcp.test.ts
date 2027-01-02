@@ -62,7 +62,11 @@ describe("the MCP door's tools", () => {
     const wait = jsonSchemaOf(PARAM_SCHEMAS["room.wait"]) as { properties: Record<string, Record<string, unknown>> };
     expect(wait.properties.wait_seconds).toEqual({ type: "integer", minimum: 0, maximum: 20 });
     expect(new RegExp(String(wait.properties.since!.pattern)).test("2026-12-21T12:00:00Z")).toBe(true);
-    expect((jsonSchemaOf(PARAM_SCHEMAS.request) as { properties: { payload: { anyOf: unknown[] } } }).properties.payload.anyOf).toHaveLength(3);
+    // Four since 0121 (2 January 2027): the three changes, and a delete request's named records.
+    const asks = (jsonSchemaOf(PARAM_SCHEMAS.request) as { properties: { payload: { anyOf: { properties: Record<string, Record<string, unknown>>; required: string[] }[] } } }).properties.payload.anyOf;
+    expect(asks).toHaveLength(4);
+    expect(asks[3]!.required).toEqual(["items", "reason"]);
+    expect(asks[3]!.properties.items).toMatchObject({ type: "array", maxItems: 20, items: { required: ["id", "kind", "title"], additionalProperties: false, properties: { kind: { enum: ["task", "reminder", "note"] } } } });
     // M076: the tool's schema offers the alternative, optional and bounded, beside the payload.
     const req = jsonSchemaOf(PARAM_SCHEMAS.request) as { properties: Record<string, { type?: string; maxLength?: number }>; required?: string[] };
     expect(req.properties.alternative).toMatchObject({ type: "string", maxLength: 500 });

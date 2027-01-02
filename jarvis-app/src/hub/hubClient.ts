@@ -275,7 +275,8 @@ export interface WorkQuestion {
 }
 /** An agent's request to change something of his (0076): the exact payload under its hash, kept until his card decides it. */
 export interface WorkRequest {
-  id: string; request_id: string; operation: "task.create" | "task.update" | "decision.capture"; payload: unknown; payload_hash: string;
+  /** The three changes (0076), and since 0121 an ask to delete named records (hub/deleteRequest.ts): always a card, never free. */
+  id: string; request_id: string; operation: "task.create" | "task.update" | "decision.capture" | "record.delete"; payload: unknown; payload_hash: string;
   work_item_id: string | null; work_title: string | null; agent: string; reason: string | null;
   status: "pending" | "approved" | "done" | "failed" | "declined" | "stale" | "cancelled" | "undone";
   stale_reason: "expired" | "revoked" | "ruling" | "held" | "changed" | "never" | null;
@@ -339,7 +340,7 @@ export function decideRequest(client: RpcClient, id: string, decision: "approve"
 }
 
 /** What the app's write did with an approved request: done (with the receipt), failed, or changed (the record moved first). */
-export function settleRequest(client: RpcClient, id: string, outcome: "done" | "failed" | "changed", result?: { receipt: string; undo?: unknown }, error?: string): Promise<CommandResult<WorkRequest & { replay?: boolean }>> {
+export function settleRequest(client: RpcClient, id: string, outcome: "done" | "failed" | "changed", result?: { receipt: string; undo?: unknown; skipped?: unknown }, error?: string): Promise<CommandResult<WorkRequest & { replay?: boolean }>> {
   return callCommand(client, "request_settle", { p_request: id, p_outcome: outcome, p_result: result ?? null, p_error: error ?? null });
 }
 

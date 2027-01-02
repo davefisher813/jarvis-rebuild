@@ -21,6 +21,7 @@ import { HUB_TITLE } from "./copy";
 import { type HubAgent, type RoomMessage, type RoomState, type RpcClient, type WorkRequest } from "./hubClient";
 import { JOB_WORDS, doneCard, doneToday, waitingCard } from "./jobWords";
 import type { JobUndo } from "../chat/tools/jobUndo";
+import type { DeleteUndo } from "./deleteRequest";
 import { ROOM_WORDS, bubbleWho, byDay } from "./hubWords";
 import { useKeepFoot } from "../shared/useKeepFoot";
 import { clock12 } from "../shared/clock";
@@ -54,7 +55,7 @@ export interface RoomJobActions {
   onApprove: (r: WorkRequest) => void;
   onDecline: (r: WorkRequest) => void;
   onOpen: (r: WorkRequest) => void;
-  onUndo: (r: WorkRequest, u: JobUndo) => void;
+  onUndo: (r: WorkRequest, u: JobUndo | DeleteUndo) => void;
 }
 
 // THE ROOM AT THE FRONT (Dave, 22 December 2026, 11:38 PM: "They're going to go okay let me go in there and use all my agents in one place."
