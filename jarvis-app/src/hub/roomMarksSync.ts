@@ -111,18 +111,23 @@ export function mergeMarks(had: RoomMarks, rows: readonly Row[], waiting: Readon
 export function useRoomMarksSync(client: RpcClient | null, owner: string | null): void {
   useEffect(() => {
     if (!client || !owner || owner === "local") return;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const go = () => { void syncRoomMarks(client, owner); };
+    // No timer (the substrate law: the Hub runs none but the Room's own read deadline). A mark is sent the moment it is made; one made
+    // while a send is on its way is sent when that one lands, so a run of quick marks is two sends at most and the last is never left waiting.
+    let live = true, busy = false, again = false;
+    const go = () => {
+      if (busy) { again = true; return; }
+      busy = true;
+      void syncRoomMarks(client, owner).finally(() => { busy = false; if (again && live) { again = false; go(); } });
+    };
     const off = onRoomMark((who, id, mark) => {
       if (who !== owner) return;
       noteMark(owner, id, mark);
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(go, 800);
+      go();
     });
     const seen = () => { if (document.visibilityState !== "hidden") go(); };
     go();
     window.addEventListener("online", go);
     document.addEventListener("visibilitychange", seen);
-    return () => { off(); if (timer) clearTimeout(timer); window.removeEventListener("online", go); document.removeEventListener("visibilitychange", seen); };
+    return () => { live = false; off(); window.removeEventListener("online", go); document.removeEventListener("visibilitychange", seen); };
   }, [client, owner]);
 }
