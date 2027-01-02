@@ -12,7 +12,8 @@
 -- WHAT WAS MISSING, AND IS HERE.
 --   1. A mark that it was forgotten (`forgotten_item`: the id, the kind and the time, never a word). His other phone asks for the marks
 --      (`forgotten_list`) and drops its own copy; without a mark a phone could only find out by reading the whole list again.
---   2. The copies that outlive the row. At the purge mark (12 hours, so a clock that is late still lands inside his 24):
+--   2. The copies that outlive the row. At the purge mark (7 days: Dave, 2 January 2027, "Keep my 7 days — change 0115's window to
+--      7 days before running it." It was 12 hours, which ended a chat forget's Undo before R3's 7 days were up):
 --        a. any value still standing in its history (`item_change`), blanked again;
 --        b. the way back kept on a line of his conversation (`chat_message`, `provenance.ask.undo`), which holds the whole record so
 --           that Undo can write it again: taken off, so that line no longer offers an Undo;
@@ -48,10 +49,11 @@ begin
   end if;
 end $$;
 
--- The numbers, in one place. forget_hours is when the copies go; it is under his 24 so that a clock an hour late is still inside it.
+-- The numbers, in one place. forget_hours is when the copies go: 168, his 7 days (2 January 2027, above), so the Undo of a forget lasts
+-- as long as R3 says. forget_by_hours is M5's 24 as it was written; since that ruling it no longer bounds the purge, and no screen draws it.
 create or replace function jarvis_purge_limits()
 returns jsonb language sql immutable as $$
-  select jsonb_build_object('forget_hours', 12, 'forget_by_hours', 24, 'receipt_days', 365, 'mark_days', 365, 'log_days', 730, 'live_seconds', 3600, 'list', 500);
+  select jsonb_build_object('forget_hours', 168, 'forget_by_hours', 24, 'receipt_days', 365, 'mark_days', 365, 'log_days', 730, 'live_seconds', 3600, 'list', 500);
 $$;
 -- What a forget is a forget OF: the kinds that are what HAiGEN remembers about him.
 create or replace function jarvis_forget_kinds()

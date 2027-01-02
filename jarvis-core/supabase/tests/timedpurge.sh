@@ -37,8 +37,8 @@ check "running it twice is fine: one of each table and one trigger" "1|1|1|1" \
   "$(q -c "select (select count(*) from pg_class where relname='forgotten_item') || '|' || (select count(*) from pg_class where relname='purge_log') || '|' || (select count(*) from pg_class where relname='jarvis_purge_clock') || '|' || (select count(*) from pg_trigger where tgname='item_forget_mark')")"
 check "no table of it can hold a word of his: the only text columns are two short codes" "forgotten_item.entity_type,purge_log.what" \
   "$(q -c "select string_agg(table_name || '.' || column_name, ',' order by table_name, column_name) from information_schema.columns where table_name in ('forgotten_item','purge_log','jarvis_purge_clock') and data_type in ('text','character varying','jsonb','json')")"
-check "the numbers are his: copies inside 24 hours, receipts at 365 days, and the purge mark is under the 24" "24|365|t" \
-  "$(q -c "select (jarvis_purge_limits()->>'forget_by_hours') || '|' || (jarvis_purge_limits()->>'receipt_days') || '|' || ((jarvis_purge_limits()->>'forget_hours')::int < (jarvis_purge_limits()->>'forget_by_hours')::int)" | sed 's/true/t/')"
+check "the numbers are his: receipts at 365 days, and the purge mark is his 7 days (2 January 2027: \"Keep my 7 days\")" "24|365|168" \
+  "$(q -c "select (jarvis_purge_limits()->>'forget_by_hours') || '|' || (jarvis_purge_limits()->>'receipt_days') || '|' || (jarvis_purge_limits()->>'forget_hours')")"
 
 # Signed in as him, through the doors the app uses: a row of `item`, written and deleted under his own role.
 make() { as_user ${3:-$A} authenticated "insert into item (owner_id, entity_type, data) values ('${3:-$A}', '$1', '$2'::jsonb) returning id" | head -1; }
@@ -92,11 +92,11 @@ q -c "insert into jarvis_private.context_snapshot (package_id, owner_id, snapsho
 # A value put back into its history by a road 0060 did not see.
 q -c "update item_change set after = '{\"text\":\"Likes the aisle seat\"}'::jsonb, erased_at = now() where id = (select id from item_change where item_id='$S1' and op='insert' limit 1)" >/dev/null
 
-P=$(purge "11 hours")
+P=$(purge "6 days 23 hours")
 check "before the purge mark nothing is purged" "0|0|0|0|2" "$(j forgotten "$P")|$(j history "$P")|$(j undo "$P")|$(j package "$P")|$(q -c "select count(*) from forgotten_item where owner_id='$A' and purged_at is null")"
 check "and the way back still stands on the line" "t" "$(q -c "select data #>> '{provenance,ask,undo}' like '%$S1%' from item where id='$C1'" | sed 's/true/t/')"
-P=$(purge "12 hours 1 minute")
-check "at the purge mark both forgotten things are purged, inside his 24 hours" "2|1|1|1|0" "$(j forgotten "$P")|$(j history "$P")|$(j undo "$P")|$(j package "$P")|$(j failed "$P")"
+P=$(purge "7 days 1 minute")
+check "at the purge mark both forgotten things are purged, at his 7 days" "2|1|1|1|0" "$(j forgotten "$P")|$(j history "$P")|$(j undo "$P")|$(j package "$P")|$(j failed "$P")"
 check "its history holds no value, and the fact that it was deleted stays" "0|1" \
   "$(q -c "select count(*) from item_change where item_id='$S1' and (before is not null or after is not null)")|$(q -c "select count(*) from item_change where item_id='$S1' and op='delete'")"
 check "the line of his conversation stays, with no way back on it and no copy of the record" "Forgotten|done|Undone|f|f" \
@@ -108,7 +108,7 @@ check "what was packed for an assistant is revoked and its kept copy is gone; an
 check "the marks say purged, and stay for his other phone" "2|0" "$(q -c "select count(*) from forgotten_item where owner_id='$A' and purged_at is not null")|$(q -c "select count(*) from forgotten_item where owner_id='$A' and purged_at is null")"
 check "the purge is recorded as what, how many and when, for him alone" "history:1,package:1,undo:1" \
   "$(q -c "select string_agg(what || ':' || n, ',' order by what) from purge_log where owner_id='$A'")"
-check "a second look purges nothing twice" "0|0|0|3" "$(P=$(purge "13 hours"); echo "$(j forgotten "$P")|$(j undo "$P")|$(j history "$P")")|$(q -c "select count(*) from purge_log")"
+check "a second look purges nothing twice" "0|0|0|3" "$(P=$(purge "7 days 1 hour"); echo "$(j forgotten "$P")|$(j undo "$P")|$(j history "$P")")|$(q -c "select count(*) from purge_log")"
 S=$(as_user $A authenticated "select purge_summary()")
 check "he can read what was purged for him, as counts" "true|0|1|1|1" "$(j ok "$S")|$(j waiting "$S")|$(j purged.history "$S")|$(j purged.undo "$S")|$(j purged.package "$S")"
 check "somebody else reads nothing of it" "{}" "$(j purged "$(as_user $B authenticated "select purge_summary()")")"
@@ -119,7 +119,7 @@ forget "$S2"
 q -c "alter table item disable trigger item_forget_mark" >/dev/null
 q -c "insert into item (id, owner_id, entity_type, data) values ('$S2', '$A', 'strand', '{\"text\":\"Takes the early train\"}'::jsonb)" >/dev/null
 q -c "alter table item enable trigger item_forget_mark" >/dev/null
-P=$(purge "13 hours")
+P=$(purge "7 days 1 hour")
 check "it is back, so the mark goes and nothing of it is purged" "0|0|t" "$(j forgotten "$P")|$(q -c "select count(*) from forgotten_item where item_id='$S2'")|$(q -c "select bool_or(after is not null) from item_change where item_id='$S2'" | sed 's/true/t/')"
 
 echo "-- a long-purged mark is let go, and a gone account leaves none"

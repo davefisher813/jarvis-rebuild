@@ -3,7 +3,7 @@
 --
 -- Dave's picks of 18 December 2026, M5 and R2: what he forgets is purged from every copy the server holds inside 24 hours, and a
 -- resolved receipt expires 365 days after it was resolved. This is the clock: every fifteen minutes Postgres runs timed_purge(), which
--- purges the copies of anything forgotten twelve hours ago or more (so a late clock still lands inside his 24), and deletes the
+-- purges the copies of anything forgotten seven days ago or more (his ruling of 2 January 2027: "Keep my 7 days"), and deletes the
 -- receipts whose 365 days are up. Nothing leaves Postgres from here and nothing is sent to anyone. What it did is in purge_log, as a
 -- count and a time.
 --

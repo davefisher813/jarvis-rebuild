@@ -148,3 +148,69 @@ describe("cancelBooking", () => {
     await expect(cancelBooking("bk-1", "", answering({}), async () => null)).rejects.toBeTruthy();
   });
 });
+
+// A GUEST MOVES THEIR OWN BOOKING (fine:81): the same event moves, and his own hand on his own schedule is never taken for that.
+describe("importBookings, a booking the guest moved", () => {
+  const HOUR = 3_600_000;
+  const now = new Date();
+  const base = Math.floor(now.getTime() / HOUR) * HOUR + 48 * HOUR;
+  const B: BookingFace = { id: "bk-9", title: "Intro Call", guestName: "Ada", guestEmail: "ada@example.com", startMs: base, endMs: base + HOUR / 2 };
+  const LATER: BookingFace = { ...B, startMs: base + 24 * HOUR, endMs: base + 24 * HOUR + HOUR / 2 };
+
+  it("moves the same event to the new time, and says one moved", async () => {
+    const schedule = svc();
+    await importBookings(schedule, server([B]), tok, now);
+    const before = (await schedule.listEvents())[0]!;
+    expect(await importBookings(schedule, server([LATER]), tok, now)).toEqual({ created: 0, removed: 0, moved: 1 });
+    const after = await schedule.listEvents();
+    expect(after).toHaveLength(1);
+    expect(after[0]!.id).toBe(before.id);
+    const d = new Date(LATER.startMs);
+    expect(after[0]!.data.start).toBe(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
+    expect(after[0]!.data.date).not.toBe(before.data.date);
+    // And it is settled: the next open moves nothing and says nothing.
+    expect(await importBookings(schedule, server([LATER]), tok, now)).toEqual({ created: 0, removed: 0 });
+  });
+
+  it("keeps what he filed on the event when it moves", async () => {
+    const schedule = svc();
+    await importBookings(schedule, server([B]), tok, now);
+    const e = (await schedule.listEvents())[0]!;
+    await schedule.editLocation(e.id, "The Office");
+    await importBookings(schedule, server([LATER]), tok, now);
+    const after = (await schedule.listEvents())[0]!;
+    expect(after.data.location).toBe("The Office");
+    expect((after.data as { bookingId?: string }).bookingId).toBe("bk-9");
+  });
+
+  it("leaves an hour he changed by hand exactly where he put it", async () => {
+    const schedule = svc();
+    await importBookings(schedule, server([B]), tok, now);
+    const e = (await schedule.listEvents())[0]!;
+    await schedule.editTime(e.id, "06:15");
+    expect(await importBookings(schedule, server([B]), tok, now)).toEqual({ created: 0, removed: 0 });
+    expect((await schedule.listEvents())[0]!.data.start).toBe("06:15");
+  });
+
+  it("an event from before this, still at the booking's time, is marked once and then follows a move", async () => {
+    const schedule = svc();
+    const d = new Date(B.startMs), e2 = new Date(B.endMs);
+    const two = (n: number) => String(n).padStart(2, "0");
+    await schedule.createEvent("Intro Call with Ada", {
+      date: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, start: `${two(d.getHours())}:${two(d.getMinutes())}`,
+      end: `${two(e2.getHours())}:${two(e2.getMinutes())}`, bookingId: "bk-9",
+    });
+    expect(await importBookings(schedule, server([B]), tok, now)).toEqual({ created: 0, removed: 0 });
+    expect(await importBookings(schedule, server([LATER]), tok, now)).toEqual({ created: 0, removed: 0, moved: 1 });
+    expect(await schedule.listEvents()).toHaveLength(1);
+  });
+
+  it("an event from before this that he had already moved by hand is left alone", async () => {
+    const schedule = svc();
+    const d = new Date(B.startMs);
+    const two = (n: number) => String(n).padStart(2, "0");
+    await schedule.createEvent("Intro Call with Ada", { date: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, start: "05:05", end: "05:35", bookingId: "bk-9" });
+    expect(await importBookings(schedule, server([B]), tok, now)).toEqual({ created: 0, removed: 0 });
+    expect((await schedule.listEvents())[0]!.data.start).toBe("05:05");
+  });
+});

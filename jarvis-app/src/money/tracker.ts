@@ -78,7 +78,7 @@ export interface TrackerTxData {
   // charge several fees of one amount on one day, each for its own purchase.
   // Both optional, so every row stored before this reads exactly as it did.
   /** The transaction a fee was charged for, the way the statement names it
-   *  ("for a transaction posted on 08/31, $19.00 purchase, MTA"). */
+   *  ("for a transaction posted on 08/31, $20.00 purchase, Transit Pass"). */
   about?: TxAbout;
   /** A bank-side reference that tells this row from every other, including one
    *  with the same merchant, amount and day. */

@@ -27,9 +27,16 @@ const BACK_DAYS = 1;
 const AHEAD_DAYS = 90;
 const DAY_MS = 86_400_000;
 
-export interface BookingImportSummary { created: number; removed: number }
+export interface BookingImportSummary { created: number; removed: number; moved?: number }
 
 const NOTHING: BookingImportSummary = { created: 0, removed: 0 };
+
+/** WHAT THE BOOKING LAST SAID ABOUT WHEN (fine:81, 29 December 2026). A guest can now move their own booking, so a meeting already on
+ *  the schedule can change hour while he is not looking. The event keeps the booking's own start and end as it was last brought in, in
+ *  the import's bookkeeping field (gcalHash: "what the source last said", never read for an event with no Google id). A booking whose
+ *  times are no longer those has been moved BY THE GUEST, and the same event moves with it. An hour he changed by hand on his own
+ *  schedule is not that: the stamp still matches the booking, so the import leaves his edit alone, as it always has. */
+const stampOf = (b: BookingFace): string => `booking:${b.startMs}:${b.endMs}`;
 
 async function token(): Promise<string | null> {
   try {
@@ -104,19 +111,34 @@ export async function importBookings(
     if (id) byId.set(id, e as { id: string; data: EventData });
   }
 
-  let created = 0;
+  let created = 0, moved = 0;
   const live = new Set<string>();
   for (const b of bookings) {
     const m = mapBooking(b);
     if (!m) continue;
     live.add(m.bookingId);
-    if (byId.has(m.bookingId)) continue;
+    const has = byId.get(m.bookingId);
+    if (has) {
+      const stamp = stampOf(b), last = has.data.gcalHash;
+      if (last === stamp) continue;
+      const sameTime = has.data.date === m.date && has.data.start === m.start && (has.data.end ?? "") === m.end;
+      if (last === undefined) {
+        // An event from before there was a stamp. Where it still stands at the booking's time it is stamped now, so a later move is
+        // seen; where it does not, he moved it himself and nothing says otherwise, so it is left exactly as he put it.
+        if (sameTime) await schedule.applyGoogleChange(has.id, { gcalHash: stamp } as Parameters<ScheduleService["applyGoogleChange"]>[1]);
+        continue;
+      }
+      // The guest moved it. The same event, by id: never a second one, and nothing he filed on it (an area, a person, notes) is touched.
+      if (await schedule.applyGoogleChange(has.id, { date: m.date, start: m.start, end: m.end, gcalHash: stamp } as Parameters<ScheduleService["applyGoogleChange"]>[1]) && !sameTime) moved++;
+      continue;
+    }
     const made = await schedule.createEvent(m.title, {
       date: m.date,
       start: m.start,
       end: m.end,
       notes: m.notes,
       bookingId: m.bookingId,
+      gcalHash: stampOf(b),
       ...(m.attendees.length ? { attendees: m.attendees } : {}),
     });
     if (made) created++;
@@ -132,5 +154,5 @@ export async function importBookings(
     removed++;
   }
 
-  return { created, removed };
+  return moved > 0 ? { created, removed, moved } : { created, removed };
 }
