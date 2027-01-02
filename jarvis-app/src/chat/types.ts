@@ -33,6 +33,8 @@ export interface ChatProvenance {
   refs?: { kind: string; id: string; label: string; area?: string; sub?: string; when?: string; /** What it is called and drawn as, where that is not its kind: a reminder is kept as a task. */ as?: "reminder" }[];
   /** Everything an answer showed, in its order, when it is more than the few it draws: "the fifth one" is one of these (chat/pointing.ts). */
   shown?: { kind: string; id: string; label: string }[];
+  /** A check of a displayed list is still about those exact rows after a reload. */
+  listView?: { id: string; ids: string[]; day?: string };
   /** What his assistants flagged, as it stood when this answer showed it (chat/records/flagged.ts). */
   flags?: { key: string; rev: string }[];
   /** Who may see his day was just changed here, and to what: "turn it back on" is about these. */
@@ -79,7 +81,8 @@ export interface ChatMessageData {
   /** The words, or some of them, were pasted. They may be somebody else's, so nothing in them is ever taken for his own (tools/own.ts). */
   pasted?: true;
   /** What he sent with the words. `path` is where it is in his storage, once it is there. */
-  files?: { name: string; mime: string; path?: string; /** Until then: which file on this phone it is. */ held?: string }[];
+  files?: { name: string; mime: string; path?: string; /** Until then: which file on this phone it is. */ held?: string;
+    /** The earlier line whose folder it is in: this one was sent in that one's place and took the picture on (chat/inPlaceOf.ts). */ of?: string }[];
   ts: string; // ISO
   /** The bare record of a change whose chat was deleted (R1). It is never drawn in a conversation. */
   receipt?: true;
@@ -94,6 +97,8 @@ export interface ChatMessageData {
   edited?: string;
   /** The message his line answers: enough of it to quote, and its id to go back to it. */
   reply?: ChatQuote;
+  /** He changed an earlier line and sent it again: that line's id, until this one has taken its place (chat/inPlaceOf.ts). */
+  instead?: string;
   /** When he starred it. Starred messages are listed in one place, across every chat. */
   star?: string;
   /** When he pinned it. A pinned message is named at the top of its own conversation. */

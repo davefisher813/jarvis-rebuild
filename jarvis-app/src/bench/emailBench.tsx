@@ -167,7 +167,7 @@ const FULLS: Record<string, GmailThreadFull> = {
       "RushOrderTees, A Printfly Company",
       "2727 Commerce Way, Philadelphia, PA 19154",
       "Copyright \u00A9 2026 RushOrderTees, All rights reserved.",
-      "This message was sent to davefisher813@gmail.com",
+      "This message was sent to you@example.com",
       "No longer interested? Unsubscribe ( https://rushordertees.com/unsub?t=a8 )",
     ].join("\n"),
   }]),

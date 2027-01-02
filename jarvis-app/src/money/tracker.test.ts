@@ -24,15 +24,15 @@ describe("tracker money and dates", () => {
     // types.ts's formatMoney drops ".00"; a column of amounts must not, or
     // the rows stop lining up against each other.
     expect(fmtCents(10500)).toBe("$105.00");
-    expect(fmtCents(12669)).toBe("$126.69");
-    expect(fmtCents(2651241)).toBe("$26,512.41");
+    expect(fmtCents(12345)).toBe("$123.45");
+    expect(fmtCents(1234567)).toBe("$12,345.67");
     expect(fmtCents(-4500)).toBe("\u2212$45.00");
     expect(fmtCents(0)).toBe("$0.00");
   });
 
   it("a typed amount reads as cents, and junk reads as nothing rather than NaN", () => {
     expect(dollarsToCents("49.99")).toBe(4999);
-    expect(dollarsToCents("$1,295.27")).toBe(129527);
+    expect(dollarsToCents("$1,234.56")).toBe(123456);
     expect(dollarsToCents("")).toBe(0);
     expect(dollarsToCents("abc")).toBe(0);
   });
@@ -49,9 +49,9 @@ describe("tracker money and dates", () => {
 
 describe("what a month did", () => {
   const txs = [
-    tx({ merchant: "Blue Note", amountCents: 7991, category: "Restaurants" }),
-    tx({ merchant: "Amazon", amountCents: 4996, category: "Digital Purchase" }),
-    tx({ merchant: "Amazon", amountCents: 4243, category: "Digital Purchase" }),
+    tx({ merchant: "Corner Diner", amountCents: 8050, category: "Restaurants" }),
+    tx({ merchant: "Amazon", amountCents: 5000, category: "Digital Purchase" }),
+    tx({ merchant: "Amazon", amountCents: 4250, category: "Digital Purchase" }),
     tx({ merchant: "Paycheck", amountCents: -250000, category: "Income" }),
     tx({ merchant: "Old One", amountCents: 500, category: "Golf", date: "2026-08-02", month: "2026-08" }),
   ];
@@ -59,20 +59,20 @@ describe("what a month did", () => {
   it("spent counts only money out, and income only money in", () => {
     const sep = inMonth(txs, "2026-09");
     expect(sep).toHaveLength(4);
-    expect(spentCents(sep)).toBe(7991 + 4996 + 4243);
+    expect(spentCents(sep)).toBe(8050 + 5000 + 4250);
     expect(incomeCents(sep)).toBe(250000);
   });
 
   it("a category total is spending alone: income is not a negative expense", () => {
     const cats = byCategory(inMonth(txs, "2026-09"));
-    expect(cats).toEqual([["Digital Purchase", 9239], ["Restaurants", 7991]]);
+    expect(cats).toEqual([["Digital Purchase", 9250], ["Restaurants", 8050]]);
     expect(cats.some(([c]) => c === "Income")).toBe(false);
   });
 
   it("merchants add up across their own rows, biggest first", () => {
     expect(topMerchants(inMonth(txs, "2026-09"))).toEqual([
-      ["Amazon", 9239],
-      ["Blue Note", 7991],
+      ["Amazon", 9250],
+      ["Corner Diner", 8050],
     ]);
   });
 
@@ -97,7 +97,7 @@ describe("subscriptions cost the same month either way they bill", () => {
   });
 
   it("a cancelled subscription costs nothing and still shows in the list", () => {
-    const subs = [sub({ amountCents: 1499 }), sub({ amountCents: 3189, status: "cancelled" })];
+    const subs = [sub({ amountCents: 1499 }), sub({ amountCents: 3200, status: "cancelled" })];
     expect(monthlySubTotal(subs)).toBe(1499);
   });
 });
@@ -113,7 +113,7 @@ describe("category colours", () => {
   // ROUND 2 (2026-10-05): "Spending by Category is an 11-colour rainbow with near-duplicate hues", two reds beside the brand red
   // and three of amber, orange and yellow. Those hues are the Colour Key's (late, due soon), so a category never wears one:
   // Overdraft is the one red, and every other named category and every fallback sits clear of red, orange, amber and yellow.
-  it("no category but Overdraft wears the key's red, orange, amber or yellow, and no two named ones share a colour", () => {
+  it("keeps teal out of the chart, reserves warm hues for Overdraft and distinguishes each named category", () => {
     const hue = (hex: string) => {
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
       const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
@@ -122,15 +122,21 @@ describe("category colours", () => {
       return (h * 60 + 360) % 360;
     };
     const warm = (h: number) => h >= 0 && (h <= 70 || h >= 345);
+    const teal = (h: number) => h >= 155 && h <= 195;
     const named = ["Restaurants", "Fast Food", "Supermarkets and Groceries", "Food and Beverage Store", "Golf", "Sporting Goods",
-      "Digital Purchase", "Subscription", "Service", "Charities and Non-Profits", "Overdraft", "Other"];
+      "Digital Purchase", "Subscription", "Service", "Charities and Non-Profits", "Overdraft", "Income", "Other"];
     for (const n of named) {
+      expect(teal(hue(categoryColor(n))), n).toBe(false);
       if (n === "Overdraft") { expect(warm(hue(categoryColor(n)))).toBe(true); continue; }
       expect(warm(hue(categoryColor(n))), n + " is warm: " + categoryColor(n)).toBe(false);
     }
     expect(new Set(named.map((n) => categoryColor(n))).size).toBe(named.length);
-    // An unknown category's stable fallback is clear of the key's warm hues too.
-    for (let i = 0; i < 40; i++) expect(warm(hue(categoryColor("Unlisted " + i, i)))).toBe(false);
+    // Walk every fallback by holding the category fixed while the index changes.
+    for (let i = 0; i < 40; i++) {
+      const h = hue(categoryColor("Unlisted", i));
+      expect(warm(h)).toBe(false);
+      expect(teal(h)).toBe(false);
+    }
   });
 
   it("Other is always offered, so a new transaction has somewhere to go", () => {
@@ -139,20 +145,6 @@ describe("category colours", () => {
   });
 });
 
-// THE ACCEPTANCE NUMBERS. The passoff's own screenshot read "Spent $1,145.68
-// across 31 transactions", with three identical Overdraft Fee rows on Sep 1.
-// RE-PINNED 2026-10-17 to the bank's record, which Alfred pulled from Wells
-// Fargo through Plaid for Dave: "The bank charged multiple DISTINCT $35
-// overdraft fees, each with its own transaction ID and its own underlying
-// purchase: four dated Sep 1, 2026 (underlying purchases: MTA $19.00, MTA
-// $10.25, ShopRite $23.51, MTA $14.25, all posted 08/31), one dated Sep 2
-// (Wienery $13.94 purchase on 09/01), and one dated Aug 26 (the Ally
-// payment)." All SIX fees are in the seed (the follow-up order, 2026-10-17: the
-// first pass kept the September statement's window and left Aug 26 out), so
-// the seed is 34 rows. The Dashboard frames by month, so September stays at 33
-// rows and $1,215.68 and August carries the one fee. These numbers are the
-// check that the port neither lost nor doubled a row, and now that it carries
-// the bank's count, not the handoff's.
 // THE SAMPLE IS MADE UP (28 December 2026). This file once held one person's real statement and the app offered it to
 // every account. What is here now is invented, says so in every name, and is dated back from the day it is added.
 describe("the sample data", () => {
@@ -176,10 +168,21 @@ describe("the sample data", () => {
     for (const t of rows) { expect(t.month).toBe(monthOf(t.date)); expect(t.date <= iso).toBe(true); }
   });
 
-  it("no account ending, no bank's name and no real town is in what ships", () => {
+  // A CHECK NEVER NAMES WHAT IT GUARDS (1 January 2027). This one spelled out the bank, the town and the account names it was looking
+  // for, in a file anyone can read. It says what MAY stand in the seed instead: a name that starts with Sample, or one of the app's own
+  // words. A new category on a sample row is added to this list on purpose, by whoever adds the row.
+  it("the seed holds nothing but names that say Sample and the app's own words, and no account ending ships", () => {
+    const code = seedSource.split("\n").filter((l) => !/^\s*(\/\/|\/\*\*)/.test(l)).join("\n");
+    const OWN = new Set([
+      "./tracker", "checking", "savings", "credit card", "Monthly", "active", "import", "0",
+      "Restaurants", "Supermarkets and Groceries", "Subscription", "Gas", "Health", "Home", "Shopping", "Utilities",
+    ]);
+    const said = [...code.matchAll(/"([^"\n]*)"/g)].map((m) => m[1]!);
+    expect(said.length).toBeGreaterThan(20);
+    for (const s of said) expect(/^Sample /.test(s) || OWN.has(s), `"${s}" is neither a Sample name nor one of the app's own words`).toBe(true);
     for (const src of [seedSource, serviceSource]) {
       expect(src).not.toMatch(/\.\.\.\s?\d{4}/);
-      expect(src).not.toMatch(/Wells Fargo|Plaid|Stamford|WAY2SAVE|EVERYDAY CHECKING|BUSINESS CHECKING|PLATINUM CARD|Overdraft Fee/i);
+      expect(src).not.toMatch(/Plaid|Overdraft Fee/i);
     }
   });
 });
@@ -241,13 +244,13 @@ describe("TrackerService", () => {
   it("refiles a transaction when its date moves to another month", async () => {
     const s = svc();
     const id = await s.saveTx(null, {
-      date: "2026-09-20", month: "2026-09", merchant: "Uncorked", name: "",
-      amountCents: 2319, category: "Restaurants", account: "EVERYDAY CHECKING ...1001",
+      date: "2026-09-20", month: "2026-09", merchant: "Corner Cafe", name: "",
+      amountCents: 2400, category: "Restaurants", account: "Sample Checking ...1001",
     });
     expect(id).toBeTruthy();
     const made = (await s.load()).txs[0]!;
     // The name falls back to the merchant rather than saving empty.
-    expect(made.data.name).toBe("Uncorked");
+    expect(made.data.name).toBe("Corner Cafe");
 
     await s.saveTx(made.id, { ...made.data, date: "2026-10-02" });
     const moved = (await s.load()).txs[0]!;
@@ -258,8 +261,8 @@ describe("TrackerService", () => {
   it("refuses a transaction with no merchant, no amount or no date", async () => {
     const s = svc();
     const base: TrackerTxData = {
-      date: "2026-09-20", month: "2026-09", merchant: "Uncorked", name: "Uncorked",
-      amountCents: 2319, category: "Restaurants", account: "",
+      date: "2026-09-20", month: "2026-09", merchant: "Corner Cafe", name: "Corner Cafe",
+      amountCents: 2400, category: "Restaurants", account: "",
     };
     expect(await s.saveTx(null, { ...base, merchant: "  " })).toBeNull();
     expect(await s.saveTx(null, { ...base, amountCents: 0 })).toBeNull();
@@ -281,8 +284,8 @@ describe("TrackerService", () => {
 
   it("cancels a subscription without deleting it, and deleting it means gone", async () => {
     const s = svc();
-    const id = (await s.saveSub(null, { merchantName: "Disney+", amountCents: 3189, frequency: "Monthly", status: "active" }))!;
-    await s.saveSub(id, { merchantName: "Disney+", amountCents: 3189, frequency: "Monthly", status: "cancelled" });
+    const id = (await s.saveSub(null, { merchantName: "Sample Streaming", amountCents: 1500, frequency: "Monthly", status: "active" }))!;
+    await s.saveSub(id, { merchantName: "Sample Streaming", amountCents: 1500, frequency: "Monthly", status: "cancelled" });
     let subs = (await s.load()).subs;
     expect(subs).toHaveLength(1);
     expect(subs[0]!.data.status).toBe("cancelled");
@@ -318,14 +321,14 @@ describe("a labelled fee", () => {
 
   it("an edit on the sheet keeps the label and the fingerprint keeps the reference", async () => {
     const { store, s } = make();
-    await store.create("u", ENTITY_MONEY_TX, { ...FEE, about: { merchant: "Corner Shop", amountCents: 2351, date: "2026-08-31" }, ref: "ref-a" } as never);
+    await store.create("u", ENTITY_MONEY_TX, { ...FEE, about: { merchant: "Corner Shop", amountCents: 2400, date: "2026-08-31" }, ref: "ref-a" } as never);
     await store.create("u", ENTITY_MONEY_TX, { ...FEE, about: { merchant: "Bus Fare", amountCents: 1900, date: "2026-08-31" }, ref: "ref-b" } as never);
     const fee = (await s.load()).txs.find((t) => t.data.about?.merchant === "Corner Shop")!;
     // the sheet sends only the fields it owns, with the category changed
     await s.saveTx(fee.id, { date: fee.data.date, month: fee.data.month, merchant: fee.data.merchant, name: fee.data.name, amountCents: 3500, category: "Bank Fees", account: fee.data.account });
     const edited = (await s.load()).txs.find((t) => t.id === fee.id)!;
     expect(edited.data.category).toBe("Bank Fees");
-    expect(edited.data.about).toEqual({ merchant: "Corner Shop", amountCents: 2351, date: "2026-08-31" });
+    expect(edited.data.about).toEqual({ merchant: "Corner Shop", amountCents: 2400, date: "2026-08-31" });
     expect(edited.data.ref).toBe("ref-a");
     expect(edited.data.fingerprint).toBe("tx|bank fee|3500|2026-09-01|import|ref-a");
     // a stale copy carrying another label cannot overwrite it

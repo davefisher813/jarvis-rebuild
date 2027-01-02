@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Store, InMemoryAdapter } from "@core";
 import { NotesProvider } from "../data/NotesProvider";
-import { calendarZone, calendarZoneSettled, noteZone, settleCalendarZone, zoneAccount, zoneOwed, zoneTold, SETTING_CALENDAR_ZONE, type ZoneAccount } from "./calendarZone";
+import { calendarZone, calendarZoneSettled, noteZone, settleCalendarZone, zoneAccount, zoneOwed, zoneTold, zoneUntold, SETTING_CALENDAR_ZONE, type ZoneAccount } from "./calendarZone";
 import { watchZone } from "./useZoneWatch";
 import ZoneNotice, { ZONE_DOOR, zoneSays } from "./ZoneNotice";
 
@@ -89,6 +89,16 @@ describe("the line on Needs You", () => {
     expect(zoneOwed("u")).toBeNull();
   });
 
+  it("swiped away by a slip, Undo owes him the word again, and not once the phone has moved on", () => {
+    noteZone("u"); fly(LA); noteZone("u");
+    const change = zoneOwed("u")!;
+    zoneTold("u");
+    zoneUntold("u", change);
+    expect(zoneOwed("u")).toEqual(change);
+    zoneTold("u");
+    zoneUntold("u", { ...change, to: "Europe/Paris" });
+    expect(zoneOwed("u")).toBeNull();
+  });
   it("swiped away it is gone for this change, even after the day a notice usually comes back in, and the next change says it again", async () => {
     noteZone("u"); fly(LA);
     page();

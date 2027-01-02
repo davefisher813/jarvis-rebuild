@@ -1,3 +1,5 @@
+import { filterWords } from "../search/words";
+import { emailsOf, phonesOf } from "./contactMethods";
 import type { Person } from "./types";
 
 // Person-fact helpers. The Inner Circle / Adversarial LISTS were removed on
@@ -28,16 +30,10 @@ export function needsAdversarialReview(p: Person): boolean {
 export function searchPeople(people: Person[], q: string): Person[] {
   const t = q.trim().toLowerCase();
   if (!t) return people;
-  const has = (v: string | undefined) => !!v && v.toLowerCase().includes(t);
-  return people.filter(
-    (p) =>
-      has(p.data.name) ||
-      has(p.data.relationship) ||
-      (p.data.aliases ?? []).some(has) ||
-      (p.data.roles ?? []).some((r) => has(typeof r === "string" ? r : r.role)) ||
-      has(p.data.org) ||
-      has(p.data.title),
-  );
+  return filterWords(people, t, ({ data: d }) => [
+    d.name, d.relationship, ...(d.aliases ?? []), ...(d.roles ?? []).map((r) => typeof r === "string" ? r : r.role),
+    d.org, d.title, ...emailsOf(d).map((e) => e.value), ...phonesOf(d).map((p) => p.value),
+  ].join(" "));
 }
 
 // Contact identity has been hiding in free-text notes since the vCard import

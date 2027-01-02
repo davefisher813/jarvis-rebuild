@@ -68,10 +68,10 @@ describe("the lines are read in code", () => {
     for (const l of ["what's my schedule", "rule out Tuesday", "I decided to move to Friday", "what did I decide", "decide about the roof"]) expect(readRule(l)).toBeNull();
   });
   it("a revoke, and it is never taken for a plain never mind", () => {
-    expect(readRevoke("revoke that rule")).toEqual({ topic: null });
-    expect(readRevoke("That decision no longer applies.")).toEqual({ topic: null });
-    expect(readRevoke("forget that decision")).toEqual({ topic: null });
-    expect(readRevoke("revoke my rule on receipts for Kim Lee")).toEqual({ topic: "receipts for Kim Lee" });
+    expect(readRevoke("revoke that rule")).toEqual({ topic: null, sure: true });
+    expect(readRevoke("That decision no longer applies.")).toEqual({ topic: null, sure: true });
+    expect(readRevoke("forget that decision")).toEqual({ topic: null, sure: true });
+    expect(readRevoke("revoke my rule on receipts for Kim Lee")).toEqual({ topic: "receipts for Kim Lee", sure: true });
     for (const l of ["forget that", "never mind", "cancel that", "drop the kids at 5", "revoke"]) expect(readRevoke(l)).toBeNull();
   });
   it("why did you do that", () => {

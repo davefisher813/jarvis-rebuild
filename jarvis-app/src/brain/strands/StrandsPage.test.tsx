@@ -43,6 +43,7 @@ const svc = {
 // quiet answer so the offer renders nothing and these tests keep testing
 // strands. The AI is unavailable in the stub, which is the state Dave's
 // device is in whenever the key is missing, and the correct one to test.
+const oldReceiptTasks = { on: false, ids: [] as string[], listTasks: async () => oldReceiptTasks.ids.map((id) => ({ id })) };
 const quiet = {
   get: async () => null,
   save: async () => {},
@@ -65,6 +66,8 @@ vi.mock("../../data/NotesProvider", async (orig) => {
     useStrands: () => svc,
     useOptionalStrands: () => svc,
     useTasks: () => quiet,
+    // fine:92, finished: the page reads his tasks to know a receipt's record is still there. Null until a test gives it some.
+    useOptionalTasks: () => (oldReceiptTasks.on ? oldReceiptTasks : null),
     useProfile: () => quiet,
     useBrainDocs: () => quiet,
     useSchedule: () => quiet,
@@ -588,5 +591,53 @@ describe("a receipt opens the record it stands on (fine:92, \"Link every claim t
     expect([...receipts].map((r) => r.getAttribute("role"))).toEqual(["button", null]);
     fireEvent.click(receipts[0]!);
     expect(onOpenEntity).toHaveBeenCalledWith("task", "t9");
+  });
+});
+
+describe("a receipt written before receipts held an id (fine:92, finished 28 December 2026)", () => {
+  // The day and the hour are the clock's: the log dates an entry by when it was written.
+  const now = new Date();
+  const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const old = () => strand({ evidence: [{ day, a: now.getHours() }] });
+  const openSheet = async (onOpenEntity: (kind: string, id: string) => void) => {
+    const { container } = render(<StrandsPage onBack={() => {}} onOpenEntity={onOpenEntity} />);
+    fireEvent.click(await screen.findByText("Gets Things Done Mid Morning"));
+    return () => container.ownerDocument.querySelector(".strand-receipt")!;
+  };
+  beforeEach(async () => {
+    const { eventLog } = await import("../../events");
+    eventLog.clear();
+    oldReceiptTasks.on = true;
+    oldReceiptTasks.ids = ["t1", "t2"];
+    svc.list.mockResolvedValue([old()]);
+  });
+
+  it("opens the one task the log names for that day", async () => {
+    const { emit } = await import("../../events");
+    emit({ type: "task.completed", entityType: "task", entityId: "t1" });
+    const onOpenEntity = vi.fn();
+    const receipt = await openSheet(onOpenEntity);
+    await waitFor(() => expect(receipt()).toHaveAttribute("role", "button"));
+    expect(receipt().querySelector(".chev")).not.toBeNull();
+    fireEvent.click(receipt());
+    expect(onOpenEntity).toHaveBeenCalledWith("task", "t1");
+  });
+
+  it("stays plain words when two tasks fit", async () => {
+    const { emit } = await import("../../events");
+    emit({ type: "task.completed", entityType: "task", entityId: "t1" });
+    emit({ type: "task.completed", entityType: "task", entityId: "t2" });
+    const receipt = await openSheet(vi.fn());
+    await new Promise((r) => setTimeout(r, 30));
+    expect(receipt()).not.toHaveAttribute("role");
+    expect(receipt().querySelector(".chev")).toBeNull();
+  });
+
+  it("stays plain words when the record was deleted", async () => {
+    const { emit } = await import("../../events");
+    emit({ type: "task.completed", entityType: "task", entityId: "gone" });
+    const receipt = await openSheet(vi.fn());
+    await new Promise((r) => setTimeout(r, 30));
+    expect(receipt()).not.toHaveAttribute("role");
   });
 });

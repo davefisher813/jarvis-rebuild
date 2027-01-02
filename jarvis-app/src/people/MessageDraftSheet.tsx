@@ -7,6 +7,7 @@ import { draftSystemPrompt, smsLink, DRAFT_TONES, TONE_LABEL, type DraftTone } f
 import { personInitials, avatarClass } from "./types";
 import { onPressKey } from "../shared/pressable";
 import { unbackedLine } from "./draftFacts";
+import { sendThisOnce } from "../ai/sendOnce";
 
 // Messages Drafting (addendum item 3, approved preview 2026-08-15). The
 // draft exists at open; the textarea IS the edit surface; Open in Messages
@@ -20,6 +21,7 @@ export default function MessageDraftSheet({
   ai,
   about,
   reads,
+  of,
   voice: userVoice,
   known,
   onClose,
@@ -35,6 +37,8 @@ export default function MessageDraftSheet({
   about?: string;
   /** Which of his things `about` was taken from (ai/whatItSees.recordReads). Absent: words he said himself. */
   reads?: readonly SeeKey[] | undefined;
+  /** The record `about` was read from, when there is one: with the contact, what the one question is asked about (ai/sendOnce.ts). */
+  of?: object | undefined;
   /** This person's own records as lines (what is still open with them, what he promised), gathered by the caller. An amount the
    *  draft states is checked against these and against `about` (people/draftFacts.ts). Absent, only `about` backs an amount. */
   known?: readonly string[];
@@ -54,8 +58,12 @@ export default function MessageDraftSheet({
   const lastAI = useRef<string | null>(null);
   const seq = useRef(0);
 
+  // A contact in a private area, or words read from a private record, asks first (fine:96; ai/sendOnce.ts). One answer for this one open
+  // draft, because the late voice and a change of tone write the same message again; it is held here and gone when the sheet closes.
+  const mayGo = useRef<Promise<boolean> | null>(null);
   const draft = useCallback(async (t: DraftTone) => {
     if (!ai.available) return; // honest empty composer; placeholder says so
+    if (!(await (mayGo.current ??= sendThisOnce(person.data, of)))) return;
     const mine = ++seq.current;
     const voice = userVoice?.trim() || undefined;
     draftedVoice.current = voice;
@@ -75,7 +83,7 @@ export default function MessageDraftSheet({
     } finally {
       if (mine === seq.current) setDrafting(false);
     }
-  }, [ai, person, about, reads, userVoice]);
+  }, [ai, person, about, reads, of, userVoice]);
 
   // Draft exists at open.
   useEffect(() => { void draft(tone); }, []);  

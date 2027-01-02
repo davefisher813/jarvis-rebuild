@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChatMessage, ChatService } from "./ChatService";
-import { GOING, WENT, goesNow, laterOpen, type Later } from "./later";
+import { GOING, WENT, forAI, goesNow, laterOpen, type Later } from "./later";
 import { newId } from "../box/keep";
 
 /** This phone, for as long as the app is open on it. */
@@ -31,7 +31,7 @@ export function useHeld(o: { msgs: readonly ChatMessage[]; chat: ChatService; re
     const next = open.find((x) => x.id === asked.current) ?? open.find((x) => goesNow(x.later, how));
     if (!next) {
       // The soonest of them says when to look again.
-      const at = Math.min(...open.filter(() => o.ai).map((x) => Math.max(x.later.next ?? 0, x.later.going && x.later.going.by !== ME ? x.later.going.at + 180_000 : 0)));
+      const at = Math.min(...open.filter((x) => o.ai || !forAI(x.later)).map((x) => Math.max(x.later.next ?? 0, x.later.going && x.later.going.by !== ME ? x.later.going.at + 180_000 : 0)));
       if (!Number.isFinite(at)) return;
       const t = setTimeout(() => setTick((n) => n + 1), Math.min(Math.max(at - now, 1_000), 2_000_000_000));
       return () => clearTimeout(t);

@@ -143,6 +143,82 @@ export function listLines(n: { doc?: Doc; blocks?: Block[] }): { text: string; c
   return out.filter((l) => l.text);
 }
 
+/** The words of one line, as they are compared: the spaces in it count once. */
+const asLine = (s: string) => s.replace(/\s+/g, " ").trim();
+/** A node that holds words itself, not other lines. One of them can hold several lines, parted by a break. */
+const isLine = (n: JSONContent) => n.type === "paragraph" || n.type === "heading" || n.type === "codeBlock";
+/** Every line of a note with words in it, in order: a paragraph, a heading, one item of a list, each side of a break. */
+export function linesIn(n: { doc?: Doc; blocks?: Block[] }): string[] {
+  const out: string[] = [];
+  const walk = (nodes: JSONContent[] | undefined) => (nodes ?? []).forEach((x) => { if (isLine(x)) out.push(...nodePlainText(x).split("\n").map(asLine).filter(Boolean)); else walk(x.content); });
+  walk((n.doc ?? blocksToDoc(n.blocks ?? [])).content);
+  return out;
+}
+/** The same node with its new words. Only what differs is written again, so what is bold, or a link, in the rest of it stays. */
+function respell(n: JSONContent, to: string): JSONContent {
+  const parts = n.content ?? [], was = parts.map(nodePlainText).join("");
+  let a = 0, b = 0;
+  while (a < was.length && a < to.length && was[a] === to[a]) a++;
+  while (b < was.length - a && b < to.length - a && was[was.length - 1 - b] === to[to.length - 1 - b]) b++;
+  const fresh = to.slice(a, to.length - b), end = was.length - b, breaks = parts.some((p) => p.type === "hardBreak"), out: JSONContent[] = [];
+  /** The new words take the look of the words they stand in, and a new line in a node that parts its lines with breaks is parted the same way. */
+  const write = (text: string, like: JSONContent) => text.split(breaks ? "\n" : /(?!)/).forEach((x, i) => { if (i) out.push({ type: "hardBreak" }); if (x) out.push({ ...like, type: "text", text: x }); });
+  let at = 0, put = !fresh;
+  for (const p of parts) {
+    const text = nodePlainText(p), from = at, last = p === parts[parts.length - 1];
+    at += text.length;
+    if (p.type !== "text") { if (!put && from >= a) { write(fresh, {}); put = true; } if (at <= a || from >= end) out.push(p); continue; }
+    const head = text.slice(0, Math.max(0, a - from)), tail = at > end ? text.slice(Math.max(0, end - from)) : "", here = !put && (at > a || last);
+    if (here) { write(head + fresh + tail, p); put = true; } else if (head + tail) out.push({ ...p, text: head + tail });
+  }
+  if (!put) write(fresh, {});
+  // Two pieces that look the same are one piece, as the editor keeps them.
+  const one: JSONContent[] = [], look = (x: JSONContent) => JSON.stringify({ ...x, text: "" });
+  for (const x of out) { const last = one[one.length - 1]; if (last?.type === "text" && x.type === "text" && look(last) === look(x)) one[one.length - 1] = { ...last, text: (last.text ?? "") + (x.text ?? "") }; else one.push(x); }
+  const { content: _was, ...bare } = n;
+  return one.length ? { ...n, content: one } : bare;
+}
+/** The one line that reads `line`, saying `to` where it stands; nothing in `to` takes it out. Null when no line reads that way. */
+export function rewordLine(doc: Doc, line: string, to: string): Doc | null {
+  let hit = false;
+  const walk = (nodes: JSONContent[]): JSONContent[] => nodes.flatMap((n): JSONContent[] => {
+    if (hit) return [n];
+    if (isLine(n)) {
+      const rows = nodePlainText(n).split("\n"), i = rows.findIndex((r) => asLine(r) === asLine(line));
+      if (i < 0) return [n];
+      hit = true;
+      const left = [...rows.slice(0, i), ...(to.trim() ? [to.trim()] : []), ...rows.slice(i + 1)];
+      return left.length ? [respell(n, left.join("\n"))] : [];
+    }
+    if (!n.content) return [n];
+    const content = walk(n.content);
+    // A list item, or a list, with nothing left in it goes with its last line.
+    return content.length || !hit ? [{ ...n, content }] : [];
+  });
+  const content = walk(doc.content ?? []);
+  return hit ? { ...doc, content: content.length ? content : [{ type: "paragraph" }] } : null;
+}
+/** A line put in under the one that reads `after`, as one more of what that is; at the top when there is none. */
+export function putLine(doc: Doc, line: string, after?: string): Doc {
+  const para: JSONContent = { type: "paragraph", content: [{ type: "text", text: line.trim() }] };
+  let hit = false;
+  const walk = (nodes: JSONContent[]): JSONContent[] => nodes.flatMap((n): JSONContent[] => {
+    if (hit || !after) return [n];
+    if (isLine(n)) {
+      const rows = nodePlainText(n).split("\n"), i = rows.findIndex((r) => asLine(r) === asLine(after));
+      if (i < 0) return [n];
+      hit = true;
+      return rows.length > 1 ? [respell(n, [...rows.slice(0, i + 1), line.trim(), ...rows.slice(i + 1)].join("\n"))] : [n, para];
+    }
+    if (!n.content) return [n];
+    const inside = walk(n.content), item = n.type === "taskItem" || n.type === "listItem";
+    // Under an item of a list it is one more item.
+    return hit && item && inside.length > n.content.length ? [n, { ...n, ...(n.type === "taskItem" ? { attrs: { checked: false, taskId: null } } : {}), content: [para] }] : [{ ...n, content: inside }];
+  });
+  const content = walk(doc.content ?? []), blank = content.length === 1 && isLine(content[0]!) && !content[0]!.content;
+  return { ...doc, content: hit ? content : after ? [...content, para] : blank ? [para] : [para, ...content] };
+}
+
 export function firstLineOf(doc: Doc | undefined): string {
   const lines = (nodes: JSONContent[]): string => {
     for (const n of nodes) {

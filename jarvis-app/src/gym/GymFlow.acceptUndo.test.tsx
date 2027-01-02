@@ -73,7 +73,7 @@ describe("GymFlow: Undo on the set that accepted a suggestion", () => {
     expect((await planOf(gym)).repRange).toEqual({ low: 6, high: 8 });
     expect(readLive()!.exercises[0]!.sets.map((s) => [s.w, s.r])).toEqual([[280, 6]]);
     // One receipt for the one action, naming both writes, with one Undo. AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): it is the set's own line.
-    expect(undo().closest(".wl-set")).toHaveTextContent("Plan Moved");
+    expect(undo().closest(".wl-set")).toHaveTextContent("Program Updated");
     expect(vi.mocked(showToast).mock.calls.filter((c) => /plan/i.test(c[0].message)), "no second receipt for the move").toHaveLength(0);
     await act(async () => { fireEvent.click(undo()); });
     // The plan is exactly what it was before the accept, and the set is gone.

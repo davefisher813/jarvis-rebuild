@@ -1,4 +1,7 @@
+import { useOpened } from "../search/useOpened";
+import type { OneShot } from "../shell/intents";
 import { recordReads } from "../ai/whatItSees";
+import { SEND_ONCE, sendThisOnce } from "../ai/sendOnce";
 import SettingsGuest from "../more/SettingsGuest";
 import { useDeleted } from "../data/useDeleted";
 import { weekdayShortDate } from "../shared/dateFormat";
@@ -9,6 +12,7 @@ import { useTasks, useCategories, useSchedule, useRoutine, useNotes, usePeople, 
 import AllTasksPage from "./screens/AllTasksPage";
 import { allTasks } from "./allTasks";
 import WaitingSheet, { waitingPatch, type WaitingFields } from "./WaitingSheet";
+import { markHandled } from "./waitingHandled";
 import { WaitingService } from "../substrate/waiting/WaitingService";
 import { ENTITY_WAITING, type WaitingItem } from "../substrate/waiting/types";
 import { orderWaiting } from "../email/waiting";
@@ -38,7 +42,8 @@ import { buildParentIndex, parentForTask } from "../life/parent";
 import { sheetEvents, type SheetEvent as SheetEventRow } from "../schedule/sheetEvents";
 import { rowSource, type Source } from "../shared/provenance";
 import { sourceOpener } from "../shared/openSource";
-import { movedBy, burstSize, celebrationLine, type Moved } from "../shared/completion";
+import { movedBy, burstSize, type Moved } from "../shared/completion";
+import { finishProject, showProjectProgress } from "../projects/finishProject";
 import type { Project } from "../projects/types";
 import { partition, byCategory, filterOf, FILTERS, FILTER_LABEL, type Partitioned, type TaskFilter } from "./filters";
 import type { Recurrence, TaskData } from "../notes/types";
@@ -56,10 +61,12 @@ import { saveTaskEdit } from "./saveTaskEdit";
 import { todayISO } from "./grouping";
 import { nextFreeSlot, addMinutes, addDays } from "../schedule/calendar";
 import { showToast } from "../shared/toast";
+import { cardAway } from "../shared/cardAway";
 import { attemptWrite } from "../shared/guard";
+import { moveWithUndo } from "./moveWithUndo";
 import { heldText, savedToastText } from "../shared/saved";
 import { flagOn } from "../substrate/flags";
-import { setAsideCandidates, firstStepCandidate, isFirstStepDismissed, dismissFirstStep, backOnTrackMessage, slidingLine, SLIDING_TAG } from "./lifecycle";
+import { setAsideCandidates, firstStepCandidate, isFirstStepDismissed, dismissFirstStep, FS_DISMISS_KEY, backOnTrackMessage, slidingLine, SLIDING_TAG } from "./lifecycle";
 import { useCategoryEstimates, useTaskEstimate } from "../schedule/useTaskEstimate";
 import FilingSheet from "../ai/FilingSheet";
 import { useAI } from "../ai/useAI";
@@ -84,9 +91,10 @@ import { ENTITY_TASK } from "../notes/types";
 const EMPTY: Partitioned = { all: [], today: [], tomorrow: [], overdue: [], nodate: [], email: [], done: [] };
 type SheetState = { mode: "new"; initial?: Partial<TaskDraft> } | { mode: "edit"; id: string; initial: TaskDraft; source?: import("../shared/provenance").Source } | null;
 
-export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, startNonce, onStartConsumed, openFilter, filterNonce, onFilterApplied, onOpenNote, onGoEmail, onOpenEntity, onWhatNow, title, segments, host, onCover, all, goTo, onOpenPlace }: {
+export default function TasksFlow({ waitingIntent, openId, openNonce, onOpenConsumed, startId, startNonce, onStartConsumed, openFilter, filterNonce, onFilterApplied, onOpenNote, onGoEmail, onOpenEntity, onWhatNow, title, segments, host, onCover, all, goTo, onOpenPlace }: {
   /** ALL TASKS (Dave, 28 December 2026: "And where is the full task list"). The flow draws the one page that holds every task, in one
    *  list, with no view picked for him (screens/AllTasksPage.tsx). goTo opens it at one group, once (the menu's Waiting On). */
+  waitingIntent?: OneShot<string>;
   all?: boolean; goTo?: "waiting" | null; onOpenPlace?: (to: "reminders") => void;
   /** THE TASKS PAGE FOLDS (remodel stage 2b, Alfred's audit item 10: "Done work is While You Were Away, what is waiting on Dave is
    *  Needs You, and anything else is a question for the talk bar"). Hosted, this flow draws no list: only a task's sheet and the
@@ -168,7 +176,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     peopleSvc.list().then((ps) => { if (on) setPeople(ps); }).catch(() => {});
     return () => { on = false; };
   }, [peopleSvc, peopleTick]);
-  const [personSheet, setPersonSheet] = useState<{ kind: "call" | "text"; personId: string; about: string; reads?: SeeKey[] } | null>(null);
+  const [personSheet, setPersonSheet] = useState<{ kind: "call" | "text"; personId: string; about: string; reads?: SeeKey[]; /** The record `about` was read from, for the one question a private one asks. */ of?: object | undefined } | null>(null);
   // UP-MIND-01 class (2026-09-07): the How You Write doc plus the
   // Writing-bucket facts, same as every other place that opens
   // MessageDraftSheet (PeopleFlow.tsx, DeckFlow.tsx). This one never gathered
@@ -278,6 +286,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
   const routineSvc = useRoutine();
   const { ask: askConflict, sheet: conflictSheet } = useConflictAsk();
   const [sheet, setSheet] = useState<SheetState>(null);
+  useOpened("task", sheet?.mode === "edit" ? sheet.id : null);
   const brain = useOptionalBrainMemory();
   // Brain Manual v1 "Log the Decision": the task being decided on, so the
   // decision sheet prefills its text and links back to it.
@@ -297,6 +306,12 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
   const waitingSvc = useMemo(() => (all && store && owner ? new WaitingService(store, owner) : null), [all, store, owner]);
   const [waiting, setWaiting] = useState<WaitingItem[]>([]);
   const [waitingOpen, setWaitingOpen] = useState<string | null>(null);
+  const waitingId = waitingIntent?.value, waitingConsumed = waitingIntent?.clear;
+  useEffect(() => {
+    if (!waitingId) return;
+    setWaitingOpen(waitingId);
+    waitingConsumed?.();
+  }, [waitingId, waitingIntent?.nonce, waitingConsumed]);
   const [waitingAdd, setWaitingAdd] = useState(false);
   // The Trash, opened from the foot of All Tasks as a guest of it: its Back says All Tasks and lands where he was.
   const [trashOpen, setTrashOpen] = useState(false);
@@ -459,14 +474,35 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     return moved ? { moved, projectId: pid } : null;
   };
 
+  // ONE TOGGLE IN FLIGHT PER TASK (Dave, 30 December 2026: "I had to click
+  // the done box 6 times for this to clear"). A second entry while the first
+  // is still reading, writing and reloading is dropped, never queued: queued
+  // it would run against the state the first one just changed and undo it.
+  // The service joins concurrent calls too (TasksService.oneCompletion);
+  // this guard covers the whole flow, reload included.
+  const toggleInFlight = useRef(new Set<string>());
   const onToggle = async (id: string) => {
+    if (toggleInFlight.current.has(id)) return;
+    toggleInFlight.current.add(id);
+    try { await onToggleInner(id); } finally { toggleInFlight.current.delete(id); }
+  };
+  const onToggleInner = async (id: string) => {
     const before = await svc.task(id);
     // Back On Track: completing a recurring task after a real gap gets the
     // comeback line instead of the stock toast. The old run still counts.
     const comeback = before ? backOnTrackMessage(before, today) : null;
-    // The ring is a flip by design; a flip the store refused (false) is a
-    // failure, said once, never a success toast over nothing (issue 102).
-    const ok = await attemptWrite(async () => { if (!(await svc.toggleDone(id))) throw new Error("not written"); });
+    // COMPLETING IS A SET, NOT A FLIP (issue 102's rule, extended to the ring
+    // by Dave's six taps, 30 December 2026). The ring used to call toggleDone
+    // both ways, so any second tap that landed before the reload -- and the
+    // row's own tick had already emptied, inviting one -- flipped the task
+    // back open. An open task now goes through completeTask, which cannot
+    // reopen what is already finished; only a task read as finished reopens,
+    // through the flip, which is that tap's whole meaning. A write the store
+    // refused is a failure, said once, never a success toast over nothing.
+    const ok = await attemptWrite(async () => {
+      if (before && !before.done) { if (!(await svc.completeTask(id)).ok) throw new Error("not written"); }
+      else if (!(await svc.toggleDone(id))) throw new Error("not written");
+    });
     await reload();
     if (!ok) return;
     touchActivity(); // completing things is being HERE (Where You Were)
@@ -494,27 +530,8 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     if (comeback) {
       // A tick that says something kinder than "Task Completed" is still a tick he can take back (28 December 2026).
       showToast({ message: comeback, actionLabel: "Undo", onAction: undoTick });
-    } else if (advanced?.moved.cleared) {
-      // Delayed rewards are the ones ADHD discounts hardest, so finishing the
-      // project is one tap from HERE rather than four taps through a form.
-      showToast({
-        message: lineCase(titleCase(advanced.moved.projectTitle) + " · " + advanced.moved.line),
-        actionLabel: "Finish It",
-        onAction: async () => {
-          const proj = projects.find((x) => x.id === advanced.projectId);
-          if (!proj) return;
-          // 2026-10-04: the celebration was unconditional, so a failed write
-          // ("Couldn't Save") was overwritten by it, and so was update()
-          // answering false for a project deleted elsewhere in the toast's
-          // five seconds. Only a write that landed celebrates.
-          const ok = await attemptWrite(async () => { if (!(await projectsSvc.update(proj.id, { ...proj.data, status: "done" }))) throw new Error("project missing"); });
-          await reload();
-          if (!ok) return;
-          showToast({ message: lineCase(celebrationLine("project", proj.id) + " · " + titleCase(proj.data.title)) });
-        },
-      });
     } else if (advanced) {
-      showToast({ message: lineCase(titleCase(advanced.moved.projectTitle) + " · " + advanced.moved.line), actionLabel: "Undo", onAction: undoTick });
+      showProjectProgress(advanced.moved, undoTick, () => finishProject(projectsSvc, advanced.projectId, setProjects));
     } else if (before && !before.done) {
       showToast({ message: "Task Completed", actionLabel: "Undo", onAction: undoTick });
     }
@@ -537,6 +554,8 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
   const fsAsk = async (id?: string) => {
     const target = id ? allItems.find((t) => t.id === id) ?? null : fsCandidate;
     if (!target || fsBusy) return;
+    // A task in a private area, or under a private project, asks first, each time (fine:96; ai/sendOnce.ts).
+    if (!(await sendThisOnce(target.data, projects.find((x) => x.id === target.data.projectId)?.data))) return;
     setFsBusy(true);
     try {
       // Phase 3: the step is drafted with JARVIS's voice and what the app
@@ -574,9 +593,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
   };
 
   const fsDismiss = () => {
-    if (fsTask) dismissFirstStep(fsTask.id, today);
-    setFsStep(null);
-    setFsHidden(true);
+    cardAway(FS_DISMISS_KEY, () => { if (fsTask) dismissFirstStep(fsTask.id, today); setFsStep(null); setFsHidden(true); }, () => { setFsStep(fsStep); setFsHidden(false); });
     emit({ type: "suggestion.dismissed", props: { kind: "first_step" } });
   };
 
@@ -819,27 +836,13 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
   };
 
   // Push a task to tomorrow without opening the editor.
-  const onSnooze = async (id: string) => {
-    const before = await svc.task(id); // M057: the date it had, and the slip count with it
-    const ok = await attemptWrite(() => svc.setDue(id, tomorrow));
-    await reload();
-    if (ok) showToast({
-      message: "Moved to Tomorrow",
-      ...(before ? { actionLabel: "Undo", onAction: async () => { await attemptWrite(() => svc.restoreMove(id, before)); await reload(); } } : {}),
-    });
-  };
+  const onSnooze = (id: string) => moveWithUndo(svc, id, tomorrow, "Moved to Tomorrow", reload);
 
-  // CHANGE THE DAY, from the record's sheet (E2, 28 December 2026): any day, or none, in one place on every kind. Tomorrow is the same
-  // move the swipe makes, in the same words.
-  const onSetDay = async (id: string, iso: string) => {
-    if (iso === tomorrow) { await onSnooze(id); return; }
-    const before = await svc.task(id);
-    const ok = await attemptWrite(async () => { if (!(await svc.setDue(id, iso || null))) throw new Error("not written"); });
-    await reload();
-    if (ok) showToast({
-      message: !iso ? "Date Removed" : iso === today ? "Moved to Today" : "Moved to " + weekdayShortDate(iso),
-      ...(before ? { actionLabel: "Undo", onAction: async () => { await attemptWrite(() => svc.restoreMove(id, before)); await reload(); } } : {}),
-    });
+  // The sheet and the swipe use the same write and the same way back.
+  const onSetDay = (id: string, iso: string) => {
+    if (iso === tomorrow) return onSnooze(id);
+    const message = !iso ? "Date Removed" : iso === today ? "Moved to Today" : "Moved to " + weekdayShortDate(iso);
+    return moveWithUndo(svc, id, iso || null, message, reload);
   };
   // SEVERAL AT ONCE, TO ONE DAY (E18): one write each, one toast, one Undo that puts every one of them back where it was.
   const onDayMany = async (ids: string[], iso: string) => {
@@ -1261,6 +1264,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
       // clickable"): the drafted step is for this task, so the row opens it.
       onOpen={() => void openRecord(fsTask.id)}
       onDismiss={fsDismiss}
+      dismissButton
     />
   ) : null;
 
@@ -1323,6 +1327,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     await reload();
     if (!ok || !res) return;
     const r = res as BreakdownResult;
+    if (r.reason === "kept") { showToast({ message: SEND_ONCE.kept }); return; }
     if (r.reason === "no-ai") { showToast({ error: true, message: "Couldn't Reach HAiGEN \u00b7 Try Again" }); return; }
     showToast({
       message: splitLine(r.made.length),
@@ -1363,7 +1368,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
         edit: (id) => onOpenEntity?.("person", id),
         actions: () => p.data.phone ? [
           { label: "Get Ready to Call", icon: "device", onRun: () => setPersonSheet({ kind: "call", personId: p.id, about }) },
-          { label: "Write a Text", icon: "chat", onRun: () => setPersonSheet({ kind: "text", personId: p.id, about, reads: recordReads(of?.data, ...(of ? ["tasks" as const] : [])) }) },
+          { label: "Write a Text", icon: "chat", onRun: () => setPersonSheet({ kind: "text", personId: p.id, about, reads: recordReads(of?.data, ...(of ? ["tasks" as const] : [])), of: of?.data }) },
         ] : [],
       }) : null;
     }
@@ -1434,7 +1439,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
       {conflictSheet}
       {!host && all && <AllTasksPage
         groups={allTasks(allItems, today)} waiting={waiting} today={today} loading={loading} loadFailed={loadFailed} onRetryLoad={() => { setLoading(true); void reload(); }}
-        onNew={() => setSheet({ mode: "new", initial: undefined })} onAddWaiting={() => setWaitingAdd(true)} onOpenWaiting={setWaitingOpen} goTo={goTo ?? null} onOpenPlace={(to) => to === "trash" ? setTrashOpen(true) : onOpenPlace?.(to)}
+        onNew={() => setSheet({ mode: "new", initial: undefined })} onAddWaiting={() => setWaitingAdd(true)} onOpenWaiting={setWaitingOpen} {...(waitingSvc ? { onHandleWaiting: (id: string) => void markHandled(waitingSvc, id, { after: async () => { await reloadWaiting(); await reload(); } }) } : {})} goTo={goTo ?? null} onOpenPlace={(to) => to === "trash" ? setTrashOpen(true) : onOpenPlace?.(to)}
         deleted={deleted}
         many={{
           onDelete: (ids) => void onDeleteMany(ids), onDone: (ids) => void onDoneMany(ids),
@@ -1593,7 +1598,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
             const t = allItems.find((x) => x.id === sheet.id);
             const p = t?.data.personId ? people.find((x) => x.id === t.data.personId) : undefined;
             if (!p?.data.phone) return undefined;
-            return { name: p.data.name, onOpen: () => { const { text } = t!.data, reads = recordReads(t!.data, "tasks"); setSheet(null); setPersonSheet({ kind: "text", personId: p.id, about: text, reads }); } };
+            return { name: p.data.name, onOpen: () => { const { text } = t!.data, reads = recordReads(t!.data, "tasks"); setSheet(null); setPersonSheet({ kind: "text", personId: p.id, about: text, reads, of: t!.data }); } };
           })()}
           onDelete={sheet.mode === "edit" ? onDelete : undefined}
           onCancel={() => setSheet(null)}
@@ -1699,6 +1704,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
             ai={ai}
             about={personSheet.about}
             reads={personSheet.reads}
+            of={personSheet.of}
             voice={msgVoice}
             onClose={() => setPersonSheet(null)}
           />

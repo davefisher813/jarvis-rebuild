@@ -8,6 +8,8 @@
 // clock that does not exist in its zone, or happens twice, asks for the exact
 // offset. Nothing silently picks AM or PM, a zone, or a year.
 
+import { nthWeekday } from "../../shared/holidays";
+
 export interface DateHit { iso: string | null; start: number; end: number; raw: string; relative: boolean; ambiguous: boolean }
 export interface TimeHit { hh: number; mm: number; start: number; end: number; zone: string | null; endHH?: number; endMM?: number }
 
@@ -16,6 +18,7 @@ const MONTHS: Record<string, number> = {
   aug: 8, august: 8, sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12,
 };
 const MONTH_RE = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+const COUNTS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, ten: 10 };
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
 const pad = (n: number): string => String(n).padStart(2, "0");
@@ -78,6 +81,18 @@ export function findDates(text: string, anchorISO: string): DateHit[] {
   }
   // Relative words: anchored, and flagged.
   const anchorDow = new Date(anchorISO + "T00:00:00Z").getUTCDay();
+  // "A week from Monday" is not this Monday, "in 3 days" is a day, and "the first Monday in February" is not the next Monday (30 December 2026).
+  // Read before the words inside them are.
+  for (const m of text.matchAll(/\b(?:(an?|one|two|three|four|five|six|seven|ten|\d{1,2})\s+(days?|weeks?)\s+from\s+(today|now|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)|in\s+(an?|one|two|three|four|five|six|seven|ten|\d{1,2})\s+(days?|weeks?))\b/gi)) {
+    const n = COUNTS[(m[1] ?? m[4])!.toLowerCase()] ?? Number(m[1] ?? m[4]), unit = (m[2] ?? m[5])!, from = m[3]?.toLowerCase() ?? "today";
+    const ahead = from === "tomorrow" ? 1 : from === "today" || from === "now" ? 0 : ((WEEKDAYS.indexOf(from) - anchorDow + 7) % 7) || 7;
+    push({ iso: addDays(anchorISO, ahead + n * (/^w/i.test(unit) ? 7 : 1)), start: m.index!, end: m.index! + m[0].length, raw: m[0], relative: true, ambiguous: false });
+  }
+  for (const m of text.matchAll(new RegExp(`\\b(first|1st|second|2nd|third|3rd|fourth|4th|last)\\s+(${WEEKDAYS.join("|")})\\s+(?:of|in)\\s+${MONTH_RE}(?:,?\\s+(\\d{4}))?\\b`, "gi"))) {
+    const w = m[1]!.toLowerCase(), n = w === "last" ? -1 : /^\d/.test(w) ? parseInt(w, 10) : ["first", "second", "third", "fourth"].indexOf(w) + 1, mo = MONTHS[m[3]!.toLowerCase()]!;
+    const iso = nthWeekday(m[4] ? Number(m[4]) : yearFor(mo, 28, anchorISO), mo - 1, WEEKDAYS.indexOf(m[2]!.toLowerCase()), n);
+    push({ iso, start: m.index!, end: m.index! + m[0].length, raw: m[0], relative: false, ambiguous: iso === null });
+  }
   for (const m of text.matchAll(/\b(today|tonight|tomorrow|day after tomorrow|(?:next|this)\s+(?:week|month)|(?:next|this)?\s*(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b|end of (?:the )?(?:week|month))\b/gi)) {
     const word = m[1]!.toLowerCase().replace(/\s+/g, " ").trim();
     let iso: string | null = null;

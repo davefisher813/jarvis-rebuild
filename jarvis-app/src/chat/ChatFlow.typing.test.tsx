@@ -11,9 +11,15 @@ import type { AIService } from "../ai/AIService";
 // thread jumped under his thumbs. And what he reported came back as "nothing I can do" and two task cards.
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
 const ai = vi.hoisted(() => ({ available: true, complete: vi.fn(), completeTurn: vi.fn() }));
-const room = vi.hoisted(() => ({ hub: vi.fn(), post: vi.fn(), ladder: vi.fn() }));
+const room = vi.hoisted(() => ({ hub: vi.fn(), post: vi.fn(), ladder: vi.fn(), signals: new Map<string, () => void>() }));
 vi.mock("../ai/useAI", () => ({ useAI: () => ai as unknown as AIService }));
-vi.mock("../auth/supabaseClient", async (real) => ({ ...(await real<object>()), supabase: {} }));
+vi.mock("../auth/supabaseClient", async (real) => ({ ...(await real<object>()), supabase: {
+  channel: () => ({
+    on: (_event: string, { table }: { table: string }, cb: () => void) => { room.signals.set(table, cb); },
+    subscribe: () => {},
+  }),
+  removeChannel: () => {},
+} }));
 vi.mock("../data/realtimeSync", async (real) => ({ ...(await real<object>()), wireRealtime: () => () => {} }));
 vi.mock("../hub/hubClient", async (real) => ({ ...(await real<object>()), agentHub: room.hub, roomPostOnce: room.post, roomLadder: room.ladder, roomState: async () => ({ ok: true, value: { seats: [], flags: [] } }) }));
 
@@ -43,6 +49,7 @@ const thread = () => document.querySelector(".chat-thread")!;
 
 beforeEach(() => {
   hold = false;
+  room.signals.clear();
   vi.useFakeTimers({ shouldAdvanceTime: true });
   ai.complete.mockReset().mockResolvedValue("ok"); ai.completeTurn.mockReset().mockResolvedValue({ text: "ok", toolCalls: [] });
   room.hub.mockReset().mockImplementation(async () => ({ ok: true, value: { agents: AGENTS, room: said } }));
@@ -138,12 +145,14 @@ describe("the front door knows his team", () => {
     expect(thread().textContent).not.toContain("Alfred has it");
     expect(ai.complete.mock.calls.length + ai.completeTurn.mock.calls.length).toBe(asked);
     room.ladder.mockResolvedValue({ ok: true, value: { messages: [{ id: "ask-1", at: "", to: [{ name: "Alfred CLI", seat: "", state: "acknowledged" }] }] } });
-    await wait(2_000);
+    await act(async () => { room.signals.get("agent_checkin")!(); });
     expect(thread().textContent).toContain("Alfred has it");
     expect(thread().textContent).not.toContain("Sent to Alfred");
     speaks("m-0", "Dot", "c-d", "Dot talking about something else");
     speaks("m-1", "Alfred CLI", "c-a", "Yes, save them both.");
     speaks("m-2", "Alfred CLI", "c-a", "A later word about other work", 5);
+    await act(async () => { room.signals.get("agent_room_message")!(); });
+    expect(thread().textContent!.split("Yes, save them both.")).toHaveLength(2);
     await back(); await back();
     expect(thread().textContent!.split("Yes, save them both.")).toHaveLength(2);
     expect(thread().textContent).not.toContain("something else");
@@ -154,7 +163,10 @@ describe("the front door knows his team", () => {
   it("says plainly when nobody has picked it up", async () => {
     await start();
     await send("Wait for Alfred");
+    await wait(500);
+    const before = [room.hub.mock.calls.length, room.ladder.mock.calls.length];
     await wait(27_000);
+    expect([room.hub.mock.calls.length, room.ladder.mock.calls.length], "the confirmation deadline never polls").toEqual(before);
     expect(thread().textContent).toContain("Not picked up yet");
     expect(thread().textContent).not.toContain("has it");
   });
@@ -284,7 +296,9 @@ describe("the front door knows his team", () => {
   it("tells the model who they are, so it can never say there is no team", async () => {
     await start();
     await send("How should a coach plan a deload week for a client?");
-    await wait(1_000);
+    // As long as it takes the machine it runs on: what is asked here is what the model is told, not how soon. `wait` moves only the pretend clock, and with the whole suite beside
+    // it that ran out while the line was still on its way (2 January 2027: asked 70 ms later). This one waits in real time.
+    await act(async () => { await vi.waitFor(() => { expect(ai.complete.mock.calls.length + ai.completeTurn.mock.calls.length).toBeGreaterThan(0); }, { timeout: 20_000, interval: 50 }); });
     const sent = JSON.stringify([...ai.complete.mock.calls, ...ai.completeTurn.mock.calls]);
     expect(sent).toContain("real team of AI agents");
     expect(sent).toContain("Alfred, who runs the team");

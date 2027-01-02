@@ -9,6 +9,7 @@ import { normalizeSpoken } from "../paste/spoken";
 import { onlyWhen, readWhen } from "../paste/when";
 import { OWED_FOR, sureTask } from "../paste/deterministic";
 import { remindMe, ringThe } from "../paste/remindWords";
+import { whose } from "./apostrophes";
 
 const HM = "(?:(?:oh|um+|uh+|er|ah|hmm+)[,\\s]+)*";
 /** Said between two pauses, these take back what stands before them. */
@@ -74,6 +75,8 @@ const PLAINER: [RegExp, string][] = [
   [/^(?:(?:please|can you|could you|hey)[,\s]+)*remind\s+me\s+(?:that\s+)?(?=(?:i\s+(?:still\s+)?owe|(?:my\s+|the\s+)?[A-Za-z][\w'\u2019-]*(?:\s+[\w'\u2019-]+){0,2}\s+(?:still\s+)?owes?\s+(?:me|us))\b)(?!.*\b(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|at\s+\d))/i, ""],
   // "Remind me the night before dinner with Marco", "two days before the report is due": what it is about, then how far ahead of it.
   [/^((?:(?:please|can you|could you|hey)[,\s]+)*remind\s+me)\s+(?:on\s+)?((?:the\s+)?(?:night|evening|day|morning)\s+(?:before|of)|(?:an?|one|two|three|four|five|six|ten|\d{1,2})\s+(?:days?|weeks?)\s+before)\s+(?!(?:to|i|we|it|that|this|they|he|she)\b)((?:(?!\sto\s).)+?)(?:\s+(?:is|are|comes)\s+(?:due|up))?[.!]*$/i, "$1 about $3 $2"],
+  // "Need bases", "need more chalk": to get.
+  [/^(?:(?:now|so|and|then|also|oh)[,\s]+)*(?:still\s+|also\s+)?need\s+(?!(?:to|you|help|it|that|this|him|her|them|someone|somebody|a\s+(?:break|minute|sec|second|nap|hand|favor|ride|reminder|lesson|session|meeting|time|slot)|time|sleep|more\s+time|an?\s+(?:answer|idea|appointment|hour))\b)(?=[a-z\d])/i, "get "],
   // "Need to call Kim", "now I need to call the vet": what he has to do, and none of it is its name.
   [/^(?:(?:now|so|and|then|also)[,\s]+)*(?:(?:really|still|also|just)\s+)*(?:need|have|got)\s+to\s+(?=[a-z])|^(?:(?:now|so|and|then|also)[,\s]+)*gotta\s+(?=[a-z])|^now[,\s]+(?:i|we)\s+(?:need|have|got)\s+to\s+(?=[a-z])/i, "I need to "],
   // "Record the $200 deposit from Kim", "log $200 from the club": it came in. "Note the $40 I owe Marco" is what he owes.
@@ -175,7 +178,7 @@ function billOf(line: string): string | null {
 }
 /** "Tomorrow is elite squad at 10:30", "Friday is picture day", "Monday looks like practice at 5 then dinner": what is on that day, said from the day's end.
  *  A clock, or a thing people keep a day for, says so. "Tomorrow is going to be crazy" and "tomorrow is Monday" are about the day itself. */
-const DAY_HOLDS = /^(?:(?:so|and|ok|okay|well|looks\s+like)[,\s]+)?((?:this\s+|next\s+)?(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)(?:\s+(?:morning|afternoon|evening|night))?)(?:['\u2019]s\s+looking\s+like|['\u2019]s|\s+(?:looks\s+like|(?:is\s+)?looking\s+like|is\s+(?:going\s+to|gonna)\s+be|will\s+be|is|are))\s+(?!(?:what|when|where|who|how|if|not|the\s+(?:day|big\s+day|deadline|last\s+day)|good|great|fine|better|best|bad|busy|crazy|packed|full|open|free|clear|light|slow|out|off)\b)(.{3,200})$/i;
+const DAY_HOLDS = /^(?:(?:so|and|ok|okay|well|looks\s+like)[,\s]+)?((?:this\s+|next\s+)?(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)(?:\s+(?:morning|afternoon|evening|night))?)(?:['\u2019]s\s+(?:looking\s+like|(?:going\s+to|gonna)\s+be)|['\u2019]s|\s+(?:looks\s+like|(?:is\s+)?looking\s+like|is\s+(?:going\s+to|gonna)\s+be|will\s+be|is|are))\s+(?!(?:what|when|where|who|how|if|not|gonna|going\s+to|the\s+(?:day|big\s+day|deadline|last\s+day)|good|great|fine|better|best|bad|busy|crazy|packed|full|open|free|clear|light|slow|out|off)\b)(.{3,200})$/i;
 const KEPT_DAY = /^(?:an?\s+|the\s+|my\s+|our\s+)?(?:[\w'\u2019-]+\s+){1,4}(?:day|birthday|b-?day|anniversary|wedding|graduation|party|tournament|game|recital|concert)\b|^(?:an?\s+|the\s+|my\s+|our\s+)?(?:birthday|holiday|graduation|tournament|wedding|recital|concert|funeral)\b/i;
 function dayHolds(line: string): string | null {
   const m = DAY_HOLDS.exec(line.trim().replace(/[.!]+$/, ""));
@@ -189,11 +192,18 @@ const COMMON = new Set("will mark bill may june april august art grace hope joy 
 /** A contact's name typed small is still that contact. A name that is also a word ("will", "mark") is left as he typed it. */
 export function namesBig(line: string, names: readonly string[]): string {
   let t = line;
-  for (const full of names) for (const n of [full, full.split(/\s+/)[0]!]) {
+  const all = names.flatMap((full) => [full, full.split(/\s+/)[0]!]), known = new Set(all.map((n) => n.toLowerCase()));
+  for (const n of all) {
     if (n.length < 3 || COMMON.has(n.toLowerCase()) || !/^[A-Z][a-z]+(?:\s+[A-Z][\w'\u2019-]+)*$/.test(n)) continue;
-    t = t.replace(new RegExp(`(?<![\\w@.'\u2019-])${n.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w@]|\\.\\w)`, "g"), n);
+    const name = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    t = t.replace(new RegExp(`(?<![\\w@.'\u2019-])${name.toLowerCase()}(?![\\w@]|\\.\\w)`, "g"), n);
+    // "Kims lesson", "marcos coming Friday": the mark left out of it.
+    if (!/s$/i.test(n) && !known.has(`${n.toLowerCase()}s`)) t = t.replace(new RegExp(`(?<![\\w@.'\u2019-])(?:${name}|${name.toLowerCase()})s(?=\\s+(?!(?:and|or|is|are|was|were|at|on|to|in|for|with|from)\\b)[\\w$])`, "g"), `${n}'s`);
   }
-  return t;
+  // "Text Marco Kim and Josh": three of his people, with no pause between them.
+  const firsts = names.map((n) => n.split(/\s+/)[0]!).filter((n) => n.length > 2 && !COMMON.has(n.toLowerCase())), wholes = new Set(names.map((n) => n.split(/\s+/).slice(0, 2).join(" ")));
+  if (firsts.length > 1) { const one = `(?:${firsts.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`; t = t.replace(new RegExp(`(?<![\\w'\u2019-])(${one})\\s+(?=(${one})(?![\\w'\u2019-])(?:\\s*,|\\s+and\\b))`, "g"), (both: string, a: string, b: string) => (wholes.has(`${a} ${b}`) || a === b ? both : `${a}, `)); }
+  return whose(t);
 }
 const ADD_IT = /^(?:(?:please|can you|could you)\s+)*add\s+(?!["\u201c])(.+?)[.!]*$/i;
 /** "Save Kim's email: kim@x.com", "change Kim's number to 555 0134", "Kim's new number is ...": what her card says now. */
@@ -202,7 +212,7 @@ const CARD_SAYS = /^(?:(?:save|add|put\s+in|put|note|store|update|change|set|fix
 /** HOW A LINE STARTS WHEN IT GOES ON FROM THE ONE BEFORE ("and order the trophies by Friday", "oh and buy tape", "one more thing, call the vet"). He is
  *  listing, a line at a time, and the word is no part of the thing: it was saved as "And Order the Trophies". */
 const FORGOT = /^(?:and |but |also )?i(?: (?:totally|completely|just|still|almost|kinda|also))* (?:forgot|keep forgetting|never got around|didn'?t get around|haven'?t gotten around|still need|still have|need to remember|gotta remember|have to remember) to (?!(?:tell you|mention|say|add|let you know)\b)(?=[a-z])/i;
-const GOES_ON = /^(?:(?:oh(?! (?:no|my|well|yes|yeah|man|wow|god|shit|fuck|hell|really|nice|good|great)\b)|oh yeah|and|also|plus|then|so(?! (?:far|so|that|much|many|long|good)\b)|ok(?:ay)?|alright|um+|uh+|next(?=\s*[,:])|next up|(?:one (?:more|other|last)|another|last) thing(?! i\b)|(?:another|last) one(?=\s*[,:])|(?:i )?almost forgot|before i forget|i forgot(?=\s*[,:.])|(?:i )?(?:also )?(?:forgot|meant|wanted|needed) to (?:tell you|mention|say|add|let you know)(?: that| about)?|while (?:i['\u2019]?m|we['\u2019]?re|you['\u2019]?re) at it|on top of that|(?:oh )?(?:shit|crap|damn(?: it)?|dang(?: it)?|fuck|ugh+|omg|oh my god|yikes|wow|haha+|lol|hmm+|well|yo|hey|alrighty)|(?:man|dude|bro|bruh|yeah|yes|yep|sure|sorry|please|haigen|jarvis|alfred)(?=\s*,|\s+(?:i|i'?m|i'?ll|i'?ve|we|we'?re|you|it|it'?s|that|that'?s|my|can|could|just|don'?t|remind|also)\b))\b[\s,.:;!\u2013-\u2015-]*)+(?=[a-z\d"'\u201c$])/i;
+export const GOES_ON = /^(?:(?:oh(?! (?:no|my|well|yes|yeah|man|wow|god|shit|fuck|hell|really|nice|good|great)\b)|oh yeah|and|also|plus|then|so(?! (?:far|so|that|much|many|long|good)\b)|ok(?:ay)?|alright|um+|uh+|next(?=\s*[,:])|next up|(?:one (?:more|other|last)|another|last) thing(?! i\b)|(?:another|last) one(?=\s*[,:])|(?:i )?almost forgot|before i forget|i forgot(?=\s*[,:.])|(?:i )?(?:also )?(?:forgot|meant|wanted|needed) to (?:tell you|mention|say|add|let you know)(?: that| about)?|while (?:i['\u2019]?m|we['\u2019]?re|you['\u2019]?re) at it|on top of that|(?:oh )?(?:shit|crap|damn(?: it)?|dang(?: it)?|fuck|ugh+|omg|oh my god|yikes|wow|haha+|lol|hmm+|well(?! (?:checks?|check-?ups?|visits?|child|baby|woman|water|pump|exams?|appointments?|done)\b)|yo|hey|alrighty)|(?:man|dude|bro|bruh|yeah|yes|yep|sure|sorry|please|haigen|jarvis|alfred)(?=\s*,|\s+(?:i|i'?m|i'?ll|i'?ve|we|we'?re|you|it|it'?s|that|that'?s|my|can|could|just|don'?t|remind|also)\b))\b[\s,.:;!\u2013-\u2015-]*)+(?=[a-z\d"'\u201c$])/i;
 /** Said to put the last thing right: what follows belongs to it, so it stays on the line. */
 const PUTS_RIGHT = /^(?:no|nope|nah|wait|actually|sorry|oops|whoops|my (?:bad|mistake)|not\b|that'?s (?:not|wrong)|wrong|never ?mind|nvm|forget|scratch|stop|cancel|hold (?:on|up))\b/i;
 /** Words for somebody else, or words to keep: "thanks" at the end of them is one of them. */
@@ -226,13 +236,14 @@ export const NOT_THEN = /^(.+?)\s+(?:is|are|starts?|begins?)\s+(?:actually\s+)?(
 export function plainly(line: string): string {
   if (line.length > 400) return line;
   const isNot = IS_NOT.exec(line), day0 = "2026-01-01";
-  if (isNot && !NOT_THEN.test(line) && onlyWhen(low(isNot[2]!), day0) && ((w) => !!w.time || !!w.day)(readWhen(low(isNot[1]!), day0))) return plainly(isNot[1]! + isNot[3]!);
+  // What it is not is an hour or a day too. "At the barn tomorrow, not the rec center" lost its "not", and a text went out with both places in it.
+  if (isNot && !NOT_THEN.test(line) && onlyWhen(low(isNot[2]!), day0) && (/\d/.test(isNot[2]!) || ((w) => !!w.time || !!w.day)(readWhen(low(isNot[2]!), day0))) && ((w) => !!w.time || !!w.day)(readWhen(low(isNot[1]!), day0))) return plainly(isNot[1]! + isNot[3]!);
+  // What he goes on from is taken off first: "also text Marco thanks" is a text that says thanks. "Ok great" and "so tired" are said to it, whole.
+  if (GOES_ON.test(line) && !readChatter(line)) { const rest = line.replace(GOES_ON, ""); if (rest && rest !== line) return plainly(rest); }
   const bare = withoutTalk(line);
   if (bare !== line) return plainly(bare);
   // "I forgot to call the bank" is still to be done.
   if (FORGOT.test(line.replace(/[\u2018\u2019]/g, "'")) && !/\?\s*$/.test(line)) return plainly(line.replace(/[\u2018\u2019]/g, "'").replace(FORGOT, "").replace(/\s+(?:yesterday|last (?:night|week)|earlier|this morning)(?=[.!]*$)/i, ""));
-  // "Ok great" and "so tired" are said to it, whole.
-  if (GOES_ON.test(line) && !readChatter(line)) { const rest = line.replace(GOES_ON, ""); if (rest && rest !== line) return plainly(rest); }
   // One he has, by its name, and a new one, each in the one way the rest of the app reads it.
   const ring = ringThe(line) ?? remindMe(line, sureTask);
   if (ring && ring !== line) return plainly(ring);
@@ -253,7 +264,8 @@ export function plainly(line: string): string {
   const first = /\bbill\b/i.test(line) && /\$\s?\d[\d,.]*(?:\s*(?:\/|an?|per|each|every)\s*(?:month|mo|year|yr|quarter))?\s+[a-z]/i.test(line) ? asBill(line) : null;
   if (first) return first;
   const added = ADD_IT.exec(line.trim());
-  if (added && !/\s(?:to|on|in|into|onto|for|as|under|with)\s/i.test(added[1]!) && added[1]!.split(/\s+/).length <= 6 && !/\bsubscription\b/i.test(added[1]!) && !/^(?:up|an?\s+(?:new\s+)?(?:task|event|note|reminder|bill|contact|person|goal|project|list|decision|area)|(?:task|event|note|reminder|bill|contact|goal|project|decision|area)s?)\b/i.test(added[1]!)) return added[1]!;
+  // "Add milk and gas was 41", "Add milk. Add eggs.": two things, and only the first of them is what is added here.
+  if (added && !/(?<!\b(?:dr|mr|mrs|ms|st|mt|jr|sr|no|vs|lbs?|oz|pkgs?|doz|qts?|gals?|tbsp|tsp|pt|ct|approx))[.;!?]\s+[a-z]|\badd\s+\S/i.test(added[1]!) && !/(?:,|\band\b)\s+(?:(?:the|my|and)\s+)*\S+(?:\s\S+)?\s+(?:was|were|cost|ran(?:\s+me)?|came\s+(?:out\s+)?to)\s+(?:me\s+)?\$?\d/i.test(added[1]!) && !/\s(?:to|on|in|into|onto|for|as|under|with)\s/i.test(added[1]!) && added[1]!.split(/\s+/).length <= 6 && !/\bsubscription\b/i.test(added[1]!) && !/^(?:up|an?\s+(?:new\s+)?(?:task|event|note|reminder|bill|contact|person|goal|project|list|decision|area)|(?:task|event|note|reminder|bill|contact|goal|project|decision|area)s?)\b/i.test(added[1]!)) return added[1]!;
   return asBill(line) ?? dayHolds(line) ?? line;
 }
 

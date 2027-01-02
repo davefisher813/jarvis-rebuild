@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useUserId } from "../data/NotesProvider";
-import { handed, owedToday, useHandover, useHandoverOn, type Handing } from "../deliver/handover";
+import { dismissHandover, handed, owedToday, useHandover, useHandoverOn, type Handing } from "../deliver/handover";
 import { noteOpen } from "../deliver/opens";
 import { needsSays } from "../deliver/words";
 import { useWaiting } from "../shell/useWaiting";
@@ -81,11 +81,19 @@ export default function HandoverLine({ hold, said, open, onUp }: {
   const up = !!line, tell = useRef(onUp);
   tell.current = onUp;
   useEffect(() => { tell.current?.(up); }, [up]);
+  const current = useRef({ owner, h, said });
+  current.current = { owner, h, said };
   if (!line) return null;
-  const away = () => { handed(owner, line, today); show(null); };
+  let restore: (() => boolean) | undefined;
+  const away = () => { restore = dismissHandover(owner, line, today); show(null); };
+  const back = () => {
+    const now = current.current;
+    if (now.owner !== owner || todayISO() !== today || now.said !== said) return;
+    if (restore?.() && now.h?.about === line.about && now.h.sign === line.sign) arm(true);
+  };
   const go = () => { handed(owner, line, today); show(null); open(); };
   return (
-    <SwipeAway id={"handover:" + line.about} sign={line.sign} label="What Needs You" onAway={away} className="email-note quiet" role="status" data-handover="" data-lane={line.lane}>
+    <SwipeAway id={"handover:" + line.about} sign={line.sign} label="What Needs You" onAway={away} onBack={back} className="email-note quiet" role="status" data-handover="" data-lane={line.lane}>
       <LineGlyph name="task" />
       <span className="handover-says">
         {count > 0 && <>{needsSays(count)} </>}{count > 1 ? "Start with " : ""}<span className="said-name" {...pressable(go)}>{titleCase(line.title)}</span>{line.why && <>{line.holds ? ": " : ", "}{line.why}</>}.

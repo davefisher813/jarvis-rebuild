@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import SignIn from "./SignIn";
 import { EMAIL_CODE } from "../auth/emailCode";
+import type { Passkeys } from "../auth/passkeys";
 
 // S3-Q18 (2026-09-04): SignIn had no test file before this one. Three
 // separate gaps closed here: no Forgot Password anywhere, and the Terms /
@@ -167,7 +168,7 @@ describe("SignIn: Apple and the magic link", () => {
     fireEvent.change(screen.getByPlaceholderText("you@email.com"), { target: { value: "dave@example.com" } });
     fireEvent.click(screen.getByText("Email Me a Link"));
     await waitFor(() => expect(signInWithEmail).toHaveBeenCalledWith("dave@example.com"));
-    expect(screen.getByText(/Check your email for a sign-in link/)).toBeInTheDocument();
+    expect(screen.getByText(/Check your email · Type its code here, or open its link/)).toBeInTheDocument();
   });
 
   it("asks for the address before sending, instead of sending nothing", () => {
@@ -199,20 +200,22 @@ describe("SignIn: Apple and the magic link", () => {
 
 // SIGNING IN WITH THE CODE FROM THE EMAIL (Dave, 25 December 2026: "Set it up"). The link opens in Safari, which cannot sign in the app on
 // his Home Screen; the code can.
+// The switch is on since Alfred reported the line in the sign-in email (1 January 2027). Turning it off gives back the page as it was.
 it("with the code switched off, sending the email leaves the page as it was", async () => {
-  expect(EMAIL_CODE.on).toBe(false);
-  openEmailSignIn();
-  fireEvent.change(screen.getByPlaceholderText("you@email.com"), { target: { value: "dave@example.com" } });
-  fireEvent.click(screen.getByText("Email Me a Link"));
-  await screen.findByText(/Check your email for a sign-in link/);
-  expect(screen.queryByLabelText("Code From the Email")).toBeNull();
-  expect(screen.getByText("Email Me a Link")).toBeInTheDocument();
-  expect(localStorage.getItem("jarvis.signin.sent.v1")).toBeNull();
+  expect(EMAIL_CODE.on).toBe(true);
+  EMAIL_CODE.on = false;
+  try {
+    openEmailSignIn();
+    fireEvent.change(screen.getByPlaceholderText("you@email.com"), { target: { value: "dave@example.com" } });
+    fireEvent.click(screen.getByText("Email Me a Link"));
+    await screen.findByText(/Check your email for a sign-in link/);
+    expect(screen.queryByLabelText("Code From the Email")).toBeNull();
+    expect(screen.getByText("Email Me a Link")).toBeInTheDocument();
+    expect(localStorage.getItem("jarvis.signin.sent.v1")).toBeNull();
+  } finally { EMAIL_CODE.on = true; }
 });
 
 describe("the code from the email", () => {
-  beforeEach(() => { EMAIL_CODE.on = true; });
-  afterEach(() => { EMAIL_CODE.on = false; });
   const box = () => screen.getByLabelText("Code From the Email") as HTMLInputElement;
   async function sent() {
     openEmailSignIn();
@@ -282,5 +285,73 @@ describe("the code from the email", () => {
     fireEvent.change(screen.getByPlaceholderText("you@email.com"), { target: { value: "other@example.com" } });
     expect(screen.queryByLabelText("Code From the Email")).not.toBeInTheDocument();
     expect(screen.getByText("Email Me a Link")).toBeInTheDocument();
+  });
+});
+
+// PASSKEYS (his pick fine:49: "Passkey plus email fallback"). The button is drawn only on the sign-in server's own yes, and email is
+// always there beside it.
+describe("Sign In With a Passkey", () => {
+  function keys(over: Partial<Record<keyof Passkeys, unknown>> = {}) {
+    const k = {
+      can: vi.fn(() => true), usedHere: vi.fn(() => false), offered: vi.fn(async () => "on"),
+      signIn: vi.fn(async () => ({ ok: true })), list: vi.fn(), add: vi.fn(), remove: vi.fn(), ...over,
+    };
+    return k as unknown as Passkeys & typeof k;
+  }
+
+  it("is not drawn when the server has passkeys switched off, or gave no answer", async () => {
+    appleEnabled = false;
+    for (const answer of ["off", "unknown"]) {
+      const k = keys({ offered: vi.fn(async () => answer) });
+      const { unmount } = render(<SignIn passkeys={k} />);
+      await waitFor(() => expect(k.offered).toHaveBeenCalled());
+      expect(screen.queryByText("Sign In With a Passkey")).toBeNull();
+      expect(screen.getByText("Continue with Email").closest("button")).toHaveClass("btn-primary");
+      unmount();
+    }
+  });
+
+  it("on a new phone it stands under email, which stays the filled button", async () => {
+    appleEnabled = false;
+    render(<SignIn passkeys={keys()} />);
+    const b = (await screen.findByText("Sign In With a Passkey")).closest("button")!;
+    expect(b).toHaveClass("btn-secondary");
+    expect(screen.getByText("Continue with Email").closest("button")).toHaveClass("btn-primary");
+    const all = screen.getAllByRole("button").map((x) => x.textContent?.trim());
+    expect(all.indexOf("Continue with Email")).toBeLessThan(all.indexOf("Sign In With a Passkey"));
+  });
+
+  it("on a phone that has signed in by passkey it leads and is the one filled button, with email still under it", async () => {
+    render(<SignIn passkeys={keys({ usedHere: vi.fn(() => true) })} />);
+    const b = (await screen.findByText("Sign In With a Passkey")).closest("button")!;
+    expect(b).toHaveClass("btn-primary");
+    expect(screen.getByText("Continue with Apple").closest("button")).toHaveClass("btn-secondary");
+    expect(screen.getByText("Continue with Email").closest("button")).toHaveClass("btn-secondary");
+    expect(document.querySelectorAll(".signin-actions .btn-primary")).toHaveLength(1);
+    expect(screen.getAllByRole("button")[0]).toBe(b);
+  });
+
+  it("a tap signs in and says nothing: the session arrives by itself", async () => {
+    const k = keys();
+    render(<SignIn passkeys={k} />);
+    fireEvent.click(await screen.findByText("Sign In With a Passkey"));
+    await waitFor(() => expect(k.signIn).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByText("Sign In With a Passkey").closest("button")).not.toBeDisabled());
+    expect(document.querySelector(".input-error")).toBeNull();
+  });
+
+  it("no passkey used says so and points at email, and the button stays", async () => {
+    render(<SignIn passkeys={keys({ signIn: vi.fn(async () => ({ ok: false, why: "cancelled" })) })} />);
+    fireEvent.click(await screen.findByText("Sign In With a Passkey"));
+    expect(await screen.findByText("No Passkey Was Used \u00b7 Try Again or Continue With Email")).toBeInTheDocument();
+    expect(screen.getByText("Sign In With a Passkey")).toBeInTheDocument();
+    expect(screen.getByText("Continue with Email")).toBeInTheDocument();
+  });
+
+  it("a server that switched passkeys off takes the button away and says to use email", async () => {
+    render(<SignIn passkeys={keys({ signIn: vi.fn(async () => ({ ok: false, why: "off" })) })} />);
+    fireEvent.click(await screen.findByText("Sign In With a Passkey"));
+    expect(await screen.findByText("Passkeys Are Not Switched On Yet \u00b7 Continue With Email")).toBeInTheDocument();
+    expect(screen.queryByText("Sign In With a Passkey")).toBeNull();
   });
 });

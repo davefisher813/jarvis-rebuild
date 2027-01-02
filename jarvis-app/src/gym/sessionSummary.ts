@@ -1,6 +1,6 @@
 import type { Exercise, Program, SetEntry, SetLog, Workout, WorkoutExercise } from "./types";
 import { lastSessionFor, receiptFor } from "./prs";
-import { beats, formatSet, inUnit, loadStyleOf, scoreOf } from "./measures";
+import { beats, formatSet, inUnit, loadStyleOf, scoreOf, shortSet } from "./measures";
 import { sameLift, liftRef } from "./identity";
 import { suggestFor, type SuggestOptions } from "./progression";
 import { nextDayFor } from "./nextDay";
@@ -19,7 +19,7 @@ import { shortDate } from "../shared/dateFormat";
 // is no reading of the person anywhere here.
 
 export interface LiftLine { key: string; name: string; best: boolean; facts: string[] }
-export interface NextLine { key: string; name: string; facts: string[] }
+export interface NextLine { key: string; name: string; facts: string[]; /** The step rule leaves this one to him on the day. */ call?: boolean }
 export interface SessionSummary {
   title: string;
   /** Working sets he did. */
@@ -58,18 +58,34 @@ const trim = (n: number) => String(Number(n.toFixed(2)));
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
 /** The best of some sets, counted the way the lift is counted: on an assisted machine the lighter number is the better one. */
-const best = (e: WorkoutExercise, sets: readonly SetLog[]): SetLog | null => {
+export const bestSet = (e: WorkoutExercise, sets: readonly SetLog[]): SetLog | null => {
   const style = loadStyleOf(e);
   return sets.reduce<SetLog | null>((b, s) => (s.skipped || !scoreOf(e.kind, s, e.unit, style) || (b && !beats(e.kind, s, b, {}, { of: style, than: style })) ? b : s), null);
 };
 
+/** THE WORKOUT IN ONE LINE (drawing A, 30 December 2026): its first two lifts with a number, each with its best set. The name is cut to
+ *  the word he would say ("Bench 185 × 5"), never when that would make two lifts read the same. */
+export function headLifts(w: Workout): string[] {
+  const said = w.data.exercises.flatMap((e) => {
+    const top = e.skipped ? null : bestSet(e, e.sets.filter((s) => !s.warmup && !s.drop));
+    return top ? [{ name: liftTitle(e.name), set: shortSet(e, top) }] : [];
+  }).slice(0, 2);
+  const short = said.map((x) => sayLift(x.name));
+  return said.map((x, i) => `${new Set(short).size === short.length ? short[i] : x.name} ${x.set}`);
+}
+/** "Incline Dumbbell Press" is "Incline", "Barbell Row" is "Row". A press named for its muscle or machine keeps the word: "Leg" is no lift. */
+export function sayLift(name: string): string {
+  const bare = name.replace(/\b(?:Barbell|Dumbbell|Kettlebell|Cable|Machine|Smith)\b/g, " ").replace(/\s+/g, " ").trim();
+  return bare.replace(/^((?:Incline |Decline )?Bench|Incline|Decline) Press$/, "$1") || name;
+}
+
 function against(e: WorkoutExercise, before: Workout[], dayId: string): string[] | null {
-  const top = best(e, e.sets);
+  const top = bestSet(e, e.sets);
   if (!top) return e.kind === "done" && e.sets.some((s) => s.done && !s.skipped) ? ["Done"] : null;
   const said = lineCase(formatSet(e, top));
   const hit = lastSessionFor(before, e, e.kind, { preferDayId: dayId });
   // Both numbers in this workout's unit, or 100 kg against 225 lb reads as a change it was not.
-  const was = hit ? best(e, hit.sets.map((s) => inUnit(e.kind, s, hit.fx.unit, e.unit))) : null;
+  const was = hit ? bestSet(e, hit.sets.map((s) => inUnit(e.kind, s, hit.fx.unit, e.unit))) : null;
   if (!hit || !was) return [said, "First Time Logged"];
   const on = shortDate(hit.date), then = lineCase(formatSet(e, was));
   if (then === said) return [said, `Same as ${on}`];
@@ -96,14 +112,18 @@ function planned(e: WorkoutExercise, w: Workout, programs: Program[]): { ex: Exe
   return { ex: { id: exerciseId, name, kind, sets: e.plan, ...(unit ? { unit } : {}), ...(timeUnit ? { timeUnit } : {}), ...(exerciseKey ? { exerciseKey } : {}), ...(equipment ? { equipment } : {}), ...(counted ? { counted } : {}), ...(sided ? { sided } : {}) } as Exercise, backOff: false };
 }
 
+/** The lifts that beat a best in this workout. A first time has nothing to beat, so it is not one. The history's count and this page's own
+ *  sentence both read it here, so the list never promises a best the workout does not show. */
+export const newBests = (w: Workout, before: Workout[]) =>
+  receiptFor(w.data.exercises, before, w.data.startedAt, w.data.endedAt, w.data.pausedMs ?? 0).prs.filter((h) => h.from !== null);
+
 export function sessionSummary(o: SummaryInput): SessionSummary {
   const { workout: w, today } = o;
   const all = [...o.workouts.filter((x) => x.id !== w.id), w].sort(order);
   const at = all.findIndex((x) => x.id === w.id);
   const before = all.slice(0, at), after = all.slice(at + 1);
   const did = w.data.exercises.filter((e) => !e.skipped && e.sets.some((s) => !s.skipped));
-  const hits = o.celebrations === false ? [] : receiptFor(w.data.exercises, before, w.data.startedAt, w.data.endedAt, w.data.pausedMs ?? 0).prs.filter((h) => h.from !== null);
-  // A first time has nothing to beat, so its line says First Time Logged and it is not counted as a new best.
+  const hits = o.celebrations === false ? [] : newBests(w, before);
   const sets = did.reduce((n, e) => n + e.sets.filter(done).length, 0);
   const dur = durationOf(w.data);
   const timed = !w.data.backdated && w.data.endedAt - w.data.startedAt >= 60_000;
@@ -125,7 +145,7 @@ export function sessionSummary(o: SummaryInput): SessionSummary {
     const s = suggestFor(all, p.ex, o.options(p.ex, { dayId: w.data.dayId, today, ...(p.backOff ? { backOffWeek: true } : {}) }));
     if (!s) return;
     const open = lineCase(formatSet(p.ex, s.next));
-    next.push({ key, name, facts: s.kind === "stall" ? ["Your Call on the Day", s.reason[1]!] : [open, s.reason[1]!] });
+    next.push({ key, name, ...(s.kind === "stall" ? { call: true, facts: ["Your Call on the Day", s.reason[1]!] } : { facts: [open, s.reason[1]!] }) });
     lighter ||= !!s.lighter;
   });
 

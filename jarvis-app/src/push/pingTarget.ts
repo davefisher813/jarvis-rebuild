@@ -9,6 +9,8 @@
 //   /?open=hub&what=question&id=<uuid>     the Hub, that question's own sheet
 //   /?open=hub&what=request&id=<uuid>      the Hub, that request's own card
 //   /?open=hub&what=trouble&id=<uuid>      Needs You, at that line
+//   /?open=needs                           Needs You itself (0112: two events about to overlap lead that page)
+//   /?open=hub&what=digest&id=<uuid>       Needs You, his morning report opened (0114; today/MorningReport.tsx)
 //
 // `open` is still the place, so a phone running an older build of the app lands where it always did. An address with no id, or one
 // whose kind does not belong in its place, is the place and no more. Nothing here grants anything: a tap opens a page.
@@ -16,14 +18,15 @@
 // Pure, and shared by the sender (api/_pingWorker.ts builds the address) and the phone (push/usePhonePings.ts reads it). What a tap
 // still owes the screen is push/pingOwed.ts.
 
-export type PingPlace = "room" | "hub";
-export type ThingKind = "message" | "question" | "request" | "trouble";
+/** needs: the Needs You page itself, for a moment his phone left the server (0112) that has no id the server could name, a clash. */
+export type PingPlace = "room" | "hub" | "needs";
+export type ThingKind = "message" | "question" | "request" | "trouble" | "digest";
 export interface PingThing { kind: ThingKind; id: string }
 export interface PingTarget { place: PingPlace; thing: PingThing | null }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The place each kind's alert has always pointed at (0092, owner_ping_words). */
-const PLACE: Readonly<Record<ThingKind, PingPlace>> = { message: "room", question: "hub", request: "hub", trouble: "hub" };
+const PLACE: Readonly<Record<ThingKind, PingPlace>> = { message: "room", question: "hub", request: "hub", trouble: "hub", digest: "hub" };
 const isKind = (k: unknown): k is ThingKind => typeof k === "string" && Object.prototype.hasOwnProperty.call(PLACE, k);
 
 function params(url: string): URLSearchParams | null {
@@ -33,7 +36,7 @@ function params(url: string): URLSearchParams | null {
 /** Where an alert's address points, or null for anything else. Only the two places a ping is ever about. */
 export function placeOf(url: string): PingPlace | null {
   const open = params(url)?.get("open");
-  return open === "room" || open === "hub" ? open : null;
+  return open === "room" || open === "hub" || open === "needs" ? open : null;
 }
 
 /** The place, and the one thing in it when the address names one that belongs there. */
@@ -62,12 +65,14 @@ export const PING_WORDS = {
     question: "That Question Is No Longer Waiting",
     request: "That Request Is No Longer Waiting",
     trouble: "That Is No Longer Waiting on You",
+    digest: "That Report Is No Longer Waiting",
   },
   unread: {
     message: "Couldn’t Open That Message",
     question: "Couldn’t Open That Question",
     request: "Couldn’t Open That Request",
     trouble: "Couldn’t Open What Needs You",
+    digest: "Couldn’t Open Your Morning Report",
   },
   again: "Try Again",
 } as const satisfies { gone: Record<ThingKind, string>; unread: Record<ThingKind, string>; again: string };

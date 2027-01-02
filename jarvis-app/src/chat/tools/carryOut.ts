@@ -6,7 +6,8 @@
 // record as it was at that moment. A change of several parts does what it can and says what it could not; `rest` is that remainder, exactly,
 // so trying again never does a finished part twice.
 
-import type { TaskData } from "../../notes/types";
+import type { NoteData, TaskData } from "../../notes/types";
+import { linesIn } from "../../notes/docModel";
 import type { EventData } from "../../schedule/types";
 import type { PlannedSave, SavedEntity } from "../../paste/smartPaste";
 import type { SetLogged } from "../../capture/logSpokenSet";
@@ -23,6 +24,7 @@ import type { Executed } from "./execute";
 import { DELETED_WORD, RESTORED_WORD, deletedNoun, eventFacts, sameEvent, sameTask, taskFacts, type AppChange, type DeletedOf, type RestoredOf } from "./changes";
 import { EDIT_NOUN, editReceipt, fieldsOf, saysOf, type EditOf, type RecordSet } from "./edits";
 import { isOther, otherSays, otherSubject, type OtherChange } from "./otherChanges";
+import { writtenLine, type Written } from "./written";
 import { fingerprint, playSteps, type StepKind, type UndoStep } from "./undoSteps";
 
 type Logged = Pick<SetLogged, "where" | "name" | "at">;
@@ -32,7 +34,7 @@ export interface OwnWrites {
   /** A record as it is now, or null. */
   read(of: StepKind, id: string): Promise<unknown>;
   /** A thing his words saved, as it is now. undefined for a kind that is not read back. */
-  readSaved(s: SavedEntity): Promise<unknown>;
+  readSaved(s: SavedEntity): Promise<Written | null | undefined>;
   save(p: PlannedSave): Promise<{ saved: SavedEntity[]; /** The Brain has no room for it. */ full?: true; /** Why Money would not take it. */ note?: string }>;
   unsave(s: SavedEntity): Promise<void>;
   drop(of: StepKind, id: string): Promise<void>;
@@ -46,6 +48,8 @@ export interface OwnWrites {
   putOther(c: OtherChange, id: string, was: Record<string, unknown> | null): Promise<boolean | "changed">;
   /** One line of a note's list checked, or unchecked. False when no such line is there. */
   tick(id: string, line: string, done: boolean): Promise<boolean>;
+  /** One line of a note said another way, taken out, or put back in (NotesService.rewordLine). False when no line reads that way any more. */
+  reword(id: string, line: string, to: string, after?: string): Promise<boolean>;
   /** Lines on the end of a note; `make` starts one under this id first. The note's id, or null. */
   addLines(id: string, title: string, lines: string[], make: boolean): Promise<string | null>;
   cut(id: string, lines: string[]): Promise<boolean>;
@@ -85,6 +89,9 @@ export interface OwnWrites {
 
 const failed = (message: string): Executed => ({ ok: false, message });
 const OFFLINE = "Couldn't Save · Check Your Connection";
+/** A look at the record that failed says nothing about the record. It is never called gone (undefined: not reached. null: it is not there). */
+const NOT_REACHED = "Couldn\u2019t Reach It · Nothing Was Changed";
+const seen = (own: OwnWrites, of: StepKind, id: string): Promise<unknown> => own.read(of, id).catch(() => undefined);
 const at = (hhmm: string) => { const t = fmtTime(hhmm); return `${t.time} ${t.ap}`; };
 const dayOf = (s: { date: string; start: string }) => slotWords(s).split(",").slice(0, 2).join(",");
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : one + "s"}`;
@@ -94,12 +101,14 @@ const rings = (r: RecordRef, yes: boolean): RecordRef => (yes ? { ...r, as: "rem
 /** What several saved things of one kind are called. */
 const SEVERAL: Record<string, string> = { task: "Tasks", reminder: "Reminders", event: "Events", note: "Notes", person: "Contacts", decision: "Decisions" };
 
-type Done = { receipt: string; toast: string; refs: RecordRef[]; steps: UndoStep[]; /** The line once it is undone. */ back: string; rest?: AppChange };
+type Done = { receipt: string; toast: string; refs: RecordRef[]; steps: UndoStep[]; /** The line once it is undone. */ back: string; rest?: AppChange; written?: PlannedSave[]; unverified?: true };
 const done = (own: OwnWrites, d: Done): Executed => ({
   ok: true, receipt: d.receipt, toast: d.toast, refs: d.refs, back: d.back,
   undo: async () => { await playSteps(d.steps, own); },
   ...(d.steps.length ? { kept: { kind: "steps" as const, steps: d.steps } } : {}),
   ...(d.rest ? { rest: d.rest } : {}),
+  ...(d.written ? { written: d.written } : {}),
+  ...(d.unverified ? { unverified: true } : {}),
 });
 
 export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> {
@@ -112,7 +121,8 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
       let why = "";
       for (const t of c.tasks) {
         // Exactly what the card showed: one that changed while it waited is left where it is.
-        const now = await own.read("task", t.id).catch(() => null) as TaskData | null;
+        const now = await seen(own, "task", t.id) as TaskData | null | undefined;
+        if (now === undefined) { why = NOT_REACHED; continue; }
         if (!now) { why = "That task is gone · Nothing was changed"; continue; }
         if (!sameTask(taskFacts(now), t.was)) { why = "That task changed since this card was drawn · Nothing was changed"; continue; }
         try { await own.drop("task", t.id); gone.push({ id: t.id, data: now }); } catch { why = "Couldn't delete that · Nothing was deleted"; break; }
@@ -179,7 +189,8 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
       const gone: { id: string; data: EventData }[] = [];
       let why = "Not Saved · Check the Event";
       for (const e of c.events) {
-        const now = await own.read("event", e.id).catch(() => null) as EventData | null;
+        const now = await seen(own, "event", e.id) as EventData | null | undefined;
+        if (now === undefined) { why = NOT_REACHED; continue; }
         if (!now) { why = "That Event Is Gone · Nothing Was Changed"; continue; }
         if (!sameEvent(eventFacts(now), e.was)) { why = "That Event Changed Since the Card · Nothing Was Changed"; continue; }
         try { await own.drop("event", e.id); gone.push({ id: e.id, data: now }); } catch { break; }
@@ -229,8 +240,8 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
       const now = await own.read(c.of, c.id) as (TaskData & EventData) | null;
       if (!now) return failed(c.of === "task" ? "That task is gone · Nothing was changed" : "That Event Is Gone · Nothing Was Changed");
       const words = c.of === "task" ? "text" : "title", title = c.of === "task" ? now.text : now.title;
-      const change: Record<string, unknown> = c.fix.kind === "retitle" ? { [words]: c.fix.title } : { personId: c.fix.kind === "person" ? c.fix.personId : null };
-      const was: Record<string, unknown> = c.fix.kind === "retitle" ? { [words]: title } : { personId: now.personId ?? null };
+      const change: Record<string, unknown> = c.fix.kind === "retitle" ? { [words]: c.fix.title, ...(c.fix.personId !== undefined ? { personId: c.fix.personId } : {}) } : { personId: c.fix.kind === "person" ? c.fix.personId : null };
+      const was: Record<string, unknown> = c.fix.kind === "retitle" ? { [words]: title, ...(c.fix.personId !== undefined ? { personId: now.personId ?? null } : {}) } : { personId: now.personId ?? null };
       if (!await own.fields(c.of, c.id, change)) return failed("Couldn't Save · Check Your Connection");
       const name = c.fix.kind === "retitle" ? c.fix.title : title;
       return done(own, {
@@ -277,7 +288,9 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
       const kind = c.of === "reminder" ? "task" : c.of;
       // Back already (his other phone, or a second tap): that is what was asked for.
       const here = kind === "person" || kind === "decision" ? null : await own.read(kind, c.id).catch(() => null) as { deletedAt?: unknown } | null;
-      if (!(here && !here.deletedAt) && !await own.unTrash(c.of, c.id).catch(() => false)) return failed(`That ${RESTORED_WORD[c.of]} Is Not in the Trash Now · Nothing Was Changed`);
+      const back = here && !here.deletedAt ? true : await own.unTrash(c.of, c.id).catch(() => undefined);
+      if (back === undefined) return failed(NOT_REACHED);
+      if (!back) return failed(`That ${RESTORED_WORD[c.of]} Is Not in the Trash Now · Nothing Was Changed`);
       return done(own, { receipt: `Put Back: ${c.title}`, toast: `Put Back: ${c.title}`, refs: [rings(ref(kind, c.id, c.title), c.of === "reminder")],
         steps: [{ act: "trash", of: c.of, id: c.id, name: c.title }], back: `Undone · ${c.title} Is Deleted Again` });
     }
@@ -339,10 +352,12 @@ async function edit(c: Extract<AppChange, { kind: "edit" }>, own: OwnWrites): Pr
   const made: { id: string; name: string; was: Record<string, unknown>; rings: boolean }[] = [], missed: typeof c.items = [], already: string[] = [];
   let why = "", next: string | undefined;
   for (const item of c.items) {
-    const now = await own.read(c.of, item.id).catch(() => null) as (TaskData & EventData) | null;
+    const now = await seen(own, c.of, item.id) as (TaskData & EventData) | null | undefined;
+    if (now === undefined) { why = NOT_REACHED; continue; }
     if (!now) { why = GONE[c.of]; continue; }
     const name = c.of === "task" ? now.text : c.of === "expense" ? (now as unknown as { merchant: string }).merchant : c.of === "bill" ? (now as unknown as { vendor: string }).vendor : now.title || "Untitled";
     if (name !== item.title) { why = `That ${EDIT_NOUN[c.of]} Changed Since · Nothing Was Changed`; continue; }
+    if (c.set.act === "reword" && !linesIn(now as unknown as NoteData).includes(c.set.line)) { why = "That Line Changed Since · Nothing Was Changed"; continue; }
     const was = Object.fromEntries(fieldsOf(c.of, c.set, !!now.reminder).map((k) => [k, (now as unknown as Record<string, unknown>)[k] ?? null]));
     const r = await own.edit(c.of, item.id, c.set).catch(() => null);
     if (!r?.ok) { why = OFFLINE; missed.push(item); continue; }
@@ -355,7 +370,7 @@ async function edit(c: Extract<AppChange, { kind: "edit" }>, own: OwnWrites): Pr
   const words = editReceipt(c.set, names, next, c.of, made.every((m) => m.rings)), set = c.set;
   return done(own, {
     receipt: words + (lost ? `\n${lost} Not Changed · ${why}` : ""), toast: words.split("\n")[0]!, refs: made.map((m) => rings(ref(c.of, m.id, c.set.act === "rename" ? c.set.to : m.name), c.set.act !== "unring" && (m.rings || (c.of === "task" && c.set.act === "remind")))),
-    steps: await Promise.all(made.map(async (m): Promise<UndoStep> => (set.act === "tick" && c.of === "note" ? { act: "tick", id: m.id, name: m.name, line: set.line, done: !set.done } : { act: "fields", of: c.of, id: m.id, name: m.name, data: m.was, ...(await v(own, c.of, m.id)) }))),
+    steps: await Promise.all(made.map(async (m): Promise<UndoStep> => (set.act === "tick" && c.of === "note" ? { act: "tick", id: m.id, name: m.name, line: set.line, done: !set.done } : set.act === "reword" ? { act: "reword", id: m.id, name: m.name, line: set.to, to: set.line, ...(set.after ? { after: set.after } : {}) } : { act: "fields", of: c.of, id: m.id, name: m.name, data: m.was, ...(await v(own, c.of, m.id)) }))),
     back: names.length === 1 ? `Undone · ${names[0]} Is as It Was` : `Undone · ${names.length} Put Back`,
     ...(missed.length ? { rest: { ...c, items: missed } } : {}),
   });
@@ -363,7 +378,8 @@ async function edit(c: Extract<AppChange, { kind: "edit" }>, own: OwnWrites): Pr
 
 /** How often an event comes back, from its next day on. What has been keeps the way it had, so a season of practices is not rewritten. */
 async function comeBack(item: { id: string; title: string }, set: Extract<RecordSet, { act: "repeat" }>, own: OwnWrites): Promise<Executed> {
-  const now = await own.read("event", item.id).catch(() => null) as EventData | null;
+  const now = await seen(own, "event", item.id) as EventData | null | undefined;
+  if (now === undefined) return failed(NOT_REACHED);
   if (!now) return failed(GONE.event);
   if (now.title !== item.title) return failed("That Event Changed Since · Nothing Was Changed");
   const series = await own.repeatFrom(item.id, set).catch(() => null);
@@ -379,7 +395,8 @@ async function comeBack(item: { id: string; title: string }, set: Extract<Record
 /** One day of a repeat, changed by itself ("Thursday's practice is at Lincoln Park instead"): it leaves the repeat for that day and stands on its own
  *  with the change in it, as "Just This One" does on the calendar. The rest stay as they were. */
 async function editOne(c: Extract<AppChange, { kind: "edit" }>, day: string, own: OwnWrites): Promise<Executed> {
-  const item = c.items[0]!, now = await own.read("event", item.id).catch(() => null) as EventData | null, set = c.set;
+  const item = c.items[0]!, now = await seen(own, "event", item.id) as EventData | null | undefined, set = c.set;
+  if (now === undefined) return failed(NOT_REACHED);
   if (!now) return failed(GONE.event);
   if (now.title !== item.title) return failed("That Event Changed Since · Nothing Was Changed");
   const title = set.act === "rename" ? set.to : now.title;
@@ -403,26 +420,33 @@ async function editOne(c: Extract<AppChange, { kind: "edit" }>, day: string, own
 const dayCopy = (e: EventData) => ({ ...(e.category ? { category: e.category } : {}), ...(e.location ? { location: e.location } : {}), ...(typeof e.remindMin === "number" ? { remindMin: e.remindMin } : {}), ...carriedFields(e) });
 
 async function save(c: Extract<AppChange, { kind: "save" }>, own: OwnWrites): Promise<Executed> {
-  const saved: SavedEntity[] = [], missed: PlannedSave[] = [];
-  let full = false, note: string | undefined, lost = false;
+  const saved: SavedEntity[] = [], kept: PlannedSave[] = [], missed: PlannedSave[] = [], steps: UndoStep[] = [];
+  let full = false, note: string | undefined, lost = false, unverified = false;
   const ringing = new Set<string>();
   for (const p of c.plan) {
-    try {
-      const r = await own.save(p);
-      if (r.full) full = true;
-      if (r.note) note = r.note;
-      if (r.saved.length) saved.push(...r.saved); else missed.push(p);
-      if (p.kind === "task" && p.result?.reminder) for (const s of r.saved) if (s.kind === "task") ringing.add(s.id);
-    } catch { missed.push(p); lost = true; }
+    let r;
+    try { r = await own.save(p); }
+    catch { missed.push(p); lost = true; continue; }
+    if (r.full) full = true;
+    if (r.note) note = r.note;
+    if (!r.saved.length) { missed.push(p); continue; }
+    for (const entity of r.saved) {
+      const row = await own.readSaved(entity).catch(() => null);
+      if (row === null) unverified = true;
+      const line = writtenLine(p, entity, row);
+      const s = { ...entity, title: line.title };
+      if (line.result?.reminder) ringing.add(s.id);
+      saved.push(s);
+      kept.push(line);
+      const print = await fingerprint(row);
+      steps.push({ act: "unsave", entity: s, ...(print ? { v: print } : {}) });
+    }
   }
-  if (!saved.length) return failed(full ? "The Brain is full · Prune it in What HAiGEN Knows" : lost ? OFFLINE : note ?? "Nothing to save in that");
+  if (!saved.length) {
+    const why = full ? "The Brain is full · Prune it in What HAiGEN Knows" : lost ? OFFLINE : note ?? "Nothing to save in that";
+    return failed(c.plan.length === 1 ? why : [why, ...missed.map((p) => `Not Saved: ${p.title}`)].join("\n"));
+  }
   const names = { area: (id: string) => c.names?.[id], person: (id: string) => c.names?.[id] };
-  const kept = c.plan.filter((p) => !missed.includes(p));
-  const steps: UndoStep[] = [];
-  for (const s of saved) {
-    const print = await fingerprint(await own.readSaved(s).catch(() => undefined));
-    steps.push({ act: "unsave", entity: s, ...(print ? { v: print } : {}) });
-  }
   const first = saved[0]!, one = saved.length === 1 || sameThings(kept).length === 1;
   // SEVERAL AT ONCE, AND THE RECEIPT SAYS WHAT THEY ARE (Dave, 28 December 2026: a receipt says what kind of thing it made). "Saved 2 items" named no kind
   // and had no link that did. All of one kind are called that; a mix is still counted as items, with each line under it.
@@ -432,7 +456,7 @@ async function save(c: Extract<AppChange, { kind: "save" }>, own: OwnWrites): Pr
     ...missed.map((p) => `Not Saved: ${p.title}${full && p.kind === "fact" ? " · The Brain is full" : ""}`),
   ];
   return done(own, {
-    receipt: lines.join("\n"), toast: one ? "Saved" : many,
+    receipt: lines.join("\n"), toast: one ? "Saved" : many, written: kept, ...(unverified ? { unverified: true } : {}),
     refs: saved.map((s) => rings(ref(s.kind, s.id, s.title), ringing.has(s.id))), steps,
     back: "Undone · Nothing Is Saved",
     ...(missed.length ? { rest: { ...c, plan: missed } } : {}),
@@ -449,11 +473,13 @@ async function move(c: Move, now: EventData, own: OwnWrites): Promise<Executed> 
   return moved(c, now, own);
 }
 
+/** How long it is, in minutes. One with no end has none. */
+const lasts = (s: Slot): number => (s.end ? (Number(s.end.slice(0, 2)) * 60 + Number(s.end.slice(3)) - Number(s.start.slice(0, 2)) * 60 - Number(s.start.slice(3)) + 1440) % 1440 : 0);
 /** What is said of a move once the event stands where he asked for it, and the way back to where the card found it. */
 async function moved(c: Move, now: EventData, own: OwnWrites): Promise<Executed> {
   const was = slotOf(c.was), stayed = sameSlot(was, c.to);
   return done(own, {
-    receipt: stayed ? lineCase(`${now.title} Is Already ${slotWords(c.to)}`) : lineCase(`Moved ${now.title}, Now ${slotWords(c.to)}`) + "\n" + (c.instead ? "Nothing Overlaps" : `Was ${slotWords(was)}`),
+    receipt: stayed ? lineCase(`${now.title} Is Already ${slotWords(c.to)}`) : lineCase(`Moved ${now.title}, Now ${slotWords(c.to)}${lasts(c.to) !== lasts(was) && c.to.end ? ` to ${at(c.to.end)}` : ""}`) + "\n" + (c.instead ? "Nothing Overlaps" : `Was ${slotWords(was)}`),
     toast: lineCase(`Moved ${now.title}`), refs: [ref("event", c.id, now.title)],
     steps: stayed ? [] : [{ act: "fields", of: "event", id: c.id, name: now.title, data: { date: was.date, start: was.start, end: was.end ?? null }, ...(await v(own, "event", c.id)) }],
     back: lineCase(`Undone, ${now.title} Is Back to ${slotWords(was)}`),

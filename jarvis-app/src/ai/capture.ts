@@ -9,6 +9,8 @@ import type { ScheduleService } from "../schedule/ScheduleService";
 import { newConnection, type NotesService } from "../notes/NotesService";
 import { suggestCategory } from "../schedule/memory";
 import { todayISO as isoOf } from "../schedule/calendar";
+import { noDayIn } from "../paste/noDay";
+import { readWhen } from "../paste/when";
 import type { Recurrence, RepeatRule } from "../notes/types";
 import type { LedgerService } from "../money/ledger/LedgerService";
 import { fileManualBill, noteFor } from "../money/ledger/emailBill";
@@ -38,7 +40,7 @@ export interface CaptureResult {
   alternative?: "task" | "event" | "note";
   bill?: { amount: number };
   // A payment already made, filed in Money's tracker as a transaction.
-  expense?: { amountCents: number; merchant: string };
+  expense?: { amountCents: number; merchant: string; category?: string; /** What it was for, when he said that as well as where. */ what?: string };
   personId?: string;
   projectId?: string;
   // The Logging Standard, rule 3 (2026-10-17): a length read from the words.
@@ -189,6 +191,9 @@ export function localParse(text: string, today: string): CaptureResult {
   const lower = t.toLowerCase();
   const timeMatch = lower.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/) || lower.match(/\b(\d{1,2}):(\d{2})\b/);
   const hasDay = DAY_WORD.test(lower);
+  // A day said some other way ("New Year's Day at 6pm", "January 5 at 3pm") was put on today. One with no date to it stays in his words.
+  const day = hasDay ? null : readWhen(lower, today).day;
+  if (timeMatch && !hasDay && (day?.past || (!day && noDayIn(lower, today)))) return { kind: "task", title: t };
   if (timeMatch || hasDay) {
     let start: string | undefined;
     if (timeMatch) {
@@ -199,7 +204,7 @@ export function localParse(text: string, today: string): CaptureResult {
       if (ap === "am" && h === 12) h = 0;
       start = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
     }
-    return { kind: "event", title: t, date: dayToISO(lower, today), start: start ?? "09:00" };
+    return { kind: "event", title: t, date: day?.iso ?? dayToISO(lower, today), start: start ?? "09:00" };
   }
   return { kind: "task", title: t };
 }
@@ -303,7 +308,7 @@ export async function applyCapture(
   // had and the first account, the same defaults the New Transaction sheet opens on.
   if (r.kind === "task" && r.expense) {
     if (!svc.tracker) return { id: null, kind: "expense", note: "Money Isn't Available Right Now" };
-    const id = await fileTrackerPayment(svc.tracker, { merchant: r.expense.merchant, amountCents: r.expense.amountCents, date: r.date ?? today }, ...as);
+    const id = await fileTrackerPayment(svc.tracker, { merchant: r.expense.merchant, amountCents: r.expense.amountCents, date: r.date ?? today, ...(r.expense.category ? { category: r.expense.category } : {}), ...(r.expense.what ? { what: r.expense.what } : {}) }, ...as);
     return id ? { id, kind: "expense" } : { id: null, kind: "expense", note: "That Payment Could Not Be Saved" };
   }
   // A BILL IS MONEY'S, NEVER A TASK (ledger hard rule 1). A line that read as a

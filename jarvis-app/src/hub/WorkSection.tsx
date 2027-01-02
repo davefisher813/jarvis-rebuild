@@ -15,6 +15,7 @@ import { pressable } from "../shared/pressable";
 import { titleCase } from "../shared/casing";
 import { whenFacts } from "./format";
 import { REQUEST_WORDS } from "./RequestSheet";
+import { DELETE_WORDS, deleteNames, isDeleteRequest } from "./deleteRequest";
 import { FAILED_WORDS, jobSides, trackFact, trackProgress, waitsOnHim, proofCase } from "./stages";
 import { type ContinuityOverview, type Ruling, type TrackState, type WorkItem, type WorkQuestion, type WorkRequest } from "./hubClient";
 
@@ -29,7 +30,7 @@ export const WORK_WORDS = {
   yourWords: "Your Words",
   asked: (by: string) => titleCase(`Asked by ${by}`),
   overdue: "Past Its Deadline",
-  op: { "task.create": "Add a Task", "task.update": "Change a Task", "decision.capture": "Save a Decision" },
+  op: { "task.create": "Add a Task", "task.update": "Change a Task", "decision.capture": "Save a Decision", "record.delete": DELETE_WORDS.op },
   /** The rare earned line (Dave's balance rule: a benefit named when it is earned, never a running count). */
   earned: (n: number) => `${n} Pieces of Work Verified This Week`,
 } as const;
@@ -39,6 +40,8 @@ export const EARNED_AT = 3;
 
 /** What a request is about, from its own payload: the task's words, the decision's, or the task as the agent saw it. */
 export function requestSubject(r: WorkRequest): string {
+  // A delete request names records: the first by name, and how many more. The card names every one.
+  if (isDeleteRequest(r)) return deleteNames(r.payload) || r.work_title || WORK_WORDS.op[r.operation];
   const p = (r.payload ?? {}) as { text?: string; decision?: string; basis?: { text?: string } };
   return p.text ?? p.decision ?? p.basis?.text ?? r.work_title ?? WORK_WORDS.op[r.operation];
 }

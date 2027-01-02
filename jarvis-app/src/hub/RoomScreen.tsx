@@ -21,6 +21,7 @@ import { HUB_TITLE } from "./copy";
 import { type HubAgent, type RoomMessage, type RoomState, type RpcClient, type WorkRequest } from "./hubClient";
 import { JOB_WORDS, doneCard, doneToday, waitingCard } from "./jobWords";
 import type { JobUndo } from "../chat/tools/jobUndo";
+import type { DeleteUndo } from "./deleteRequest";
 import { ROOM_WORDS, bubbleWho, byDay } from "./hubWords";
 import { useKeepFoot } from "../shared/useKeepFoot";
 import { clock12 } from "../shared/clock";
@@ -30,7 +31,8 @@ import ChatBox, { type ChatBoxHandle } from "../box/ChatBox";
 import { MessageMarks, useMessageMenu } from "../chat/MessageMenu";
 import { quoteOf } from "../chat/types";
 import { useLongPress } from "../shared/useLongPress";
-import { picks, pickKey, roomDoors, REACH_WORDS, type Door } from "./doors";
+import { picks, pickKey, roomDoors, withDoor, REACH_WORDS, type Door } from "./doors";
+import { useRoomMarksSync } from "./roomMarksSync";
 import RowMenuButton from "../shared/RowMenuButton";
 import { usePicture } from "../box/usePicture";
 import { readBox, type BoxFile } from "../box/keep";
@@ -54,7 +56,7 @@ export interface RoomJobActions {
   onApprove: (r: WorkRequest) => void;
   onDecline: (r: WorkRequest) => void;
   onOpen: (r: WorkRequest) => void;
-  onUndo: (r: WorkRequest, u: JobUndo) => void;
+  onUndo: (r: WorkRequest, u: JobUndo | DeleteUndo) => void;
 }
 
 // THE ROOM AT THE FRONT (Dave, 22 December 2026, 11:38 PM: "They're going to go okay let me go in there and use all my agents in one place."
@@ -92,6 +94,9 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   // WHO HE IS TALKING TO (27 December 2026, hub/doors.ts): each named agent is one he can pick, and a connection several of them share is
   // shown as them. The names and what his message does on the way to each are the server's own (its doors, and who is here), read when the
   // Room opens and when his assistants change. A server that has no doors to tell draws his assistants as it did.
+  // His stars, pins and reactions on Room messages go with him to his other phone (0113, hub/roomMarksSync.ts). A server without it
+  // is asked once and they stay on this phone, as before.
+  useRoomMarksSync(client, owner);
   const [doors, setDoors] = useState<Door[] | null>(null);
   useEffect(() => { let on = true; void roomDoors(client).then((d) => { if (on) setDoors(d); }, () => {}); return () => { on = false; }; }, [client, live.length]);
   const choices = useMemo(() => picks(live, doors, state), [agents, doors, state]);
@@ -152,7 +157,8 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   const target = useRef({ to, name, toGone, seat, orphan }); target.current = { to, name, toGone, seat, orphan };
   // WHO CAN DO THIS (hub/roomCan.ts): his words go to the Room as always, and the app answers beside them from his tiers as read here.
   const [answers, setAnswers] = useState(() => roomAnswers(owner));
-  const known = useRef({ agents, room, state: state ?? null, behind: !!fresh?.behind }); known.current = { agents, room, state: state ?? null, behind: !!fresh?.behind };
+  const stale = offline || behind || fresh?.live === false;
+  const known = useRef({ agents, room, state, behind: stale }); known.current = { agents, room, state, behind: stale };
   const send = useCallback((m: Sent) => {
     const t = target.current;
     if (t.toGone || t.orphan) { setAskTo(true); if (t.toGone || !front) setPicking(true); return false; }
@@ -170,8 +176,9 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   // A connection several named agents share is shown as them here too, each by whether its own session is holding the line.
   const who = whoLines(live, state, now).flatMap((w) => {
     const named = choices.filter((c) => c.id === w.id && c.seat);
-    if (named.length === 0) return [w];
-    return named.map((c) => ({ ...w, id: c.key, name: c.name, ...(c.reach === "here" ? (w.state.text.startsWith("Here") ? {} : { state: { text: "Here Now" }, at: "" }) : w.state.text.startsWith("Here") ? { state: { text: "Away" }, at: "" } : {}) }));
+    // 0110: an assistant that is away and whose door the server says cannot work yet reads so, never as merely away.
+    if (named.length === 0) return [withDoor(w, choices.find((c) => c.id === w.id))];
+    return named.map((c) => withDoor({ ...w, id: c.key, name: c.name, ...(c.reach === "here" ? (w.state.text.startsWith("Here") ? {} : { state: { text: "Here Now" }, at: "" }) : w.state.text.startsWith("Here") ? { state: { text: "Away" }, at: "" } : {}) }, c));
   });
   const flags = flagLines(state, now);
   const waiting = (jobs?.waiting ?? []).map((r) => waitingCard(r, now));
@@ -273,9 +280,11 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
       </div>
       {!(front && live.length === 0 && !closed) && ((bar: ReactNode) => dock ? createPortal(bar, dock) : bar)(<div className={"" + (front ? "ruled chat-dock hub-room-front" : "chat-dock hub-room-bar")}>
         {fresh && (fresh.behind || !fresh.live) && (
-          <div role="status" {...(front ? { className: "room-fresh" } : {})}><HubFacts wrap={false} facts={fresh.behind
+          <div role="status" className={"room-update" + (front ? " room-fresh" : "")}><HubFacts wrap={false} facts={fresh.behind
             ? [{ text: STATE_WORDS.notCurrent, tone: "warn" }, fresh.readAt !== null && { text: STATE_WORDS.lastRead(clock12(new Date(fresh.readAt))) }]
-            : [{ text: STATE_WORDS.slow }]} /></div>
+            : [{ text: STATE_WORDS.slow }]} />
+            {!offline && !closed && fresh.refresh && <button type="button" className="box-live-act" onClick={fresh.refresh}>Refresh</button>}
+          </div>
         )}
         <ChatBox ref={box} boxKey={boxKey} to={picked} label={ROOM_WORDS.placeholder} placeholder={name ? ROOM_WORDS.message(name) : ROOM_WORDS.placeholder} onSend={send} note={note}
           above={front && !toGone ? <><div className="chip-row hub-room-who" role="group" aria-label={ROOM_WORDS.pickTo}>

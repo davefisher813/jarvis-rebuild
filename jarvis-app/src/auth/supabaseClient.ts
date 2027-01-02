@@ -22,5 +22,7 @@ const timed: typeof fetch = (input, init) => {
   return to.includes("/storage/") ? fetch(input, init) : quick(input, init);
 };
 
+// PASSKEYS (fine:49). The library keeps its passkey calls behind this switch and throws without it. It changes nothing else: no request
+// is made and no door is offered until auth/passkeys.ts asks, and it asks only what the sign-in server says it has switched on.
 export const supabase: SupabaseClient | null =
-  url && anonKey ? createClient(url, anonKey, { global: { fetch: timed } }) : null;
+  url && anonKey ? createClient(url, anonKey, { global: { fetch: timed }, auth: { experimental: { passkey: true } } }) : null;

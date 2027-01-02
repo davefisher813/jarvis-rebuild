@@ -1,3 +1,4 @@
+import { filterWords } from "../../search/words";
 import { KindGlyph } from "../../shared/anatomy";
 import { ENTITY_TASK } from "../../notes/types";
 import RefreshLine from "../../shared/RefreshLine";
@@ -323,7 +324,25 @@ export function TaskRow({
     setLocalDone(true);
     setBurst(true);
     setTimeout(() => setBurst(false), 650);
-    setTimeout(() => { pendingDone.current = false; setLocalDone(false); onToggle?.(item.id); }, 600);
+    // THE CHECK HOLDS UNTIL THE WRITE SETTLES (Dave, 30 December 2026: "I had
+    // to click the done box 6 times for this to clear"). This used to clear
+    // the optimistic tick at the same 600ms mark it fired the toggle, but the
+    // toggle is a read, a write and a reload: on his phone the tick filled,
+    // emptied again while the row still stood there, and read as a tap that
+    // did not take -- so he tapped again, and the extra tap flipped the task
+    // back open. Now the tick stays filled and further taps are refused until
+    // the caller's write has settled (by then the row has either moved to
+    // Done or, on a refused write, the tick clearing is the truth). A hung
+    // write cannot hold the row hostage: the guard lets go after 15s.
+    setTimeout(() => {
+      let cleared = false;
+      const clear = () => { if (cleared) return; cleared = true; pendingDone.current = false; setLocalDone(false); };
+      const guard = setTimeout(clear, 15000);
+      Promise.resolve(onToggle?.(item.id) as unknown).then(
+        () => { clearTimeout(guard); clear(); },
+        () => { clearTimeout(guard); clear(); },
+      );
+    }, 600);
   };
 
   // UP-CORE-15 (2026-09-05): SWIPE RIGHT COMPLETES. A whole-row gesture beats
@@ -955,7 +974,7 @@ export default function TasksPage({
   // the suggested task's row, so the same task is not also drawn below it.
   const suggested = momentum?.taskId ?? null;
   const listed = suggested ? items.filter((it) => it.id !== suggested) : items;
-  const shown = q ? listed.filter((it) => it.data.text.toLowerCase().includes(q)) : listed;
+  const shown = q ? filterWords(listed, q, (it) => [it.data.text, it.data.notes, ...(it.data.steps ?? []).map((step) => step.text)].join(" ")) : listed;
   const sel = useSelection(shown.map((i) => i.id));
   /** EVERY VIEW, IN ONE MENU, WITH ITS COUNT (Dave 2026-09-18: "If you drop
    *  down, make the chips drop down so everything is on one row directly

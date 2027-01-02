@@ -146,3 +146,14 @@ describe("a sentence that asks for a change at all", () => {
     }
   });
 });
+
+describe("how many, and that it is so (the stress bench, 31 December 2026)", () => {
+  const waiting = { opened: 1, waiting: 1, made: 0 }, made = { opened: 1, waiting: 0, made: 1 }, none = { opened: 0, waiting: 0, made: 0 };
+  it.each(["All seven are saved.", "All of them are on your list.", "Both have been added.", "Everything's saved.", "They're all on your calendar.", "All six tasks are on your list."])("%s is no claim to make beside a card that waits", (t) => {
+    expect(screenClaims(t, waiting, true).screened).toBe(true);
+    expect(screenClaims(t, waiting, false).screened).toBe(true);
+    expect(screenClaims(t, made, true).screened).toBe(false);
+  });
+  it.each(["All six are on your list.", "Both are on your calendar."])("%s is an answer to a question, with nothing up", (t) => expect(screenClaims(t, none, false).screened).toBe(false));
+  it.each(["Nothing is saved yet.", "All seven are on a card.", "They are free on Tuesday.", "Those are good ideas."])("%s claims nothing", (t) => expect(screenClaims(t, waiting, true).screened).toBe(false));
+});

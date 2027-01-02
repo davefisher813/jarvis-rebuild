@@ -128,7 +128,7 @@ describe("acceptance 4 and 8: match, link, and count the pair once", () => {
   async function seeded() {
     const { ledger, tracker, store } = setup();
     const txId = (await tracker.saveTx(null, {
-      date: "2026-09-08", month: "2026-09", merchant: "Stop & Shop", name: "Stop & Shop Stamford CT", amountCents: 4712, category: "Groceries", account: "CHK",
+      date: "2026-09-08", month: "2026-09", merchant: "Stop & Shop", name: "STOP & SHOP #123", amountCents: 4712, category: "Groceries", account: "CHK",
     }))!;
     const r = ok(await ledger.addReceipt({ vendor: "Stop & Shop", amount: "47.12", transactionDate: "2026-09-08", category: "Groceries" }, "manual", TODAY));
     return { ledger, tracker, store, txId, receiptId: r.id };
@@ -257,7 +257,7 @@ describe("a receipt typed first can get its photo later", () => {
 describe("existing transaction rows read unchanged (no migration of September)", () => {
   it("a row with none of the ledger's fields still lists, matches nothing and counts as before", async () => {
     const { ledger, store } = setup();
-    const legacy: TrackerTxData = { date: "2026-09-14", month: "2026-09", merchant: "Uncorked", name: "Uncorked Stamford CT", amountCents: 2319, category: "Restaurants", account: "CHK" };
+    const legacy: TrackerTxData = { date: "2026-09-14", month: "2026-09", merchant: "Corner Cafe", name: "CORNER CAFE #12", amountCents: 2400, category: "Restaurants", account: "CHK" };
     await store.create("u", ENTITY_MONEY_TX, legacy as never);
     const txs = await ledger.listTxs();
     expect(txs).toHaveLength(1);

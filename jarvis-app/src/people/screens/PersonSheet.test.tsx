@@ -90,6 +90,12 @@ describe("PersonSheet", () => {
     expect(swatches.length % 6).toBe(0);
   });
 
+  it("announces the same silver swatch as the area picker for an existing contact", () => {
+    render(<PersonSheet mode="edit" initial={{ name: "Dev", group: "contacts", notes: "", color: "teal" }} onSave={() => {}} onCancel={() => {}} />);
+    expect(screen.getByLabelText("silver")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByLabelText("teal")).toBeNull();
+  });
+
   it("a person with a birthday or a colour opens the disclosure on it", () => {
     render(<PersonSheet mode="edit" initial={{ name: "Dev", group: "contacts", notes: "", color: "blue", birthday: "March 4" }} onSave={() => {}} onCancel={() => {}} />);
     expect((document.body.querySelector("details.exp-more") as HTMLDetailsElement).open).toBe(true);

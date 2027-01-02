@@ -5,7 +5,8 @@ import { PageHero } from "../core/CorePage";
 import { useCallback, useEffect, useMemo, useState, type ReactNode, useRef } from "react";
 import FiledRows from "../brain/manual/FiledRows";
 import { useDecisions, useProjects, useGoals, useCategories, useOptionalStrands } from "../data/NotesProvider";
-import PageHeader, { BarAction } from "../shared/PageHeader";
+import PageHeader from "../shared/PageHeader";
+import { useRecentlyDeleted } from "../shared/RecentlyDeleted";
 import { HeadAdd } from "../shared/LifeHeader";
 import InlineEdit from "../shared/InlineEdit";
 import MarkdownField from "../shared/MarkdownField";
@@ -51,7 +52,6 @@ const svg = (children: ReactNode) => (
   <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">{children}</svg>
 );
 const DECISION_ICO = svg(<><line x1="6" y1="3" x2="6" y2="15" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M18 9a9 9 0 0 1-9 9" /></>);
-const PEN = svg(<><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /><path d="m15 5 4 4" /></>);
 const Chev = () => (
   <div className="chev" />
 );
@@ -188,6 +188,8 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
   const byId = useMemo(() => new Map(all.map((r) => [r.id, r])), [all]);
   const record = view.kind === "record" ? byId.get(view.id) ?? null : null;
 
+  // The list's last line, and the Trash it opens, standing on decisions (E1, E6): Undo leaves the screen, and this was the one way back.
+  const deleted = useRecentlyDeleted(ENTITY_DECISION, "Decisions", [...live, ...revoked], () => void reload());
   const goRecord = (id: string) => { setEditing(false); setMenu("closed"); setRevisitOpen(false); setView({ kind: "record", id }); };
   const goList = () => { setEditing(false); setMenu("closed"); setRevisitOpen(false); setView({ kind: "list" }); };
 
@@ -315,10 +317,12 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
             back="Decisions"
             onBack={goList}
             actions={<>
-              <BarAction label="Edit" onClick={() => setEditing(true)}>{PEN}</BarAction>
+              {/* THE TWO WORDS, NOT A PENCIL AND THREE DOTS (31 December 2026, the basic-actions sweep): Change It, Revoke It and Delete
+                  stood behind a mark that said none of them, and Edit is a word on a goal, a project and an area. The menu is the same. */}
+              <button type="button" className="nav-action-text" onClick={() => setEditing(true)}>Edit</button>
               {/* A REPLACED DECISION CAN STILL BE DELETED (28 December 2026). The bar's More was not drawn on one, and it is on no list
                   to swipe, so a decision changed once could never be removed. Its menu holds the one thing that still applies. */}
-              <BarAction label="More" onClick={() => setMenu("more")}><MoreHorizontal className="ic" /></BarAction>
+              <button type="button" className="nav-action-text" onClick={() => setMenu("more")}>More</button>
             </>}
             // THE DECISION IS THE TITLE (the round 2 review: the biggest type on the page said the generic word "Decision" while the
             // real call sat in a smaller card under a DECIDED label, and wrapped with a one-word widow). The bar keeps the small
@@ -633,9 +637,10 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
   }
 
   // ---- Screen 01 / 06: the list and its empty state ----------------------
+  if (deleted.page) return <div className={pushCls} key="trash">{deleted.page}</div>;
   return (
     <div className={pushCls} key="base">
-      <ListScreen live={live} revoked={revoked} loading={loading} loadFailed={loadFailed && loading} onRetryLoad={() => { setLoadFailed(false); void reload(); }} projCat={(id) => projCats[id]} onBack={onBack} onOpen={goRecord} onDelete={(r) => void deleteRecord(r)} onAdd={() => setSheet({ kind: "new" })} />
+      <ListScreen foot={deleted.line} live={live} revoked={revoked} loading={loading} loadFailed={loadFailed && loading} onRetryLoad={() => { setLoadFailed(false); void reload(); }} projCat={(id) => projCats[id]} onBack={onBack} onOpen={goRecord} onDelete={(r) => void deleteRecord(r)} onAdd={() => setSheet({ kind: "new" })} />
       {sheet.kind === "new" && <DecisionCaptureSheet attachOptions={attachOptions} onSave={saveNew} onCancel={() => setSheet({ kind: "closed" })} />}
     </div>
   );
@@ -653,7 +658,9 @@ function RuleAdder({ onAdd }: { onAdd: (v: string) => void }) {
   );
 }
 
-function ListScreen({ live, revoked, loading, loadFailed, onRetryLoad, projCat, onBack, onOpen, onDelete, onAdd }: {
+function ListScreen({ foot, live, revoked, loading, loadFailed, onRetryLoad, projCat, onBack, onOpen, onDelete, onAdd }: {
+  /** The list's last line: its own Recently Deleted, when there is something in it. */
+  foot?: ReactNode;
   live: DecisionRecord[];
   /** Out of force by his word, kept. Drawn under their own head; with none the head is not drawn. */
   revoked: DecisionRecord[];
@@ -776,6 +783,7 @@ function ListScreen({ live, revoked, loading, loadFailed, onRetryLoad, projCat, 
         </>
       )}
       <FiledRows categories={["decision"]} rowClass="row dec-row" onCount={setFiled} />
+      {!loadFailed && foot}
       <div className="screen-foot" />
     </div>
   );

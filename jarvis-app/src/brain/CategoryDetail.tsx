@@ -1,3 +1,4 @@
+import { useOpened } from "../search/useOpened";
 import { mayRead } from "../ai/aiGate";
 import { getAIReads } from "../ai/levelStore";
 import { currentProgram } from "../gym/activeProgram";
@@ -28,6 +29,7 @@ import { displayTitle } from "../notes/docModel";
 import type { Project } from "../projects/types";
 import type { Goal } from "../life/types";
 import { showToast } from "../shared/toast";
+import { sendThisOnce } from "../ai/sendOnce";
 import { WRITE_FAILED_MESSAGE } from "../shared/guard";
 import type { TaskItem } from "../tasks/TasksService";
 import { repetitionsLine } from "../tasks/automaticity";
@@ -56,6 +58,8 @@ import { fmtTime, addMinutes, addDays, eventsForDate } from "../schedule/calenda
 import { comingUpFor, gymDoorOn, type UpcomingRow } from "./comingUp";
 import { FIFTEEN } from "../tasks/rightNow";
 import { attemptWrite } from "../shared/guard";
+import { changeReminder } from "../tasks/reminderActions";
+import { moveWithUndo } from "../tasks/moveWithUndo";
 import { unfileArea, refileArea, type Unfiled } from "../categories/unfile";
 import { buildParentIndex, parentForTask } from "../life/parent";
 import { sheetEvents } from "../schedule/sheetEvents";
@@ -105,6 +109,7 @@ import GoalRowRuled from "../bigger/GoalRowRuled";
 import { TaskRow } from "../tasks/screens/TasksPage";
 import RowCtxAction from "../shared/RowCtxAction";
 import RowActionSheet from "../shared/RowActionSheet";
+import ActionSheet from "../gym/ActionSheet";
 import { catIcon } from "../categories/icons";
 import RowShell from "./RowShell";
 import { trainingSummary, agoPhrase } from "../gym/summary";
@@ -139,11 +144,14 @@ import { allRecords, type DataCategory, type DataRecord, type RecordFilter } fro
 import type { Period, RangeKey } from "../insights/analytics";
 import { shortDate } from "../shared/dateFormat";
 import { MUSCLE_LABEL, type MuscleGroup } from "../gym/muscles";
-import { pressable } from "../shared/pressable";
+import { onPressKey, pressable } from "../shared/pressable";
+import RuledSwipe from "../shared/RuledSwipe";
+import { useDeleteAsk } from "../shared/useDeleteAsk";
 import { madeBy, type Source } from "../shared/provenance";
 import { OFFER_RECEIPT, type HealthOffer } from "../health/offers";
 import { hoursLabel } from "../shared/duration";
 import { RecordDoor } from "../core/recordViews";
+import type { RecordRef } from "../core/RecordSheet";
 
 // UP-ATH-10 (2026-09-06): the three small facts applyHealthOffer needs.
 // pbId mints a protected-block id the same way the routine editor does
@@ -198,6 +206,7 @@ export default function CategoryDetail({
   onOpenContacts,
   onOpenTask,
   onOpenGoal,
+  onOpenEvent,
   onChanged,
   autoOpenGym,
   gymNonce,
@@ -217,6 +226,8 @@ export default function CategoryDetail({
   onOpenContacts?: () => void;
   onOpenTask?: (id: string) => void;
   onOpenGoal?: (id: string) => void;
+  /** An event's own editor, on the Schedule. */
+  onOpenEvent?: (id: string) => void;
   onChanged?: () => void;
   // S5-Q31: "Back to <day>" on Today lands here already knowing a live
   // session is waiting.
@@ -245,6 +256,8 @@ export default function CategoryDetail({
   const tasksSvc = useTasks();
   const schedule = useSchedule();
   const notesSvc = useNotes();
+  // A note's Delete from its line on this page (the swipe and the held menu) asks once, by name, as the Notes list does.
+  const askNote = useDeleteAsk();
   const catsSvc = useCategories();
   const projectsSvc = useProjects();
   const goalsSvc = useGoals();
@@ -253,7 +266,9 @@ export default function CategoryDetail({
   const google = useOptionalGoogle();
 
   const [cat, setCat] = useState<Category | null>(null);
-  const [peekPerson, setPeekPerson] = useState<string | null>(null);
+  useOpened("category", cat?.id);
+  // A person, an event and a finished task are read in the one sheet, over the page he is on.
+  const [peek, setPeek] = useState<RecordRef | null>(null);
   const [allCats, setAllCats] = useState<Category[]>([]);
   const [open, setOpen] = useState<TaskItem[]>([]);
   const [allTasks, setAllTasks] = useState<TaskItem[]>([]);
@@ -311,6 +326,8 @@ export default function CategoryDetail({
   // here, so coming back from a record lands where he left.
   const [allDataFilter, setAllDataFilter] = useState<RecordFilter & { range: RangeKey | "all" }>(() => ({ category: "all", range: "30d", period: periodFor("30d", todayISO()), date: null, query: "" }));
   const allDataScroll = useRef(0);
+  /** Log Something, from All Data (Health's first page holds its own). */
+  const [logOpen, setLogOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState<{ period: Period; category: DataCategory | "all" } | null>(null);
   const [assignOpen, setAssignOpen] = useState<{ name: string; exerciseKey?: string; sets: number }[] | null>(null);
   // A muscle assignment saved from the sheet re-reads the map on the next render.
@@ -591,7 +608,7 @@ export default function CategoryDetail({
     const unit = def.data.unit ?? "glasses";
     await metricWrite(() => metricsSvc.logMetric(def.id, today, { value: n + 1 }), () => {
       showToast({
-        message: lineCase(`${n + 1} ${unit} today`),
+        message: lineCase(`${n + 1} ${n === 0 && unit === "glasses" ? "glass" : unit} today`),
         actionLabel: "Undo",
         onAction: () => void metricWrite(async () => {
           if (n > 0) { await metricsSvc.logMetric(def.id, today, { value: n }); return; }
@@ -651,6 +668,8 @@ export default function CategoryDetail({
       const wrow = waitingBy[p.id];
       let body = "";
       if (ai.available) {
+        // A contact in a private area asks first, each time; his Cancel opens nothing (fine:96; ai/sendOnce.ts).
+        if (!(await sendThisOnce(p.data))) return;
         const voice = await gatherCtx().then((c) => (c ? voiceToText(c, { channel: "email" }) : "")).catch(() => "");
         const prompt = wrow
           ? nudgePrompt(wrow, voice)
@@ -1395,15 +1414,28 @@ export default function CategoryDetail({
   // lastDone, the per-day mark; nothing else ever meant data.done to apply
   // to a reminder). A reminder checked here now ticks or unticks today's
   // occurrence, the same as its own row everywhere else.
+  //
+  // EVERY TICK HERE HAS ITS UNDO (31 December 2026, the basic-actions sweep). The line left the list the moment it was ticked and nothing
+  // was said, so a tap on the wrong one could only be taken back from All Tasks. The same receipt the task list gives.
   const toggle = async (id: string) => {
     const t = allTasks.find((x) => x.id === id);
     if (t?.data.reminder) {
       const done = isDone(t.data.reminder, today);
-      await attemptWrite(() => (done ? tasksSvc.untickReminder(id) : tasksSvc.tickReminder(id, today)));
-    } else {
-      await attemptWrite(() => tasksSvc.toggleDone(id));
+      await changeReminder(tasksSvc, id, () => done ? tasksSvc.untickReminder(id) : tasksSvc.tickReminder(id, today),
+        done ? "Occurrence Reopened" : "Reminder Completed", reload);
+      return;
     }
+    const before = await tasksSvc.task(id);
+    if (!before) return;
+    const ok = await attemptWrite(async () => {
+      // Completing is a SET, not a flip (Dave's six taps, 30 December 2026;
+      // see TasksFlow.onToggle): a re-tap cannot reopen what the first tap
+      // finished. Only a row already finished flips back open.
+      if (!before.done) { if (!(await tasksSvc.completeTask(id)).ok) throw new Error("not written"); }
+      else if (!(await tasksSvc.toggleDone(id))) throw new Error("not written");
+    });
     await reload();
+    if (ok) showToast({ message: before.done ? "Task Reopened" : "Task Completed", actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasksSvc.restoreCompletion(id, before)); await reload(); } });
   };
 
   // THE SAME CLEARING AS EVERYWHERE (Dave 2026-09-02, the Health page's Up
@@ -1419,7 +1451,7 @@ export default function CategoryDetail({
         message: "Task Deleted",
         actionLabel: "Undo",
         onAction: async () => {
-          await attemptWrite(() => tasksSvc.recreateFrom(t));
+          await attemptWrite(() => tasksSvc.recreateFrom(t, id));
           await reload();
         },
       });
@@ -1431,9 +1463,7 @@ export default function CategoryDetail({
     // anywhere east of Greenwich. "Moved to tomorrow" then moved nothing.
     // addDays steps with setDate and formats from local getters.
     const tomorrow = addDays(today, 1);
-    const ok = await attemptWrite(() => tasksSvc.setDue(id, tomorrow));
-    await reload();
-    if (ok) showToast({ message: "Moved to Tomorrow" });
+    await moveWithUndo(tasksSvc, id, tomorrow, "Moved to Tomorrow", reload);
   };
   // THE LEARNED DAY'S ONE MOVE (Dave's pick, 2026-09-26). Up to three of
   // this area's undated open tasks, oldest first as the list stands, take
@@ -1549,9 +1579,11 @@ export default function CategoryDetail({
           the most time-bound thing an area owns, so it goes above the task
           list, and it stands whether or not it holds anything, the way
           Projects and Goals Here now do.
-          The rows stay read-only and the Schedule tab still owns editing;
-          Add Event opens the same EventSheet it does, with the area filled
-          in. comingUpFor walks the days through occursOn, so a weekly
+          Every row opens the event's own sheet, over this page (31 December
+          2026, the basic-actions sweep: they looked like every other line
+          here and did nothing when pressed); its Edit goes to the Schedule's
+          editor. Add Event opens the same EventSheet it does, with the area
+          filled in. comingUpFor walks the days through occursOn, so a weekly
           practice shows its NEXT date rather than being dropped for having an
           anchor in the past (BRAIN-F-07). */}
       {/* ONE SHAPE FOR ALL FOUR (Dave 2026-09-10: "I can also tell that events
@@ -1578,7 +1610,7 @@ export default function CategoryDetail({
           return (
             // Row tap (Dave 2026-09-15, "I want all rows clickable"): the gym
             // block's row starts the session, as its Start pill does.
-            <div className="sched-row sched-row-bare" key={e.id} {...(gymDoor?.id === e.id ? pressable(startGymFromBlock) : {})}>
+            <div className="sched-row sched-row-bare" key={e.id} {...pressable(gymDoor?.id === e.id ? startGymFromBlock : () => setPeek({ kind: "event", id: e.id }))}>
               <KindGlyph kind="event" />
               <div className="sched-time">{t ? <>{t.time}{" "}<span className="ampm">{t.ap}</span></> : <span className="ampm">All Day</span>}</div>
               <div className="sched-body">
@@ -1639,7 +1671,7 @@ export default function CategoryDetail({
               kicker={t.data.reminder && rem ? `${fmtTime(rem).time} ${fmtTime(rem).ap}` : null}
               parent={(() => { const par = parentForTask(parentIdx, t); return par && par.kind !== "category" ? par : null; })()}
               inArea={categoryId}
-              onToggle={(id) => void toggle(id)}
+              onToggle={(id) => toggle(id)}
               onOpen={onOpenTask}
               onDelete={(id) => void deleteTask(id)}
               onSnooze={t.data.reminder ? undefined : (id) => void snoozeTask(id)}
@@ -1809,6 +1841,26 @@ export default function CategoryDetail({
   // AN EMPTY SECTION IS NOT DRAWN (Dave, 23 December 2026: "Empty sections do not render at all"), so the way to start any of them is one line. It
   // is the page's last line (26 December 2026), under everything open and everything done, and on Health under the page's own sections: "should
   // be at the very very bottom" (Dave, 13 September 2026).
+  // A NOTE'S LINE SWIPES HERE AS IT DOES IN NOTES (Dave, 28 December 2026: "We should have swipe actions in Haigen. On all items that make
+  // sense."). Left is Delete, the same delete the note's own page and the Notes list have: it asks once by name, the note goes to Recently
+  // Deleted for 30 days, and Undo brings it straight back. A note has nothing to finish, so the line does not move right.
+  const deleteNote = async (n: { id: string; title: string }) => {
+    if (!(await attemptWrite(async () => { if (!(await notesSvc.trashNote(n.id))) throw new Error("not written"); }))) return;
+    await reload();
+    showToast({ message: "Note Deleted", actionLabel: "Undo", onAction: async () => { await attemptWrite(async () => { await notesSvc.untrashNote(n.id); }); await reload(); } });
+  };
+  const noteLine = (n: { id: string; title: string }, cls: string) => {
+    const open = () => onOpenNote?.(n.id);
+    return (
+      /* row-tap: RuledSwipe's onOpen is the row's door */
+      <RuledSwipe key={n.id} label={titleCase(n.title)} className={cls} onOpen={open}
+        rowProps={{ role: "button", tabIndex: 0, onKeyDown: (e) => { if (e.target === e.currentTarget) onPressKey(open)(e); } }}
+        onDelete={() => askNote.ask({ name: n.title, verb: "Delete Note", run: () => void deleteNote(n) })}>
+        <RowMark kind="note" /><div className="task-title"><span className="task-name">{titleCase(n.title)}</span></div>
+        {CHEV}
+      </RuledSwipe>
+    );
+  };
   const areaAdd = <div className="pad-x area-add"><CoreLine mark={lineMark("add")} title={"Add to " + cat.data.name} onOpen={() => setSheet({ kind: "add" })} /></div>;
   // THE CREATES, AT THE FOOT (Dave 2026-09-13). One compact row of three
   // capsules, the last thing on the health page, so starting a task, an event
@@ -2075,7 +2127,7 @@ export default function CategoryDetail({
                   <div className="sh2 sh2-quiet"><span className="t">Repetitions</span><span className="n">{repeats.length}</span></div>
                   <div className="pad-x"><div className="card list-card-ruled">
                     {repeats.map((t) => (
-                      <div className="task-row p2" key={t.id}>
+                      <div {...pressable(() => onOpenTask?.(t.id))} className="task-row p2" key={t.id}>
                         <RowMark kind="task" /><div className="task-title">
                           <span className="task-name">{titleCase(t.data.text)}</span>
                           <div className="r-k"><span className="r-goal r-cat">{repetitionsLine(t.data.doneCount)}</span></div>
@@ -2099,7 +2151,7 @@ export default function CategoryDetail({
                       card per day made two ticks cost half a screen. */}
                   <div className="pad-x"><div className="card list-card-ruled">
                     {shownGroups.flatMap((g) => g.rows.map((r) => (
-                      <div className="task-row p2 completed" key={r.key}>
+                      <div {...pressable(() => setPeek({ kind: "task", id: r.id }))} className="task-row p2 completed" key={r.key}>
                         <div className="task-check-tap"><div className="task-check done" /></div>
                         <KindGlyph kind="task" />
                         <div className="task-title"><span className="task-name">{titleCase(r.text)}</span></div>
@@ -2113,12 +2165,7 @@ export default function CategoryDetail({
                 <>
                   <div className="sh2 sh2-quiet"><span className="t">Notes</span><span className="n">{notes.length}</span></div>
                   <div className="pad-x"><div className="card list-card-ruled">
-                    {notes.map((n) => (
-                      <div {...pressable(() => onOpenNote?.(n.id))} className="task-row p2" key={n.id}>
-                        <RowMark kind="note" /><div className="task-title"><span className="task-name">{titleCase(n.title)}</span></div>
-                        {CHEV}
-                      </div>
-                    ))}
+                    {notes.map((n) => noteLine(n, "p2"))}
                   </div></div>
                 </>
               )}
@@ -2235,6 +2282,7 @@ export default function CategoryDetail({
           onOpen={openRecord}
           onDelete={deleteRecord}
           onExport={() => setExportOpen({ period: allDataFilter.period ?? periodFor("90d", today), category: allDataFilter.category })}
+          onLog={() => setLogOpen(true)}
           pendingCount={pendingCount}
         />
       ) : kind === "health" ? (
@@ -2369,7 +2417,7 @@ export default function CategoryDetail({
                 <DayDivide label={g.day} />
                 <div className="card list-card-ruled">
                   {g.rows.map((r) => (
-                    <div className="task-row p2 completed" key={r.key}>
+                    <div {...pressable(() => setPeek({ kind: "task", id: r.id }))} className="task-row p2 completed" key={r.key}>
                       <div className="task-check-tap"><div className="task-check done" /></div>
                       <KindGlyph kind="task" />
                       <div className="task-title"><span className="task-name">{titleCase(r.text)}</span></div>
@@ -2390,7 +2438,7 @@ export default function CategoryDetail({
           <div className="sh2 sh2-quiet"><span className="t">Repetitions</span><span className="n">{repeats.length}</span></div>
           <div className="pad-x"><div className="card list-card-ruled">
             {repeats.map((t) => (
-              <div className="task-row p2" key={t.id}>
+              <div {...pressable(() => onOpenTask?.(t.id))} className="task-row p2" key={t.id}>
                 <RowMark kind="task" /><div className="task-title">
                   <span className="task-name">{titleCase(t.data.text)}</span>
                   <div className="r-k"><span className="r-goal r-cat">{repetitionsLine(t.data.doneCount)}</span></div>
@@ -2464,7 +2512,7 @@ export default function CategoryDetail({
                 // A reply owed, or a line gone quiet, is a row whose moment has come: Nudge is its swipe-left AND the one
                 // quiet word on it (Dave 2026-10-05, locked), never a capsule; the tap opens the person.
                 <RowShell key={p.id} verb={nudgeable ? { label: "Nudge", run: () => void nudge(p) } : undefined}>
-                <div {...pressable(() => setPeekPerson(p.id))} className="task-row p2 person-row-ruled">
+                <div {...pressable(() => setPeek({ kind: "person", id: p.id }))} className="task-row p2 person-row-ruled">
                   <div className="task-check-tap"><div className={"av " + avatarClass(p.data.color)}>{personInitials(p.data.name)}</div></div>
                   <div className="task-title">
                     <span className="task-name">{p.data.name}</span>
@@ -2493,12 +2541,7 @@ export default function CategoryDetail({
         <>
           <div className="sh2 sh2-quiet"><span className="t">Notes</span><span className="n">{notes.length}</span></div>
           <div className="pad-x"><div className="card list-card-ruled">
-            {notes.map((n) => (
-              <div {...pressable(() => onOpenNote?.(n.id))} className="task-row p2 note-row" key={n.id}>
-                <RowMark kind="note" /><div className="task-title"><span className="task-name">{titleCase(n.title)}</span></div>
-                {CHEV}
-              </div>
-            ))}
+            {notes.map((n) => noteLine(n, "p2 note-row"))}
           </div></div>
         </>
       )}
@@ -2506,6 +2549,7 @@ export default function CategoryDetail({
         </>
       )}
       <div className="screen-foot" />
+      {askNote.sheet}
 
       {/* THE SAME SHEET EVERYWHERE (Dave 2026-09-09: "task modals need to
           include events and goals as well"). This one was handing over
@@ -2632,6 +2676,9 @@ export default function CategoryDetail({
           onCancel={() => setSheet({ kind: "closed" })} />
       )}
 
+      {logOpen && (
+        <ActionSheet title="Log Something" actions={logActions.map((a) => ({ label: a.label, onClick: a.onPick }))} onClose={() => setLogOpen(false)} />
+      )}
       {exportOpen && (
         <ExportSheet records={records} workouts={workouts} sleepDef={sleepDefH} logs={metricLogs} today={today} period={exportOpen.period} category={exportOpen.category} onClose={() => setExportOpen(null)} />
       )}
@@ -2747,8 +2794,8 @@ export default function CategoryDetail({
       )}
       {/* A person on an area's page is read in the one sheet first (his pick, detail B), here, over the page he is on. Edit goes on to
           the contact's own page. */}
-      {peekPerson && <RecordDoor open={{ kind: "person", id: peekPerson }} onClose={() => setPeekPerson(null)}
-        onEdit={(r) => { setPeekPerson(null); if (r.kind === "person") onOpenPerson?.(r.id); else if (r.kind === "task") onOpenTask?.(r.id); }} />}
+      {peek && <RecordDoor open={peek} onClose={() => setPeek(null)} onChanged={() => void reload()}
+        onEdit={(r) => { setPeek(null); if (r.kind === "person") onOpenPerson?.(r.id); else if (r.kind === "task") onOpenTask?.(r.id); else if (r.kind === "event") onOpenEvent?.(r.id); }} />}
     </div>
   );
 }

@@ -53,7 +53,7 @@ describe("E3 · a goal is finished in the button's own words", () => {
 describe("E5 · getting a thing back in his own words", () => {
   const gone = async (line = "delete buy milk") => { await say(line); await tap(/^Delete (?:Task|Note|Event)$/); fresh(); };
 
-  it.each(["Bring back buy milk", "restore buy milk", "undelete buy milk", "bring buy milk back", "I didn't mean to delete buy milk"])("a deleted task with no date comes back: %s", async (line) => {
+  it.each(["Bring back buy milk", "restore buy milk", "undelete buy milk", "bring buy milk back", "I didn't mean to delete buy milk", "I deleted buy milk by accident", "get buy milk out of the trash"])("a deleted task with no date comes back: %s", async (line) => {
     await plain();
     await gone();
     expect(await live("Buy milk")).toHaveLength(0);
@@ -87,7 +87,7 @@ describe("E5 · getting a thing back in his own words", () => {
     expect(writes()).toEqual([]);
   }, 60000);
 
-  it.each(["I didn't finish buy milk", "I didn't mean to finish buy milk", "unfinish buy milk", "not done", "put it back"])("a finished task is open again: %s", async (line) => {
+  it.each(["I didn't finish buy milk", "I didn't mean to finish buy milk", "unfinish buy milk", "uncheck buy milk", "I checked off buy milk by mistake", "buy milk isn't done yet", "not done", "put it back"])("a finished task is open again: %s", async (line) => {
     await plain();
     expect(await say("buy milk is done")).toMatch(/^Done: Buy milk Undo Open Task$/);
     expect((await live("Buy milk"))[0]!.data.done).toBe(true);

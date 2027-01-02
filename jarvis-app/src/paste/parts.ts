@@ -14,6 +14,7 @@
 // (paste/deterministic.ts classifyLine, handed in), one part at a time, so a
 // part reads exactly as it would said alone.
 
+import { personLine } from "./personLine";
 import type { CaptureContext, ParsedEntity } from "./deterministic";
 import { EVENT_WORD, daysIn, matchRepeat, onlyWhen, readWhen, type WhenRead } from "./when";
 import { normalizeSpoken } from "./spoken";
@@ -38,14 +39,16 @@ const SEAM = new RegExp([
   "(?<=\\?)\\s+(?=\\S)",
   "(?<!\\b(?:mr|mrs|ms|dr|st|jr|sr|vs|no|[a-z]))[.!]+\\s+(?=\\S)",
   "\\s*;\\s*",
-  "\\s*,?\\s*\\b(?:and\\s+)?(?:right after(?:\\s+that)?|straight after(?:\\s+that)?|immediately after(?:\\s+that)?|after that|followed by)\\b,?\\s+",
-  "\\s*,?\\s*\\b(?:and\\s+)?before that\\b,?\\s+",
-  "\\s*,?\\s*\\band\\s+(?:then|also|later(?:\\s+on)?|finally)\\b,?\\s+",
-  "\\s*,?\\s*\\b(?:then|also|plus|as well as)\\b,?\\s+",
-  "\\s*,?\\s*(?<!\\bbetween\\s+[\\d:apm ]{1,8})\\band\\b\\s+",
+  "(?:\\s*,)?\\s*\\b(?:and\\s+)?(?:right after(?:\\s+that)?|straight after(?:\\s+that)?|immediately after(?:\\s+that)?|after that|followed by)\\b,?\\s+",
+  "(?:\\s*,)?\\s*\\b(?:and\\s+)?before that\\b,?\\s+",
+  "(?:\\s*,)?\\s*\\band\\s+(?:then|also|later(?:\\s+on)?|finally)\\b,?\\s+",
+  "(?:\\s*,)?\\s*\\b(?:then|also|plus|as well as)\\b,?\\s+",
+  "(?:\\s*,)?\\s*(?<!\\bbetween\\s+[\\d:apm ]{1,8})\\band\\b\\s+",
   "\\s*,\\s+",
   "\\s+&\\s+",
 ].join("|"), "gi");
+/** "We're dropping the 9U team for good", "I've decided we're not doing Fridays", "from now on it's 45": something settled, said whole. */
+const SETTLED = /^(?:(?:ok|okay|so|alright|yeah|well)[,\s]+)*(?:(?:i|we)(?:['\u2019]ve|\s+have)?\s+(?:just\s+|finally\s+)?decided\s+(?!(?:if|when|what|how|where|who|whether)\b)\S+\s+\S|(?:we|i)(?:['\u2019](?:re|m)|\s+are|\s+am)\s+(?:not\s+\w+ing|no\s+longer\s+\w+ing|dropping|cutting|quitting|ending|scrapping|closing|getting\s+rid\s+of|done\s+with|sticking\s+with|switching|moving\s+to|raising|lowering|capping)\s+\S.*\s(?:for\s+good|from\s+now\s+on|going\s+forward|permanently|any\s?more)\s*[.!]*$|from\s+now\s+on\s+\S+\s+\S)/i;
 /** The words that say this one starts when the last one ends. */
 const NEXT_UP = /\b(?:right|straight|immediately) after\b|\bafter that\b|\bfollowed by\b/i;
 
@@ -87,8 +90,10 @@ export const THEIR_NEWS = (text: string): boolean => { const m = THEY_DID.exec(t
 const WANTS_THAT = /^(?:wants|needs|owes)\s+(?:the|an?|his|her|their|my|our|me|us|some|more|new|\$?\d)\b/i;
 /** "He needs the roster by Friday": what somebody wants of him, and when. */
 const THEY_NEED = /^(?:he|she|they|(?:my|the|our)\s+\S+|[A-Z][\w'\u2019-]*)\s+(?:(?:still|also|really)\s+)*(?:needs?|wants?|owes?)\s+\S/i;
+/** "Show me tomorrow": asked, with no question in it. */
+const SHOW_ME = /^(?:please\s+)?(?:show|read)\s+me\s+(?!how\b)\S/i;
 /** "Whats Thursday look like" is a question by itself, wherever in the sentence it stands. */
-const asksIt = (raw: string): boolean => readQuestion(bare(raw).replace(/\?+$/, "").replace(/^(what|when|where|who|how)s\b/i, "$1's"));
+const asksIt = (raw: string): boolean => SHOW_ME.test(bare(raw)) || readQuestion(bare(raw).replace(/\?+$/, "").replace(/^(what|when|where|who|how)s\b/i, "$1's"));
 const NAME = /^[A-Za-z][\w'\u2019.-]*(?:\s+[A-Za-z][\w'\u2019.-]*){0,2}$/;
 /** The part of a first thing that its neighbours share: "lessons with", "remind me to call". */
 const SHARED = /^(.*?\b(?:with|for|call|text|email|message|see|train|pick up|drop off)\s+)([A-Za-z][\w'\u2019.-]*(?:\s+[A-Z][\w'\u2019.-]*)*)$/i;
@@ -129,6 +134,8 @@ function cutAtSeams(line: string): Said[] {
 
 /** "$45 on groceries" right after "spent $20 on gas". */
 const PAID = /\b(?:paid|spent)\b/i, AMOUNT_FIRST = /^\$?\s?\d[\d,]*(?:\.\d{1,2})?\s+(?:on|for|at|to)\s+\S/;
+/** "Gas was 41, lunch was 12": what he bought and what it came to, each a purchase of its own. */
+const CAME_TO_SO_MUCH = /^(?:my\s+|the\s+)?(?:gas|groceries|lunch|dinner|breakfast|coffee|food|parking|tolls?|uber|lyft|cab|taxi|snacks?|drinks?|pizza|takeout|tickets?|haircut|baseballs|gear|equipment|cleats|uniforms?|supplies|dry\s+cleaning|car\s+wash|oil\s+change|medicine)\s+(?:was|were|ran(?:\s+me)?|cost(?:\s+me)?|came\s+(?:out\s+)?to)\s+(?:about\s+|like\s+)?\$?\d[\d,]*(?:\.\d{1,2})?(?:\s*(?:dollars|bucks))?(?:\s+(?:today|yesterday|tonight))?[.!]*$/;
 /** Whether these words are a thing by themselves, with `before` the thing said ahead of them and `seam` what joined the two. */
 function stands(raw: string, today: string, before: string | undefined, seam = ""): boolean {
   const text = bare(raw), lower = lowerOf(raw);
@@ -136,11 +143,16 @@ function stands(raw: string, today: string, before: string | undefined, seam = "
   if (before !== undefined && asksIt(raw)) return true;
   if (onlyWhen(lower, today)) return before !== undefined;
   const w = readWhen(lower, today), lead = lower.replace(DAY_FIRST, "").replace(WANTS, "").replace(/^(pick|drop|turn|send|give|take|bring|hand)\s+(it|them|him|her|that|those|these)\s+(up|off|in|back|out|over)\b/, "$1 $3 $2");
-  if (REMIND.test(text) || LET_KNOW.test(text)) return true;
+  if (REMIND.test(text) || LET_KNOW.test(text) || SETTLED.test(text)) return true;
+  // "Kim's number is 555-201-9999": a detail for somebody's card is a whole thing said.
+  if (personLine(raw.trim())) return true;
   const does = (TO_DO.test(lead) || CHANGES.test(lead)) && /^\S+(?:\s+(?:up|off|out|by|to))?\s+\S/.test(lead) && !/^\S+\s+(?:it|that|this|them)$/.test(lead);
   if (before !== undefined && does && ((!w.time && LEANS.test(lead)) || LEANS_ON.test(lead))) return false;
   if (w.time || does || (IS_MOVED.test(text) && !/^(?:i|we|he|she|they|it|that|this)\b/i.test(text))) return true;
   if (/\$\s?\d|\b(?:paid|spent)\s+\d/.test(lower) || (before !== undefined && (PAID.test(before) || AMOUNT_FIRST.test(lowerOf(before))) && AMOUNT_FIRST.test(lower))) return true;
+  if (CAME_TO_SO_MUCH.test(lower)) return true;
+  // "I'm waiting on Marco for the forms and I'm waiting on Kim for a key".
+  if (/^(?:i|we)(?:'m|'re|\s+am|\s+are)\s+(?:still\s+|also\s+)?waiting\s+(?:on|for)\s+\S/.test(lower)) return true;
   if (NEXT_UP.test(seam) && EVENT_WORD.test(lower)) return true;
   // "Picture day is Friday", "the kids' practice is Tuesday": a thing and its day, said whole.
   const isOn = /^(?!(?:i|we|he|she|they|it|that|this|there|what|who|today|tomorrow)\b)(.{3,50}?)(?:['\u2019]s|\s+(?:is|are|starts|begins|ends|falls))\s+(?:on\s+)?(\S.*)$/.exec(lower);
@@ -152,12 +164,14 @@ function stands(raw: string, today: string, before: string | undefined, seam = "
   return EVENT_WORD.test(lower) && (/^(?:i|we)\b|^there\b/.test(lower) || (/^(?:an?|the|my|our)\s/.test(lower) && !!(w.day || w.repeat)));
 }
 
+/** "And add buy cones", behind a question about his own things: only ever said to the app. "What do I need to add and put away" asks one thing. */
+const ORDERS = /^(?:please\s+)?(?:add|put|save|log|note|jot|mark|cancel|delete|schedule)\b(?!\s+(?:it|that|this|them|those|her|him)\b)\s*:?\s+\S/i, CAN_I = /^(?:how|why|should|can|could|would|did|have\s+i|may)\b|\b(?:(?:do|should|can|could|must|did)\s+i\s+(?:need|have|want|got)?\s*to|(?:should|can|could|must|did)\s+i)\b/i;
 /** A question and something else in one breath: "what's tomorrow look like? Remind me to call Kim", "who am I waiting on and what's due today".
  *  A verb that only follows a question is the question's ("what do I need to buy and pick up"), so an order has to say it is one. */
 function withQuestions(line: string, today: string): Said[] | null {
   const parts: Said[] = [];
   for (const p of cutAtSeams(plainMeridiem(line.trim()))) {
-    const last = parts[parts.length - 1], order = REMIND.test(bare(p.text)) || (FRESH.test(p.seam) && stands(p.text, today, undefined));
+    const last = parts[parts.length - 1], order = REMIND.test(bare(p.text)) || (FRESH.test(p.seam) && stands(p.text, today, undefined)) || (!!last && ORDERS.test(bare(p.text)) && !CAN_I.test(bare(parts[0]!.text)) && asksIt(last.text));
     if (!last || asksIt(p.text) || order) parts.push({ ...p }); else last.text += p.seam + p.text;
   }
   return parts.length > 1 && parts.length <= 8 && parts.some((p) => asksIt(p.text)) ? parts.map((p) => ({ ...p, text: p.text.trim() })) : null;
@@ -195,10 +209,13 @@ function toldList(text: string, today: string): Said[] | null {
   return pieces.map((p, i) => ({ text: does[i] ? p : p.replace(/^(?:the|an?)\s+(?=\S)/i, ""), seam: i ? ", " : `${tail || "to do"}: `, whole: true }));
 }
 
+/** "Did her recital make it on here? What time?": the second asks about the first, and is no question by itself. */
+const ASKS_MORE = /^[^?]*\?\s*(?:(?:and|so|also|like)[,\s]+)?(?:(?:at\s+)?what\s+(?:time|day|date)|when|where|how\s+(?:long|much|many|far)|who(?:\s+with)?|which\s+(?:day|one))(?:\s+(?:is|was)\s+(?:it|that)(?:\s+(?:at|again))?)?\s*[?.!]*$/i;
 /** Where one line is cut, each part in his own words. Null when it is one thing, one question, or something that may not happen. */
 export function splitParts(line: string, today: string): Said[] | null {
-  if (OPEN.test(line) || ON_RECORD.test(line.trim())) return null;
+  if (OPEN.test(line) || ON_RECORD.test(line.trim()) || ASKS_MORE.test(line.trim())) return null;
   if (readQuestion(line)) return withQuestions(line, today);
+  if (SHOW_ME.test(line.trim())) { const both = withQuestions(line, today); if (both) return both; }
   const text = plainMeridiem(line.trim()).replace(/\?+$/, "");
   // "Tomorrow: call Kim, buy milk, pay rent" names the list first. Everything after the colon is its own line on it.
   const list = /^([^:]{2,60}[^:\d]):\s+(\S.*)$/.exec(text);

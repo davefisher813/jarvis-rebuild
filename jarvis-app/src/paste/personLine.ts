@@ -44,6 +44,15 @@ const SHAPES: { re: RegExp; field: PersonField }[] = [
   { re: new RegExp("^" + NAME + "\\s+(?:moved\\s+to|works\\s+at|is\\s+now\\s+at)\\s+(.+)$"), field: "note" },
 ];
 
+/** WHERE THE FACT ENDS (2 January 2027). "Kim's number is 555-201-9999. Buy cones" was saved as the phone number "555-201-9999. Buy cones", and nothing was bought. A number, an address and what somebody is to
+ *  him are one thing each: with anything more after it the line is several things, and each is read by itself. */
+const WHOLE: Partial<Record<PersonField, RegExp>> = {
+  phone: /^(?=.*\d)[+#(\d][\d\s().+#*-]*(?:\s*(?:x|ext\.?|extension)\s*\d+)?(?:\s*[,(]?\s*(?:(?:his|her|their|the)\s+)?(?:cell|mobile|home|work|office|now|new)\)?)*$/i,
+  email: /^(?:[^\s@]+@[^\s@]+\.[^\s@]+|[\w.+-]+\s+at\s+[\w-]+(?:\s+dot\s+[\w-]+)+)$/i,
+};
+/** A stop with more said after it. "St. Mary's" and "Dr. Lee" are not stops. */
+const GOES_ON = /(?<!\b(?:st|dr|mr|mrs|ms|jr|sr|inc|co|ave|rd|no))[.!?;]\s+\S|\n\s*\S|\s(?:and|but|so)\s+(?:i|we|he|she|they|it)\b/i;
+
 const MAX = 160;
 const QUESTION = /\?\s*$/;
 
@@ -58,7 +67,7 @@ export function personLine(raw: string): PersonLine | null {
     const name = (m[1] ?? "").trim();
     const value = (m[2] ?? "").trim().replace(/[.]+$/, "");
     // A single letter is not a name, and an empty value is not a fact.
-    if (name.length < 2 || !value || (s.field === "birthday" && !birthdayMonthDay(value.replace(/,?\s+\d{4}$/, "")))) continue;
+    if (name.length < 2 || !value || GOES_ON.test(value) || (WHOLE[s.field] && !WHOLE[s.field]!.test(value)) || (s.field === "birthday" && !birthdayMonthDay(value.replace(/,?\s+\d{4}$/, "")))) continue;
     if (s.field === "birthday") return { name, field: s.field, value: value.replace(/,?\s+\d{4}$/, "") };
     return { name, field: s.field, value };
   }

@@ -124,6 +124,15 @@ The team's answer from 26 December, the question above: Email inside My Day, Fin
 - Duet's own calls, each his to change with a word: the two lines' places inside their doors, and the bills count on the folded door.
 - Pictures: `sidebar-2026-12-30/`.
 
+## Three workout pages, drawing A (30 December 2026)
+Workout History, one workout, and Coach and Client. Dave was shown each page as it was beside A and B, with A suggested, and named no letter. His words on 29 December, 11:40 PM: "Stop asking me for permission for the pending items. I already said to do it", "Get it all done.", "We are behind on schedule. No more asking and waiting". So A is the suggested version he said to go ahead with. It is not his own pick, and B stays open to him.
+- [x] Workout History A: the first two lifts with their best sets, new bests in gold, the day at the right edge.
+- [x] One workout A: "Last Time and Next" is one line a lift, then "Up Next".
+- [x] Coach and Client A: one sentence, New Plan as the one filled button, and "More".
+- Duet's own calls, each his to change with a word: lift names are cut to the word he would say ("Bench", "Incline"), never when two would read the same; a first-ever workout shows no best, as its own page already said; with plans in it, Coach and Client lists each client as a line; the client's side opens the same way.
+- Not part of this: live sharing between a coach and a client, which P1 is on. Files still pass by hand.
+- Pictures: `workout-pages-2026-12-30/`.
+
 ## Settings: the four pages (25 December 2026)
 Dave was shown pictures of today's pages (A) and the redesigned ones (B) and answered "Build B" at 12:08 PM Eastern.
 - [x] Settings B: What HAiGEN May Do, When It Interrupts You, What It Sees, What It Remembers. The four groups on the front page stay.

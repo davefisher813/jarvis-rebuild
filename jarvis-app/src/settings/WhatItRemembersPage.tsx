@@ -81,6 +81,19 @@ export default function WhatItRemembersPage({ onBack, also, back: backTo = "Sett
     await reload();
     showToast({ message: "Kept for 90 More Days" });
   };
+  // A LABEL HE FIXED IS HIS TO CHANGE (W8, 1 January 2027: a correction is "remembered as his standing rule, shown and editable"). A rule about
+  // where a name goes can be pointed at another area here, with Undo. Its name and where it applies never move.
+  const [moving, setMoving] = useState<{ t: Extract<LearnedThing, { kind: "rule" }>; areas: { id: string; name: string }[] } | null>(null);
+  const movable = (t: LearnedThing): t is Extract<LearnedThing, { kind: "rule" }> => t.kind === "rule" && t.row.data.scope === "capture.category";
+  const askWhere = async (t: Extract<LearnedThing, { kind: "rule" }>) => {
+    try { setMoving({ t, areas: (await cats.list()).filter((c) => c.id !== t.row.data.to).map((c) => ({ id: c.id, name: c.data.name })) }); } catch { setFailed(true); }
+  };
+  const moveTo = async (t: Extract<LearnedThing, { kind: "rule" }>, to: string) => {
+    const was = t.row.data.to;
+    if (!(await attemptWrite(() => rules.change(t.row, to)))) return;
+    await reload();
+    showToast({ message: "Changed", actionLabel: "Undo", onAction: () => back(() => rules.change(t.row, was)) });
+  };
   const saveFix = async () => {
     if (!fixing || !fixing.words.trim()) return;
     if (!(await attemptWrite(() => fixLearned(stores, fixing.t, fixing.words, todayISO())))) return;
@@ -153,8 +166,11 @@ export default function WhatItRemembersPage({ onBack, also, back: backTo = "Sett
       {open && <RowActionSheet title={open.text} onCancel={() => setOpen(null)} actions={[
         ...(open.due ? [{ label: "Keep It", onPick: () => { const t = open; setOpen(null); void keep(t); } }] : []),
         ...(wordsOf(open) !== null ? [{ label: "Fix It", onPick: () => { const t = open; setOpen(null); setFixing({ t, words: wordsOf(t)! }); } }] : []),
+        ...(movable(open) ? [{ label: "Change Where It Goes", onPick: () => { const t = open; setOpen(null); if (movable(t)) void askWhere(t); } }] : []),
         { label: "Forget It", destructive: true, onPick: () => { const t = open; setOpen(null); void forget(t); } },
       ]} />}
+      {moving && <RowActionSheet title="Where Should It Go?" onCancel={() => setMoving(null)}
+        actions={moving.areas.map((a) => ({ label: a.name, onPick: () => { const t = moving.t; setMoving(null); void moveTo(t, a.id); } }))} />}
       {fixing && <FormSheet title="Fix It" onCancel={() => setFixing(null)} onSave={() => void saveFix()} saveDisabled={!fixing.words.trim() || fixing.words.trim() === wordsOf(fixing.t)}>
         <Group label="What It Should Remember"><TextRow value={fixing.words} onChange={(words) => setFixing({ ...fixing, words })} ariaLabel="What it should remember" autoFocus /></Group>
       </FormSheet>}

@@ -20,7 +20,7 @@ import { todayISO } from "../tasks/grouping";
 import type { AIService } from "../ai/AIService";
 import TodayFlow from "./TodayFlow";
 
-type Toast = { message: string; actionLabel?: string; onAction?: () => void | Promise<void> };
+import type { ToastState as Toast } from "../shared/toast";
 const toasts: Toast[] = [];
 const showToast = vi.fn((t: Toast) => { toasts.push(t); });
 vi.mock("../shared/toast", () => ({ showToast: (t: Toast) => showToast(t), hideToast: () => {} }));
@@ -32,6 +32,8 @@ const messages = () => toasts.map((t) => t.message);
 const FAILED = "Couldn't Save · Check Your Connection";
 
 let ids = { task: "", project: "" };
+let taskSvc: TasksService;
+let projectSvc: ProjectsService;
 type Seed = "none" | "missed-reminder" | "project" | "finished-project";
 function Seeded({ seed, followUpOn = false }: { seed: Seed; followUpOn?: boolean }) {
   const tasks = useTasks();
@@ -41,6 +43,7 @@ function Seeded({ seed, followUpOn = false }: { seed: Seed; followUpOn?: boolean
   const [ready, setReady] = useState(false);
   useEffect(() => {
     void (async () => {
+      taskSvc = tasks; projectSvc = projects;
       const cid = await cats.create("Bridge", "blue");
       if (followUpOn) await profile.save({ notify: { overdue: true, events: true, goals: true, defaultFollowUp: true } });
       if (seed === "missed-reminder") ids.task = (await tasks.createTask("Take Meds", { category: cid!, reminder: { time: "00:00" } }))!;
@@ -126,12 +129,21 @@ describe("Today: Finish It", () => {
     await waitFor(() => expect(screen.getAllByLabelText("Mark done").length).toBeGreaterThan(0), { timeout: 4000 });
     fireEvent.click(screen.getAllByLabelText("Mark done")[0]!);
     return waitFor(() => {
-      const t = toasts.find((x) => x.actionLabel === "Finish It");
+      const t = toasts.find((x) => x.secondary?.label === "Finish It");
       if (!t) throw new Error("no Finish It offer yet");
       return t;
     }, { timeout: 4000 });
   };
-  const press = async (offer: Toast) => { await act(async () => { await offer.onAction!(); }); };
+  const press = async (offer: Toast) => { await act(async () => { await offer.secondary!.onAction(); }); };
+
+  it("the last task in Full Day keeps its Undo beside Finish It", async () => {
+    const offer = await finishOffer();
+    expect(offer.actionLabel).toBe("Undo");
+    expect((await taskSvc.task(ids.task))?.done).toBe(true);
+    await act(async () => { await offer.onAction!(); });
+    expect((await taskSvc.task(ids.task))?.done).toBe(false);
+    expect((await projectSvc.get(ids.project))?.data.status).toBe("active");
+  });
 
   it("a write that lands celebrates", async () => {
     const offer = await finishOffer();

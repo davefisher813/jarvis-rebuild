@@ -8,7 +8,7 @@
 //   - a 95th is said only once there are 200, and before that it says there are too few;
 //   - THE TWO CLOCKS ARE MEASURED, not assumed: each read of the Room's state carries the server's own time, and the round trip it rode
 //     bounds how far the phone's clock is from it. Every time is corrected by that offset and carries its own plus-or-minus;
-//   - A MESSAGE THE LIVE FEED NEVER ANNOUNCED, found only by the 15-second read, is a miss. It is counted on its own line and is in no time.
+//   - A MESSAGE THE LIVE FEED NEVER ANNOUNCED, found only on a later read, is a miss. It is counted on its own line and is in no time.
 // Nothing here leaves the device. It holds numbers, never a word of a message.
 
 export type ArrivalKind = "message" | "job";

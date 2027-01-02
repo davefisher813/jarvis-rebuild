@@ -1,6 +1,7 @@
 import type { TasksService } from "../tasks/TasksService";
 import type { DecisionService } from "../decisions/DecisionService";
 import { linksOf } from "../decisions/types";
+import { cleared, NO_LINKS, type LinksBack } from "../data/trash";
 
 // WHAT DELETING A PERSON DOES TO THINGS POINTING AT THEM (2026-09-22).
 //
@@ -33,6 +34,8 @@ export async function unfilePerson(
     if (t.data.personId !== personId) continue;
     out.tasks.push({ id: t.id });
     await tasks.setPerson(t.id, null);
+    // The copy in the Trash keeps what was cleared, so a Restore can put it back (M050; data/trash.ts).
+    cleared(personId, { on: t.id, field: "personId", was: personId });
   }
 
   if (decisions) {
@@ -48,24 +51,34 @@ export async function unfilePerson(
         linkedId: nextLinks[0]?.id,
         linkedLabel: nextLinks[0]?.label,
       });
+      cleared(personId, { on: d.id, field: "links", was: { type: "person", id: personId, label: link.label } });
     }
   }
 
   return out;
 }
 
-/** Put back what unfilePerson took off, for Undo. */
+/** Put back what unfilePerson took off, for Undo, by the Trash's own rule (M050, 29 December 2026): a task gets the person back only when
+ *  it is still there and names nobody now; a decision gets the link back only when it is still there. One changed since is left, and counted. */
 export async function refilePerson(
   personId: string,
   prior: UnfiledFromPerson,
   tasks: TasksService,
   decisions: DecisionService | null,
-): Promise<void> {
-  for (const t of prior.tasks) await tasks.setPerson(t.id, personId);
+): Promise<LinksBack> {
+  const r = { ...NO_LINKS };
+  for (const t of prior.tasks) {
+    const now = await tasks.task(t.id);
+    if (!now) { r.gone++; continue; }
+    if (now.personId === personId) continue;
+    if (now.personId) { r.changed++; continue; }
+    if (await tasks.setPerson(t.id, personId)) r.back++; else r.gone++;
+  }
   if (decisions) {
     for (const d of prior.decisions) {
       const rec = await decisions.get(d.id);
-      if (!rec) continue;
+      if (!rec) { r.gone++; continue; }
+      if (linksOf(rec.data).some((l) => l.type === "person" && l.id === personId)) continue;
       const nextLinks = [...linksOf(rec.data), { type: "person" as const, id: personId, label: d.label }];
       await decisions.update(d.id, {
         links: nextLinks,
@@ -73,6 +86,8 @@ export async function refilePerson(
         linkedId: nextLinks[0]?.id,
         linkedLabel: nextLinks[0]?.label,
       });
+      r.back++;
     }
   }
+  return r;
 }

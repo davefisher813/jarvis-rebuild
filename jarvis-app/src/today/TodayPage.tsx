@@ -102,7 +102,21 @@ function TaskRow({ t, u, parent, today, burstSize = "small", onToggle, onOpen }:
     pending.current = true;
     setLocalDone(true);
     fireBurst();
-    setTimeout(() => { pending.current = false; setLocalDone(false); onToggle?.(); }, 600);
+    // THE CHECK HOLDS UNTIL THE WRITE SETTLES (Dave, 30 December 2026: "I had
+    // to click the done box 6 times for this to clear"). Same defect as the
+    // Tasks row's tapCheck, which see: the tick used to empty again at 600ms
+    // while the write was still travelling, and the re-tap it invited flipped
+    // the task back open. The tick now holds, and taps are refused, until the
+    // caller's write settles; a hung write lets go after 15s.
+    setTimeout(() => {
+      let cleared = false;
+      const clear = () => { if (cleared) return; cleared = true; pending.current = false; setLocalDone(false); };
+      const guard = setTimeout(clear, 15000);
+      Promise.resolve(onToggle?.() as unknown).then(
+        () => { clearTimeout(guard); clear(); },
+        () => { clearTimeout(guard); clear(); },
+      );
+    }, 600);
   };
   const dist = u && today ? distanceFor(t.data, today) : null;
   // TRACE-02 (2026-09-07): the checklist rollup, display only. Same numbers
@@ -238,6 +252,7 @@ export default function TodayPage({
   canSwipe,
   onAddTask,
   onSeeAllSchedule,
+  onSeeAllReminders,
   onNewEvent,
   onPlanDay,
   onPlanTomorrow,
@@ -361,6 +376,7 @@ export default function TodayPage({
   // when the profile has no name (2026-10-05): "" draws Account's neutral
   // glyph disc, never somebody else's letters and never invented ones.
   onSeeAllSchedule: () => void;
+  onSeeAllReminders?: () => void;
   /** The New Event pill on the day card's head (item 8, 2026-10-01). */
   onNewEvent?: () => void;
   onPlanDay?: () => void;
@@ -929,6 +945,12 @@ export default function TodayPage({
             <MorningWeatherLine todayIso={localISODate()} />
           </div>
         </div>
+        {/* These destinations belong to the page, above every fold, including on a clear day. */}
+        <nav className="core-tools" aria-label="Full Day">
+          <CoreDoor onClick={openDoor}>All Tasks</CoreDoor>
+          {onSeeAllReminders && <CoreDoor onClick={onSeeAllReminders}>Reminders</CoreDoor>}
+          <CoreDoor onClick={onSeeAllSchedule}>Schedule</CoreDoor>
+        </nav>
       </PageHero>
 
       {/* WHAT IS WRONG, IN ONE ROW (issue 106 V2). Under the greeting and above everything the day holds; it is not a member of

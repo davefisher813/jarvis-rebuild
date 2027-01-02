@@ -107,7 +107,7 @@ export default function ReminderSheet({
   mode?: "new" | "edit";
   /** The areas this reminder can be filed to. */
   categories?: { id: string; name: string; color: string }[];
-  onSave: (text: string, r: ReminderInfo, extra: { due: string | null; category: string; receipt: string }) => void;
+  onSave: (text: string, r: ReminderInfo, extra: { due: string | null; category: string; receipt: string }) => void | Promise<boolean>;
   onCancel: () => void;
   now?: number;
   onOpenLinked?: (link: LinkedItem) => void;
@@ -148,6 +148,7 @@ export default function ReminderSheet({
   const [errArea, setErrArea] = useState(false);
   const [errLink, setErrLink] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [readOff, setReadOff] = useState(false);
   const tzName = localZone();
   const zoneShort = ((): string => {
@@ -195,9 +196,9 @@ export default function ReminderSheet({
   // After a refused Save, bring the first message into view: on a phone the
   // sheet scrolls and the line under Time can sit below the fold.
   useEffect(() => {
-    if (!(errName || errTime || errArea || errLink)) return;
+    if (!(errName || errTime || errArea || errLink || failed)) return;
     document.querySelector(".form-sheet .input-error")?.scrollIntoView?.({ block: "nearest" });
-  }, [errName, errTime, errArea, errLink]);
+  }, [errName, errTime, errArea, errLink, failed]);
 
   const save = () => {
     const name = effText.trim();
@@ -209,7 +210,7 @@ export default function ReminderSheet({
     if (missingArea || missingLink) setMoreOpen(true);
     if (missingName || missingTime || missingArea || missingLink) return;
     if (saving) return;
-    setSaving(true);
+    setSaving(true); setFailed(false);
     const r = draft();
     const receipt = when === "time"
       ? (next ? "Reminder Set · " + whenLabel(next.date, next.time, today) : "Reminder Set")
@@ -217,10 +218,15 @@ export default function ReminderSheet({
         : when === "task" ? "Reminder Set · After " + (link?.label ?? "the task")
           : "Reminder Saved · Unscheduled";
     // The write door casing (Dave 2026-10-05): the title is saved in Title Case.
-    onSave(titleCase(name), r, { due: when === "time" && effRepeat.kind === "once" ? (effDay || today) : null, category, receipt });
-    // onSave answers nothing, so the save that was handed the words is the
-    // one that spends them.
-    if (mode === "new") REMINDER_DRAFT.clear();
+    const finish = (ok: boolean) => {
+      if (!ok) { setFailed(true); setSaving(false); return; }
+      if (mode === "new") REMINDER_DRAFT.clear();
+    };
+    try {
+      const result = onSave(titleCase(name), r, { due: when === "time" && effRepeat.kind === "once" ? (effDay || today) : null, category, receipt });
+      if (result) return result.then(finish, () => finish(false));
+      finish(true);
+    } catch { finish(false); }
   };
   // Cancel is the explicit discard, so it spends the draft; the scrim keeps it.
   const cancel = () => { if (mode === "new") REMINDER_DRAFT.clear(); onCancel(); };
@@ -258,7 +264,7 @@ export default function ReminderSheet({
           </Strip>
         )}
       </Group>
-      <ErrorLine text={errName ? "Enter something to remember." : null} />
+      <ErrorLine text={errName ? "Enter something to remember." : failed ? "Couldn’t save your reminder · Try again" : null} />
 
       <Group label="When Should It Appear?">
         <MenuRow tone="purple" glyph={<Clock className="ic" />} label="Appears" value={when} word={WHEN_OPTIONS.find((o) => o.value === when)?.label ?? ""} ariaLabel="When should it appear"

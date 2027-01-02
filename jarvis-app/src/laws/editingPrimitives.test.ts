@@ -144,7 +144,9 @@ describe("law: one swipe controller", () => {
       "messages/LetGoSwipe.tsx": "letting go is the whole gesture; a second verb would fight it",
       "gym/SetStrip.tsx": "a set is logged by its own big button, mid-lift, with numbers attached",
       "shared/SwipeDelete.tsx": "a program day and a logged session are records; a record has nothing to complete",
-      "gym/GymSwipeRow.tsx": "a day, a lift and a duplicate pair are records; a record has nothing to complete",
+      // gym/GymSwipeRow.tsx left this list on 28 December 2026 (Dave: "We should have swipe actions in Haigen. On all items that make sense."):
+      // it is the wrap-any-line row, and a line with a finish names it (`complete`: Handled, Restore, Done). A day, a lift and a duplicate
+      // pair still pass none, so they still do not move right.
     };
     const usesSwipe = FILES.filter((f) => rel(f) !== "shared/useSwipe.ts" && /from "[^"]*shared\/useSwipe"/.test(read(f))).map(rel);
     const bad: string[] = [];

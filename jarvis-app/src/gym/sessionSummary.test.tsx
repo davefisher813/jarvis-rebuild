@@ -9,6 +9,7 @@ import type { Program, SetEntry, Workout, WorkoutData } from "./types";
 import { sessionSummary } from "./sessionSummary";
 import { suggestOptionsFor } from "./suggestOptions";
 import GymFlow from "./GymFlow";
+import SessionSummary from "./SessionSummary";
 import { askThread } from "../chat/aboutRecord";
 import { COACH_THREAD } from "../chat/coachThread";
 
@@ -62,6 +63,37 @@ describe("what the summary says", () => {
     const quick = work("q", 0, [s(185, 8)], { startedAt: at, endedAt: at, dayId: "quick-log", programId: "" });
     expect(read(quick, [quick]).lead).toBe("Logged 1 set.");
     expect(read(work("t", 0, [s(185, 8)], { backdated: true } as Partial<WorkoutData>), []).minutes).toBeNull();
+  });
+});
+
+// DRAWING A (30 December 2026): last time and next time are one line a lift.
+describe("Last Time and Next", () => {
+  const draw = (w: Workout, all: Workout[], over: Partial<ReturnType<typeof read>> = {}) => {
+    const view = render(<SessionSummary workout={w} summary={{ ...read(w, all), ...over }} backLabel="History" onBack={() => {}} onEdit={() => {}} onNote={async () => true} />);
+    const heads = [...view.container.querySelectorAll(".core-h2")].map((h) => h.textContent);
+    const line = (name: string) => [...view.container.querySelectorAll(".wl-lift")].find((l) => l.querySelector("b")?.textContent === name);
+    const said = (name: string) => ({ facts: [...line(name)!.querySelectorAll(".fact")].map((f) => f.textContent), right: line(name)!.querySelector(".wl-r")?.textContent, gold: line(name)!.querySelector(".wl-gold")?.textContent });
+    return { heads, line, said };
+  };
+  it("says the best in gold, what it was, and what comes next, once each", () => {
+    const old = work("a", 7, [s(180, 8)]), now = work("b", 0, [s(185, 8), s(185, 8), s(185, 8)]);
+    const { heads, said } = draw(now, [old, now]);
+    expect(heads).toEqual(["What You Did", "Last Time and Next", "Up Next", "How It Went"]);
+    expect(said("Bench Press")).toMatchObject({ facts: ["New Best", "Was 180 × 8"], gold: "New Best" });
+    expect(said("Bench Press").right).toMatch(/^Next \d+ × \d+$/);
+    expect(said("Pull Day").facts[0]).not.toBe("Next Workout");
+  });
+  it("an older workout has no next, so it keeps today's number and the plain heading", () => {
+    const old = work("a", 7, [s(180, 8)]), now = work("b", 0, [s(185, 8)]);
+    const { heads, said } = draw(old, [old, now]);
+    expect(heads).toEqual(["What You Did", "Against Last Time", "How It Went"]);
+    expect(said("Bench Press")).toMatchObject({ facts: ["First Time Logged"], right: "180 × 8" });
+  });
+  it("a lift the step rule leaves to him says so, with the reason, and a lift with only a next still has its line", () => {
+    const now = work("b", 0, [s(185, 8)]);
+    const { said } = draw(now, [now], { next: [{ key: "bench0", name: "Bench Press", call: true, facts: ["Your Call on the Day", "Same for 3 Workouts"] }, { key: "x", name: "Plank", facts: ["1 Min", "Held"] }] });
+    expect(said("Bench Press")).toMatchObject({ facts: ["First Time Logged", "Same for 3 Workouts"], right: "Your Call" });
+    expect(said("Plank")).toMatchObject({ facts: [], right: "Next 1 Min" });
   });
 });
 

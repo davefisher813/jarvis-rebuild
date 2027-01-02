@@ -8,7 +8,8 @@ import { asksHandled } from "../handled";
 import { readWhy, whyAnswer } from "../rules";
 import type { Read, Refs } from "../oneThing";
 import type { ChatMessage } from "../ChatService";
-import { docsOf, find, type Hit } from "../../search/find";
+import { docsOf, find, mailQuery, readAsk, searchAsk, type Hit } from "../../search/find";
+import { flagOn } from "../../substrate/flags";
 import { coverageOf } from "../../search/coverage";
 import { lineCase, titleCase } from "../../shared/casing";
 import { shortDate, weekdayShortDate } from "../../shared/dateFormat";
@@ -22,7 +23,7 @@ import { readSpan } from "../askSpan";
 import { lastShown } from "../pointing";
 import { meaning, whichNamed } from "../matching";
 import { ALL_OF, answered, aTopic, NAMED, namesHisOwn, readQuestion, several, subjectOf } from "./question";
-import { TOLD, WRONG } from "./sameAsk";
+import { toldAlready as saidSo, WRONG } from "./sameAsk";
 import { localDay } from "./work";
 import { nameWords, peopleSaid } from "./who";
 import type { World } from "./world";
@@ -62,7 +63,7 @@ async function putAway(w: World): Promise<(m: ChatMessage) => boolean> {
 
 async function search(w: World, words: string, opts: { mail?: boolean; kinds?: readonly string[] } = {}): Promise<{ hits: Hit[]; gaps: string[]; ask?: { said: string; people: { id: string; name: string }[] } }> {
   const [{ src, unread }, lines, gone, mail] = await Promise.all([w.everything(), hisLines(w), putAway(w), opts.mail && w.mail ? w.mail(words).catch(() => null) : null]);
-  const f = find(words, docsOf({ ...src, said: lines.filter((m) => tells(m) && !gone(m)), ...(mail ? { mail: mail.rows } : {}) }), src.people), cover = coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, w.desk.today);
+  const f = find(words, docsOf({ ...src, said: lines.filter((m) => tells(m) && !gone(m)), ...(mail ? { mail: mail.rows, mailNear: !!mail.near, mailByMessage: flagOn("email_intake_v1") } : {}) }), src.people), cover = coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, w.desk.today, mail?.partial, mail?.inboxOnly);
   return { hits: f.hits.filter((h) => h.kind !== "category" && (!opts.kinds || opts.kinds.includes(h.kind))), gaps: [...cover.always.filter((x) => opts.mail || !/^Mail/.test(x)), ...(opts.mail ? cover.onMiss : [])], ...(f.ask ? { ask: f.ask } : {}) };
 }
 
@@ -80,13 +81,21 @@ export async function searched(w: World): Promise<Read | null> {
   const words = /^\s*(?:search|look up|find my)\b/i.test(w.ask.raw) ? readFind(w.ask.raw) : null;
   if (!words) return null;
   // "Look up receipts from Target" says which of his things to look in.
-  const kind = namesHisOwn(words) ? await shelf({ ...w, ask: readQuestion(words) }) : null;
+  const today = w.desk.today;
+  const filter = readAsk(words, today);
+  const kind = !filter.label && namesHisOwn(words) ? await shelf({ ...w, ask: readQuestion(words) }) : null;
   if (kind) return kind.kind === "unsure" && kind.otherwise ? kind.otherwise : kind;
-  const [{ src, unread }, lines, gone, mail] = await Promise.all([w.everything(), hisLines(w), putAway(w), w.mail ? w.mail(words).catch(() => null) : null]);
-  const f = find(words, docsOf({ ...src, said: lines.filter((m) => tells(m) && !gone(m)), ...(mail ? { mail: mail.rows } : {}) }), src.people);
+  const [{ src, unread }, lines, gone] = await Promise.all([w.everything(filter.state === "deleted"), hisLines(w), putAway(w)]);
+  const ask = searchAsk(words, today, src.people);
+  const query = mailQuery(ask);
+  const said = lines.filter((m) => tells(m) && !gone(m));
+  const local = find(words, docsOf({ ...src, said }), src.people, { today });
+  if (local.ask) return whichOne(w, local.ask);
+  const mail = query !== null && w.mail ? await w.mail(query, ask.spans).catch(() => null) : null;
+  const f = mail?.rows.length ? find(words, docsOf({ ...src, said, mail: mail.rows, mailNear: !!mail.near, mailByMessage: flagOn("email_intake_v1") }), src.people, { today }) : local;
   // Two of his people fit the name: neither one's records are shown until he says which, by a tap.
   if (f.ask) return whichOne(w, f.ask);
-  const a = foundAnswer(f, words, coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, w.desk.today));
+  const a = foundAnswer(f, words, coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, w.desk.today, mail?.partial, mail?.inboxOnly));
   return { kind: "answer", text: a.text, ...(a.refs.length ? { refs: a.refs } : {}) };
 }
 const whichOne = (w: World, ask: { said: string; people: { id: string; name: string }[] }): Read =>
@@ -180,7 +189,7 @@ async function lookBack(w: World): Promise<Read | null> {
 
 /** "I told you this already": what he was asked or did not get, looked for in everything he has said and saved. The newest that stands wins. */
 async function toldAlready(w: World): Promise<Read> {
-  const past = w.history.slice(0, -1), theirs = [...past].reverse().find((m) => m.data.role === "jarvis"), his = [...past].reverse().find((m) => m.data.role === "user" && !TOLD.test(said(m)));
+  const past = w.history.slice(0, -1), theirs = [...past].reverse().find((m) => m.data.role === "jarvis"), his = [...past].reverse().find((m) => m.data.role === "user" && !saidSo(said(m)));
   const topic = his ? subjectOf(readQuestion(said(his)).q, new RegExp(`${LOOK_WORDS.source}|\\bwhat|when|where\\b`)) : [], want = topic.length ? topic : theirs ? subjectOf(readQuestion(said(theirs).split("\n")[0]!).q, /\b(?:couldn’?t|can’?t|find|nothing|saved|yet|records|looked|which|time|what|say|once|more)\b/) : [];
   const lost = answered(["I Can’t Find It · Say it once more and I’ll keep it"]);
   if (!want.length) return lost;
@@ -253,11 +262,20 @@ async function readAloud(w: World): Promise<Read | null> {
 
 // ---- GOALS AND PROJECTS ----
 
-const BIG = /\b(?:goals?|projects?)\b/;
+const BIG = /\b(?:goals?|projects?)\b/, PAST_DUE = /\b(?:late|overdue|behind(?: schedule)?|past (?:their |its |the |a )?(?:due(?: dates?)?|deadlines?|dates?)|past due|missed (?:their |its |the |a )?(?:dates?|deadlines?))\b/;
 async function bigger(w: World): Promise<Read | null> {
   const { desk } = w, { q, asks, raw } = w.ask, plain = readBigger(raw);
   if (!plain && !asks && !/^(?:my |all )?(?:goals|projects)$/.test(q)) return null;
   const goals = await desk.goals(), projects = await desk.projects(), tasks = await desk.tasks(), life = briefLife([...goals], [...projects], [...tasks], [...(w.ticked?.() ?? [])], desk.at.getTime(), 50);
+  // "Are any of my projects or goals past their due date": the day on each, against today.
+  if (BIG.test(q) && PAST_DUE.test(q)) {
+    const both = /\bgoals?\b/.test(q) && /\bprojects?\b/.test(q), g = both || /\bgoals?\b/.test(q), p = both || /\bprojects?\b/.test(q), gone = [g && desk.missed.has("goals") ? "goals" : "", p && desk.missed.has("projects") ? "projects" : ""].filter(Boolean);
+    if (gone.length) return answered([`Couldn’t read your ${gone.join(" or your ")}`]);
+    const dated = [...(p ? projects.filter((x) => x.data.status !== "done").map((x) => ({ kind: "project", id: x.id, title: x.data.title, day: x.data.due })) : []), ...(g ? goals.filter((x) => x.data.state !== "achieved" && !x.data.dropped).map((x) => ({ kind: "goal", id: x.id, title: x.data.title, day: x.data.by })) : [])];
+    const rows = dated.filter((x) => !!x.day && x.day < desk.today).sort((a, b) => a.day!.localeCompare(b.day!)), what = both ? "Goals or Projects" : g ? "Goals" : "Projects", next = dated.filter((x) => !!x.day && x.day >= desk.today).sort((a, b) => a.day!.localeCompare(b.day!))[0];
+    if (rows.length) return answered([`${rows.length} Past ${rows.length === 1 ? "Its" : "Their"} Day`, ...rows.slice(0, 8).map((x) => `${x.title} · Was Due ${weekdayShortDate(x.day!)}`)], rows.map((x) => ({ kind: x.kind, id: x.id, label: x.title })));
+    return answered([`No ${what} Past Their Day`, next ? `Next Is ${next.title} · ${weekdayShortDate(next.day!)}` : "None of Them Has a Day on It"], next ? [{ kind: next.kind, id: next.id, label: next.title }] : []);
+  }
   const words = subjectOf(q, new RegExp(`${BIG.source}|\\b(?:progress|status|stand|standing|update|next|step|steps|left|coming along|along|track|doing|far|close|finish|done|open|active|working|list|show|have)\\b`));
   if (!words.length) {
     if (!BIG.test(q)) return null;
@@ -309,7 +327,7 @@ export function outside(w: World): Read | null {
 
 /** Said about the last thing: before anything else is read. */
 export async function aboutTheLast(w: World): Promise<Read | null> {
-  if (TOLD.test(w.ask.raw.trim())) return toldAlready(w);
+  if (saidSo(w.ask.raw.trim())) return toldAlready(w);
   if (WRONG.test(w.ask.raw.trim())) return gotWrong(w);
   if (readWhy(w.ask.raw)) {
     const [learned, areas] = await Promise.all([w.learned?.().catch(() => []) ?? [], w.desk.areas()]);

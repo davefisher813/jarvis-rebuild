@@ -1,6 +1,7 @@
 import { json, who, sel, patch } from "./_track3";
 import { parseRange } from "../src/booking/slots";
 import { sendBookingCancellation } from "./_receipt";
+import { standingOf } from "./_bookMove";
 
 // WHAT STRANGERS HAVE BOOKED (Track 3, 2026-09-19).
 //
@@ -131,6 +132,8 @@ async function cancel(req: Request, c: { t3: string; key: string; owner: string 
       guestName: row.requester_name || "there",
       guestEmail: row.requester_email,
       hostZone: await hostZone(c),
+      // How often the guest moved it (fine:81): the calendar file has to be numbered past the last one they were sent.
+      sequence: await standingOf({ url: c.t3, key: c.key }, row.id).then((s) => s.moves, () => 0),
       ...(reason ? { reason } : {}),
     }).catch(() => false);
   }

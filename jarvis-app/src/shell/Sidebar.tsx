@@ -1,3 +1,4 @@
+import { placesFor } from "../search/words";
 import { usePlaceOpen } from "./whereOpen";
 import type { LifeList } from "./lastPlace";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -6,7 +7,9 @@ import { bus } from "../events";
 import { CoreGlyph, type CoreMark } from "../core/CorePage";
 import { EdgeMark } from "../core/picks";
 import { kindMark } from "../shared/anatomy";
-import { useFindEverything, useRecentThings, type Found, type Looked } from "../search/everything";
+import { useRecordChanges } from "../data/useRecordChanges";
+import { INBOX_ONLY } from "../search/coverage";
+import { SEARCH_LISTS, useFindEverything, useRecentThings, type Found, type Looked } from "../search/everything";
 import { clearSearches, keepSearch, recentSearches } from "../search/recent";
 import { FoundLines, KindChips } from "../search/MenuFound";
 import { FIRST_SHOWN, KIND_CHIPS, ofKind, type KindChip } from "../search/kinds";
@@ -294,26 +297,40 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   // Try Again reads every list now, once: the next letter typed reuses that read like any other.
   const [asked, setAsked] = useState(0), readNow = useRef(false);
   const [fresh, setFresh] = useState<{ added: Found[]; opened: Found[] } | null>(null);
+  // The cache can span keystrokes, never an edit, a resume or a newly private area.
+  useRecordChanges(SEARCH_LISTS, () => {
+    readNow.current = true;
+    setAsked((a) => a + 1);
+  });
+  useEffect(() => { setWhole(false); }, [words]);
   useEffect(() => {
-    setWhole(false);
     if (words.length < 2) { setThings({ of: "", looked: null }); setKind("all"); return; }
     let on = true;
-    const t = setTimeout(() => { const now = readNow.current; readNow.current = false; void find(words, now).then((looked) => { if (on) setThings({ of: words, looked }); }, () => { if (on) setThings({ of: words, looked: { hits: [], notes: ["Couldn’t Read Your Things"], onMiss: [] } }); }); }, 120);
+    const draw = (looked: Looked) => { if (on) setThings({ of: words, looked }); };
+    const t = setTimeout(() => {
+      const now = readNow.current;
+      readNow.current = false;
+      void find(words, now, draw).then(draw, () => draw({ hits: [], notes: ["Couldn’t Read Your Things"], onMiss: [] }));
+    }, 120);
     return () => { on = false; clearTimeout(t); };
   }, [words, find, asked]);
   // Lines whose name has a word starting so, then lines known by such a word, then the letters anywhere: "ai" leads with AI, not Email.
   const every = words ? [...sections.flatMap((s) => flat(s.lines)), ...unlisted] : [];
-  const starts = (text: string | undefined) => !!text && (" " + text.toLowerCase()).includes(" " + words);
-  const rank = (l: Line) => (starts(l.label) ? 0 : starts(l.also) ? 1 : l.label.toLowerCase().includes(words) ? 2 : 3);
-  const found = every.filter((l) => rank(l) < 3).sort((x, y) => rank(x) - rank(y));
+  const found = placesFor(every, words);
   // Kept only when the search led somewhere he opened or asked, never as he types.
   const owner = useUserId() ?? "";
   const [recent, setRecent] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (recent === null || words) return;
+    let live = true;
+    void lately().then((rows) => { if (live) setFresh(rows); }, () => { if (live) setFresh(null); });
+    return () => { live = false; };
+  }, [recent, words, lately, asked]);
   const led = (f: () => void) => () => { keepSearch(owner, q); f(); };
   // Return lists every hit where it stands and puts the keyboard away. It never leaves the menu for the conversation.
   const search = () => { if (q.trim()) { keepSearch(owner, q); setWhole(true); (document.activeElement as HTMLElement | null)?.blur?.(); } };
   /** A hit opens its own record, and is remembered as opened (search/opened.ts). What is in the Trash opens the Trash, where it is put back. */
-  const openHit = (h: Found) => led(go(() => { if (h.state === "deleted") doors.setting("trash"); else { noteOpened(owner, h.kind, h.id); doors.record(h.kind, h.id); } }))();
+  const openHit = (h: Found) => led(go(() => { if (h.state === "deleted") doors.record("trash", h.id); else { noteOpened(owner, h.kind, h.id); doors.record(h.kind, h.id); } }))();
   const today = todayISO();
   const looked = things.of === words ? things.looked : null;
   const lead = looked?.read?.n ?? 0, fit = (looked?.hits ?? []).filter((h) => ofKind(h, kind));
@@ -337,11 +354,12 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
       // The rest are listed here, in the menu: a list is never handed to the conversation.
       ...(fit.length > shown.length ? [{ lines: [{ key: "see-all", label: `See All ${fit.length}`, mark: lineMark("search"), open: () => setWhole(true) }] }] : []),
       ...(looked && !fit.length && (kind !== "all" || !found.length) ? [{ title: kind === "all" ? "No Match in Your Things" : `No ${KIND_CHIPS.find(([k]) => k === kind)![1]} Match`, lines: [] }] : []),
-      // WHAT THE SEARCH DID NOT COVER (search/coverage.ts), each with what mends it: a list that could not be read is read again; mail,
-      // which the menu does not read, is searched in the conversation.
+      // A failed read can be retried. A disconnected mailbox leads to Email, where it can be connected.
       ...(looked && (looked.notes.length || (!looked.hits.length && looked.onMiss.length)) ? [{ lines: [
-        ...looked.notes.map((n) => ({ key: "note-" + n, label: n, mark: lineMark("warning"), fact: "Try Again", open: () => { readNow.current = true; setThings({ of: "", looked: null }); setAsked((a) => a + 1); } })),
-        ...(looked.hits.length ? [] : looked.onMiss.map((n) => ({ key: "miss-" + n, label: n, mark: lineMark("mail"), fact: "Search Mail", open: led(go(() => doors.ask("Search for " + q.trim()))) }))),
+        ...looked.notes.map((n) => n === INBOX_ONLY
+          ? { key: "saved-inbox", label: n, mark: lineMark("mail"), fact: "Open Email", open: led(go(() => doors.place("messages"))) }
+          : ({ key: "note-" + n, label: n, mark: lineMark("warning"), fact: "Try Again", open: () => { readNow.current = true; setThings({ of: "", looked: null }); setAsked((a) => a + 1); } })),
+        ...(looked.hits.length ? [] : looked.onMiss.map((n) => ({ key: "miss-" + n, label: n, mark: lineMark("mail"), fact: "Open Email", open: led(go(() => doors.place("messages"))) }))),
       ] }] : []),
       { lines: [{ key: "search", label: `Ask HAiGEN About “${q.trim()}”`, mark: lineMark("chat"), open: led(go(() => doors.ask(`What do you know about ${q.trim()}?`))) }] }]
     : [...(recent?.length ? [{ title: "Recent Searches", lines: [...recent.map((w) => ({ key: "recent-" + w, label: w, mark: lineMark("clock"), open: () => setQ(w) })),
@@ -389,7 +407,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   const inside = <>
         <form className="side-search" role="search" onSubmit={(e) => { e.preventDefault(); search(); }}>
           <MagnifyingGlass className="ic" />
-          <input aria-label="Search Everything" placeholder="Search Everything" enterKeyHint="search" value={q} onFocus={() => { setRecent(recentSearches(owner)); void lately().then(setFresh, () => { /* nothing recent is drawn, and the menu is as it was */ }); }} onChange={(e) => setQ(e.target.value)} />
+          <input aria-label="Search Everything" placeholder="Search Everything" enterKeyHint="search" value={q} onFocus={() => setRecent(recentSearches(owner))} onChange={(e) => setQ(e.target.value)} />
         </form>
         <div className="side-scroll">
           {arranging && <section className="side-sect" aria-label="Arrange the Sidebar">

@@ -7,6 +7,7 @@ import "@testing-library/jest-dom";
 import { InMemoryAdapter, Store } from "@core";
 import { NotesProvider, useChat, usePeople, useTasks, useSchedule, useNotes } from "../data/NotesProvider";
 import ChatFlow from "./ChatFlow";
+import { searchMail } from "./searchMail";
 import { powerKey } from "./power";
 import { writeMirror } from "../data/SettingsService";
 import { addDays, todayISO } from "../schedule/calendar";
@@ -21,8 +22,8 @@ vi.mock("../shared/toast", () => ({ showToast: () => {} }));
 const db = vi.hoisted(() => ({ client: null as object | null }));
 vi.mock("../auth/supabaseClient", async (real) => ({ ...(await real<object>()), get supabase() { return db.client; } }));
 vi.mock("../data/realtimeSync", async (real) => ({ ...(await real<object>()), wireRealtime: () => () => {} }));
-const mail = vi.hoisted(() => ({ accounts: vi.fn(), search: vi.fn() }));
-vi.mock("../email/emailClient", async (real) => ({ ...(await real<object>()), listAccounts: mail.accounts, searchCached: mail.search }));
+const mail = vi.hoisted(() => ({ accounts: vi.fn(), search: vi.fn(), inbox: vi.fn() }));
+vi.mock("../email/emailClient", async (real) => ({ ...(await real<object>()), listAccounts: mail.accounts, searchCached: mail.search, inboxPage: mail.inbox }));
 vi.mock("../hub/hubClient", async (real) => ({ ...(await real<object>()), continuityOverview: async () => ({ ok: true, value: { items: [], holds: [], rulings: [] } }),
   agentHub: async () => ({ ok: true, value: { agents: [], room: [] } }), roomLadder: async () => ({ ok: true, value: { messages: [] } }), roomState: async () => ({ ok: true, value: { seats: [], flags: [] } }) }));
 
@@ -47,9 +48,58 @@ const row = (id: string, o: Partial<{ subject: string; from_name: string; from_a
   internal_date: "2026-03-03T09:00:00Z", from_address: "kim@lee.example", from_name: "Kim Lee", subject: "Invoice 2231", snippet: "Attached is the invoice for March", has_body: true, attachment_metadata: [], provider_labels: [], source_hash: "", read: true, ...o });
 
 beforeEach(() => { cleanup(); tasks = null; chat = null; ai.available = false; ai.complete.mockReset(); goTo.mockReset(); scrolled.mockReset(); localStorage.clear(); db.client = null;
+  mail.inbox.mockReset().mockResolvedValue({ ok: true, value: { rows: [], page: 100, cached_total: 0 } });
   mail.accounts.mockReset().mockResolvedValue({ ok: true, value: [] }); mail.search.mockReset().mockResolvedValue({ ok: true, value: { rows: [], coverage: "cached", q: "", window: 0 } }); });
 
 describe("one search, in the conversation", () => {
+  it("finds all events in the named month, including both on the same day", async () => {
+    await open();
+    await sched!.createEvent("Dinner with Marco", { date: "2026-12-27", start: "19:00" });
+    await sched!.createEvent("Team Practice", { date: "2026-12-28", start: "17:00" });
+    await sched!.createEvent("Session with Kim", { date: "2026-12-27", start: "10:00" });
+    await notes!.createNote("December Plans", "");
+    await type("search events December 2026");
+    await screen.findByText("3 Found", {}, { timeout: 5000 });
+    const hits = rows();
+    expect(hits).toHaveLength(3);
+    expect(hits[0]).toHaveTextContent("Team Practice");
+    // Equal-day records use saved timestamps, which can tie on a fast test machine.
+    for (const title of ["Dinner with Marco", "Session with Kim"]) {
+      const hit = hits.slice(1).find((el) => within(el).queryByText(title));
+      expect(hit).toHaveTextContent(shortDate("2026-12-27"));
+    }
+    expect(ai.complete).not.toHaveBeenCalled();
+  });
+
+  it("searches deleted notes only on request and links the original id to Trash without writing", async () => {
+    await open();
+    const id = (await notes!.createNote("Packing List", ""))!;
+    await notes!.trashNote(id);
+    await notes!.createNote("Packing Ideas", "");
+    await type("search deleted notes");
+    await screen.findByText("1 Found", {}, { timeout: 5000 });
+    const [hit] = rows();
+    expect(hit).toHaveTextContent("Packing List");
+    expect(hit).toHaveTextContent(shortDate(TODAY));
+    fireEvent.click(hit!);
+    expect(goTo).toHaveBeenCalledWith("trash", id);
+    expect((await notes!.listNotes()).map((r) => r.id)).not.toContain(id);
+    expect(mail.search).not.toHaveBeenCalled();
+    expect(ai.complete).not.toHaveBeenCalled();
+  });
+
+  it("filters by the day of completion even when the due date differs", async () => {
+    await open();
+    const id = (await tasks!.createTask("Check the meter", { due: addDays(TODAY, -7) }))!;
+    await tasks!.toggleDone(id);
+    await tasks!.createTask("Check the meter again");
+    await type("search done meter");
+    await screen.findByText("1 Found", {}, { timeout: 5000 });
+    expect(rows()[0]).toHaveTextContent("Check the meter");
+    expect(rows()[0]).toHaveTextContent("Done");
+    expect((await tasks!.listTasks()).filter((r) => r.data.done).map((r) => r.id)).toEqual([id]);
+  });
+
   it("the hit, the exact line that matched with its field, and its day; the record opens in one tap and its page in two", async () => {
     await open();
     const day = addDays(TODAY, 3);
@@ -67,6 +117,64 @@ describe("one search, in the conversation", () => {
     fireEvent.click(within(sheet).getByRole("button", { name: /^Edit/ }));
     expect(goTo).toHaveBeenCalledWith("event", id);
     expect(ai.complete).not.toHaveBeenCalled();
+  });
+
+  it("searches the saved Inbox by local day without keywords and states the coverage", async () => {
+    db.client = {};
+    const yesterday = addDays(TODAY, -1);
+    const before = new Date(TODAY + "T00:00:00").toISOString();
+    const last = new Date(yesterday + "T23:58:00").toISOString();
+    mail.accounts.mockResolvedValue({ ok: true, value: [{ id: "a", state: "connected", last_sync_at: TODAY + "T12:00:00Z" }] });
+    mail.inbox.mockResolvedValue({ ok: true, value: { rows: [
+      row("later", { subject: "Newer message", internal_date: before }),
+      row("match", { subject: "Late delivery", internal_date: last }),
+      row("early", { subject: "Older message", internal_date: new Date(addDays(yesterday, -1) + "T15:00:00").toISOString() }),
+    ] } });
+    await open();
+    await type("search email yesterday");
+    await screen.findByText("1 Found · Saved Inbox Only", {}, { timeout: 5000 });
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toHaveTextContent("Late delivery");
+    expect(rows()[0]).toHaveTextContent(shortDate(yesterday));
+    expect(mail.inbox).toHaveBeenCalledWith(db.client, expect.objectContaining({ before: { internal_date: before, provider_id: "" } }));
+    expect(mail.search).not.toHaveBeenCalled();
+    expect(ai.complete).not.toHaveBeenCalled();
+  });
+
+  it("follows saved Inbox cursors and reports partial coverage if the next page fails or repeats", async () => {
+    const when = new Date(TODAY + "T11:30:00").toISOString();
+    const batch = Array.from({ length: 100 }, (_, i) => row("mail-" + (500 - i), { internal_date: when }));
+    const client = { rpc: vi.fn() };
+    mail.accounts.mockResolvedValue({ ok: true, value: [{ id: "a", state: "connected", last_sync_at: when }] });
+    const read = () => searchMail(client, "", 4000, [{ from: TODAY, to: TODAY }]);
+    const page = { ok: true, value: { rows: batch } };
+    mail.inbox.mockResolvedValueOnce(page).mockResolvedValueOnce({ ok: true, value: { rows: [row("older", { internal_date: when })] } });
+    const all = await read();
+    expect(all.rows).toHaveLength(101);
+    expect(all.partial).toBeUndefined();
+    expect(mail.inbox).toHaveBeenLastCalledWith(client, { before: { internal_date: when, provider_id: batch[99]!.provider_id }, limit: 100 });
+    mail.inbox.mockResolvedValueOnce(page).mockResolvedValueOnce({ ok: false });
+    expect(await read()).toMatchObject({ partial: true, searched: true, inboxOnly: true });
+    mail.inbox.mockResolvedValue(page);
+    const repeated = await read();
+    expect(repeated.rows).toHaveLength(100);
+    expect(repeated.partial).toBe(true);
+    expect(mail.inbox).toHaveBeenCalledTimes(6);
+  });
+
+  it("selects a message in the requested week before grouping mail by thread", async () => {
+    db.client = {};
+    mail.accounts.mockResolvedValue({ ok: true, value: [{ id: "a", state: "connected", last_sync_at: TODAY + "T12:00:00Z" }] });
+    const sent = (day: string) => new Date(day + "T12:00:00").toISOString();
+    mail.search.mockResolvedValue({ ok: true, value: { rows: [
+      { ...row("now", { subject: "Invoice update", internal_date: sent(TODAY) }), thread_id: "billing" },
+      { ...row("then", { subject: "Invoice original", internal_date: sent(addDays(TODAY, -7)) }), thread_id: "billing" },
+    ] } });
+    await open();
+    await type("search invoice last week");
+    await screen.findByText("1 Found", {}, { timeout: 5000 });
+    expect(rows()[0]).toHaveTextContent("Invoice original");
+    expect(mail.search).toHaveBeenCalledWith(db.client, "invoice", null, expect.any(Function));
   });
 
   it("his mail is asked where it lives, and a message found opens its thread", async () => {

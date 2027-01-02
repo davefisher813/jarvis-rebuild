@@ -5,6 +5,9 @@
 // no confirm; correction happens after the fact via refile chips and undo
 // (locked principle 1, minimum taps).
 
+import { fmtTime } from "../schedule/calendar";
+import { normalizeSpoken } from "./spoken";
+import { readWhen, hourThere } from "./when";
 import { readsStamp } from "../ai/levelStore";
 import type { AIService } from "../ai/AIService";
 import { captureSystemPrompt, parseCapture, applyCapture, areaFor, billRecurrenceOf, CAPTURE_SCHEMA, type CaptureResult } from "../ai/capture";
@@ -61,7 +64,7 @@ export interface SavedEntity {
   reminder?: { time: string; days?: number[]; repeat?: import("../notes/types").RepeatRule; startDate?: string };
   bill?: { amount: number };
   // "expense": a payment already made, filed in Money's tracker; Undo removes it.
-  expense?: { amountCents: number; merchant: string };
+  expense?: { amountCents: number; merchant: string; /** Its kind, when that is plain. */ category?: string; /** What it was for, when he said that as well as where. */ what?: string };
   personId?: string;
   // More than one contact answered to the line, so nobody was filed and the
   // receipt asks (the Uncertainty Protocol).
@@ -153,7 +156,7 @@ export interface PasteDeps {
   // closed: a capture is never dropped because a list was not passed.
   // Phase 0 D11: a contact's aliases ride along, so "Mom" matches Linda.
   people?: { id: string; name: string; aliases?: string[] }[];
-  projects?: { id: string; title: string }[];
+  projects?: CaptureContext["projects"];
   // Learned rules, optional. Absent means no capture is ever categorised by
   // a rule, which is what every existing caller and every test gets by
   // default: this can only ever change behaviour where it is passed in.
@@ -249,6 +252,7 @@ function toCaptureResult(e: ParsedEntity, kind: CaptureResult["kind"]): CaptureR
     // words named ride through to the writer (applyCapture).
     ...(e.estimateMin ? { estimateMin: e.estimateMin } : {}),
     ...(e.end ? { end: e.end } : {}),
+    ...(e.place ? { place: e.place } : {}),
     ...(kind === "event" ? { ...(e.days ? { days: e.days } : {}), ...(e.interval ? { interval: e.interval } : {}), ...(e.nth ? { nth: e.nth } : {}), ...(e.until ? { until: e.until } : {}) } : e.bill && e.interval ? { interval: e.interval } : {}),
     ...(e.category ? { category: e.category } : {}),
   };
@@ -382,6 +386,10 @@ async function readEntity(e: ParsedEntity, deps: PasteDeps, loop: boolean): Prom
     // The lane is closed (no store, or an ambiguous name). Read the line
     // the way this pipeline read it before these lanes existed.
     result = { kind: "task", title: titleCase(e.title) };
+  } else if (e.noDay) {
+    // A day no date can be put to ("February 29", "next month at noon"; noDay.ts). No day is guessed for it here or by the model: it is kept in his
+    // own words, with those words in it, until he gives it one.
+    result = { kind: "task", title: titleCase(e.title) };
   } else if (e.confident) {
     const kind = e.kind;
     if (e.clocks) {
@@ -505,7 +513,7 @@ function asPlanned(e: ParsedEntity, reading: Reading, unsure = reading.unsure): 
   const r = reading.result, inferred = reading.ruleRead ? e.inferred : reading.kept;
   return {
     kind: r.bill ? "bill" : r.expense ? "expense" : r.kind, title: r.title, result: r, ...(unsure ? { unsure: true } : {}), ...(reading.alt ? { alt: reading.alt } : {}),
-    write: { raw: e.raw, ...(inferred.length ? { inferred: [...inferred] } : {}), ...(e.personChoices ? { personChoices: e.personChoices } : {}) },
+    write: { raw: e.raw, ...(e.heading ? { details: e.heading } : {}), ...(inferred.length ? { inferred: [...inferred] } : {}), ...(e.personChoices ? { personChoices: e.personChoices } : {}) },
   };
 }
 
@@ -631,14 +639,30 @@ export async function contextFor(deps: Pick<PasteDeps, "people" | "projects" | "
   };
 }
 
+/** An hour that is not there the night the clocks change is the one it comes to (when.ts, hourThere). One that repeats keeps its hour for all the other nights. */
+function onTheClock(e: ParsedEntity): ParsedEntity {
+  const r = e.reminder, day = r?.startDate ?? e.date, at = (t: string) => (day && /^\d{2}:\d{2}$/.test(t) ? hourThere(day, t) : t);
+  if (r?.time && r.repeat?.kind === "once" && at(r.time) !== r.time) return { ...e, reminder: { ...r, time: at(r.time) } };
+  return e.kind === "event" && e.start && !e.allDay && !e.recurrence && at(e.start) !== e.start ? { ...e, start: at(e.start) } : e;
+}
+
 /** One thing already read from his words, as it would be saved. Nothing is written and no model is asked: the caller knows whether it is sure. */
-export async function plannedFor(e: ParsedEntity, deps: PasteDeps): Promise<PlannedSave | null> {
+export async function plannedFor(e_: ParsedEntity, deps: PasteDeps): Promise<PlannedSave | null> {
+  const e = onTheClock(e_);
   const stated = statedPlan(e.raw, deps), lane = stated ?? await laneOf(e, deps);
   if (lane) return lane;
   const reading = await readEntity({ ...e, confident: true }, deps, flagOn("memory_v1"));
   if (!reading) return null;
   reading.result = await settled(reading.result, deps);
-  return asPlanned(e, reading, reading.result.kind === "event" && !(e.date && (e.start || e.allDay)));
+  return pastMidnight(e, asPlanned(e, reading, reading.result.kind === "event" && !(e.date && (e.start || e.allDay))), deps.today ?? e.date ?? "");
+}
+
+/** "Game Friday 10pm to 1am": an event has one day here, so its end does not go on the clock. It goes on the event in words, and is on the receipt. */
+function pastMidnight(e: ParsedEntity, p: PlannedSave, today: string): PlannedSave {
+  const r = p.result, late = p.kind === "event" && r?.start && !r.end && !e.allDay ? readWhen(normalizeSpoken(e.raw).toLowerCase(), today).time?.late : undefined;
+  if (!late) return p;
+  const says = `Ends at ${fmtTime(late).time} ${fmtTime(late).ap}`;
+  return { ...p, write: { raw: e.raw, ...p.write, details: p.write?.details ? `${says}\n${p.write.details}` : says } };
 }
 
 async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[]): Promise<SavedEntity[]> {

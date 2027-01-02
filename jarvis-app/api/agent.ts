@@ -23,7 +23,7 @@ import { handleMcpRequest } from "../src/substrate/gateway/mcp";
 import { authorizationServerMetadata, describeRequest, exchange, issueCode, protectedResourceMetadata, register } from "../src/substrate/gateway/oauth";
 
 // THE KNOCK (0087): the scheduled worker behind this route, reached by header, with the clock's own secret and never an assistant's key.
-import { KNOCK_WORKER, knockTokens, runKnocks } from "./_knockWorker";
+import { KNOCK_WORKER, hostLookup, knockTokens, knockUrls, runKnocks } from "./_knockWorker";
 import { PING_WORKER, ledgerSources, runPings, takeReceipt } from "./_pingWorker";
 import { RAISED_DAYS, entryFromRows, intakeDesk, intakeFromRows } from "../src/intake/build";
 import { leftAloneOf, visitsOf } from "./_visits";
@@ -54,7 +54,7 @@ async function sha256Hex(text: string): Promise<string> {
 }
 
 const QUICK_MS = 4_000;
-const QUICK: ReadonlySet<string> = new Set(["agent_resolve_token", "agent_rate_take", "agent_hub_tier", "continuity_room_deliver"]);
+const QUICK: ReadonlySet<string> = new Set(["agent_resolve_token", "agent_rate_take", "agent_hub_tier", "continuity_room_deliver", "digest_runs_paused"]);
 /** His day is one longer read, and a pure one: past this it is said to be unavailable, and the check-in it leads is not lost with it. */
 const DAY_MS = 8_000;
 
@@ -90,7 +90,9 @@ export default async function handler(req: Request): Promise<Response> {
     if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
     const auth = req.headers.get("authorization") ?? "";
     const out = await runKnocks(auth.startsWith("Bearer ") ? auth.slice(7) : "", { rpc, fetch, tokens: { ...knockTokens(process.env), dot: process.env.JARVIS_WAKE_EMAIL_KEY || "" },
-      mail: { from: process.env.JARVIS_WAKE_EMAIL_FROM || "", to: process.env.JARVIS_WAKE_EMAIL_TO || "" } });
+      mail: { from: process.env.JARVIS_WAKE_EMAIL_FROM || "", to: process.env.JARVIS_WAKE_EMAIL_TO || "" },
+      // 0110: a webhook door's address is a setting (JARVIS_KNOCK_<NAME>_URL), and the name it answers with is looked up before anything is sent.
+      urls: knockUrls(process.env), lookup: hostLookup(fetch) });
     console.log("[knock]", out.status, JSON.stringify(out.body));
     return json(out.body, out.status);
   }
@@ -146,17 +148,29 @@ export default async function handler(req: Request): Promise<Response> {
     const second = url.searchParams.get("as") === "duet" || url.pathname.replace(/\/+$/, "").endsWith("/mcp/duet");
     const bodyText = req.method === "POST" ? await req.text() : "";
     const done = door === "mcp"
-      ? await handleMcpRequest({ method: req.method, authorization: req.headers.get("authorization"), bodyText, origin, ...(second ? { path: "/mcp/duet" } : {}) }, deps)
+      ? await handleMcpRequest({ method: req.method, authorization: req.headers.get("authorization"), bodyText, origin, accept: req.headers.get("accept"), ...(second ? { path: "/mcp/duet" } : {}) }, deps)
       : door === "prm" ? protectedResourceMetadata(origin, second ? "/mcp/duet" : "/mcp")
       : door === "asm" ? authorizationServerMetadata(origin)
       : req.method === "OPTIONS" ? { status: 204, body: null, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "authorization, content-type" } }
       : req.method !== "POST" ? { status: 405, body: { error: "invalid_request" }, headers: { allow: "POST" } }
       : door === "register" ? await register(bodyText, service, now)
-      : door === "token" ? await exchange(bodyText, req.headers.get("content-type") ?? "", req.headers.get("authorization"), service, now)
+      : door === "token" ? await exchange(bodyText, req.headers.get("content-type") ?? "", req.headers.get("authorization"), service, now, deps)
       : door === "describe" ? await describeRequest(bodyText, service)
       : await issueCode(bodyText, service, deps, now);
     // The door, the status and the protocol method only. Never a body, a key, a code or a verifier.
     console.log("[agent]", door, done.status);
+    // Round 7 (31 December 2026): the token door's own line — which grant was asked for and whether it was answered.
+    // The grant kind is the one word of the request that is not a secret; codes, tokens and verifiers are never logged.
+    if (door === "token") {
+      let grant = "unknown";
+      try {
+        const raw: unknown = (req.headers.get("content-type") ?? "").includes("application/json")
+          ? (JSON.parse(bodyText) as { grant_type?: unknown } | null)?.grant_type
+          : new URLSearchParams(bodyText).get("grant_type");
+        if (raw === "authorization_code" || raw === "refresh_token") grant = raw;
+      } catch { /* an unparseable body is the exchange's answer to give, not the log's */ }
+      console.log("[oauth]", `grant_type=${grant}`, done.status < 400 ? "outcome=success" : "outcome=failure", `status=${done.status}`);
+    }
     if (done.stream) {
       // The MCP door's events/stream (THE PING): one SSE frame per Room message, written the moment the held wait answers.
       const frames = done.stream;

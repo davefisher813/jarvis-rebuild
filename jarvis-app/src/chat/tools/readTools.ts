@@ -33,7 +33,8 @@ import type { Read } from "../oneThing";
 import type { AIBlock } from "../../ai/AIService";
 import { askOf, didThings } from "../ask";
 import { fateOf, linesOf, saidWith, stampOf, turnsOf } from "../saidBefore";
-import { openRecord, repeatsOf } from "./recordFields";
+import { openRecord, repeatsOf, wasFor } from "./recordFields";
+import { briefOf } from "./brief";
 import { notShared, sourcesForAI } from "./sharedDesk";
 import { ToolFailure, type RecordRef, type ToolImpl } from "./dispatcher";
 import { fence } from "./fence";
@@ -86,7 +87,7 @@ const KINDS = ["task", "event", "note", "person", "project", "goal", "decision",
 const SAID_BYTES = 7600;
 
 const usd = (cents: number) => `$${(Math.abs(cents) / 100).toFixed(2)}`;
-const spentDoc = (t: TrackerTx): Doc => ({ kind: "expense", id: t.id, label: t.data.merchant || t.data.name, date: t.data.date, fields: [[t.data.amountCents < 0 ? "Came In" : "Spent", usd(t.data.amountCents)], ...(t.data.category ? [["Category", t.data.category] as [string, string]] : [])] });
+const spentDoc = (t: TrackerTx): Doc => ({ kind: "expense", id: t.id, label: t.data.merchant || t.data.name, date: t.data.date, fields: [[t.data.amountCents < 0 ? "Came In" : "Spent", usd(t.data.amountCents)], ...(t.data.category ? [["Category", t.data.category] as [string, string]] : []), ...(wasFor(t.data) ? [["For", wasFor(t.data)!] as [string, string]] : [])] });
 
 /** What the words find: whole first, and when no record holds them all, the ones that hold the most of them, said to be that. */
 function look(words: string, docs: readonly Doc[], people: Sources["people"]): { hits: Hit[]; loose?: true; ask?: { said: string; people: { id: string; name: string }[] } } {
@@ -116,7 +117,9 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
     }
     // Live state is rendered, never remembered: a finished task is absent unless it was asked for, and is said to be there.
     const finished = (h: Hit) => h.kind === "task" && done.has(h.id), open = input.include_done === true ? r.hits : r.hits.filter((h) => !finished(h)), shown = open.slice(0, limit);
-    const rows = shown.map((h) => ({ ref: `${h.kind}:${h.id}`, kind: h.kind, title: clip(h.label, 120), ...(h.date ? { when: h.date } : {}), ...(h.line ? { why: clip(h.line, 110) } : {}), ...(finished(h) ? { done: true } : {}) }));
+    // What the app knows of each (brief.ts), so a lesson comes back with its hour and its place and is not looked up a second time.
+    const at = new Date(), shelf = { src, txs: spent, today: deps.today(), now: `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}` };
+    const rows = shown.map((h) => { const about = briefOf(h.kind, h.id, shelf); return { ref: `${h.kind}:${h.id}`, kind: h.kind, title: clip(h.label, 120), ...(h.date ? { when: h.date } : {}), ...(about ? { about } : {}), ...(h.line ? { why: clip(h.line, 110) } : {}), ...(finished(h) ? { done: true } : {}) }; });
     return {
       data: { query, ...notShared(), ...(unread.length ? { couldNotRead: unread } : {}), ...(r.loose && rows.length ? { note: LOOKUP_TEXT.nearest_words } : {}), items: rows, total: open.length, ...(open.length > shown.length ? { more: open.length - shown.length } : {}),
         ...(open.length < r.hits.length ? { finishedTasksLeftOut: r.hits.length - open.length } : {}) },
@@ -217,7 +220,8 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
     const question = String(input.question), r = await deps.answer(question);
     // A list is drawn as rows, and what each row says (its day, who said what about it) is on the row and not in the words above them.
     const row = (y: { label: string; when?: string; sub?: string }) => [y.label, y.when, y.sub].filter(Boolean).join(" · ");
-    const of = (x: Extract<Read, { kind: "answer" }>) => ({ lines: [...x.text.split("\n").filter(Boolean), ...(x.refs ?? []).filter((y) => y.when || y.sub).map(row)].slice(0, 40), refs: (x.refs ?? []).filter((y) => y.id && y.kind !== "door").slice(0, 25) });
+    const listed = (x: Extract<Read, { kind: "answer" }>) => (x.card ? x.card.rows : (x.refs ?? []).filter((y) => y.when || y.sub)).map(row);
+    const of = (x: Extract<Read, { kind: "answer" }>) => ({ lines: [...x.text.split("\n").filter(Boolean), ...listed(x)].slice(0, 40), refs: (x.refs ?? []).filter((y) => y.id && y.kind !== "door").slice(0, 25) });
     const say = (x: Extract<Read, { kind: "answer" }>, sure: boolean) => { const a = of(x); return { data: { question, ...notShared(), answer: a.lines, ...(sure ? {} : { note: LOOKUP_TEXT.nearest_answer }), ...(a.refs.length ? { records: a.refs.map((y) => ({ ref: `${y.kind}:${y.id}`, title: clip(y.label, 90) })) } : {}) }, refs: a.refs.map((y): RecordRef => ({ kind: y.kind, id: y.id, label: clip(y.label, 90) })) }; };
     if (r?.kind === "answer" && !r.talk) return say(r, true);
     if (r?.kind === "unsure" && r.otherwise?.kind === "answer") return say(r.otherwise, false);
@@ -237,7 +241,7 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
   const search_conversation: ToolImpl = async (input) => {
     const { sent } = await deps.said(), r = saidWith(sent, String(input.words), { ...(input.from ? { from: String(input.from) } : {}), ...(input.to ? { to: String(input.to) } : {}), who: (input.who as "me" | "haigen" | "any" | undefined) ?? "any", limit: typeof input.limit === "number" ? input.limit : 8 });
     const f = fit(r.hits.map((m) => line(m, 700)));
-    return { data: { words: input.words, ...(r.loose ? { note: LOOKUP_TEXT.nearest_lines } : {}), items: f.rows, total: r.total, linesSearched: sent.length }, refs: refsFor(f.rows) };
+    return { data: { words: input.words, ...(!sent.length ? { note: LOOKUP_TEXT.nothing_before } : r.loose ? { note: LOOKUP_TEXT.nearest_lines } : {}), items: f.rows, total: r.total, linesSearched: sent.length }, refs: refsFor(f.rows) };
   };
 
   const read_conversation: ToolImpl = async (input, ctx) => {

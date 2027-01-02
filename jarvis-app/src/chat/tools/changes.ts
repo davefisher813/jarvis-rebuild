@@ -40,7 +40,7 @@ export interface TaskFacts { text: string; due: string | null; done: boolean; ri
 export type AppChange =
   | OtherChange
   /** What was read from his words, exactly as it will be written (paste/smartPaste.ts). `names`: its areas and people, by id, for the card. */
-  | { kind: "save"; plan: PlannedSave[]; names?: Record<string, string> }
+  | { kind: "save"; plan: PlannedSave[]; names?: Record<string, string>; list?: true; remaining?: string }
   | { kind: "delete_tasks"; tasks: { id: string; was: TaskFacts }[]; /** Bills and reminders were asked for too, and stay. */ stay?: true; /** One task: its area's name. */ area?: string }
   /** `on`: the day of a repeat this is about, and `copyId` the id that one day will have on its own. `instead`: the one repair after a move
    *  ran into something. */
@@ -115,7 +115,8 @@ export function slotOfChange(c: AppChange): string {
     case "amend_set": return `set:${c.at.ids.join(",")}`;
     case "correct": return `correct:${c.id}`;
     case "draft_message": return `draft:${c.personId}:${c.subject.toLowerCase()}`;
-    case "edit": return c.items.length === 1 ? `${c.of === "event" ? "event" : "update"}:${c.items[0]!.id}` : `edit:${c.set.act}:${c.items.map((i) => i.id).join(",")}`;
+    // Two things changed about one record are two changes: its new name never took the place of where it is (28 December 2026, "her office, 40 mill st").
+    case "edit": return `edit:${c.of}:${c.set.act}:${c.items.map((i) => i.id).join(",")}`;
     case "add_to_note": return `note:${(c.make ? c.title : c.id ?? c.title).toLowerCase()}`;
     case "delete_record": return `delete:${c.of}:${c.id}`;
     case "restore": return `restore:${c.id}`;
@@ -270,13 +271,16 @@ export function editChange(c: AppChange, key: string, value: string): AppChange 
 /** What the change runs into on his calendar, said before he taps ("Overlaps Dinner at 6:00 PM"). Empty when it runs into nothing. */
 export function clashesOf(c: { kind: string }, events: readonly EventItem[], home: string): string[] {
   if (!isAppChange(c)) return [];
-  const lines = (moving: EventData, to: Slot, ignore?: string) => {
-    const hits = trueClashes(events, moving, to, home, ignore);
+  // The rest of a series, moved, has an id of its own: "Overlaps Practice at 6:30" was said of the very practice that had just been moved there.
+  const own_ = "copyId" in c ? c.copyId : undefined;
+  const lines = (moving: EventData, to: Slot, ignore?: string, itself: (e: EventItem) => boolean = () => false) => {
+    const hits = trueClashes(events.filter((e) => e.id !== own_ && !itself(e)), moving, to, home, ignore);
     return hits[0] ? [clashWords(hits[0]) + (hits.length > 1 ? ` · ${hits.length - 1} More` : "")] : [];
   };
   if (c.kind === "move_event" && !c.instead) {
     const ev = events.find((e) => e.id === c.id);
-    return ev ? lines(ev.data, c.to, c.id) : [];
+    // Every one of them, moved from a day on, is a series of its own by now: practice was said to overlap practice.
+    return ev ? lines(ev.data, c.to, c.id, (e) => e.data.title === ev.data.title && e.data.start === c.to.start) : [];
   }
   if (c.kind === "save") return c.plan.flatMap((p) => {
     const r = p.result;

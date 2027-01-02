@@ -19,7 +19,8 @@ import { dismissCandidate, restoreCandidate } from "../substrate/commands/captur
 import { failure, lineFor, type CommandFailure, type RpcClient } from "../substrate/commands/errors";
 import type { PrepareContext } from "../substrate/destinations/types";
 import type { CaptureKind } from "../substrate/contracts";
-import { AGENT_SUGGESTION, DETAILS, DISMISS, EMAIL_CHANGED, KEEP_SEPARATE, MAY_EXIST, NEEDS_DETAILS, NOT_SAVED_YET, PREVIOUSLY_SAVED, LATEST, RESTORE, REVIEW_LATEST, UNDO, UPDATE_IN, VIEW_RECEIPT, moreSuggestions } from "./copy";
+import { amountsHidden, HIDDEN_AMOUNT } from "../money/amountView";
+import { AGENT_SUGGESTION, DETAILS, DISMISS, EMAIL_CHANGED, KEEP_SEPARATE, MAY_EXIST, NEEDS_DETAILS, NOT_SAVED_YET, PREVIOUSLY_SAVED, LATEST, RESTORE, REVIEW_LATEST, SHOW_AMOUNT, UNDO, UPDATE_IN, VIEW_RECEIPT, moreSuggestions } from "./copy";
 import { BADGE, PRIMARY, cardLines, isPastEvent, isProvisional, isStale, moduleOf, toCard, type Candidate } from "./candidates";
 import EmailFacts from "./EmailFacts";
 import { dotFacts } from "./format";
@@ -64,6 +65,15 @@ export default function CandidateCards({ client, candidates: all, row, ctx, read
   const [busy, setBusy] = useState<string | null>(null);
   const [lines, setLines] = useState<Record<string, string>>({});
   const [separate, setSeparate] = useState<Record<string, true>>({});
+  // fine:88, finished (Dave, 28 December 2026): with Hide Amounts on, what mail says a bill or a receipt came to is hidden
+  // too. One tap on the card shows that one amount for this look at the page; it is kept nowhere, so the next open hides it
+  // again. A card is never saved with its amount out of sight: the capsule is Show Amount until he has seen it.
+  const [seen, setSeen] = useState<Record<string, true>>({});
+  const hiding = amountsHidden();
+  const veiled = (c: Pick<Candidate, "id" | "payload">): boolean =>
+    hiding && !seen[c.id] && (c.payload.kind === "bill" || c.payload.kind === "receipt") && c.payload.amount.minor_units > 0;
+  const shownAs = (c: Pick<Candidate, "id" | "payload">, value: string): string => (veiled(c) ? HIDDEN_AMOUNT : value);
+  const showAmount = (c: Pick<Candidate, "id">) => setSeen((s) => ({ ...s, [c.id]: true }));
   const clock = now ?? (() => new Date());
   const finish = place === "finish";
   // An invite's own calendar file is the event's structured truth: while a card read from it is open, a card the
@@ -129,7 +139,9 @@ export default function CandidateCards({ client, candidates: all, row, ctx, read
   };
 
   const card = (c: Candidate) => {
-    const { value, facts } = cardLines(c, clock());
+    const { value: said, facts } = cardLines(c, clock());
+    const veil = veiled(c);
+    const value = shownAs(c, said);
     const stale = isStale(c);
     const needs = c.status === "needs_details" || c.missing_fields.length > 0;
     const module = moduleOf(c.kind);
@@ -177,7 +189,7 @@ export default function CandidateCards({ client, candidates: all, row, ctx, read
           const was = cardLines({ payload: sibling.payload }, clock());
           return (
             <dl className="email-compare">
-              <dt>{PREVIOUSLY_SAVED}</dt><dd>{was.value}<EmailFacts facts={was.facts} wrap /></dd>
+              <dt>{PREVIOUSLY_SAVED}</dt><dd>{veil ? HIDDEN_AMOUNT : was.value}<EmailFacts facts={was.facts} wrap /></dd>
               <dt>{LATEST}</dt><dd>{value}<EmailFacts facts={facts} wrap /></dd>
             </dl>
           );
@@ -195,10 +207,13 @@ export default function CandidateCards({ client, candidates: all, row, ctx, read
             <button className="pill-act" onClick={() => onReview(c)} disabled={busy === c.id}>{REVIEW_LATEST}</button>
           ) : conflict ? (
             <button className="pill-act" onClick={() => setSeparate((s) => ({ ...s, [c.id]: true }))}>{KEEP_SEPARATE}</button>
+          ) : veil && !needs ? (
+            <button className="pill-act" data-show-amount="" onClick={() => showAmount(c)}>{SHOW_AMOUNT}</button>
           ) : (
             <button className="pill-act" onClick={() => void (needs ? onDetails(c) : save(c))} disabled={busy === c.id || (!needs && (notReady || offline))}>{PRIMARY[c.kind]}</button>
           )}
           <button className="quiet-action" onClick={() => onDetails(c)}>{DETAILS}</button>
+          {veil && (sibling || stale || conflict || needs) && <button className="quiet-action" data-show-amount="" onClick={() => showAmount(c)}>{SHOW_AMOUNT}</button>}
         </div>
       </div>
     );
@@ -209,22 +224,27 @@ export default function CandidateCards({ client, candidates: all, row, ctx, read
       {shown.map(card)}
       {hidden > 0 && <button className="quiet-action email-more" onClick={() => setExpanded(true)}>{moreSuggestions(hidden)}</button>}
       {saved.map((c) => {
-        const { value } = cardLines(c, clock());
+        const value = shownAs(c, cardLines(c, clock()).value);
         return (
           <div className="email-receipt-line" key={c.id} data-candidate={c.id}>
             <EmailFacts facts={[{ text: "\u2713 " + PRIMARY[c.kind].replace(/^(Save|Add|Track) /, (m) => m.replace("Save", "Saved").replace("Add", "Added").replace("Track", "Tracked")), tone: "good" }, { text: value }]} />
             {c.action_id && <button className="quiet-action" onClick={() => onReceipt(c.action_id!)}>{VIEW_RECEIPT}</button>}
+            {veiled(c) && <button className="quiet-action" data-show-amount="" onClick={() => showAmount(c)}>{SHOW_AMOUNT}</button>}
           </div>
         );
       })}
       {showDismissed && dismissed.map((c) => {
-        const { value, facts } = cardLines(c, clock());
+        const { value: said, facts } = cardLines(c, clock());
+        const value = shownAs(c, said);
         return (
           <div className={"email-card dismissed"} key={c.id} data-candidate={c.id}>
             <div className="email-card-head"><span className="email-badge">{BADGE[c.kind]}</span><span className="email-badge">{DISMISS}</span></div>
             <div className="email-card-value">{value}</div>
             <EmailFacts wrap facts={facts} />
-            <div className="email-card-acts"><button className="quiet-action" onClick={() => void restore(c)} disabled={busy === c.id}>{RESTORE}</button></div>
+            <div className="email-card-acts">
+              <button className="quiet-action" onClick={() => void restore(c)} disabled={busy === c.id}>{RESTORE}</button>
+              {veiled(c) && <button className="quiet-action" data-show-amount="" onClick={() => showAmount(c)}>{SHOW_AMOUNT}</button>}
+            </div>
           </div>
         );
       })}

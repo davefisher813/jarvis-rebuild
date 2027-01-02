@@ -39,7 +39,7 @@ describe("proposing receipt to transaction matches", () => {
     const r = [receipt("r1")];
     expect(proposeReceiptMatches(r, [tx("t1", { date: "2026-09-12" })])).toEqual([]);
     expect(proposeReceiptMatches(r, [tx("t1", { date: "2026-09-11" })])).toHaveLength(1); // exactly 3
-    expect(proposeReceiptMatches(r, [tx("t1", { merchant: "ShopRite" })])).toEqual([]);
+    expect(proposeReceiptMatches(r, [tx("t1", { merchant: "Corner Market" })])).toEqual([]);
     expect(proposeReceiptMatches(r, [tx("t1", { currency: "EUR" })])).toEqual([]);
     expect(proposeReceiptMatches(r, [tx("t1", { amountCents: -4712 })])).toEqual([]);
   });

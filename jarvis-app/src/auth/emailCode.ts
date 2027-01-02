@@ -1,9 +1,10 @@
 // SIGNING IN WITH THE CODE FROM THE EMAIL (Dave, 25 December 2026: "Set it up"). The emailed link opens in Safari, and Safari keeps its
 // sign-in apart from the app on his Home Screen, so the link alone could never sign that app in. The link still works everywhere it did.
 
-// OFF UNTIL THE EMAIL CARRIES A CODE. The wording of the sign-in email is a setting of HAiGEN's own project, not of this code, so the box
-// waits for it: with this off the sign-in page is exactly what it was. Turn it on once an email with a code in it has been seen.
-export const EMAIL_CODE = { on: false };
+// ON, BECAUSE THE EMAIL CARRIES A CODE. The wording of the sign-in email is a setting of HAiGEN's own project, not of this code. Alfred
+// reported the line in the magic link email on 1 January 2027; this code cannot see that setting. If an email ever comes without a code,
+// turn this off and the sign-in page is exactly what it was: the link works either way.
+export const EMAIL_CODE = { on: true };
 
 // Supabase sends six digits unless the project says otherwise, and never more than ten.
 export const cleanCode = (typed: string): string => typed.replace(/\D/g, "").slice(0, 10);

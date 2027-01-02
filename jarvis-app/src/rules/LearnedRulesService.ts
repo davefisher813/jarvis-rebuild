@@ -6,6 +6,7 @@ import type { ProfileData } from "../profile/types";
 import { inferred, needsReview, scopeWords } from "./scope";
 import { getKeepLearning } from "../ai/levelStore";
 import { showToast } from "../shared/toast";
+import { saidIn } from "./saidIn";
 
 export interface LearnedRule {
   id: string;
@@ -28,10 +29,13 @@ const PENDING_KEY = "jarvis.corrections.v1";
 
 type PendingShape = NonNullable<ProfileData["pendingCorrections"]>;
 
-// TWO SEPARATE CONVERSATIONS (M1 "after the same explicit preference appears in 2 different conversations within 30 days. Maximum 1
-// unsolicited suggestion per day"; Dave, 22 December 2026: where a pick and the current app disagree, the pick wins). A correction made in
-// Capture or a plan carries no conversation of its own, so two of them are separate when half an hour or more lies between them: fixing the
-// same thing twice in one sitting is one correction.
+// TWO DIFFERENT CONVERSATIONS (M1 "after the same explicit preference appears in 2 different conversations within 30 days. Maximum 1
+// unsolicited suggestion per day"; Dave, 22 December 2026: where a pick and the current app disagree, the pick wins). Each sighting is kept
+// with the conversation it was made in (saidIn.ts: a separate chat is itself, the main conversation is one a day, turning at five), and two
+// make a pair only when those differ. Fixing the same thing twice in one conversation, an hour apart or six, is one correction.
+//
+// A sighting kept before 29 December 2026 carries no conversation, and is never rewritten to have one. It is paired the way it was when it
+// was made: half an hour or more apart is two conversations. Nothing already noticed is lost, and nothing is counted twice.
 export const SEPARATE_MS = 30 * 60_000;
 const PAIR_WITHIN_MS = 30 * 86_400_000;
 
@@ -124,10 +128,27 @@ export class LearnedRulesService {
   // trigger, and resolution) in separate conversations create the rule; a differing correction resets
   // the count, because a wobbling signal is not a pattern. Returns the rule
   // if this correction created it.
-  async recordCorrection(kind: RuleKind, scope: string, from: string, to: string, evidenceLine: string, now: number = Date.now()): Promise<LearnedRule | null> {
+  //
+  // `where`: the separate chat it was made in. Absent or null, it was made in the main conversation, or at one of the app's other doors.
+  //
+  // `sticks` (W8, Dave's ruling relayed 1 January 2027: "YES, corrections stick. A fix Dave makes to a translation, a label, or a name's spelling
+  // is remembered as his standing rule, shown and editable, never silently generalised beyond its scope."): a fix of one of those three kinds,
+  // made by his own hand, is the rule from the first time. It is one line of evidence, so it is his own rule and never lapses (scope.ts
+  // `inferred`); a later, different fix of the same thing replaces it, because the newest fix is the one that stands; and it answers only its
+  // own scope and its own exact trigger, as every rule does. The caller says so at the moment it is made, with Undo. Everything else noticed
+  // from what he does (a plan's minutes, an edited draft) still waits for the second sighting.
+  async recordCorrection(kind: RuleKind, scope: string, from: string, to: string, evidenceLine: string, now: number = Date.now(), where?: { thread?: string | null; sticks?: boolean }): Promise<LearnedRule | null> {
     // A live rule already answers this; a matching correction is nothing
     // new, and a differing one is a contradiction that kills it.
     const existing = await this.find(scope, from);
+    if (existing && where?.sticks) {
+      if (existing.data.to === to) { if (needsReview(existing.data, now)) await this.renew(existing, new Date(now)); return null; }
+      const data: LearnedRuleData = { ...existing.data, to, evidence: [evidenceLine], createdAt: new Date(now).toISOString(), announced: true };
+      delete data.renewedAt;
+      await this.store.delete(this.ownerId, existing.id);
+      const id = await this.store.create(this.ownerId, ENTITY_LEARNED_RULE, data as unknown as ItemData);
+      return { id, data };
+    }
     if (existing) {
       if (existing.data.to !== to) await this.contradict(existing);
       // Saying the same thing again is keeping it.
@@ -150,11 +171,20 @@ export class LearnedRulesService {
     // searches of this file came back empty this session before that was the
     // explanation. Same string at runtime, so nothing stored is invalidated.
     const key = `${scope}\u0000${from}`;
+    if (where?.sticks) {
+      const waiting = await this.readPending();
+      if (waiting[key]) { delete waiting[key]; await this.writePending(waiting); }
+      const data: LearnedRuleData = { kind, scope, from, to, evidence: [evidenceLine], createdAt: new Date(now).toISOString(), announced: true };
+      const id = await this.store.create(this.ownerId, ENTITY_LEARNED_RULE, data as unknown as ItemData);
+      return { id, data };
+    }
     const pending = await this.readPending();
     const prior = pending[key];
     const since = prior?.at ? now - Date.parse(prior.at) : null;
+    const here = saidIn(now, where?.thread);
     if (prior && prior.to === to && (since === null || since <= PAIR_WITHIN_MS)) {
-      if (since !== null && since < SEPARATE_MS) return null;
+      // The same conversation again is the same sighting: the first one stands as it was, with its own day, and waits for another.
+      if (prior.in ? prior.in === here : since !== null && since < SEPARATE_MS) return null;
       const today = new Date(now).toDateString();
       if ((await this.list()).some((r) => inferred(r.data) && new Date(r.data.createdAt).toDateString() === today)) return null;
       delete pending[key];
@@ -170,7 +200,7 @@ export class LearnedRulesService {
       const id = await this.store.create(this.ownerId, ENTITY_LEARNED_RULE, data as unknown as ItemData);
       return { id, data };
     }
-    pending[key] = { to, evidence: [evidenceLine], at: new Date(now).toISOString() };
+    pending[key] = { to, evidence: [evidenceLine], at: new Date(now).toISOString(), in: here };
     await this.writePending(pending);
     return null;
   }
@@ -257,6 +287,11 @@ export class LearnedRulesService {
       const { from, to } = await this.spoken(rule);
       showToast({ message: `Forgot the rule: ${from} means ${to}.` });
     }
+  }
+
+  /** His own edit of what a rule answers (W8: "shown and editable"). The trigger and the scope never move: only the answer does. */
+  async change(rule: LearnedRule, to: string): Promise<void> {
+    await this.store.update(this.ownerId, rule.id, { to } as unknown as ItemData);
   }
 
   // The real Delete in What JARVIS Learned. Deleting the row IS the revert:

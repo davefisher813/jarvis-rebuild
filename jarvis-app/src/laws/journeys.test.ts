@@ -41,6 +41,9 @@ describe("the recorded journeys, in the real app at 390 wide", () => {
     browser = await chromium.launch(exe ? { executablePath: exe } : {});
     context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     page = await context.newPage();
+    // A cold Vite transform can exceed Playwright’s 30 s navigation default before enter() even starts.
+    // Give navigation the same allowance as the shell, including after a reload. Keep every interaction deadline unchanged.
+    page.setDefaultNavigationTimeout(120_000);
     await page.goto(server.resolvedUrls!.local[0]!, { waitUntil: "domcontentloaded" });
     await enter();
   }, 240_000);

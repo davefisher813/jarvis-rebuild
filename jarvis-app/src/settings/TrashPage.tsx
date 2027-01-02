@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
+import type { OneShot } from "../shell/intents";
 import { useOptionalChat, useOptionalNotes, useTrash } from "../data/NotesProvider";
-import { KIND_REMINDER, ofKind } from "../data/useDeleted";
-import { ENTITY_NOTE, type NoteData } from "../notes/types";
-import { TRASH_DAYS, type TrashEntry } from "../data/trash";
+import { KIND_FINANCES, KIND_REMINDER, KIND_TRACKER, ofKind } from "../data/useDeleted";
+import { ENTITY_NOTE } from "../notes/types";
+import { NO_LINKS, TRASH_DAYS, linksBackWords, type LinksBack, type TrashEntry } from "../data/trash";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import LoadFailed from "../shared/LoadFailed";
 import RowActionSheet from "../shared/RowActionSheet";
+import GymSwipeRow from "../gym/GymSwipeRow";
 import { attemptWrite } from "../shared/guard";
-import type { LineIcon } from "../shared/lineIcons";
+import { deletedNotes, kindOf, nameOf } from "../data/trashLabels";
 import { showToast } from "../shared/toast";
 import { lineCase } from "../shared/casing";
 import { shortDateFromMs } from "../shared/dateFormat";
@@ -22,24 +24,13 @@ import { Card, Foot, Head, Row, Wrap } from "./kit";
 // the notes' own (un-delete, delete for good), so there is one place to look and neither copy can disagree with the other.
 //
 // OPENED FROM ONE LIST (E1), it stands on that list's kind of thing, with everything else one tap away at its foot.
-const KIND: Record<string, { word: string; icon: LineIcon; name: string }> = {
-  task: { word: "Task", icon: "task", name: "text" }, event: { word: "Event", icon: "calendar", name: "title" },
-  project: { word: "Project", icon: "project", name: "title" }, goal: { word: "Goal", icon: "goal", name: "title" },
-  money_bill: { word: "Bill", icon: "receipt", name: "vendor" }, person: { word: "Contact", icon: "account", name: "name" },
-  decision_record: { word: "Decision", icon: "check", name: "decision" },
-  // A message he deleted from a conversation (26 December 2026). A whole chat he deletes is still deleted for good, as it always was.
-  chat_message: { word: "Message", icon: "words", name: "text" },
-  [ENTITY_NOTE]: { word: "Note", icon: "words", name: "title" },
-};
 /** What a list calls its own deleted things, for the head when the Trash was opened from that list. */
 const MANY: Record<string, string> = {
   task: "Tasks", [KIND_REMINDER]: "Reminders", event: "Events", project: "Projects", goal: "Goals", money_bill: "Bills", person: "Contacts",
+  category: "Areas", [KIND_FINANCES]: "Bills and Accounts", [KIND_TRACKER]: "Accounts and Subscriptions",
   decision_record: "Decisions", chat_message: "Messages", [ENTITY_NOTE]: "Notes",
 };
-const kindOf = (e: TrashEntry) => KIND[e.entityType] ?? { word: "Item", icon: "trash" as LineIcon, name: "title" };
-const nameOf = (e: TrashEntry) => { const v = e.data[kindOf(e).name]; const one = typeof v === "string" ? v.trim().split("\n")[0]! : ""; return one ? (one.length > 90 ? one.slice(0, 88).trimEnd() + "…" : one) : `Untitled ${kindOf(e).word}`; };
-
-export default function TrashPage({ onBack, back = "System", kind }: { onBack: () => void; back?: string; /** The one kind a list opened it on. */ kind?: string }) {
+export default function TrashPage({ onBack, back = "System", kind, target }: { target?: OneShot<string>; onBack: () => void; back?: string; /** The one kind a list opened it on. */ kind?: string }) {
   const trash = useTrash();
   const chat = useOptionalChat();
   const notes = useOptionalNotes();
@@ -50,26 +41,42 @@ export default function TrashPage({ onBack, back = "System", kind }: { onBack: (
   const load = useCallback(async () => {
     try {
       const [kept, gone] = await Promise.all([trash.list(), notes ? notes.listNotes({ includeDeleted: true }) : Promise.resolve([])]);
-      const deleted: TrashEntry[] = gone.flatMap((n) => { const at = (n.data as unknown as NoteData).deletedAt; return at ? [{ id: n.id, entityType: ENTITY_NOTE, data: n.data, deletedAt: new Date(at).toISOString() }] : []; });
-      setAll([...kept, ...deleted].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt)));
+      setAll([...kept, ...deletedNotes(gone)].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt)));
       setFailed(false);
     } catch { setFailed(true); }
   }, [trash, notes]);
   const rows = all && only ? all.filter((e) => ofKind(e, only)) : all;
   const rest = all && only ? all.length - (rows?.length ?? 0) : 0;
   const isNote = (e: TrashEntry) => e.entityType === ENTITY_NOTE;
-  const restore = async (e: TrashEntry) => {
-    if (isNote(e)) { if (!(await notes?.untrashNote(e.id))) throw new Error("not written"); return; }
-    await trash.restore(e);
+  // The links other records lost when it was deleted come back with it, where they still can (M050; data/trash.ts), and the receipt
+  // says how many did and how many could not.
+  const restore = async (e: TrashEntry): Promise<LinksBack> => {
+    if (isNote(e)) { if (!(await notes?.untrashNote(e.id))) throw new Error("not written"); return NO_LINKS; }
+    const links = await trash.restore(e);
     if (e.entityType === "chat_message") await chat?.heard(e.id);
+    return links;
   };
   const forever = async (e: TrashEntry) => { if (isNote(e)) await notes?.deleteNote(e.id); else await trash.gone(e); };
   useEffect(() => { void load(); }, [load]);
-  const run = async (what: () => Promise<void>, said: string) => {
-    if (!(await attemptWrite(what))) return;
-    showToast({ message: said });
+  // A hit opens the exact row's Restore action. A stale link must never open a namesake.
+  const targetId = target?.value, clearTarget = target?.clear;
+  useEffect(() => {
+    if (!targetId || !all || failed) return;
+    const row = all.find((e) => e.id === targetId);
+    setActing(row ?? null);
+    if (!row) showToast({ error: true, message: "That Item Is No Longer in the Trash" });
+    clearTarget?.();
+  }, [all, failed, targetId, target?.nonce, clearTarget]);
+  const run = async (what: () => Promise<LinksBack | void>, said: string) => {
+    let links = "";
+    if (!(await attemptWrite(async () => { const r = await what(); links = r ? linksBackWords(r) : ""; }))) return;
+    showToast({ message: links ? `${said} \u00b7 ${links}` : said });
     await load();
   };
+  const putBack = (e: TrashEntry) => void run(() => restore(e), `${kindOf(e).word} Restored`);
+  // What was sent with a message goes with it: the bytes are his, and for good means for good. A file that will not go is asked again
+  // at the next look (`TrashService.gone`); it never holds up the delete.
+  const goneForGood = (e: TrashEntry) => void run(() => forever(e), "Deleted for Good");
   return (
     <Wrap>
       <LargeTitleNav title="Trash" lead={`What you delete waits here for ${TRASH_DAYS} days.`} back={back} onBack={onBack} />
@@ -78,7 +85,7 @@ export default function TrashPage({ onBack, back = "System", kind }: { onBack: (
         <div className="empty-state">
           <div className="empty-icon cat-fg-slate"><Trash2 className="ic" /></div>
           <div className="empty-title">Nothing in the Trash</div>
-          <div className="empty-sub">Deleted Tasks, Events, Notes, Projects, Goals, Bills, Contacts, Decisions and Messages Show Here</div>
+          <div className="empty-sub">Deleted Tasks, Events, Notes, Areas, Contacts, Accounts and the Rest Show Here</div>
         </div>
       )}
       {/* Opened on one list's kind with none of that kind in it: it says so, and the whole Trash is the one next step. */}
@@ -93,8 +100,13 @@ export default function TrashPage({ onBack, back = "System", kind }: { onBack: (
       {!failed && rows && rows.length > 0 && <>
         <Head label={only ? `Deleted ${MANY[only] ?? "Items"}` : "Deleted"} count={rows.length} />
         <Card>
-          {rows.map((e) => <Row key={e.id} icon={kindOf(e).icon} label={lineCase(nameOf(e))} meta={kindOf(e).word}
-            value={<span className="fact date">{shortDateFromMs(Date.parse(e.deletedAt))}</span>} chev onClick={() => setActing(e)} />)}
+          {/* A SWIPE RIGHT RESTORES (his swipe order of 28 December 2026; the words are in docs/catalog/builders/H.md). The same
+              Restore the line's own sheet leads with, one gesture sooner; it says what it restored, and the thing is back on its own list, where
+              its delete (and that delete's Undo) is the way back. Delete Forever has no Undo, so it is never a swipe: it stays on the sheet. */}
+          {rows.map((e) => <GymSwipeRow key={e.id} name={lineCase(nameOf(e))} complete={{ label: "Restore", run: () => putBack(e) }}
+            menu={[{ label: "Restore", onPick: () => putBack(e) }, { label: "Delete Forever", destructive: true, onPick: () => goneForGood(e) }]}>
+            <Row icon={kindOf(e).icon} label={lineCase(nameOf(e))} meta={kindOf(e).word}
+              value={<span className="fact date">{shortDateFromMs(Date.parse(e.deletedAt))}</span>} chev onClick={() => setActing(e)} /></GymSwipeRow>)}
         </Card>
       </>}
       {!failed && only && rest > 0 && (rows?.length ?? 0) > 0 && (
@@ -102,10 +114,8 @@ export default function TrashPage({ onBack, back = "System", kind }: { onBack: (
       )}
       {!notes && <Foot>Deleted notes wait in Notes, under Recently Deleted</Foot>}
       {acting && <RowActionSheet title={lineCase(nameOf(acting))} onCancel={() => setActing(null)} actions={[
-        { label: "Restore", onPick: () => { const e = acting; setActing(null); void run(() => restore(e), `${kindOf(e).word} Restored`); } },
-        // What was sent with a message goes with it: the bytes are his, and for good means for good. A file that will not go is asked again
-        // at the next look (`TrashService.gone`); it never holds up the delete.
-        { label: "Delete Forever", destructive: true, onPick: () => { const e = acting; setActing(null); void run(() => forever(e), "Deleted for Good"); } },
+        { label: "Restore", onPick: () => { const e = acting; setActing(null); putBack(e); } },
+        { label: "Delete Forever", destructive: true, onPick: () => { const e = acting; setActing(null); goneForGood(e); } },
       ]} />}
     </Wrap>
   );

@@ -30,6 +30,14 @@ function page(tab: PageTab, extra: Partial<Parameters<typeof RemindersPage>[0]> 
 }
 
 describe("RemindersPage", () => {
+  it.each(["empty", "full", "no matches"])("All Reminders is one tap from the %s view", (mode) => {
+    const onTab = vi.fn(), onQuery = vi.fn();
+    page("today", { onTab, onQuery, query: mode === "no matches" ? "elsewhere" : "" }, mode === "full" ? items : []);
+    fireEvent.click(screen.getByRole("button", { name: "All Reminders" }));
+    expect(onQuery).toHaveBeenCalledWith("");
+    expect(onTab).toHaveBeenCalledWith("all");
+  });
+
   it("wears the date and the title, and the four views in one menu, never a second tab bar (2026-09-15)", () => {
     const onTab = vi.fn();
     page("today", { onTab });

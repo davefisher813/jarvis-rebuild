@@ -4,7 +4,16 @@ import {parsePlan,trend,publicCopy,definition,readPackage,ready,replacePlan,show
 const x=parsePlan("Monday,Bench Press,2,8-10,100,lb,90,5,bench,private,swap,https://private")[0]!;
 const plan={id:"week",client:"Athlete",coach:"Trainer",date:"2026-12-20",lifts:[x],lighter:false};
 const log=(reps:number,id:string):Session=>({id,plan,day:x.day,time:"2026-12-20",signed:plan.client,actual:[0,1].map(()=>({index:0,name:x.name,author:plan.coach,reps,load:x.load}))});
-it("keeps missing units and increments unresolved and preserves unknown exercises",()=>{
+// 31 December 2026: Build a Week's own example ("Monday Squat 3 by 8 at 90 pounds") came back marked not ready, because it names no step.
+it("a lift said the way the page asks for it is ready, with the usual rest and step in their boxes to change",()=>{
+  const said=parsePlan("Monday Squat 3 by 8 at 90 pounds")[0]!;
+  expect(said).toMatchObject({day:"Monday",name:"Squat",sets:3,low:8,high:8,load:90,unit:"lb",rest:90,step:5});
+  expect(ready(said)).toBe(true);
+  expect(parsePlan("Friday Row 4 sets of 6-8 at 60 kilos rest 120 seconds")[0]).toMatchObject({name:"Row",sets:4,low:6,high:8,load:60,unit:"kg",rest:120,step:2.5});
+  // Nothing is filled in for a line that is not a whole lift.
+  expect(parsePlan(",")[0]).toMatchObject({rest:-1,step:0});
+});
+it("keeps missing units unresolved and preserves unknown exercises",()=>{
   expect(ready(x)).toBe(true);
   expect(x.kind).toBe("Compound");
   expect(ready(parsePlan("Monday,Custom,2,8,90,,40")[0]!)).toBe(false);

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import ReminderSheet from "./ReminderSheet";
 import { WEB_ALERT_NOTE } from "../../shared/WebAlertNote";
@@ -29,6 +29,21 @@ describe("ReminderSheet", () => {
     fireEvent.click(screen.getByLabelText("When should it appear"));
     fireEvent.click(screen.getByRole("menuitemradio", { name: /Unscheduled/ }));
     expect(screen.queryByText(WEB_ALERT_NOTE)).toBeNull();
+  });
+
+  it("a refused save keeps the draft, the time and a working Save button", async () => {
+    const onSave = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    render(<ReminderSheet {...base} onSave={onSave} />);
+    fireEvent.change(screen.getByLabelText("Reminder"), { target: { value: "Return books" } });
+    fireEvent.change(screen.getByLabelText("Time"), { target: { value: "13:15" } });
+    fireEvent.click(screen.getByText("Save"));
+    expect(await screen.findByText(/save your reminder/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("Reminder")).toHaveValue("Return books");
+    expect(screen.getByLabelText("Time")).toHaveValue("13:15");
+    expect(localStorage.getItem("jarvis.reminder.draft.v1")).toContain("Return books");
+    fireEvent.click(screen.getByText("Save"));
+    await waitFor(() => expect(localStorage.getItem("jarvis.reminder.draft.v1")).toBeNull());
+    expect(onSave).toHaveBeenCalledTimes(2);
   });
 
   it("needs words and a time, says which at the field, and writes the explicit schedule", () => {

@@ -8,6 +8,7 @@
 // brief names and for what is missing to be listed, never invented.
 
 import { recordReads } from "../ai/whatItSees";
+import { sendThisOnce } from "../ai/sendOnce";
 import type { AIService } from "../ai/AIService";
 import { JARVIS_VOICE } from "../ai/voice";
 import { noDashes } from "../ai/suggestions";
@@ -46,7 +47,11 @@ export function promptFor(key: AIActionKey, text: string): { system: string; use
 
 /** Run one action on a selection. Throws when the reply is empty or the
  *  service refuses, so the caller can say so; never returns a guess. */
+export class NotSent extends Error { constructor() { super("Not Sent"); this.name = "NotSent"; } }
 export async function runAction(ai: AIService, key: AIActionKey, text: string, note?: object): Promise<string> {
+  // A note in a private area asks first, each time (fine:96; ai/sendOnce.ts). His Cancel is thrown as its own kind, so the editor
+  // closes the ask and says no failure.
+  if (!(await sendThisOnce(note))) throw new NotSent();
   const p = promptFor(key, text);
   const out = await ai.complete([{ role: "user", content: p.user }], p.system, { tier: "write", kind: "notes-" + key, reads: recordReads(note, "notes") });
   const clean = noDashes(out).trim().replace(/^```(?:markdown|md)?\n([\s\S]*?)\n```$/m, "$1").trim();

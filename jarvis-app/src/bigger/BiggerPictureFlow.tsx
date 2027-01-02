@@ -1,5 +1,6 @@
 import { useRecentlyDeleted } from "../shared/RecentlyDeleted";
 import { recordReads } from "../ai/whatItSees";
+import { sendThisOnce } from "../ai/sendOnce";
 import { useSaysSpot } from "../shell/lastPlace";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -27,6 +28,7 @@ import { loadLinks, linkedThreadsFor } from "../messages/threadLink";
 import { attemptWrite } from "../shared/guard";
 import { unfileProject, refileProject, type UnfiledFromProject } from "../projects/unfile";
 import { unfileGoal, refileGoal, type UnfiledFromGoal } from "../life/unfileGoal";
+import { linksBackWords } from "../data/trash";
 import GoalSheet from "../life/GoalSheet";
 import { rankProjects } from "./progress";
 import { reachOf, type GoalReach, fileableGoals, sheetGoals } from "./reach";
@@ -40,7 +42,7 @@ import { holdLine } from "../projects/shape";
 import { openWorkOf } from "../today/goalPulse";
 import GoalDetailPage from "./GoalDetailPage";
 import { relatedProjectsForGoal, nextActionOf, isLinkDismissed, dismissLink } from "./related";
-import { stalledCandidate, dismissProjStep } from "./stalled";
+import { stalledCandidate, dismissProjStep, PROJ_STEP_KEY } from "./stalled";
 import { readSamples } from "../shared/timeSense";
 import { usePushDepth } from "../shared/pushNav";
 import { emit } from "../events";
@@ -49,6 +51,7 @@ import { useAIContext } from "../ai/useAIContext";
 import { identityToText } from "../ai/context";
 import { firstStepPrompt, parseFirstStep } from "../tasks/firstStep";
 import { showToast } from "../shared/toast";
+import { cardAway } from "../shared/cardAway";
 import { editSavedAt, removeSavedAt } from "./savings";
 import { todayISO } from "../tasks/grouping";
 import { TargetGlyph, FolderOpenGlyph } from "../shared/glyphs";
@@ -287,6 +290,8 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
   );
   const projStepAsk = async () => {
     if (!stalled || projStepBusy) return;
+    // A project in a private area, or under a goal that watches one, asks first, each time (fine:96; ai/sendOnce.ts).
+    if (!(await sendThisOnce(stalled.data, goals.find((g) => g.id === stalled.data.goalId)?.data))) return;
     setProjStepBusy(true);
     try {
       // Same shared prompt as the task-level First Step in TasksFlow: one
@@ -334,6 +339,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
   const [openStepBusy, setOpenStepBusy] = useState(false);
   const openStepAsk = async (proj: Project) => {
     if (openStepBusy) return;
+    if (!(await sendThisOnce(proj.data, goals.find((g) => g.id === proj.data.goalId)?.data))) return;
     setOpenStepBusy(true);
     try {
       const identity = await gatherContext().then(identityToText).catch(() => "");
@@ -366,9 +372,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
   };
   const projStepDismiss = () => {
     if (!stalled) return;
-    dismissProjStep(stalled.id, today);
-    setProjStep(null);
-    setDismissTick((n) => n + 1);
+    cardAway(PROJ_STEP_KEY, () => { dismissProjStep(stalled.id, today); setProjStep(null); setDismissTick((n) => n + 1); }, () => { setProjStep(projStep); setDismissTick((n) => n + 1); });
     emit({ type: "suggestion.dismissed", props: { kind: "proj_step" } });
   };
 
@@ -508,8 +512,11 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
       actionLabel: "Undo",
       onAction: () => void (async () => {
         await attemptWrite(() => svc.create(kept as never, id));
-        if (kind === "project") await attemptWrite(() => refileProject(id, unfiledTasks, tasksSvc));
-        else await attemptWrite(() => refileGoal(id, unfiledProjects, projectsSvc));
+        // The links go back by the Trash's own rule, and what came back is said (M050; data/trash.ts).
+        let links = "";
+        if (kind === "project") await attemptWrite(async () => { links = linksBackWords(await refileProject(id, unfiledTasks, tasksSvc)); });
+        else await attemptWrite(async () => { links = linksBackWords(await refileGoal(id, unfiledProjects, projectsSvc)); });
+        if (links) showToast({ message: `${kind === "project" ? "Project" : "Goal"} Restored \u00b7 ${links}` });
         await reload();
       })(),
     });
@@ -910,7 +917,17 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
           steps={tasks
             .filter((t) => t.data.projectId === detail.id)
             .map((t) => ({ id: t.id, text: t.data.text, done: !!t.data.done, due: t.data.due ?? null, category: t.data.category }))}
-          onToggleStep={async (id) => { await attemptWrite(async () => { if (!(await tasksSvc.toggleDone(id))) throw new Error("not written"); }); await reload(); }}
+          onToggleStep={async (id) => {
+            // Completing is a SET, not a flip (Dave's six taps, 30 December
+            // 2026; see TasksFlow.onToggle): an open step goes through
+            // completeTask; only a step read as finished reopens.
+            const t = await tasksSvc.task(id);
+            await attemptWrite(async () => {
+              if (t && !t.done) { if (!(await tasksSvc.completeTask(id)).ok) throw new Error("not written"); }
+              else if (!(await tasksSvc.toggleDone(id))) throw new Error("not written");
+            });
+            await reload();
+          }}
           onOpenStep={(id) => setSheet({ kind: "editStep", id })}
           onDeleteStep={(id) => void deleteStep(id, false)}
           onAddStep={() => setSheet({ kind: "newStep", projectId: detail.id })}

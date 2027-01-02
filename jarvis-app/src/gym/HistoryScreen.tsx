@@ -1,6 +1,7 @@
 import { CoreSection, PageHero } from "../core/CorePage";
 import { LineGlyph } from "../shared/lineIcons";
-import GymLine from "./GymLine";
+import GymLine, { Gold } from "./GymLine";
+import { headLifts, newBests } from "./sessionSummary";
 import { historyLead } from "./homeWords";
 import SwipeDelete from "../shared/SwipeDelete";
 import { useMemo, useState } from "react";
@@ -15,7 +16,6 @@ import { durationOf } from "../insights/analytics";
 import { todayISO } from "../tasks/grouping";
 import SkeletonRows from "../shared/SkeletonRows";
 import ActionSheet from "./ActionSheet";
-import { isSessionPR } from "./prs";
 import BackPill from "../shared/BackPill";
 
 /** The door's own visual: the last few workouts as bars from zero, no axis, no labels -- the row already says the trend in words
@@ -102,16 +102,13 @@ export default function HistoryScreen({ workouts, status = "ready", onRetry, onB
   const groups = useMemo(() => sessionGroups(workouts, todayISO()), [workouts]);
   /** GOLD MEANS A RECORD (the board, screen 4): the workouts in which a set
    *  beat every earlier session of its lift, judged against the history
-   *  before that workout, the same read the session's PR mark makes. */
+   *  before that workout, the count that workout's own page says. */
   const prWorkouts = useMemo(() => {
     const sorted = [...workouts].sort((a, b) => a.data.date.localeCompare(b.data.date) || a.data.startedAt - b.data.startedAt);
     const out = new Map<string, number>();
     sorted.forEach((w, i) => {
-      const before = sorted.slice(0, i);
-      for (const ex of w.data.exercises) {
-        if (ex.skipped) continue;
-        if (ex.sets.some((_, k) => isSessionPR(before, ex, ex.kind, ex.sets, k))) out.set(w.id, (out.get(w.id) ?? 0) + 1);
-      }
+      const n = newBests(w, sorted.slice(0, i)).length;
+      if (n > 0) out.set(w.id, n);
     });
     return out;
   }, [workouts]);
@@ -193,8 +190,12 @@ export default function HistoryScreen({ workouts, status = "ready", onRetry, onB
               )}
               {open && g.rows.map((r) => {
                 const d = durationOf(r.workout.data), bests = prWorkouts.get(r.workout.id) ?? 0, name = workoutTitle(r.workout.data.dayName);
-                const line = <GymLine icon="barbell" title={name} label={"Open " + name + " " + monthDay(r.date)} best right={bests > 0 ? `${bests} ${bests === 1 ? "Best" : "Bests"}` : ""}
-                  facts={[monthDay(r.date), lineCase(`${r.sets} ${r.sets === 1 ? "set" : "sets"}`), spanLabel(d.flagged ? d.activeMin : r.minutes), d.flagged && "Worth Reviewing"]}
+                // WHAT HE LIFTED, NOT HOW LONG IT TOOK (drawing A, 30 December 2026): the first two lifts and their best sets, a new best in
+                // gold, and the day at the right edge. A workout with no number in it says its sets and its length instead.
+                const lifts = headLifts(r.workout);
+                const line = <GymLine icon="barbell" title={name} label={"Open " + name + " " + monthDay(r.date)} right={monthDay(r.date)}
+                  facts={[...(lifts.length > 0 ? lifts : [lineCase(`${r.sets} ${r.sets === 1 ? "set" : "sets"}`), !d.flagged && spanLabel(r.minutes)]),
+                    bests > 0 && <Gold>{`${bests} ${bests === 1 ? "Best" : "Bests"}`}</Gold>, d.flagged && spanLabel(d.activeMin), d.flagged && "Worth Reviewing"]}
                   {...(onOpenWorkout ? { onOpen: () => onOpenWorkout(r.workout) } : {})} />;
                 return onDelete
                   ? <SwipeDelete key={r.workout.id} label={r.workout.data.dayName} onDelete={() => onDelete(r.workout)}>{line}</SwipeDelete>

@@ -299,13 +299,14 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
     tier: 1,
     working: "Changing the task",
     description: [
-      "Change one of the person's open tasks or reminders, by a `ref` that a lookup returned: a new due date, clearing it, marking it done or open again, new words, a priority, an area, a person, words or steps added, and for a reminder when it goes off or turning it off and on.",
-      "Change only what they asked for. A repeating task that is marked done is done for today and moves to its next day.",
+      "Change one of the person's open tasks or reminders, by its `ref`: a new due date, clearing it, marking it done or open again, new words, a priority, an area, a person, words or steps added, and for a reminder when it goes off or turning it off and on.",
+      "A reminder goes off on `due` at `time`: give either one, or both. A new time on one that repeats is its time from then on, every time. When they want no more of a reminder, `reminder_on` is false.",
+      "To leave out one time of it, use skip_day. Change only what they asked for. A repeating task that is marked done is done for today and moves to its next day.",
       "How often it comes back can be changed too: repeat and its fields for a new way, until for a last day, stop_repeating for no more of it, skip_day to leave one day out.",
     ].join(" "),
     input_schema: takes({
       ref: ref("The task or reminder."),
-      due: day("Its new day."),
+      due: day("Its new day. For a reminder, the day it goes off."),
       clear_due: yes("Take its day off."),
       mark_done: yes("They finished it."),
       mark_open: yes("It is not done after all."),
@@ -343,6 +344,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
     working: "Setting the reminder",
     description: [
       "Set a reminder that goes off on their phone at a time: once on a day, or again and again.",
+      "Its words are the thing itself, without \"remind me to\" and without the day or the hour.",
       "\"Remind me\" with no time uses the morning time their settings give; leave `time` out for that and say which time it took.",
     ].join(" "),
     input_schema: takes({
@@ -362,7 +364,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
       "When they say what they have on (\"tomorrow I have a workout from 10:30 to 12:30 and then a lesson from 12:30 to 1:30\"), that is the instruction: call this once for each one, all in the same step, with the times they gave. Do not ask first and never save an event as a task.",
       "Work out the date from today's date. Give an end only when they gave one or said how long it is.",
       "A stay or time off of several days is one event with `until` as its last day.",
-      "Leave `start` out only for something that is all day. When they gave a day but no time for something that has one, ask what time.",
+      "When they gave a day and no time for something that has one, call it with the day and no `start`: the app asks them the time itself, and keeps the rest. `all_day` is only for something that lasts the whole day.",
     ].join(" "),
     input_schema: takes({
       title: words(120, "Its name, short, in their words: \"Lesson with Sam\"."),
@@ -374,6 +376,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
       ...again("How often it comes back."),
       alert_minutes: { type: "integer", minimum: 0, maximum: 40320, description: "How long before it to alert them, only when they asked." },
       person_ref: ref("The contact it is with, when a lookup returned them."),
+      note: words(2000, "Anything else they said about it, such as what to bring."),
     }, ["title", "date"]),
   },
   update_event: {
@@ -381,8 +384,10 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
     tier: 1,
     working: "Changing the event",
     description: [
-      "Change an event already on the person's calendar, by a `ref` that a lookup returned: its day, its time, when it ends, its name, its place, who it is with, how long before it they are alerted, or a note on it.",
-      "For one that repeats, `on` is the day they mean and `scope` is this_one or every_one. When which they mean is not plain, leave `scope` out and the app asks them.",
+      "Change an event already on the person's calendar, by its `ref`: its day, its time, when it ends, its name, its place, who it is with, how long before it they are alerted, or a note on it.",
+      "Give only what changes. A new `start` alone keeps how long it lasts, and a new `date` alone keeps its time, so give `end` only when they changed how long it is.",
+      "For one that repeats, `on` is the day they mean and `scope` is this_one, or every_one for that day and all of them after it. When which they mean is not plain, leave `scope` out and the app asks them.",
+      "What they will be told before it is `alert_minutes`. Something of its own to do before it (\"remind me the night before to wash the balls\") is a create_reminder at that hour.",
       "Change one thing at a time on a single day of a repeat: that day becomes an event of its own, and the ref that comes back is the one to use for the rest.",
       "How often it comes back is changed in a call of its own: repeat and its fields for a new way (with date for the first day of it, and start for a new hour), until for a last day, stop_repeating for no more of it. The days gone stay as they were.",
       "Use this for an event that exists, never a second create_event.",
@@ -423,7 +428,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
     name: "add_to_note",
     tier: 1,
     working: "Adding to the note",
-    description: "Put lines on the end of a note the person has, by a `ref` that a lookup returned. When the note ends in a list they join the list.",
+    description: "Put lines on the end of a note the person has, by a `ref` that a lookup returned. When the note ends in a list they join the list. To change or take out words that are in it already, use update_record with `find` and `put`.",
     input_schema: takes({ ref: ref("The note."), lines: list(40, 500, "What to add, one for each line.") }, ["ref", "lines"]),
   },
   remember: {
@@ -452,9 +457,11 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
       "Something still to be paid is a bill (add_bill).",
     ].join(" "),
     input_schema: takes({
-      merchant: words(80, "Where or what for: \"Gas\", \"Lunch\", \"Dick's\"."),
+      merchant: words(80, "Where it was, or what it was for when they did not say where: \"Dick's\", \"Gas\", \"Lunch\"."),
       amount: amount("In dollars."),
       came_in: yes("Money in, not out."),
+      what_for: words(80, "What it was for, when they said that as well as where: \"Two hitting tees\"."),
+      category: words(60, "Which of their kinds of spending it plainly is, as they are listed. Leave it out when none is."),
       date: day("The day it was paid. Leave it out for today."),
     }, ["merchant", "amount"]),
   },
@@ -503,7 +510,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
     name: "save_contact",
     tier: 1,
     working: "Updating your contacts",
-    description: "Save something about a person on their contact card, or start a card for somebody new: a phone number, an email, a birthday, who they are to them, or a note. Give the full name of somebody new.",
+    description: "Save something about a person on their contact card, or start a card for somebody new: a phone number, an email, a birthday, who they are to them, or a note. A first name is enough when it is all they gave.",
     input_schema: takes({
       name: words(80, "Their name, as on their card when they have one."),
       phone: words(40, "Exactly as given."),
@@ -548,8 +555,9 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
     tier: 1,
     working: "Changing it",
     description: [
-      "Change something of the person's that is not a task or an event, by a `ref` that a lookup returned: a bill, a follow-up they are waiting on, a project, a goal, a note, or something they spent.",
-      "`done` finishes it in its own way: a bill is paid, a follow-up came in, a project is finished, a goal is reached.",
+      "Change something of the person's that is not a task or an event, by its `ref`: a bill, a follow-up they are waiting on, a project, a goal, a note, or something they spent.",
+      "`done` finishes it in its own way: a bill is paid, a follow-up came in, a project is finished, a goal is reached. When what somebody owed them came in, finishing the follow-up is the whole of it: log the money as well only when they ask for that.",
+      "What a follow-up is for, an amount in it included, is its name: give the new `title`.",
       "What a bill comes to, or when it is due, goes on a card.",
     ].join(" "),
     input_schema: takes({
@@ -562,8 +570,11 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
       saved: amount("For a goal: dollars put toward it now."),
       area: words(60, "The name of one of their areas."),
       category: words(60, "For something they spent."),
+      what_for: words(80, "For something they spent: what it was for. The name stays where it was."),
       on_hold: yes("For a project: true puts it down for now, false picks it up again."),
       pinned: yes("For a note."),
+      find: words(300, "For a note: the words in it to change or take out, exactly as they stand in it."),
+      put: words(500, "For a note: what goes in their place. Leave it out to take them out."),
       on: day("The day it was paid or put aside. Leave it out for today."),
     }, ["ref"]),
   },

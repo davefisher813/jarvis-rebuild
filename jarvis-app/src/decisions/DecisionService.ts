@@ -1,4 +1,5 @@
 import type { Store, ItemData } from "@core";
+import { cleared } from "../data/trash";
 import { ENTITY_DECISION, linksOf, type DecisionRecord, type DecisionRecordData, type DecisionLinkType, type OutcomeWord } from "./types";
 
 // UP-MIND-05 (2026-09-05): widened past the CRUD trio so the service can
@@ -174,7 +175,11 @@ export class DecisionService {
     const rec = await this.get(id);
     if (rec?.data.supersedesId) {
       const older = await this.get(rec.data.supersedesId);
-      if (older?.data.supersededById === id) await this.update(older.id, { supersededById: undefined });
+      if (older?.data.supersededById === id) {
+        await this.update(older.id, { supersededById: undefined });
+        // The copy in the Trash keeps what was cleared, so a Restore can put it back (M050; data/trash.ts).
+        cleared(id, { on: older.id, field: "supersededById", was: id });
+      }
     }
     await this.store.delete(this.ownerId, id);
     this.onEvent({ type: "entity.deleted", entityType: ENTITY_DECISION, entityId: id });

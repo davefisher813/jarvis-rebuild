@@ -50,7 +50,8 @@ describe("a new task", () => {
     const w = world({});
     const r = ok(await executeProposal({ kind: "create_task", text: "Pay rent", due: "2026-11-01", priority: "high", personId: "m1", personName: "Marco" }, w.deps));
     expect(w.deps.createTask).toHaveBeenCalledWith("Pay rent", { due: "2026-11-01", priority: "high", personId: "m1" });
-    expect(r.receipt).toBe("Added: Pay rent");
+    // Everything that was put on it is on its receipt: a day he is not shown is a day he can't put right.
+    expect(r.receipt).toBe("Added: Pay rent\nDue Sun, Nov 1\nHigh Priority\nAbout Marco");
     expect(r.toast).toBe("Task added");
     const id = r.refs[0]!.id;
     expect(r.refs).toEqual([{ kind: "task", id, label: "Pay rent" }]);
@@ -149,7 +150,7 @@ describe("a change to a task", () => {
     const w = world();
     const r = ok(await executeProposal(update({ text: "Call the plumber today", due: "2026-10-30", priority: "high", done: true }), w.deps));
     expect(w.tasks.get("t1")).toMatchObject({ text: "Call the plumber today", due: "2026-10-30", priority: "high", done: true });
-    expect(r.receipt).toBe("Changed: Call the plumber today");
+    expect(r.receipt).toBe("Changed: Call the plumber today · High Priority · Done · Due Fri, Oct 30");
     expect(r.toast).toBe("Task completed");
     await r.undo();
     expect(w.tasks.get("t1")).toMatchObject({ text: "Call the plumber", due: "2026-10-29", done: false });

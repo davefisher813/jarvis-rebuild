@@ -19,7 +19,7 @@ vi.mock("../shared/toast", () => ({ showToast: () => {}, takeLastUndo: () => nul
 const say = async (line: string) => {
   fireEvent.change(document.querySelector("#chat-dock-host textarea, textarea") as HTMLTextAreaElement, { target: { value: line } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  if (flagOn("chat_tools_v1")) { const ok = await screen.findByRole("button", { name: "Approve" }).catch(() => null); if (ok) fireEvent.click(ok); }
+  if (flagOn("chat_tools_v1")) { const ok = await screen.findByRole("button", { name: "Approve" }, { timeout: 1000 }).catch(() => null); if (ok) fireEvent.click(ok); }
 };
 function WithATask({ children }: { children: React.ReactNode }) {
   const tasks = useTasks();

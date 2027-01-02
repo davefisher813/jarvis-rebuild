@@ -4,11 +4,14 @@
 import { BoxStorageError, newId, readBox, keepBox, type BoxFile } from "./keep";
 import { code, mark } from "./trace";
 import type { ChatQuote } from "../chat/types";
+import type { TakesOn } from "../chat/inPlaceOf";
 
 export interface Saying {
   id: string; text: string; files: BoxFile[]; pasted: string | null; at: number;
   /** The earlier message it answers, as it was when he sent it: what he picks after that is the next line's. */
   reply?: ChatQuote;
+  /** The earlier line of his it is sent in place of, and what it takes on from it. */
+  instead?: TakesOn;
   /** next: waiting its turn. saving: said, and the save has not answered. again: the app closed on that save. failed: his to send again. */
   state: "next" | "saving" | "again" | "failed";
 }
@@ -37,9 +40,9 @@ const put = (key: string, list: Saying[], required = false) => {
   lists.set(key, list);
   ears.forEach((f) => f());
 };
-export function sayNext(key: string, m: { text: string; files?: BoxFile[]; pasted?: string | null; reply?: ChatQuote | null }, again?: string, required = false): Saying {
+export function sayNext(key: string, m: { text: string; files?: BoxFile[]; pasted?: string | null; reply?: ChatQuote | null; instead?: TakesOn | null }, again?: string, required = false): Saying {
   // `again`: a line that came back and is sent again as it was. Its save may have landed after all, so it goes under the same id and is never there twice.
-  const s: Saying = { id: again && !saying(key).some((x) => x.id === again) ? again : newId(), text: m.text, files: m.files ?? [], pasted: m.pasted ?? null, at: Date.now(), state: "next", ...(m.reply ? { reply: m.reply } : {}) };
+  const s: Saying = { id: again && !saying(key).some((x) => x.id === again) ? again : newId(), text: m.text, files: m.files ?? [], pasted: m.pasted ?? null, at: Date.now(), state: "next", ...(m.reply ? { reply: m.reply } : {}), ...(m.instead ? { instead: m.instead } : {}) };
   // Its trail (box/trace.ts): times and codes under this id, never a word of it.
   mark(s.id, "tap", { kind: "chat" });
   put(key, [...saying(key), s], required);

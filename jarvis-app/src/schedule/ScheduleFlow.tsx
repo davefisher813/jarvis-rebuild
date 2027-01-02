@@ -1,3 +1,5 @@
+import { useOpened } from "../search/useOpened";
+import { toggleWithUndo } from "../tasks/toggleWithUndo";
 import { readsStamp } from "../ai/levelStore";
 import DesignPicksPage from "../picks/DesignPicksPage";
 import SettingsGuest from "../more/SettingsGuest";
@@ -55,6 +57,7 @@ import type { EventItem, EventData } from "./types";
 import { showToast } from "../shared/toast";
 import { catColor } from "../shared/categories";
 import { attemptWrite } from "../shared/guard";
+import { moveWithUndo } from "../tasks/moveWithUndo";
 import PlanDaySheet from "./screens/PlanDaySheet";
 import { readDraft, writeDraft, acceptInto, seedFrom, editDraft, liveBlocks, plannedTaskIds as draftClaims } from "../dayloop/dayLoop";
 import { aiPlanDay } from "./planDayAI";
@@ -80,6 +83,7 @@ import { repeatRows } from "./repeats";
 import { overlapsOn, overlapLine, copyDay, carriedFields, durationOf, type Overlap } from "./dayEdit";
 import { lineCase, titleCase } from "../shared/casing";
 import { useFreshLists } from "../data/useFreshLists";
+import { useRecentlyDeleted } from "../shared/RecentlyDeleted";
 import { recordSpot } from "../restore/whereYouWere";
 import { ENTITY_EVENT } from "./types";
 import { ENTITY_TASK } from "../notes/types";
@@ -203,6 +207,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     return () => { on = false; };
   }, [projectsSvc, goalsSvc]);
   const [sheet, setSheet] = useState<SheetState>(null);
+  useOpened("event", sheet?.mode === "edit" ? sheet.id : null);
   const brain = useOptionalBrainMemory();
   // Brain Manual v1 "Log the Decision": the event being decided on, so the
   // decision sheet prefills its title and links back to it.
@@ -304,6 +309,8 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   // something else happened to trigger a reload. Events only here; the task
   // refresh has its own reloader below (SCHED-F-16).
   useFreshLists([ENTITY_EVENT], reload);
+  // The page's last line, and the Trash it opens, standing on events (E1, E6).
+  const deletedEvents = useRecentlyDeleted(core ? ENTITY_EVENT : null, "Schedule", allEvents, () => void reload());
 
 
   useEffect(() => {
@@ -940,6 +947,14 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     if (ok) offerUndoEvent(e, id);
   };
 
+  const onDeleteSeries = async (id: string) => {
+    const e = await svc.event(id);
+    if (!e || !(await askDelete({ name: titleCase(e.title), goes: deleteGoes(true, "series"), verb: "Delete Every Day" }))) return; // M050
+    const ok = await attemptWrite(() => svc.deleteEvent(id));
+    await reload();
+    if (ok) offerUndoEvent(e, id);
+  };
+
   const onPickSlot = (start: string) => { setNewStart(start); setSheet({ mode: "new" }); };
 
   // --- Session 4 connections: attachments + the event-end follow-up ---
@@ -963,7 +978,6 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   const attachableTasks = taskItems
     .filter((t) => !t.data.done || dayEvents.some((e) => holdsTasks(e) && e.data.taskIds?.includes(t.id)))
     .map((t) => ({ id: t.id, text: t.data.text, category: t.data.category ?? "", done: t.data.done, due: t.data.due ?? null, projectId: t.data.projectId }));
-  const onToggleAttached = async (id: string) => { await attemptWrite(() => tasksSvc.toggleDone(id)); await reloadTasks(); };
 
   // BLENDING (Dave, 2026-08-21). Attaching a task to a block already worked;
   // it was just buried six fields deep in an editor. The offer now comes to
@@ -1103,7 +1117,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     return { id: made as string, text, category: "", suggested: false, overdue: false, due: selected };
   };
 
-  const onToggleTask = async (id: string) => { await attemptWrite(() => tasksSvc.toggleDone(id)); await reloadTasks(); };
+  const onToggleTask = (id: string) => toggleWithUndo(tasksSvc, id, reloadTasks);
 
   // THE WHOLE ROW IS THE DOOR (Dave 2026-09-15: "I want all rows clickable.
   // How is the first thing that renders on the app not clickable?"). An
@@ -1403,13 +1417,8 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   };
 
   /** A task opened from the calendar, given a new due day or none, with an Undo that puts back the day it had. */
-  const onTaskDay = async (id: string, iso: string) => {
-    const before = await tasksSvc.task(id);
-    if (!before) return;
-    const ok = await attemptWrite(async () => { if (!(await tasksSvc.setDue(id, iso || null))) throw new Error("not written"); });
-    await reloadTasks();
-    if (ok) showToast({ message: iso ? "Moved to " + weekdayShortDate(iso) : "Date Removed", actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasksSvc.restoreMove(id, before)); await reloadTasks(); } });
-  };
+  const onTaskDay = (id: string, iso: string) =>
+    moveWithUndo(tasksSvc, id, iso || null, iso ? "Moved to " + weekdayShortDate(iso) : "Date Removed", reloadTasks);
   /** An event that does not repeat, put on another day at its own time, with an Undo that puts it back. */
   const onMoveDay = async (id: string, iso: string) => {
     const before = await svc.event(id);
@@ -1703,7 +1712,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
       const t = taskItems.find((x) => x.id === ref.id);
       return t ? taskView(t, recordData, {
         edit: (id) => void editTask(id),
-        toggle: (id) => void tickFromRecord(id),
+        toggle: (id) => void onToggleTask(id),
         toggleStep: (id, i, done) => void (async () => { await attemptWrite(() => tasksSvc.setStepDone(id, i, t.data.steps?.[i]?.text ?? "", done)); await reloadTasks(); })(),
         openSource: openSourceFor,
         setDay: (id, iso) => void onTaskDay(id, iso),
@@ -1737,22 +1746,13 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
         ...(onNavigate ? [{ label: notedEvents.has(e.id) ? "Open Notes" : "Add Notes", icon: "words" as const, onRun: () => void openEventNote(e) }] : []),
         { label: "Duplicate", icon: "layers", onRun: () => void duplicateEvent(e.id) },
         { label: repeats ? "Skip This Day" : "Delete Event", icon: "trash", onRun: () => void onDeleteEventRow(e.id, occurrence) },
+        // ONE THAT REPEATS CAN BE ENDED FROM ITS SHEET TOO (31 December 2026, the basic-actions sweep): the sheet offered the one day alone,
+        // and stopping the whole thing was at the foot of the editor behind Apply To. It is asked first, says every day goes, and has Undo.
+        ...(repeats ? [{ label: "Delete Every Day of It", icon: "trash" as const, onRun: () => void onDeleteSeries(e.id) }] : []),
       ],
       doors: () => ref.id === record?.ref.id ? noteDoors() : [],
     }, occurrence);
   };
-  const tickFromRecord = async (id: string) => {
-    const before = await tasksSvc.task(id);
-    if (!before) return;
-    const ok = await attemptWrite(async () => { if (!(await tasksSvc.toggleDone(id))) throw new Error("not written"); });
-    await reloadTasks();
-    if (ok) showToast({
-      message: before.done ? "Task Reopened" : "Task Completed",
-      actionLabel: "Undo",
-      onAction: async () => { await attemptWrite(() => tasksSvc.restoreCompletion(id, before)); await reloadTasks(); },
-    });
-  };
-
   // Walking through the door mounts the gym whole, as an overlay -- same
   // pattern Brain uses. Coming back re-reads events so a fresh stamp shows.
   if (gymDoor.opened) {
@@ -1791,6 +1791,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     }
   }
 
+  if (deletedEvents.page) return deletedEvents.page;
   if (picksOpen) return <DesignPicksPage back="Schedule" onBack={() => setPicksOpen(false)} />;
   if (bookingOpen) return <SettingsGuest route="booking" back="Schedule" onLeave={() => setBookingOpen(false)} />;
 
@@ -1802,6 +1803,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
           onOpenEvent={(id, date) => openRecord({ kind: "event", id }, date)}
           onOpenPlanner={(date, m) => { setSelected(date); syncView(date); setMode(m); setPlanner(true); }}
           onNew={() => setSheet({ mode: "new" })} onRemove={(id, d) => void onDeleteEventRow(id, d)} onDesignPicks={() => setPicksOpen(true)} onBooking={() => setBookingOpen(true)}
+          foot={deletedEvents.line}
           loadFailed={loadFailed} onRetryLoad={() => { setLoading(true); void reload(); }} />
       ) : (
       <SchedulePage
@@ -2003,7 +2005,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
           suggestTitles={(typed) => suggestTitles(allEvents, typed)}
           suggestLocations={(t) => suggestLocations(allEvents, t)}
           attachTasks={attachableTasks}
-          onToggleTask={onToggleAttached}
+          onToggleTask={onToggleTask}
           onBlend={(kind, categoryId) => recordBlend(kind, categoryId)}
           source={sheet.mode === "edit" ? sheet.source : undefined}
           openSourceFor={openSourceFor}

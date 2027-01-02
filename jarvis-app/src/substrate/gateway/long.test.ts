@@ -6,6 +6,14 @@ import { sha256Hex } from "../canonical";
 
 // 0090: A ROOM MESSAGE GOES WHOLE. The database's half (the checks and the key) is proven in tests/longroom.sh. Delivery is not 0090's:
 // what a read, a check-in, a wait and the lead hand over is what the database answered, as before it.
+//
+// 30 December 2026, the one change to that: a hand-over is paged in BYTES as well as in count (handler.ts, roomBytePage). A message
+// still goes whole, never cut, and a lone message goes whole at any size; but a batch whose whole weight passes ROOM_PAGE_BYTES
+// is handed over newest-first within the budget and the rest is COUNTED (more, room_more), never silently dropped. The reason is
+// tonight's record: reads died mid-transfer at 32,768 bytes again and again while posts and small answers arrived whole, and a
+// count alone bounded nothing (200 messages at 50,000 characters is megabytes in one answer). The four tests below that asserted
+// a 90,000-byte batch arrives in one answer now assert the page and the count instead; where a batch fits the budget, the old
+// assertions stand exactly as written.
 
 const TOKEN = "jarvis_agent_" + "e".repeat(43);
 const at = (n: number) => new Date(Date.now() + n * 1000).toISOString();
@@ -95,32 +103,51 @@ describe("a database 0090 has not reached still holds 4000, and the refusal says
 
 describe("delivery is not 0090's: what the database hands over is what is answered", () => {
   const three = [msg("a", "a".repeat(30000), 1), msg("b", "b".repeat(30000), 2), msg("c", "c".repeat(30000), 3)];
+  const small = [msg("a", "a".repeat(300), 1), msg("b", "b".repeat(300), 2), msg("c", "c".repeat(300), 3)];
 
   it("a read answers every message it was given, with a cursor or without, and the mark moves to the newest", async () => {
+    const r = rig({ continuity_room_read: { messages: small } });
+    expect((await handleAgentRequest(call("room.read", { since: at(0) }), r.deps)).body).toEqual({ protocol_version: 1, messages: small });
+    expect(r.calls.find((c) => c.fn === "continuity_room_seen")!.args.p_at).toBe(small[2]!.at);
+    expect((await handleAgentRequest(call("room.read"), r.deps)).body).toEqual({ protocol_version: 1, messages: small });
+  });
+
+  it("a read of a batch too heavy for one answer hands over the newest whole and counts the rest; the mark still moves to the newest", async () => {
     const r = rig({ continuity_room_read: { messages: three } });
-    expect((await handleAgentRequest(call("room.read", { since: at(0) }), r.deps)).body).toEqual({ protocol_version: 1, messages: three });
+    expect((await handleAgentRequest(call("room.read", { since: at(0) }), r.deps)).body).toEqual({ protocol_version: 1, messages: [three[2]], more: 2 });
     expect(r.calls.find((c) => c.fn === "continuity_room_seen")!.args.p_at).toBe(three[2]!.at);
-    expect((await handleAgentRequest(call("room.read"), r.deps)).body).toEqual({ protocol_version: 1, messages: three });
+    expect((await handleAgentRequest(call("room.read"), r.deps)).body).toEqual({ protocol_version: 1, messages: [three[2]], more: 2 });
   });
 
-  it("a check-in's room is the database's, whole", async () => {
-    const r = rig({ continuity_checkin: { room: three } });
+  it("a check-in's room is the database's, whole when it fits; too heavy, the newest page and the count in room_more", async () => {
+    const r = rig({ continuity_checkin: { room: small } });
     const body = (await handleAgentRequest(call("checkin"), r.deps)).body as Record<string, unknown>;
-    expect(body.room).toEqual(three);
+    expect(body.room).toEqual(small);
     expect(body).not.toHaveProperty("room_more");
-    expect(r.calls.find((c) => c.fn === "continuity_room_seen")!.args.p_at).toBe(three[2]!.at);
+    expect(r.calls.find((c) => c.fn === "continuity_room_seen")!.args.p_at).toBe(small[2]!.at);
+    const fat = rig({ continuity_checkin: { room: three } });
+    const fatBody = (await handleAgentRequest(call("checkin"), fat.deps)).body as Record<string, unknown>;
+    expect(fatBody.room).toEqual([three[2]]);
+    expect(fatBody.room_more).toBe(2);
   });
 
-  it("a wait and a lead hand over the whole batch and count nothing", async () => {
-    const waited = (await handleAgentRequest(call("room.wait", { wait_seconds: 0 }), rig({ continuity_room_deliver: { messages: three } }).deps)).body as Record<string, unknown>;
-    expect(waited).toMatchObject({ rang: true, messages: three, cursor: three[2]!.at, needs_ack: true });
+  it("a wait and a lead hand over the whole batch and count nothing, when the batch fits", async () => {
+    const waited = (await handleAgentRequest(call("room.wait", { wait_seconds: 0 }), rig({ continuity_room_deliver: { messages: small } }).deps)).body as Record<string, unknown>;
+    expect(waited).toMatchObject({ rang: true, messages: small, cursor: small[2]!.at, needs_ack: true });
     expect(waited).not.toHaveProperty("more");
+    const led = (await handleAgentRequest(call("board"), rig({ continuity_room_deliver: { messages: small } }).deps)).body as { room: Record<string, unknown> };
+    expect(led.room).toEqual({ rang: true, messages: small, cursor: small[2]!.at, needs_ack: true });
+  });
+
+  it("a wait and a lead over a batch too heavy for one answer hand over the newest whole and count the rest", async () => {
+    const waited = (await handleAgentRequest(call("room.wait", { wait_seconds: 0 }), rig({ continuity_room_deliver: { messages: three } }).deps)).body as Record<string, unknown>;
+    expect(waited).toMatchObject({ rang: true, messages: [three[2]], cursor: three[2]!.at, needs_ack: true, more: 2 });
     const led = (await handleAgentRequest(call("board"), rig({ continuity_room_deliver: { messages: three } }).deps)).body as { room: Record<string, unknown> };
-    expect(led.room).toEqual({ rang: true, messages: three, cursor: three[2]!.at, needs_ack: true });
+    expect(led.room).toEqual({ rang: true, messages: [three[2]], cursor: three[2]!.at, needs_ack: true, more: 2 });
   });
 
   it("through the connector a long message is told whole once: its opening first, all of it in the JSON", async () => {
-    const long = msg("long", "Start here. " + "x".repeat(40000));
+    const long = msg("long", "Start here. " + "x".repeat(20000));
     const out = await handleMcpRequest(tool("board", {}), rig({ continuity_room_deliver: { messages: [msg("s", "Short."), long] } }).deps);
     const [lead, json] = (out.body as { result: { content: { text: string }[] } }).result.content.map((c) => c.text);
     expect(lead).toContain("Dave: Short.\nDave: Start here.");
@@ -129,5 +156,12 @@ describe("delivery is not 0090's: what the database hands over is what is answer
     expect((JSON.parse(json!) as { room: { messages: { body: string }[] } }).room.messages[1]!.body).toBe(long.body);
     const old = "y".repeat(4000);
     expect(roomLead({ room: { messages: [msg("o", old)] } })).toBe(`New in the Room before anything else (1):\nDave: ${old}`);
+  });
+
+  it("through the connector a lone message over the byte budget still goes whole: the budget pages batches, never cuts a message", async () => {
+    const long = msg("long", "Start here. " + "x".repeat(40000));
+    const out = await handleMcpRequest(tool("board", {}), rig({ continuity_room_deliver: { messages: [long] } }).deps);
+    const [, json] = (out.body as { result: { content: { text: string }[] } }).result.content.map((c) => c.text);
+    expect((JSON.parse(json!) as { room: { messages: { body: string }[] } }).room.messages[0]!.body).toBe(long.body);
   });
 });

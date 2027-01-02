@@ -10,6 +10,7 @@ import {
   BUFFERS, type BookingSettings, type BookingDuration,
 } from "../booking/settings";
 import { readLink, saveLink, removeLink, linkUrl, type LinkFace } from "../booking/link";
+import { NOTICE_CHOICES, MOVE_CHOICES, noticeLabel, movesLabel, ownerSentence } from "../booking/guestPolicy";
 import { readBookings, cancelBooking, importBookings } from "../booking/importBookings";
 import { mapBooking, type BookingFace } from "../booking/bookedEvents";
 import RowActionSheet from "../shared/RowActionSheet";
@@ -36,6 +37,9 @@ const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const DAY_FULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 const GAPS = BUFFERS.map((m) => ({ value: String(m), label: m === 0 ? "None" : lineCase(`${m} min`) }));
+// WHAT A GUEST MAY CHANGE BY THEMSELVES (fine:81). "any" is no limit: a menu's value is a string and null is not one.
+const NOTICES = (now: number) => [...new Set([...NOTICE_CHOICES, now])].sort((a, b) => a - b).map((h) => ({ value: String(h), label: noticeLabel(h) }));
+const MOVES = (now: number | null) => [...new Set<number | null>([...MOVE_CHOICES, now])].map((m) => ({ value: m === null ? "any" : String(m), label: movesLabel(m) }));
 /** The gap said as what a visitor meets, so it is seen before it is published. */
 function gapWords(s: BookingSettings): string {
   const whole = s.bufferBeforeMin + s.durationMin + s.bufferAfterMin;
@@ -110,8 +114,14 @@ export default function BookingPage({
   // is the thing working, and has anyone used it. Null means it could not be
   // asked, which is not the same as nobody having booked.
   const [booked, setBooked] = useState<BookingFace[] | null>(null);
+  // THE SERVER'S POLICY IS THE POLICY. What a guest may change is kept on the booking server, so a phone that has never seen it takes it
+  // from there before anything here can publish over it with this phone's defaults.
+  const take = (l: LinkFace | null) => {
+    setLink(l);
+    if (l?.policy) setS(updateBookingSettings({ changeNoticeHours: l.policy.noticeHours, maxMoves: l.policy.maxMoves }));
+  };
   const load = useCallback(() => {
-    readLinkImpl().then(setLink).catch(() => setLink(null));
+    readLinkImpl().then(take).catch(() => setLink(null));
     readBookingsImpl().then(setBooked).catch(() => setBooked(null));
     readDaysOffImpl().then((d) => setDaysOff(d ?? [])).catch(() => setDaysOff([]));
   }, [readLinkImpl, readBookingsImpl, readDaysOffImpl]);
@@ -158,7 +168,7 @@ export default function BookingPage({
     setBusy(true);
     try {
       const made = await saveLinkImpl(s);
-      setLink(made);
+      take(made);
       setDirty(false);
       // Live means somebody can book on it. A link with no hours open is an
       // address that offers nothing, and a link the server wrote as
@@ -267,6 +277,18 @@ export default function BookingPage({
       <Foot>Anyone with the link can book, and it is not listed anywhere</Foot>
       <Foot>Your times stay on this device until you publish them to the booking server</Foot>
       <Foot>Taking the link down never cancels a booking you already have</Foot>
+      {/* THE GUEST'S OWN CHANGES (fine:81, 29 December 2026). Drawn only when the booking server says it keeps the policy: a limit this
+          page showed and the server did not hold would be a promise to nobody. It is published with the link, like the rest. */}
+      {link?.policy && (
+        <>
+          <Head label="What a Guest Can Change" />
+          <Card>
+            <Menu icon="clock" label="Move or Cancel Until" value={String(s.changeNoticeHours)} options={NOTICES(s.changeNoticeHours)} ariaLabel="How late a guest can move or cancel" onPick={(v) => set({ changeNoticeHours: Number(v) })} />
+            <Menu icon="sync" label="Move a Booking" value={s.maxMoves === null ? "any" : String(s.maxMoves)} options={MOVES(s.maxMoves)} ariaLabel="How many times a guest can move a booking" onPick={(v) => set({ maxMoves: v === "any" ? null : Number(v) })} />
+          </Card>
+          <Foot>{ownerSentence({ noticeHours: s.changeNoticeHours, maxMoves: s.maxMoves })}{dirty ? ", once you update the link" : ""}</Foot>
+        </>
+      )}
       {/* THE ADD IS THE HEAD'S (Dave 2026-10-05, locked); the card keeps its own words when there are no days off (an empty state with a title of its own, rule 12). */}
       <Head label="Days Off" action={{ label: "Add a Day Off", onClick: () => { setDayErr(null); setAddingDay(true); }, disabled: busy }} />
       <Card>

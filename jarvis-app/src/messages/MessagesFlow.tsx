@@ -3871,12 +3871,11 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
         <div className="pad-x"><div className="card list-card-ruled"><div className="empty-state">
           <div className="empty-icon"><Mail className="ic cat-fg-teal" /></div>
           <div className="empty-title">Connect Your Email</div>
-        </div></div></div>
-        <div className="pad-x conn-action">
+          {/* Under its own words (31 December 2026): it stood at the foot of the screen, half a page below what it answers. */}
           {configured
-            ? <button className="btn btn-primary btn-block" onClick={connect}>Connect Google</button>
-            : <button className="btn btn-primary btn-block" onClick={onOpenConnections}>Open Connections</button>}
-        </div>
+            ? <button className="btn btn-primary" onClick={connect}>Connect Google</button>
+            : <button className="btn btn-primary" onClick={onOpenConnections}>Open Connections</button>}
+        </div></div></div>
         {error && <div className="pad-x conn-error">{error}</div>}
       </div>
     );
@@ -4296,7 +4295,14 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                         <><div className="task-check-tap" role="checkbox" aria-checked={!!t.data.done}
                           aria-label={t.data.done ? `Mark ${t.data.text} not done` : `Mark ${t.data.text} done`}
                           onClick={() => void (async () => {
-                            const ok = await attemptWrite(() => tasks.toggleDone(t.id));
+                            // Completing is a SET, not a flip (Dave's six
+                            // taps, 30 December 2026; see TasksFlow.onToggle):
+                            // an open task goes through completeTask, which
+                            // cannot reopen what is already finished.
+                            const ok = await attemptWrite(async () => {
+                              if (!t.data.done) { if (!(await tasks.completeTask(t.id)).ok) throw new Error("not written"); return true; }
+                              return tasks.toggleDone(t.id);
+                            });
                             if (!ok) return;
                             const ts = await tasks.listTasks();
                             setThreadTasks(ts.filter((x) => x.data.fromThread === thread.id));

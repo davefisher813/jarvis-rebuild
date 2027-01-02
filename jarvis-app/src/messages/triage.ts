@@ -513,8 +513,12 @@ export function byRank(by: string | undefined, now = new Date()): number {
   if (/\b(this week|end of week)\b/.test(t)) return 5;
   if (/\bnext week\b/.test(t)) return 10;
   if (/\b(this month|end of month)\b/.test(t)) return 20;
+  // Without a day number, Date can discard every word and return January 1
+  // of the appended year. An unplaced phrase must stay unplaced even then.
+  if (!/\b\d{1,2}\b/.test(t)) return 500;
+  // Words with no day in them ("sometime soon") and a year behind them parse as January 1, so on New Year's Day they all read as due today (1 January 2027).
   const d = new Date(t + " " + now.getFullYear());
-  if (!isNaN(d.getTime())) {
+  if (/\d|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/.test(t) && !isNaN(d.getTime())) {
     // Whole local days between the two dates, so "aug 14" is one day away
     // all of Aug 13, morning and afternoon alike.
     const days = Math.round((startOfDay(d) - startOfDay(now)) / 86400000);

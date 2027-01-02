@@ -78,8 +78,12 @@ export function foundAnswer(f: FoundAll, query: string, cover: Coverage = { alwa
   if (f.hits.length === 0) return { text: [lineCase(`Nothing matching "${query}"`), ...cover.always, ...cover.onMiss].join(" · "), refs: [] };
   const order: string[] = [];
   for (const h of f.hits) if (!order.includes(h.kind)) order.push(h.kind);
-  const refs = order.flatMap((k) => f.hits.filter((h) => h.kind === k)).map((h): Ref => ({ kind: h.kind, id: h.id, label: h.label, ...(h.area ? { area: h.area } : {}),
-    ...(h.line ? { sub: h.line } : {}), ...(h.date ? { when: shortDate(h.date) } : {}) }));
+  const refs = order.flatMap((k) => f.hits.filter((h) => h.kind === k)).map((h): Ref => {
+    const day = h.on ?? h.date;
+    // A deleted row can only be opened in Trash. Never give it a live record's action.
+    return { kind: h.state === "deleted" ? "trash" : h.kind, id: h.id, label: h.label, ...(h.area ? { area: h.area } : {}),
+      ...(h.line ? { sub: h.line } : {}), ...(day ? { when: shortDate(day) } : {}) };
+  });
   return { text: [f.hits.length === 1 ? "1 Found" : `${f.hits.length} Found`, ...cover.always].join(" · "), refs };
 }
 
@@ -216,7 +220,7 @@ export function openScheduleAnswer(events: readonly EventLike[] = [], clock: (t:
 /** The page a records answer came from, when it named more than one of its things: the answer carries the way there (F5 A). */
 export function placeOf(refs: readonly Ref[]): Ref | null {
   if (refs.length < 2 || refs.some((r) => r.kind !== refs[0]!.kind)) return null;
-  const PLACE: Record<string, string> = { task: "All Tasks", event: "Schedule", note: "Notes", waiting: "Email", thread: "Email", bill: "Finances", account: "Finances", person: "Contacts", decision: "Decisions" };
+  const PLACE: Record<string, string> = { task: "All Tasks", event: "Schedule", note: "Notes", waiting: "All Tasks", thread: "Email", bill: "Finances", receipt: "Finances", file: "Finances", account: "Finances", person: "Contacts", decision: "Decisions" };
   const label = PLACE[refs[0]!.kind];
   return label ? { kind: "place", id: refs[0]!.kind, label } : null;
 }

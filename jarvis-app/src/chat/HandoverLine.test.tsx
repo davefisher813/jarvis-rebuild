@@ -10,7 +10,8 @@ vi.mock("../shell/useWaiting", () => ({ useWaiting: () => h.waiting }));
 vi.mock("../data/NotesProvider", () => ({ useUserId: () => "u-hand" }));
 
 import HandoverLine from "./HandoverLine";
-import { handoverOn, owedToday, setHandover, setHandoverOn, type Handing } from "../deliver/handover";
+import { dismissHandover, handed, handoverOn, owedToday, setHandover, setHandoverOn, type Handing } from "../deliver/handover";
+import { resetToasts, subscribeToast } from "../shared/toast";
 import { todayISO } from "../tasks/grouping";
 
 const LEAD: Handing = { about: "task:1", sign: "Pay the Electrician", kind: "task", title: "pay the electrician", why: "2 Days Late", lane: "handover" };
@@ -21,7 +22,7 @@ const OLD = () => new Date(Date.now() - 3_600_000).toISOString(), NOW = (n = 1) 
 const draw = (p: Partial<{ hold: boolean; said: string | undefined; open: () => void }> = {}) => render(<HandoverLine hold={p.hold ?? false} said={"said" in p ? p.said : OLD()} open={p.open ?? (() => {})} />);
 
 beforeEach(() => { localStorage.clear(); h.waiting = 3; act(() => setHandover(null)); });
-afterEach(() => { cleanup(); act(() => setHandover(null)); });
+afterEach(() => { cleanup(); resetToasts(); act(() => setHandover(null)); });
 
 describe("one line when he opens the conversation", () => {
   it("says how many and the one to start with, in the conversation's own voice, with the name as the door", () => {
@@ -107,6 +108,29 @@ describe("one line when he opens the conversation", () => {
     act(() => { vi.advanceTimersByTime(400); });
     vi.useRealTimers();
     expect(line()).toBeNull();
+    expect(owedToday("u-hand", LEAD, todayISO())).toBe(false);
+  });
+  it("Undo brings the notice back after typing, without opening or answering it", () => {
+    const open = vi.fn(), said = OLD(), view = draw({ open, said });
+    act(() => setHandover(LEAD));
+    const actions: Array<() => void> = [];
+    const stop = subscribeToast(t => { if (t?.actionLabel === "Undo" && t.onAction) actions.push(t.onAction); });
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByText("Dismiss"));
+      act(() => { vi.advanceTimersByTime(400); });
+      view.rerender(<HandoverLine hold said={said} open={open} />);
+      act(() => actions.at(-1)!());
+      expect(line()).toBeNull();
+      view.rerender(<HandoverLine hold={false} said={said} open={open} />);
+      expect(line()).toHaveTextContent("Pay the Electrician");
+      expect(open).not.toHaveBeenCalled();
+    } finally { stop(); vi.useRealTimers(); }
+  });
+  it("a later read on Needs You wins over an older dismissal receipt", () => {
+    const undo = dismissHandover("u-hand", LEAD, todayISO());
+    handed("u-hand", LEAD, todayISO());
+    expect(undo()).toBe(false);
     expect(owedToday("u-hand", LEAD, todayISO())).toBe(false);
   });
   it("the thing done while the line is up: the line goes with it", () => {

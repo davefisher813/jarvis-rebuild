@@ -340,6 +340,17 @@ export function pickerSections<T extends { primary: MuscleGroup | null }>(rows: 
   return out;
 }
 
+/** The one muscle a lift is for: his own answer, or the catalog's for a lift of that name he has never sorted. */
+export function muscleOf(library: LibraryEntry[], store: ClassStore, lift: { exerciseKey?: string; name: string }): MuscleGroup | null {
+  const mine = lift.exerciseKey ? library.find((e) => e.exerciseKey === lift.exerciseKey) : undefined;
+  const said = mine ? classOf(store, mine, loadStyleOf(mine)).primary[0] : undefined;
+  return said ?? starterEntries([]).find((e) => e.name.toLowerCase() === lift.name.toLowerCase())?.starter?.primary ?? null;
+}
+
+/** The section for that muscle, moved to the top. The rest keep the app's order. */
+export const sameMuscleFirst = <T extends { primary: MuscleGroup | null }>(sections: PickerSection<T>[], muscle: MuscleGroup | null): PickerSection<T>[] =>
+  muscle ? [...sections].sort((a, b) => (b.muscle === muscle ? 1 : 0) - (a.muscle === muscle ? 1 : 0)) : sections;
+
 /** WHAT PICKING A STARTER MAKES (S9). The athlete's own exercise: a fresh
  *  opaque key (never derived from the name, so a rename cannot fork its
  *  history), the catalog's name, weight and reps, and the classification the

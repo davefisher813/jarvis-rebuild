@@ -35,9 +35,15 @@
 // phone until a cold launch. /index.html and /version.json (the Settings >
 // Advanced readout reads it) now pass straight through to the network; the
 // stable cache is renamed so the old stale /index.html entry is purged.
+// v7 (2 January 2027, fine:81): AN ANSWER FROM THE APP'S OWN SERVER IS NEVER ANSWERED FROM A CACHE. Every GET under /api/ fell to the
+// last handler below, cache-first with a background refresh, the same fault v6 mended for the version check. Measured on this worker
+// with the guest's booking page (tools/speech/buildersG.mjs): a guest told "Someone just took that time" asked for the open times again
+// and was handed the PREVIOUS answer, the taken time still on it. The same was true of an owner's list of bookings, and the cache is
+// keyed by address alone, so one account's answer could be the next account's first one on a shared phone. /api/ now passes straight
+// through to the network; the stable cache is renamed so every answer the old handler kept is purged on activate.
 const HTML_CACHE = "jarvis-html-v4";
 const ASSET_CACHE = "jarvis-assets-v5";
-const STABLE_CACHE = "jarvis-shell-v6";
+const STABLE_CACHE = "jarvis-shell-v7";
 // The last alert he tapped, for the app to pick up (see notificationclick, below). Kept through an activate: a tap may be what woke this worker.
 const TAP_CACHE = "jarvis-tap-v1";
 const TAP_KEY = "/__tapped";
@@ -75,6 +81,8 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== self.location.origin) return; // leave Supabase + others alone
   // The two files that say which build is deployed are never served from a cache (v6, above).
   if (url.pathname === "/index.html" || url.pathname === "/version.json") return;
+  // What the app's own server says is never served from a cache (v7, above): a booking, a list, a status is only true as of now.
+  if (url.pathname.startsWith("/api/")) return;
 
   // HTML navigations: NETWORK FIRST, with the cache as a fast fallback.
   //
@@ -195,8 +203,10 @@ function mayNameThings() {
 function plainWords(title, body, tag) {
   const kind = String(tag || "").split(":")[0];
   const open = "Open HAiGEN to See It";
-  if (kind === "trouble" || kind === "test") return { title, body };
-  if (kind === "question" || kind === "request") return { title, body: open };
+  // 0114: the morning report's alert is fixed words and counts ("3 Changes"), none of his.
+  if (kind === "trouble" || kind === "test" || kind === "digest") return { title, body };
+  // A moment (0112) is the same: its title is the kind ("A Question Is Due Soon") and the server holds no word of his to send.
+  if (kind === "question" || kind === "request" || kind === "moment") return { title, body: open };
   if (kind === "message") return { title: "New Message", body: open };
   return { title: "HAiGEN", body: body ? open : "" };
 }

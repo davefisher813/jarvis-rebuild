@@ -60,7 +60,13 @@ describe("real deadlines", () => {
     expect(byRank("tomorrow", now)).toBeLessThan(byRank("next week", now));
     expect(byRank("", now)).toBe(500);              // nothing said: middle
     expect(byRank("no rush", now)).toBeGreaterThan(500); // explicitly last
-    expect(byRank("sometime around the thing", now)).toBe(500); // unparsed: middle
+    expect(byRank("sometime around the thing", now)).toBe(500);
+  });
+
+  it("unknown phrases do not become urgent on the first of January", () => {
+    const newYear = new Date(now.getFullYear(), 0, 1, 12);
+    for (const words of ["sometime soon", "later", "when we meet"]) expect(byRank(words, newYear)).toBe(500);
+    expect(byRank("Jan 2", newYear)).toBe(1);
   });
 
   it("reads a weekday relative to today", () => {

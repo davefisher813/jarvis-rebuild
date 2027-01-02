@@ -19,6 +19,7 @@ import { rowSource, type Source } from "../../shared/provenance";
 import { toneFor, type StateWord } from "../stateWord";
 import { lineCase, titleCase } from "../../shared/casing";
 import RowCtxAction from "../../shared/RowCtxAction";
+import PendingMark from "../../shared/PendingMark";
 import type { RowAction } from "../../shared/RowActionSheet";
 import { useRowMenu } from "../../shared/useRowMenu";
 import { RowMenuDoor } from "../../shared/RowMenuButton";
@@ -344,6 +345,11 @@ export default function DayRow({
               which also brings it under the dot-break casing law instead of
               slipping past it on a technicality. */}
           {plain && <WholeDayWords category={e.data.category} words={chipWords} />}
+          {/* STILL ON THE PHONE (M096, fine:48; Dave, 28 December 2026: "Pending on day card rows"). There only while this event's change has
+              not reached the server; a row that is saved draws nothing, on Schedule and in Today's day card alike. Drawn by the row, never by
+              the frozen guide that holds it, and as a line UNDER the title: at the row's end it took the title's room (measured at 390, the
+              long title was left 159 of 346; laws/wholeDayRender.test.ts). */}
+          {!selecting && <PendingMark id={e.id} what={title} />}
           {hasMeta && <div className="sched-cat">
             {/* C-28: the state word leads the facts line, in the closed
                 vocabulary every day surface now speaks. */}

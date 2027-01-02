@@ -8,6 +8,7 @@ import "@testing-library/jest-dom";
 import { InMemoryAdapter, Store } from "@core";
 import { NotesProvider, useDecisions, useLedger, useNotes, usePeople, useSchedule, useStore, useStrands, useTasks, useTracker } from "../data/NotesProvider";
 import ChatFlow from "./ChatFlow";
+import { ENTITY_CHAT, type ChatMessageData } from "./types";
 import { WaitingService } from "../substrate/waiting/WaitingService";
 import type { AIService, AITurn } from "../ai/AIService";
 import { forgetCapture } from "../box/capturing";
@@ -53,13 +54,21 @@ afterEach(() => { cleanup(); localStorage.clear(); forgetCapture(); });
 export type Way = "on" | "off" | "unreachable";
 export const WAYS: Way[] = ["on", "off", "unreachable"];
 let wrote: string[] = [], watching = false;
+// Declining a card changes the existing message in place. Waiting for an extra bubble
+// in that case consumed four seconds of the five-second test and leaked into the next turn.
+let declines = 0;
 /** A clean page for what is written next. */
 export const fresh = () => { wrote = []; };
 const kinds = new Map<string, string>(), names = new Map<string, string>();
 const own = (t: string) => !/^chat_|setting/.test(t);
 export class Watched extends InMemoryAdapter {
   override async create(...a: Parameters<InMemoryAdapter["create"]>) { const id = String(await super.create(...a)), d = a[2] as Record<string, unknown>; kinds.set(id, a[1]); names.set(id, String(d.title ?? d.text ?? d.name ?? d.merchant ?? "")); if (watching && own(a[1])) wrote.push(`+ ${a[1]} ${names.get(id)}`); return id; }
-  override async apply(...a: Parameters<InMemoryAdapter["apply"]>) { const r = await super.apply(...a), t = kinds.get(String(a[1])) ?? "?"; if (watching && own(t)) wrote.push(`~ ${t} ${names.get(String(a[1]))}`); return r; }
+  override async apply(...a: Parameters<InMemoryAdapter["apply"]>) {
+    const r = await super.apply(...a), t = kinds.get(String(a[1])) ?? "?";
+    if (t === ENTITY_CHAT && (a[2] as Partial<ChatMessageData>).provenance?.ask?.state === "declined") declines++;
+    if (watching && own(t)) wrote.push(`~ ${t} ${names.get(String(a[1]))}`);
+    return r;
+  }
   override async del(...a: Parameters<InMemoryAdapter["del"]>) { const t = kinds.get(String(a[1])) ?? "?"; if (watching && own(t)) wrote.push(`- ${t} ${names.get(String(a[1]))}`); return super.del(...a); }
 }
 /** Each record written once, whatever number of steps it took. */
@@ -102,7 +111,7 @@ export async function seed(over: { marcos?: number; people?: boolean; plain?: tr
     await waiting.create({ title: "January field time", waitingFor: "January field time", counterpartyDisplay: "Kim Lee", contactId: who.get("Kim Lee"), status: "resolved", startedAt: "2026-12-15T12:00:00Z", resolvedAt: "2026-12-22T15:00:00Z", evidence: { kind: "reply", at: "2026-12-22T15:00:00Z", from: "Kim Lee", words: "January works, Tuesdays and Thursdays are yours" } } as never);
   });
 }
-export async function open(way: Way, o: { when?: string; seed?: Parameters<typeof seed>[0] | false; store?: Store; keep?: boolean; power?: { eventAdd: "free" | "ask" | "never"; eventMove: "free" | "ask" | "never" }; room?: { client: object }; /** The conversation the app opens on, and not one of his separate chats. */ main?: true } = {}) {
+export async function open(way: Way, o: { when?: string; seed?: Parameters<typeof seed>[0] | false; store?: Store; keep?: boolean; power?: { eventAdd: "free" | "ask" | "never"; eventMove: "free" | "ask" | "never" }; room?: { client: object }; /** The conversation the app opens on, and not one of his separate chats. */ main?: true; user?: string } = {}) {
   if (!o.keep) { cleanup(); localStorage.clear(); forgetCapture(); resetToasts(); }
   at(o.when ?? NIGHT);
   wrote = []; watching = false; kinds.clear(); names.clear(); db.client = o.room?.client ?? {};
@@ -111,7 +120,7 @@ export async function open(way: Way, o: { when?: string; seed?: Parameters<typeo
   if (way === "unreachable") { ai.complete.mockRejectedValue(new TypeError("Failed to fetch")); ai.completeTurn.mockRejectedValue(new TypeError("Failed to fetch")); }
   // A model that says nothing worth hearing: whatever is right on the screen, the app got right by itself.
   else { ai.complete.mockResolvedValue("(the model)"); ai.completeTurn.mockResolvedValue({ text: "(the model)", toolCalls: [], stop: "end_turn" }); }
-  user = `battery-${way}-${++n}`;
+  user = o.user ?? `battery-${way}-${++n}`;
   // His own level (his ruling of the five calls: his own events save right away), as his account holds it (power.ts).
   writeMirror(powerKey(user), { value: o.power ?? { eventAdd: "free", eventMove: "free" }, updatedAt: 0 });
   const store = o.store ?? new Store(new Watched()), app = () => <NotesProvider userId={user} store={store}><Grab /><ChatFlow onOpen={() => {}} onCompose={() => {}} {...(o.main ? { main: true, thread: null } : {})} /></NotesProvider>;
@@ -126,11 +135,14 @@ export const words = (e: Element) => { const c = e.cloneNode(true) as Element; c
 export const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 /** Say it, let it finish, and hand back everything that was said after it. */
 export async function say(line: string): Promise<string> {
-  const before = drawn().length, had = wrote.length;
+  const before = drawn().length, had = wrote.length, declined = declines;
   fireEvent.change(await screen.findByRole("textbox"), { target: { value: line } });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
-  for (let w = 0; w < 4000 && drawn().length <= before && wrote.length === had; w += 20) await wait(20);
+  for (let w = 0; w < 4000 && drawn().length <= before && wrote.length === had && declines === declined; w += 20) await wait(20);
   await wait(60);
+  // A stored row can arrive before its receipt. Never sample the thinking
+  // indicator or an in-flight card as the answer to a completed turn.
+  for (let w = 0; w < 3000 && document.querySelector('.chat-thread .chat-thinking, .chat-thread [aria-busy="true"]'); w += 20) await wait(20);
   const got = drawn().slice(before).map(words).join(" | ");
   // BATTERY_OUT=<path>: every line said and exactly what came of it, one JSON object a line, for the record a person reads and grades.
   if (process.env.BATTERY_OUT) appendFileSync(process.env.BATTERY_OUT, `${JSON.stringify({ test: expect.getState().currentTestName, line: line.length > 200 ? `${line.slice(0, 120)} … (${line.length} characters)` : line, got, wrote: [...new Set(wrote.slice(had))], asked: asked() })}\n`);
@@ -148,6 +160,8 @@ export const aiIs = (on: boolean) => { ai.available = on; };
 export const asked = () => ai.complete.mock.calls.length + ai.completeTurn.mock.calls.length;
 /** What the model answers from here on, one turn at a time: what it asks the app to do, then its words. */
 export const script = (...turns: AITurn[]) => { ai.completeTurn.mockReset(); for (const t of turns) ai.completeTurn.mockResolvedValueOnce(t); ai.completeTurn.mockResolvedValue({ text: "", toolCalls: [], stop: "end_turn" }); };
+/** What it answers next, worked out from what it was sent: a ref is only ever one it was given. */
+export const thenModel = (say_: (messages: string) => AITurn) => { ai.completeTurn.mockImplementationOnce(async (m: unknown) => say_(JSON.stringify(m))); };
 /** The model asks for these, all at once. */
 let call = 0;
 export const calls = (...c: [string, Record<string, unknown>][]): AITurn => ({ text: "", toolCalls: c.map(([name, input]) => ({ id: `toolu_01${String(++call).padStart(6, "0")}`, name: name as never, input })), stop: "tool_use" });

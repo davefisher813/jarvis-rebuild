@@ -139,7 +139,7 @@ async function fits(w: World): Promise<Read | null> {
 
 // ---- HIS LIST ----
 
-const TASKS = /\b(?:tasks?|to ?dos?|to ?do list|task list|chores|assignments?|homework|reminders?|remind(?:ed|ing) (?:me )?(?:of|about)|plate|on my list|my list|the list|overdue|past due|late|due|deadlines?|need to (?:do|get done|finish|handle)|have to (?:do|get done|finish|handle)|supposed to (?:do|finish)|left to do|still (?:to do|open|need)|get done|got to do|open)\b/;
+const TASKS = /\b(?:tasks?|to ?dos?|to ?do list|task list|chores|assignments?|homework|reminders?|remind(?:ed|ing) (?:me )?(?:of|about)|plate|on my list|my list|the list|overdue|past due|late|due|deadlines?|need to (?:do|get done|finish|handle)|have to (?:do|get done|finish|handle)|supposed to (?:do|finish|have (?:done|finished))|left to do|still (?:to do|open|need)|get done|got to do|open)\b/;
 const VOCAB = new RegExp(`${TASKS.source}|\\b(?:high|low|important|urgent|priority|count|total|number|list|finish(?:ed)?|done|complete(?:d)?|do|get|today'?s?|day|undated|date|deadline|for|show|outstanding|left)\\b`);
 const PRONE = /^(?:what|which|show|list|my|how many|do i|are there|is there|any|anything|when|is|are|did|have i|has|am i|who|open|late|overdue|due|all|tasks|reminders|everything|high|low|important|urgent|undated)\b/;
 
@@ -157,15 +157,16 @@ async function list(w: World): Promise<Read | null> {
   if (!scoped && !s && !count) return listOf(w, late ? "late" : /\bdue\b/.test(q) ? "due" : "open", tasks);
   if (!scoped && !late && s && s.from === s.to && s.from === today && !count) return listOf(w, "due", tasks);
   let rows = tasks.filter((t) => !t.data.done);
-  const words_: string[] = [];
+  const words_: string[] = [], owed = !!s && (!!s.by || (s.from === today && s.to > today));
   if (reminders) { rows = s && s.from === s.to ? todaysReminders([...tasks], s.from, s.from === today ? desk.now : "00:00").flatMap((v) => tasks.filter((t) => t.id === v.id)) : tasks.filter((t) => !!t.data.reminder && (!t.data.done || !!t.data.reminder.repeat)); } else if (count && !s && !late) rows = rows.filter((t) => !t.data.reminder);
   if (area) { rows = rows.filter((t) => t.data.category === area.id); words_.push(`in ${area.data.name}`); }
   if (people.length) { rows = rows.filter((t) => people.some((p) => t.data.personId === p.id || peopleSaid(t.data.text.toLowerCase(), [p]).length > 0)); words_.push(`with ${people.map((p) => p.data.name).join(" or ")}`); }
   if (high || low) rows = rows.filter((t) => (t.data.priority ?? null) === (high ? "high" : "low"));
   if (undated) rows = rows.filter((t) => !t.data.due && !t.data.reminder);
   if (late) rows = rows.filter((t) => !!t.data.due && t.data.due < today);
-  else if (s && !reminders) rows = rows.filter((t) => !!t.data.due && t.data.due >= s.from && t.data.due <= s.to);
-  const bills = s && !scoped ? (await dueBills(w, s.to, s.from)).filter((b) => b.ref.kind === "bill") : [];
+  // Asked about days that begin now ("this week", "by Friday"), what is already late is still owed in them. "No Tasks Due" stood over one three days late.
+  else if (s && !reminders) rows = rows.filter((t) => !!t.data.due && (owed || t.data.due >= s.from) && t.data.due <= s.to);
+  const bills = s && !scoped ? (await dueBills(w, s.to, owed ? undefined : s.from)).filter((b) => b.ref.kind === "bill") : [];
   const noun = reminders ? "reminder" : "task", state = late ? "late" : s && !reminders ? "due" : high ? "high priority" : low ? "low priority" : undated ? "with no date" : reminders ? "" : "open";
   const n = rows.length + bills.length, where = words_.length ? ` ${words_.join(" ")}` : "", label = s && !late ? `${s.label} · ` : "";
   if (!n) return answered([label + lineCase(`no ${high || low ? `${state} ${noun}s` : `${noun}s ${state}`}`.trim()) + where]);
@@ -187,9 +188,11 @@ function listOf(w: World, which: "due" | "late" | "open", tasks: readonly TaskIt
 
 /** "Did I finish the report", "is the plumber done", "when is the report due", "did I call the plumber": where one thing of his stands. */
 const STATUS = /^(?:did i|have i|is|are|when is|when are|was|did we|has)\b.*\b(?:done|finish(?:ed)?|complete(?:d)?|due|call(?:ed)?|send|sent|email(?:ed)?|text(?:ed)?|buy|bought|order(?:ed)?|book(?:ed)?|submit(?:ted)?|pick(?:ed)? up|drop(?:ped)? off|sign(?:ed)?|fix(?:ed)?|clean(?:ed)?|take|took|do|did|check(?:ed)?|open|still|start(?:ed)?|remember(?:ed)?|mail(?:ed)?|return(?:ed)?|schedule(?:d)?|write|wrote|make|made|reply|replied|respond(?:ed)?|get|got)\b/;
+/** "Is practice still on": whether a thing is still to happen is his calendar's to say, whatever task has the word in it. */
+const STILL_ON = /\bstill (?:on|happening|a go|going on|scheduled)(?! (?:my|the|a) )\b/;
 async function standing(w: World): Promise<Read | null> {
   const { desk } = w, { q } = w.ask;
-  if (!STATUS.test(q)) return null;
+  if (!STATUS.test(q) || STILL_ON.test(q)) return null;
   const tasks = await desk.tasks(), base = q.replace(/^(?:did i|have i|is|are|when is|when are|was|did we|has)\s+/, "").replace(/\b(?:done|finished|completed?|due|yet|already|still|open|remember to|ever|over|finish)\b/g, " ").replace(/\b(?:called)\b/g, "call").replace(/\b(?:sent)\b/g, "send").replace(/\bbought\b/g, "buy").replace(/\bwrote\b/g, "write").replace(/\bmade\b/g, "make").replace(/\btook\b/g, "take");
   if (!subjectOf(base).length) return null;
   const hits = whichNamed(base, tasks, (t) => t.data.text).map((h) => h.row), t = hits.find((x) => !x.data.done) ?? hits[0];

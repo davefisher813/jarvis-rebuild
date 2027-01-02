@@ -388,7 +388,8 @@ export function buildReport(inp: ReportInputs): MonthReport {
     value: m.kind === "goal" ? "Achieved" : "Done",
   }));
   if (seal.saved > 0 && wins.length < 4) {
-    wins.push({ name: "Put Away", value: `$${seal.saved.toLocaleString()}` });
+    // fine:88 (28 December 2026): through the one formatter, so Hide Amounts hides it like every other amount on the report.
+    wins.push({ name: "Put Away", value: formatMoney(seal.saved) });
   }
   const movedCount = moved.length + (seal.saved > 0 ? 1 : 0);
   const prevMoved = prev ? movedIn(prev.month, inp.goals, inp.projects).length + (prev.saved > 0 ? 1 : 0) : null;

@@ -15,7 +15,7 @@ export interface WorkSpot {
 }
 
 const KEY = "jarvis.whereyouwere.v1";
-const DISMISSED_KEY = "jarvis.whereyouwere.dismissed.v1";
+export const SPOT_AWAY_KEY = "jarvis.whereyouwere.dismissed.v1";
 // Younger than this = the current sitting, no banner. Older = a return.
 export const SESSION_GAP_MS = 5 * 60_000;
 export const EXPIRY_MS = 12 * 3600e3;
@@ -96,19 +96,19 @@ function spotKey(spot: WorkSpot): string {
 }
 
 function isSpotDismissed(spot: WorkSpot, s: Storage): boolean {
-  try { return s.getItem(DISMISSED_KEY) === spotKey(spot); } catch { return false; }
+  try { return s.getItem(SPOT_AWAY_KEY) === spotKey(spot); } catch { return false; }
 }
 
 export function dismissSpot(spot: WorkSpot): void {
   const s = storage();
   if (!s) return;
-  try { s.setItem(DISMISSED_KEY, spotKey(spot)); } catch { /* the card reappears; harmless */ }
+  try { s.setItem(SPOT_AWAY_KEY, spotKey(spot)); } catch { /* the card reappears; harmless */ }
 }
 
 export function clearSpot(): void {
   const s = storage();
   if (!s) return;
-  try { s.removeItem(KEY); s.removeItem(DISMISSED_KEY); } catch { /* gone is gone */ }
+  try { s.removeItem(KEY); s.removeItem(SPOT_AWAY_KEY); } catch { /* gone is gone */ }
 }
 
 // PLUMB-F-19 (2026-09-05): spotMeta went. It repeated the spot's kind beside

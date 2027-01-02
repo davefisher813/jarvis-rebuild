@@ -26,6 +26,10 @@ beforeEach(() => setAgainWaits([]));
 // what was released and never a frame of it; the tests of the pace turn it on themselves (setLivePace).
 beforeEach(() => setLivePace(false));
 
+// A screen that is not there yet is waited for three seconds, not one. The first line of a file is read while its readers are still loading, and on GitHub's
+// machines that alone could take the second: a different test failed for it on each run (2 January 2027).
+if (typeof document !== "undefined") (await import("@testing-library/react")).configure({ asyncUtilTimeout: 3000 });
+
 let seen: Set<string> | null = null;
 let obs: MutationObserver | null = null;
 

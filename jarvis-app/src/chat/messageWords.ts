@@ -23,11 +23,11 @@ export interface MessageAsk {
 
 const POLITE = /^(?:(?:hey|ok|okay)[,\s]+)?(?:(?:haigen|jarvis)[,\s]+)?(?:(?:can|could|would|will)\s+(?:you|u)\s+(?:please\s+)?|please\s+|i\s+need\s+(?:you\s+)?to\s+|go\s+ahead\s+and\s+)*/i;
 const OPENS = /^(?:(?:send|shoot|write|draft|drop)\s+(?:an?\s+)?(quick\s+)?(text|email|message|note)\s+(?:to\s+)?|(?:(send|shoot)\s+)|(text|email|message|tell|ping|let|msg)\s+|(reply|respond|write back|get back|answer)\s+(?:back\s+)?(?:to\s+)?|(ask)\s+)(.+)$/i;
-const SAYS = /^(?:that|with|w\/|saying|to say|and say|(?:and|to) (?:tell|let) (?:him|her|them)(?: know)?(?: that)?|know that|know|:|-)\s*[,:]?\s*(.+)$/i;
+const SAYS = /^(?:that|with|w\/|saying|(?:(?:and|to|then) )?(?:just )?(?:to )?say|(?:(?:and|to|then) )?(?:just )?(?:tell|let) (?:him|her|them)(?: know)?(?: that)?|know that|know|:|-)\s*[,:]?\s*(.+)$/i;
 /** What was moved or called off a moment ago, named and not said: "the new time", "about the time change", "with the update". */
 const WHAT_CHANGED = /^(?:(?:about|re|regarding|with|w\/|on|of|that there(?:['\u2019]?s|\s+is|\s+was))\s+)?(?:(?:the|a|this|our)\s+)?((?:new|updated|changed)\s+(?:time|day|date|place|schedule)|(?:(?:time|day|date|schedule|practice|game)\s+)?change|update|move|switch|cancell?ation)(?:\s+(?:in|of|to|for)\s+(?:the\s+)?(?:time|day|date|schedule|practice|game))?[.!]*$/i;
 /** What follows the name reads as words said to somebody, not as a subject. */
-const CLAUSE = /^(?:i|i'?m|im|i'?ll|i'?ve|ill|ive|we|we'?re|we'?ll|it'?s|its|he|she|they|you|can you|could you|are you|do you|did you|is|are|sorry|my\s+(?:bad|fault|apologies)|happy|thanks|thank you|on my way|omw|running|be there|see you|call me|yes|yeah|no|ok|okay|good|great|practice|the .+? (?:is|are|was|will|has|starts|moved|got)|.+? (?:is|are|was|were|will|has|have|starts|moved|got|can't|cant|won't)\b)/i;
+const CLAUSE = /^(?:i|i'?m|im|i'?ll|i'?ve|ill|ive|we|we'?re|we'?ll|it'?s|its|he|she|they|you|can you|could you|are you|do you|did you|is|are|sorry|my\s+(?:bad|fault|apologies)|happy|thanks|thank you|on my way|omw|running|be there|see you|call me|yes|yeah|no|ok|okay|good|great|practice|the .+? (?:is|are|was|will|has|starts|moved|got)|.+? (?:is|are|was|were|will|has|have|starts|moved|got|can't|cant|won't|comes|goes|begins|opens|closes|ends|looks|works|needs|wants|made|came|went|said|says|didn't|doesn't|don't|should|could|might)\b)/i;
 /** "Send Marco a text that I'm late", "shoot coach an email about the time change", "give Kim a text": who it is for stands before what it is. */
 const TO_FIRST = /^(send|shoot|write|draft|drop|give|fire off|fire)\s+(?!(?:an?|the|this|that|it|me|us|out|over|off)\b)(\S+(?:\s+(?!(?:an?|the)\b)\S+){0,3}?)\s+an?\s+(quick\s+|short\s+|little\s+)?(text|e-?mail|message|note|msg)\b[\s,:]*(.*)$/i;
 /** "Let coach know the new time by email", "tell Marco by text I'm late": how it goes is said apart from the words. */
@@ -144,8 +144,10 @@ export function askedOf(rest: string): string | null {
 /** "Invite Kim to dinner tomorrow": a message to Kim, asking. */
 const INVITE = /^(?:please\s+|can you\s+|could you\s+)*invite\s+(.+?)\s+(?:to|over\s+for|for)\s+(.+?)[.!]*$/i;
 const invited = (raw: string): string => { const m = INVITE.exec(raw.trim()); return m && !/\b(?:event|calendar|practice group)\b/i.test(m[2]!) ? `text ${m[1]} do you want to come to ${m[2]}?` : raw; };
+/** "Email Greg when is the bracket coming out. keep it short", "text Kim I'm late, make it nice": how it is to be said, and no part of what is said. */
+const HOW_SAID = /(?<=\S)\s*(?:[,.;!?]+|\s(?:and|but|just))\s*(?:(?:and|but|just|please|try\s+to)\s+)*(?:(?:keep|make|have)\s+(?:it|that|this)(?:\s+(?:all|sound|sounding|super|really|very|pretty|real|a\s+(?:little|bit)(?:\s+bit)?|kind\s+of|kinda))*\s+(?:short|quick|brief|simple|nice|friendly|polite|professional|formal|casual|light|warm|sweet|firm|funny|direct|to\s+the\s+point|upbeat|positive|respectful|low\s+key)(?:(?:\s+and\s+|\s*,\s*)(?:short|quick|brief|simple|sweet|nice|friendly|polite|professional|casual|light|warm|firm|direct|to\s+the\s+point))*|(?:be|sound)\s+(?:nice|friendly|polite|professional|brief|quick|firm|casual)(?:\s+about\s+it)?|short\s+and\s+sweet|nothing\s+(?:long|fancy|crazy)|(?:one|a|two)\s+(?:line|sentence|sentences|lines)(?:\s+is\s+fine)?)\s*[.!]*$/i;
 export function readMessage(raw_: string, people: readonly Person[], o: { changed?: boolean } = {}): MessageAsk | null {
-  const raw = invited(raw_);
+  const raw = invited(/^\s*(?:(?:please|can\s+you|could\s+you)\s+)*(?:text|email|message|tell|send|write|draft|shoot|reply|let)\b/i.test(raw_) ? raw_.replace(HOW_SAID, "") : raw_);
   const t_ = raw.trim().replace(/\s+/g, " ").replace(POLITE, ""), nudge = REMIND_THEM.exec(t_), called = nudge ? nudge[1]!.replace(/^(?:the|my|our)\s+/i, "") : "";
   if (nudge && (called.split(/\s+/).length > 3 || !(GROUP.exec(nudge[1]!)?.[2] === "" || opensWith(nudge[1]!, people)?.rest === ""))) return null;
   const t = nudge ? `tell ${nudge[1]} just a reminder ${nudge[2]!.toLowerCase()} ${nudge[3]}` : ordered(t_);
@@ -160,7 +162,8 @@ export function readMessage(raw_: string, people: readonly Person[], o: { change
   if (!who && !group) {
     // Nobody saved under it: the name is what stands before the words themselves.
     // "Text Steve I'm running late": the second capital is his last name only when it is not the start of what is said.
-    const cut = /^([A-Za-z][\w'\u2019-]*(?:\s+[A-Z][\w'\u2019-]*)?)\s+(.+)$/.exec(after), two = cut && /^(\S+)\s+(\S+)$/.exec(cut[1]!);
+    // "Email mike delgado, tell him practice moved to 7": his whole name stands in front of the comma.
+    const cut = /^([A-Za-z][\w'\u2019-]*(?:\s+[A-Za-z][\w'\u2019-]*)?),\s+((?:(?:and|then)\s+)?(?:tell|let|say|ask)\b.+)$/.exec(after) ?? /^([A-Za-z][\w'\u2019-]*(?:\s+[A-Z][\w'\u2019-]*)?)\s+(.+)$/.exec(after), two = cut && /^(\S+)\s+(\S+)$/.exec(cut[1]!);
     if (!cut) return null;
     if (two && NO_NAME.test(two[2]!)) { to = two[1]!; rest = `${two[2]!} ${cut[2]!}`; } else { to = cut[1]!; rest = cut[2]!; }
   }

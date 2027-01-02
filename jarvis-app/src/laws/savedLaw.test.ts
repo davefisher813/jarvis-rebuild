@@ -147,6 +147,9 @@ const HONEST_RPC: Record<string, string> = {
   "notes/NotesFlow.tsx · message: type === \"photo\" ? \"Photo Added\" : ": "attachFile answers ok only after fileStore.upload reached storage AND the block write landed through the queue; a failed block write removes the upload and answers false",
   // The limit moved to Your Subscription with Settings' closed five (26 December 2026); the toast and its proof are as they were.
   "settings/AllowanceSection.tsx · Limit Saved \\u00b7 ${formatLimit(d.budget.li": "a fetch to api/ai-usage; the toast fires on r.ok with the server's own budget row in hand",
+  // fine:49 (2 January 2027): a passkey is the sign-in server's, never a Store row. auth/passkeys.ts `add` answers ok only after the
+  // server verified the new key; a cancelled or refused one is said on the page and raises no toast.
+  "settings/PasskeyRows.tsx · Passkey Added \\u00b7 This Phone Can Sign You": "the sign-in server's own answer: the toast fires only after registerPasskey's verify came back with the new passkey",
 };
 
 // The thing saved lives on this phone by design, and the words say so.
@@ -208,14 +211,11 @@ const STORE_PENDING_RULING: Record<string, string> = {
   "tasks/TasksFlow.tsx · message: targets.length === 1 ? \"Done\" : lin": RULING + " (svc.toggleDone)",
   "tasks/TasksFlow.tsx · message: lineCase(parts.join(\" and \") + \" ad": RULING + " (the upload sheet's tasks and events, Store writes)",
   "tasks/TasksFlow.tsx · message: landed ? \"Added to Schedule\" : \"Cou": RULING + " (scheduleTask writes the block through the schedule Store)",
-  "tasks/screens/RemindersFlow.tsx · Done · In Done for Today": RULING + " (tasks.tickReminder)",
   "tasks/screens/RemindersFlow.tsx · Reminder Settings Saved": RULING + " (profile.save; ProfileService has pending() and nothing here reads it)",
   "today/TodayFlow.tsx · message: lineCase(\"Added to \" + ev.data.titl": RULING + " (tasks.createTask filed to an event)",
   "today/TodayFlow.tsx · message: landed ? \"Added to Schedule\" : \"Cou": RULING + " (scheduleTask)",
   "today/TodayFlow.tsx · message: lineCase(\"Added to \" + e.data.title": RULING + " (schedule.editTaskIds)",
-  "today/TodayFlow.tsx · message: ticked ? titleCase(ticked.text) + \"": RULING + " (tasks.tickReminder)",
   "today/TodayFlow.tsx · message: lineCase(`Added ${draft.title": RULING + " (createEventFromDraft)",
-  "today/TodaySuggestions.tsx · Added to Your Tasks": RULING + " (tasksSvc.createTask)",
   "today/TodaySuggestions.tsx · Added to Your Routine": RULING + " (routineSvc.save)",
   "today/TodaySuggestions.tsx · Saved to Your Brain": RULING + " (docs.save)",
 };

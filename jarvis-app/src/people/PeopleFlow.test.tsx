@@ -44,7 +44,28 @@ describe("PeopleFlow", () => {
     expect(sheet).toHaveTextContent("Ask HAiGEN About This");
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(await screen.findByLabelText("Edit")).toBeInTheDocument();
+    expect(await screen.findByText("Edit", { selector: ".nav-action-text" })).toBeInTheDocument();
+  });
+
+  // The basic-actions sweep, 31 December 2026: Delete stood three taps deep, inside the form the page's pencil opened.
+  it("the reading sheet deletes a contact, asked first, with Undo", async () => {
+    render(<NotesProvider userId="u-sheet-del"><PeopleFlow onBack={() => {}} /></NotesProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Add Person" }));
+    fireEvent.change(screen.getByPlaceholderText("Full Name"), { target: { value: "Ada Stone" } });
+    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(await screen.findByText("Ada Stone"));
+    fireEvent.click(await screen.findByText("Delete Contact"));
+    expect(await screen.findByText("Delete Ada Stone?")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Cancel"));
+    expect(screen.getByText("Ada Stone")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Ada Stone"));
+    fireEvent.click(await screen.findByText("Delete Contact"));
+    await screen.findByText("Delete Ada Stone?");
+    fireEvent.click(screen.getByText("Delete Contact"));
+    await waitFor(() => expect(screen.queryByText("Ada Stone")).toBeNull());
+    await waitFor(() => expect(toasts.at(-1)!.message).toBe("Ada Stone Deleted"));
+    toasts.at(-1)!.onAction!();
+    expect(await screen.findByText("Ada Stone")).toBeInTheDocument();
   });
 
   it("deleting a person says so and hands back the way to undo it", async () => {
@@ -61,7 +82,7 @@ describe("PeopleFlow", () => {
     // A contact is read in the one sheet first (detail B); its Edit goes on to the contact's page.
     fireEvent.click(screen.getByText("Sam Rivera"));
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
-    fireEvent.click(await screen.findByLabelText("Edit"));
+    fireEvent.click(await screen.findByText("Edit", { selector: ".nav-action-text" }));
     fireEvent.click(await screen.findByText("Delete Person"));
 
     await waitFor(() => expect(screen.queryByText("Sam Rivera")).not.toBeInTheDocument());
@@ -146,7 +167,7 @@ describe("PeopleFlow delete undo (BRAIN-F-13)", () => {
 
     fireEvent.click(screen.getByText("Marco Vidal"));
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
-    fireEvent.click(await screen.findByLabelText("Edit"));
+    fireEvent.click(await screen.findByText("Edit", { selector: ".nav-action-text" }));
     fireEvent.click(await screen.findByText("Delete Person"));
     await waitFor(() => expect(screen.queryByText("Marco Vidal")).not.toBeInTheDocument());
 

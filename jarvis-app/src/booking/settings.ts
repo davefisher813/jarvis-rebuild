@@ -1,4 +1,5 @@
 import type { Storage2 } from "../gym/liveSession";
+import { readPolicy } from "./guestPolicy";
 
 // YOUR TIMES (Track 3, 2026-09-14). The one booking screen the Track 3
 // preview draws: available or not, which days, how long a slot is, who may
@@ -26,6 +27,11 @@ export const BUFFERS = [0, 5, 10, 15, 30, 60] as const;
 const bufferOf = (v: unknown): number => ((BUFFERS as readonly number[]).includes(v as number) ? (v as number) : 0);
 
 export interface BookingSettings {
+  /** WHAT A GUEST MAY CHANGE BY THEMSELVES (fine:81): how many hours before the start they can still move or cancel (0: until it starts),
+   *  and how many times they may move one booking (null: no limit, 0: never). The defaults are what cancel has always done. Kept on the
+   *  service's row once published; see booking/guestPolicy.ts. */
+  changeNoticeHours: number;
+  maxMoves: number | null;
   bufferBeforeMin: number;
   bufferAfterMin: number;
   available: boolean;
@@ -42,6 +48,8 @@ export const DEFAULT_BOOKING_SETTINGS: BookingSettings = {
   durationMin: 30,
   bufferBeforeMin: 0,
   bufferAfterMin: 0,
+  changeNoticeHours: 0,
+  maxMoves: null,
   who: "anyone",
   visibility: "link",
 };
@@ -61,6 +69,7 @@ export function readBookingSettings(store: Storage2 = browserStorage()): Booking
     const raw = store.read(KEY);
     if (!raw) return { ...DEFAULT_BOOKING_SETTINGS };
     const p = JSON.parse(raw) as Partial<BookingSettings>;
+    const policy = readPolicy(p.changeNoticeHours, p.maxMoves);
     const days = Array.isArray(p.days) ? [...new Set(p.days.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b) : DEFAULT_BOOKING_SETTINGS.days;
     return {
       available: p.available === true,
@@ -68,6 +77,8 @@ export function readBookingSettings(store: Storage2 = browserStorage()): Booking
       durationMin: (DURATIONS as readonly number[]).includes(p.durationMin as number) ? (p.durationMin as BookingDuration) : 30,
       bufferBeforeMin: bufferOf(p.bufferBeforeMin),
       bufferAfterMin: bufferOf(p.bufferAfterMin),
+      changeNoticeHours: policy.noticeHours,
+      maxMoves: policy.maxMoves,
       who: "anyone",
       visibility: "link",
     };

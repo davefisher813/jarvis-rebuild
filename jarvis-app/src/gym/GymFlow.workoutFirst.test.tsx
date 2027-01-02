@@ -58,8 +58,10 @@ describe("Start Workout with no program", () => {
     expect(screen.getByText("New Workout")).toBeInTheDocument();
     expect(readLive()?.dayId).toBe(SCRATCH_DAY_ID);
     expect(readLive()?.programId).toBe("");
-    // The one filled red is Add Exercise, and nothing that cannot work is drawn: no Finish.
-    expect(screen.getByRole("button", { name: "Add Exercise" })).toHaveClass("btn-primary", "btn-launch");
+    // AMENDED 31 December 2026: the one filled button is the one that listens (M084, talking comes first), so Add Exercise is outlined beside
+    // it. Nothing that cannot work is drawn: no Finish.
+    expect(screen.getByRole("button", { name: "Add Exercise" })).toHaveClass("wl-btn");
+    expect(screen.getByRole("button", { name: "Add Exercise" })).not.toHaveClass("btn-primary");
     expect(screen.queryByRole("button", { name: "Finish" })).toBeNull();
     // No library yet, so no Suggestions to draw.
     expect(screen.queryByText("Suggestions")).toBeNull();

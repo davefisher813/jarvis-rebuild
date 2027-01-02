@@ -7,7 +7,9 @@ import { render, screen, fireEvent, waitFor, act, within } from "@testing-librar
 import "@testing-library/jest-dom";
 import { readFileSync } from "node:fs";
 import RecordSheet, { inOrder, type RecordRef, type RecordView } from "./RecordSheet";
-import { subscribeToast } from "../shared/toast";
+import { resetToasts, subscribeToast } from "../shared/toast";
+import ToastHost from "../shared/ToastHost";
+import { WaitingService } from "../substrate/waiting/WaitingService";
 import { RecordDoor, taskView, eventView } from "./recordViews";
 import { askEditor, takeEditor } from "./openAs";
 import { NotesProvider } from "../data/NotesProvider";
@@ -17,7 +19,7 @@ import { ScheduleService } from "../schedule/ScheduleService";
 import { todayISO } from "../tasks/grouping";
 import { addDays } from "../schedule/calendar";
 
-beforeEach(() => { localStorage.clear(); });
+beforeEach(() => { localStorage.clear(); resetToasts(); });
 
 describe("the reading sheet", () => {
   it("opens tall, walks to a related record and back in one tap, and Close gives the focus back to the row", () => {
@@ -103,6 +105,27 @@ describe("what a record says", () => {
 });
 
 describe("the sheet the conversation opens", () => {
+  it.each([
+    { status: "resolved" as const, resolvedAt: "2026-09-14T10:00:00Z", resolutionNote: "Received", evidence: { kind: "reply" as const, at: "2026-09-13T16:00:00Z", messageId: "test-reply" } },
+    { status: "resolved" as const },
+    { status: "withdrawn" as const },
+  ])("Undo after Reopen restores the original handling, including absent fields ($status, $resolvedAt)", async (handling) => {
+    const store = new Store(new InMemoryAdapter());
+    const svc = new WaitingService(store, "local");
+    const id = await svc.create({ title: "The Signed Waiver", waitingFor: "the waiver", counterpartyDisplay: "", startedAt: "2026-09-10T13:00:00Z", ...handling });
+    const before = await svc.get(id);
+    const changed = vi.fn();
+    render(<NotesProvider userId="local" store={store}><RecordDoor open={{ kind: "waiting", id }} onEdit={() => {}} onClose={() => {}} onChanged={changed} /><ToastHost /></NotesProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Reopen" }));
+    const undo = await screen.findByRole("button", { name: "Undo" });
+    const open = (await svc.get(id))!.data;
+    expect(open.status).toBe("open");
+    expect([open.resolvedAt, open.resolutionNote, open.evidence]).toEqual([undefined, undefined, undefined]);
+    await svc.setFollowUp(id, "2026-10-20");
+    fireEvent.click(undo);
+    await waitFor(() => expect(changed).toHaveBeenCalledTimes(2));
+    expect((await svc.get(id))!.data).toEqual({ ...before!.data, followUpOn: "2026-10-20" });
+  });
   it("reads the record, marks it done, and hands Edit back so the link opens the editor once", async () => {
     const store = new Store(new InMemoryAdapter());
     const svc = new TasksService(store, "door");

@@ -202,6 +202,14 @@ describe("law: chat pipeline is deterministic before AI", () => {
   // that is not sure of reaches the billed call. Pinned here structurally so a refactor cannot quietly put the billed call first.
   // 26 December 2026: commands, questions and captures are read in one place now (wholeLine.ts), so that is what has to come first. What is left
   // of the line goes to `theRest`, the only caller of `askModel`, which holds the chat's only calls to the model.
+  // The first line after the app opens costs the most to read. He sees his own words before any of that is done.
+  it("his words are drawn and saved before any of them is read", async () => {
+    const fs = await import("node:fs");
+    const src = fs.readFileSync(new URL("./ChatFlow.tsx", import.meta.url), "utf8"), send = src.slice(src.indexOf("const send = async ("));
+    const drawn = send.indexOf("await chat.append(said, draw(said, say_.id)"), read = send.indexOf("bareWords(text, todayISO())");
+    expect(drawn).toBeGreaterThan(-1);
+    expect(read).toBeGreaterThan(drawn);
+  });
   it("ChatFlow reads the whole line in code before the model is asked, and only what is left of it reaches the model", async () => {
     const fs = await import("node:fs");
     const src = fs.readFileSync(new URL("./ChatFlow.tsx", import.meta.url), "utf8");

@@ -7,7 +7,7 @@ import { weekdayShortDate } from "../../shared/dateFormat";
 import { RepeatGlyph, WarningGlyph, BellGlyph } from "../../shared/glyphs";
 import { Forward, Hourglass, CircleSlash, PenLine } from "../../shared/icons";
 import { catName, catColor } from "../../shared/categories";
-import { describeRepeat, repeatRuleOf, scheduleKindOf, nextOccurrence, runsOn, isDone, whenWords, followUpWords } from "../reminders";
+import { describeRepeat, repeatRuleOf, scheduleKindOf, nextOccurrence, runsOn, finishedReminder, whenWords, followUpWords } from "../reminders";
 import { titleCase } from "../../shared/casing";
 import { actionLabelFor, scheduleAdvice, adviceLine, recentEvents } from "../reminderHistory";
 
@@ -39,10 +39,10 @@ export default function ReminderDetailSheet({
   const r = item.data.reminder;
   if (!r) return null;
   const link = r.linkedItem;
-  const done = isDone(r, today);
+  const done = finishedReminder(r, today);
   const timed = scheduleKindOf(r) === "timed" && !r.paused;
   const occurrence = timed ? (runsOn(r, today) && !done ? { date: today, time: r.movedTimes?.[today] ?? r.time } : nextOccurrence(r, today, now)) : null;
-  const state = r.paused ? "Paused" : done ? "Done Today" : "Open";
+  const state = r.paused ? "Paused" : done ? (r.lastDone === today ? "Done Today" : "Completed Earlier") : "Open";
   const advice = scheduleAdvice(r);
   const history = recentEvents(r, today, 5);
   const area = item.data.category ? catName(item.data.category) : "";
@@ -95,12 +95,13 @@ export default function ReminderDetailSheet({
                 ? <button type="button" className="btn btn-primary" onClick={() => onOpenLinked(link)}>{actionLabelFor(link)}</button>
                 : <button type="button" className="btn btn-primary" onClick={() => onComplete(item.id)}>Mark Done</button>}
               <div className="rem-detail-grid">
+                {link && onOpenLinked && <button type="button" className="btn btn-secondary" onClick={() => onComplete(item.id)}>Mark Done</button>}
                 {timed && <button type="button" className="btn btn-secondary" onClick={() => onSnooze(item.id)}>Snooze</button>}
                 <button type="button" className="btn btn-secondary" onClick={() => onEdit(item.id)}>Edit</button>
                 <button type="button" className="btn btn-secondary" onClick={() => onPause(item.id, true)}>Pause</button>
                 {occurrence && <button type="button" className="btn btn-secondary" onClick={() => onSkip(item.id, occurrence.date)}>{"Skip " + (occurrence.date === today ? "Today" : "Next")}</button>}
               </div>
-              {link && onOpenLinked && <Note>Opening it keeps the reminder active · The ring marks it done</Note>}
+              {link && onOpenLinked && <Note>Opening it keeps the reminder active · Mark Done finishes it</Note>}
             </div>
           )}
           {r.paused && (
@@ -111,7 +112,7 @@ export default function ReminderDetailSheet({
               </div>
             </div>
           )}
-          {done && (
+          {done && !r.paused && (
             <div className="rem-detail-acts">
               <button type="button" className="btn btn-secondary" onClick={() => onComplete(item.id)}>Reopen Occurrence</button>
               <div className="rem-detail-grid">

@@ -36,6 +36,29 @@ const OUT = process.env.OUT || "/tmp/route-states";
 const SHOTS = process.env.SHOTS === "1";
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY, "i") : null;
 const PLANT = process.env.PLANT === "1";
+// INSIDE=1 (2 January 2027): the walk stopped at the page the menu opens, and the record said so every time ("sheets and pages inside a
+// place not walked"). With it, on each page the first control of each kind is pressed (one row stands for the thirty like it), and what
+// opens, a sheet or a page one step in, is measured by the same checks. A control that only ticks or toggles opens nothing and is not
+// counted. Nothing that would leave the app or ask the phone for something is pressed. PLANT=1 puts its fault inside what opened.
+const INSIDE = process.env.INSIDE === "1";
+const INSIDE_MAX = Number(process.env.INSIDE_MAX || 10);
+const CANDS = (max) => {
+  const leaves = /\b(mic|dictat|record|speak|listen|upload|attach|photo|camera|scan|share|export|download|sign out|take your data|import|connect|reconnect|print|install|sign in|passkey|copy)\b/i;
+  const vis = (e) => { const cs = getComputedStyle(e); if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  document.querySelectorAll("[data-walk-cand]").forEach((e) => e.removeAttribute("data-walk-cand"));
+  const seen = new Set(); const out = [];
+  for (const e of document.querySelectorAll('button, [role="button"], [role="tab"], [data-forwards]')) {
+    if (!vis(e) || e.disabled || e.getAttribute("aria-disabled") === "true") continue;
+    if (e.closest(".shell-bar, .side, .side-line, #chat-dock-host, [role='dialog'], .sheet-scrim, .toast-dock")) continue;
+    const name = (e.getAttribute("aria-label") || e.innerText || "").trim().replace(/\s+/g, " ").slice(0, 48);
+    if (!name || leaves.test(name)) continue;
+    const sig = e.tagName + "." + (typeof e.className === "string" ? e.className.split(/\s+/).filter(Boolean).slice(0, 2).join(".") : "");
+    if (seen.has(sig)) continue; seen.add(sig);
+    e.setAttribute("data-walk-cand", String(out.length)); out.push({ name, sig });
+    if (out.length >= max) break;
+  }
+  return out;
+};
 mkdirSync(OUT, { recursive: true });
 
 // 320 is not a supported width (Dave, 20 September 2026). 375 x 667 is the smallest phone that runs the iOS this app needs.
@@ -62,6 +85,8 @@ const MEASURE = () => {
   const vis = (e) => {
     const cs = getComputedStyle(e); if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return false;
     const r = e.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) return false;
+    // Inside a fold that is shut (a <details> keeps its lines laid out and unpainted): not on the screen until it is opened.
+    const fold = e.closest("details:not([open])"); if (fold && !e.closest("summary")) return false;
     // Kept for a screen reader and clipped to a point (the older messages' menu): not painted, so not off the screen.
     for (let n = e; n && n !== document.body; n = n.parentElement) { const q = n.getBoundingClientRect(); const o = getComputedStyle(n); if (q.width <= 1 && q.height <= 1 && o.overflow !== "visible") return false; }
     return true;
@@ -107,6 +132,9 @@ const MEASURE = () => {
     const b = odd[0];
     // The talk bar's mic is the box's one filled button. That is what it is, not a state it is in.
     if (b.closest(".chat-dock, #chat-dock-host")) continue;
+    // A removal in the key's red is a KIND of action, and its own word says which (2 January 2027, the walk inside the sheets: Delete
+    // on a row's menu). What this check is for is a STATE shown by colour alone: the picked one of a row.
+    if (/^(Delete|Remove|Discard|Clear|Sign Out|Stop|Cancel)\b/.test(words(b))) continue;
     const said = ["aria-pressed", "aria-selected", "aria-current", "aria-checked", "aria-expanded"].some((a) => b.getAttribute(a) && b.getAttribute(a) !== "false") || b.disabled || b.getAttribute("role") === "tab";
     if (!said) out.push({ kind: "colour-only", detail: words(b) });
   }
@@ -132,8 +160,11 @@ const MEASURE = () => {
   // nested in a row that is itself the door 14, everything else 44. What is measured is the HIT, as that audit measured it: a control
   // shorter than its rung passes when a finger half the missing height above and below it still lands on it (a row that forwards its
   // tap says so with data-forwards). A name inside a sentence wraps with its line and is exempt (26 December 2026).
-  const RUNGS = [[/(^| )(chip|uchip)( |$)/, 28], [/(^| )(pill-act|pill-action|see-all|btn-sm|seg|dd-lead|tasks-focus|dd-hdr|sched-late)( |$)/, 34], [/(^| )(set-last-act)( |$)/, 24], [/(^| )(sched-until-btn|sched-time-btn)( |$)/, 14]];
+  const RUNGS = [[/(^| )(chip|uchip)( |$)/, 28], [/(^| )(pill-act|pill-action|see-all|btn-sm|seg|dd-lead|tasks-focus|dd-hdr|sched-late)( |$)/, 34], [/(^| )(set-last-act)( |$)/, 24], [/(^| )(sched-until-btn|sched-time-btn|sched-badge-btn)( |$)/, 14]];
+  // Under an open sheet nothing can be tapped at all: a control there is the page's, and the page was measured before the sheet opened.
+  const over = [...document.querySelectorAll(".sheet-scrim, [role=dialog]")].filter(vis).pop();
   for (const e of controls) {
+    if (over && !over.contains(e)) continue;
     if (e.matches(".said-name, .swipe-away-key, .day-first, .legal-link, input, select, textarea") || e.closest("p, .chat-text, .sched-ticker")) continue;
     let own = e; for (let n = e.parentElement; n && n !== document.body; n = n.parentElement) { const sel = n.getAttribute("data-forwards"); if (sel) { try { if (n.querySelector(sel) === e) own = n; } catch { /* a bad selector forwards nothing */ } } }
     const r = own.getBoundingClientRect();
@@ -291,6 +322,45 @@ for (const pass of PASSES) {
       if (SHOTS) await page.screenshot({ path: `${OUT}/${pass.name.replace(/\W+/g, "-")}--${label.replace(/\W+/g, "-")}.png` });
     } catch (e) { row.findings.push({ kind: "not-reached", detail: String(e.message || e).split("\n")[0].slice(0, 140) }); }
     report.push(row);
+    if (INSIDE && !row.findings.some((f) => f.kind === "not-reached")) {
+      let cands = [];
+      try { cands = await page.evaluate(CANDS, INSIDE_MAX); } catch { /* the page went: nothing to press */ }
+      const shut = async () => {
+        for (let k = 0; k < 3; k++) {
+          await page.keyboard.press("Escape").catch(() => {});
+          await page.waitForTimeout(200);
+          if (!(await page.locator(".sheet-scrim:visible, [role='dialog']:visible").count())) return;
+          const way = page.locator(".sheet-scrim:visible, [role='dialog']:visible").last().getByRole("button", { name: /^(Cancel|Done|Close|Not Now|Keep It as It Is)$/ }).first();
+          if (await way.count()) await way.click({ timeout: 1500 }).catch(() => {});
+        }
+        await page.goto(BASE, { waitUntil: "networkidle" }).catch(() => {});
+      };
+      for (let i = 0; i < cands.length; i++) {
+        const sub = { pass: pass.name, route: `${label} > ${cands[i].name}`, taps: 3, inside: true, findings: [] };
+        try {
+          if (i > 0) { await open(label); if (pass.scale) await page.evaluate((n) => document.documentElement.style.setProperty("--type-scale", String(n)), pass.scale); await page.evaluate(CANDS, INSIDE_MAX); }
+          const el = page.locator(`[data-walk-cand="${i}"]`).first();
+          if (!(await el.count())) continue;
+          await el.click({ timeout: 2500 });
+          await page.waitForTimeout(550);
+          const before = row.title;
+          const at = await page.evaluate(() => ({ sheet: [...document.querySelectorAll(".sheet-scrim, [role='dialog']")].some((e) => e.getBoundingClientRect().height > 0 && getComputedStyle(e).display !== "none") }));
+          if (PLANT) await page.evaluate(() => { const t = document.createElement("button"); t.className = "planted-small"; t.setAttribute("aria-label", "Planted Small"); t.style.cssText = "width:24px;height:24px;position:fixed;left:8px;bottom:64px;z-index:99999"; const top = [...document.querySelectorAll(".sheet-scrim, [role=dialog]")].filter((e) => e.getBoundingClientRect().height > 0 && getComputedStyle(e).display !== "none").pop(); (top || document.body).append(t); });
+          const mm = await page.evaluate(MEASURE);
+          if (!at.sheet && !mm.dialog && mm.title === before) continue; // a tick, a toggle, a fold: nothing opened
+          sub.title = mm.title; sub.what = at.sheet || mm.dialog ? "sheet" : "page"; sub.findings.push(...mm.out);
+          if (SHOTS) await page.screenshot({ path: `${OUT}/${pass.name.replace(/\W+/g, "-")}--${label.replace(/\W+/g, "-")}--in-${i}.png` });
+          report.push(sub);
+        } catch { /* a control that could not be pressed opened nothing; the page's own checks already read it */ }
+        finally { await page.evaluate(() => document.querySelectorAll(".planted-small").forEach((e) => e.remove())).catch(() => {}); await shut(); }
+      }
+      // What was pressed may have started something that stays (a workout begun leaves a page with no menu): the next page starts clean.
+      if (cands.length) {
+        await page.evaluate(async () => { localStorage.clear(); sessionStorage.clear(); try { for (const d of await indexedDB.databases()) if (d.name) indexedDB.deleteDatabase(d.name); } catch { /* an older engine: the reload is enough */ } }).catch(() => {});
+        await page.goto(BASE, { waitUntil: "networkidle" }).catch(() => {});
+        const again = page.getByText("Skip for now"); if (await again.count()) { await again.first().click().catch(() => {}); await page.waitForTimeout(400); }
+      }
+    }
   }
   await ctx.close();
 }
@@ -300,6 +370,7 @@ if (PLANT) {
   const missed = [];
   for (const r of report) {
     const has = (k) => r.findings.some((f) => f.kind === k && /planted/.test(f.detail));
+    if (r.inside) { if (!has("small-tap")) missed.push(`${r.pass} | ${r.route} | small-tap, inside`); continue; }
     const pass = PASSES.find((p) => p.name === r.pass);
     if (r.findings.some((f) => f.kind === "not-reached")) continue;
     if (!has("unnamed")) missed.push(`${r.pass} | ${r.route} | unnamed`);
@@ -315,6 +386,7 @@ const real = (f) => f.kind !== "trimmed";
 const bad = report.filter((r) => r.findings.some(real));
 writeFileSync(`${OUT}/report.json`, JSON.stringify({ base: BASE, seeded: !!process.env.SEEDED, inventory, report }, null, 1));
 console.log(`${inventory.length} routes x ${PASSES.length} passes = ${report.length} renders (${process.env.SEEDED ? "seeded" : "fresh account"})`);
+if (INSIDE) { const inn = report.filter((r) => r.inside); console.log(`inside: ${inn.filter((r) => r.what === "sheet").length} sheets and ${inn.filter((r) => r.what === "page").length} pages one step in`); }
 console.log(`trimmed on purpose (ellipsis): ${report.reduce((n, r) => n + r.findings.filter((f) => f.kind === "trimmed").length, 0)}`);
 for (const r of bad) for (const f of r.findings.filter(real)) console.log(`${r.pass} | ${r.route} | ${f.kind} | ${f.detail}`);
 console.log(bad.length ? `\n${bad.length} renders with findings` : "\nNo findings");

@@ -1,6 +1,8 @@
 import { ruleRows, makeSlug, VISIBILITY_ROW, WHO_ROW } from "../src/booking/linkPayload";
 import { json, who, sel, ins, patch, del, orgOf } from "./_track3";
 import type { BookingSettings } from "../src/booking/settings";
+import { readPolicy, type GuestPolicy } from "../src/booking/guestPolicy";
+import { readStoredPolicy, savePolicy } from "./_bookMove";
 
 // YOUR TIMES, MADE REAL (Track 3, 2026-09-19).
 //
@@ -17,6 +19,7 @@ import type { BookingSettings } from "../src/booking/settings";
 export const config = { runtime: "edge" };
 
 interface LinkShape { id: string; slug: string; visibility: string; bookable_type_id: string | null }
+const t3 = (c: { t3: string; key: string }) => ({ url: c.t3, key: c.key });
 
 export default async function handler(req: Request): Promise<Response> {
   const w = await who(req);
@@ -30,7 +33,10 @@ export default async function handler(req: Request): Promise<Response> {
     if (req.method === "GET") {
       if (!link) return json({ link: null });
       const rules = await sel<{ weekday: number }>(c, `availability_rules?owner_id=eq.${c.owner}&select=weekday`);
-      return json({ link: { slug: link.slug, visibility: link.visibility, days: rules.length } });
+      // WHAT A GUEST MAY CHANGE (fine:81) rides with the link. Null when this database has nowhere to keep it: the page then offers
+      // nothing it could not keep. A read that failed for any other reason is also null, and never the default dressed up as stored.
+      const policy = link.bookable_type_id ? await readStoredPolicy(t3(c), link.bookable_type_id).catch(() => null) : null;
+      return json({ link: { slug: link.slug, visibility: link.visibility, days: rules.length, policy } });
     }
 
     if (req.method === "DELETE") {
@@ -98,7 +104,17 @@ export default async function handler(req: Request): Promise<Response> {
       }
       if (link) await patch(c, `booking_permissions?booking_link_id=eq.${link.id}`, { mode });
 
-      return json({ link: { slug, visibility, days: rules.length } });
+      // THE GUEST'S POLICY (fine:81). A phone on an older build names neither field, and what it does not name is left alone. Where
+      // the database cannot keep it (no track3 0008) nothing is written and the answer says so with null.
+      let policy: GuestPolicy | null = null;
+      if (Object.hasOwn(s, "changeNoticeHours") || Object.hasOwn(s, "maxMoves")) {
+        const wanted = readPolicy(s.changeNoticeHours, s.maxMoves);
+        policy = (await savePolicy(t3(c), typeId, wanted)) ? wanted : null;
+      } else {
+        policy = await readStoredPolicy(t3(c), typeId).catch(() => null);
+      }
+
+      return json({ link: { slug, visibility, days: rules.length, policy } });
     }
 
     return json({ error: "Method not allowed" }, 405);

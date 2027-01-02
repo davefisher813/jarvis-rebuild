@@ -46,6 +46,24 @@ describe("a save that is refused", () => {
     expect(document.body.textContent).not.toContain("Check Your Connection");
   });
 
+  it("one he sent in place of an earlier line comes back as that, and takes its place when it goes", async () => {
+    start(); net.refuse = false;
+    type("buy tape"); await send();
+    await screen.findByText(/^Saved: Buy Tape/i);
+    await act(async () => { fireEvent.click(document.querySelector(".chat-row-user [aria-label^='More Actions']")!); });
+    await act(async () => { fireEvent.click(await screen.findByText("More")); });
+    await act(async () => { fireEvent.click(await screen.findByText("Edit and Resend")); });
+    net.refuse = true;
+    type("buy rope"); await send();
+    await waitFor(() => expect(box()).toHaveValue("buy rope"));
+    // Nothing of the first was touched, and the box still says what this one stands for.
+    expect(screen.getByText("In Place of: buy tape")).toBeInTheDocument();
+    expect(screen.getByText(/^Saved: Buy Tape/i)).toBeInTheDocument();
+    net.refuse = false; await send();
+    await screen.findByText(/^Saved: Buy Rope/i);
+    await waitFor(() => expect(document.body.textContent).not.toMatch(/tape/i));
+  });
+
   it("gives the picture back with the words", async () => {
     start();
     await act(async () => { fireEvent.change(document.querySelector("input[type=file]")!, { target: { files: [new File([new Uint8Array([1])], "Van.png", { type: "image/png" })] } }); });

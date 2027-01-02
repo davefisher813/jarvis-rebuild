@@ -424,7 +424,7 @@
      both pairs resolve to the identical value here and the dark theme cannot
      move; verified by the token values being the same two hexes. */
   --good-fill: #30D158; --warn-fill: #FF9F0A;
-  --yellow: #FFD60A; --teal: #40C8E0; --mint: #66D4CF; --pink: #FF375F;
+  --yellow: #FFD60A; --teal: #CBCBD1; --mint: #97D987; --pink: #FF375F;
 
   /* ---------- THE ACTIVITY RAMP (Dave 2026-09-10) ------------------------
      "The lack of color is a major issue in the health pages... All workout
@@ -447,7 +447,7 @@
      half of the ask. The -tint pairs are the 12%-alpha grounds these sit on,
      the same relationship --good-tint has to --good. */
   --hl-lime: #A6FF00; --hl-lime-tint: rgba(166,255,0,0.14);
-  --hl-cyan: #00E5FF; --hl-cyan-tint: rgba(0,229,255,0.14);
+  --hl-cyan: #7884D3; --hl-cyan-tint: rgba(120,132,211,0.14);
   --hl-pink: #FF375F; --hl-pink-tint: rgba(255,55,95,0.16);
   --hl-amber: #FF9F0A; --hl-amber-tint: rgba(255,159,10,0.16);
   --hl-violet: #BF5AF2; --hl-violet-tint: rgba(191,90,242,0.16);
@@ -455,7 +455,7 @@
   /* THE INK TWIN (2026-09-22). Words, chips, kickers and facts read these;
      the numerals and the tints keep the vivid six above. In dark the two
      are one and the same, byte for byte. */
-  --hl-lime-ink: #A6FF00; --hl-cyan-ink: #00E5FF; --hl-amber-ink: #FF9F0A;
+  --hl-lime-ink: #A6FF00; --hl-cyan-ink: #B4BFFF; --hl-amber-ink: #FF9F0A;
   /* Three of the six do NOT clear 4.5 as words on their own tint even in
      dark, measured: violet 3.95, pink 4.10, blue 3.85 on the 16% wash over
      the card. So the twin lightens exactly those three until they do on the
@@ -536,9 +536,9 @@
      menus only. A card at rest has no shadow: spacing and surface tint
      separate it. */
   --shadow-card: none;
-  --shadow-float: 0 8px 24px rgba(12,8,4,0.36);
-  /* The shadow's own colour as a triplet, so a button's small shadow is the same warm brown as the float, never a flat black. */
-  --shadow-warm-rgb: 12, 8, 4;
+  --shadow-float: 0 8px 24px rgba(8,8,8,0.36);
+  /* The shadow's own colour as a triplet, so a button's small shadow is the same neutral shade as the float. */
+  --shadow-warm-rgb: 8, 8, 8;
   /* THE CATALOG PICKS (Dave 2026-10-11, visual catalog). One token per pick, so each theme names its own colour and the
      rules that wear them are shared: the two themes differ only in colour.
      Ground: one ember in the top corner over a deeper ramp to near black (the second, bottom left ember is gone).
@@ -572,7 +572,7 @@
      H2, H3 and laws/warmPalette + colourKey, and the workout renders draw them warm. See docs/catalog/P1-BUILD-STATE.md. */
   --role-link: #91BCFF;  --role-best: #FFE082;  --role-asked: #B1C6DF;  --role-done: #FFFFFF;
   --fam-time: #88B3FF;  --fam-time-wash: #132649;
-  --fam-training: #51DCE6;  --fam-training-wash: #073238;
+  --fam-training: #BAC4FF;  --fam-training-wash: #202339;
   --fam-people: #C5A2FF;  --fam-people-wash: #2E1D48;
   --fam-work: #FF93C9;  --fam-work-wash: #40172D;
   --fam-money: #72DF9A;  --fam-money-wash: #103320;
@@ -658,7 +658,7 @@
      H2, H3 and laws/warmPalette + colourKey, and the workout renders draw them warm. See docs/catalog/P1-BUILD-STATE.md. */
   --role-link: #124AB2;  --role-best: #705400;  --role-asked: #415877;  --role-done: #101010;
   --fam-time: #1649C6;  --fam-time-wash: #E6EFFF;
-  --fam-training: #006775;  --fam-training-wash: #DBF6F8;
+  --fam-training: #354982;  --fam-training-wash: #E8ECFF;
   --fam-people: #6937B5;  --fam-people-wash: #F0E8FF;
   --fam-work: #A31D66;  --fam-work-wash: #FCE5F1;
   --fam-money: #12643B;  --fam-money-wash: #DFF5E7;
@@ -778,7 +778,7 @@
      tints #E7F1DC. The bright #A6FF00 in the screenshots was this token; it
      is dark's ramp value and dark keeps it. */
   --hl-lime: #9EDB43; --hl-lime-tint: #E7F1DC;
-  --hl-cyan: #00E5FF; --hl-cyan-tint: rgba(0,229,255,0.14);
+  --hl-cyan: #7884D3; --hl-cyan-tint: rgba(120,132,211,0.14);
   --hl-pink: #FF375F; --hl-pink-tint: rgba(255,55,95,0.16);
   --hl-amber: #FF9F0A; --hl-amber-tint: rgba(255,159,10,0.16);
   --hl-violet: #BF5AF2; --hl-violet-tint: rgba(191,90,242,0.16);
@@ -796,7 +796,7 @@
      6.25/5.14/4.92). The raised row is the ground that settled the first
      three: they cleared white and the tint and missed it, and the law found
      that before a screenshot did. */
-  --hl-lime-ink: #4A6E02; --hl-cyan-ink: #006F84; --hl-pink-ink: #B8003C;
+  --hl-lime-ink: #4A6E02; --hl-cyan-ink: #384588; --hl-pink-ink: #B8003C;
   --hl-amber-ink: #995300; --hl-violet-ink: #7E22CE; --hl-blue-ink: #0A5DC2;
   /* BEST and PR in light (the 2026-10-16 colour code): the same two meanings,
      shaded for white. Ink on its own tint over white and on the raised
@@ -814,7 +814,7 @@
   --hl-best: var(--tone-achievement, #84642B); --hl-best-tint: transparent; --hl-best-ink: #B88A00;
   --hl-gold: #E0A800; --hl-gold-tint: rgba(224,168,0,0.18); --hl-gold-ink: var(--hl-best-ink);
   --good-fill: #26A153; --warn-fill: #FF8D0A;
-  --yellow: #FAC800; --teal: #27CEC8; --mint: #00C7BE; --pink: #FF6682;
+  --yellow: #FAC800; --teal: #ABABB2; --mint: #4C803B; --pink: #FF6682;
   /* JARVIS RED, LIGHT (Dave 2026-09-27, catalog §AQ): "I hate it. Make all
      red Jarvis red." Every red in light, words, fills, glyphs, chips and
      lateness alike, is #FF3B30. Dave chose this over the readable twins
@@ -873,9 +873,9 @@
      and a soft ambient that lifts it. The old single 24px blur at 10% read
      as smudge, not height. */
   --shadow-card: none;
-  /* ONE SHADOW RECIPE (2026-10-05): warm brown at 8%, blur 24, y 8. */
-  --shadow-float: 0 8px 24px rgba(92,64,38,0.08);
-  --shadow-warm-rgb: 92, 64, 38;
+  /* ONE SHADOW RECIPE (2026-10-05): neutral at 8%, blur 24, y 8. */
+  --shadow-float: 0 8px 24px rgba(32,32,32,0.08);
+  --shadow-warm-rgb: 32, 32, 32;
   /* Selection steel, softened: pure black selection pills read as tar on
      the light page. Near-black keeps the 2026-08-02 doctrine (picked is
      neutral, never red) without the harshness. */

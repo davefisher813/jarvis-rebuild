@@ -14,10 +14,11 @@
 // The cache is per entity type; untyped (whole-account) lists bypass the
 // cache entirely, so backup always reads the truth.
 
-import { mergePatch, type DataAdapter, type Item, type ItemData, type ServerTime } from "@core";
+import { isNetworkError, mergePatch, type DataAdapter, type Item, type ItemData, type ServerTime } from "@core";
 import { listSignature, readPreload, writePreload } from "./preloadCache";
 import { refreshStarted } from "./refreshing";
 import { ALL_ENTITY_TYPES } from "../backup/entityRegistry";
+import { FORGET_KINDS, FRESH_FIRST_MS } from "./forgotten";
 
 export type FreshListener = (entityType: string) => void;
 
@@ -91,8 +92,16 @@ export class CachedAdapter implements DataAdapter {
     return ids;
   }
 
+  // NO SIGNAL IS NOT GONE (30 December 2026, Duet's stress test: "I called the plumber", said with no signal, was answered "That task is gone").
+  // The lists answer from the phone's own copy with no network, and one record did not: it threw, and every change to it stopped there. It answers
+  // from the same copy now, so the change is made here and rides the queue, dated, as an edit from a list always has (a newer one elsewhere still
+  // wins). A record this phone holds no copy of is still an error, never null: null means the server said there is no such record.
   async read(ownerId: string, id: string): Promise<Item | null> {
-    return this.inner.read(ownerId, id);
+    try { return await this.inner.read(ownerId, id); } catch (e) {
+      if (!isNetworkError(e)) throw e;
+      for (const t of KNOWN_TYPES) { const at = readPreload(ownerId, t)?.find((i) => i.id === id); if (at) return structuredClone(at); }
+      throw e;
+    }
   }
 
   async apply(ownerId: string, id: string, patch: ItemData, serverTime?: ServerTime, clientAt?: number): Promise<boolean> {
@@ -134,7 +143,8 @@ export class CachedAdapter implements DataAdapter {
       // when the network is down.
       const sentAt = this.writes;
       const checked = refreshStarted(entityType); // the page may say so (M055)
-      void this.inner
+      const landed: { fresh: Item[] | null } = { fresh: null };
+      const refresh = this.inner
         .listForUser(ownerId, entityType)
         .then((fresh) => {
           // A write landed while this was in flight. The fresh list predates
@@ -143,9 +153,17 @@ export class CachedAdapter implements DataAdapter {
           const changed = listSignature(fresh) !== listSignature(cached);
           writePreload(ownerId, entityType, fresh);
           if (changed) this.onFresh?.(entityType);
+          landed.fresh = fresh;
         })
         .catch(() => { /* stale stands until the network returns */ })
         .finally(checked);
+      // WHAT HE FORGOT IS NOT HANDED BACK FROM AN OLD COPY (his pick M5, "Block retrieval immediately"; data/forgotten.ts). A list of what
+      // HAiGEN remembers is the server's when the server answers inside a moment: his other phone forgot it, and this copy does not know.
+      // Past the moment, or with no signal, the copy answers as every other list does, and the refresh goes on behind it.
+      if (FORGET_KINDS.includes(entityType)) {
+        await Promise.race([refresh, new Promise<void>((r) => setTimeout(r, FRESH_FIRST_MS))]);
+        return landed.fresh ?? readPreload(ownerId, entityType) ?? cached;
+      }
       return cached;
     }
 

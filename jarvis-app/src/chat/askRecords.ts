@@ -4,6 +4,7 @@
 //
 // Every topic reads the same question (records/question.ts) and answers only what it is sure is its own; the rest goes on. What no topic knows
 // comes back null, or "unsure" with what can honestly be said if the AI cannot be asked. Nothing here writes.
+import { asOne, eachDay } from "./records/severalDays";
 import { sameNight } from "../paste/when";
 import type { Read } from "./oneThing";
 import type { Desk } from "./desk";
@@ -32,7 +33,8 @@ function theClock(w: World): Read | null {
   const now = w.desk.at, { q, raw } = w.ask, said = readClock(raw, now) ?? readClock(q, now);
   if (said) return answered([said]);
   const long = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-  if (/\b(?:date|day(?: of the week)?)\b.*\b(?:is it|today|again)\b|\b(?:today is|today's) (?:date|the)\b|^(?:what (?:is )?)?(?:the |today's )?(?:date|day)(?: today)?$|\bknow (?:what (?:day|the date)|the (?:date|day|time))\b/.test(q) && q.split(" ").length <= 9 && !/\b(?:due|have|my|for)\b/.test(q)) return answered([/\btime\b/.test(q) ? readClock("what time is it", now) : long]);
+  // Only the day itself: "rest day today" and "note: today is the big one" are things he says, and were answered with the date (1 January 2027).
+  if (/\b(?:date|day(?: of the week)?)\b.*\b(?:is it|again)\b|(?:^|\b(?:the|what|which|today's)\s+)(?:date|day(?: of the week)?)(?:\s+(?:is|it is|was))?\s+today\b|\b(?:today is|today's) (?:the )?(?:date|what|which)\b|\b(?:today is|today's) the \d{1,2}(?:st|nd|rd|th)?(?: right)?$|^(?:what (?:is )?)?(?:the |today's )?(?:date|day)(?: today)?$|\bknow (?:what (?:day|the date)|the (?:date|day|time))\b/.test(q) && q.split(" ").length <= 9 && !/\b(?:due|have|my|for)\b/.test(q)) return answered([/\btime\b/.test(q) ? readClock("what time is it", now) : long]);
   if (MONTH.test(q)) return answered([now.toLocaleDateString("en-US", { month: "long", year: "numeric" })]);
   if (YEAR.test(q)) return answered([String(now.getFullYear())]);
   const d = IS_IT.exec(q);
@@ -48,6 +50,9 @@ const CAN = ["Tell me and it is done · Events, tasks, reminders, notes, what yo
 export const theirSide = (text: string, desk: Desk, elsewhere: Elsewhere): Promise<Read | null> => aboutTheirs({ ...elsewhere, desk, ask: readQuestion(text) }, elsewhere.history);
 
 export async function fromRecords(asked_: string, desk: Desk, elsewhere: Elsewhere): Promise<Read | null> {
+  // Two days in one question are two questions (records/severalDays.ts).
+  const days = eachDay(asked_);
+  if (days) { const got: (Read | null)[] = []; for (const q of days.asks) got.push(await fromRecords(q, desk, elsewhere)); const all = asOne(got, days.or); if (all) return all; }
   // "Who still hasn't gotten back to me" is "who am I waiting on": the other ways of asking come here first (records/sameAsk.ts).
   const put = readQuestion(sameNight(asked_, desk.today, desk.now)), same = sameAsk(put.q), asked = same ?? asked_;
   const w: World = { ...elsewhere, desk, ask: same ? { ...readQuestion(sameNight(same, desk.today, desk.now)), asks: true } : put };
@@ -56,6 +61,8 @@ export async function fromRecords(asked_: string, desk: Desk, elsewhere: Elsewhe
   if (!q) return null;
   // "Or should it be Monday?" is about what was just said, and what he should do is not in his records.
   if (/^(?:(?:or|and|so|but|then|ok|okay|hmm)[,\s]+)*(?:should|shouldn't|would|could|can) (?:it|that|this|they|those|these) (?:be|go|move|happen|wait)\b/.test(q)) return null;
+  // What a thing is called, or a word means, is nobody's record: "what do you call it when a pitcher steps off" was looked for by the name of "Pitcher Steps".
+  if (/^what (?:do|does|would|did) (?:you|we|they|people|coaches|one|everybody) call\b|^what is (?:it|that|this) called when\b|^what is the (?:word|name|term) (?:for|of) (?:when|a|an|it)\b/.test(q)) return null;
   if (HELP.test(q)) return answered(CAN);
   if (WHO.test(q)) return answered(["I’m HAiGEN · Your days, your lists and everything you tell me, in one conversation", ...CAN]);
   const sums = sum(q); if (sums) return answered(sums);
@@ -75,7 +82,7 @@ export async function fromRecords(asked_: string, desk: Desk, elsewhere: Elsewhe
   // "Who do I need to email" is on his list, not in his mail.
   const todo = await toDoTo(w); if (todo) return todo;
   // His next thing is asked in so few words that a list or a person's name could claim it.
-  if (readNextAsk(asked)) { const d = await aboutDays(w); if (d) return d; }
+  if (readNextAsk(asked)) { const d = await aboutDays({ ...w, ask: { ...w.ask, asks: true } }); if (d) return d; }
   for (const topic of [searched, known, aboutMail, aboutWork, aboutPeople, aboutMoney, aboutRest, aboutDays, whenItIs, notTold, lookedUp]) { const r = await topic(w); if (r) return r; }
   return null;
 }

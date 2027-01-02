@@ -11,7 +11,9 @@
 //
 // No React and no service in here: everything it touches is handed in, so every rule above is tested without a screen.
 
-import { actOf, askOf, askWords, isStale, jobsOf, keepAct, openAsks, planNext, wasCutOff, type Ask, type AskOption, type Plan } from "./ask";
+import { beginDoing, endDoing, leftDoing } from "./turnMark";
+import { actOf, askOf, askWords, canUndo, CUT_OFF_MS, didThings, isStale, jobsOf, keepAct, openAsks, planNext, wasCutOff, type Ask, type AskOption, type Plan } from "./ask";
+import type { Displayed } from "./listFollow";
 import type { ChatMessage } from "./ChatService";
 import type { ChatProvenance } from "./types";
 import { idsFrom } from "./sameId";
@@ -83,9 +85,9 @@ export interface PlaceOpts {
  *  pasted never. Whether it covers this very change is freedom.ts's to say, and its count and its days are limits.ts's. */
 const granting = (o: { own?: boolean; tool?: ProposalTool; pasted?: true }) => !o.pasted && (!!o.own || !!o.tool);
 export type Placed =
-  | { state: "done"; id: string; text: string; refs: Refs }
+  | { state: "done"; id: string; text: string; refs: Refs; /** What of it his words did not hold, so it was not saved with it (own.ts, leftOff). */ left?: string[] }
   /** `replaced`: what the cards this one took the place of had said. */
-  | { state: "open"; id: string; lines: string[]; replaced?: string[][] }
+  | { state: "open"; id: string; lines: string[]; replaced?: string[][]; left?: string[] }
   | { state: "never"; text: string }
   | { state: "failed"; id: string; text: string };
 
@@ -114,7 +116,25 @@ export class Asks {
   private at = new Set<string>();
   private planning = new Set<string>();
 
+  /** Events the rest of the same step is about to move. What a change runs into by an hour that is being left is no clash. */
+  private leaving: ReadonlySet<string> = new Set();
+
   constructor(private d: () => AskDeps) {}
+
+  /** Told before each change of a step which events the ones after it move (tools/turn.ts), and nothing once the step is over. */
+  soon(ids: readonly string[]): void { this.leaving = new Set(ids); }
+  /** What it runs into, as his day will stand when everything asked for in the same breath is done: the jobs of its plan that wait their turn, and the calls
+   *  the assistant has still to make. */
+  private async clash(a: Ask, c: ProposalContent): Promise<string[]> {
+    if (c.kind !== "move_event" && c.kind !== "save") return [];
+    // "Cancel the dentist and put the dog at the vet at nine instead": what he has told it to take off, in the same breath, is not in the way.
+    const on = c.kind === "save" ? c.plan.map((p) => p.result?.date) : [c.to.date], d = this.d(), after = a.plan ? jobsOf(await d.list(), a.plan.id).flatMap((j) => {
+      const x = j.ask.state === "queued" || j.ask.state === "open" ? actOf(j.ask.act) : null;
+      if (x?.kind === "cancel_events") return !x.on || on.includes(x.on) ? x.events.map((e) => e.id) : [];
+      return x?.kind === "move_event" && j.ask.state === "queued" ? [x.id] : [];
+    }) : [];
+    return clashesOf(c, (await d.events().catch(() => [])).filter((e) => (c.kind === "move_event" && e.id === c.id) || !(this.leaving.has(e.id) || after.includes(e.id))), d.home());
+  }
 
   /** He said something new, so what he taps next is what he sees now. */
   said(): void { this.tapAt = 0; }
@@ -158,7 +178,7 @@ export class Asks {
         return { state: "failed", id: line!, text: back ? "Receipt failed · Change reversed" : "Receipt failed · Check it before you try again" };
       }
       if (!ran.ok) return { state: "failed", id: line!, text: end.text };
-      await this.instead(content, line!, "What You Said Next");
+      await this.instead(content, line!, "What You Said Next", o.over);
       await d.done?.(content, ran, line!, false);
       return { state: "done", id: line!, text: end.text, refs: ran.refs };
     }
@@ -268,6 +288,26 @@ export class Asks {
   }
 
   // ---- ANSWERED ----
+
+  /** An explicit instruction for some or all of a displayed task list. Reuse the ids from
+   * the preview. Only the unselected rows may still be approved on the original card. */
+  async selectList({ id, ask, save }: Displayed, indices: number[], day: string | undefined, seed: string): Promise<Placed | null> {
+    if (this.at.has(id) || ask.state !== "open" || !indices.length || !save.plan.every((p) => p.kind === "task" && p.result && !p.result.reminder)) return null;
+    this.at.add(id);
+    try {
+      if (!(await this.stands(id, ask))) return null;
+      if (isStale(ask, this.d().now())) { await this.redraw(id, ask); return null; }
+      const plan = indices.map((i) => save.plan[i]!).map((p) => day ? { ...p, result: { ...p.result!, date: day } } : p);
+      const rest = save.plan.filter((_, i) => !indices.includes(i));
+      const placed = await this.place({ ...save, plan, ...(rest.length ? { remaining: id } : {}) }, { seed, own: true, ...(!rest.length ? { over: id } : {}) });
+      if (placed.state === "done" && rest.length) {
+        const next = { ...save, plan: rest };
+        const card = await this.drawn({ ...ask, act: keepAct(next), at: this.d().now() }, next);
+        await this.settle(id, card, askWords(card));
+      }
+      return placed;
+    } finally { this.at.delete(id); }
+  }
 
   /** Yes, to the card as it was drawn. */
   async yes(id: string, shown: Ask): Promise<void> {
@@ -380,6 +420,19 @@ export class Asks {
     try { await takeBack(this.d(), id); } finally { this.at.delete(id); }
   }
 
+  /** The line he answered it with was changed and sent again: what that answer did is taken back, and the card asks again as it did. False: it is not to be had
+   *  back (one of his agents has the answer, or he changed what it made since). */
+  async reopen(id: string): Promise<boolean> {
+    const now = async () => (await this.d().list()).find((m) => m.id === id);
+    let m = await now();
+    if (canUndo(askOf(m), this.d().now())) { await this.undo(id); m = await now(); }
+    const a = askOf(m);
+    if (!m || !a?.said || a.by || a.plan || a.idea?.raised || a.state === "running" || (a.state !== "undone" && didThings(m))) return false;
+    const ask: Ask = { ...(JSON.parse(a.said.was) as Ask), state: "open", at: this.d().now() };
+    await this.settle(id, ask, askWords(ask));
+    return true;
+  }
+
   // ---- A PLAN ----
 
   /** Several jobs from one ask, in order. The record of the plan is written first, then a record for each job, and then they are done. */
@@ -388,13 +441,17 @@ export class Asks {
     const [id, ...lines] = await idsFrom(`${seed}:plan`, jobs.length + 1);
     // The same line answered again: its plan is there already, and goes on from where it stands.
     if ((await d.list()).some((m) => m.id === id)) { await this.advance(id!); return id!; }
-    await d.append(text, { kind: "records", plan: p, ...(refs?.length ? { refs } : {}) }, id!);
+    const all: { id: string; ask: Ask }[] = [];
     for (const [n, j] of jobs.entries()) {
       const made = await idsFrom(`${seed}:${n}`, sizeOf(j.content));
       const content = withIds(j.content, (i) => made[i]!);
       const ask: Ask = { kind: "approval", state: "queued", at: d.now(), title: cardFace(content).title, act: keepAct(content), ...(j.own ? { own: true as const } : {}), ...(j.tool && j.tool !== "own" ? { tool: j.tool } : {}), ...(j.pasted ? { pasted: true as const } : {}), plan: { id: id!, n, ...(j.after === undefined ? {} : { after: j.after }) } };
-      await d.append(askWords(ask), { kind: "records", ask }, lines[n]!);
+      all.push({ id: lines[n]!, ask });
     }
+    beginDoing(id!);
+    await d.append(text, { kind: "records", plan: { ...p, all }, ...(refs?.length ? { refs } : {}) }, id!);
+    for (const j of all) await d.append(askWords(j.ask), { kind: "records", ask: j.ask }, j.id);
+    endDoing(id!);
     await this.advance(id!);
     return id!;
   }
@@ -463,21 +520,29 @@ export class Asks {
     const now = this.d().now();
     for (const m of msgs) {
       const a = askOf(m);
-      if (!wasCutOff(a, now) || this.at.has(m.id)) continue;
+      if (a?.state !== "running" || !(wasCutOff(a, now) || leftDoing(m.id)) || this.at.has(m.id)) continue;
       const c = actOf(a.act);
       const once = c?.kind === "log_set" || c?.kind === "amend_set" || (c?.kind === "move_event" && c.scope === "all");
       if (c && a.own && !once && ruleFor(c, this.d().power(), true).rule === "free") await this.free(m.id, a, c);
       else await this.redraw(m.id, a);
     }
-    for (const m of msgs) if (m.data.provenance?.plan && jobsOf(msgs, m.id).some((j) => j.ask.state === "queued")) await this.advance(m.id);
+    for (const m of msgs) {
+      const p = m.data.provenance?.plan;
+      if (!p) continue;
+      // The app closed while the plan's lines were being written: the ones that never were are written now.
+      const has = new Set(msgs.map((x) => x.id)), short = (p.all ?? []).filter((j) => !has.has(j.id));
+      if (short.length && (leftDoing(m.id) || now - Date.parse(m.data.ts) > CUT_OFF_MS)) { for (const j of short) await this.d().append(askWords(j.ask), { kind: "records", ask: j.ask }, j.id); endDoing(m.id); }
+      else if (short.length) continue;
+      if (short.length || jobsOf(msgs, m.id).some((j) => j.ask.state === "queued")) await this.advance(m.id);
+    }
   }
 
   // ---- BEHIND ALL OF IT ----
 
   private async drawn(a: Ask, c: ProposalContent): Promise<Ask> {
-    const [title, ...lines] = cardLines(c, new Date(this.d().now()));
+    const [title, ...lines] = cardLines(c);
     const { clash: _was, ...rest } = a;
-    const clash = c.kind === "move_event" || c.kind === "save" ? clashesOf(c, await this.d().events().catch(() => []), this.d().home()) : [];
+    const clash = await this.clash(a, c);
     return { ...rest, title: title!, lines, yes: confirmLabel(c), ...(cardFace(c).danger ? { danger: true as const } : {}), ...(clash.length ? { clash } : {}) };
   }
 
@@ -499,12 +564,13 @@ export class Asks {
       if (isStale(shown.act ? shown : { ...shown, act: text! }, this.d().now())) { await this.redraw(id, shown); return; }
       const drawnAt = shown.at;
       const going: Ask = { ...bare(shown), act: text!, state: "running", at: this.d().now(), ...(key ? { answer: { key, at: this.d().now() } } : {}) };
+      beginDoing(id);
       await this.d().revise(id, askWords(going), { kind: "records", ask: going });
       const ran = await this.d().approve(`${id}:${drawnAt}${key ? ":" + key : ""}`, tool, c, drawnAt).catch(lost);
       const end = await this.ended(going, c, ran);
       await this.d().revise(id, end.text, end.provenance);
       if (ran.ok) await this.d().done?.(c, ran, id, true);
-    } finally { this.at.delete(id); }
+    } finally { this.at.delete(id); endDoing(id); }
     if (shown.plan) await this.advance(shown.plan.id);
   }
 
@@ -514,13 +580,14 @@ export class Asks {
     this.at.add(id);
     try {
       const going: Ask = { ...bare(a), state: "running", at: this.d().now() };
+      beginDoing(id);
       await this.d().revise(id, askWords(going), { kind: "records", ask: going });
       const ran = await this.d().own(c, () => ruleFor(c, this.d().power(), true).rule === "free").catch(lost);
       const end = await this.ended(going, c, ran);
       await this.d().revise(id, end.text, { ...end.provenance, ...(ran.ok ? { free: true as const } : {}) });
       if (ran.ok && a.idea?.raised) this.d().settled?.(a.idea.raised, !!ran.kept);
       if (ran.ok) await this.d().done?.(c, ran, id, false);
-    } finally { this.at.delete(id); }
+    } finally { this.at.delete(id); endDoing(id); }
   }
 
   private async ended(a: Ask, c: ProposalContent, ran: Executed): Promise<{ text: string; provenance: ChatProvenance }> {
@@ -532,8 +599,11 @@ export class Asks {
       return { text, provenance: { kind: "records", ask: { ...kept, state: "failed", at: now, error: ran.message, ...(look ? { look: true as const } : {}) } } };
     }
     // What it runs into is said on the receipt too: a change made with no card had no other place to say it.
-    const clash = c.kind === "move_event" || c.kind === "save" ? clashesOf(c, await this.d().events().catch(() => []), this.d().home()) : [];
-    const proof = await this.d().proof(ran).catch(() => undefined), flip = flipOf(c, ran.refs[0]);
+    const written = c.kind === "save" && ran.written ? { ...c, plan: ran.written } : c;
+    const clash = await this.clash(a, written);
+    const read = await this.d().proof(ran).catch(() => ({ state: "uncertain" as const }));
+    const proof = ran.unverified && read?.state !== "queued" ? { state: "uncertain" as const } : read;
+    const flip = ran.rest || ran.unverified ? null : flipOf(written, ran.refs[0]);
     const draft = c.kind === "draft_message";
     return {
       text: [ran.receipt, ...clash].join("\n"),

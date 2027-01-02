@@ -46,6 +46,9 @@ export const AGENT_METHODS = [
   "offer.urgent",
   // The wake email (0089): the one-use ID a wake email carried, spent once. It says which message to read and grants nothing.
   "wake.open",
+  // The poll door (0110): a machine on its own loop asks "is a knock waiting for me?" and the server writes down when it was picked up.
+  // Held open up to 20 seconds, like room.wait. It says which message to read and grants nothing.
+  "knock.wait",
   // The automatic intake (0093; Dave, 24 December 2026: "when an agent goes into HAiGEN there's a handful of things it automatically does
   // initially, right away"). checkin leads with it; `intake` reads it again; each finding is answered once, by one assistant.
   // Since 27 December 2026 an assistant is handed it whatever it calls first (entry.ts), answers several findings in one call, and takes an
@@ -132,6 +135,8 @@ export const ERROR_CODES = [
   "WRITES_STOPPED",
   // 0102: a stage on a track the job did not say it is, and a second, different word about what a job is.
   "TRACK_MISMATCH", "TRACK_SET",
+  // 0114: his daily report stands unread or could not be sent, so no assistant starts NEW work until he opens it (his picks K4 and K5).
+  "RUNS_PAUSED",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -173,6 +178,7 @@ export const PROTOCOL_ERRORS: Record<ErrorCode, { status: number; safe_message: 
   WRITES_STOPPED: { status: 503, safe_message: "Changes are stopped for now. Reading, the Room and questions still work. Start nothing; try again later.", retryable: true },
   TRACK_MISMATCH: { status: 409, safe_message: "This job said it is on another track. A build takes no calendar stage, and the other way round.", retryable: false },
   TRACK_SET: { status: 409, safe_message: "A job says what it is once, before its first stage. Open a new job for other work.", retryable: false },
+  RUNS_PAUSED: { status: 409, safe_message: "New work is paused until the owner opens the daily report. Start nothing new. Reading, the Room, questions, requests and finishing what is in hand still work.", retryable: false },
 };
 
 export function isErrorCode(x: unknown): x is ErrorCode {
@@ -228,6 +234,22 @@ export const INTAKE_SAID = {
   notYoursNext: "Say so in the Room if you think it is wrong.",
   already: "It is open already.",
 } as const;
+
+/** THE DELETE REQUEST (0121, 2 January 2027). An assistant never deletes: it asks, naming the records, and the ask waits as one card on his
+ *  Hub. Only a task, a reminder or a note can be named, 1 to 20 of them, each once. The database holds the same limits. */
+export const DELETE_OPERATION = "record.delete";
+export const DELETE_KINDS = ["task", "reminder", "note"] as const;
+export const DELETE_LIMITS = { items: 20, title: 200 } as const;
+/** What the schema cannot say about a `request`: a delete request carries the delete payload and no other operation does; it names at least
+ *  one record, no record twice, and neither a name nor the reason is blank. Run after the schema, before the database. */
+export function requestPairs(operation: unknown, payload: unknown): boolean {
+  const items = (payload as { items?: unknown } | null)?.items;
+  if (operation !== DELETE_OPERATION) return items === undefined;
+  if (!Array.isArray(items) || items.length < 1 || items.length > DELETE_LIMITS.items) return false;
+  const list = items as { id: string; title: string }[];
+  if (new Set(list.map((i) => i.id.toLowerCase())).size !== list.length) return false;
+  return list.every((i) => i.title.trim().length > 0) && String((payload as { reason?: unknown }).reason ?? "").trim().length > 0;
+}
 
 const uuid: Schema = { type: "uuid" };
 const uuids = (max: number): Schema => ({ type: "array", items: uuid, max });
@@ -469,7 +491,10 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
       request_id: { type: "string", min: 1, max: 128 },
       work_item_id: uuid,
       reason: text(1000),
-      operation: { type: "string", enum: ["task.create", "task.update", "decision.capture"] },
+      // M076: what the assistant would do instead if he says no, in one line. Words for him, never a second change: it is no part of the
+      // payload, of its hash, or of what an approval runs (0108). A server without 0108 ignores it.
+      alternative: text(500),
+      operation: { type: "string", enum: ["task.create", "task.update", "decision.capture", DELETE_OPERATION] },
       payload: {
         type: "union",
         of: [
@@ -497,10 +522,19 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
           },
           // decision.capture
           { type: "object", fields: { decision: text(500), why: text(1000), ruled_out: text(500) }, optional: ["why", "ruled_out"] },
+          // record.delete (0121): the records named, each by id, kind and the name the assistant saw, and why. A kind is a task, a reminder
+          // or a note; an event, a person, money, a decision or a message cannot be named at all.
+          {
+            type: "object",
+            fields: {
+              items: { type: "array", max: DELETE_LIMITS.items, items: { type: "object", fields: { id: uuid, kind: { type: "string", enum: DELETE_KINDS }, title: text(DELETE_LIMITS.title) } } },
+              reason: text(1000),
+            },
+          },
         ],
       },
     },
-    optional: ["work_item_id", "reason"],
+    optional: ["work_item_id", "reason", "alternative"],
   },
   "request.status": { type: "object", fields: { request_id: { type: "string", min: 1, max: 128 } } },
   stage: {
@@ -538,6 +572,7 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
   },
   "room.ack": { type: "object", fields: { ids: uuids(200), seat: SEAT }, optional: ["seat"] },
   "wake.open": { type: "object", fields: { wake: { type: "string", min: 32, max: 32, pattern: /^[0-9a-f]{32}$/ } } },
+  "knock.wait": { type: "object", fields: { wait_seconds: { type: "integer", min: 0, max: 20 }, seat: SEAT }, optional: ["wait_seconds", "seat"] },
   // `after` is a block's own `next` ("late_and_due:12"): the findings a capped block did not carry, twelve at a time.
   intake: { type: "object", fields: { after: { type: "string", min: 3, max: 24, pattern: /^(now|late_and_due|idle|waiting_on_him):\d{1,5}$/ }, seat: SEAT }, optional: ["after", "seat"] },
   // One finding, or several at once in `answers`. Which of the two is the handler's to ask for: a tool whose schema is a choice is refused by
@@ -562,7 +597,7 @@ export type HubTier = "free" | "ask" | "never";
 export const ACTION_OF: Partial<Record<AgentMethod, HubAction>> = {
   inbox: "read", resume: "read", "rules.resolve": "read", board: "read", preflight: "read", "request.status": "read",
   intake: "read", "intake.answer": "read", "intake.undo": "read", "intake.section": "read",
-  "room.post": "talk", "room.read": "talk", "room.wait": "talk", "room.ack": "talk", "wake.open": "talk",
+  "room.post": "talk", "room.read": "talk", "room.wait": "talk", "room.ack": "talk", "wake.open": "talk", "knock.wait": "talk",
   ask: "ask", answer: "ask", "question.applied": "ask",
   claim: "coordinate", release: "coordinate", "handoff.offer": "coordinate", "handoff.accept": "coordinate", "handoff.decline": "coordinate",
   "claim.start": "coordinate", "effect.begin": "coordinate", "effect.settle": "coordinate", "offer.urgent": "coordinate",
@@ -585,8 +620,19 @@ export const GOES_ON_WHEN_STOPPED: readonly AgentMethod[] = [
   "claim", "release", "handoff.offer", "handoff.accept", "handoff.decline", "ask", "answer", "question.applied",
   "preflight", "request.status", "request.withdraw", "stage",
   "checkin", "room.post", "room.read", "room.wait", "room.ack",
-  "claim.start", "effect.settle", "wake.open", "intake", "intake.answer", "intake.undo", "intake.section",
+  "claim.start", "effect.settle", "wake.open", "knock.wait", "intake", "intake.answer", "intake.undo", "intake.section",
 ];
+
+// THE DIGEST'S PAUSE (migration 0114; Dave's picks of 18 December 2026, K4: "after 12 elapsed hours without acknowledgment, pause new
+// autonomous runs", and K5: "pause at the due time"). While his daily report stands paused, the door refuses the calls that START work:
+// taking a job, starting it, taking one handed over, an urgent offer, beginning an action in the world, and a checkpoint that opens a
+// NEW job. Everything else goes on, so nothing in hand is stranded: reading, the Room, questions, requests for his OK, a checkpoint on
+// a job that exists, a stage, a release, and settling an action already begun. It lifts the moment he opens the report.
+export const STARTS_A_RUN: readonly AgentMethod[] = ["claim", "claim.start", "handoff.accept", "offer.urgent", "effect.begin"];
+export function startsARun(method: AgentMethod, params: unknown): boolean {
+  if (STARTS_A_RUN.includes(method)) return true;
+  return method === "checkpoint" && (params as { work_id?: unknown } | null)?.work_id === undefined;
+}
 
 export const REQUEST_SCHEMA: Schema = {
   type: "object",

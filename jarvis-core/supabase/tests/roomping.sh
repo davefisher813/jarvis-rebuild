@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Real-Postgres proof for the Room pings (Dave's order through Alfred, 20 December 2026: "Can you make it so agents receive messages
 # immediately. Like it pings them. So they look."). Nothing here touches a real project. The REAL gateway and MCP door run against a
-# local database holding every migration through 0080, with two TEST keys (Duet and Dot), set by their hashes as the key door does.
+# local database with two TEST keys (Duet and Dot), set by their hashes as the key door does.
 #
 # Usage: eval "$(./local_pg.sh start)"; ./roomping.sh
 #
 # Proves, with measured times: a held room.wait answers the moment Dave posts and the moment another assistant posts, and never on its
 # own post; an assistant holding nothing hears the Room first on its very next touch, once; the MCP events stream delivers the message
 # as a notification the moment it lands, and events/poll reads from a cursor; Dave's Never on talk ends a wait and silences the wake.
+# A separate named-door check runs the knock worker and the receiving gateway with a simulated provider and a scripted receiver.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 app="$here/../../../jarvis-app"
@@ -70,6 +71,16 @@ check "naming its subscription" 7 "$(val "$R" stream_sub_id)"
 under "from the post landing to the notification" 1500 "$(val "$R" stream_ms)"
 check "events/poll from now delivers nothing old" 0 "$(val "$R" poll_start_events)"
 check "and then what came after" "Polled." "$(val "$R" poll_next)"
+
+echo "-- four: a named wake from his question through the worker, the receiving gateway and the proof"
+for f in "$here"/../migrations/{0090,0092,0097,0101,0103,0104,0107}_*.sql; do q -f "$f" >/dev/null; done
+q -c "insert into agent_knock_door (connection_id, owner_id, kind, address, seat, answers_for, key_name)
+  values ('$DUET','$A','claude_task','trig_one','P1 on call','P1','claude')" >/dev/null
+msg=$(as_user "$A" "$AUTH" "select room_say('P1, are you there?', '$DUET', 'named-test', 'P1', 'question')" | jget id)
+R=$(ROOMPING_MESSAGE="$msg" ROOMPING_PROOF="$here/../ops/wake_proof.sql" drive named)
+check "the worker names the right seat and provider acceptance alone proves no arrival" true "$(val "$R" named_knock)"
+check "the receiver acknowledges that question and a check-in alone proves no answer" true "$(val "$R" named_arrival)"
+check "the linked reply from that seat completes all four times in the local proof" true "$(val "$R" named_reply)"
 
 echo "-- Dave's tiers hold"
 as_user $A $AUTH "select agent_hub_set('$DUET','{\"every\":\"none\"}','UTC','{\"talk\":\"never\"}')" >/dev/null

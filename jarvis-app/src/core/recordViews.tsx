@@ -1,3 +1,4 @@
+import { markHandled } from "../tasks/waitingHandled";
 import { intakeDates } from "../people/intakeReview";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import RecordSheet, { type RecordAction, type RecordFact, type RecordRef, type RecordView } from "./RecordSheet";
@@ -102,7 +103,7 @@ export function taskView(t: TaskItem, d: RecordData, h: TaskHooks): RecordView {
   const start: RecordAction | undefined = h.start && !x.done && !x.bill ? { label: h.start.word, icon: "play", onRun: () => h.start!.run(t.id) } : undefined;
   const steps = (x.steps ?? []).map((s, index) => ({ s, index })).filter(({ s }) => s.text.trim());
   return {
-    kind: "task", id: t.id, title: titleCase(x.text), facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(t.id),
+    kind: "task", id: t.id, of: x, title: titleCase(x.text), facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(t.id),
     primary: start ?? done,
     actions: [...(start && done ? [done] : []), ...(h.actions?.(t) ?? [])],
     // A reminder's due day is not when it goes off (its own editor moves that), and a finished task or a bill is not moved from here.
@@ -150,7 +151,7 @@ export function eventView(e: EventItem, d: RecordData, h: EventHooks, occurrence
   const who = x.personId ? d.people.find((p) => p.id === x.personId) : undefined;
   const join = joinUrl(x.url);
   return {
-    kind: "event", id: e.id, title: titleCase(x.title), lead, facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(e.id),
+    kind: "event", id: e.id, of: x, title: titleCase(x.title), lead, facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(e.id),
     primary: join ? { label: "Join Meeting", icon: "globe", onRun: () => { window.open(join, "_blank", "noopener,noreferrer"); } } : undefined,
     actions: h.actions?.(e) ?? [],
     // One that repeats is moved in its editor, which asks Just This One or Every One: which one he meant is not known here.
@@ -184,7 +185,7 @@ export function personView(p: Person, d: RecordData, h: PersonHooks): RecordView
   const soon = d.events.filter((e) => e.data.personId === p.id && e.data.date >= d.today).sort((a, b) => a.data.date.localeCompare(b.data.date)).slice(0, 3);
   const open = d.tasks.filter((t) => t.data.personId === p.id && !t.data.done).slice(0, 5);
   return {
-    kind: "person", id: p.id, title: x.name, facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(p.id),
+    kind: "person", id: p.id, of: x, title: x.name, facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(p.id),
     actions: h.actions?.(p) ?? [],
     related: [
       ...open.map((t) => ({ ref: { kind: "task" as const, id: t.id }, title: titleCase(t.data.text), why: "Still Open" })),
@@ -272,7 +273,9 @@ function weekdayless(b: string): string {
 
 /** THE SHEET ON ITS OWN, for a page that holds none of these services (the conversation). It reads the record, does what every task and
  *  event can have done to it (done, a new day, delete) with Undo, and hands Edit back as the kind and the id. */
-export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged }: {
+export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged, personActions }: {
+  /** What the page behind it can do with a contact (its page, delete), for the page that holds the way to do it. */
+  personActions?: (p: Person) => RecordAction[];
   open: RecordRef; onEdit: (ref: RecordRef) => void; onClose: () => void;
   /** A change this sheet made has landed (or its Undo has): the sheet closes before the write does, so a list behind it reads again on this. */
   onChanged?: () => void;
@@ -305,7 +308,14 @@ export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged }: {
   const toggle = async (id: string) => {
     const before = await tasks.task(id);
     if (!before) return;
-    if (!(await attemptWrite(async () => { if (!(await tasks.toggleDone(id))) throw new Error("not written"); }))) return;
+    // Completing is a SET, not a flip (Dave's six taps, 30 December 2026; see
+    // TasksFlow.onToggle): an open task goes through completeTask, which
+    // cannot reopen what is already finished. Only a task read as finished
+    // reopens, through the flip.
+    if (!(await attemptWrite(async () => {
+      if (!before.done) { if (!(await tasks.completeTask(id)).ok) throw new Error("not written"); }
+      else if (!(await tasks.toggleDone(id))) throw new Error("not written");
+    }))) return;
     say(before.done ? "Task Reopened" : "Task Completed", () => attemptWrite(() => tasks.restoreCompletion(id, before)));
   };
   // CHANGE THE DAY, AND DELETE (E2, 28 December 2026: the sheet opened from a receipt had neither, so "I tapped my thing" had three
@@ -335,11 +345,17 @@ export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged }: {
     const svc = new WaitingService(store!, owner!);
     // With their answer on the thread, Handled keeps WHICH message settled it. Without one it is his word.
     const by = prompt?.kind === "review" && w.id === open.id ? { kind: "reply" as const, at: prompt.at, from: prompt.from } : undefined;
-    if (await attemptWrite(async () => { if (!(await svc.resolve(w.id, undefined, by))) throw new Error("not written"); })) say("Marked Handled", () => attemptWrite(async () => { await svc.reopen(w.id); }));
+    // ONE HANDLED (tasks/waitingHandled.ts): the sheet's button and the line's swipe are the same write, the same words and the same Undo.
+    await markHandled(svc, w.id, { ...(by ? { by } : {}), ...(onChanged ? { after: onChanged } : {}) });
   };
   const reopen = async (w: WaitingItem) => {
     const svc = new WaitingService(store!, owner!);
-    if (await attemptWrite(async () => { if (!(await svc.reopen(w.id))) throw new Error("not written"); })) say("Reopened", () => attemptWrite(async () => { await svc.resolve(w.id, w.data.resolutionNote, w.data.evidence); }));
+    // Resolving again would stamp today, invent evidence on older rows and turn a withdrawn item into a resolved one.
+    const { status, resolvedAt, resolutionNote, evidence } = w.data;
+    if (!(await attemptWrite(async () => { if (!(await svc.reopen(w.id))) throw new Error("not written"); }))) return;
+    say("Reopened", () => attemptWrite(async () => {
+      if (!(await svc.putBack(w.id, { status, resolvedAt, resolutionNote, evidence }))) throw new Error("not written");
+    }));
   };
   // CHANGED WHERE IT IS READ. What it was, who owes it and the day to chase it, with an Undo that puts back exactly what stood there.
   const change = async (w: WaitingItem, f: WaitingFields) => {
@@ -374,7 +390,7 @@ export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged }: {
       return j ? jobView(j, jobs?.proof[j.id] ?? null, d, { edit: () => onEdit(ref) }) : null;
     }
     const p = d.people.find((x) => x.id === ref.id);
-    return p ? personView(p, d, { edit }) : null;
+    return p ? personView(p, d, { edit, ...(personActions ? { actions: personActions } : {}) }) : null;
   };
   return <RecordSheet open={open} resolve={resolve} onClose={onClose} />;
 }

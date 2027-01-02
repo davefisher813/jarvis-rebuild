@@ -1,6 +1,6 @@
 // AN AGENT'S REQUEST, AS HIS CARD (the agent layer, Phase 3, migration 0076). Dave's ruling of 18 December: an agent never writes on its
 // own; it asks, and the change waits for his tap. The card shows exactly what will change (the task, the date, the priority, before and
-// after), who asked, for which work, and why. Approve makes it through the chat's own executor, with the record and Undo; Decline stands
+// after), who asked, for which work, why, and (M076, 0108) what the assistant does otherwise. Approve makes it through the chat's own executor, with the record and Undo; Decline stands
 // by itself under the card. A request the record has moved past says so in words and cannot be approved (Astra: a stale approval never runs).
 
 import { KindGlyph } from "../shared/anatomy";
@@ -16,6 +16,8 @@ export const REQUEST_WORDS = {
   asked: (by: string) => titleCase(`Asked by ${by}`),
   change: "The Change",
   why: (w: string) => `Why: ${titleCase(w)}`,
+  /** M076: what the assistant does instead if he says no. One plain line under the why; no tap on it does anything, and Approve never runs it. */
+  otherwise: (w: string) => `Otherwise: ${titleCase(w)}`,
   decline: "Decline",
   working: "Working…",
   loading: "Reading the Record…",
@@ -38,6 +40,9 @@ export const REQUEST_WORDS = {
 } as const;
 
 export type StaleReason = keyof typeof REQUEST_WORDS.stale;
+
+/** The request's alternative, or null: absent on a server without 0108, and never drawn as an empty line. */
+export const alternativeOf = (r: Pick<WorkRequest, "alternative">): string | null => (typeof r.alternative === "string" && r.alternative.trim() ? r.alternative.trim() : null);
 
 export default function RequestSheet({ request: r, card, busy = false, error, onApprove, onDecline, onCancel }: {
   request: WorkRequest; card: AgentCard | null; busy?: boolean; error?: string | null;
@@ -67,6 +72,7 @@ export default function RequestSheet({ request: r, card, busy = false, error, on
         </Group>
       )}
       {r.reason && <Note>{REQUEST_WORDS.why(r.reason)}</Note>}
+      {alternativeOf(r) && <Note>{REQUEST_WORDS.otherwise(alternativeOf(r)!)}</Note>}
       {card && !card.ok && <Note>{REQUEST_WORDS.cannot[card.why]}</Note>}
       {error && <ErrorLine text={error} />}
       <div className="notice-clear-row">

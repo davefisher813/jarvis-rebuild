@@ -6,6 +6,7 @@ import BackPill from "../shared/BackPill";
 import { useAuth } from "../auth/AuthProvider";
 import { CODE_WORDS, EMAIL_CODE, MIN_CODE, cleanCode, codeErrorOf, forgetSent, rememberSent, sentTo } from "../auth/emailCode";
 import { appleErrorMessage, useProviderEnabled } from "../auth/providers";
+import { passkeys as realPasskeys, passkeyWords, type Passkeys } from "../auth/passkeys";
 import { dismissSplash } from "../shared/splash";
 import TermsPage from "../settings/TermsPage";
 import PrivacyPage from "../settings/PrivacyPage";
@@ -20,11 +21,23 @@ import PrivacyPage from "../settings/PrivacyPage";
 // Both are on this screen now. Each reports its own failure in the provider's
 // own words, which is what a person needs when a provider is not switched on
 // in the project yet: an honest refusal, not a button that does nothing.
-export default function SignIn() {
+export default function SignIn({ passkeys = realPasskeys }: { passkeys?: Passkeys } = {}) {
   const { signInWithPassword, signUpWithPassword, sendPasswordReset, signInWithApple, signInWithEmail, verifyEmailCode, backendConfigured } = useAuth();
   useEffect(() => { dismissSplash(); }, []);
   // Apple is offered only once the backend says it is switched on (auth/providers.ts).
   const appleOn = useProviderEnabled("apple");
+  // A PASSKEY IS OFFERED ONLY ON THE SERVER'S OWN YES (his pick fine:49: "Passkey plus email fallback"; auth/passkeys.ts). On a phone
+  // that can hold one the server is asked once; switched off, or no answer, and the button is not drawn: a dead button is worse than
+  // none. Email is always under it. A phone that has signed in by passkey leads with it; a new phone leads with email, because a
+  // person with no passkey yet who taps it first meets the phone's own empty sheet.
+  const [passkeyOn, setPasskeyOn] = useState(false);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void passkeys.offered().then((a) => { if (live) setPasskeyOn(a === "on"); });
+    return () => { live = false; };
+  }, [passkeys]);
+  const passkeyLeads = passkeyOn && passkeys.usedHere();
   const [view, setView] = useState<"choose" | "email">(() => (sentTo() ? "email" : "choose"));
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   // UP-LAUNCH-11 (2026-09-05), fork option B: the link is the way in, and the
@@ -82,6 +95,18 @@ export default function SignIn() {
     } finally {
       setAppleBusy(false);
     }
+  };
+
+  const signInWithPasskey = async () => {
+    if (passkeyBusy) return;
+    setError("");
+    setPasskeyBusy(true);
+    const r = await passkeys.signIn();
+    setPasskeyBusy(false);
+    // Signed in: the session arrives through the provider and this screen goes by itself.
+    if (r.ok) return;
+    setError(passkeyWords(r.why, "signin"));
+    if (r.why === "off") setPasskeyOn(false);
   };
 
   const emailMeALink = async () => {
@@ -220,14 +245,24 @@ export default function SignIn() {
           {/* Apple first, per the domain spec for this slice, but only when the
               backend has it switched on: a dead button sent a tester to a raw
               Supabase error page (Dave 2026-10-01). */}
+          {passkeyLeads && (
+            <button className="btn btn-lg btn-block btn-primary" onClick={() => void signInWithPasskey()} disabled={passkeyBusy}>
+              {passkeyBusy ? "Opening…" : "Sign In With a Passkey"}
+            </button>
+          )}
           {appleOn && (
-            <button className="btn btn-lg btn-block btn-primary" onClick={() => void continueWithApple()} disabled={appleBusy}>
+            <button className={"btn btn-lg btn-block " + (passkeyLeads ? "btn-secondary" : "btn-primary")} onClick={() => void continueWithApple()} disabled={appleBusy}>
               {appleBusy ? "Opening…" : "Continue with Apple"}
             </button>
           )}
-          <button className={"btn btn-lg btn-block " + (appleOn ? "btn-secondary" : "btn-primary")} onClick={() => setView("email")}>
+          <button className={"btn btn-lg btn-block " + (appleOn || passkeyLeads ? "btn-secondary" : "btn-primary")} onClick={() => setView("email")}>
             <Mail size={20} /> Continue with Email
           </button>
+          {passkeyOn && !passkeyLeads && (
+            <button className="btn btn-lg btn-block btn-secondary" onClick={() => void signInWithPasskey()} disabled={passkeyBusy}>
+              {passkeyBusy ? "Opening…" : "Sign In With a Passkey"}
+            </button>
+          )}
         </div>
         {/* UP-LAUNCH-10 (2026-09-05): Hide My Email hands the app a relay
             address, and a relay address does not match the one on an existing

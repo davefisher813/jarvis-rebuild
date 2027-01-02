@@ -39,6 +39,7 @@ describe("BookingPage", () => {
   // The toast store replays its current toast to a new subscriber, so a toast
   // left by the last test would otherwise read as this test's.
   beforeEach(() => { localStorage.clear(); resetToasts(); });
+  afterEach(() => { vi.useRealTimers(); });
   it("turns availability on, toggles a day and a duration, and offers to publish when no link exists yet", () => {
     render(<BookingPage onBack={() => {}} />);
     fireEvent.click(screen.getByRole("switch", { name: "Available for Booking" }));
@@ -139,6 +140,8 @@ describe("BookingPage", () => {
   });
 
   it("marks a day off, reading it back in words before it saves", async () => {
+    // Said from that same year: from any other, the day says its year too.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-01T12:00:00") });
     const saveDaysOffImpl = vi.fn(async (d: string[]) => d);
     render(<BookingPage onBack={() => {}} {...noDays} saveDaysOffImpl={saveDaysOffImpl} />);
     fireEvent.click(await screen.findByRole("button", { name: "Add a Day Off" }));
@@ -148,10 +151,14 @@ describe("BookingPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mark It Off" }));
     expect(screen.getByText("Pick a day first.")).toBeInTheDocument();
     expect(saveDaysOffImpl).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("The day"), { target: { value: "2026-12-25" } });
-    expect(screen.getByText("Friday, December 25")).toBeInTheDocument();
+    // Pick a future day outside this year. The read-back must include the year.
+    const year = new Date().getFullYear() + 1;
+    const date = `${year}-12-25`;
+    const weekday = new Date(year, 11, 25, 12).toLocaleDateString("en-US", { weekday: "long" });
+    fireEvent.change(screen.getByLabelText("The day"), { target: { value: date } });
+    expect(screen.getByText(`${weekday}, December 25, ${year}`)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Mark It Off" }));
-    await waitFor(() => expect(saveDaysOffImpl).toHaveBeenCalledWith(["2026-12-25"]));
+    await waitFor(() => expect(saveDaysOffImpl).toHaveBeenCalledWith([date]));
   });
 
   // A DAY THAT DOES NOT EXIST never reaches the screen: a native date input
@@ -307,5 +314,40 @@ describe("BookingPage", () => {
       fireEvent.click(screen.getByText(/wide-harbour/));
       await waitFor(() => expect(said.some((m) => m.startsWith("Couldn't Copy \u00b7 ") && m.includes("/book/wide-harbour"))).toBe(true));
     });
+  });
+});
+
+// WHAT A GUEST CAN CHANGE (fine:81). The owner's two controls, drawn only where the booking server keeps the policy.
+describe("BookingPage, what a guest can change", () => {
+  beforeEach(() => { localStorage.clear(); resetToasts(); });
+  const KEPT = { ...LINK, policy: { noticeHours: 24, maxMoves: 1 } };
+
+  it("is not drawn when the server has nowhere to keep it, and nothing else on the page changes", async () => {
+    render(<BookingPage onBack={() => {}} {...published([])} />);
+    expect(await screen.findByText("Booked So Far")).toBeInTheDocument();
+    expect(screen.queryByText("What a Guest Can Change")).toBeNull();
+  });
+
+  it("is not drawn before there is a link either", () => {
+    render(<BookingPage onBack={() => {}} {...noDays} readLinkImpl={async () => null} readBookingsImpl={async () => null} />);
+    expect(screen.queryByText("What a Guest Can Change")).toBeNull();
+  });
+
+  it("shows the server's policy, takes it onto this phone, and says it in a sentence", async () => {
+    render(<BookingPage onBack={() => {}} {...published([])} readLinkImpl={async () => KEPT} />);
+    expect(await screen.findByText("What a Guest Can Change")).toBeInTheDocument();
+    expect(screen.getByText("A guest can cancel until 24 Hours before a meeting, and can move it once")).toBeInTheDocument();
+    expect(readBookingSettings().changeNoticeHours).toBe(24);
+    expect(readBookingSettings().maxMoves).toBe(1);
+  });
+
+  it("publishes the policy with the link, and only then", async () => {
+    const saveLinkImpl = vi.fn(async (s: { changeNoticeHours: number; maxMoves: number | null }) => ({ ...LINK, policy: { noticeHours: s.changeNoticeHours, maxMoves: s.maxMoves } }));
+    render(<BookingPage onBack={() => {}} {...published([])} readLinkImpl={async () => KEPT} saveLinkImpl={saveLinkImpl as never} />);
+    await screen.findByText("What a Guest Can Change");
+    expect(saveLinkImpl).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Republish" }));
+    await waitFor(() => expect(saveLinkImpl).toHaveBeenCalledTimes(1));
+    expect(saveLinkImpl.mock.calls[0]![0]).toMatchObject({ changeNoticeHours: 24, maxMoves: 1 });
   });
 });

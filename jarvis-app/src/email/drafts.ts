@@ -401,3 +401,12 @@ export function outcomeOf(d: Pick<DraftRow, "send_state" | "action_state" | "out
   }
   return "draft";
 }
+
+/**
+ * QUEUED (fine:85 "Queued, sent, failed with retry"; M096; Dave, 28 December 2026: "Queued on mail"). A message he approved that is waiting
+ * in the send queue: the server's own outbox row is `queued` (held for its 30 seconds, or past them and not yet claimed by a worker). It is
+ * read from the one queue there is, the server's; nothing here keeps a second one. Once a worker has it the word is Sending.
+ */
+export function isQueued(d: Pick<DraftRow, "send_state" | "action_state" | "outbox_state">): boolean {
+  return outcomeOf(d) === "sending" && d.outbox_state === "queued";
+}

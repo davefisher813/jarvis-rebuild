@@ -74,7 +74,7 @@ function Bars({ vals, now = false }: { vals: number[]; now?: boolean }) {
         const last = now && i === vals.length - 1;
         return (
           <rect key={i} x={PAD + i * w + w * 0.12} y={H - 2 - h} width={w * 0.76} height={h} rx={3}
-            fill={last ? "var(--sys-red)" : "var(--tx-4)"} opacity={v > 0 || last ? 1 : 0.35} />
+            fill={last ? "var(--hg-ink)" : "var(--tx-4)"} opacity={v > 0 || last ? 1 : 0.35} />
         );
       })}
     </svg>
@@ -277,7 +277,7 @@ export default function LiftDetailScreen({
               in purple on the left and the estimate in white on the right,
               with the workout count, the PR count (gold) and the span as pills
               under them; then Progress (teal line, gold dot on a PR); then
-              Weekly Work (six past weeks grey, this week red); then the goal
+              Weekly Work (six past weeks grey, this week in ink: a red bar read as something wrong); then the goal
               and the milestones in one card. Best and max agree everywhere:
               the best is prs.bestBefore, the same read the PR mark and the
               milestone row use. */}

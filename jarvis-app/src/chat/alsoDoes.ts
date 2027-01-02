@@ -39,6 +39,7 @@ import { lastShown, lastTurn, pointed } from "./pointing";
 import { eventFacts } from "./tools/changes";
 import { aheadOf, doBefore } from "./remindBefore";
 import { thatDay } from "./itThat";
+import { couldCost } from "./tools/saidSo";
 
 const doing = (content: ProposalContent): Read => ({ kind: "do", jobs: [{ content, own: true }] });
 const tell = (text: string, refs?: Refs): Read => ({ kind: "answer", text, ...(refs?.length ? { refs } : {}) });
@@ -64,6 +65,8 @@ export function minutesIn(words: string): number | null {
 }
 
 /** The day a thing he tells about was: yesterday, last Friday, the 3rd, or today. */
+/** What the thing itself is, before what it is for or where: "ice for the clinic" is ice. */
+const headOf = (title: string): string => title.toLowerCase().replace(/\s(?:for|to|before|after|from|at|in|about|on)\s.*$/, "");
 function dayTold(t: string, today: string): string {
   if (/\byesterday\b|\blast night\b/i.test(t)) return addDays(today, -1);
   const w = /\b(?:on\s+|last\s+|this\s+(?:past\s+)?)?(sun|mon|tues|wednes|thurs|fri|satur)day\b/i.exec(t);
@@ -172,7 +175,7 @@ async function remindThat(t: string, text: string, desk: Desk, c: LineContext, m
   // ahead of it, or the one that is there already gets the alert.
   if (w.time) {
     const e = classifyLine(says, desk.today, c.ctx);
-    if (e.kind !== "event" || !e.date || !e.start || e.date < desk.today || (about && (e.recurrence || !EVENT_WORD.test(e.title.toLowerCase())))) return null;
+    if (e.kind !== "event" || !e.date || !e.start || e.date < desk.today || (about && (e.recurrence || !EVENT_WORD.test(headOf(e.title))))) return null;
     const named_ = (await desk.eventsOn(e.date)).filter((x) => !!namedBy(e.title, x.data.title)?.sure), there = named_.filter((x) => x.data.start === e.start), late = e.date === desk.today && addMinutes(e.start, -60) <= desk.now;
     // "Remind me about dinner at 5", and dinner is at 7: 5 is when he wants to hear it.
     if (about && named_.length === 1 && !there.length) { const title = named_[0]!.data.title; return doing({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, date: e.date, reminder: { time: e.start, repeat: { kind: "once" }, startDate: e.date } }, write: { raw: text } }] }); }
@@ -341,6 +344,15 @@ async function starts(t: string, desk: Desk): Promise<Read | null> {
 
 const WHO = "((?:my\\s+|the\\s+)?[A-Za-z][\\w'’.-]*(?:\\s+[A-Z][\\w'’.-]*)?)";
 const NOW = "(?:finally\\s+|just\\s+|already\\s+|also\\s+)*";
+/** WHAT SOMEBODY OWED HIM HAS COME (28 December 2026). "Greg paid me", "Greg squared up with me", "got the 340 from Greg": with one thing of Greg's about money still
+ *  open, it is that one, and it comes off his list. "Greg finally paid up" was a new task by that name, and "Greg paid me 340" left the $340 waiting. */
+const SUM = "((?:(?:the|my|our|that|his|her|their)\\s+)?(?:\\$?\\s?\\d[\\d,]*(?:\\.\\d{1,2})?(?:\\s*(?:bucks|dollars))?|money|cash|check|(?:\\w+\\s+)?(?:payments?|deposit|fees?|dues|balance|invoice|rent|tab)))", HOW_PAID = "(?:\\s+(?:in\\s+cash|by\\s+check|with\\s+a\\s+check|(?:on|over|through|by|via)\\s+(?:venmo|zelle|paypal|cash\\s?app)))?";
+const PAID_UP: [RegExp, (m: RegExpExecArray) => { who: string; sum?: string; for?: string }][] = [
+  [new RegExp(`^${WHO}\\s+${NOW}(?:paid(?:\\s+(?:me|us))?(?:\\s+(?:back|up|off|in\\s+full))?|(?:squared|settled)\\s+up(?:\\s+with\\s+(?:me|us))?|(?:gave|handed|sent|brought)\\s+(?:me|us)(?=\\s+${SUM}))(?:\\s+${SUM})?(?:\\s+(?:what\\s+|that\\s+)?(?:he|she|they)\\s+owed?(?:\\s+(?:me|us))?)?(?:\\s+for\\s+(.+?))?${HOW_PAID}$`, "i"), (m) => ({ who: m[1]!, sum: m[3] ?? m[2], for: m[4] })],
+  [new RegExp(`^(?:(?:i|we)\\s+)?${NOW}(?:got|received|collected)\\s+${SUM}\\s+(?:back\\s+)?(?:from|off)\\s+${WHO}(?:\\s+for\\s+(.+?))?${HOW_PAID}$`, "i"), (m) => ({ who: m[2]!, sum: m[1]!, for: m[3] })],
+];
+/** A thing he waits on that is money: it has a sum in it, or a word for one. */
+const IS_MONEY = /\$\s?\d|\b(?:money|cash|check|payments?|fees?|deposit|dues|rent|balance|invoice|\d+\s*(?:bucks|dollars))\b/i;
 const CAME: [RegExp, (m: RegExpExecArray) => { who?: string; what?: string }][] = [
   [new RegExp(`^${WHO}\\s+${NOW}paid\\s+(?:me|us)\\s+back$`, "i"), (m) => ({ who: m[1]! })],
   [new RegExp(`^${WHO}\\s+${NOW}(?:got|gets|has gotten)\\s+back\\s+to\\s+(?:me|us)$|^${WHO}\\s+${NOW}(?:replied|responded|wrote back|called (?:me )?back|answered(?: me)?)$`, "i"), (m) => ({ who: (m[1] ?? m[2])! })],
@@ -356,11 +368,24 @@ export async function came(text: string, desk: Desk, c: LineContext): Promise<Re
   const two = /^(.+?)\s*[,;.]\s*(?:so\s+|and\s+)?(.*\bwaiting\b.*)$/i.exec(strip(text)), order = OFF.exec(tidyAsk(two ? two[2]! : text));
   const t = strip(two && order ? two[1]! : text).replace(DAY_WORDS, "").trim();
   let said: { who?: string; what?: string } | null = null;
+  const paid = order || c.pin ? null : PAID_UP.map(([re, get]) => { const m = re.exec(t); return m ? get(m) : null; }).find(Boolean) ?? null;
   for (const [re, get] of CAME) { const m = re.exec(t); if (m) { said = get(m); break; } }
   if (order && !two) said = { who: order[1]!, what: order[1]! };
-  if (!said && !order) return null;
-  const open = (await desk.waiting()).filter((w) => w.data.status === "open"), names = (who: string, w: (typeof open)[number]) => { const n = w.data.counterpartyDisplay; return same(bare(who), n) || namePatterns(n).some((re) => re.test(who)) || n.toLowerCase().split(/\s+/)[0] === bare(who).toLowerCase(); };
+  if (!said && !order && !paid) return null;
+  const open = (await desk.waiting()).filter((w) => w.data.status === "open"), names = (who: string, w: (typeof open)[number]) => { const n = w.data.counterpartyDisplay; return same(bare(who), n) || namePatterns(n).some((re) => re.test(who)) || n.toLowerCase().split(/\s+/)[0] === bare(who).toLowerCase() || (n.includes(" ") && n.toLowerCase().split(/\s+/).at(-1) === bare(who).toLowerCase()); };
   const about = (what: string, w: (typeof open)[number]) => !!namedBy(what, w.data.waitingFor) || !!namedBy(what, w.data.title) || w.data.waitingFor.toLowerCase().split(/\s+/).some((x) => x.length > 3 && what.toLowerCase().split(/\s+/).includes(x));
+  const close = (w: (typeof open)[number]): ProposalContent => ({ kind: "edit", of: "waiting", items: [{ id: w.id, title: w.data.title }], set: { act: "done" } });
+  if (paid) {
+    const sum = /\d[\d,]*(?:\.\d{1,2})?/.exec(paid.sum ?? "")?.[0], cents = sum ? centsOf(sum) : null, words = (w: (typeof open)[number]) => `${w.data.title} ${w.data.waitingFor}`;
+    const theirs = open.filter((w) => names(paid.who, w) && IS_MONEY.test(words(w))), fits = cents === null ? theirs : theirs.filter((w) => couldCost(cents, words(w))), on = paid.for && fits.length > 1 ? fits.filter((w) => about(paid.for!, w)) : fits;
+    if (on.length === 1) {
+      // What came in goes in his money as well, where he said how much: the two are one thing, with one Undo.
+      const got = cents !== null && desk.has.ledger ? await c.planned({ ...classifyLine(`${paid.who} paid me $${cents / 100}`, desk.today, c.ctx), date: dayTold(text, desk.today) }) : null;
+      return { kind: "do", jobs: [{ content: close(on[0]!), own: true }, ...(got?.plan.result?.expense ? [{ content: { kind: "save" as const, plan: [{ ...got.plan, write: { raw: text } }], ...(got.names ? { names: got.names } : {}) }, own: true as const }] : [])], whole: true };
+    }
+    if (on.length > 1) return { kind: "choose", title: "Which One?", options: on.slice(0, 4).map((w): AskOption => ({ key: w.id, label: w.data.title, sub: w.data.counterpartyDisplay, act: keepAct(close(w)) })) };
+    if (!said) return null;
+  }
   const shown = c.pin ? null : order && !two ? pointed(order[1]!, c.history, ["waiting"]) : null;
   let hits = c.pin ? open.filter((w) => w.id === c.pin) : shown ? open.filter((w) => shown.some((s) => s.id === w.id)) : [];
   if (!c.pin && !shown && said) {
@@ -368,7 +393,6 @@ export async function came(text: string, desk: Desk, c: LineContext): Promise<Re
     hits = who === what ? open.filter((w) => names(who!, w) || about(what!, w)) : open.filter((w) => (!who || names(who, w)) && (!what || about(what, w)));
   }
   if (!hits.length) return order ? tell(`I can’t find that on your waiting list · ${NOTHING}`) : null;
-  const close = (w: (typeof open)[number]): ProposalContent => ({ kind: "edit", of: "waiting", items: [{ id: w.id, title: w.data.title }], set: { act: "done" } });
   if (hits.length === 1) return doing(close(hits[0]!));
   return { kind: "choose", title: "Which One?", options: hits.slice(0, 4).map((w): AskOption => ({ key: w.id, label: w.data.title, sub: w.data.counterpartyDisplay, act: keepAct(close(w)) })) };
 }
@@ -495,7 +519,7 @@ const RATE = `${AMOUNT}(?:\\s*(?:a|per|each|every|\\/)\\s*(month|mo|year|yr|week
 const SUB: RegExp[] = [
   new RegExp(`^(?:add|track|save|start)\\s+(?:an?\\s+|my\\s+|the\\s+)?(?:new\\s+)?(.+?)\\s+(?:subscription|membership)(?:\\s*(?::|,|at|for|is)?\\s*${RATE})?$`, "i"),
   new RegExp(`^(?:add|track|save|start)\\s+(?:an?\\s+|my\\s+)?(?:new\\s+)?subscription\\s*(?::|to|for)?\\s*(.+?)(?:\\s*(?::|,|at|for|is)?\\s*${RATE})?$`, "i"),
-  new RegExp(`^(?:i\\s+|we\\s+)?(?:just\\s+)?(?:signed up for|subscribed to)\\s+(.+?)(?:\\s*(?::|,|at|for|it'?s|which is)?\\s*${RATE})?$`, "i"),
+  new RegExp(`^(?:i\\s+|we\\s+)?(?:just\\s+)?(?:signed up for|subscribed to)\\s+(.+?)(?:[\\s,:;.]*(?:(?:so|and)\\s+)?(?:at|for|(?:it|that)['\u2019]?s|(?:it|that|which)\\s+is|(?:it\\s+|that\\s+|which\\s+)?(?:costs?|runs?)(?:\\s+me)?)?\\s*${RATE}(?:[\\s,]+(?:starting|beginning|as\\s+of|from)\\s+(?:today|now|right\\s+now|this\\s+month))?)?$`, "i"),
   new RegExp(`^(?:my\\s+|the\\s+|an?\\s+)?(.+?\\s+(?:subscription|membership))\\s*(?::|,|at|for)?\\s*${RATE}$`, "i"),
   new RegExp(`^(?:my\\s+)?(?!(?:the|our)\\s)(.+?)(?:\\s+subscription|\\s+membership)?\\s+(?:is|costs?(?:\\s+me)?|runs?(?:\\s+me)?)\\s+${AMOUNT}(?:\\s*(?:a|per|each|every|\\/)\\s*(month|mo|year|yr|week)|\\s+(monthly|yearly|annually|weekly))$`, "i"),
 ];
@@ -618,9 +642,12 @@ async function joins(t: string, desk: Desk): Promise<Read | null> {
 // ---- A TASK SAID WITH HOW MUCH IT MATTERS ----
 
 const RANKED = /^(?:add|create|make|new|put in)\s+(?:me\s+)?(?:an?\s+)?(?:new\s+)?(?:(high|top|low)[- ]priority|(urgent|important))\s+(?:task|to-?do|item|thing)\s*(?:to|for|called|named|:|,|-)?\s*(.+)$/i;
-function ranked(t: string, desk: Desk, c: LineContext): Read | null {
+async function ranked(t: string, desk: Desk, c: LineContext): Promise<Read | null> {
   const m = RANKED.exec(t);
   if (!m) return null;
+  // "Send Valerie the invoice, that's my top priority", and it is on his list: how much it matters is what he said of it.
+  const has = whichNamed(m[3]!, (await desk.tasks()).filter((x) => !x.data.done), (x) => x.data.text).filter((h) => h.exact);
+  if (has.length === 1) return doing({ kind: "edit", of: "task", items: [{ id: has[0]!.row.id, title: has[0]!.row.data.text }], set: { act: "priority", priority: m[1]?.toLowerCase() === "low" ? "low" : "high" } });
   const e = classifyLine(m[3]!, desk.today, c.ctx);
   return e.start || e.recurrence ? null : { kind: "do", jobs: [{ content: { kind: "create_task", text: e.kind === "task" ? e.title : titleCase(strip(m[3]!)), ...(e.date ? { due: e.date } : {}), priority: m[1]?.toLowerCase() === "low" ? "low" : "high" }, own: true, tool: "create_task" }] };
 }
@@ -748,7 +775,7 @@ async function inProject(t: string, text: string, desk: Desk): Promise<Read | nu
   // It names a task he has: that one is filed there (changeWords.ts), not a second one.
   if (a && (await desk.tasks()).some((x) => !x.data.done && same(x.data.text, said[0]!))) return null;
   const save = (p: { id: string; area?: string }): ProposalContent => ({ kind: "save", plan: said.map((w) => { const e = classifyLine(w, desk.today, {}), title = e.kind === "task" && e.title ? e.title : titleCase(w); return { kind: "task" as const, title, result: { kind: "task" as const, title, projectId: p.id, ...(p.area ? { category: p.area } : {}), ...(e.kind === "task" && e.date ? { date: e.date } : {}) }, write: { raw: text } }; }) });
-  if (hit.length === 1 || (hit.length > 1 && hit[0]!.exact)) { const p = hit[0]!.row; return doing(save({ id: p.id, ...(p.data.category ? { area: p.data.category } : {}) })); }
+  if (hit.length === 1 || (hit.length > 1 && hit[0]!.exact)) { const p = hit[0]!.row; return { kind: "do", jobs: [{ content: save({ id: p.id, ...(p.data.category ? { area: p.data.category } : {}) }), own: true }], whole: true }; }
   if (hit.length > 1) return { kind: "choose", title: "Which Project?", lines: [lineCase(titleCase(said[0]!)), "Nothing saved yet"], options: hit.slice(0, 6).map((h): AskOption => ({ key: h.row.id, label: h.row.data.title, act: keepAct(save({ id: h.row.id, ...(h.row.data.category ? { area: h.row.data.category } : {}) })) })) };
   const title = titleCase(bare(name));
   return { kind: "choose", title: lineCase(`You have no project called ${title}`), lines: [NOTHING], options: [
@@ -795,5 +822,5 @@ export async function alsoDoes(text: string, asked: string, desk: Desk, c: LineC
   const bill = desk.has.ledger ? billIt(t, c) : null, his = bill ? (await billChange(bill.t, text, desk, c, bill.id)) ?? (await billPaid(bill.t, desk, bill.id)) : null;
   if (his) return his;
   return newCard(t, desk, c) ?? (await beforeIt(t, text, desk, c, c.ctx.morning ?? "08:00")) ?? (await remindThat(t, text, desk, c, c.ctx.morning ?? "08:00")) ?? rings(t, text, desk) ?? putOn(t, text, desk, c.ctx.morning ?? "08:00") ?? whenThere(t, text, desk, c.ctx.morning ?? "08:00") ?? hisHours(t, desk) ?? keptFree(t, text, desk) ?? (await newList(t, desk)) ?? (await starts(t, desk)) ?? (await came(text, desk, c)) ?? (await onCard(t, text, desk, c))
-    ?? (await billChange(t, text, desk, c)) ?? (await billPaid(t, desk)) ?? (await savedUp(t, desk)) ?? (await budgetBy(t, desk)) ?? (await budget(t, desk)) ?? (await balance(t, desk)) ?? subscription(t, desk) ?? body(t, desk) ?? ranked(t, desk, c) ?? (await steps(t, desk, c)) ?? (await joins(t, desk));
+    ?? (await billChange(t, text, desk, c)) ?? (await billPaid(t, desk)) ?? (await savedUp(t, desk)) ?? (await budgetBy(t, desk)) ?? (await budget(t, desk)) ?? (await balance(t, desk)) ?? subscription(t, desk) ?? body(t, desk) ?? (await ranked(t, desk, c)) ?? (await steps(t, desk, c)) ?? (await joins(t, desk));
 }

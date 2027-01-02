@@ -10,7 +10,7 @@ import { formatMoney } from "../money/types";
 import { describeRepeat } from "../tasks/reminders";
 import { everyWords, monthlyWords, weekdayOf } from "../shared/rhythm";
 import { titleCase } from "../shared/casing";
-import { spanWords } from "./tools/edits";
+import { forWhat, spanWords } from "./tools/edits";
 
 const REPEATS: Record<string, string> = { weekdays: "Weekdays" };
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -88,6 +88,7 @@ function factRows(p: PlannedSave, names: PlanNames, i: number | null): CardRow[]
   else if (r.recurrence) out.push(only(r.recurrence === "weekdays" ? REPEATS.weekdays! : everyWords(r.interval ?? 1, r.recurrence === "daily" ? "day" : r.recurrence === "weekly" ? "week" : "month")));
   if (r.bill) out.push(only(formatMoney(r.bill.amount, { always: true })));
   if (r.expense) out.push(only(`${formatMoney(Math.abs(r.expense.amountCents) / 100, { always: true })}${cameIn(p) && !r.date ? " Came In" : ""}`));
+  if (r.expense?.what) out.push(only(forWhat(r.expense.what)));
   if (r.estimateMin && p.kind === "task") out.push(only(`${r.estimateMin} Minutes`));
   if (r.priority && p.kind === "task") out.push(only(`${titleCase(r.priority)} Priority`));
   if (p.kind === "event" && r.place) out.push(only(`At ${r.place}`));
@@ -119,7 +120,7 @@ export function sameThings(plan: readonly PlannedSave[]): PlannedSave[][] {
   const out: PlannedSave[][] = [];
   for (const p of plan) {
     const last = out[out.length - 1];
-    if (last && last[0]!.kind === p.kind && last[0]!.title === p.title && !!p.write?.raw && last[0]!.write?.raw === p.write.raw) last.push(p); else out.push([p]);
+    if (last && isReminder(p) && isReminder(last[0]!) && last[0]!.title === p.title && !!p.write?.raw && last[0]!.write?.raw === p.write.raw) last.push(p); else out.push([p]);
   }
   return out;
 }

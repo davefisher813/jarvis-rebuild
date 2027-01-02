@@ -175,7 +175,7 @@ export default function MessageScreen({ client, token, userId, row, account, off
         const opened = await openMessage(token, m.account, m.provider_id);
         if (!alive) return;
         setFetchingBody(false);
-        if (opened.ok) {
+        if (opened.ok && opened.value.message_id === m.id) {
           const again = await readMessage(client, row.id);
           if (!alive) return;
           if (again.ok) m = again.value;

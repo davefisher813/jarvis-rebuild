@@ -1,5 +1,7 @@
+import { useRecentlyDeleted } from "../../shared/RecentlyDeleted";
+import { KIND_TRACKER } from "../../data/useDeleted";
 import type { SampleRows } from "../TrackerService";
-import { isAway, putAway, useAway } from "../../shared/noticeAway";
+import { isAway, putAway, saidAway, useAway } from "../../shared/noticeAway";
 import { SAMPLE_TX_COUNT } from "../trackerSeed";
 import { KindGlyph, RowMark } from "../../shared/anatomy";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -126,6 +128,8 @@ export default function TrackerScreen({ onBack, openNew }: {
   useEffect(() => { void reload(); }, [reload]);
   useLedgerEvents([ENTITY_MONEY_RECEIPT, ENTITY_MONEY_BILL], reload);
   const refresh = useCallback(async () => { await reload(); }, [reload]);
+  // The last line under the accounts and the subscriptions, and the Trash it opens on them (E1, E6).
+  const deleted = useRecentlyDeleted(KIND_TRACKER, "Tracker", `${data.accounts.length}:${data.subs.length}`, () => void reload());
 
   const monthTxs = useMemo(() => inMonth(data.txs, month), [data.txs, month]);
 
@@ -156,6 +160,7 @@ export default function TrackerScreen({ onBack, openNew }: {
     showToast({ message: `${d.txs.length} Sample Transactions Added`, actionLabel: "Undo", onAction: () => void takeSampleOut() });
   };
 
+  if (deleted.page) return deleted.page;
   return (
     <div className="screen ruled">
       <PageHeader title="Tracker" lead="What came in, what went out, and what is left of each budget." back="Finances" onBack={onBack} />
@@ -168,7 +173,7 @@ export default function TrackerScreen({ onBack, openNew }: {
           title="Try It With Sample Data"
           sub={`${SAMPLE_TX_COUNT} Made-Up Transactions`}
           action={{ label: seeding ? "Adding…" : "Add", onClick: () => void runSeed() }}
-          onOpen={() => void runSeed()} onDismiss={() => putAway("money.seed")} />
+          onOpen={() => void runSeed()} onDismiss={() => saidAway(putAway("money.seed"))} dismissButton />
         </div>
       )}
       {hasSample && !isAway("money.sample") && (
@@ -177,7 +182,7 @@ export default function TrackerScreen({ onBack, openNew }: {
           title="This Is Sample Data"
           sub="None of It Is Yours"
           action={{ label: "Remove", onClick: () => void takeSampleOut() }}
-          onOpen={() => setTab("transactions")} onDismiss={() => putAway("money.sample")} />
+          onOpen={() => setTab("transactions")} onDismiss={() => saidAway(putAway("money.sample"))} dismissButton />
         </div>
       )}
       {failed && !loaded && <LoadFailed what="Your Tracker" onRetry={() => void reload()} />}
@@ -193,6 +198,7 @@ export default function TrackerScreen({ onBack, openNew }: {
         <Budgets month={month} onMonth={setMonth} data={data} receipts={recs.receipts} onSaved={refresh} />
       )}
       {!(failed && !loaded) && tab === "subs" && <Subscriptions data={data} onSaved={refresh} />}
+      {(tab === "dashboard" || tab === "subs") && deleted.line}
       <div className="screen-foot" />
     </div>
   );
@@ -299,7 +305,7 @@ function Dashboard({ month, onMonth, txs, receipts, data, onSaved }: {
     showToast({
       message: "Account Deleted",
       actionLabel: "Undo",
-      onAction: async () => { await attemptWrite(() => svc.saveAccount(null, a.data)); await onSaved(); },
+      onAction: async () => { await attemptWrite(() => svc.saveAccount(null, a.data, a.id)); await onSaved(); },
     });
   };
   // Out and the categories are the budget's own sum: payments plus standalone
@@ -1057,7 +1063,7 @@ function Subscriptions({ data, onSaved }: { data: TrackerData; onSaved: () => Pr
     showToast({
       message: "Subscription Deleted",
       actionLabel: "Undo",
-      onAction: async () => { await attemptWrite(() => svc.saveSub(null, sub.data)); await onSaved(); },
+      onAction: async () => { await attemptWrite(() => svc.saveSub(null, sub.data, sub.id)); await onSaved(); },
     });
   };
 

@@ -24,7 +24,7 @@ import { authorize, type Operation } from "../authz/engine";
 import type { Flag } from "../flagList";
 import type { AgentCapability, AgentMode } from "../contracts";
 import {
-  ACTION_OF, GOES_ON_WHEN_STOPPED, INTAKE_SAID, LIMITS, PARAM_SCHEMAS, PROTOCOL_ERRORS, PROTOCOL_VERSION, REQUEST_SCHEMA, isErrorCode, protocolError,
+  ACTION_OF, DELETE_OPERATION, GOES_ON_WHEN_STOPPED, INTAKE_SAID, LIMITS, PARAM_SCHEMAS, PROTOCOL_ERRORS, PROTOCOL_VERSION, REQUEST_SCHEMA, isErrorCode, protocolError, requestPairs, startsARun,
   type AgentMethod, type ErrorCode, type ProtocolError,
 } from "./protocol";
 import { comingIn, connectedAgain, handed, handedAlready, notRead, type Visits } from "./entry";
@@ -196,6 +196,19 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
     }
   }
 
+  // 4d. The digest's pause (migration 0114, his picks K4 and K5): while his daily report stands unread past twelve hours, or could not
+  // be made or sent, a call that STARTS work is refused before any function runs. A database with no 0114 has no such function and
+  // nothing is paused; one that cannot answer refuses, as a tier does: a pause is never assumed lifted.
+  if (startsARun(method, params)) {
+    const held = await deps.rpc("digest_runs_paused", { p_owner: agent.owner_id });
+    if (held.error) {
+      if (!/^(404|PGRST202|42883)$/.test(held.error.code ?? "")) return notNow();
+    } else if (held.data === true) {
+      await deps.rpc("access_denied_record", { p_owner: agent.owner_id, p_connection: agent.connection_id, p_method: method, p_code: "RUNS_PAUSED" }).then(() => undefined, () => undefined);
+      return fail("RUNS_PAUSED", cid);
+    }
+  }
+
   const owner = agent.owner_id;
   const conn = agent.connection_id;
   const p = params as Record<string, unknown>;
@@ -214,6 +227,7 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
   const wake = req.quietRoom || NO_LEAD.has(method) ? null
     : await leadRoom(deps, owner, conn, seat, method);
   const out = method === "room.wait" ? await roomWait(deps, owner, conn, (await entry) ? { ...p, wait_seconds: 0 } : p, cid, began)
+    : method === "knock.wait" ? await knockWait(deps, owner, conn, p, cid, began)
     : await dispatch(method, p, owner, conn, cid, deps);
   await again;
   if (!out.body || typeof out.body !== "object" || Array.isArray(out.body)) return out;
@@ -226,7 +240,7 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
 /** What never leads with the intake: what hands it over or answers it itself, an acknowledgement, what is over the moment it is done, and an app's
  *  own feed, which is no assistant's. */
 const NO_ENTRY: ReadonlySet<AgentMethod> = new Set([
-  "checkin", "intake", "intake.answer", "intake.undo", "intake.section", "room.ack", "wake.open", "connection.revoke", "record.push",
+  "checkin", "intake", "intake.answer", "intake.undo", "intake.section", "room.ack", "wake.open", "knock.wait", "connection.revoke", "record.push",
 ]);
 
 /** The intake this call is to lead with, if its seat is coming in. `claim` says whether it is this call's to hand over, and writes that down. */
@@ -270,14 +284,29 @@ export interface RoomWake { rang: true; messages: unknown[]; cursor: string; nee
  *  came, so no answer is that heavy on either database. `more` is how many are not in this answer: read them with room.read and confirm
  *  them with room.ack. Nothing is confirmed for anyone here. */
 export const ROOM_PAGE = 20;
+/** A page is also bounded in BYTES, not only in count (30 December 2026). A Room message may hold 50,000 characters (0090), so a
+ *  count alone bounds nothing: 200 of them is megabytes in one response, and tonight's reads died mid-transfer at 32,768 bytes
+ *  again and again while small answers to the same door arrived whole. 24,000 leaves room for the rest of the envelope under
+ *  that mark. The newest message is always handed over whole, even when it alone is over the budget: a page never holds nothing. */
+export const ROOM_PAGE_BYTES = 24_000;
+export function roomBytePage<T>(messages: T[], budget: number = ROOM_PAGE_BYTES): { messages: T[]; more: number } {
+  if (messages.length <= 1) return { messages, more: 0 };
+  const enc = new TextEncoder();
+  const sizes = messages.map((m) => enc.encode(JSON.stringify(m) ?? "").length + 1);
+  let total = sizes.reduce((a, b) => a + b, 0);
+  let drop = 0;
+  while (drop < messages.length - 1 && total > budget) { total -= sizes[drop]!; drop++; }
+  return drop ? { messages: messages.slice(drop), more: drop } : { messages, more: 0 };
+}
 export function roomPage<T>(messages: T[], waiting: unknown): { messages: T[]; more: number } {
   const shown = messages.length > ROOM_PAGE ? messages.slice(-ROOM_PAGE) : messages;
   const counted = typeof waiting === "number" && Number.isFinite(waiting) && waiting > 0 ? Math.floor(waiting) : 0;
-  return { messages: shown, more: counted + (messages.length - shown.length) };
+  const page = roomBytePage(shown);
+  return { messages: page.messages, more: counted + (messages.length - shown.length) + page.more };
 }
 
 /** The methods that never lead with the Room under 0083: the wait hands it over itself, an ack is the answer to it. */
-const NO_LEAD: ReadonlySet<AgentMethod> = new Set(["room.wait", "room.ack", "wake.open", "connection.revoke"]);
+const NO_LEAD: ReadonlySet<AgentMethod> = new Set(["room.wait", "room.ack", "wake.open", "knock.wait", "connection.revoke"]);
 
 /** The lead: 0083's delivery when the database has it, and 0080's take only when it does not. A 0083 database with nothing owed
  *  leads with nothing; falling through to the take there would hand the same message over twice. */
@@ -308,7 +337,11 @@ async function takeRoom(deps: GatewayDeps, owner: string, conn: string): Promise
     const r = await deps.rpc("continuity_room_take", { p_owner: owner, p_connection: conn });
     const d = r.data as { messages?: unknown; cursor?: unknown } | null;
     if (r.error || !d || !Array.isArray(d.messages) || !d.messages.length || typeof d.cursor !== "string") return null;
-    return { rang: true, messages: d.messages, cursor: d.cursor };
+    // The same page as 0083's delivery: this fallback was the one hand-over never cut, so a database without 0083 could be
+    // handed the whole backlog at once. What is cut stays owed under 0080's own take only until the cursor moves; the cursor
+    // is the database's, over everything it handed over, exactly as before.
+    const page = roomPage(d.messages as unknown[], undefined);
+    return { rang: true, messages: page.messages, cursor: d.cursor, ...(page.more ? { more: page.more } : {}) };
   } catch {
     return null;
   }
@@ -496,15 +529,26 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
       return answer(r, cid);
     }
     // Phase 3 (migration 0076): execution, never unattended. The capability and the mode were checked above (a request is a proposal).
+    // A DELETE IS ASKED AT ITS OWN DOOR (0121, 2 January 2027): the same ask, card and tap as the three above it, through two functions
+    // of its own, so 0076's are not touched. It is a card or a refusal and never free. A database without 0121 answers as 0076 always
+    // has: the operation is not offered, and an ask for it is refused.
     case "preflight": {
+      if (p.operation === DELETE_OPERATION) {
+        const r = await deps.rpc("continuity_preflight_delete", { p_owner: owner, p_connection: conn, p_work: p.work_id ?? null });
+        if (noSuchFunction(r)) return answer({ data: { operation: DELETE_OPERATION, allowed: false, approval: "none", refused: "NOT_OFFERED", card_lasts_days: 7 }, error: null }, cid);
+        return answer(r, cid);
+      }
       const r = await deps.rpc("continuity_preflight", { p_owner: owner, p_connection: conn, p_operation: p.operation, p_work: p.work_id ?? null });
       return answer(r, cid);
     }
     case "request": {
-      const r = await deps.rpc("continuity_request", {
+      if (!requestPairs(p.operation, p.payload)) return fail("INVALID_PAYLOAD", cid);
+      const del = p.operation === DELETE_OPERATION;
+      const r = await deps.rpc(del ? "continuity_request_delete" : "continuity_request", {
         p_owner: owner, p_connection: conn,
-        p_request: { request_id: p.request_id, operation: p.operation, payload: p.payload, ...(p.work_item_id ? { work_item_id: p.work_item_id } : {}), ...(p.reason ? { reason: p.reason } : {}) },
+        p_request: { request_id: p.request_id, operation: p.operation, payload: p.payload, ...(p.work_item_id ? { work_item_id: p.work_item_id } : {}), ...(p.reason ? { reason: p.reason } : {}), ...(typeof p.alternative === "string" && p.alternative.trim() ? { alternative: p.alternative.trim() } : {}) },
       });
+      if (del && noSuchFunction(r)) return fail("SCOPE_DENIED", cid);
       return answer(r, cid, 202);
     }
     case "request.status": {
@@ -531,8 +575,17 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
       // THE INTAKE LEADS (Dave, 24 December 2026): the first thing in what an assistant is handed, every time, before its own work. Read
       // after the check-in itself answered, so a refused connection learns nothing of his day, and it can never fail the check-in.
       const intake = await handOver(deps, owner, conn, p);
+      // THE CHECK-IN'S ROOM IS A PAGE TOO (30 December 2026). jarvis_hub_waiting hands over everything since the connection's
+      // cursor with no limit at all, and the cursor only moves when a check-in lands, so a connection whose answers keep dying
+      // in transit faces a bigger payload on every retry. The newest page is handed over and the rest is counted in room_more;
+      // nothing is lost to the Room itself: room.read reads by time, not by the check-in cursor.
+      // 0109 (2 January 2027) cuts the list in the database too, to the newest 50, and says how many older ones it left out (`room_more`);
+      // what the byte page leaves out here is added to that, so the one number is everything not handed over. Without 0109 it is as it was.
+      const waiting = (out.body as { room?: unknown }).room;
+      const older = Number((out.body as { room_more?: unknown }).room_more) || 0;
+      const page = Array.isArray(waiting) ? roomBytePage(waiting) : null;
       // How receipt works, handed over at the first touch (Dot, 22 December: "My checkin does not advertise an ACK method or seat").
-      return { ...out, body: { intake, ...(out.body as Record<string, unknown>), receipt: ROOM_RECEIPT } };
+      return { ...out, body: { intake, ...(out.body as Record<string, unknown>), ...(page && page.more ? { room: page.messages, room_more: page.more + older } : {}), receipt: ROOM_RECEIPT } };
     }
     case "intake": {
       return { status: 200, body: { protocol_version: PROTOCOL_VERSION, intake: await handOver(deps, owner, conn, p) } };
@@ -574,9 +627,19 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
     case "room.read": {
       const r = await deps.rpc("continuity_room_read", { p_owner: owner, p_connection: conn, p_since: p.since ?? null, p_limit: p.limit ?? 50 });
       await markSeen(deps, owner, conn, newestAt((r.data as { messages?: unknown } | null)?.messages));
-      return answer(r, cid);
+      const out = answer(r, cid);
+      if (out.status !== 200) return out;
+      // A read is bounded in bytes as well as in count (30 December 2026): the limit caps the messages at 200, and one message
+      // may be 50,000 characters, so a lawful read could still answer with megabytes and die in transit, as tonight's did.
+      // The newest messages are handed over within ROOM_PAGE_BYTES and the rest is counted in `more`; the mark above moved
+      // over everything the function returned, exactly as a read at the limit already did.
+      const list = (r.data as { messages?: unknown } | null)?.messages;
+      if (!Array.isArray(list)) return out;
+      const page = roomBytePage(list);
+      return page.more ? { ...out, body: { ...(out.body as Record<string, unknown>), messages: page.messages, more: page.more } } : out;
     }
     case "room.wait":
+    case "knock.wait":
       return fail("UNAVAILABLE", cid); // answered before the switch: it needs to know when the call began
     case "connection.revoke":
       // A person revokes, from JARVIS, signed in as themselves. An agent
@@ -594,6 +657,25 @@ const ROOM_RECEIPT = {
   seat: "Leave it out unless two runtimes share this key; acknowledge with the seat that was handed the message",
   rule: "Only ids acknowledge, never the cursor; an unacknowledged message is handed over again, so deduplicate by id",
 } as const;
+
+// THE POLL DOOR'S PICKUP (0110, 29 December 2026). An assistant that runs on its own machine cannot be started by any server: its loop asks
+// here, "is a knock waiting for me?", and the call is held open like room.wait so the answer comes the moment one is. Each look is one
+// short call to the database (continuity_knock_wait), which marks the knock picked up and writes the time down; the pause between two
+// looks is here, so a waiting machine keeps nothing open in the database. It answers which message to read and grants nothing: the message
+// is still handed over and confirmed by the seat itself, as every message is. A database without 0110 answers UNAVAILABLE.
+async function knockWait(deps: GatewayDeps, owner: string, conn: string, p: Record<string, unknown>, cid: string, began: number): Promise<GatewayResponse> {
+  const now = () => (deps.now ? deps.now() : new Date()).getTime();
+  const until = Math.min(now() + (deps.sleep ? ((p.wait_seconds as number | undefined) ?? 0) : 0) * 1000, began + LIMITS.waitEndsMs);
+  for (;;) {
+    const r = await deps.rpc("continuity_knock_wait", { p_owner: owner, p_connection: conn, p_seat: typeof p.seat === "string" ? p.seat : "" });
+    if (r.error) return fail("UNAVAILABLE", cid);
+    const body = r.data as { waiting?: unknown; door?: unknown } | null;
+    // A knock, a refusal, no door to wait at, or the time is up: the answer as the database gave it.
+    if (errorOf(r.data) || !body || body.waiting === true || body.door !== true || now() + KNOCK_LOOK_MS > until || !deps.sleep) return answer(r, cid);
+    await deps.sleep(KNOCK_LOOK_MS);
+  }
+}
+const KNOCK_LOOK_MS = 1000;
 
 interface RoomMessage { id: string; from_connection: string | null; at: string }
 
@@ -708,6 +790,11 @@ function operationOf(method: AgentMethod, surface: unknown): Operation | null {
     case "request": return "propose";
     default: return null;
   }
+}
+
+/** The database has no such function (a migration not applied yet): PostgREST's 404, or its own code where a caller passes it through. */
+function noSuchFunction(r: RpcResult): boolean {
+  return !!r.error && /^(404|PGRST202|42883)$/.test(r.error.code ?? "");
 }
 
 function answer(r: RpcResult, cid: string, okStatus = 200): GatewayResponse {
