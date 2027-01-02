@@ -1035,6 +1035,12 @@ body:has(.focus-screen) .toast-dock { order: 1; transform: translateY(calc(-1 * 
    column, which is sized to its content: the chip made that column the whole row and the title was left a one-letter strip down the right edge. It
    takes the title's column, under the title, like every other row's second line. */
 .block-held-col > .r-k { grid-column: 2; min-width: 0; }
+/* PENDING ON A HELD TASK (M096, fine:48; Dave, 28 December 2026). The mark is the next line of the title's column for the same reason the chip is:
+   a child of this grid with no column of its own lands in the ring's and takes the row. Its words start at the title's edge. */
+.block-held-col > .row-ctx { grid-column: 2; justify-self: start; padding-left: 0; text-align: left; }
+/* The same mark on an event, a proposed row and a protected block: a line of the row's body, under the title, never a column beside it (at the
+   row's end it left a long title 159 of 346 at 390; laws/wholeDayRender.test.ts measures it). */
+.sched-body > .row-ctx { display: block; padding-left: 0; text-align: left; }
 
 /* MERGE B + I3 (2026-08-24). The band under the Now head, and the line that
    admits an empty evening. Quiet by design: the accent on the head above is

@@ -27,11 +27,6 @@ export function pickMimeType(): string {
   return "";
 }
 
-/** Asks for the microphone and starts recording. Rejects with the browser's own error name ("NotAllowedError", "NotFoundError"). */
-export async function startRecording(opts: { maxSeconds?: number; onAutoStop?: () => void } = {}): Promise<Recording> {
-  return recordStream(await navigator.mediaDevices.getUserMedia({ audio: true }), opts);
-}
-
 /** Records a microphone that is already open. `keepOpen` leaves the microphone on when the clip ends: it belongs to whoever opened it (speech/mic.ts). */
 export function recordStream(stream: MediaStream, opts: { maxSeconds?: number; onAutoStop?: () => void; keepOpen?: boolean } = {}): Recording {
   const mime = pickMimeType();

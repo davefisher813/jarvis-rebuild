@@ -132,7 +132,7 @@ export default function AllTasksPage({ groups, waiting, today, loading, loadFail
             {groups.waiting.length > 0 && list(groups.waiting)}
             {waiting.length > 0 && (
               <div className="pad-x"><div className="core-lines">
-                {/* A WAITING LINE SWIPES LIKE THE TASKS AROUND IT (Dave, 28 December 2026: "swipe actions ... On all items that make sense"): right is
+                {/* A WAITING LINE SWIPES LIKE THE TASKS AROUND IT (his swipe order of 28 December 2026): right is
                     its one finish, Handled, the same act as Mark Handled on the sheet its tap opens, with that act's Undo. No left: it has no delete. */}
                 {waiting.map((w) => (
                   <GymSwipeRow key={w.id} name={titleCase(w.data.title)} enabled={!sel.active}

@@ -18,6 +18,7 @@ import { linksOf } from "../decisions/types";
 import { effectiveDay } from "../decisions/scope";
 import { readSpan } from "../chat/askSpan";
 import { addDays } from "../schedule/calendar";
+import { amountsHidden, HIDDEN_AMOUNT } from "../money/amountView";
 
 export interface Doc {
   kind: string; id: string; label: string;
@@ -244,7 +245,8 @@ function score(doc: Doc, words: readonly string[], phrase: string, near: boolean
   if (inLabel < words.length || doc.matched) {
     const best = per.indexOf(Math.max(0, ...per));
     const at = per[best]! > 0 ? best : doc.matched ? fields.findIndex((x) => x.name === "Email") : -1;
-    if (at >= 0) line = `${fields[at]!.name}: ${snippet(fields[at]!.text)}`;
+    // fine:88 (28 December 2026): an amount is still FOUND by its number while amounts are hidden; the line that says why does not say it back.
+    if (at >= 0) line = `${fields[at]!.name}: ${fields[at]!.name === "Amount" && amountsHidden() ? HIDDEN_AMOUNT : snippet(fields[at]!.text)}`;
   }
   return { score: total, ...(line ? { line } : {}) };
 }

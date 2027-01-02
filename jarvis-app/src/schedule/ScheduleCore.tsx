@@ -92,7 +92,7 @@ export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenE
           is a line here with its day, soonest first, and opens the same sheet. With none, the head is not drawn. */}
       {later.length > 0 && (
         <CoreSection title="Later">
-          {/* A LATER EVENT SWIPES AS TODAY'S DO (Dave, 28 December 2026: "We should have swipe actions in Haigen. On all items that make sense."):
+          {/* A LATER EVENT SWIPES AS TODAY'S DO (his swipe order of 28 December 2026; the words are in docs/catalog/builders/H.md):
               left is Delete, the caller's own delete, which asks once by name and offers Undo, as on the event's own sheet. Every one here is
               a one-time event, so there is never a day to skip; and an event has no done, so the line does not move right. */}
           {later.map((e) => (

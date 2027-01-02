@@ -100,7 +100,7 @@ export default function TrashPage({ onBack, back = "System", kind, target }: { t
       {!failed && rows && rows.length > 0 && <>
         <Head label={only ? `Deleted ${MANY[only] ?? "Items"}` : "Deleted"} count={rows.length} />
         <Card>
-          {/* A SWIPE RIGHT RESTORES (Dave, 28 December 2026: "We should have swipe actions in Haigen. On all items that make sense."). The same
+          {/* A SWIPE RIGHT RESTORES (his swipe order of 28 December 2026; the words are in docs/catalog/builders/H.md). The same
               Restore the line's own sheet leads with, one gesture sooner; it says what it restored, and the thing is back on its own list, where
               its delete (and that delete's Undo) is the way back. Delete Forever has no Undo, so it is never a swipe: it stays on the sheet. */}
           {rows.map((e) => <GymSwipeRow key={e.id} name={lineCase(nameOf(e))} complete={{ label: "Restore", run: () => putBack(e) }}

@@ -22,7 +22,7 @@ const sweep = (run: () => void | Promise<void> = () => {}): Problem => ({
   parts: ["Couldn't Move Yesterday's Tasks", "1 Task Did Not Move"],
   action: { label: "Retry", run },
 });
-const incident: Problem = { key: "connection", notice: "conn", sign: "", parts: ["Gmail Needs Reconnecting", "dave.fisher@icloud.com"], onOpen: () => {}, action: { label: "Reconnect", run: () => {} } };
+const incident: Problem = { key: "connection", notice: "conn", sign: "", parts: ["Gmail Needs Reconnecting", "coach@example.com"], onOpen: () => {}, action: { label: "Reconnect", run: () => {} } };
 
 describe("ProblemRow: one amber row, the Email strip", () => {
   it("draws nothing when nothing is wrong", () => {
@@ -52,11 +52,11 @@ describe("ProblemRow: one amber row, the Email strip", () => {
 
   it("an address may break after an @ or a dot, and its words stay whole", () => {
     render(<ProblemRow problems={[incident]} />);
-    const address = screen.getByText("dave.fisher@icloud.com");
+    const address = screen.getByText("coach@example.com");
     expect(address).toHaveClass("conn-strip-part");
     // <wbr> adds no character: what is read, copied and searched is the address itself.
     expect(address.querySelectorAll("wbr").length).toBeGreaterThanOrEqual(2);
-    expect(address.textContent).toBe("dave.fisher@icloud.com");
+    expect(address.textContent).toBe("coach@example.com");
     // A line of words with nothing to break at has none.
     expect(screen.getByText("Gmail Needs Reconnecting").querySelector("wbr")).toBeNull();
   });
@@ -67,7 +67,7 @@ describe("ProblemRow: one row only", () => {
     const { container, rerender } = render(<ProblemRow problems={[incident, sweep()]} />);
     expect(container.querySelectorAll(".conn-strip")).toHaveLength(1);
     const parts = () => [...container.querySelectorAll(".conn-strip-part")].map((p) => p.textContent);
-    expect(parts()).toEqual(["Gmail Needs Reconnecting", "dave.fisher@icloud.com", "1 More"]);
+    expect(parts()).toEqual(["Gmail Needs Reconnecting", "coach@example.com", "1 More"]);
     expect(screen.queryByText("Couldn't Move Yesterday's Tasks")).toBeNull();
     // The verb on the row is the first problem's.
     expect(screen.getByRole("button", { name: "Reconnect" })).toBeInTheDocument();

@@ -3,6 +3,10 @@ import YourDay from "../today/YourDay";
 import { RowChipWordsContext } from "../schedule/screens/rowChip";
 import { setCategoryRegistry } from "../shared/categories";
 import type { EventItem } from "../schedule/types";
+import { NotesProvider } from "../data/NotesProvider";
+import { makeStore } from "../data/store";
+import { publishHeld } from "../data/heldRows";
+import type { ItemData, QueuedOp } from "@core";
 import "../styles/jarvis-design-system.css";
 import "../styles/uniformity.css";
 import "../styles/components.css";
@@ -32,10 +36,17 @@ const blocks = [
   task("t3", "Stretch", "11:00", "11:15", ""),
   task("t4", "Write Up The Weekly Notes", "14:00", "14:30", "c-work"),
 ];
+// STILL ON THE PHONE (M096, fine:48; Dave, 28 December 2026: "Pending on day card rows"). One row of every kind wears the mark, as it does while a
+// save has not reached the server: an event (the long title, the row with the least room), a task held in the block, the loose proposed row and the
+// block itself. The other rows of each kind do not, so both states are measured side by side.
+const held = (id: string, patch: ItemData): QueuedOp => ({ op: "update", id, ownerId: "bench", patch, queuedAt: Date.now() });
+publishHeld([held("e2", { start: "13:00" }), held("t2", { due: TODAY }), held("t4", { due: TODAY }), held("routine-bench", { protectedBlocks: [{ id: "blk-deep" }] })]);
+const store = makeStore();
 const noop = () => {};
 const words = { event: () => null, task: (id: string) => (id === "t1" ? "Gamepad Studio Launch Plan" : null) };
 
 createRoot(document.getElementById("root")!).render(
+  <NotesProvider userId="bench" store={store}>
   <div className="screen ruled">
     <RowChipWordsContext.Provider value={words}>
       <YourDay
@@ -47,5 +58,6 @@ createRoot(document.getElementById("root")!).render(
         proposed={{ blocks, openId: null, onToggle: noop, onDuration: noop, onDrop: noop, onOpen: noop }}
       />
     </RowChipWordsContext.Provider>
-  </div>,
+  </div>
+  </NotesProvider>,
 );
