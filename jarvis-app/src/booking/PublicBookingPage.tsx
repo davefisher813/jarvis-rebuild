@@ -3,6 +3,7 @@ import { clock12 } from "../shared/clock";
 import { CoreLine, CoreSection, PageHero } from "../core/CorePage";
 import { lineMark } from "../shared/lineIcons";
 import SkeletonScreen from "../shared/SkeletonScreen";
+import { zoneSays } from "./zoneWords";
 
 // THE BOOKING PAGE (Track 3, 2026-09-19). What a stranger sees.
 //
@@ -140,7 +141,7 @@ export default function PublicBookingPage({ slug, fetchImpl = fetch }: { slug: s
         </div>
         {/* The meeting under its own name: the time in ink, and whose clock it is as the line's one grey (§AK, 2026-09-26). */}
         <CoreSection title={m.name}>
-          <CoreLine mark={lineMark("booking")} title={`${dayLabel(m.startMs)}, ${timeLabel(m.startMs)} to ${timeLabel(m.endMs)}`} facts={[localZone() || m.timezone]} />
+          <CoreLine mark={lineMark("booking")} title={`${dayLabel(m.startMs)}, ${timeLabel(m.startMs)} to ${timeLabel(m.endMs)}`} facts={[zoneSays(localZone() || m.timezone)]} />
         </CoreSection>
         <div className="screen-foot" />
       </div>
@@ -166,7 +167,7 @@ export default function PublicBookingPage({ slug, fetchImpl = fetch }: { slug: s
           only when it is another one. */}
       <div className="pagehead">
         <PageHero kicker={`${link.durationMin} Minutes`} title={link.name}
-          lead={`Times are shown in ${zone || "your own time zone"}${zone && zone !== link.timezone ? ` and booked in ${link.timezone}` : ""}.`} />
+          lead={`Times are shown in ${zoneSays(zone) || "your own time zone"}${zone && zone !== link.timezone ? ` and booked in ${zoneSays(link.timezone)}` : ""}.`} />
       </div>
       {/* THE REASON OUTLIVES THE CHOICE. When the server says the
           slot went, the pick is dropped so nobody confirms a time
