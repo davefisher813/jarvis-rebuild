@@ -88,10 +88,10 @@ describe("a project opened from an area reached from Life", () => {
       if (!el) throw new Error("no way back yet");
       return el;
     }, { timeout: 8000 });
-    // The project's own back says Life, never Brain; the shell's bottom pill is the way Home (Alfred's live check,
-    // 2026-12-19: "Every page gets the bottom back pill").
+    // The project's own back names the Life place, never Brain; the shell's bottom pill is the way Home (Alfred's live check,
+    // 2026-12-19: "Every page gets the bottom back pill"). The place's word is the menu's, All Areas (E12, 28 December 2026).
     expect(pill.textContent).not.toBe("Brain");
-    expect(pill.textContent).toBe("Life");
+    expect(pill.textContent).toBe("All Areas");
     expect(document.querySelector(".return-pill")?.textContent).toBe("Conversation");
   }, 40_000);
 });

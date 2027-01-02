@@ -117,7 +117,8 @@ describe("design picks", () => {
   it("Pages Moved Over names Full Day on its own line, and every line there has its icon", async () => {
     show(fake().client);
     await screen.findAllByText(PICK_WORDS.yours);
-    const names = ["Full Day", "Writing Screens", "Screens in Use", "Pages Other People See", "Error and Admin Screens"];
+    // Four since 29 December 2026: the pages a visitor sees and the admin page wear the picks now, so they left the list.
+    const names = ["Full Day", "Writing Screens", "Screens in Use", "Loading and Error Screens"];
     for (const n of names) expect(screen.getByText(n, { selector: ".core-line-title" }).closest(".core-line")!.querySelector(".core-line-glyph svg"), n).not.toBeNull();
     // Dave's ruling, by Alfred the same evening: Full Day is an exception by that name, so it stands with the pages that are not held to the picks.
     expect(NOT_MOVED.map((n) => n.name)).toEqual(names);

@@ -2,7 +2,7 @@ import WebAlertNote from "../../shared/WebAlertNote";
 import { KindGlyph } from "../../shared/anatomy";
 import CalendarReview from "./CalendarReview";
 import { createPortal } from "react-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { nudgeViewport } from "../../shared/viewport";
 import type { ColorSlot } from "../../categories/types";
 import { suggestFor, loadBlendMemory, blockKind, type Fit } from "../blend";
@@ -25,9 +25,10 @@ import { BUFFER_CHOICES, TRAVEL_CHOICES, leaveByOf, travelFor, type TravelMemory
 import Provenance from "../../shared/ProvenanceLine";
 import type { Source } from "../../shared/provenance";
 import HeadMenu from "../../shared/HeadMenu";
+import { zoneOptions } from "../zonePick";
 import { onPressKey } from "../../shared/pressable";
 import { Tile, fieldDoor } from "../../shared/FormSheet";
-import { Calendar, Tag, Hourglass, Shuffle, Timer, Link2, FileText, User, Plus, FolderKanban, Brain, ArrowUp } from "../../shared/icons";
+import { Calendar, Clock, Tag, Hourglass, Shuffle, Timer, Link2, FileText, User, Plus, FolderKanban, Brain, ArrowUp } from "../../shared/icons";
 import { CalendarGlyph, ClockGlyph, RepeatGlyph, PinGlyph, BarbellGlyph, BellGlyph } from "../../shared/glyphs";
 import { spanLabel } from "../../shared/duration";
 import { draftStore } from "../../shared/draftStore";
@@ -92,6 +93,8 @@ export interface EventDraft {
   category: string;
   location: string;
   recurrence: EventRecurrence;
+  // fine:37: the zone the event happens in, "" for his own clock. The time on the sheet is always his own clock's.
+  zone?: string;
   // N3: the last day the series runs, inclusive. "" means forever, which is
   // what every repeat used to be.
   until?: string;
@@ -302,6 +305,8 @@ export default function EventSheet({
   const [url, setUrl] = useState(initial?.url ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [remindMin, setRemindMin] = useState<number | null>(initial?.remindMin ?? null);
+  const [zone, setZone] = useState(initial?.zone ?? "");
+  const zones = useMemo(() => zoneOptions(initial?.zone ?? ""), [initial?.zone]);
   const [until, setUntil] = useState(initial?.until ?? "");
   const untilBad = recurrence !== "none" ? untilError(date, until) : null;
   const [scope, setScope] = useState<EventScope>("series");
@@ -360,6 +365,8 @@ export default function EventSheet({
       ...(place && travelMin !== null ? { travelMin } : {}),
       ...(place && travelMin !== null && bufferMin !== null ? { bufferMin } : {}),
       ...(remindMin !== null ? { remindMin } : {}),
+      // Only when it was set or is being taken off: an event that never had one is written exactly as before.
+      ...(zone || initial?.zone ? { zone } : {}),
       ...(forgetTravel ? { forgetTravel: true } : {}),
       // The link rides only where its row rendered (sheetFields law: a
       // hidden row must not write its empty default over a real value).
@@ -722,6 +729,14 @@ export default function EventSheet({
               <Tile tone="pink"><PinGlyph /></Tile>
               <div className="conn-name">Place</div>
               <input className="xs-input xs-field" placeholder="Optional" aria-label="Location" value={location} onChange={(e) => setLocation(e.target.value)} />
+            </div>
+            {/* THE ZONE IT HAPPENS IN (his pick, fine:37, "Local with event zone if different"). The time above stays his own clock's;
+                a place on another clock is named here, and the event's page then says that clock's time beside his. */}
+            <div {...fieldDoor} className="row xs-row">
+              <Tile tone="sky"><Clock className="ic" /></Tile>
+              <div className="conn-name">Time Zone</div>
+              <HeadMenu variant="value" ariaLabel="Time Zone" value={zone} off={zone === ""} search="Search Places"
+                options={zones} onPick={setZone} />
             </div>
             {/* LEAVE BY (UP-CORE-07, 2026-09-05). "Parents driving to
                 practice and execs crossing town pay for the one number

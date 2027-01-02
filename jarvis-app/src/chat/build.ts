@@ -12,6 +12,7 @@ import { classifyLine } from "../paste/deterministic";
 import { onlyWhen } from "../paste/when";
 import { titleCase, lineCase } from "../shared/casing";
 import { addDays, fmtTime, isAllDay } from "../schedule/calendar";
+import { morningTime } from "../tasks/quickReminder";
 import type { ChatCommand } from "./commands";
 import type { Suggested } from "./commitments";
 import { slotWords, type Slot } from "./eventChange";
@@ -72,11 +73,29 @@ export function trackOf(text: string, c: Suggested, people: readonly Person[], t
   return { kind: "track", side: c.side, what: whole, title: titleCase(whole), who: person?.data.name ?? c.who, ...(person ? { personId: person.id } : {}), ...(read.date ? { due: read.date } : {}), said: text, at };
 }
 
+/** THE OTHER KIND (Dave, 28 December 2026: "Everything should be EASY for users"). A thing to do on a day is said the same way whether he wants it on his
+ *  list or wants to be told: "call the vet Friday" is a task and "remind me Friday to call the vet" a reminder, and a person who got the one and wanted
+ *  the other had to delete it and say it again. One tap beside Undo makes that one record the other kind, with its own line and its own Undo. Only for a
+ *  thing with a day, no hour of its own and no repeat: with no day there is nothing to ring for, and an alarm, a timer and one that repeats were plainly
+ *  asked for as they are. */
+function otherKind(kind: string, r: NonNullable<PlannedSave["result"]>, made: { kind: string; id: string }): { label: string; act: string } | null {
+  if (kind !== "task" || made.kind !== "task" || r.recurrence || r.bill) return null;
+  const items = [{ id: made.id, title: r.title }], ring = r.reminder;
+  if (ring) {
+    // Asked to be rung at an hour, it is plainly a reminder: a task holds no hour. With a day and no hour said it rings at his morning, and that is the one
+    // that was a thing to do on a day. One with no time at all has no day either.
+    const on = ring.startDate ?? r.date;
+    return on && ring.repeat?.kind === "once" && ring.scheduleKind !== "unscheduled" && ring.time === morningTime() ? { label: "Make It a Task", act: keepAct({ kind: "edit", of: "task", items, set: { act: "unring", due: on } }) } : null;
+  }
+  return r.date ? { label: "Make It a Reminder", act: keepAct({ kind: "edit", of: "task", items, set: { act: "remind", time: r.start ?? morningTime(), date: r.date } }) } : null;
+}
+
 /** AM OR PM, WHEN HE SAID NEITHER. The likelier one is saved at once, never a question in his way, and this is the other one: one tap beside
  *  Undo makes it that. `made`: the record that was just written. Null when nothing was guessed. */
 export function flipOf(c: ProposalContent, made: { kind: string; id: string } | undefined): { label: string; act: string } | null {
   const p = c.kind === "save" && c.plan.length === 1 ? c.plan[0]! : null, r = p?.result, alt = p?.alt;
-  if (!p || !r || !alt || !made) return null;
+  if (!p || !r || !made) return null;
+  if (!alt) return otherKind(p.kind, r, made);
   const label = `Make It ${clock(alt.start)}`;
   if (r.reminder) return { label, act: keepAct({ kind: "edit", of: "task", items: [{ id: made.id, title: r.title }], set: { act: "remind", time: alt.start, ...(!r.reminder.repeat || r.reminder.repeat.kind === "once" ? { date: alt.date ?? r.reminder.startDate ?? r.date ?? "", from: r.reminder.startDate ?? r.date ?? "" } : {}) } }) };
   if (p.kind !== "event" || !r.date || !r.start) return null;

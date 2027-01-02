@@ -1,5 +1,5 @@
 import { KindGlyph } from "../../shared/anatomy";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import EntityStar, { useRemember } from "../../shared/EntityStar";
 import PendingMark from "../../shared/PendingMark";
 import RowMenuButton from "../../shared/RowMenuButton";
@@ -94,7 +94,10 @@ export default function PeopleListPage({
   onBack,
   loadFailed = false,
   onRetryLoad,
+  foot,
 }: {
+  /** The list's last line (E1): its own Recently Deleted, when there is something in it. */
+  foot?: ReactNode;
   /** The first read failed and nothing is on screen: the page says so, with Retry (shared/LoadFailed), where it said "No One Here Yet". */
   loadFailed?: boolean;
   onRetryLoad?: () => void;
@@ -285,6 +288,7 @@ export default function PeopleListPage({
         </div></div>
         </>
       )}
+      {!loadFailed && foot}
     </div>
   );
 }

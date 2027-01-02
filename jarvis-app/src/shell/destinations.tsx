@@ -34,7 +34,10 @@ export const DESTINATIONS: Destination[] = [
   // levels now, and the daily path still lands on tasks. The icon is the
   // list because that is what opens. Saved bars holding "tasks" or "bigger"
   // migrate below.
-  { key: "life", label: "Life", Icon: ListChecks },
+  // THE WORD IS THE MENU'S (E12, the easy-for-users list of 28 December 2026: "A back button names a place the menu also names"). The
+  // tab was called Life while there was a tab bar; the page and its menu line are All Areas now, and a back that said "Life" named a
+  // place no line of the menu has.
+  { key: "life", label: "All Areas", Icon: ListChecks },
   { key: "schedule", label: "Schedule", Icon: Calendar },
   { key: "brain", label: "Brain", Icon: Brain },
   // NOTES MOVES INTO THE BRAIN (remodel stage 4, Alfred's audit 2026-12-19, item 18: "Notes are memory. HAiGEN keeps them in the

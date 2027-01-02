@@ -1,3 +1,4 @@
+import { amountsHidden } from "./amountView";
 import { kindMark, RowMark, KindGlyph } from "../shared/anatomy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PageHeader from "../shared/PageHeader";
@@ -718,7 +719,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
         // His own typed names are SHOWN in Title Case and stored as typed (the whole casing rule, 2026-09-26).
         const title = titleCase(b.data.text);
         return (
-          <MoneyRow key={b.id} name={title}
+          <MoneyRow key={b.id} id={b.id} name={title}
             verb={canPay ? payVerb(pay) : null}
             complete={canPay ? { label: "Paid", run: pay } : null}
             onDelete={() => askBill(b)}
@@ -1117,7 +1118,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
                   const add = () => setSaveInto(g.id);
                   const title = titleCase(g.data.title);
                   return (
-                    <MoneyRow key={g.id} name={title} className="goal-row-ruled"
+                    <MoneyRow key={g.id} id={g.id} name={title} className="goal-row-ruled"
                       verb={{ label: "Add", icon: PLUS, run: add }}
                       menu={[{ label: "Add Money", onPick: add }]}
                       onOpen={add}>
@@ -1130,7 +1131,8 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
                             as typed (the whole casing rule, 2026-09-26). */}
                         <span className="task-name">{title}</span>
                         <div className="r-k"><span className="r-goal r-cat">{lineCase(savingsLine(g.data.moneyTarget!, g.data.saved))}</span></div>
-                        {savedTotal(g.data.saved) > 0 && (
+                        {/* With amounts hidden (fine:88) the bar goes too: how far along a saving goal is, is the amount in another form. */}
+                        {savedTotal(g.data.saved) > 0 && !amountsHidden() && (
                           <div className="bp-bar"><div className="bp-bar-fill" style={{ width: Math.max(2, savingsPct(g.data.moneyTarget!, g.data.saved)) + "%" }} /></div>
                         )}
                       </div>

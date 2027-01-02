@@ -62,6 +62,32 @@ async function mount(over: Partial<AdminService> = {}) {
 }
 
 describe("AdminPanel follows the catalog", () => {
+  // THE SIGNED LOOK (D3 A, D4 A, D5 B; the page left the debt list in core/exceptions.ts on 29 December 2026).
+  it("opens with its name large and one sentence, and every count and account is a line with its icon, in no box", async () => {
+    const { container } = await mount();
+    expect(norm(container.querySelector(".core-title")!)).toBe("Admin");
+    expect(norm(container.querySelector(".core-lead")!)).toBe("Who uses HAiGEN, what it costs and what has gone wrong.");
+    expect(container.querySelector(".nav-large, .adm-tile, .adm-grid")).toBeNull();
+    // Every list stands on the page: the kit's ruled card, which draws no box.
+    for (const c of container.querySelectorAll(".screen > .pad-x > .card")) expect(c).toHaveClass("list-card-ruled");
+    const rows = [...container.querySelectorAll(".screen .card .row")];
+    expect(rows.length).toBeGreaterThan(20);
+    for (const r of rows) expect(r.firstElementChild!.matches(".core-line-glyph") && !!r.firstElementChild!.querySelector("svg"), norm(r)).toBe(true);
+    // A count's number is ink at the right of its line, never the line's grey.
+    const users = [...container.querySelectorAll(".set-row")].find((r) => norm(r.querySelector(".conn-name")!) === "Users")!;
+    expect(norm(users.querySelector(".row-value .fact b")!)).toBe("2");
+  });
+
+  it("the three states before the page opens wear the same head, each with one sentence", () => {
+    for (const probe of ["checking", "error", "no"] as const) {
+      const v = render(<AdminPanel isAdmin={false} probe={probe} source={source()} />);
+      expect(norm(v.container.querySelector(".core-title")!), probe).toBe("Admin");
+      expect(norm(v.container.querySelector(".core-lead")!), probe).toMatch(probe === "checking" ? /^Checking your access…$/ : /^Who uses HAiGEN/);
+      expect(v.container.querySelector(".card, .nav-large"), probe).toBeNull();
+      v.unmount();
+    }
+  });
+
   it("every section head is the one .sh2 head with its count, and there is no second head style", async () => {
     const { container } = await mount();
     const heads = [...container.querySelectorAll(".sh2")].map((h) => norm(h.querySelector(".t")!));
@@ -97,7 +123,8 @@ describe("AdminPanel follows the catalog", () => {
   it("every tile label, count, plan and grey line the panel writes is Title Case", async () => {
     const { container } = await mount();
     const bad: string[] = [];
-    for (const el of container.querySelectorAll(".adm-label, .fact, .empty-title, .empty-sub, .list-floor, .adm-banner")) {
+    // A count is a line of the settings kit since 29 December 2026 (it was a boxed tile): its name is the line's own .conn-name.
+    for (const el of container.querySelectorAll(".set-row .conn-name, .fact, .empty-title, .empty-sub, .list-floor, .adm-banner")) {
       const t = norm(el);
       if (/^[\w.+-]+@[\w.-]+$/.test(t) || /^[a-f0-9]{7}$/.test(t)) continue;
       if (lineCase(t) !== t) bad.push(`${el.className}: "${t}" should be "${lineCase(t)}"`);

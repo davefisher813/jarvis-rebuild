@@ -42,6 +42,7 @@ import { morningTime } from "../../tasks/quickReminder";
 import { taskFields } from "../again";
 import type { OwnWrites } from "./carryOut";
 import type { DeletedOf } from "./changes";
+import type { TrashService } from "../../data/trash";
 import type { OtherChange } from "./otherChanges";
 import type { WriteDeps } from "./execute";
 
@@ -53,6 +54,8 @@ export interface OwnServices {
   today: () => string;
   gym: () => GymService | null;
   waiting: () => WaitingService | null;
+  /** What he deleted and can still take back. Absent where nothing keeps a copy (a test with no provider): a restore then says it is not there. */
+  trash?: () => Pick<TrashService, "list" | "restore"> | null;
   /** What can be deleted by its name. Asked for at the moment of the change; absent where that kind is not reached from here. */
   kept: { notes: NotesService; projects?: ProjectsService; goals?: GoalService; people?: PeopleService; ledger?: LedgerService; strands?: StrandsService; memory?: BrainMemoryService; areas?: CategoriesService; tracker?: TrackerService; accounts?: MoneyService; metrics?: MetricsService; routine?: RoutineService };
 }
@@ -255,6 +258,8 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
           if (set.date) return ok(tasks.moveOccurrence(id, set.from ?? set.date, set.date, set.time));
           return ok(tasks.editReminder(id, { time: set.time, movedTimes: undefined, snoozedTo: undefined, snoozeDate: undefined }));
         }
+        // The ring comes off and the day stays: null takes the field off (TasksService.putBack).
+        case "unring": return t.reminder ? ok(tasks.putBack(id, { reminder: null, due: set.due, done: false })) : same;
         case "snooze": return t.reminder ? ok(tasks.snoozeReminder(id, set.to, today)) : no;
         case "pause": return t.reminder ? (!!t.reminder.paused === set.paused ? same : ok(tasks.pauseReminder(id, set.paused))) : no;
         case "person": return ok(tasks.setPerson(id, set.person));
@@ -323,6 +328,29 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
         }
         // Back already, on another try or another device.
       } catch (e) { if (isDuplicateKey(e)) return true; throw e; }
+    },
+    unTrash: async (of, id) => {
+      // A note is never in the Trash: it carries the day it was deleted, and comes back by losing it.
+      if (of === "note") return s.kept.notes.untrashNote(id);
+      const trash = s.trash?.(), e = trash ? (await trash.list()).find((x) => x.id === id) : undefined;
+      if (!trash || !e) return false;
+      // Back already, on another try or another device.
+      try { await trash.restore(e); } catch (err) { if (!isDuplicateKey(err)) throw err; }
+      return true;
+    },
+    // Deleted the way its own page deletes it, so the one store keeps the copy again (data/trash.ts, withTrash).
+    reTrash: async (of, id) => {
+      const k = s.kept;
+      switch (of) {
+        case "task": case "reminder": await tasks.deleteTask(id); return true;
+        case "event": await events().deleteEvent(id); return true;
+        case "note": return k.notes.trashNote(id);
+        case "project": if (!k.projects) return false; await unfileProject(id, tasks); await k.projects.remove(id); return true;
+        case "goal": if (!k.goals) return false; if (k.projects) await unfileGoal(id, k.projects); await k.goals.remove(id); return true;
+        case "person": if (!k.people) return false; await k.people.remove(id); return true;
+        case "bill": return !!await k.ledger?.removeBill(id);
+        case "decision": await decisions.remove(id); return true;
+      }
     },
     moveEvent: async (id, was, to) => {
       const ev = events();

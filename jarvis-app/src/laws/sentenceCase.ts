@@ -40,7 +40,7 @@ export const SENTENCE_CASE_SURFACES: ReadonlyArray<readonly [path: string, reaso
   ["tasks/ifThen.ts", "the if-then plan in the user's own words, and its field notes"],
   ["tasks/tasksSpec.ts", "a written spec, read by people, never drawn"],
   ["review/seal.ts", "the month seal's fact line handed to the model, label-first by design"],
-  ["money/trackerSeed.ts", "seeded transactions in the user's own words"],
+  ["money/trackerSeed.ts", "made-up sample rows, each named Sample"],
 ];
 
 /** True when the file at `rel` (relative to src/) is a sentence-case surface. */

@@ -839,7 +839,30 @@ const signedUp: Way = (t) => { const s = SIGNED_UP.exec(t), p = s ? null : I_PAY
 const A_WD = "(?:sun|mon|tues|wednes|thurs|fri|satur)day", A_TIME = "(?:\\d{1,2}(?::[0-5]\\d)?(?:\\s*[ap]\\.?m\\.?)?|noon|midnight)";
 const WEEK_LAST = re(`^(\\S.*?\\s)(?:on\\s+)?(${A_WD}(?:\\s*,\\s*${A_WD})*(?:,?\\s+and\\s+${A_WD})?)\\s+((?:at\\s+|from\\s+)?${A_TIME}(?:\\s*(?:-|to|till|until)\\s*${A_TIME})?)\\s+next\\s+week(?:\\s+only)?${END}`);
 const weekLast: Way = (t) => { const m = WEEK_LAST.exec(t); return m && !/\b(?:next|every|each)\s+$/i.test(m[1]!) ? `${m[1]}next week ${m[2]} ${m[3]}` : null; };
-const WAYS: readonly Way[] = [signedUp, weekLast, backTo, rankAfter, sameTime, goesFirst, hourFirst, newNote, howIAm, wasntThere, soMany, gotDone, decidedIt, theySaidBy, notThenThen, onlyLong, inTotal, paidAt, sentMe, anythingThen, stuff, spentShort, gaveTime, heldAt, endsNow, goesLonger, comesFor, alarmLine, reminderLine, lastAsked, onlyOn, itWasDone, holdTo, toSay, flips, notBut, theyCalled, toldFirst, shoved, itIs, runsMe, knowThat, listed, sentFor, manners, pinged, leaving, last, newTime, sayTo, onto, getOn, topDone, bought, goesTo, gottaBe, thingThen, allOff, doneThen, keepIt, wantDo, moveIt, thingAsk, bareTop, moveBare, kindOfDay, saidBy, noteIt, money, howMany, reminded, bareRemind, namedReminder, breath, inner, dayThen, putDown, phone, phoned, outThere];
+
+// ---- THE BUTTON'S OWN WORDS, AND A THING TAKEN BACK (Dave, 28 December 2026: "Everything should be EASY for users") ----
+
+/** "Mark read twelve books achieved", "set my marathon goal as accomplished": the button on a goal says Mark Achieved, and so does he. It is the same thing
+ *  as done, and the readers know done. "Mark my Read Twelve Books goal as achieved" was held for the AI, and with the AI off it went nowhere. */
+const MARK_ACHIEVED = re(`^${SO}(?:mark|set|call|count|check|tick)\\s+(?:off\\s+)?(\\S.*?)\\s+(?:off\\s+)?(?:as\\s+|to\\s+)?(?:achieved|accomplished)${END}`);
+const IS_ACHIEVED = re(`^(\\S.*?)\\s+(?:is|are|has\\s+been|have\\s+been|got)\\s+(?:(?:now|finally|already)\\s+)*(?:achieved|accomplished)${END}`);
+const achieved: Way = (t) => { const m = MARK_ACHIEVED.exec(t); if (m) return `mark ${clean(m[1]!)} done`; const s = IS_ACHIEVED.exec(t); return s && !CLAUSE.test(s[1]!) && words(s[1]!) <= 8 ? `${clean(s[1]!)} is done` : null; };
+/** "Unfinish buy milk", "I didn't mean to finish buy milk", "oops, I didn't mean to check off the report": the tick comes off, and "reopen" is the word
+ *  the readers know. "Unfinish Buy Milk" was saved as a task of that name. */
+const SORRY = "(?:(?:no|wait|oops|whoops|oh|ugh|crap|shit|sorry|actually|my\\s+bad)[,.!\\s]+)*";
+const DIDNT = "(?:i|we)\\s+(?:did\\s*n['\u2019]?t|did\\s+not|never)\\s+mean(?:t)?\\s+to\\s+";
+const UNFINISH = re(`^${SORRY}${SO}(?:un-?finish|un-?do\\s+finishing|un-?done)\\s+(\\S.*?)${END}`);
+const NOT_MEANT_DONE = re(`^${SORRY}${DIDNT}(?:finish|complete|check\\s+off|tick\\s+off|cross\\s+off|close|mark|check|tick)\\s+(?:off\\s+)?(\\S.*?)(?:\\s+(?:off|(?:as\\s+)?(?:done|finished|complete|completed)))?${END}`);
+/** "Not done", and nothing else: the one he just ticked. */
+const NOT_DONE = /^(?:(?:no|wait|oops|whoops|sorry|actually)[,.!\s]+)*not\s+(?:done|finished|complete)(?:\s+yet)?[.!]*$/i;
+const unfinished: Way = (t) => { if (NOT_DONE.test(t)) return "mark it not done"; const m = UNFINISH.exec(t) ?? NOT_MEANT_DONE.exec(t); return m ? `reopen ${clean(m[1]!)}` : null; };
+/** "I didn't mean to delete buy milk" asks for it back, and "undelete" can mean nothing else (getBack.ts). Said of "it", it is the last change taken back,
+ *  as "put it back" is (readLine.ts, readUndo). */
+const NOT_MEANT_GONE = re(`^${SORRY}${DIDNT}(?:delete|remove|erase|trash|get\\s+rid\\s+of|throw\\s+(?:out|away)|toss(?:\\s+out)?|cancel)\\s+(\\S.*?)${END}`);
+const BACK_IT = re(`^${SORRY}${SO}(?:un-?delete|restore|recover|un-?trash)\\s+(${IT})${END}`);
+const notGone: Way = (t) => { const it = BACK_IT.exec(t); if (it) return `put ${it[1]!.toLowerCase()} back`; const m = NOT_MEANT_GONE.exec(t); return m ? (re(`^${IT}$`).test(clean(m[1]!)) ? `put ${clean(m[1]!).toLowerCase()} back` : `undelete ${clean(m[1]!)}`) : null; };
+
+const WAYS: readonly Way[] = [achieved, unfinished, notGone, signedUp, weekLast, backTo, rankAfter, sameTime, goesFirst, hourFirst, newNote, howIAm, wasntThere, soMany, gotDone, decidedIt, theySaidBy, notThenThen, onlyLong, inTotal, paidAt, sentMe, anythingThen, stuff, spentShort, gaveTime, heldAt, endsNow, goesLonger, comesFor, alarmLine, reminderLine, lastAsked, onlyOn, itWasDone, holdTo, toSay, flips, notBut, theyCalled, toldFirst, shoved, itIs, runsMe, knowThat, listed, sentFor, manners, pinged, leaving, last, newTime, sayTo, onto, getOn, topDone, bought, goesTo, gottaBe, thingThen, allOff, doneThen, keepIt, wantDo, moveIt, thingAsk, bareTop, moveBare, kindOfDay, saidBy, noteIt, money, howMany, reminded, bareRemind, namedReminder, breath, inner, dayThen, putDown, phone, phoned, outThere];
 /** His line in the order the readers know. The same line when it already is. */
 export function otherWay(line: string): string {
   let t = line.trim();

@@ -63,7 +63,7 @@ describe("the recorded journeys, in the real app at 390 wide", () => {
     await seen("Saved: Call the Dentist");
     expect(await count("Add Task?")).toBe(0);
     expect(await page.getByRole("button", { name: "Approve" }).count()).toBe(0);
-    await seen(/^It’s in your tasks, due \w+day · Say “change it to …” to fix it · Ask “what’s due \w+day\?” to find it again$/);
+    await seen(/^It’s in All Tasks, in the menu, due \w+day · Say “change it to …” to fix it · Ask “what’s due \w+day\?” to find it again$/);
     await say(`What's due ${SOON}?`);
     await seen(/· 1 Task Due/);
     await seen("Call the Dentist · Due");

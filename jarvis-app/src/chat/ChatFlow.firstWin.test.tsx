@@ -39,7 +39,7 @@ describe("Chat: the first win", () => {
 
     await say("Call the dentist");
     await waitFor(() => expect(screen.getByText(/^Saved: /)).toBeInTheDocument());
-    expect(await screen.findByText("It’s in your tasks · Say “change it to …” to fix it · Ask “what’s open?” to find it again")).toBeInTheDocument();
+    expect(await screen.findByText("It’s in All Tasks, in the menu · Say “change it to …” to fix it · Ask “what’s open?” to find it again")).toBeInTheDocument();
     expect(screen.queryByText(FIRST_WIN_ASK)).toBeNull();
 
     // The words it offered find the thing, with the AI off.
@@ -49,7 +49,7 @@ describe("Chat: the first win", () => {
     // The second thing he saves gets its receipt and no lesson.
     await say("Buy stamps");
     await waitFor(() => expect(screen.getAllByText(/^Saved: /)).toHaveLength(2));
-    expect(screen.getAllByText(/It’s in your tasks/)).toHaveLength(1);
+    expect(screen.getAllByText(/It’s in All Tasks, in the menu/)).toHaveLength(1);
   });
 
   it("an account that already holds his things is never asked", async () => {
@@ -58,6 +58,6 @@ describe("Chat: the first win", () => {
     expect(screen.queryByText(FIRST_WIN_ASK)).toBeNull();
     await say("Call the dentist");
     await waitFor(() => expect(screen.getByText(/^Saved: /)).toBeInTheDocument());
-    expect(screen.queryByText(/It’s in your tasks/)).toBeNull();
+    expect(screen.queryByText(/It’s in All Tasks, in the menu/)).toBeNull();
   });
 });

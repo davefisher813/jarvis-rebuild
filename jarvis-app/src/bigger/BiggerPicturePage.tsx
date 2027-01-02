@@ -52,8 +52,10 @@ const FOLDER = <FolderOpenGlyph />;
 
 export default function BiggerPicturePage({
   goals, reachOfGoal, measureOfGoal, statusOf, checkinOf, projectRows, sections = [], loading, loadFailed, onRetryLoad, offer, onAddGoal, onOpenGoal, onAddProject, onOpenProject, nextActionTextOf, holdLineOf, onCloseProject, onMoveProject, onAchieveGoal, onDeleteGoal,
-  lens = "goals", title = "Your Life", segments,
+  lens = "goals", title = "Your Life", segments, foot,
 }: {
+  /** The list's last line (E1): its own Recently Deleted, when there is something in it. */
+  foot?: ReactNode;
   // THE LENS (ruled 2026-09-01, "The Lens plus Lineage rows"). One tree,
   // two zoom levels on this page: the Projects lens is every open project
   // under its category, each saying the goal it is filed to; the Goals lens
@@ -515,6 +517,7 @@ export default function BiggerPicturePage({
           {goalTail}
         </>
       )}
+      {foot}
       <div className="screen-foot" />
       {/* The area moved out of here and onto the header's dropdown line
           (2026-09-17). What is left is the view that came off the chip

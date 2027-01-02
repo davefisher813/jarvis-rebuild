@@ -18,6 +18,7 @@ function carded(m: ChatMessage): Shown[] {
     case "cancel_events": return c.events.map((e) => ({ kind: "event", id: e.id, label: e.was.title }));
     case "edit": return c.items.map((i) => ({ kind: c.of, id: i.id, label: i.title }));
     case "delete_record": return [{ kind: c.of, id: c.id, label: c.title }];
+    case "restore": return [{ kind: c.of === "reminder" ? "task" : c.of, id: c.id, label: c.title }];
     case "pay_bill": return [{ kind: "bill", id: c.id, label: c.vendor }];
     case "draft_message": return c.personId ? [{ kind: "person", id: c.personId, label: c.name }] : [];
     default: return [];

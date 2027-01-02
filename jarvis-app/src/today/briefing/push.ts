@@ -32,8 +32,13 @@ export function readPush(x: { tasks: TaskItem[]; projects: Project[]; goals: Goa
   const goals = liveGoals(x.goals).slice().sort((a, b) => (a.data.order ?? 1e9) - (b.data.order ?? 1e9)).map((g): Pushed => {
     const ctx: MeasureContext = { reach: reachOf(x.tasks, x.projects, g), tasks: x.tasks, projects: x.projects.filter((p) => p.data.goalId === g.id), samples: x.samples, today: x.today, now: x.now, ...x.seen };
     const m = measureState(g.data.measure, ctx), word = goalStatus(g, ctx), line = m ? m.line : reachLine(ctx.reach);
+    // A GOAL NAMES ITS NEXT STEP TOO (the 10/10 list's item 27 left it at projects). A goal's work is what is filed under its projects
+    // (reach.ts), so its next step is the soonest open one of those, by the rule a project's own next step is picked by (related.ts).
+    const filed = new Set(ctx.reach.filedIds);
+    const next = x.tasks.filter((t) => filed.has(t.id) && !t.data.done).sort((a, b) => (a.data.due ?? "9999-99-99").localeCompare(b.data.due ?? "9999-99-99"))[0];
     return { id: g.id, kind: "goal", title: titleCase(g.data.title), state: word?.tone === "warn" ? "stuck" : m && m.done > 0 ? "moving" : "steady",
-      ...(word ? { why: word.text } : line ? { why: line } : {}), ...(m && g.data.measure?.kind !== "projects" ? { done: m.done, total: m.target } : {}) };
+      ...(word ? { why: word.text } : line ? { why: line } : {}), ...(m && g.data.measure?.kind !== "projects" ? { done: m.done, total: m.target } : {}),
+      ...(next ? { next: titleCase(next.data.text) } : {}) };
   });
   return [...projects, ...goals];
 }

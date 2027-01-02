@@ -25,7 +25,7 @@ import { namePatterns } from "../people/mentions";
 import type { Person } from "../people/types";
 import { isPaid } from "../money/ledger/status";
 import { DEFAULT_BUDGET_CATEGORIES } from "../money/ledger/types";
-import { readDoor } from "./doors";
+import { doorSays, readDoor, readHowTo } from "./doors";
 import { eachDayOf, readSpan, type DayPart } from "./askSpan";
 import { openings } from "./records/days";
 import { METRIC_PRESETS } from "../gym/metrics";
@@ -731,7 +731,10 @@ async function findTime(t: string, text: string, desk: Desk, c: LineContext): Pr
 const SHOW = /^(?:(?:can|could|would) you\s+|please\s+)*(?:open|pull up|bring up|go to|take me to)\s+(?:up\s+)?(?:the\s+|my\s+)?(.+?)(?:\s+(?:please|for me|now))?$/i, KIND = /\s+(note|task|event|project|goal|contact|card|area|list)$/i;
 async function opens(t: string, desk: Desk): Promise<Read | null> {
   const d = readDoor(t);
-  if (d) return { kind: "answer", text: d.go ? lineCase(`Opening ${d.door.label}`) : lineCase(`That Is on ${d.door.label}`), refs: [{ kind: "door", id: d.door.key, label: `Open ${d.door.label}` }], ...(d.go ? { open: { kind: "door", id: d.door.key } } : {}) };
+  if (d) return { kind: "answer", text: d.go ? lineCase(`Opening ${d.door.label}`) : doorSays(d.door, /^how\b/i.test(t.trim())), refs: [{ kind: "door", id: d.door.key, label: `Open ${d.door.label}` }], ...(d.go ? { open: { kind: "door", id: d.door.key } } : {}) };
+  // "How do I add a goal?": how it is done here, and the door to where it is done.
+  const how = readHowTo(t);
+  if (how) return { kind: "answer", text: how.text, refs: [{ kind: "door", id: how.door.key, label: `Open ${how.door.label}` }] };
   const m = SHOW.exec(t);
   if (!m) return null;
   const of = KIND.exec(m[1]!)?.[1]?.toLowerCase(), name = m[1]!.replace(KIND, "").replace(/['\u2019]s$/, "").trim(), only = (k: string) => !of || of === k || (k === "note" && of === "list") || (k === "person" && /contact|card/.test(of)) || (k === "category" && of === "area");

@@ -143,6 +143,7 @@ import { pressable } from "../shared/pressable";
 import { madeBy, type Source } from "../shared/provenance";
 import { OFFER_RECEIPT, type HealthOffer } from "../health/offers";
 import { hoursLabel } from "../shared/duration";
+import { RecordDoor } from "../core/recordViews";
 
 // UP-ATH-10 (2026-09-06): the three small facts applyHealthOffer needs.
 // pbId mints a protected-block id the same way the routine editor does
@@ -252,6 +253,7 @@ export default function CategoryDetail({
   const google = useOptionalGoogle();
 
   const [cat, setCat] = useState<Category | null>(null);
+  const [peekPerson, setPeekPerson] = useState<string | null>(null);
   const [allCats, setAllCats] = useState<Category[]>([]);
   const [open, setOpen] = useState<TaskItem[]>([]);
   const [allTasks, setAllTasks] = useState<TaskItem[]>([]);
@@ -2462,7 +2464,7 @@ export default function CategoryDetail({
                 // A reply owed, or a line gone quiet, is a row whose moment has come: Nudge is its swipe-left AND the one
                 // quiet word on it (Dave 2026-10-05, locked), never a capsule; the tap opens the person.
                 <RowShell key={p.id} verb={nudgeable ? { label: "Nudge", run: () => void nudge(p) } : undefined}>
-                <div {...pressable(() => onOpenPerson?.(p.id))} className="task-row p2 person-row-ruled">
+                <div {...pressable(() => setPeekPerson(p.id))} className="task-row p2 person-row-ruled">
                   <div className="task-check-tap"><div className={"av " + avatarClass(p.data.color)}>{personInitials(p.data.name)}</div></div>
                   <div className="task-title">
                     <span className="task-name">{p.data.name}</span>
@@ -2561,6 +2563,7 @@ export default function CategoryDetail({
                 projectId: d.projectId || undefined,
                 personId: d.personId || undefined,
                 remindMin: d.remindMin ?? undefined,
+                zone: d.zone || undefined,
               });
               if (made && d.gym) await schedule.editGymDoor(made, true);
             });
@@ -2742,6 +2745,10 @@ export default function CategoryDetail({
           onCancel={() => setMetricSheet(null)}
         />
       )}
+      {/* A person on an area's page is read in the one sheet first (his pick, detail B), here, over the page he is on. Edit goes on to
+          the contact's own page. */}
+      {peekPerson && <RecordDoor open={{ kind: "person", id: peekPerson }} onClose={() => setPeekPerson(null)}
+        onEdit={(r) => { setPeekPerson(null); if (r.kind === "person") onOpenPerson?.(r.id); else if (r.kind === "task") onOpenTask?.(r.id); }} />}
     </div>
   );
 }

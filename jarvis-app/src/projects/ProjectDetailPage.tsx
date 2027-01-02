@@ -52,7 +52,7 @@ export interface ProjectStep {
 }
 
 export default function ProjectDetailPage({
-  backTo = "Life", project, onBack, onEdit, linkedNotes = [], onOpenNote, onOpenDecision, onChanged, onFinish, onReopen,
+  backTo = "All Areas", project, onBack, onEdit, linkedNotes = [], onOpenNote, onOpenDecision, onChanged, onFinish, onReopen,
   steps = [], onToggleStep, onDeleteStep, onAddStep, onOpenStep, estimateFor, today, firstStep, onAddNote,
   linkedThreads = [], onOpenThread,
 }: {

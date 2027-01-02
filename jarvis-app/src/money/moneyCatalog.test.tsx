@@ -424,7 +424,7 @@ describe("the Tracker: transactions, budgets, subscriptions and the dashboard", 
     const about2 = { merchant: "ShopRite", amountCents: 2351, date: mday(1) };
     const fee = (over: Partial<TrackerTxData>): TrackerTxData => txData({
       date: mday(2), merchant: "Overdraft Fee", name: "Overdraft fee business checking", amountCents: 3500, category: "Overdraft",
-      account: "BUSINESS CHECKING ...3305", source: "import", ...over,
+      account: "BUSINESS CHECKING ...1002", source: "import", ...over,
     });
     const { container } = mount("cat-fee", async (h) => {
       await h.tracker.saveTx(null, fee({ about: about1, ref: "wf-3305-x-od-mta-1900" }));
@@ -460,7 +460,7 @@ describe("the Tracker: transactions, budgets, subscriptions and the dashboard", 
     const { container } = mount("cat-fee-ally", async (h) => {
       await h.tracker.saveTx(null, txData({
         date: prev, month: prev.slice(0, 7), merchant: "Overdraft Fee", name: "Overdraft fee business checking", amountCents: 3500, category: "Overdraft",
-        account: "BUSINESS CHECKING ...3305", source: "import", about: { merchant: "Ally", amountCents: 77900 }, ref: "wf-3305-x-od-ally-77900",
+        account: "BUSINESS CHECKING ...1002", source: "import", about: { merchant: "Ally", amountCents: 77900 }, ref: "wf-3305-x-od-ally-77900",
       }));
     }, <TrackerScreen onBack={() => {}} />);
     await tab("Activity");

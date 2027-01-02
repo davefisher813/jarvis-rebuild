@@ -1,3 +1,5 @@
+import { useRecentlyDeleted } from "../../shared/RecentlyDeleted";
+import { KIND_REMINDER } from "../../data/useDeleted";
 import { useNamesPlace } from "../../shell/whereOpen";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
@@ -61,6 +63,9 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
   const now = nowHHMM();
 
   const [items, setItems] = useState<TaskItem[]>([]);
+  const reloadRef = useRef<() => unknown>(() => undefined);
+  // The list's last line and the Trash it opens, standing on reminders (E1, E6).
+  const deleted = useRecentlyDeleted(pageless ? null : KIND_REMINDER, "Reminders", items, () => void reloadRef.current());
   const [cats, setCats] = useState<{ id: string; name: string; color: string }[]>([]);
   const [tab, setTab] = useState<PageTab>("today");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -88,6 +93,7 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
       if (!loadedRef.current) setLoadFailed(true);
     }
   }, [tasks]);
+  reloadRef.current = reload;
   useEffect(() => {
     void reload();
     void profile.get().then((p) => setNotify(p?.notify)).catch(() => {});
@@ -242,10 +248,12 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
   const snoozeFrom = snoozing?.data.reminder ? occurrenceDate(snoozing.data.reminder, today, now) : today;
   const editing = sheet?.mode === "edit" ? itemOf(sheet.id) : null;
 
+  if (deleted.page) return deleted.page;
   return (
     <>
       {!pageless && (
       <RemindersPage
+        foot={deleted.line}
         chrome={chrome ?? {}}
         sections={sections}
         tab={tab}

@@ -367,7 +367,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
       "When they gave a day and no time for something that has one, call it with the day and no `start`: the app asks them the time itself, and keeps the rest. `all_day` is only for something that lasts the whole day.",
     ].join(" "),
     input_schema: takes({
-      title: words(120, "Its name, short, in their words: \"Lesson with Ryan Lem\"."),
+      title: words(120, "Its name, short, in their words: \"Lesson with Sam\"."),
       date: day("The day, or the first day of one that repeats."),
       start: clock("When it starts."),
       end: clock("When it ends."),

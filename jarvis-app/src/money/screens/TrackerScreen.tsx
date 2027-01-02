@@ -1,4 +1,6 @@
+import type { SampleRows } from "../TrackerService";
 import { isAway, putAway, useAway } from "../../shared/noticeAway";
+import { SAMPLE_TX_COUNT } from "../trackerSeed";
 import { KindGlyph, RowMark } from "../../shared/anatomy";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PageHeader from "../../shared/PageHeader";
@@ -102,11 +104,6 @@ export default function TrackerScreen({ onBack, openNew }: {
   const loadTicket = useRef(0);
   const reload = useCallback(async () => {
     const ticket = ++loadTicket.current;
-    // THE BANK'S COUNT OF THE SEPTEMBER FEES, ONCE (Dave, via Alfred, 2026-10-17): the first import's three unlabelled
-    // Overdraft Fee rows become the five the bank charged, each labelled with its purchase, before the screen reads. It
-    // is a one-time, idempotent correction of imported data, not a user action, so no toast; a failure leaves the rows
-    // as they were and the next load tries again.
-    await svc.reconcileImportFees().catch(() => false);
     try {
       const [d, receipts, bills] = await Promise.all([
         svc.load(),
@@ -132,10 +129,18 @@ export default function TrackerScreen({ onBack, openNew }: {
 
   const monthTxs = useMemo(() => inMonth(data.txs, month), [data.txs, month]);
 
-  // THE IMPORT SHOWS ITSELF ONCE. It is gone the moment a transaction
-  // exists, so there is no second tap that doubles the ledger, and the
-  // receipt counts the rows that actually landed.
+  // THE SAMPLE IS MADE UP, AND SAYS SO (28 December 2026). The offer once wrote one person's real statement into any
+  // account that tapped it. It writes invented rows now, every one named Sample, and what it added can be taken back
+  // out: from the receipt's Undo, and from the line that stands while any sample row is left. It is offered only to
+  // an empty Tracker, so there is no second tap that doubles anything.
   const canSeed = loaded && data.txs.length === 0;
+  const hasSample = loaded && (data.txs.some((t) => t.data.sample) || data.accounts.some((a) => a.data.sample) || data.subs.some((x) => x.data.sample));
+  const takeSampleOut = async () => {
+    let gone: SampleRows = [];
+    if (!(await attemptWrite(async () => { gone = await svc.removeSample(); }))) return;
+    await reload();
+    showToast({ message: "Sample Data Removed", actionLabel: "Undo", onAction: async () => { await attemptWrite(() => svc.putBackSample(gone)); await reload(); } });
+  };
   const runSeed = async () => {
     if (seeding) return;
     setSeeding(true);
@@ -144,12 +149,11 @@ export default function TrackerScreen({ onBack, openNew }: {
     if (!wrote) return;
     const d = await reload();
     if (!d) return;
-    // THE IMPORT LANDS WHERE ITS DATA IS (2026-10-05, the perfect bar): the offer wrote September and the screen kept
-    // showing October at $0.00, so the import looked like it had done nothing. The screen moves to the newest month
-    // the import wrote, and the toast says how much arrived.
+    // THE SAMPLE LANDS WHERE ITS DATA IS (2026-10-05, the perfect bar): the screen moves to the newest month it wrote,
+    // and the receipt says how much arrived and takes it back.
     const latest = d.txs.map((t) => t.data.month).sort().pop();
     if (latest) setMonth(latest);
-    showToast({ message: `${d.txs.length} Transactions Imported` });
+    showToast({ message: `${d.txs.length} Sample Transactions Added`, actionLabel: "Undo", onAction: () => void takeSampleOut() });
   };
 
   return (
@@ -158,14 +162,22 @@ export default function TrackerScreen({ onBack, openNew }: {
       {canSeed && !isAway("money.seed") && (
         <div className="mt-notice">
         {/* AN OFFER WITH ITS OWN WORDS IS A NOTICE CARD, NOT A ROW WITH A PILL (Dave 2026-10-05, locked: the settled
-            notice pattern keeps its action; a list row never wears one). Import is its answer, and a tap on the card
-            does the same. .truncate-level wrapping is the notice card's own (a card form takes two lines). .mt-notice
-            gives it room under the title's underline (2026-10-05: it sat on it). */}
+            notice pattern keeps its action; a list row never wears one). Add is its answer, and a tap on the card
+            does the same. .mt-notice gives it room under the title's underline (2026-10-05: it sat on it). */}
         <NoticeCard icon={<Wallet className="ic" />} tone="cat-fg-green" offer
-          title="Import September Data"
-          sub="Your Accounts, Subscriptions and 34 Transactions"
-          action={{ label: seeding ? "Importing" : "Import", onClick: () => void runSeed() }}
+          title="Try It With Sample Data"
+          sub={`${SAMPLE_TX_COUNT} Made-Up Transactions`}
+          action={{ label: seeding ? "Adding…" : "Add", onClick: () => void runSeed() }}
           onOpen={() => void runSeed()} onDismiss={() => putAway("money.seed")} />
+        </div>
+      )}
+      {hasSample && !isAway("money.sample") && (
+        <div className="mt-notice">
+        <NoticeCard icon={<Wallet className="ic" />} tone="cat-fg-green" offer
+          title="This Is Sample Data"
+          sub="None of It Is Yours"
+          action={{ label: "Remove", onClick: () => void takeSampleOut() }}
+          onOpen={() => setTab("transactions")} onDismiss={() => putAway("money.sample")} />
         </div>
       )}
       {failed && !loaded && <LoadFailed what="Your Tracker" onRetry={() => void reload()} />}
@@ -307,7 +319,7 @@ function Dashboard({ month, onMonth, txs, receipts, data, onSaved }: {
       {data.accounts.length > 0 && (
         <div className="pad-x mt-accts">
           {data.accounts.map((a) => {
-            // THE NAME AND ITS LAST DIGITS ARE TWO LINES (2026-10-05): "BUSINESS CHECKING ...3305" was one string that
+            // THE NAME AND ITS LAST DIGITS ARE TWO LINES (2026-10-05): "BUSINESS CHECKING ...1002" was one string that
             // wrapped mid-name and showed a typed ellipsis as the mask. The stored name is untouched (transactions are
             // matched on it); the tile reads it apart, the digits behind two drawn dots.
             const { label, mask } = accountParts(a.data.name);

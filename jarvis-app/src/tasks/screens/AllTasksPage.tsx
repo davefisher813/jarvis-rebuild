@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import PageHeader from "../../shared/PageHeader";
+import PageHeader, { BarText } from "../../shared/PageHeader";
+import SelectBar from "../../shared/SelectBar";
+import { useSelection } from "../../shared/useSelection";
 import { HeadAdd } from "../../shared/LifeHeader";
 import SkeletonRows from "../../shared/SkeletonRows";
 import LoadFailed from "../../shared/LoadFailed";
@@ -35,7 +37,16 @@ export interface AllTasksRows {
   personFor?: (t: TaskItem) => RowProps["person"];
 }
 
-export default function AllTasksPage({ groups, waiting, today, loading, loadFailed, onRetryLoad, onNew, onAddWaiting, onOpenWaiting, onOpenPlace, rows, goTo }: {
+/** Several tasks at once (E18): each takes the picked ids and makes one change with one Undo. */
+export interface AllTasksMany {
+  onDelete: (ids: string[]) => void;
+  onDone: (ids: string[]) => void;
+  /** Where a selection can be moved: a day, then his projects. The value is handed back as it was given. */
+  moves: { value: string; label: string }[];
+  onMove: (ids: string[], value: string) => void;
+}
+
+export default function AllTasksPage({ groups, waiting, today, loading, loadFailed, onRetryLoad, onNew, onAddWaiting, onOpenWaiting, onOpenPlace, rows, goTo, many, deleted }: {
   groups: AllTasks;
   /** What he is waiting on from somebody, still open, soonest follow-up first. */
   waiting: WaitingItem[];
@@ -49,11 +60,19 @@ export default function AllTasksPage({ groups, waiting, today, loading, loadFail
   goTo?: "waiting" | null;
   /** The two places a thing he is looking for here can be instead: a dated "remind me" is a reminder, and a deleted task waits in the Trash. */
   onOpenPlace?: (to: "reminders" | "trash") => void;
+  many?: AllTasksMany;
+  /** How many deleted tasks wait in the Trash. Null: it could not be counted, and the line stands without a number. */
+  deleted?: number | null;
 }) {
   const [allDone, setAllDone] = useState(false);
   const open = openCount(groups);
   const none = open === 0 && groups.done.length === 0 && waiting.length === 0;
   const done = allDone ? groups.done : groups.done.slice(0, DONE_FIRST);
+  const owed = groups.waiting.length + waiting.length;
+  // SELECT (E18, the easy-for-users list of 28 December 2026: "A visible word, not a long press"). The app's one select mode and its one
+  // bar, over every task this page is drawing. A Waiting record is not a task and is not picked: its own sheet settles it.
+  const shown = [...groups.overdue, ...groups.today, ...groups.later, ...groups.nodate, ...groups.email, ...groups.waiting, ...done];
+  const sel = useSelection(shown.map((i) => i.id));
   const waitingHead = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (goTo !== "waiting" || loading) return;
@@ -65,7 +84,7 @@ export default function AllTasksPage({ groups, waiting, today, loading, loadFail
   const list = (items: TaskItem[], muteToday = false) => (
     <div className="pad-x"><div className="card list-card-ruled">
       {items.map((it) => (
-        <TaskRow key={it.id} item={it} today={today} muteToday={muteToday}
+        <TaskRow key={it.id} item={it} today={today} muteToday={muteToday} selecting={sel.active} picked={sel.isSelected(it.id)} onPick={sel.toggle}
           onToggle={rows.onToggle} onOpen={rows.onOpen} onDelete={rows.onDelete} onSnooze={rows.onSnooze} onStart={rows.onStart} startLabel={rows.startLabel}
           onRename={rows.onRename} onFirstStep={rows.onFirstStep}
           parent={rows.parentOf?.(it) ?? null} burstSize={rows.burstSizeOf?.(it) ?? "small"} openSourceFor={rows.openSourceFor} person={rows.personFor?.(it) ?? null} />
@@ -76,7 +95,8 @@ export default function AllTasksPage({ groups, waiting, today, loading, loadFail
   return (
     <div className="screen ruled">
       <PageHeader title="All Tasks" lead={loading || loadFailed ? "Every task you have, in one list." : allTasksLead(groups, waiting.length)}
-        headActions={<HeadAdd label="New Task" onClick={onNew} />} />
+        headActions={<HeadAdd label="New Task" onClick={onNew} />}
+        actions={!many ? undefined : sel.active ? <BarText label="Done" strong onClick={sel.exit} /> : shown.length > 0 && !loading ? <BarText label="Select" onClick={() => sel.enter()} /> : undefined} />
       <RefreshLine types={REFRESH_TYPES} />
       {loadFailed && none ? <LoadFailed what="Your Tasks" onRetry={() => onRetryLoad?.()} />
         : loading ? <SkeletonRows />
@@ -85,7 +105,7 @@ export default function AllTasksPage({ groups, waiting, today, loading, loadFail
             <div className="empty-title">No Tasks Yet</div>
             <div className="empty-sub">Everything You Need to Do Will Be Listed Here</div>
             <button type="button" className="btn btn-primary" onClick={onNew}>Add a Task</button>
-            <button type="button" className="btn btn-tertiary" onClick={onAddWaiting}>Add Something You’re Waiting On</button>
+            <button type="button" className="btn btn-tertiary" onClick={onAddWaiting}>Track Something You’re Waiting On</button>
           </div>
         ) : (
           <>
@@ -94,9 +114,18 @@ export default function AllTasksPage({ groups, waiting, today, loading, loadFail
             {group("Later", groups.later)}
             {group("No Date", groups.nodate)}
             {group("From Email", groups.email)}
-            {/* WAITING IS DRAWN EVEN WHEN IT HOLDS NOTHING, on a page that holds anything: it is the one group whose first record cannot be
-                made by the page's Add (that makes a task), so its own Add has to stand somewhere he can see it. */}
-            {head("Waiting", groups.waiting.length + waiting.length, <button type="button" className="see-all pill-action" aria-label="Add Something You’re Waiting On" onClick={onAddWaiting}>Add</button>, waitingHead)}
+            {/* WAITING IS DRAWN WHEN IT HOLDS SOMETHING, like every other group (the walk of 28 December 2026: a new account's first task
+                brought up "Waiting · 0 · Add", an empty head on a page whose rule is that an empty group is not drawn). Its own Add still has
+                to stand somewhere he can see it, because the page's Add makes a task: with nothing waiting it is a line at the page's foot,
+                in the words the conversation uses, and the menu's Waiting On line lands on the answer and that same button. */}
+            {owed > 0 && head("Waiting", owed, <button type="button" className="see-all pill-action" aria-label="Track Something You’re Waiting On" onClick={onAddWaiting}>Add</button>, waitingHead)}
+            {owed === 0 && goTo === "waiting" && (
+              <div className="empty-state empty-compact" ref={waitingHead}>
+                <div className="empty-title">Nothing Owed to You</div>
+                <div className="empty-sub">What You Are Waiting On From Somebody Is Listed Here</div>
+                <button type="button" className="btn btn-secondary" onClick={onAddWaiting}>Track Something You’re Waiting On</button>
+              </div>
+            )}
             {groups.waiting.length > 0 && list(groups.waiting)}
             {waiting.length > 0 && (
               <div className="pad-x"><div className="core-lines">
@@ -117,12 +146,20 @@ export default function AllTasksPage({ groups, waiting, today, loading, loadFail
           </>
         )}
       {/* WHERE THE REST IS ("Everything should be EASY for users."): a task he cannot find here was either saved as a reminder or deleted.
-          Both pages were reached only from the menu or its search. Drawn on an empty account too. */}
-      {!loading && !loadFailed && onOpenPlace && (
+          Reminders is drawn on an empty account too. Recently Deleted is the list's own last line (E1), drawn when the Trash holds a task of
+          his, or when the Trash could not be counted: it opens the Trash on tasks. */}
+      {!loading && !loadFailed && !sel.active && onOpenPlace && (
         <div className="core-tools core-tools-under">
+          {owed === 0 && !none && goTo !== "waiting" && <CoreDoor mark={lineMark("clock")} onClick={onAddWaiting}>Track Something You’re Waiting On</CoreDoor>}
           <CoreDoor mark={lineMark("bell")} onClick={() => onOpenPlace("reminders")}>Reminders</CoreDoor>
-          <CoreDoor mark={lineMark("trash")} onClick={() => onOpenPlace("trash")}>Trash</CoreDoor>
+          {deleted !== 0 && <CoreDoor mark={lineMark("trash")} onClick={() => onOpenPlace("trash")}>{deleted ? `${deleted} Recently Deleted` : "Recently Deleted"}</CoreDoor>}
         </div>
+      )}
+      {many && (
+        <SelectBar sel={sel} noun="Task"
+          onDelete={() => { many.onDelete(sel.selected); sel.exit(); }}
+          extraLabel="Mark Done" onExtra={() => { many.onDone(sel.selected); sel.exit(); }}
+          moves={many.moves} onMove={(ids, value) => { many.onMove(ids, value); sel.exit(); }} />
       )}
       <div className="screen-foot" />
     </div>

@@ -1,10 +1,12 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { CoreSheet } from "./picks";
 import { CoreLine, CoreSection, type CoreMark } from "./CorePage";
 import { lineMark, type LineIcon } from "../shared/lineIcons";
 import { KindGlyph, kindMark } from "../shared/anatomy";
 import { useUserId } from "../data/NotesProvider";
 import { askAbout } from "../chat/aboutRecord";
+import { noteOpened } from "../search/opened";
+import DateChips from "../shared/DateChips";
 
 // DETAIL B (Dave's pick, 22 December 2026): "Open the full record in one sheet at 76% of the viewport. Related records replace its
 // content with a one-tap return. Close always returns to the original row." One sheet for every kind of thing: its facts, then what can
@@ -37,6 +39,8 @@ export interface RecordView extends RecordRef {
   /** Its editor is drawn by whoever drew this sheet, so the sheet is not closed for it: closing would take the editor with it. */
   editStays?: boolean;
   actions?: RecordAction[];
+  /** A kind that has a day: where it stands, and how a new one is set. The sheet draws Change the Day for it, in the same place on every kind. */
+  day?: { value: string; set: (iso: string) => void; clearable?: boolean } | undefined;
   checks?: { title: string; items: { text: string; done: boolean; onToggle?: (() => void) | undefined; /** The task behind the line, opened in this sheet. */ ref?: RecordRef }[] } | undefined;
   /** His own words on it, drawn as written. */
   notes?: string | undefined;
@@ -44,6 +48,19 @@ export interface RecordView extends RecordRef {
   related?: { ref: RecordRef; title: string; why: string }[];
   /** Things that open somewhere else (a note's editor, a project's page). */
   doors?: { mark: CoreMark; title: string; why: string; onOpen: () => void }[];
+}
+
+// THE SAME ACTIONS IN THE SAME ORDER, ON EVERY KIND (E2, the easy-for-users list of 28 December 2026): the primary (Mark Done) beside
+// Edit, then Change the Day for a kind that has one, then what only this kind has, then Delete, then Ask HAiGEN About This. Whoever opens
+// the sheet still hands down what can be done; the order is decided here, once, so a task opened from a receipt, a list or the calendar
+// cannot disagree about where Delete is.
+const isDay = (a: RecordAction) => /^(Move to|Change the Day)/.test(a.label);
+const isDelete = (a: RecordAction) => /^(Delete|Skip This Day)/.test(a.label);
+/** The finish, when the sheet's filled button is something else (a task that can be started leads with Start): it is the first line. */
+export const isFinish = (a: RecordAction) => /^Mark (Done|Not Done|Paid|Achieved|Handled)$/.test(a.label);
+export function inOrder(actions: readonly RecordAction[]): RecordAction[] {
+  const mid = (a: RecordAction) => !isFinish(a) && !isDay(a) && !isDelete(a);
+  return [...actions.filter(isFinish), ...actions.filter(isDay), ...actions.filter(mid), ...actions.filter(isDelete)];
 }
 
 export default function RecordSheet({ open, resolve, onClose }: {
@@ -54,12 +71,17 @@ export default function RecordSheet({ open, resolve, onClose }: {
 }): ReactNode {
   const owner = useUserId();
   const [trail, setTrail] = useState<RecordRef[]>([]);
+  const [dayOpen, setDayOpen] = useState(false);
   const here = trail[trail.length - 1] ?? open;
   const view = resolve(here);
+  // WHAT HE OPENED LATELY (E4, 28 December 2026): the open search offers the last five under Just Opened. This sheet is the one door a
+  // task, an event, a contact and a waiting item are read through, so it is the one place that says so (search/opened.ts: ids only).
+  const found = !!view;
+  useEffect(() => { if (found) noteOpened(owner, here.kind, here.id); }, [owner, here.kind, here.id, found]);
   const before = trail.length > 0 ? resolve(trail[trail.length - 2] ?? open) : null;
   const back = trail.length > 0 ? { label: before?.title ?? "Back", onBack: () => setTrail((t) => t.slice(0, -1)) } : undefined;
   if (!view) return (
-    <CoreSheet title="Not Here Anymore" onClose={onClose} tall {...(back ? { back } : {})}>
+    <CoreSheet title="Not Here Anymore" onClose={onClose} tall closeLabel="Close" {...(back ? { back } : {})}>
       <CoreLine mark={lineMark("trash")} title="It Was Moved or Deleted" />
     </CoreSheet>
   );
@@ -67,7 +89,7 @@ export default function RecordSheet({ open, resolve, onClose }: {
   const related = view.related ?? [];
   const doors = view.doors ?? [];
   return (
-    <CoreSheet title={view.title} onClose={onClose} tall {...(back ? { back } : {})}>
+    <CoreSheet title={view.title} onClose={onClose} tall closeLabel="Close" {...(back ? { back } : {})}>
       {/* Keyed by the record, so a related one opens at its top; the shell around it stays, so Close still knows the first row. */}
       <div className="rec-scroll" key={here.kind + here.id}>
       {view.lead && (
@@ -106,9 +128,17 @@ export default function RecordSheet({ open, resolve, onClose }: {
           {doors.map((d) => <CoreLine key={d.why + d.title} mark={d.mark} title={d.title} facts={[d.why]} label={`Open ${d.title}`} onOpen={() => { onClose(); d.onOpen(); }} />)}
         </CoreSection>
       )}
-      {(owner || (view.actions?.length ?? 0) > 0) && (
+      {(owner || view.day || (view.actions?.length ?? 0) > 0) && (
         <CoreSection title="More">
-          {(view.actions ?? []).map((a) => <CoreLine key={a.label} mark={lineMark(a.icon)} title={a.label} onOpen={() => run(a)} />)}
+          {inOrder(view.actions ?? []).filter(isFinish).map((a) => <CoreLine key={a.label} mark={lineMark(a.icon)} title={a.label} onOpen={() => run(a)} />)}
+          {view.day && <CoreLine mark={lineMark("calendar")} title="Change the Day" onOpen={() => setDayOpen((v) => !v)} />}
+          {view.day && dayOpen && (
+            <div className="rec-day">
+              <DateChips ariaLabel="Change the Day" value={view.day.value} clearable={!!view.day.clearable}
+                onChange={(iso) => { const d = view.day!; if (iso === d.value) return; onClose(); d.set(iso); }} />
+            </div>
+          )}
+          {inOrder(view.actions ?? []).filter((a) => !isFinish(a)).map((a) => <CoreLine key={a.label} mark={lineMark(a.icon)} title={a.label} onOpen={() => run(a)} />)}
           {/* T1, T3: the record on screen is named above the conversation's box, and "it" means this one. */}
           {owner && <CoreLine mark={lineMark("ai")} title="Ask HAiGEN About This" onOpen={() => { onClose(); askAbout(owner, { kind: view.kind, id: view.id, label: view.title }); }} />}
         </CoreSection>

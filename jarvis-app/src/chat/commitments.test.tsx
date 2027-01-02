@@ -141,7 +141,7 @@ describe("Astra's pass test, in the conversation", () => {
     expect(within(sheet).getByText("“Kim said she'd confirm Thursday by today”")).toBeInTheDocument();
     expect(within(sheet).getByText("What You Said")).toBeInTheDocument();
     expect(within(sheet).getAllByText("Kim Lee").length).toBeGreaterThan(0);
-    fireEvent.click(within(sheet).getByRole("button", { name: "Done" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
 
     // The donor reply was tracked from mail: the sheet says so, and that line is the door to the thread.
     fireEvent.click(document.querySelectorAll(".answer-card .answer-row")[0]!);

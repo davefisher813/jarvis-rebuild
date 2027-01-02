@@ -36,6 +36,14 @@ export function allTasks(items: TaskItem[], today: string = todayISO(), emailToL
 /** Every task still open, whichever group holds it. */
 export const openCount = (g: AllTasks): number => g.overdue.length + g.today.length + g.later.length + g.nodate.length + g.email.length + g.waiting.length;
 
+/** THE ONE COUNT (Dave's walk of 28 December 2026: the conversation said 17 open and this page said 14). Every open task, by this page's own rule, in the
+ *  page's order of groups. Whatever says how many tasks are open asks this, and never counts for itself: the conversation had counted his reminders in,
+ *  which the page has never called tasks. A reminder is said as its own number, beside this one. */
+export function openTasks(items: TaskItem[], today: string = todayISO()): TaskItem[] {
+  const g = allTasks(items, today);
+  return [...g.overdue, ...g.today, ...g.later, ...g.nodate, ...g.email, ...g.waiting];
+}
+
 const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 /** The page's one sentence, counted from the same groups the page draws. */

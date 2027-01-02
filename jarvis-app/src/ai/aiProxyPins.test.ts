@@ -60,7 +60,7 @@ describe("the proxy enforces a pin, not just the master level (UP-PLAT-03)", () 
     const res = await handler(post({ ...CALL, pin: "emailDrafts" }));
     expect(res.status).toBe(403);
     expect(upstream).not.toHaveBeenCalled();
-    expect(((await res.json()) as { error?: string }).error).toBe("AI is turned off in Settings.");
+    expect(((await res.json()) as { error?: string }).error).toBe("AI is turned off in AI Control.");
   });
 
   it("the same call under a different pin still runs: this refuses one feature, not AI", async () => {

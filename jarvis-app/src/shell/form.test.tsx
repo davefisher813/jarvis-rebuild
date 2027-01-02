@@ -59,6 +59,10 @@ describe("the conversation is the app", () => {
     expect(unfolds.lastIndexOf(true)).toBeLessThan(unfolds.indexOf(false));
     for (const l of ["Health & Wellness", "About You"]) fireEvent.click(side.getByText(l));
     fireEvent.click(side.getByRole("button", { name: "Unfold What HAiGEN Knows" }));
+    // THE DOOR NAMED FOR HIS HEALTH OPENS ON HIS HEALTH (E14, 28 December 2026): its first line is the Health area's own page, then Training.
+    const lines = [...document.querySelectorAll('[aria-label="Your Doors"] .side-words')].map((n) => n.textContent);
+    const well = lines.indexOf("Health & Wellness");
+    expect(lines.slice(well + 1, well + 4)).toEqual(["Health", "Training", "AI Coach Chat"]);
     for (const l of ["The Room", "Assistants", "Needs You", "Full Day and Tasks", "All Tasks", "Reminders", "Schedule", "Training", "AI Coach Chat", "Brain", "All Areas", "Goals", "Projects", "Waiting On", "Notes", "Contacts", "Decisions", "Your Routine", "Life Philosophy", "How You Write", "Values", "Insights"]) {
       expect(side.getAllByText(l), l).toHaveLength(1);
     }

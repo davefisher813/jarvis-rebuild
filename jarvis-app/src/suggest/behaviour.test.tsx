@@ -10,7 +10,9 @@ import "@testing-library/jest-dom";
 const h = vi.hoisted(() => ({ corrections: [] as { category: string; deltaMin: number; ts: number }[] }));
 vi.mock("../today/planningPatterns", async (orig) => ({ ...(await orig<typeof import("../today/planningPatterns")>()), readDurationCorrections: () => h.corrections }));
 
-import { NotesProvider, useOptionalStrands, useProfile } from "../data/NotesProvider";
+import { NotesProvider, useChat, useOptionalStrands, useProfile } from "../data/NotesProvider";
+import { powerKey, resolvePower } from "../chat/power";
+import { readMirror } from "../data/SettingsService";
 import { DISMISS_DAYS, KIND_NAME, confirmed, countWords, dismissed, pickOne, quietLeft, quietUntil, readMemory, resumed, seenNow, stopped, type Seen, type SuggestMemory } from "./behaviour";
 import { QUIET_DAYS, countNeeded, missing, quietDays } from "./gate";
 import Seam from "./SuggestionSeam";
@@ -192,6 +194,30 @@ describe("the one suggestion at the seam", () => {
     fireEvent.click(screen.getByText(KIND_NAME.planning));
     expect(readMemory(user).stopped).toEqual([]);
     expect(screen.queryByText("Suggestions You Stopped")).toBeNull();
+  });
+
+  // E8b (the easy-for-users list, 28 December 2026): the one offer that changes a setting of his, counted from his own approved cards,
+  // and moved by nothing but his tap on its sheet.
+  it("after three of his own typed events approved as written, it offers to save them without asking, and only his tap moves the tier", async () => {
+    user = `u-suggest-${++n}`;
+    let chat!: ReturnType<typeof useChat>;
+    const Chat = () => { chat = useChat(); return null; };
+    const v = render(<NotesProvider userId={user}><Chat /></NotesProvider>);
+    const act = JSON.stringify({ kind: "save", plan: [{ kind: "event", title: "Dinner With Sam" }] });
+    for (let i = 0; i < 3; i++) await chat.append({ role: "assistant", text: "Added", provenance: { kind: "ai", ask: { kind: "approval", state: "done", at: Date.now(), title: "Add This Event?", own: true, act } } } as never);
+    const tier = () => resolvePower(readMirror<unknown>(powerKey(user))?.value, undefined).eventAdd;
+    expect(tier()).toBe("ask");
+    v.rerender(<NotesProvider userId={user}><Chat /><SuggestionSeam /></NotesProvider>);
+    fireEvent.click(await screen.findByText("You Approve Your Own Events as Written"));
+    // Drawing it and opening it changed nothing.
+    expect(tier()).toBe("ask");
+    expect([...document.querySelectorAll(".sheet-scrim .row[role='button'] .conn-name")].map((e) => e.textContent)).toEqual(["Save My Own Events Without Asking", "Dismiss", "Stop Suggesting This Kind"]);
+    expect(within(document.querySelector<HTMLElement>(".sheet-scrim")!).getByText("3 Extra Taps")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Save My Own Events Without Asking"));
+    await waitFor(() => expect(tier()).toBe("free"));
+    expect(resolvePower(readMirror<unknown>(powerKey(user))?.value, undefined).eventMove).toBe("ask");
+    await waitFor(() => expect(document.querySelector("#noticed")).toBeNull());
+    expect(readMemory(user).confirmed).toContain("own-events-ask");
   });
 
   it("with Keep Learning off nothing is suggested", async () => {

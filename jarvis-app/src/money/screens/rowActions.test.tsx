@@ -24,9 +24,9 @@ const tx = (over: Partial<TrackerTxData> = {}): TrackerTxData => ({
   date: day(8), month: MONTH, merchant: "stop & shop", name: "STOP & SHOP #123", amountCents: 4712, category: "Groceries", account: "", ...over,
 });
 const CAPSULE = ".pill-act, .row-act, .btn-sm, .quiet-action";
-// The September import is a notice with its own words (the settled notice card keeps its capsule); every other capsule in a card
+// The sample offer is a notice with its own words (the settled notice card keeps its capsule); every other capsule in a card
 // or a row is a violation.
-const strays = (c: HTMLElement) => capsulesInCards(c).filter((x) => !x.startsWith("Import @"));
+const strays = (c: HTMLElement) => capsulesInCards(c).filter((x) => !x.startsWith("Add @"));
 
 const toasts: ToastState[] = [];
 let off: () => void;
@@ -153,13 +153,13 @@ describe("Tracker > Subscriptions: the verb is the swipe, the add is the head's 
   });
 });
 
-describe("Tracker > the September import is a notice with its own words, not a row with a pill", () => {
-  it("the offer is the settled notice card; its tap and its Import do the same, and it is no list row", async () => {
+describe("Tracker > the sample offer is a notice with its own words, not a row with a pill", () => {
+  it("the offer is the settled notice card; its tap and its Add do the same, and it is no list row", async () => {
     const { container } = mount("tra-import");
     const card = await waitFor(() => { const c = container.querySelector(".notice-card"); if (!c) throw new Error("no notice"); return c as HTMLElement; });
-    expect(within(card).getByText("Import September Data")).toBeInTheDocument();
+    expect(within(card).getByText("Try It With Sample Data")).toBeInTheDocument();
     expect(card.closest(".task-row, .list-card-ruled")).toBeNull();
-    expect(within(card).getByRole("button", { name: "Import" })).toHaveClass("pill-act");
+    expect(within(card).getByRole("button", { name: "Add" })).toHaveClass("pill-act");
   });
 });
 

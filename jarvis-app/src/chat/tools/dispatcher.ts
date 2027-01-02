@@ -48,6 +48,8 @@ export interface RecordRef {
   kind: string;
   id: string;
   label: string;
+  /** What it is called where that is not its kind: a reminder is kept as a task, and its receipt opens a reminder (types.ts, ChatProvenance.refs). */
+  as?: "reminder";
 }
 
 /** What an implementation hands back. `data` becomes the result's body; `refs` are the records in it. */

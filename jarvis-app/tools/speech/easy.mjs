@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import crypto from "node:crypto";
 import { itemTable } from "./itemTable.mjs";
+import { settingTable } from "./settingTable.mjs";
 import { chromium, serve, standInBackend, VIEW, CHROME, USER, LAB as S } from "./lib.mjs";
 const scheme = process.argv[2] === "dark" ? "dark" : "light", width = Number(process.argv[3]) || 430;
 const OUT = `${S}/walk`;
@@ -22,6 +23,8 @@ for (const pass of ["empty", "full"]) {
   const context = await browser.newContext({ ...VIEW, viewport: { width, height: 932 }, colorScheme: scheme });
   await standInBackend(context);
   const rows = await itemTable(context, USER);
+  // The Trash keeps its copies with his settings: a stand-in that keeps them, so what is deleted is really in the Trash.
+  await settingTable(context);
   const at = () => new Date().toISOString();
   const put = (entity_type, data) => { const id = crypto.randomUUID(); rows.set(id, { id, owner_id: USER.id, entity_type, data, updated_at: at(), created_at: at() }); return id; };
   put("profile", { name: "Stand In", onboarded: true });
@@ -37,6 +40,8 @@ for (const pass of ["empty", "full"]) {
     put("task", { text: "File the taxes", done: true, completedAt: at() });
     put("task", { text: "Buy the tickets", done: true, completedAt: at() });
     put("waiting", { title: "The Signed Form", waitingFor: "The Signed Form", counterpartyDisplay: "Sam", status: "open", startedAt: at() });
+    // A note deleted yesterday: it is in the one Trash with everything else (E6).
+    put("note", { title: "Old Packing List", category: "", blocks: [{ id: "b1", type: "text", text: "socks" }], deletedAt: Date.now() - 86_400_000 });
   }
   const page = await context.newPage();
   const errors = []; page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
@@ -54,8 +59,21 @@ for (const pass of ["empty", "full"]) {
   }));
   const wide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   try {
+    let side;
+    if (pass === "empty") {
+      // AN EMPTY FULL DAY GIVES THE ONE NEXT STEP (E9): its last line adds a task, and nothing is said about swiping with nothing to swipe.
+      side = await menu();
+      await side.locator("button", { hasText: /^Full Day/ }).first().click();
+      const addLine = page.locator(".screen .core-door", { hasText: /^Add a Task$/ });
+      await addLine.first().waitFor({ timeout: 15000 });
+      check(pass, "an empty Full Day ends in Add a Task", (await addLine.count()) === 1);
+      check(pass, "no swipe tip with nothing to swipe", (await page.getByText("Swipe a Task for Quick Actions").count()) === 0);
+      check(pass, "nothing runs off the side of an empty Full Day", (await wide()) <= 0, await wide());
+      await addLine.first().scrollIntoViewIfNeeded();
+      await shot("0-full-day-empty");
+    }
     // ONE TAP: the menu, then the line, with nothing unfolded.
-    let side = await menu();
+    side = await menu();
     const line = side.locator("button", { hasText: /^All Tasks/ }).first();
     check(pass, "All Tasks is in the menu with nothing unfolded", await line.isVisible().catch(() => false));
     await shot("1-menu");
@@ -73,8 +91,12 @@ for (const pass of ["empty", "full"]) {
       await page.waitForTimeout(600);
       res.afterFirstTask = await heads();
       check(pass, "the first task lands under No Date, counted 1", res.afterFirstTask.some((h) => h.name === "No Date" && h.n === "1" && h.rows === 1), res.afterFirstTask);
-      check(pass, "Waiting is drawn with its Add, at 0", res.afterFirstTask.some((h) => h.name === "Waiting" && h.n === "0"), res.afterFirstTask);
-      await page.getByRole("button", { name: "Add Something You’re Waiting On" }).first().click();
+      // NO EMPTY "WAITING · 0 · ADD" (the walk of 28 December 2026): with nothing owed the head is not drawn, and the way to add one is a line at the foot.
+      check(pass, "no Waiting head while nothing is owed", !res.afterFirstTask.some((h) => h.name === "Waiting"), res.afterFirstTask);
+      const track = page.locator(".screen .core-door", { hasText: /^Track Something You’re Waiting On$/ });
+      check(pass, "the foot offers Track Something You’re Waiting On", (await track.count()) === 1);
+      await track.first().scrollIntoViewIfNeeded();
+      await track.first().click();
       await page.getByLabel("What You Are Waiting On").fill("the signed form");
       await page.getByRole("button", { name: "Add", exact: true }).click();
       await page.getByText("The Signed Form").first().waitFor({ timeout: 10000 });
@@ -96,6 +118,43 @@ for (const pass of ["empty", "full"]) {
       check(pass, "every count is the number of rows drawn", res.heads.every((h) => Number(h.n) === h.rows), res.heads);
       const want = { Overdue: 2, Today: 1, Later: 2, "No Date": 1, Waiting: 2, Done: 2 };
       check(pass, "the counts are the records", res.heads.every((h) => want[h.name] === Number(h.n)), res.heads);
+      // ONE SHEET, THE SAME ACTIONS (E2): the day can be changed and the record deleted from it, and it closes on Close.
+      await page.locator(".task-row", { hasText: "Send the Invoice" }).locator(".task-title").first().click();
+      const sheet = page.locator(".sheet-scrim").last();
+      await sheet.getByText("Change the Day").waitFor({ timeout: 10000 });
+      res.sheet = { day: await sheet.getByText("Change the Day").count(), del: await sheet.getByText("Delete Task").count(), close: await sheet.getByRole("button", { name: "Close", exact: true }).count(), ask: await sheet.getByText("Ask HAiGEN About This").count() };
+      check(pass, "a task's sheet has Change the Day, Delete Task, Ask HAiGEN About This and Close", res.sheet.day === 1 && res.sheet.del === 1 && res.sheet.close >= 1 && res.sheet.ask === 1, res.sheet);
+      const order = await sheet.locator(".core-line .core-line-title, .core-line").allInnerTexts();
+      res.sheetOrder = order.map((x) => x.split("\n")[0].trim()).filter((x, i, l) => x && l.indexOf(x) === i);
+      const at = (w) => res.sheetOrder.indexOf(w);
+      check(pass, "in one order: Mark Done, Change the Day, the rest, Delete Task, Ask HAiGEN About This", at("Mark Done") >= 0 && at("Mark Done") < at("Change the Day") && at("Change the Day") < at("Delete Task") && at("Delete Task") < at("Ask HAiGEN About This"), res.sheetOrder);
+      await page.waitForTimeout(500);
+      await shot("2b-sheet");
+      await sheet.getByText("Change the Day").click();
+      await sheet.getByRole("button", { name: "Tomorrow" }).first().click();
+      await page.locator(".toast-msg", { hasText: /^Moved to / }).first().waitFor({ timeout: 8000 });
+      const movedTo = () => [...rows.values()].find((r) => r.data?.text === "Send the invoice")?.data?.due;
+      check(pass, "Change the Day moves it, with Undo", movedTo() === iso(1) && (await page.locator(".toast").getByRole("button", { name: "Undo" }).count()) > 0, movedTo());
+      await page.locator(".toast").getByRole("button", { name: "Undo" }).first().click();
+      await page.waitForTimeout(1200);
+      check(pass, "Undo puts its day back", movedTo() === iso(0), movedTo());
+      if (await page.locator(".sheet-scrim").count()) await page.locator(".sheet-scrim").last().getByRole("button", { name: "Close", exact: true }).first().click().catch(() => {});
+      await page.waitForTimeout(500);
+      // SELECT (E18): a visible word, several done in one go, one Undo.
+      await page.getByRole("button", { name: "Select", exact: true }).first().click();
+      await page.locator(".task-row", { hasText: "Renew the Lease" }).first().click();
+      await page.locator(".task-row", { hasText: "Call the Bank" }).first().click();
+      await shot("2c-select");
+      const doneOf = (t) => [...rows.values()].find((r) => r.data?.text === t)?.data?.done === true;
+      await page.locator(".select-bar").getByRole("button", { name: "Mark Done" }).click();
+      await page.waitForTimeout(1500);
+      check(pass, "Select marks two done in one go", doneOf("Renew the lease") && doneOf("Call the bank"));
+      const undos = await page.locator(".toast").getByRole("button", { name: "Undo" }).count();
+      check(pass, "with one Undo for both", undos === 1, undos);
+      await page.locator(".toast").getByRole("button", { name: "Undo" }).first().click();
+      await page.waitForTimeout(1500);
+      check(pass, "and that Undo reopens both", !doneOf("Renew the lease") && !doneOf("Call the bank"));
+      if (await page.locator(".select-bar").count()) await page.getByRole("button", { name: "Done", exact: true }).first().click().catch(() => {});
       res.lead = await page.locator(".screen .hero-lead, .screen .core-lead, .screen .ph-lead").first().innerText().catch(() => null);
       await page.locator(".screen").first().evaluate((el) => el.scrollTo(0, el.scrollHeight));
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -109,15 +168,45 @@ for (const pass of ["empty", "full"]) {
     }
     // THE FOOT: where a task that is not here can be. Each door opens its page and Back comes back to the list.
     if (!(await page.getByRole("heading", { level: 1, name: "All Tasks" }).count())) { side = await menu(); await side.locator("button", { hasText: /^All Tasks/ }).first().click(); }
-    for (const [door, lands] of [["Trash", /Trash/], ["Reminders", /Reminders/]]) {
+    // RECENTLY DELETED (E1, E6): nothing is deleted yet, so the line is not drawn; a task deleted from its sheet puts it there with its count.
+    await page.getByRole("heading", { level: 1, name: "All Tasks" }).waitFor({ timeout: 15000 });
+    await page.waitForTimeout(600);
+    const gone = pass === "full" ? "Sort the Garage" : "Buy Stamps";
+    check(pass, "no Recently Deleted line with nothing deleted", (await page.locator(".screen .core-door", { hasText: /Recently Deleted$/ }).count()) === 0);
+    await page.locator(".task-row", { hasText: gone }).locator(".task-title").first().click();
+    await page.locator(".sheet-scrim").last().getByText("Delete Task").click();
+    await page.locator(".toast-msg", { hasText: /Deleted/ }).first().waitFor({ timeout: 8000 });
+    await page.waitForTimeout(900);
+    for (const [door, lands] of [["1 Recently Deleted", /Trash/], ["Reminders", /Reminders/]]) {
       await page.getByRole("heading", { level: 1, name: "All Tasks" }).waitFor({ timeout: 15000 });
       const d = page.locator(".screen .core-door", { hasText: new RegExp("^" + door + "$") });
+      await d.waitFor({ timeout: 10000 });
       await d.scrollIntoViewIfNeeded();
-      if (door === "Trash") await shot("3b-foot-doors");
+      if (door !== "Reminders") await shot("3b-foot-doors");
       await d.click();
       await page.waitForTimeout(1200);
       const head = (await page.locator(".screen h1, .screen .pagehead-title, .screen .core-namebar, .screen .hero-title").allInnerTexts()).join(" | ");
       check(pass, `${door} at the foot of All Tasks opens its page`, lands.test(head), head);
+      if (door !== "Reminders") {
+        // The Trash, on tasks: the one he deleted, and nothing of another kind until he asks for everything.
+        const listed = () => page.locator(".screen .row .conn-name, .screen .row .row-label, .screen .row").allInnerTexts();
+        res.trashOnTasks = (await page.locator(".screen").first().innerText()).split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 12);
+        check(pass, "it opens on Deleted Tasks, holding the task", res.trashOnTasks.some((x) => /^Deleted Tasks/.test(x)) && res.trashOnTasks.some((x) => x.includes(gone)), res.trashOnTasks);
+        await shot("3c-trash-on-tasks");
+        if (pass === "full") {
+          check(pass, "another kind is not mixed in", !res.trashOnTasks.some((x) => x.includes("Old Packing List")), res.trashOnTasks);
+          await page.getByRole("button", { name: "Show Everything in the Trash" }).click();
+          await page.waitForTimeout(700);
+          const all = (await listed()).join(" | ");
+          check(pass, "the whole Trash holds the deleted note too", all.includes("Old Packing List") && all.includes(gone), all.slice(0, 300));
+          await shot("3d-trash-all");
+        }
+        // Restore, by tap: the task is back in the list.
+        await page.locator(".screen .row", { hasText: gone }).first().click();
+        await page.getByRole("button", { name: /^Restore/ }).first().click();
+        await page.waitForTimeout(1200);
+        check(pass, "Restore brings the task back", [...rows.values()].some((r) => r.entity_type === "task" && String(r.data?.text).toLowerCase() === gone.toLowerCase()), null);
+      }
       const back = page.locator(".shell-back button:visible").first();
       res[door + "Back"] = await back.innerText().catch(() => null);
       await back.click();
@@ -151,17 +240,11 @@ for (const pass of ["empty", "full"]) {
     if (!(await page.getByRole("button", { name: "Mark Achieved" }).count())) await page.getByText("Get a New Job").first().click();
     await page.getByRole("button", { name: "Mark Achieved" }).click();
     await toast.first().waitFor({ timeout: 10000 });
-    // The finish plays its payoff; Done on it goes back to the goals.
+    // The finish plays its payoff; Done on it leaves him ON THE GOAL'S PAGE (the walk of 28 December 2026), which now offers the way back.
     await page.getByRole("button", { name: "Done", exact: true }).first().click();
-    await page.waitForTimeout(800);
-    if (!(await page.getByRole("button", { name: "Reopen This Goal" }).count())) {
-      const door = page.getByText(/1 Done Goal/).first();
-      await door.waitFor({ timeout: 8000 });
-      await door.click();
-      await page.getByText("Get a New Job").first().click();
-    }
-    await page.getByRole("button", { name: "Reopen This Goal" }).waitFor({ timeout: 10000 });
-    check(pass, "an achieved goal's page offers Reopen This Goal", true);
+    await page.waitForTimeout(900);
+    const stayed = (await page.getByRole("button", { name: "Reopen This Goal" }).count()) === 1;
+    check(pass, "after Mark Achieved he is still on the goal's page, with Reopen This Goal", stayed, (await page.locator("#root").innerText()).slice(0, 200));
     await shot("6-achieved-page");
   } catch (e) { await shot("fail"); res.failed = String(e).slice(0, 400); res.text = (await page.locator("#root").innerText().catch(() => "")).slice(0, 1500); check(pass, "the walk finished", false, res.failed); }
   res.pageErrors = errors;

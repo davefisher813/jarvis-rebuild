@@ -531,8 +531,11 @@ describe("the routing", () => {
   const friday = () => { const d = new Date(); d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7 || 7)); return todayISO(d); };
   it.each([["on", true, true], ["on, and the tools off", true, false], ["unavailable", false, true]] as const)("with the AI %s, a sentence that changes a task he has changes that task, once, and files no new one", async (_how, on, tools) => {
     ai.available = on; flags.tools = tools;
-    // On a Tuesday the day it is due is that Friday already, and moving it there is no change: it starts a day later then.
-    const from = new Date(`${D0}T12:00:00`).getDay() === 5 ? D1 : D0, id = await setUpPlumber(`u-w-route-${on}-${tools}`, from);
+    const id = await setUpPlumber(`u-w-route-${on}-${tools}`);
+    // On a Tuesday the task's own day, three days out, IS Friday, and a move to the day a thing is already on is no move: these three failed
+    // every Tuesday (found 29 December 2026). It starts a day later then, so there is always a move to make.
+    const from = D0 === friday() ? D1 : D0;
+    if (from !== D0) await tasksRef!.setDue(id, from);
     await ask(MOVE);
     const to = new Date().getDay() === 5 ? [todayISO(new Date()), friday()] : [friday()];
     await waitFor(async () => expect(to).toContain((await tasksRef!.task(id))!.due));

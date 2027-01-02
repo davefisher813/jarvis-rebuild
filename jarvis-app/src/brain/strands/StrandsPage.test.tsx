@@ -461,7 +461,7 @@ describe("What JARVIS Knows says one word per detector", () => {
     expect(words.every((w) => w === "Known" || w === "Almost There" || w === "Waiting")).toBe(true);
     expect(container.querySelectorAll(".rdy-why").length).toBe(0);
     // Title Case, no arrows typed into it (Dave 2026-10-05, the review).
-    expect(screen.getByText("The Numbers Behind These Live in Settings Under Learning Lab")).toBeInTheDocument();
+    expect(screen.getByText("The Numbers Behind These Live in Learning Lab")).toBeInTheDocument();
     expect(container.textContent).not.toContain("\u203A");
     // The same row as the facts below it: a title, the word and the count as its facts, a chevron.
     for (const r of detectorRows(container)) {

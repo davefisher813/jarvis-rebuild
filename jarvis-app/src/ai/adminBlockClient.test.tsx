@@ -60,7 +60,7 @@ describe("AIService under an admin block", () => {
   });
 
   it("an ordinary 403 is not mistaken for the admin switch", async () => {
-    const f = vi.fn(async () => new Response(JSON.stringify({ error: "AI is turned off in Settings." }), { status: 403 }));
+    const f = vi.fn(async () => new Response(JSON.stringify({ error: "AI is turned off in AI Control." }), { status: 403 }));
     const svc = new AIService({ available: true, getToken: () => "t", fetchImpl: f as never });
     await expect(svc.complete([{ role: "user", content: "x" }])).rejects.toThrow(/AI request failed/);
     expect(isAdminAiBlocked()).toBe(false);

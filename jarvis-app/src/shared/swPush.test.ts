@@ -28,11 +28,13 @@ function loadWorker() {
   /** What the worker put in each cache it opened, by cache name and key. */
   const kept = new Map<string, Response>();
   let cachesBroken = false;
-  const caches = { open: async (name: string) => { if (cachesBroken) throw new Error("no storage"); return { addAll: async () => {}, match: async () => undefined, put: async (key: string, res: Response) => { kept.set(name + " " + key, res); }, keys: async () => [] }; }, keys: async () => [], delete: async () => true, match: async () => undefined };
+  const caches = { open: async (name: string) => { if (cachesBroken) throw new Error("no storage"); return { addAll: async () => {}, match: async (key: string) => kept.get(name + " " + key), put: async (key: string, res: Response) => { kept.set(name + " " + key, res); }, keys: async () => [] }; }, keys: async () => [], delete: async () => true, match: async () => undefined };
   const fetched = vi.fn(async (_u: string, _i?: unknown) => new Response(""));
   // eslint-disable-next-line @typescript-eslint/no-implied-eval
   new Function("self", "caches", "fetch", "Response", "URL", "setTimeout", src)(self, caches, fetched, Response, URL, setTimeout);
-  return { listeners, showNotification, clients, fetched, kept, breakCaches: () => { cachesBroken = true; } };
+  /** He turned on names and titles for a locked screen: what the page leaves for the worker (shared/alertRules.ts). */
+  const allowNames = (details = true) => { kept.set("haigen-rules-v1 /__alert-rules", new Response(JSON.stringify({ details }))); };
+  return { listeners, showNotification, clients, fetched, kept, allowNames, breakCaches: () => { cachesBroken = true; } };
 }
 
 function pushEvent(payload: unknown, parseable = true) {
@@ -53,8 +55,9 @@ describe("the worker shows every push", () => {
     expect(listeners.has("notificationclick")).toBe(true);
   });
 
-  it("shows the server's payload as sent", async () => {
-    const { listeners, showNotification } = loadWorker();
+  it("shows the server's payload as sent, once he has let a locked screen name things", async () => {
+    const { listeners, showNotification, allowNames } = loadWorker();
+    allowNames();
     const { e, settle } = pushEvent({ title: "Morning Brief", body: "Three things today", tag: "brief", url: "/today", icon: "/icon-192.png", badge: "/icon-192.png", actions: [] });
     listeners.get("push")!(e);
     await settle();
@@ -64,6 +67,67 @@ describe("the worker shows every push", () => {
     expect(opts.body).toBe("Three things today");
     expect(opts.tag).toBe("brief");
     expect(opts.data.url).toBe("/today");
+  });
+
+  // WHAT A LOCKED SCREEN MAY SAY (his pick, fine:52, "Generic lock screen text"). Until he turns names on, a ping the server sends says
+  // what kind of thing it is and nothing of his, and it is still shown, under the same tag, landing in the same place.
+  const shown = async (payload: unknown, allow?: boolean, broken = false) => {
+    const w = loadWorker();
+    if (allow !== undefined) w.allowNames(allow);
+    if (broken) w.breakCaches();
+    const { e, settle } = pushEvent(payload);
+    w.listeners.get("push")!(e);
+    await settle();
+    expect(w.showNotification).toHaveBeenCalledTimes(1);
+    const [title, opts] = w.showNotification.mock.calls[0] as unknown as [string, { body: string; tag: string; data: { url: string; ping: string } }];
+    return { title, opts, fetched: w.fetched };
+  };
+  const MESSAGE = { title: "Dot", body: "Practice moved to five", tag: "message:abc", url: "/?open=room&m=1", ping: "p1", k: "k1" };
+
+  it("a message on a locked screen names nobody and quotes nothing until he says it may", async () => {
+    const { title, opts, fetched } = await shown(MESSAGE);
+    expect(title).toBe("New Message");
+    expect(opts.body).toBe("Open HAiGEN to See It");
+    expect(title + opts.body).not.toMatch(/Dot|Practice/);
+    // the same alert in every other way: its tag, where a tap lands, and the receipt that says it arrived
+    expect(opts.tag).toBe("message:abc");
+    expect(opts.data.url).toBe("/?open=room&m=1");
+    expect(String(fetched.mock.calls[0]![0])).toContain("got=p1");
+  });
+
+  it("a question and a request keep the title that says the kind and lose the words", async () => {
+    const q = await shown({ title: "A Question for You", body: "Should the invoice go to Marco", tag: "question:c1", url: "/?open=hub" });
+    expect(q.title).toBe("A Question for You");
+    expect(q.opts.body).toBe("Open HAiGEN to See It");
+    const r = await shown({ title: "Waiting for Your OK", body: "Call the dentist", tag: "request:c1", url: "/?open=hub" });
+    expect(r.title).toBe("Waiting for Your OK");
+    expect(r.opts.body).toBe("Open HAiGEN to See It");
+  });
+
+  it("trouble and the test alert are the server's own fixed words, and are shown as sent", async () => {
+    const t = await shown({ title: "Something Needs You", body: "Nobody Took an Urgent Job", tag: "trouble:c1", url: "/?open=hub" });
+    expect([t.title, t.opts.body]).toEqual(["Something Needs You", "Nobody Took an Urgent Job"]);
+    const x = await shown({ title: "HAiGEN", body: "Test Alert", tag: "test", url: "/" });
+    expect([x.title, x.opts.body]).toEqual(["HAiGEN", "Test Alert"]);
+  });
+
+  it("a kind the worker does not know is the app's name and no words of his", async () => {
+    const { title, opts } = await shown({ title: "Rent to Marco", body: "$900 due Friday", tag: "bill:1", url: "/money" });
+    expect(title).toBe("HAiGEN");
+    expect(opts.body).toBe("Open HAiGEN to See It");
+  });
+
+  it("with names turned on the message is shown as sent; turned off again it is plain", async () => {
+    const on = await shown(MESSAGE, true);
+    expect([on.title, on.opts.body]).toEqual(["Dot", "Practice moved to five"]);
+    const off = await shown(MESSAGE, false);
+    expect(off.title).toBe("New Message");
+  });
+
+  it("a switch that cannot be read is read as private, and the alert is still shown", async () => {
+    const { title, opts } = await shown(MESSAGE, true, true);
+    expect(title).toBe("New Message");
+    expect(opts.data.url).toBe("/?open=room&m=1");
   });
 
   it("shows a generic alert for a payload it cannot parse, never nothing", async () => {

@@ -132,8 +132,9 @@ describe("Settings", () => {
     // The build line is plain text (issue 106 V5, 2026-10-13), so it is found by its words and not by a button role.
     const line = await screen.findByText(/^Build /);
     for (let i = 0; i < 5; i++) fireEvent.click(line);
-    // The panel is lazy; the title is what both of its branches render.
-    await waitFor(() => expect(screen.getByText("Admin")).toBeInTheDocument());
+    // The panel is lazy; the title is what both of its branches render. It wears the signed head since 29 December 2026, so its name is
+    // the page's one heading (and the bar's small copy of it), as on every other page.
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Admin" })).toBeInTheDocument());
   });
 });
 

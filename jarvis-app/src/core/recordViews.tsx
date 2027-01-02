@@ -51,6 +51,8 @@ export interface TaskHooks {
   /** Start, or the word the row wears for it (Unblock, Resume). */
   start?: { word: string; run: (id: string) => void } | undefined;
   actions?: (t: TaskItem) => RecordAction[];
+  /** A new due day, or none (""), with the caller's own Undo. Given, the sheet draws Change the Day. */
+  setDay?: ((id: string, iso: string) => void) | undefined;
   /** The reminder on a task that holds more than one: its line opens the reminder's own editor. */
   editReminder?: ((id: string) => void) | undefined;
   doors?: (t: TaskItem) => RecordView["doors"];
@@ -103,6 +105,8 @@ export function taskView(t: TaskItem, d: RecordData, h: TaskHooks): RecordView {
     kind: "task", id: t.id, title: titleCase(x.text), facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(t.id),
     primary: start ?? done,
     actions: [...(start && done ? [done] : []), ...(h.actions?.(t) ?? [])],
+    // A reminder's due day is not when it goes off (its own editor moves that), and a finished task or a bill is not moved from here.
+    day: h.setDay && !x.done && !x.bill && !onlyAReminder(x) ? { value: x.due ?? "", clearable: true, set: (iso) => h.setDay!(t.id, iso) } : undefined,
     checks: steps.length ? { title: "Checklist", items: steps.map(({ s, index }) => ({ text: s.text, done: s.done, onToggle: h.toggleStep ? () => h.toggleStep!(t.id, index, !s.done) : undefined })) } : undefined,
     related, doors: h.doors?.(t) ?? [],
   };
@@ -112,6 +116,8 @@ export interface EventHooks {
   edit: (id: string) => void;
   toggleTask?: (id: string) => void;
   actions?: (e: EventItem) => RecordAction[];
+  /** A new day for an event that does not repeat, with the caller's own Undo. Given, the sheet draws Change the Day. */
+  setDay?: ((id: string, iso: string) => void) | undefined;
   doors?: (e: EventItem) => RecordView["doors"];
   openSource?: ((s: Source) => (() => void) | undefined) | undefined;
 }
@@ -147,6 +153,8 @@ export function eventView(e: EventItem, d: RecordData, h: EventHooks, occurrence
     kind: "event", id: e.id, title: titleCase(x.title), lead, facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(e.id),
     primary: join ? { label: "Join Meeting", icon: "globe", onRun: () => { window.open(join, "_blank", "noopener,noreferrer"); } } : undefined,
     actions: h.actions?.(e) ?? [],
+    // One that repeats is moved in its editor, which asks Just This One or Every One: which one he meant is not known here.
+    day: h.setDay && (x.recurrence ?? "none") === "none" ? { value: x.date, set: (iso) => h.setDay!(e.id, iso) } : undefined,
     checks: prep.length ? { title: "Prep Tasks", items: prep.map((t) => ({ text: titleCase(t.data.text), done: t.data.done, ref: { kind: "task" as const, id: t.id }, onToggle: h.toggleTask ? () => h.toggleTask!(t.id) : undefined })) } : undefined,
     related: [
       ...(who ? [{ ref: { kind: "person" as const, id: who.id }, title: who.data.name, why: "Who It Is With" }] : []),
@@ -262,8 +270,8 @@ function weekdayless(b: string): string {
   return m ? new Date(2000, Number(m[1]) - 1, Number(m[2])).toLocaleDateString(undefined, { month: "long", day: "numeric" }) : b;
 }
 
-/** THE SHEET ON ITS OWN, for a page that holds none of these services (the conversation). It reads the record, does the two things every
- *  task can have done to it (done, tomorrow) with Undo, and hands Edit back as the kind and the id. */
+/** THE SHEET ON ITS OWN, for a page that holds none of these services (the conversation). It reads the record, does what every task and
+ *  event can have done to it (done, a new day, delete) with Undo, and hands Edit back as the kind and the id. */
 export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged }: {
   open: RecordRef; onEdit: (ref: RecordRef) => void; onClose: () => void;
   /** A change this sheet made has landed (or its Undo has): the sheet closes before the write does, so a list behind it reads again on this. */
@@ -300,9 +308,27 @@ export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged }: {
     if (!(await attemptWrite(async () => { if (!(await tasks.toggleDone(id))) throw new Error("not written"); }))) return;
     say(before.done ? "Task Reopened" : "Task Completed", () => attemptWrite(() => tasks.restoreCompletion(id, before)));
   };
-  const tomorrow = async (t: TaskItem) => {
-    const was = t.data.due ?? null;
-    if (await attemptWrite(() => tasks.setDue(t.id, addDays(d.today, 1)))) say("Moved to Tomorrow", () => attemptWrite(() => tasks.setDue(t.id, was)));
+  // CHANGE THE DAY, AND DELETE (E2, 28 December 2026: the sheet opened from a receipt had neither, so "I tapped my thing" had three
+  // different answers). Each is his own hand on his own record, so it saves at once and says so with an Undo that puts back what stood.
+  const setTaskDay = async (id: string, iso: string) => {
+    const before = await tasks.task(id);
+    if (!before) return;
+    if (await attemptWrite(async () => { if (!(await tasks.setDue(id, iso || null))) throw new Error("not written"); })) say(iso ? "Moved to " + day(iso, d.today) : "Date Removed", () => attemptWrite(async () => { await tasks.restoreMove(id, before); }));
+  };
+  const deleteTask = async (id: string) => {
+    const before = await tasks.task(id);
+    if (!before) return;
+    if (await attemptWrite(() => tasks.deleteTask(id))) say("Task Deleted", () => attemptWrite(async () => { await tasks.recreateFrom(before, id); }));
+  };
+  const setEventDay = async (id: string, iso: string) => {
+    const before = await schedule.event(id);
+    if (!before || !iso) return;
+    if (await attemptWrite(async () => { if (!(await schedule.moveDay(id, iso))) throw new Error("not written"); })) say("Moved to " + day(iso, d.today), () => attemptWrite(async () => { await schedule.moveDay(id, before.date); }));
+  };
+  const deleteEvent = async (id: string) => {
+    const before = await schedule.event(id);
+    if (!before) return;
+    if (await attemptWrite(() => schedule.deleteEvent(id))) say("Event Deleted", () => attemptWrite(async () => { await schedule.recreateFrom(before, id); }));
   };
   // HANDLED IS HIS WORD, with what settled it kept beside it and an Undo that reopens it. Nothing here sends anything.
   const settle = async (w: WaitingItem) => {
@@ -331,9 +357,13 @@ export function RecordDoor({ open, onEdit, onClose, readJobs, onChanged }: {
     const edit = () => { askEditor(ref.kind, ref.id); onEdit(ref); };
     if (ref.kind === "task") {
       const t = d.tasks.find((x) => x.id === ref.id);
-      return t ? taskView(t, d, { edit, toggle: (id) => void toggle(id), actions: (x) => x.data.done || onlyAReminder(x.data) ? [] : [{ label: "Move to Tomorrow", icon: "calendar", onRun: () => void tomorrow(x) }] }) : null;
+      return t ? taskView(t, d, { edit, toggle: (id) => void toggle(id), setDay: (id, iso) => void setTaskDay(id, iso), actions: (x) => [{ label: "Delete Task", icon: "trash", onRun: () => void deleteTask(x.id) }] }) : null;
     }
-    if (ref.kind === "event") { const e = d.events.find((x) => x.id === ref.id); return e ? eventView(e, d, { edit }) : null; }
+    if (ref.kind === "event") {
+      const e = d.events.find((x) => x.id === ref.id);
+      // One that repeats is deleted in its editor, which asks which one he means.
+      return e ? eventView(e, d, { edit, setDay: (id, iso) => void setEventDay(id, iso), actions: (x) => (x.data.recurrence ?? "none") === "none" ? [{ label: "Delete Event", icon: "trash", onRun: () => void deleteEvent(x.id) }] : [] }) : null;
+    }
     if (ref.kind === "waiting") {
       const w = waiting.find((x) => x.id === ref.id);
       const words = w && w.id === open.id ? replyWords(prompt ?? undefined, (iso) => day(iso, d.today)) : null;

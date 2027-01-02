@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { clock12 } from "../shared/clock";
+import { CoreLine, CoreSection, PageHero } from "../core/CorePage";
+import { lineMark } from "../shared/lineIcons";
+import SkeletonScreen from "../shared/SkeletonScreen";
 
 // GIVING THE HOUR BACK (Track 3, 2026-09-19). The second screen with no session
 // behind it, reached only from the link in a visitor's own confirmation email.
@@ -89,18 +92,16 @@ export default function PublicCancelPage({ bookingId, fetchImpl = fetch }: { boo
     }
   };
 
-  if (phase.k === "loading") {
-    return <div className="screen ruled bk-page"><div className="pad-x"><div className="card pad" /></div></div>;
-  }
+  // THE SIGNED LOOK, FOR A VISITOR TOO (D3 A, D4 A, D5 B; moved 29 December 2026, it was debt in core/exceptions.ts). Every state opens
+  // with its name large and one true sentence, and the meeting is a plain line with its small icon under its own name, on the page and
+  // not in a box. The head sits in the same boxes the wait holds (shared/SkeletonScreen), so the name lands where its place was kept.
+  if (phase.k === "loading") return <SkeletonScreen />;
 
   if (phase.k === "gone") {
     return (
       <div className="screen ruled bk-page">
-        <div className="pagehead"><div className="pagehead-title">Nothing to Cancel</div></div>
-        <div className="pad-x"><div className="card pad">
-          <div className="empty-title">We Could Not Find That Booking</div>
-          <div className="empty-sub">The link may be mistyped, and replying to your confirmation email reaches a person</div>
-        </div></div>
+        <div className="pagehead"><PageHero title="We Could Not Find That Booking" lead="The link may be mistyped, and replying to your confirmation email reaches a person." /></div>
+        <div className="screen-foot" />
       </div>
     );
   }
@@ -111,41 +112,42 @@ export default function PublicCancelPage({ bookingId, fetchImpl = fetch }: { boo
   if (phase.k === "off") {
     return (
       <div className="screen ruled bk-page">
-        <div className="pagehead"><div className="pagehead-title">{phase.justNow ? "Cancelled" : "Already Cancelled"}</div></div>
-        <div className="pad-x"><div className="card pad">
-          <div className="bk-when">{b.name}</div>
-          {when && <div className="bk-time">{when}</div>}
-          {/* One quiet line, never two (§AK, 2026-09-26): both outcomes say
-              what happened and that nothing is left for the visitor, in one
-              sentence each. */}
-          <div className="bk-note">
-            {phase.justNow
-              ? "The hour is free again and has come off their calendar, so nothing else is needed from you"
-              : "This meeting was already off, so there is nothing left to do"}
-          </div>
-        </div></div>
+        {/* One quiet line, never two (§AK, 2026-09-26): both outcomes say
+            what happened and that nothing is left for the visitor, in one
+            sentence each. It is the page's one sentence. */}
+        <div className="pagehead">
+          <PageHero title={phase.justNow ? "Cancelled" : "Already Cancelled"} lead={phase.justNow
+            ? "The hour is free again and has come off their calendar, so nothing else is needed from you."
+            : "This meeting was already off, so there is nothing left to do."} />
+        </div>
+        <Meeting name={b.name} when={when} />
+        <div className="screen-foot" />
       </div>
     );
   }
 
   return (
     <div className="screen ruled bk-page">
-      <div className="pagehead"><div className="pagehead-title">Cancel This Booking</div></div>
-      <div className="pad-x">
-        <div className="card pad">
-          <div className="bk-when">{b.name}</div>
-          {when && <div className="bk-time">{when}</div>}
-          <div className="facts"><span className="fact date">{localZone()}</span></div>
-        </div>
-        <div className="card pad">
-          <div className="bk-note">The hour goes back on offer and the meeting comes off their calendar.</div>
-          {err && <div className="input-error">{err}</div>}
-          <button type="button" className="btn btn-primary btn-block" onClick={() => void cancel()} disabled={busy}>
-            {busy ? "Cancelling" : "Cancel It"}
-          </button>
-        </div>
+      <div className="pagehead"><PageHero title="Cancel This Booking" lead="The hour goes back on offer and the meeting comes off their calendar." /></div>
+      <Meeting name={b.name} when={when} zone={localZone()} />
+      <div className="core-sect bk-form">
+        {err && <div className="input-error">{err}</div>}
+        <button type="button" className="btn btn-primary btn-block" onClick={() => void cancel()} disabled={busy}>
+          {busy ? "Cancelling…" : "Cancel It"}
+        </button>
       </div>
+      <div className="screen-foot" />
     </div>
+  );
+}
+
+/** The meeting, shown before any button: its name in large plain words, then its time on the visitor's clock as one line. Whose clock
+ *  that is rides the line as its one grey while the meeting still stands. A time that did not survive the trip draws no line. */
+function Meeting({ name, when, zone }: { name: string; when: string | null; zone?: string }) {
+  return (
+    <CoreSection title={name}>
+      {when && <CoreLine mark={lineMark("calendar")} title={when} facts={[zone]} />}
+    </CoreSection>
   );
 }
 

@@ -33,8 +33,8 @@ describe("chatFailure: typed causes", () => {
   });
 
   it("AI turned off says so and that records and commands still work", () => {
-    const f = chatFailure(new AIUnavailableError("AI_OFF", "AI is turned off in Settings."));
-    expect(f.text).toBe("AI is turned off in Settings · I can still answer from your records and run commands");
+    const f = chatFailure(new AIUnavailableError("AI_OFF", "AI is turned off in AI Control."));
+    expect(f.text).toBe("AI is turned off in AI Control · I can still answer from your records and run commands");
     expect(f.retryable).toBe(false);
   });
 
@@ -89,7 +89,7 @@ describe("chatFailure: untyped failures", () => {
     const all = [
       chatFailure(new AIProviderError("AI_PROVIDER_CREDIT")),
       chatFailure(new AIProviderError("AI_PROVIDER_LIMIT")),
-      chatFailure(new AIUnavailableError("AI_OFF", "AI is turned off in Settings.")),
+      chatFailure(new AIUnavailableError("AI_OFF", "AI is turned off in AI Control.")),
       chatFailure(new TypeError("Failed to fetch")),
       chatFailure(new Error('AI request failed (429). {"error":"Rate limit reached. Try again shortly."}')),
       chatFailure(new Error("x")),
@@ -107,7 +107,7 @@ describe("teamCanFix: which failures are handed to the team", () => {
 
   it("is never his own limit, his own switch, the admin switch, a dropped connection or something unknown", () => {
     expect(teamCanFix(new AIBudgetError({ code: "AI_BUDGET_REACHED", limitMicrousd: 5_000_000, remainingMicrousd: 0 }))).toBe(false);
-    expect(teamCanFix(new AIUnavailableError("AI_OFF", "AI is turned off in Settings."))).toBe(false);
+    expect(teamCanFix(new AIUnavailableError("AI_OFF", "AI is turned off in AI Control."))).toBe(false);
     expect(teamCanFix(new AIUnavailableError(ADMIN_AI_CODE, ADMIN_AI_MESSAGE))).toBe(false);
     expect(teamCanFix(new TypeError("Failed to fetch"))).toBe(false);
     expect(teamCanFix(new Error("kaboom"))).toBe(false);

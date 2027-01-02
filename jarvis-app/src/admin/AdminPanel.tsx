@@ -7,17 +7,40 @@ import { pct, type AdminMetrics } from "./adminMetrics";
 import { ERROR_TOP, ERROR_WINDOW, type AdminErrorGroup } from "./adminErrors";
 import type { AdminConnections } from "./adminConnections";
 import { pressable } from "../shared/pressable";
-import { Switch, Head } from "../settings/kit";
+import { Switch, Head, Card, Row } from "../settings/kit";
 import { FormSheet, Group, Row as SheetRow } from "../shared/FormSheet";
 import ChangeSheet, { type ChangeLine } from "../shared/ChangeSheet";
 import { Calendar, Link2, User, Wallet } from "../shared/icons";
 import { lineCase } from "../shared/casing";
 import SkeletonRows from "../shared/SkeletonRows";
 import type { AdminProbe } from "./useIsAdmin";
-import BackPill from "../shared/BackPill";
+import LargeTitleNav from "../shared/LargeTitleNav";
+import type { LineIcon } from "../shared/lineIcons";
+import type { ReactNode } from "react";
 
 function platformLabel(p: string): string {
   return p === "ios" ? "iOS" : p === "web" ? "Web" : "Other";
+}
+
+// THE PAGE WEARS THE SIGNED LOOK (D3 A, D4 A, D5 B; moved 29 December 2026, it was debt in core/exceptions.ts). It opens with its name
+// large and one sentence, under the app's own bar with the one Back; every section is the kit's head; every count and every account is a
+// plain line with a small icon, on the page and not in a box. What it loads, writes and asks first did not change.
+/** The page's one sentence: what an admin comes here to see. */
+const LEAD = "Who uses HAiGEN, what it costs and what has gone wrong.";
+
+function Page({ lead, onBack, children }: { lead: string; onBack?: () => void; children?: ReactNode }) {
+  return (
+    <div className="screen ruled">
+      <LargeTitleNav title="Admin" lead={lead} back="More" onBack={() => onBack?.()} />
+      {children}
+      <div className="screen-foot" />
+    </div>
+  );
+}
+
+/** One count: its name at the left, the number in ink at the right. A number with no state is ink, never the row's grey (§AM). */
+function Stat({ icon, label, value }: { icon: LineIcon; label: string; value: ReactNode }) {
+  return <Row icon={icon} label={label} value={<span className="fact"><b>{value}</b></span>} />;
 }
 
 // The master-account panel. Gated by isAdmin for UX; the real boundary is the
@@ -122,52 +145,44 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
   // Slice 09 QA (2026-10-04): the door opens for everyone now, so the screen
   // has to tell "still asking" and "could not ask" apart from a real no.
   if (!isAdmin && probe === "checking") {
-    return (
-      <div className="screen">
-        <div className="nav-bar"><BackPill label="More" onClick={() => onBack?.()} /><div className="nav-large">Admin</div></div>
-        <SkeletonRows rows={3} />
-      </div>
-    );
+    return <Page lead="Checking your access…" onBack={onBack}><SkeletonRows rows={3} /></Page>;
   }
 
   if (!isAdmin && probe === "error") {
     return (
-      <div className="screen">
-        <div className="nav-bar"><BackPill label="More" onClick={() => onBack?.()} /><div className="nav-large">Admin</div></div>
-        <div className="pad-x"><div className="card"><div className="empty-state">
+      <Page lead={LEAD} onBack={onBack}>
+        <div className="empty-state">
           <div className="empty-icon"><ShieldAlert className="ic" /></div>
           <div className="empty-title">Couldn't Check Access</div>
           <div className="empty-sub">The Admin Server Did Not Answer</div>
-          <button className="btn btn-secondary btn-block" onClick={onRecheck}>Try Again</button>
-        </div></div></div>
-      </div>
+          <button className="btn btn-secondary" onClick={onRecheck}>Try Again</button>
+        </div>
+      </Page>
     );
   }
 
   if (!isAdmin) {
     return (
-      <div className="screen">
-        <div className="nav-bar"><BackPill label="More" onClick={() => onBack?.()} /><div className="nav-large">Admin</div></div>
-        <div className="pad-x"><div className="card"><div className="empty-state">
+      <Page lead={LEAD} onBack={onBack}>
+        <div className="empty-state">
           <div className="empty-icon"><ShieldAlert className="ic" /></div>
           <div className="empty-title">Not Authorized</div>
           <div className="empty-sub">Master Account Only</div>
-        </div></div></div>
-      </div>
+        </div>
+      </Page>
     );
   }
 
+  // A section with nothing to draw says why on the page, under its own head, never in a box.
   const serverNote = (
-    <div className="pad-x"><div className="card"><div className="empty-state">
+    <div className="empty-state empty-compact">
       <div className="empty-title">Live Data Needs the Admin Server</div>
       <div className="empty-sub">Usage + Billing · Wired at Launch</div>
-    </div></div></div>
+    </div>
   );
 
   return (
-    <div className="screen">
-      <div className="nav-bar"><BackPill label="More" onClick={() => onBack?.()} /><div className="nav-large">Admin</div></div>
-
+    <Page lead={LEAD} onBack={onBack}>
       {source.sample && <div className="pad-x"><div className="adm-banner">Sample Data, for Layout Preview Only</div></div>}
       {error && <div className="pad-x conn-error">{error}</div>}
 
@@ -175,16 +190,16 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
           .grp eyebrow, a second head style the catalog does not have. */}
       <Head label="Usage" />
       {!source.available ? serverNote : (
-        <div className="pad-x"><div className="adm-grid">
-          <div className="adm-tile"><div className="adm-num">{usage?.totalUsers ?? "-"}</div><div className="adm-label">Users</div></div>
-          <div className="adm-tile"><div className="adm-num">{usage?.activeUsers ?? "-"}</div><div className="adm-label">Active</div></div>
-          <div className="adm-tile"><div className="adm-num">{usage?.signups7d ?? "-"}</div><div className="adm-label">Signups 7d</div></div>
-          <div className="adm-tile"><div className="adm-num">{usage?.aiCalls30d ?? "-"}</div><div className="adm-label">AI Calls 30d</div></div>
+        <Card>
+          <Stat icon="everyone" label="Users" value={usage?.totalUsers ?? "-"} />
+          <Stat icon="check" label="Active" value={usage?.activeUsers ?? "-"} />
+          <Stat icon="add" label="Signups 7d" value={usage?.signups7d ?? "-"} />
+          <Stat icon="ai" label="AI Calls 30d" value={usage?.aiCalls30d ?? "-"} />
           {/* UP-PLAT-04 (2026-09-06): the bill, not just the call count. A
               dash when nothing was measured or a model in the window has no
               price: an unpriced estimate is not an estimate. */}
-          <div className="adm-tile"><div className="adm-num">{usage?.aiCost30d != null ? formatUSD(usage.aiCost30d) : "-"}</div><div className="adm-label">AI Cost 30d</div></div>
-        </div></div>
+          <Stat icon="money" label="AI Cost 30d" value={usage?.aiCost30d != null ? formatUSD(usage.aiCost30d) : "-"} />
+        </Card>
       )}
 
       {/* Per account, biggest first, only accounts that ran something, so a
@@ -194,7 +209,7 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
       {source.available && !!usage?.spend?.length && (
         <>
           <Head label="AI Spend 30d" />
-          <div className="pad-x"><div className="card">
+          <Card>
             {usage.spend.map((s) => (
               <div className="row" key={s.id}>
                 <KindGlyph kind="money" />
@@ -212,17 +227,17 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
                 {s.usd != null && <span className="money-amt">{formatUSD(s.usd)}</span>}
               </div>
             ))}
-          </div></div>
+          </Card>
         </>
       )}
 
       <Head label="Billing" />
       {!source.available ? serverNote : (
-        <div className="pad-x"><div className="adm-grid">
-          <div className="adm-tile"><div className="adm-num">{billing ? "$" + billing.mrr : "-"}</div><div className="adm-label">MRR</div></div>
-          <div className="adm-tile"><div className="adm-num">{billing?.activeSubs ?? "-"}</div><div className="adm-label">Subscribers</div></div>
-          <div className="adm-tile"><div className="adm-num">{billing?.trialing ?? "-"}</div><div className="adm-label">Trialing</div></div>
-        </div></div>
+        <Card>
+          <Stat icon="money" label="MRR" value={billing ? "$" + billing.mrr : "-"} />
+          <Stat icon="receipt" label="Subscribers" value={billing?.activeSubs ?? "-"} />
+          <Stat icon="timer" label="Trialing" value={billing?.trialing ?? "-"} />
+        </Card>
       )}
 
       {/* UP-LAUNCH-17: the three questions the milestones are written in,
@@ -231,25 +246,25 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
           invented number here is a decision made on a lie. */}
       <Head label="Metrics" />
       {!source.available ? serverNote : metrics === null ? (
-        <div className="pad-x"><div className="card"><div className="empty-state">
+        <div className="empty-state empty-compact">
           <div className="empty-title">Metrics Are Not Loaded</div>
           <div className="empty-sub">This Deploy Has No Metrics Endpoint Yet</div>
-        </div></div></div>
+        </div>
       ) : (
         <>
-          <div className="pad-x"><div className="adm-grid">
-            <div className="adm-tile"><div className="adm-num">{pct(metrics.onboardingRate)}</div><div className="adm-label">Finished Onboarding</div></div>
-            <div className="adm-tile"><div className="adm-num">{metrics.weeklyActive}</div><div className="adm-label">Active This Week</div></div>
-            <div className="adm-tile"><div className="adm-num">{pct(metrics.d1)}</div><div className="adm-label">Came Back Next Day{metrics.d1Basis ? " (" + metrics.d1Basis + ")" : ""}</div></div>
-            <div className="adm-tile"><div className="adm-num">{pct(metrics.d7)}</div><div className="adm-label">Came Back Day 7{metrics.d7Basis ? " (" + metrics.d7Basis + ")" : ""}</div></div>
-            <div className="adm-tile"><div className="adm-num">{metrics.aiCallsPerActive ?? "-"}</div><div className="adm-label">AI Calls per Active</div></div>
-            <div className="adm-tile"><div className="adm-num">{metrics.signups7d}</div><div className="adm-label">Signups 7d</div></div>
-            {/* The funnel behind "Finished onboarding", one number per tile,
+          <Card>
+            <Stat icon="check" label="Finished Onboarding" value={pct(metrics.onboardingRate)} />
+            <Stat icon="calendar" label="Active This Week" value={metrics.weeklyActive} />
+            <Stat icon="redo" label={"Came Back Next Day" + (metrics.d1Basis ? " (" + metrics.d1Basis + ")" : "")} value={pct(metrics.d1)} />
+            <Stat icon="history" label={"Came Back Day 7" + (metrics.d7Basis ? " (" + metrics.d7Basis + ")" : "")} value={pct(metrics.d7)} />
+            <Stat icon="ai" label="AI Calls per Active" value={metrics.aiCallsPerActive ?? "-"} />
+            <Stat icon="add" label="Signups 7d" value={metrics.signups7d} />
+            {/* The funnel behind "Finished onboarding", one number per line,
                 the way every other count on this screen is drawn. */}
-            <div className="adm-tile"><div className="adm-num">{metrics.funnel.started}</div><div className="adm-label">Started Intake</div></div>
-            <div className="adm-tile"><div className="adm-num">{metrics.funnel.finished}</div><div className="adm-label">Finished Intake</div></div>
-            <div className="adm-tile"><div className="adm-num">{metrics.funnel.skipped}</div><div className="adm-label">Skipped Intake</div></div>
-          </div></div>
+            <Stat icon="play" label="Started Intake" value={metrics.funnel.started} />
+            <Stat icon="check" label="Finished Intake" value={metrics.funnel.finished} />
+            <Stat icon="off" label="Skipped Intake" value={metrics.funnel.skipped} />
+          </Card>
           {metrics.truncated && (
             <div className="pad-x"><div className="list-floor">History Too Long, Return Numbers Withheld</div></div>
           )}
@@ -258,14 +273,14 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
 
       <Head label="Feedback" count={feedback?.length || undefined} />
       {!source.available ? serverNote : feedback === null ? (
-        <div className="pad-x"><div className="card"><div className="empty-state">
+        <div className="empty-state empty-compact">
           <div className="empty-title">Feedback Is Not Loaded</div>
           <div className="empty-sub">This Deploy Has No Feedback Endpoint Yet</div>
-        </div></div></div>
+        </div>
       ) : feedback.length === 0 ? (
-        <div className="pad-x"><div className="card"><div className="empty-state"><div className="empty-title">Nothing Sent Yet</div><div className="empty-sub">What People Send From Support Shows Here</div></div></div></div>
+        <div className="empty-state empty-compact"><div className="empty-title">Nothing Sent Yet</div><div className="empty-sub">What People Send From Support Shows Here</div></div>
       ) : (
-        <div className="pad-x"><div className="card">
+        <Card>
           {feedback.map((f) => {
             // The parts come NAMED (2026-09-26). They were one list read by
             // position, build first, and a report with no build drew its
@@ -295,7 +310,7 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
               </div>
             );
           })}
-        </div></div>
+        </Card>
       )}
       {feedback !== null && feedback.length >= 50 && (
         <div className="pad-x"><div className="list-floor">Showing the Newest 50</div></div>
@@ -310,14 +325,14 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
           list is drawn; the SQL editor has the rest and the stacks. */}
       <Head label="Errors" count={errors?.length || undefined} />
       {!source.available ? serverNote : errors === null ? (
-        <div className="pad-x"><div className="card"><div className="empty-state">
+        <div className="empty-state empty-compact">
           <div className="empty-title">Errors Are Not Loaded</div>
           <div className="empty-sub">This deploy has no errors endpoint yet</div>
-        </div></div></div>
+        </div>
       ) : errors.length === 0 ? (
-        <div className="pad-x"><div className="card"><div className="empty-state"><div className="empty-title">No Crashes Yet</div><div className="empty-sub">A Crash Shows Here With Its Platform and Date</div></div></div></div>
+        <div className="empty-state empty-compact"><div className="empty-title">No Crashes Yet</div><div className="empty-sub">A Crash Shows Here With Its Platform and Date</div></div>
       ) : (
-        <div className="pad-x"><div className="card">
+        <Card>
           {errors.slice(0, ERROR_TOP).map((g) => (
             <div className="row" key={g.fingerprint}>
               <KindGlyph kind="insight" />
@@ -332,7 +347,7 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
               </div>
             </div>
           ))}
-        </div></div>
+        </Card>
       )}
       {errors !== null && errors.length > ERROR_TOP && (
         <div className="pad-x"><div className="list-floor">Showing the top {ERROR_TOP} of {errors.length}</div></div>
@@ -346,15 +361,13 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
           notification), then one that is only failing. A healthy account is a count, never a row. */}
       <Head label="Connections" count={connections?.rows.length || undefined} />
       {!source.available ? serverNote : connections === null ? (
-        <div className="pad-x"><div className="card"><div className="empty-state">
+        <div className="empty-state empty-compact">
           <div className="empty-title">Connections Are Not Loaded</div>
           <div className="empty-sub">This Deploy Has No Connections Endpoint Yet</div>
-        </div></div></div>
+        </div>
       ) : (
-        <div className="pad-x"><div className="card">
-          <div className="row"><div className="row-grow">
-            <div className="conn-name">{connections.healthy} of {connections.total} {connections.total === 1 ? "Sign-In" : "Sign-Ins"} Healthy</div>
-          </div></div>
+        <Card>
+          <Row icon="link" label={`${connections.healthy} of ${connections.total} ${connections.total === 1 ? "Sign-In" : "Sign-Ins"} Healthy`} />
           {connections.rows.map((c) => (
             <div className="row" key={c.email}>
               <KindGlyph kind="mail" />
@@ -369,14 +382,14 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
               </div>
             </div>
           ))}
-        </div></div>
+        </Card>
       )}
 
       <Head label="Users" count={users.length || undefined} />
       {!source.available ? serverNote : users.length === 0 ? (
-        <div className="pad-x"><div className="card"><div className="empty-state"><div className="empty-title">No Users Yet</div><div className="empty-sub">Each Account Shows Here Once It Signs Up</div></div></div></div>
+        <div className="empty-state empty-compact"><div className="empty-title">No Users Yet</div><div className="empty-sub">Each Account Shows Here Once It Signs Up</div></div>
       ) : (
-        <div className="pad-x"><div className="card">
+        <Card>
           {users.map((u) => (
             <Fragment key={u.id}>
             <div className="row" {...pressable(() => setOpenUser(u.id))}>
@@ -402,7 +415,7 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
             <Switch icon="ai" label="AI Allowed" on={u.aiAllowed} onToggle={() => setAsking({ user: u, what: "ai" })} ariaLabel={`AI allowed for ${u.email}`} />
             </Fragment>
           ))}
-        </div></div>
+        </Card>
       )}
       {sheetUser && (
         <FormSheet title="Account" onCancel={() => setOpenUser(null)} onSave={() => setOpenUser(null)} saveLabel="Done">
@@ -420,7 +433,7 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
       )}
       {asking && <ChangeSheet {...adminChange(asking.user, asking.what)} about={asking.user.email} onCancel={() => setAsking(null)}
         onConfirm={() => { const { user, what } = asking; setAsking(null); void (what === "ai" ? toggleAi(user) : toggle(user)); }} />}
-    </div>
+    </Page>
   );
 }
 

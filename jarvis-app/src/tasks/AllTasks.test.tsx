@@ -17,7 +17,7 @@ import { subscribeToast, resetToasts, type ToastState } from "../shared/toast";
 
 // The Trash is the Settings flow's own page, which needs the signed-in shell around it. Here it is a stand-in that says which page was
 // asked for and what its Back is called; the real one is walked in tools/speech/easy.mjs.
-vi.mock("../more/SettingsGuest", () => ({ default: ({ route, back, onLeave }: { route: string; back: string; onLeave: () => void }) => <button type="button" onClick={onLeave}>{`guest ${route}, back to ${back}`}</button> }));
+vi.mock("../more/SettingsGuest", () => ({ default: ({ route, back, onLeave, kind }: { route: string; back: string; onLeave: () => void; kind?: string }) => <button type="button" onClick={onLeave}>{`guest ${route}${kind ? " on " + kind : ""}, back to ${back}`}</button> }));
 
 let seen: ToastState[] = [];
 let stop: () => void = () => {};
@@ -85,24 +85,84 @@ describe("All Tasks: every task in one list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(drawn().find((x) => x.name === "No Date")?.rows).toEqual(["Buy the Paint"]));
     expect(screen.queryByText("No Tasks Yet")).not.toBeInTheDocument();
-    // Waiting has no row yet and still shows its own Add, because the page's Add makes a task.
-    expect(drawn().find((x) => x.name === "Waiting")).toMatchObject({ count: 0, rows: [] });
+    // Nothing is waiting, so no Waiting head is drawn (the walk of 28 December 2026: "Waiting · 0 · Add" on a new account). Its own Add
+    // still stands, as a line at the page's foot, because the page's Add makes a task.
+    expect(drawn().some((x) => x.name === "Waiting")).toBe(false);
+    expect(screen.getByRole("button", { name: "Track Something You’re Waiting On" })).toBeInTheDocument();
   });
 
-  // WHERE THE REST IS: a task he cannot find here was saved as a reminder or deleted. Both doors stand at the foot, on an empty account too.
-  it("the foot of the page opens Reminders and the Trash, and the Trash comes back to the list", async () => {
+  // WHERE THE REST IS: a task he cannot find here was saved as a reminder or deleted. Reminders stands at the foot on an empty account
+  // too; Recently Deleted is the list's last line (E1), drawn only when a task of his is in the Trash, with how many.
+  it("the foot of the page opens Reminders, and Recently Deleted opens the Trash on tasks and comes back to the list", async () => {
     const w = world();
     const went: string[] = [];
     render(<NotesProvider userId={w.userId} store={w.store}><TasksFlow all onOpenPlace={(to) => went.push(to)} /></NotesProvider>);
     await screen.findByText("No Tasks Yet");
     fireEvent.click(screen.getByRole("button", { name: "Reminders" }));
     expect(went).toEqual(["reminders"]);
-    fireEvent.click(screen.getByRole("button", { name: "Trash" }));
-    const guest = await screen.findByRole("button", { name: "guest trash, back to All Tasks" });
-    expect(screen.queryByText("No Tasks Yet")).not.toBeInTheDocument();
-    expect(went).toEqual(["reminders"]);
+    // Nothing deleted, no line.
+    expect(screen.queryByRole("button", { name: /Recently Deleted/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Trash" })).not.toBeInTheDocument();
+  });
+
+  it("a deleted task is counted on Recently Deleted, which opens the Trash on tasks and comes back", async () => {
+    const w = world();
+    await w.svc.createTask("Call the Bank", { due: today });
+    await w.svc.createTask("Buy the Paint");
+    mount(w);
+    fireEvent.click(await screen.findByText("Buy the Paint"));
+    fireEvent.click(await screen.findByText("Delete Task"));
+    const line = await screen.findByRole("button", { name: "1 Recently Deleted" });
+    fireEvent.click(line);
+    const guest = await screen.findByRole("button", { name: "guest trash on task, back to All Tasks" });
+    expect(screen.queryByText("Call the Bank")).not.toBeInTheDocument();
     fireEvent.click(guest);
-    expect(await screen.findByText("No Tasks Yet")).toBeInTheDocument();
+    expect(await screen.findByText("Call the Bank")).toBeInTheDocument();
+  });
+
+  // SELECT (E18): a visible word, several tasks at once, one Undo.
+  it("Select marks several done in one go with one Undo, and moves several to tomorrow", async () => {
+    // The bar is drawn in the shell's own host at the foot (shared/SelectBar.tsx).
+    document.getElementById("select-bar-host")?.remove();
+    const host = document.createElement("div"); host.id = "select-bar-host"; document.body.appendChild(host);
+    const w = world();
+    const a = (await w.svc.createTask("Call the Bank", { due: today }))!, b = (await w.svc.createTask("Buy the Paint"))!;
+    await w.svc.createTask("Plan the Reunion", { due: addDays(today, 40) });
+    mount(w);
+    await screen.findByText("Call the Bank");
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    fireEvent.click(screen.getByText("Call the Bank")); fireEvent.click(screen.getByText("Buy the Paint"));
+    fireEvent.click(screen.getByRole("button", { name: "Mark Done" }));
+    await waitFor(() => expect(drawn().find((x) => x.name === "Done")?.rows.sort()).toEqual(["Buy the Paint", "Call the Bank"]));
+    expect(screen.queryByRole("button", { name: "Mark Done" })).not.toBeInTheDocument();
+    const undo = seen.filter((t) => t.actionLabel === "Undo");
+    expect(undo).toHaveLength(1);
+    await undo[0]!.onAction!();
+    await waitFor(async () => expect([(await w.svc.task(a))?.done, (await w.svc.task(b))?.done]).toEqual([false, false]));
+
+    seen = [];
+    await waitFor(() => expect(screen.getByRole("button", { name: "Select" })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    fireEvent.click(screen.getByText("Call the Bank")); fireEvent.click(screen.getByText("Buy the Paint"));
+    fireEvent.click(screen.getByRole("button", { name: "Move" }));
+    fireEvent.click(await screen.findByText("To Tomorrow"));
+    await waitFor(async () => expect([(await w.svc.task(a))?.due, (await w.svc.task(b))?.due]).toEqual([addDays(today, 1), addDays(today, 1)]));
+    const back = seen.filter((t) => t.actionLabel === "Undo");
+    expect(back).toHaveLength(1);
+    await back[0]!.onAction!();
+    await waitFor(async () => expect([(await w.svc.task(a))?.due, (await w.svc.task(b))?.due ?? null]).toEqual([today, null]));
+  });
+
+  // THE MENU'S WAITING ON, WITH NOTHING WAITING (E15): the answer and the one next step, never an empty head.
+  it("opened at Waiting with nothing owed, it says so and offers to track something", async () => {
+    const w = world();
+    await w.svc.createTask("Call the Bank", { due: today });
+    mount(w, "waiting");
+    await screen.findByText("Nothing Owed to You");
+    expect(drawn().some((x) => x.name === "Waiting")).toBe(false);
+    expect(screen.getAllByRole("button", { name: "Track Something You’re Waiting On" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Track Something You’re Waiting On" }));
+    expect(await screen.findByLabelText("What You Are Waiting On")).toBeInTheDocument();
   });
 
   it("ticking a task moves it to Done on the same page, with Undo, and unticking brings it back", async () => {
@@ -138,7 +198,7 @@ describe("All Tasks: every task in one list", () => {
     await w.svc.createTask("Call the Bank", { due: today });
     mount(w);
     await screen.findByText("Call the Bank");
-    fireEvent.click(screen.getByRole("button", { name: "Add Something You’re Waiting On" }));
+    fireEvent.click(screen.getByRole("button", { name: "Track Something You’re Waiting On" }));
     fireEvent.change(await screen.findByLabelText("What You Are Waiting On"), { target: { value: "the signed waiver" } });
     fireEvent.change(screen.getByLabelText("Who You Are Waiting On"), { target: { value: "Marco Diaz" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
@@ -165,7 +225,7 @@ describe("All Tasks: every task in one list", () => {
     fireEvent.click(screen.getByRole("button", { name: /The Signed Waiver/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Mark Handled" }));
     await waitFor(async () => expect((await w.waiting.get(made.id))?.data.status).toBe("resolved"));
-    await waitFor(() => expect(drawn().find((x) => x.name === "Waiting")).toMatchObject({ count: 0 }));
+    await waitFor(() => expect(drawn().some((x) => x.name === "Waiting")).toBe(false));
   });
 
   it("a long Done list shows its real count, the newest part of it, and one line for the rest", async () => {

@@ -1,0 +1,140 @@
+// @vitest-environment jsdom
+//
+// THE MENU'S SEARCH (E4; Dave, 28 December 2026: "Everything should be EASY for users."). The real shell and the real sidebar over the
+// app's own stand-in store: kind chips that narrow the hits where they stand, a state and a time read out of the words, every hit listed
+// in the menu with nothing handed to the conversation, and what is recent before a letter is typed. No date is written here.
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor, within, cleanup } from "@testing-library/react";
+import "@testing-library/jest-dom";
+import { NotesProvider, useOptionalNotes, useSchedule, useTasks } from "../data/NotesProvider";
+import { AppearanceProvider } from "../appearance/AppearanceProvider";
+import { AuthProvider } from "../auth/AuthProvider";
+import AppShell from "../shell/AppShell";
+import { todayISO } from "../tasks/grouping";
+import { openedLately } from "./opened";
+import { FIRST_SHOWN } from "./kinds";
+
+Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
+(Element.prototype as unknown as { scrollTo: () => void }).scrollTo = () => {};
+beforeEach(() => localStorage.clear());
+afterEach(cleanup);
+
+let tasks: ReturnType<typeof useTasks>, schedule: ReturnType<typeof useSchedule>, notes: ReturnType<typeof useOptionalNotes>;
+function Grab() { tasks = useTasks(); schedule = useSchedule(); notes = useOptionalNotes(); return null; }
+const open = (user: string) => render(<AppearanceProvider><AuthProvider><NotesProvider userId={user}><Grab /><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
+const menu = async () => { fireEvent.click(await screen.findByRole("button", { name: /^Menu/ }, { timeout: 8000 })); return within(await screen.findByRole("dialog")); };
+type Side = Awaited<ReturnType<typeof menu>>;
+const box = (side: Side) => side.getByLabelText("Search Everything");
+const type = (side: Side, words: string) => fireEvent.change(box(side), { target: { value: words } });
+/** The names of the hits drawn under a head, in order. */
+const under = (head: string) => [...(document.querySelector(`.side-sect[aria-label="${head}"]`)?.querySelectorAll(".side-hit-body > .side-words") ?? [])].map((n) => n.textContent);
+const chip = (side: Side, name: string) => within(side.getByRole("group", { name: "Kind" })).getByRole("button", { name });
+
+async function seed() {
+  await waitFor(() => expect(tasks).toBeTruthy(), { timeout: 8000 });
+  const sent = await tasks.createTask("Send the invoice");
+  const done = await tasks.createTask("Invoice the printer");
+  await tasks.toggleDone(done!);
+  await tasks.createReminder("Invoice reminder call", { time: "08:00" });
+  await schedule.createEvent("Invoice review", { date: todayISO(), start: "15:00" });
+  await notes!.createNote("Invoice wording", "");
+  const gone = await tasks.createTask("Cancel the gym");
+  await tasks.deleteTask(gone!);
+  return { sent: sent!, done: done! };
+}
+
+describe("the menu's search", () => {
+  it("draws the kind chips once he has typed, and a picked one narrows the hits where they stand", async () => {
+    open("u-search-1");
+    await seed();
+    const side = await menu();
+    expect(side.queryByRole("group", { name: "Kind" }), "no chips before a letter is typed").toBeNull();
+    type(side, "invoice");
+    await waitFor(() => expect(under("Your Things")).toHaveLength(5), { timeout: 8000 });
+    const kinds = within(side.getByRole("group", { name: "Kind" })).getAllByRole("button");
+    expect(kinds.map((b) => b.textContent)).toEqual(["All", "Tasks", "Reminders", "Events", "Notes", "People", "Goals", "Projects"]);
+    expect(kinds.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false", "false", "false", "false", "false", "false", "false"]);
+    // A kind with nothing for these words takes no tap: no chip is a dead end.
+    for (const none of ["People", "Goals", "Projects"]) expect(chip(side, none)).toBeDisabled();
+    fireEvent.click(chip(side, "Tasks"));
+    expect(chip(side, "Tasks")).toHaveAttribute("aria-pressed", "true");
+    expect(under("Your Things").sort()).toEqual(["Invoice the printer", "Send the invoice"]);
+    fireEvent.click(chip(side, "Reminders"));
+    expect(under("Your Things")).toEqual(["Invoice reminder call"]);
+    fireEvent.click(chip(side, "Notes"));
+    expect(under("Your Things")).toEqual(["Invoice wording"]);
+    // The picked chip again is All again.
+    fireEvent.click(chip(side, "Notes"));
+    expect(under("Your Things")).toHaveLength(5);
+    // Still in the menu: nothing was sent to the conversation.
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  }, 40_000);
+
+  it("reads done and deleted out of the words; a Trash hit opens the Trash", async () => {
+    open("u-search-2");
+    await seed();
+    const side = await menu();
+    type(side, "done");
+    await waitFor(() => expect(under("Done")).toEqual(["Invoice the printer"]), { timeout: 8000 });
+    type(side, "invoice today");
+    await waitFor(() => expect(under("Today")).toHaveLength(5), { timeout: 8000 });
+    type(side, "deleted");
+    await waitFor(() => expect(under("In the Trash")).toEqual(["Cancel the gym"]), { timeout: 8000 });
+    // What is deleted is found no other way.
+    type(side, "cancel the");
+    await side.findByText("No Match in Your Things", {}, { timeout: 8000 });
+    // The menu does not read mail: a miss says so, on a line that searches it where it is read.
+    expect(side.getByText("Mail Not Searched")).toBeInTheDocument();
+    type(side, "deleted");
+    fireEvent.click(await side.findByText("Cancel the gym", {}, { timeout: 8000 }));
+    await screen.findByRole("heading", { level: 1, name: "Trash" }, { timeout: 15000 });
+  }, 60_000);
+
+  it("lists every hit in the menu: past the first page, See All opens the rest where they stand", async () => {
+    open("u-search-3");
+    await waitFor(() => expect(tasks).toBeTruthy(), { timeout: 8000 });
+    const many = FIRST_SHOWN + 6;
+    for (let i = 1; i <= many; i++) await tasks.createTask(`Crate number ${i}`);
+    const side = await menu();
+    type(side, "crate");
+    // More than the old eight, with no tap.
+    await waitFor(() => expect(under("Your Things")).toHaveLength(FIRST_SHOWN), { timeout: 8000 });
+    fireEvent.click(side.getByText(`See All ${many}`));
+    expect(under("Your Things")).toHaveLength(many);
+    expect(side.queryByText(/^See All/)).toBeNull();
+    expect(screen.getByRole("dialog"), "the list is not handed to the conversation").toBeInTheDocument();
+    // Return lists them all too, and stays in the menu.
+    type(side, "crate number");
+    await waitFor(() => expect(side.getByText(`See All ${many}`)).toBeInTheDocument(), { timeout: 8000 });
+    fireEvent.submit(side.getByRole("search"));
+    expect(under("Your Things")).toHaveLength(many);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  }, 60_000);
+
+  it("shows what is recent before a letter is typed, only once he reaches for the box, and a hit he opens is remembered", async () => {
+    open("u-search-4");
+    const { sent } = await seed();
+    let side = await menu();
+    expect(side.queryByText("Just Added"), "never a line of the menu's own").toBeNull();
+    fireEvent.focus(box(side));
+    await waitFor(() => expect(under("Just Added")).toHaveLength(5), { timeout: 8000 });
+    expect(under("Just Added")).not.toContain("Cancel the gym");
+    expect(side.queryByText("Just Opened"), "a head is drawn only when it has something").toBeNull();
+    type(side, "send the");
+    fireEvent.click(await side.findByText("Send the invoice", {}, { timeout: 8000 }));
+    await waitFor(() => expect(openedLately("u-search-4").map((o) => o.id)).toContain(sent), { timeout: 8000 });
+    side = await menu();
+    fireEvent.focus(box(side));
+    await waitFor(() => expect(under("Just Opened")).toEqual(["Send the invoice"]), { timeout: 8000 });
+    expect(openedLately("someone-else")).toEqual([]);
+  }, 60_000);
+
+  it("an account with nothing draws nothing extra when the box is reached for", async () => {
+    open("u-search-5");
+    const side = await menu();
+    fireEvent.focus(box(side));
+    await new Promise((r) => setTimeout(r, 300));
+    for (const head of ["Just Added", "Just Opened", "Recent Searches"]) expect(side.queryByText(head)).toBeNull();
+    expect(document.querySelector('[aria-label="Your Doors"]')).not.toBeNull();
+  }, 40_000);
+});
