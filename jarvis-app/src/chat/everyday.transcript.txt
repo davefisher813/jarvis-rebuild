@@ -11238,10 +11238,10 @@
   + brain_memory The door code is 1212
   “Both Done HAiGEN will remember that: Gate code is 4471 HAiGEN will remember that: The door code is 1212 Undo Both”
 
-> the wifi password is Fisher2024, the alarm code is 9921
-  + brain_memory The wifi password is Fisher2024
+> the wifi password is bluebird2024, the alarm code is 9921
+  + brain_memory The wifi password is bluebird2024
   + brain_memory The alarm code is 9921
-  “Both Done HAiGEN will remember that: The wifi password is Fisher2024 HAiGEN will remember that: The alarm code is 9921 Undo Both”
+  “Both Done HAiGEN will remember that: The wifi password is bluebird2024 HAiGEN will remember that: The alarm code is 9921 Undo Both”
 
 > coach called, practice is off tomorrow
   “No Practice Tomorrow · Next Is Mon, Dec 28, 5:00 PM Nothing Was Changed Team PracticeOpen Event”
