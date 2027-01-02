@@ -72,8 +72,9 @@ describe("his own tasks save at once", () => {
     ai.available = on;
     await open("own-seven-" + way);
     await ask(SAID);
-    const plan = await screen.findByRole("group", { name: "Plan" });
-    await waitFor(() => expect(plan).toHaveTextContent("All 7 Done"));
+    // The first line of the file is read while its readers are still loading, and on a busy machine that alone took more than the second waited for.
+    const plan = await screen.findByRole("group", { name: "Plan" }, { timeout: 4000 });
+    await waitFor(() => expect(plan).toHaveTextContent("All 7 Done"), { timeout: 4000 });
     for (const t of LIST) expect(plan).toHaveTextContent(`Saved: ${t}`);
     expect(cards()).toHaveLength(0);
     expect(screen.queryByRole("button", { name: "Not Now" })).toBeNull();
@@ -84,8 +85,8 @@ describe("his own tasks save at once", () => {
     expect(ai.completeTurn).not.toHaveBeenCalled();
     // One Undo for the line takes all seven back.
     fireEvent.click(screen.getByRole("button", { name: "Undo All 7" }));
-    await waitFor(async () => expect(await tasksRef!.listTasks()).toHaveLength(0));
-  });
+    await waitFor(async () => expect(await tasksRef!.listTasks()).toHaveLength(0), { timeout: 4000 });
+  }, 15_000);
 
   // A line only the AI can read goes the same way: what it reads out of his own words is his, a line for each.
   it("what the AI reads out of his own line is saved at once too, and it is told each one is done", async () => {

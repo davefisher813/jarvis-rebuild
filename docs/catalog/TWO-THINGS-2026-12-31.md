@@ -47,3 +47,5 @@ Not checked by any of this: the real AI, a signed-in account, his iPhone.
   he would take it for. One expectation was changed on purpose: January 8 seen from October had its year pinned. Both: `HIS_DAY` in `chat/stress/loose.test.kit.ts`, `whenItSays.test.ts`, `proposals.test.ts`.
 - **The tests in 2027**: ten of them were written for 2026 and failed from January 1. They are set in the year they are about. Two showed something real: a mail deadline with no day in it ("sometime soon") read as due on January 1 and 2, and "about Friday",
   said just after midnight on a Friday, was named About Today.
+- **After the merge of January 1, 2027**: GitHub's check was red on main with seven chat tests. Five were the test that kills the app: it kept in memory what a page loaded again has lost (`box/saying.ts`), so the line was never sent again. Nothing was lost in the
+  app. One was a list with dashes, read without the AI now. One was real: "make them all due Monday" after three things off one line moved the last of them (`listTarget` in `chat/listFollow.ts`). It is every one of them now.
