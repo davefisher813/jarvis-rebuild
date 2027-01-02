@@ -144,7 +144,7 @@ export default function WhatItRemembersPage({ onBack, also, back: backTo = "Sett
         <div className="empty-state empty-compact">
           <div className="empty-icon cat-fg-yellow"><Lightbulb className="ic" /></div>
           <div className="empty-title">Nothing Learned Yet</div>
-          <div className="empty-sub">It Learns When You Correct It Twice or Tell It Something</div>
+          <div className="empty-sub">It Learns When You Correct It or Tell It Something</div>
         </div>
       )}
       {failed && <Card><Row icon="warning" label="Could Not Read What It Learned" meta="Tap to Try Again" onClick={() => void reload()} chev /></Card>}
@@ -172,7 +172,7 @@ export default function WhatItRemembersPage({ onBack, also, back: backTo = "Sett
       {moving && <RowActionSheet title="Where Should It Go?" onCancel={() => setMoving(null)}
         actions={moving.areas.map((a) => ({ label: a.name, onPick: () => { const t = moving.t; setMoving(null); void moveTo(t, a.id); } }))} />}
       {fixing && <FormSheet title="Fix It" onCancel={() => setFixing(null)} onSave={() => void saveFix()} saveDisabled={!fixing.words.trim() || fixing.words.trim() === wordsOf(fixing.t)}>
-        <Group label="What It Should Remember"><TextRow value={fixing.words} onChange={(words) => setFixing({ ...fixing, words })} ariaLabel="What it should remember" autoFocus /></Group>
+        <Group label={fixing.t.kind === "rule" ? "How It Is Spelled" : "What It Should Remember"}><TextRow value={fixing.words} onChange={(words) => setFixing({ ...fixing, words })} ariaLabel={fixing.t.kind === "rule" ? "How it is spelled" : "What it should remember"} autoFocus /></Group>
       </FormSheet>}
       {clearing && things && <ClearMemorySheet title="Forget It All?" verb="Forget" rows={things.map((t) => ({ id: t.id, data: { text: t.text } }))}
         note="Only what it learned about you goes, and your tasks, notes, people and mail stay"

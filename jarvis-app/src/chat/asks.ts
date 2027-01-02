@@ -64,6 +64,8 @@ export interface AskDeps {
   settled?(rows: readonly FlagRef[], undo?: boolean): void;
   /** His live free grant for his own inbox (18 December 2026; tools/freedom.ts): the change made under it, or null when it does not cover this. */
   grant?(content: ProposalContent): Promise<Executed | null>;
+  /** The change with what it teaches on it, when it is a fix of his own, and with nothing on it otherwise (lesson.ts). */
+  teaches?(content: ProposalContent, own: boolean): Promise<ProposalContent>;
 }
 
 export interface PlaceOpts {
@@ -151,8 +153,8 @@ export class Asks {
   // ---- PUT UP ----
 
   /** A change, done at once or put up as a card, whichever his settings say. "never" is the caller's to say; the rest is in the thread already. */
-  async place(c: ProposalContent, o: PlaceOpts): Promise<Placed> {
-    const d = this.d();
+  async place(c_: ProposalContent, o: PlaceOpts): Promise<Placed> {
+    const d = this.d(), c = await this.taught(c_, o.own && !o.pasted);
     const [line, ...ids] = await idsFrom(o.seed, sizeOf(c) + 1);
     const content = withIds(c, (i) => ids[i]!);
     // The same line answered again (a retry, the app opened again): what it made already stands, and is not made or asked twice. A question
@@ -444,7 +446,7 @@ export class Asks {
     const all: { id: string; ask: Ask }[] = [];
     for (const [n, j] of jobs.entries()) {
       const made = await idsFrom(`${seed}:${n}`, sizeOf(j.content));
-      const content = withIds(j.content, (i) => made[i]!);
+      const content = withIds(await this.taught(j.content, !!j.own && !j.pasted), (i) => made[i]!);
       const ask: Ask = { kind: "approval", state: "queued", at: d.now(), title: cardFace(content).title, act: keepAct(content), ...(j.own ? { own: true as const } : {}), ...(j.tool && j.tool !== "own" ? { tool: j.tool } : {}), ...(j.pasted ? { pasted: true as const } : {}), plan: { id: id!, n, ...(j.after === undefined ? {} : { after: j.after }) } };
       all.push({ id: lines[n]!, ask });
     }
@@ -455,6 +457,8 @@ export class Asks {
     await this.advance(id!);
     return id!;
   }
+
+  private async taught(c: ProposalContent, own: boolean): Promise<ProposalContent> { const t = this.d().teaches; return t ? t(c, own).catch(() => c) : c; }
 
   /** One ask turned out to hold a second job: the first one's line becomes a job of a plan, and the rest are added to it (`add`). */
   async together(title: string, first: string, seed: string): Promise<string> {

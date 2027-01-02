@@ -22,7 +22,7 @@ import { noteBlockText } from "../../search/search";
 import { readSpan } from "../askSpan";
 import { lastShown } from "../pointing";
 import { meaning, whichNamed } from "../matching";
-import { ALL_OF, answered, aTopic, NAMED, namesHisOwn, readQuestion, several, subjectOf } from "./question";
+import { ALL_OF, answered, aTopic, NAMED, TOLD_WHEN, namesHisOwn, readQuestion, several, subjectOf } from "./question";
 import { toldAlready as saidSo, WRONG } from "./sameAsk";
 import { localDay } from "./work";
 import { nameWords, peopleSaid } from "./who";
@@ -143,7 +143,7 @@ const SHELVES: readonly [RegExp, readonly string[], string, string][] = [
 const SHELF_WORDS = new RegExp(`${LOOK_WORDS.source}|\\b(?:tasks|to dos|reminders|events|appointments|meetings|practices|games|mail|receipts|bills|decisions|projects|goals|photos|pictures|facts|contacts|everything|anything|whatever|stuff|all|information|about|regarding|mentioning|related|latest|newest|recent|new|unread|late|overdue|open|old|upcoming|other|important)\\b`);
 async function shelf(w: World): Promise<Read | null> {
   const { q } = w.ask, every = ALL_OF.test(q);
-  if (!every && !NAMED.test(q)) return null;
+  if ((!every && !NAMED.test(q)) || (TOLD_WHEN.test(q) && !/\?\s*$/.test(w.ask.raw))) return null;
   const named = q.split(/ (?:about|from|regarding|mentioning|related to|due|since|with|for|on|in|under)\b/)[0]!, on = every ? undefined : SHELVES.find(([re]) => re.test(named)), words = subjectOf(q, SHELF_WORDS);
   if ((!on && !every) || !words.length) return null;
   const topic = words.join(" "), name = titleCase(topic), mail = !!on?.[1].includes("thread"), r = await search(w, topic, { mail, ...(on ? { kinds: on[1] } : {}) });

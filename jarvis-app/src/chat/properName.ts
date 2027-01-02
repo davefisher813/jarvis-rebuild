@@ -24,6 +24,11 @@ const SAID_OF = /[a-z0-9]'s\s+(?:(?:really|so|very|super|kinda|all|still|already
 const VERBS_IN = /\S\s+(?:is|are|was|were|isn't|aren't|wasn't|weren't|runs|goes|starts|begins|ends|comes|has|have|had|needs|wants|said|says|told|gets|got|went|came|does|doesn't|did|didn't|will|won't|would|can|can't|could|should|moved|called|keeps|owes|takes|took|gave|likes|loves|hates|plays|throws|bats|works|opens|closes|costs)\s+\S/;
 /** What the end of a name never is: "Reggie There", "Clinic Runs Til 1 Now Not", "Meds Reminder Weekdays Only". */
 const NOT_AN_END = /\s(?:now\s+not|not\s+now|not|only|there|here|again|though|either|instead|too|also|same|anymore|though|else|yet|still|already|anyway|now)$/;
+/** "Do the report first" is the order he wants them in, and the report is one he has. */
+const DO_FIRST = /^(?:do|tackle|handle|start\s+with)\s+(?:the|my|that|this|our)\s.*\sfirst$/;
+/** What he wants the time for, with the time itself left in the name of it: "Set Aside for the Report", "Carve Out an Hour for Lunch". */
+const TIME_ASIDE = /^(?:(?:set|put)\s+aside|carve\s+out|block(?:\s+(?:off|out))?)\s+(?:for|to|on|time|some|an?\s+(?:half|hour|day|week|couple|few|little))\b/;
+const ONCE_MORE = /^(?:call|text|e-?mail|message|phone|ring|try|ask|check|remind|contact|see|visit|meet|write|talk|speak)\s.*\S\s+again$/;
 /** Nothing but how much, how many or how he wants it said: "Twice", "Just the Number", "Short Version". */
 const NO_THING = /^(?:(?:just|only|the|a|an|and|but|with|no|short|quick|simple|full|exact|one|word|line|sentence|liner)\s+)*(?:number|numbers|answer|version|gist|summary|basics|details|total|count|twice|once|thrice|again|short|quick|fast|asap|both|all|none|neither|same|words?|sentences?|lines?|yes|no|nope|yep|maybe|okay|alright|sure|times?|reminders?|events?|tasks?|idea|clue|joke|kidding|curious|wondering|checking|asking|saying|sayin)$/;
 /** An alarm of his, or the list itself, named inside something new: "Reminder Lock the Shed", "Meds Reminder Weekdays Only". */
@@ -40,6 +45,11 @@ const A_STOP = /(?<!\b(?:dr|mr|mrs|ms|st|jr|sr|ft|mt|vs|no|vol|ave|blvd|co|inc|l
 const SAID_TO_IT = /(?:^|\s(?:and|n|&)\s+)(?:call|name|title|label)\s+(?:it|that|this)(?=\s|$)|^(?:throw|stick|put|pop|toss|slap|add|jot|write)\s+(?:(?:it|this|that)\s+)?(?:on|in|down)\s+(?:there|here)(?=\s|$)|^(?:that|this|those|these)\s+(?:\S+\s+){0,3}(?:ones?|things?)(?=\s|$)|\sso\s+(?:like|about|around|at|maybe)(?=\s|$)|\sfor\s+me\s+(?:and|to)\s/;
 /** Somebody did something, which is news and never a thing to do: "Boyle Paid the Deposit", "Marcus Dropped Off the Balls". */
 const THEY_DID = /^(?:(?:the|my|our)\s+)?[a-z][\w'-]*(?:\s+[\w'-]+)?\s+(?:paid|sent|brought|bought|fixed|finished|ordered|returned|dropped|handed|mailed|shipped|delivered|replied|answered|texted|emailed|quit|broke|agreed|promised|offered|sold|gave|wrote|told|said|forgot|cancell?ed|called)\s+(?:the|an?|my|our|his|her|their|me|us|him|them|off|up|back|out|that|for|on|to|\$?\d\S*)(?=\s|$)/;
+/** What he did, with nobody named as the one who did it: "Called the Plumber", "Met Kim", "Took the Van In". With an hour and a day it was put on his calendar for the Friday to come (2 January
+ *  2027). A word that is also part of a name needs the thing it was done to: "Left Field Practice" and "Sold Out Show" are names. A word that is the same before and after ("put the kids to bed at 8") is not here. */
+const HE_DID_IT = /^(?:(?:just|already|finally|also)\s+)*(?:(?:bought|purchased|grabbed|ordered|called(?!\s+(?:meeting|strike)\b)|texted|e-?mailed|messaged|phoned|mailed|shipped|sent|told|asked|visited|brought|gave|dropped|returned|invited|hired|wrote|drove|flew|cooked|ate|slept|got|went|had|took|taught|coached|trained|watched|played|built(?!\s+to\b)|sold(?!\s+out\b)|met(?!\s+(?:gala|opera|museum|game)\b)|saw(?!\s+(?:mill|blades?|horses?|dust|palmetto)\b)|paid(?!\s+(?:time|leave|parking|internship|holiday)\b))(?=\s|$)|(?:picked\s+up|worked\s+out|woke\s+up|signed\s+up|talked\s+(?:to|with)|spoke\s+(?:to|with)|chatted\s+with|practiced|lifted|worked|woke|rested|swam|golfed|biked|hiked|ran|lost|won)(?=\s*$)|(?:picked\s+up|talked\s+(?:to|with)|spoke\s+(?:to|with)|chatted\s+with)\s+\S|(?:fixed|finished|cleaned|washed|signed|filed|printed|made|left|lost|won|found|ran|walked|painted|moved|packed|submitted|(?:turned|handed|filled)\s+(?:in|out))\s+(?:(?:up|off|out|in|over|down)\s+)?(?:the|my|our|his|her|their|all|both|it|them|him|me|us|an?|some|with|to|home|work|for|breakfast|lunch|dinner|coffee|\d+)(?=\s|$))/;
+/** Where he will be or what he will be doing, which is no thing to tick off: "Working from Home", "Flying to Boston", "Staying with My Brother". "Bring the bats" and "ring the office" are orders. */
+const WILL_BE_DOING = /^(?!(?:bring|ring|ping|string|sling|swing|sing|wring|fling|cling|sting|spring|wing|king|ding|zing|thing|nothing|anything|something|everything|morning|evening|training|meeting|wedding|parking|building|plumbing|painting|cleaning|batting|pitching|shipping|wiring|bedding|seating|heating|booking|billing|lighting|drawing|recording|mailing|stuffing|frosting|pudding|ceiling|railing|siding|flooring|roofing|fencing|netting|matting|packing|clothing|landing|filing|warning|briefing|listing|offering|dressing|housing|coating|lining|backing|casting|tubing|framing|paving|sewing|knitting|catering|hearing|outing|scouting|planning|budgeting|scheduling|editing|testing|writing|reading|spelling)\b)[a-z]{2,}ing\s+(?:from|to|at|in|on|with|for|the|my|our|his|her|a|an|about|off|out|over|home|late|early|up|down|around|by|near)\b/;
 /** A sentence of somebody's inside what he is to do, with nothing leading into it: "Get Snacks and Dana Needs a Heads Up", "Pay Paula Rental Tent Goes Back Friday". "The shoes Theo wants" is what to buy. */
 const RUNS_ON = /\S\s+(?:(?:is|are|was|were|isn't|aren't|wasn't)\s+\S|(?:needs|wants|has|gets|takes)\s+(?:an?|the|my|our|his|her|their|some|more|to\s+know|\d\S*)(?=\s|$)|(?:goes|comes|went|came)\s+(?:back|to|in|on|out|home|up|down|off|from|by)(?=\s|$))/;
 const LED = /\b(?:if|that|what|when|where|how|who|whose|which|whether|why|because|cause|than|whatever|whichever|whoever|everything|everyone|anyone|anything|something|someone|before|after|until|till|while|once|since|as|so|unless)\b/;
@@ -64,16 +74,25 @@ const ONE_ERRAND = /^(?:buy|get|grab|pick\s+up|bring|pack|order|return|drop\s+of
 const THEY_NEED = /^(?:(?:the|my|our)\s+)?(?!(?:it|that|this|he|she|they|who|what)\b)[a-z][\w'-]*(?:\s+[\w'-]+)?\s+(?:needs|wants)\s+(?!(?:to|me|us|you|it|that|this|him|her|them|help)\b)\S+(?:\s+\S+){0,4}$/;
 
 /** What is wrong with the name of an event, a task or a reminder. `ring`: what a reminder says, which may be a sentence ("the rent is due"). */
+/** "Remind me about it later" says when, and not what. It was kept with no hour, called It Later (2 January 2027). Where the thing is known he is asked for the hour (alsoDoes.ts). */
+const LATER_ON = /\s(?:later(?:\s+(?:on|today|tonight))?|at\s+some\s+point|in\s+a\s+(?:bit|while))$/;
 export function doubtName(name: string, kind: "event" | "task" | "ring", o: NameOf): Doubt | null {
   const t = flat(name), act = o.verb && kind !== "event", words = wordsIn(t).filter((w) => !SMALL.has(w));
   if (!t || NO_THING.test(t) || A_STOP.test(t) || SAID_TO_IT.test(t)) return "half";
   if (kind !== "ring" && !act && THEY_DID.test(t)) return "half";
+  if (kind === "event" && HE_DID_IT.test(t)) return "half";
+  if (kind === "ring" && LATER_ON.test(t)) return "half";
+  if (kind === "task" && DO_FIRST.test(t)) return "half";
+  // "Flying out the 15th, back the 18th": when he is home again, and "Back" was a task (2 January 2027).
+  if (kind !== "ring" && /^(?:back|gone|away|leaving|returning)$/.test(t)) return "half";
+  if (kind !== "ring" && TIME_ASIDE.test(t)) return "some";
   if (kind === "task" && act && ((!SPOKEN_TO.test(t) && runsOn(t)) || ITS_HOURS.test(t))) return "half";
   // "Take Back the Mountain View Thing, They Apologized": what is done to one he has, which he calls "the thing", or with the reason still on it.
   if (kind === "task" && DONE_TO_IT.test(t) && (THE_THING.test(t) || HIS_REASON.test(t))) return "half";
   if (HE_IN_IT.test(t) && !(act && (SPOKEN_TO.test(t) || LEADS_IN.test(t))) && !(kind === "ring" && !act)) return LEADS_IN.test(t) ? "some" : "half";
   if (!act && kind !== "ring" && SAID_OF.test(t)) return "half";
-  if (NOT_AN_END.test(t)) return act || kind === "ring" || /^be there$/.test(t) ? "some" : "half";
+  // "Call the dentist again": once more is what there is to do.
+  if (NOT_AN_END.test(t) && !(act && ONCE_MORE.test(t))) return act || kind === "ring" || /^be there$/.test(t) ? "some" : "half";
   // Several things in one name, each cut off by a comma, where one of them is said rather than named.
   const cut = t.split(/\s*[,;]\s*/).filter(Boolean);
   if (kind === "task" && ONE_ERRAND.test(t) && cut.every((c) => c.split(/\s+/).length < 8 && !LOOSE_NUMBER.test(c) && !SAID_OF.test(c) && !VERBS_IN.test(c) && !POINTS.test(c))) return null;
@@ -86,6 +105,7 @@ export function doubtName(name: string, kind: "event" | "task" | "ring", o: Name
   if (!act && VERBS_IN.test(t) && !(kind === "task" && THEY_NEED.test(t))) return "some";
   if (kind === "event" && (POINTS.test(t) || /^back\s+to\s/.test(t))) return "some";
   if (kind === "task" && wordsIn(t).length > 12) return "some";
+  if (kind === "task" && !act && WILL_BE_DOING.test(t)) return "some";
   if (kind === "task" && DONE_TO_IT.test(t) && (!o.own || touches(o.own, words.slice(1)))) return "some";
   // "The Clinic", said on the way to something else, is the one he has.
   if (kind === "task" && !o.verb && /^(?:the|my|our)\s/.test(t) && words.length < 4 && (!o.own || has(o.own, words))) return "some";

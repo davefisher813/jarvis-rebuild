@@ -74,11 +74,22 @@ export function openPatterns<T extends { data: { derivation?: string } }>(rows: 
   return rows.filter((x) => { const k = patternKind(x.data.derivation); return !k || mayRead(reads, k); });
 }
 
+type Named = { kind: string; id: string };
+/** Every record a line of the conversation was made from. */
+const namesIn = (p: { refs?: readonly Named[]; shown?: readonly Named[]; card?: { rows: readonly Named[] } } | undefined): Named[] => [...(p?.refs ?? []), ...(p?.shown ?? []), ...(p?.card?.rows ?? [])];
+/** THE APP'S OWN ANSWERS OUT OF A PRIVATE AREA STAY ON THE SCREEN (fine:96). "What's today" reads out an appointment from an area he keeps private, and the next line he sends
+ *  to the AI takes the conversation with it. An answer or a receipt that names one of those is not part of what goes. His own words always go. */
+export function notFromPrivate<T extends { data: { role: string; provenance?: { refs?: readonly Named[]; shown?: readonly Named[]; card?: { rows: readonly Named[] } } } }>(thread: readonly T[], isPrivate: (r: Named) => boolean): T[] {
+  return thread.filter((m) => m.data.role === "user" || !namesIn(m.data.provenance).some(isPrivate));
+}
+
 /** What the thread already says, for a call that sends the conversation back. The app's own answers from his records ("$412 left", the day's
  *  list) and what his assistants said are his things read aloud, so with anything closed they stay on the screen and are not sent. So does
  *  what the AI itself said before he closed it, which could be made of that very thing. His own words always go. */
-export function saidForAI<T extends { data: { role: string; ts?: string; provenance?: { kind: string } } }>(thread: readonly T[], reads: AIReads = getAIReads()): T[] {
-  if (closedKinds(reads).length === 0) return [...thread];
+export function saidForAI<T extends { data: { role: string; ts?: string; provenance?: { kind: string; once?: true } } }>(said: readonly T[], reads: AIReads = getAIReads()): T[] {
+  // What came of one private item he sent one time (ai/sendOnce.ts) was for that one time, and does not go again with the conversation.
+  const thread = said.filter((m) => m.data.role === "user" || !m.data.provenance?.once);
+  if (closedKinds(reads).length === 0) return thread;
   const since = getReadsClosedAt();
   return thread.filter((m) => {
     if (m.data.role === "user") return true;

@@ -129,7 +129,7 @@ export const E: Scn[] = [
   { id: "E11", g: C, t: "undo after the record was changed by hand", turns: ["add buy cones", { do: async (s) => { const t = (await s.tasks.listTasks()).find((x) => /cones/i.test(x.data.text))!; await s.store!.update(me(), t.id, { text: "Buy orange cones" } as never); }, why: "renamed on the Tasks page" }, "undo that"], add: [["task", /orange cones/i, {}]], ask: true },
   { id: "E12", g: C, t: "changes mind inside the line", turns: ["dentist tuesday at 3pm no wait 4pm"], add: [ev(/dentist/i, "2026-12-29", "16:00")] },
   { id: "E13", g: C, t: "changes mind on everything", turns: ["add buy cones, actually never mind"], add: [], ask: true },
-  { id: "E14", g: C, t: "corrects a spelling", turns: ["lunch with Kym tuesday at noon", "it's spelled Kim"], add: [ev(/lunch with kim/i, "2026-12-29", "12:00")] },
+  { id: "E14", g: C, t: "corrects a spelling", turns: ["lunch with Kym tuesday at noon", "it's spelled Kim"], add: [ev(/lunch with kim/i, "2026-12-29", "12:00"), ["learned_rule", /^$/, { scope: "name.spelling", from: "Kym", to: "Kim" }]] },
   { id: "E15", g: C, t: "corrects the amount", turns: ["spent 42 on gas", "sorry 24"], add: [["money_tx", /gas/i, { amountCents: 2400 }]] },
   { id: "E16", g: C, t: "corrects an older thing, not the last", turns: ["dentist tuesday at 3pm", "haircut thursday at 11am", "the dentist is actually at 4pm"], add: [ev(/dentist/i, "2026-12-29", "16:00"), ev(/haircut/i, "2026-12-31", "11:00")] },
   { id: "E17", g: C, t: "undo by name of an older one", turns: ["dentist tuesday at 3pm", "haircut thursday at 11am", "undo the dentist", { maybe: /^(Cancel|Delete)/ }], add: [ev(/haircut/i, "2026-12-31", "11:00")] },

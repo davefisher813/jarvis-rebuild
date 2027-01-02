@@ -4,7 +4,9 @@ import { COACH_THREAD } from "./coachThread";
 // THE OPEN RECORD AS WHAT THE CHAT IS ABOUT (T1 and T3; Dave, 2026-12-22, all of his picks). "Ask HAiGEN About This" on a record names it above
 // the box. It stays with the unsent words, changes only when he names another record or takes it off, and is dropped when a different person
 // signs in. It says what "it" means; it grants nothing.
-export interface AboutRecord { kind: string; id: string; label: string }
+//
+// `once`: it is in a private area, and his Send This Once was for one send (ai/sendOnce.ts). The next line he sends takes it with it and uses it up.
+export interface AboutRecord { kind: string; id: string; label: string; once?: true }
 interface Kept extends AboutRecord { owner: string }
 
 const KEY = "jarvis.chat.about.v1";

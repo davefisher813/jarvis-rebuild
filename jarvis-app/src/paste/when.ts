@@ -543,10 +543,12 @@ export const EVENT_WORD = /\b(?:practices?|practise|games?|scrimmages?|try-?outs
 
 // AM OR PM, WHEN NOBODY SAID (22 December 2026). The words settle it where they can: dinner is evening, breakfast is morning, and 12:30 is
 // lunchtime. One to six with nothing else said is the afternoon, because nobody books a haircut for 3:45 in the morning.
-const AM_WORDS = /\b(?:breakfast|mornings?|sunrise|wake ?up|alarm(?! (?:company|guys?|system|tech|people|panel|code|install|inspection|repair|sales))|church|mass|sunday school|before (?:work|school))\b/;
+const AM_WORDS = /^up (?:by|at|before) |\b(?:breakfast|mornings?|sunrise|wake ?up|(?:be|get|getting) up(?= (?:by|at|before|around)\b)|out of bed|alarm(?! (?:company|guys?|system|tech|people|panel|code|install|inspection|repair|sales))|church|mass|sunday school|before (?:work|school))\b/;
 const PM_WORDS = /\b(?:to bed|lock(?:ing)? (?:up|the)|reservations?|tables? (?:for|at (?!\d))|dinner|supper|evenings?|tonight|nights?|afternoons?|happy hour|drinks|bedtime|after (?:work|school|practice)|lunch|party|concerts?|movies?|banquet|theat(?:er|re)|poker|karaoke|beers|cocktails|fireworks)\b/;
 /** "Weekday mornings at 7 to pack lunch": the part of the day he said comes before what the thing puts anybody in mind of. */
 const SAID_AM = /\bmornings?\b/, SAID_PM = /\b(?:afternoons?|evenings?|nights?|tonight)\b/;
+/** What starts at seven or eight starts in the evening: "the recital is the 22nd at 7" was put on his calendar at 7 in the morning (2 January 2027). At ten it may well be a morning. */
+const SEVEN_OR_EIGHT = /\b(?:recitals?|(?:school|spring|winter|fall|christmas|holiday|class)\s+(?:play|musical|concert|program|dance)|talent\s+show|open\s+house|graduation|ceremony|vigil|rehearsals?|prom|homecoming|gala|trivia|bingo|trick[ -]or[ -]treat(?:ing)?)\b/;
 function halves(h: number, lower: string): { likely: "am" | "pm"; sure: boolean } {
   if (h === 12) return { likely: "pm", sure: true };
   const a = SAID_AM.test(lower), p = SAID_PM.test(lower);
@@ -554,6 +556,7 @@ function halves(h: number, lower: string): { likely: "am" | "pm"; sure: boolean 
   if (/\b(?:lunch|brunch)\b/.test(lower)) return { likely: h >= 9 ? "am" : "pm", sure: true };
   const am = AM_WORDS.test(lower), pm = PM_WORDS.test(lower);
   if (am !== pm) return { likely: am ? "am" : "pm", sure: true };
+  if ((h === 7 || h === 8) && SEVEN_OR_EIGHT.test(lower)) return { likely: "pm", sure: false };
   return h < 6 ? { likely: "pm", sure: true } : { likely: h === 6 ? "pm" : "am", sure: false };
 }
 

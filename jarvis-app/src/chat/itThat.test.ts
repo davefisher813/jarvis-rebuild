@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gapped, onlyPoints, putWho, restored, thatDay, thingIn, vague, whoWas } from "./itThat";
+import { doesToWhat, gapped, onlyPoints, putWho, restored, thatDay, thingIn, thisThen, vague, whoWas } from "./itThat";
 import type { ChatMessage } from "./ChatService";
 import type { Person } from "../people/types";
 
@@ -55,4 +55,20 @@ describe("that day, and a gap for the one he means", () => {
   it("\"that morning\" is the day just talked about", () => { expect(thatDay("remind me to call her that morning", [his("my mom's birthday is March 3"), his("remind me to call her that morning", 0)], TODAY)).toBe("remind me to call her on 3/3/2027 in the morning"); });
   it("with no day before it the words stay his", () => { expect(thatDay("call her that morning", [his("Kim called"), his("call her that morning", 0)], TODAY)).toBe("call her that morning"); });
   it("leaves the gap where the words were", () => { expect(gapped("call the electric one tomorrow")).toBe("call … tomorrow"); expect(gapped("do the first one")).toBe("do …"); expect(gapped("call Kim")).toBeNull(); });
+});
+
+// "THIS FRIDAY" IS A DAY. "Email Kim about this Friday", said right after "print the roster Friday", was saved as Email Kim About the Roster.
+describe("a day that has \"this\" or \"that\" in front of it", () => {
+  const last = [his("print the Elite Squad roster friday")];
+  it.each(["Email Kim About This Friday", "Email Kim About That Friday", "Call Kim About This Monday's Practice", "Plan for That Saturday"])("stands for nothing: %s", (t) => { expect(vague(t, people)).toBeNull(); expect(back(t.toLowerCase(), t, last)).toBeNull(); });
+  it.each([["send that friday", "Send That Friday", "send the Elite Squad roster friday"], ["print that monday", "Print That Monday", "print the Elite Squad roster monday"]])("and is when, after a thing: %s", (t, title, want) => { expect(vague(title, people)).toBe("it"); expect(back(t, title, last)).toBe(want); });
+  it("with nothing between it and what he does, \"this\" is the thing", () => { expect(thisThen("send this friday")).toBe("send this, friday"); expect(thisThen("please sign this Monday")).toBe("please sign this, Monday"); });
+  it.each(["email Kim this friday", "send the roster this friday", "call this friday", "send this to Kim friday", "practice this friday"])("and here it is the day: %s", (t) => { expect(thisThen(t)).toBe(t); });
+});
+
+// A POINTING WORD WITH MORE AFTER IT (2 January 2027). "Put that under Work" with the AI off was a task by that name: only a line that ENDED in the word was looked at.
+describe("what is asked when nothing was said that the word could mean", () => {
+  it.each([["Give It to Kim", "Give What to Kim?"], ["Text Him the Address", "Text Who the Address?"], ["Put That Under Work", "Put What Under Work?"], ["Take That Back to the Store", "Take What Back to the Store?"],
+    ["Drop Them Off at the Gym", "Drop What Off at the Gym?"], ["Call Him Back", "Call Who Back?"], ["Hang This on the Wall", "Hang What on the Wall?"], ["Print It", "Print What?"], ["Call Her", "Call Who?"]])("%s", (t, want) => { expect(doesToWhat(t)?.ask).toBe(want); });
+  it.each(["Email Her Mom", "Print That Report", "Call Kim", "Take It Easy", "Buy the Cake", "Fix This Gate", "Give Kim the Key", "Email Josh About This Friday", "Email Josh About That Friday", "Text Kim About This Monday's Practice", "I Hope It Doesn't Rain", "Maybe That Was Kim"])("names it itself, or is no order: %s", (t) => { expect(doesToWhat(t)).toBeNull(); });
 });

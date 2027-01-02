@@ -15,6 +15,8 @@ export type JustDone =
   /** Part of its name is wrong. `from`: the words he says are wrong. `spelled`: the letters are, and it is the same word. */
   | { do: "name"; to: string; from?: string; spelled?: true; /** Only a name and a word that says something was wrong: it may be the other one he means. */ loose?: true; /** "It's Marco": only for somebody he knows. */ known?: true }
   | { do: "redo" }
+  /** It is not done after all. */
+  | { do: "untick" }
   /** The change was meant for the other of the two. `name`: he said which. */
   | { do: "other"; name?: string }
   | { do: "place"; to: string }
@@ -52,6 +54,8 @@ const SHOULD = new RegExp(`^(?:you\\s+(?:put|wrote|said|have|had|got|heard)\\s+)
 const JUST = /^(?:just|only)\s+.+?[,\s]+(?:not|and\s+not|without)\s+(?:the\s+)?(.+?)(?:\s+one)?$/i;
 const MEANT = new RegExp(`^(?:i\\s+(?:meant|mean)|(?:it\\s+)?(?:should\\s+(?:be|say|have\\s+(?:been|said))|was\\s+supposed\\s+to\\s+be))\\s+(?:with\\s+|for\\s+)?(${NAME})$`, "iu");
 const REDO = /^(?:i\s+did(?:n['\u2019]?t|\s+not)\s+mean\s+to\s+(?:undo|do|delete|cancel|remove)\s+(?:it|that|this)|redo(?:\s+(?:it|that))?|(?:put|bring|add)\s+(?:it|that|them|those)\s+(?:back|again)(?:\s+(?:on|in))?(?:\s+(?:my|the)\s+(?:list|calendar))?|(?:undo|reverse|cancel)\s+(?:the|that)\s+undo|i\s+(?:do\s+|did\s+)?(?:still\s+)?want(?:ed)?\s+(?:it|that|them|those)(?:\s+(?:back|after\s+all))?|(?:never\s*mind[,\s]+)?(?:keep|leave)\s+(?:it|that|them|those)(?:\s+after\s+all)?)$/i;
+/** "Wait, not yet", "no, I didn't", "it's not done yet", "I haven't actually". */
+const NOT_YET = /^(?:not\s+(?:done\s+)?yet|not\s+(?:actually\s+)?done(?:\s+(?:yet|actually))?|(?:it|that|this|they|those)(?:['\u2019]s|['\u2019]re|\s+is|\s+are|\s+was|\s+were)?\s*(?:n['\u2019]?t|\s+not)\s+(?:actually\s+|really\s+|all\s+)?(?:done|finished|complete)(?:\s+yet)?|(?:i|we)\s+(?:(?:actually|really|still)\s+)*(?:did\s*n['\u2019]?t|did\s+not|have\s*n['\u2019]?t|have\s+not|never\s+did)(?:\s+(?:actually\s+)?(?:do|done|finish(?:ed)?|get\s+to|gotten\s+to)\s+(?:it|that|them|those))?(?:\s+(?:yet|actually|though))*)$/i;
 const OTHER = /^(?:(?:that(?:['\u2019]s|\s+(?:is|was))\s+)?(?:the\s+)?wrong\s+one|(?:not\s+(?:that|this)(?:\s+one)?|wrong\s+one)[,.;:\s-]*(?:(?:i\s+meant|but|it['\u2019]?s|do|move|change)\s+)?(?:the\s+)?(?:other(?:\s+one)?|(.+?)(?:\s+one)?)|(?:i\s+meant\s+|move\s+|change\s+|do\s+)?the\s+other\s+one(?:\s+(?:instead|not\s+(?:that|this)(?:\s+one)?))?)$/i;
 const PLACE = /^(?:(?:it|that|this)(?:['\u2019]s|\s+is|['\u2019]ll\s+be|\s+will\s+be)\s+(?:over\s+)?(?:at|in)|(?:at|the\s+(?:place|location|address)\s+is|(?:location|place|address|where)\s*(?:is|:)))\s+(\S.{1,70})$/i;
 /** "And the week after too", "one more the week after": nothing in it but that, and small words. */
@@ -69,6 +73,7 @@ export function readJustDone(raw: string): JustDone | null {
   // "No, the other one" keeps the word that says something is wrong.
   if (!t) return null;
   if (REDO.test(t)) return { do: "redo" };
+  if (NOT_YET.test(t)) return { do: "untick" };
   const other = OTHER.exec(t);
   if (other && !/^(?:it|that|this|him|her|them|now|today|yet|again|bad|good|what\b.*)$/i.test(other[1] ?? "x")) return { do: "other", ...(other[1] && !/^other$/i.test(other[1]) ? { name: other[1] } : {}) };
   t = t.replace(/\s+instead$/i, "");
@@ -143,8 +148,10 @@ export function putName(title: string, r: { to: string; from?: string; spelled?:
 }
 
 /** "Add buy cones, actually never mind": all of it is taken back before it was ever done. "Tell Kim never mind" and "I'll never forget it" are not that. */
-const TOOK = /^(\S.*?\S)(?:\s*[,;.\u2026\p{Pd}]+\s*((?:(?:actually|no|oh|wait|ugh|eh|nah|well|ok|okay|you\s+know\s+what|on\s+second\s+thoughts?)[,.\s]+)*)|\s+((?:(?:actually|no|oh|wait|ugh|nah|you\s+know\s+what)[,.\s]+)+)|\s+(?=never\s*mind|nvm))(?:never\s*mind(?:\s+(?:that|it))?|nvm|(?:scratch|strike|cancel)\s+that|forget\s+(?:it|that|i\s+(?:said|asked)(?:\s+(?:that|anything|it))?)|don['\u2019]?t\s+(?:do\s+(?:that|it)|bother|worry\s+about\s+(?:it|that)))[.!\s]*$/iu;
+const TOOK = /^(\S.*?\S)(?:\s*[,;.\u2026\p{Pd}]+\s*((?:(?:actually|no|oh|wait|ugh|eh|nah|well|ok|okay|you\s+know\s+what|on\s+second\s+thoughts?)[,.\s]+)*)|\s+((?:(?:actually|no|oh|wait|ugh|nah|you\s+know\s+what)[,.\s]+)+)|\s+(?=never\s*mind|nvm))(?:never\s*mind(?:\s+(?:that|it))?|nvm|(?:scratch|strike|cancel)\s+that|forget\s+(?:it|that|i\s+(?:said|asked)(?:\s+(?:that|anything|it))?)|don['\u2019]?t\s+(?:do\s+(?:that|it)|bother|worry\s+about\s+(?:it|that)))((?:[,.;!\s]+(?:(?:just|i['\u2019]?ll)\s+)?(?:leave\s+it(?:\s+(?:alone|as\s+is|how\s+it\s+is))?|forget\s+(?:it|that)|it['\u2019]?s\s+(?:all\s+)?(?:fine|ok|okay|good)|all\s+good|(?:i['\u2019]?m|we['\u2019]?re)\s+good|don['\u2019]?t\s+bother))*)[.!\s]*$/iu;
 export function tookItBack(raw: string): boolean {
   const m = raw.length < 200 && !/[\n?]/.test(raw.trim()) ? TOOK.exec(raw.trim()) : null;
-  return !!m && /\s/.test(m[1]!) && !/^(?:please\s+)?(?:tell|text|email|message|say|ask|note|write|reply|send|remember|remind(?!\s+me\b))\b/i.test(m[1]!) && !/\b(?:don['\u2019]?t|never|can['\u2019]?t|won['\u2019]?t|to|not|let['\u2019]?s|i['\u2019]?ll)$/i.test(m[1]!);
+  // "Text Kim I'm late, nah never mind", "tell Marco 8 is better. Never mind, leave it": what he turned round on is his own asking. "Tell Kim never mind" is for Kim.
+  const turned = !!m && m[1]!.split(/\s+/).length > 3 && (/\b(?:nah|wait|ugh|actually|you\s+know\s+what|on\s+second\s+thoughts?)\b/i.test(`${m[2] ?? ""}${m[3] ?? ""}`) || !!m[4]);
+  return !!m && /\s/.test(m[1]!) && (turned || !/^(?:please\s+)?(?:tell|text|email|message|say|ask|note|write|reply|send|remember|remind(?!\s+me\b))\b/i.test(m[1]!)) && !/\b(?:don['\u2019]?t|never|can['\u2019]?t|won['\u2019]?t|to|not|let['\u2019]?s|i['\u2019]?ll)$/i.test(m[1]!);
 }

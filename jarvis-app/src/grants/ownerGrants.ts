@@ -8,11 +8,8 @@
 // WHAT IS HERE. The server's record of that grant, keyed as the pick says, and the four calls on it. `useGrant` is the one that
 // matters: the server counts the five in one place, so two phones cannot each spend five, and a use asked twice is one use.
 //
-// WHERE THIS FILE IS. It is kept beside builder E's record, outside the app, because nothing in the app may call it yet: the one caller
-// is `chat/tools/limits.ts`, which is another seat's, and a module nothing reaches fails `laws/laws.test.ts`. The seat that owns the
-// chat moves this file and its test to `jarvis-app/src/grants/` and makes the change written in docs/catalog/builders/E.md ("Handed to
-// the chat brain seat"). Until then the grant is each phone's own, exactly as before. This module grants nothing by itself and cannot
-// widen anything: the server answers yes only while the owner's own grant is live and under its five.
+// WHO CALLS IT. `chat/tools/limits.ts`, through `grantServer` below, and nothing else. This module grants nothing by itself and cannot widen anything: the server answers
+// yes only while the owner's own grant is live and under its five.
 import type { RpcClient } from "../substrate/agentClient";
 
 /** The one grant the app gives today: HAiGEN itself, in his own space, for inbox tasks. */
@@ -53,3 +50,12 @@ export async function useGrant(client: RpcClient, use: string, k: GrantKey = INB
 }
 /** May this change go without asking? Only on the server's plain yes. */
 export const allowed = (a: UseAnswer | null): boolean => a?.allowed === true;
+
+/** The four of them on one grant, as the phone's own count asks for them (chat/tools/limits.ts). Each gives up by itself, so a server that does not answer holds nothing up. */
+export interface GrantServer { give(): Promise<OwnerGrant | null>; end(): Promise<boolean>; use(id: string): Promise<UseAnswer | null>; read(): Promise<OwnerGrant[] | null> }
+const WAIT_MS = 4_000;
+const within = <T,>(p: Promise<T>, or: T): Promise<T> => new Promise((done) => { const t = setTimeout(() => done(or), WAIT_MS); p.then((v) => { clearTimeout(t); done(v); }, () => { clearTimeout(t); done(or); }); });
+export const grantServer = (client: RpcClient, k: GrantKey = INBOX_GRANT): GrantServer => ({
+  give: () => within(giveGrant(client, k), null), end: () => within(endGrant(client, k), false), use: (id) => within(useGrant(client, id, k), null),
+  read: () => within(readGrants(client), null).then((all) => all?.filter((g) => sameGrant(g, k)) ?? null),
+});

@@ -4698,9 +4698,9 @@
   “Saved: The Bus Leaves at 6 Done Undo Open Note”
 
 > mom told me the party is saturday at 3
-  + note Mom Told Me the Party Is Saturday
-  ~ note Mom Told Me the Party Is Saturday
-  “Saved: Mom Told Me the Party Is Saturday mom told me the party is saturday at 3 Done Undo Open Note”
+  + note Mom Told Me the Party Is Saturday at 3
+  ~ note Mom Told Me the Party Is Saturday at 3
+  “Saved: Mom Told Me the Party Is Saturday at 3 Done Undo Open Note”
 
 > note that Marco moved to Denver
   + note Marco Moved to Denver
@@ -4823,9 +4823,9 @@
   “The Gate Code Is 4412, a Note The Gate Code Is 4412Open Note”
 
 > note to self: call the plumber back about the boiler
-  + note Call the Plumber Back
-  ~ note Call the Plumber Back
-  “Saved: Call the Plumber Back Call the plumber back about the boiler Done Undo Open Note”
+  + note Call the Plumber Back About the Boiler
+  ~ note Call the Plumber Back About the Boiler
+  “Saved: Call the Plumber Back About the Boiler Done Undo Open Note”
 
 > note to self, Kim likes the blue one
   + note Kim Likes the Blue One
@@ -10508,9 +10508,10 @@
   “Session with Kim · Tomorrow, 10:00 AM Session with KimOpen Event”
 
 > cap the 12U roster at 12 kids
-  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
+  + task Cap the 12U Roster at 12 Kids
+  “Saved: Cap the 12U Roster at 12 Kids Done Undo Open Task”
 > bump it to 13
-  “Which One? Nothing Changed Yet Session with Kim Sun, Dec 27, 10:00 AM Dinner with Marco Sun, Dec 27, 7:00 PM Team Practice Mon, Dec 28, 5:00 PM Something Else Not Now”
+  “When To? Nothing Changed Answer Not Now”
 
 > harvest mkt 38.20
   + money_tx Harvest Mkt
@@ -11066,10 +11067,10 @@
   “Buy Milk Is on Your List Already · No Date Buy milkOpen Task”
 
 > need milk. eggs. bread.
-  + task Get Milk
   + task Eggs
   + task Bread
-  “All 3 Done Saved: Get Milk Saved: Eggs Saved: Bread Undo All 3”
+  “Both Done Saved: Eggs Saved: Bread Undo Both”
+  “Buy Milk Is on Your List Already · No Date Buy milkOpen Task”
 
 > Practice. Friday. 5.
   + event Practice
@@ -11408,8 +11409,8 @@
   “Saved: Wake Up Sun, Dec 27, 5:00 AM Just Once Done Undo Open Reminder”
 
 > The gym opens at 5 a.m.
-  + event Gym Opens
-  “Saved: Gym Opens Sun, Dec 27, 5:00 AM Done Undo Open Event”
+  + brain_memory The gym opens at 5 am
+  “HAiGEN will remember that: The gym opens at 5 am Done Undo Open Fact”
 
 > set an alarm at 6 am
   + task Wake Up
@@ -12056,3 +12057,160 @@
 
 > search events January 2027
   “Nothing Matching "Events January 2027" · Mail Not Searched”
+
+## What He Did, What He Arranged, and What He Worked Out From a List
+
+> called the plumber at 4 friday
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
+
+> met Kim at 3 friday
+  “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
+
+> booked dinner with Kim friday at 7
+  + event Dinner with Kim
+  “Saved: Dinner with Kim Fri, Jan 1, 7:00 PM Done Undo Open Event”
+
+> scheduled the dentist for 9 monday
+  + event Dentist
+  “Saved: Dentist Mon, Dec 28, 9:00 AM Done Undo Make It 9:00 PM Open Event”
+
+> got practice at 5 friday
+  + event Practice
+  “Saved: Practice Fri, Jan 1, 5:00 PM Done Undo Open Event”
+
+> paid Marco 40 friday and Kim 60 monday
+  + money_tx Marco
+  + money_tx Kim
+  “Both Done Saved: Marco Paid Fri, Dec 25 $40 Saved: Kim Paid Mon, Dec 21 $60 Undo Both”
+
+> what's on my list
+  “4 Open Finish the monthly report Call the plumber Email Josh about Friday Buy milk All Tasks”
+> 1 and 3 are done
+  ~ task Finish the monthly report
+  ~ task Email Josh about Friday
+  “Done: 2 Tasks Finish the monthly report Email Josh about Friday Undo Finish the monthly report Email Josh about Friday”
+
+> print the roster friday
+  + task Print the Roster
+  “Saved: Print the Roster Due Fri, Jan 1 Done Undo Make It a Reminder Open Task”
+> email Kim about this friday
+  + task Email Kim About This Friday
+  “Saved: Email Kim About This Friday Done Undo Open Task”
+
+> bought the milk
+  ~ task Buy milk
+  “Done: Buy milk Undo Open Task”
+> wait not yet
+  ~ task Buy milk
+  “Open Again: Buy milk Done Undo Open Task”
+
+> session with Kim friday at 3
+  + event Session with Kim
+  “Saved: Session with Kim Fri, Jan 1, 3:00 PM Done Undo Open Event”
+> same thing next week
+  + event Session with Kim
+  “Saved: Session with Kim Fri, Jan 8, 3:00 PM Done Undo Open Event”
+
+> yesterday I spent 42 on gas and 18 on lunch
+  + money_tx Gas
+  + money_tx Lunch
+  “Both Done Saved: Gas Paid Fri, Dec 25 $42 Saved: Lunch Paid Fri, Dec 25 $18 Undo Both”
+
+> restock the first aid kit
+  + task Restock the First Aid Kit
+  “Saved: Restock the First Aid Kit Done Undo Open Task”
+
+> Marco has my clippers
+  + waiting My Clippers
+  “Tracking: My Clippers Waiting on Marco Diaz Done Undo Open Waiting”
+
+> if Kim cancels remind me to call Jesse
+  + task Call Jesse If Kim Cancels
+  “Saved: Call Jesse If Kim Cancels No Time Set Done Undo Open Reminder”
+
+## Said Another Way Round, and What Was Waved Off
+
+> tell marco 8 is better. nah never mind leave it
+  “Got it · Nothing was saved”
+
+> tell kim never mind
+  “Text Kim Lee? Never mind. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+> Remind me to call the plumber. I mean the electrician Tuesday
+  + task Call the Electrician
+  “Saved: Call the Electrician Tue, Dec 29, 8:00 AM Just Once Done Undo Make It a Task Open Reminder”
+
+> buy two no three cases of water for saturday
+  + task Buy Three Cases of Water
+  “Saved: Buy Three Cases of Water Due Sat, Jan 2 Done Undo Make It a Reminder Open Task”
+
+> cancel practice monday, do it tuesday at 6
+  ~ event Team Practice
+  “Moved Team Practice, Now Tue, Dec 29, 6:00 PM Was Mon, Dec 28, 5:00 PM Done Undo Open Event”
+
+> Riverside check finally came in, 1500
+  + money_tx Riverside
+  “Saved: Riverside Came In Sat, Dec 26 $1,500 Done Undo Open Record”
+
+> kim's payment came in yesterday, 200
+  + money_tx Kim
+  “Saved: Kim Came In Fri, Dec 25 $200 Done Undo Open Record”
+
+> need milk
+  “Buy Milk Is on Your List Already · No Date Buy milkOpen Task”
+
+> mias recital is the 22nd at 7 and i gotta get flowers before that
+  + event Mias Recital
+  + task Get Flowers
+  “Both Done Saved: Mias Recital Fri, Jan 22, 7:00 PM Saved: Get Flowers Due Fri, Jan 22 Undo Both”
+
+> text marco see if hes still good for tomorrow
+  “Text Marco Diaz? To (555) 201-3344 Are you still good for tomorrow? Open in Messages Not Now”
+
+> Send the team a message that practice is canceled Monday
+  “Text the Team? Practice is canceled Monday. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+> Three things for Monday. Pay the ref, print the roster, wash the practice jerseys.
+  + task Pay the Ref
+  + task Print the Roster
+  + task Wash the Practice Jerseys
+  “All 3 Done Saved: Pay the Ref Due Mon, Dec 28 Saved: Print the Roster Due Mon, Dec 28 Saved: Wash the Practice Jerseys Due Mon, Dec 28 Undo All 3”
+
+> games friday at 6 and sunday at 2 both at eastside
+  + event Game at Eastside
+  “Both Done Saved: Game at Eastside Fri, Jan 1, 6:00 PM Saved: Game at Eastside Sun, Jan 3, 2:00 PM Undo Both”
+
+> practice friday at 6 and sunday at 2
+  + event Practice
+  “Both Done Saved: Practice Fri, Jan 1, 6:00 PM Saved: Practice Sun, Jan 3, 2:00 PM Undo Both”
+
+> games friday at 6
+  + event Games
+  “Saved: Games Fri, Jan 1, 6:00 PM Done Undo Open Event”
+
+> Starting January 5th practice is Tuesdays and Thursdays 5:30 to 7
+  + event Practice
+  “Saved: Practice Tue, Jan 5, 5:30 PM to 7:00 PM Every Tue, Thu Done Undo Open Event”
+
+> trash goes out every sunday night can you remind me
+  + task Trash Goes Out
+  “Saved: Trash Goes Out 8:00 PM Sun Done Undo Open Reminder”
+
+> remind me later to check on dad
+  “What Time? Check on Dad Which hour is that? Nothing saved yet Sat, Dec 26, 8:00 PM Sun, Dec 27, 12:00 PM Sun, Dec 27, 5:00 PM Something Else Not Now”
+
+> remind me tomorrow when I leave work to get gas
+  “What Time? Get Gas HAiGEN can’t tell where you are, so give it an hour Nothing saved yet Sun, Dec 27, 5:30 PM Sun, Dec 27, 7:00 PM Sun, Dec 27, 8:30 PM Something Else Not Now”
+
+> ping me monday before practice to grab the first aid kit
+  + task Grab the First Aid Kit
+  “Saved: Grab the First Aid Kit Mon, Dec 28, 4:30 PM Just Once Done Undo Open Reminder”
+
+> email kim the december invoice and remind me friday to see if she paid
+  + task Email Kim the December Invoice
+  + task See If Kim Paid
+  “Both Done Saved: Email Kim the December Invoice Saved: See If Kim Paid Fri, Jan 1, 8:00 AM Just Once Undo Both”
+
+> My anniversary is June 12 and I better not forget it this year
+  + brain_memory My anniversary is June 12
+  “HAiGEN will remember that: My anniversary is June 12 Done Undo Open Fact”

@@ -26,6 +26,9 @@ const WHAT_I_KNOW = /^(?:(?:but|and|so|ok|okay)[,\s]+)*(?:what|all|one\s+thing|t
 const LEAD = re(`^(?:(?:hey|yo|hi|hello|so|oh|um+|uh+|hmm+|anyway|anyways|honestly|basically|alright|all\\s+right|okay|ok|dude|bro|haigen|jarvis)[,\\s]+(?=\\S)|(?:yeah|yep|yup|well)(?:,\\s*|\\s+(?=(?:so|i(?:['\\u2019](?:m|ve|ll|d))?(?:\\s+\\S+){3}|we|we['\\u2019]re|my|the|this|that|it['\\u2019]s|can|could|go\\s+ahead|you\\s+can|what|how|who|when|where|am|do|did)\\b))|like,\\s*|(?:right|man|look|listen|cool|great|perfect|now)(?:,\\s*|\\s+(?=(?:so|i|i['\\u2019](?:m|ve|ll|d)|we|we['\\u2019]re|it['\\u2019]s|can\\s+you|could\\s+you|go\\s+ahead|you\\s+can|am\\s+i|do\\s+i|did\\s+i)\\b))|(?:oh\\s+yeah|real\\s+quick|quick\\s+question|quick\\s+one|you\\s+know\\s+what|one\\s+(?:more\\s+)?(?:thing|sec|second)|let['\\u2019]?s\\s+see|let\\s+me\\s+see)[,:\\s]+(?=\\S)|(?:whoa|woah|hang\\s+on|hold\\s+on|hold\\s+up)[,\\s]+(?!(?:to|onto|a|for|until|till)\\b)(?=\\S)|(?:shoot|crap|damn|dang|shit|ugh|man)[,\\s]+(?=(?:i|we|it['\\u2019]s|that['\\u2019]s|i['\\u2019](?:m|ve|ll|d)|we['\\u2019](?:re|ve|ll))\\s))`);
 /** "I don't know, maybe dinner with Sam Friday", "next, call the vet": on his way to it. */
 const ON_THE_WAY = re("^(?:(?:i\\s+(?:don['\\u2019]?t|do\\s+not)\\s+know|idk|dunno|not\\s+sure)[,\\s]+(?=(?:maybe|probably|possibly|how\\s+about|what\\s+about|let['\\u2019]?s|i\\s+think)\\b)|next(?:\\s+up|\\s+thing)?[,:\\s]+(?=(?:call|text|email|buy|get|pay|send|book|order|add|clean|fix|finish|write|check|pick\\s+up|drop\\s+off|return|schedule)\\s+(?:the|my|a|an|some|our|[A-Z])))");
+/** "Correct that, it's Friday": that it is wrong, and then what is right. Only what is right says anything. */
+const PUT_IT_RIGHT = re("^(?:(?:oh|ok|okay|no|so|wait|hey|please|(?:can|could)\\s+you)[,\\s]+)*(?:correct|fix|change|update)\\s+(?:that|it)\\s*[,:.;]\\s*(?=(?:it['\\u2019]?s|it\\s+is|it\\s+should\\s+be|make\\s+it)\\s+(?:(?:on|at|due|for)\\s+)*(?:", DAY, "|", CLOCK, "|noon\\b|midnight\\b))");
+export const onlyRight = (line: string): string => line.replace(PUT_IT_RIGHT, "");
 /** Said in the middle, and meaning nothing by itself. */
 const MIDDLE: readonly (readonly [RegExp, string])[] = [
   // "I mean" is where he puts himself right ("Marco, I mean Kim") and never filler. "I guess" at the front is how he says he does not know.
@@ -121,16 +124,19 @@ const WORN_OUT = /(?<=\S)\s*[,.;]\s*(?:(?:it|that|this|they)(?:['\u2019]?(?:s|re
  *  name of the thing, or made a second one. "Until she's better" and "when I'm done" say when, and "the note that says I'm done" says which. */
 const TAKEN_BACK = /^(?:(?:hey|ok|okay|so|and|also|please|then|now|just|can\s+you|could\s+you|we\s+(?:have\s+to|need\s+to|gotta)|i\s+(?:have\s+to|need\s+to|gotta))[,\s]+)*(?:cancel|call\s+off|delete|remove|skip|scratch|kill|move|push|bump|reschedule|postpone|turn\s+off|shut\s+off|stop|pause|drop|take\s+off|cross\s+off|get\s+rid\s+of|no)\s+\S/i;
 const HOW_COME = /(?<!\b(?:says?|said|saying|that|if|when|until|till|unless|once|after|before|called|named|about|and|or|for|with|while|who|which|to|the|a|my))[\s,.;]+(?:(?:be)?cause\s+|cuz\s+|since\s+)?(?:(?:i|we|he|she|they|it|everybody|everyone)(?:['\u2019]?(?:m|re|s)|\s+(?:am|is|are|was|were))|(?:the\s+|my\s+)?[A-Za-z]+(?:['\u2019]s|s|\s+is|\s+are))\s+(?:(?:all|so|just|still|already|not|really|now|gonna\s+be|going\s+to\s+be)\s+)*(?:sick|ill|hurt|injured|away|out\s+of\s+town|out\s+(?:sick|that\s+(?:day|night))|done(?:\s+with\s+(?:\S+\s+)?\S+)?|finished(?:\s+with\s+(?:\S+\s+)?\S+)?|over\s+it|swamped|slammed|exhausted|wiped|traveling|travelling|on\s+vacation|better\s+now|good\s+now|closed|flooded|rained\s+out|coming(?=\s*[.!]*$)|feeling\s+(?:it|well|good|great))(?:\s+(?:now|today|tonight|tomorrow|this\s+week|any\s?more|again))*(?=\s*[.!]*$)/i;
+/** "No practice Monday, it's a holiday", "cancel practice Monday because the gym is flooded": why, whatever it is, with nothing else asked behind it (2 January 2027). */
+const IT_IS_A = re(`(?<=\\S\\s+\\S+)(?<!\\b(?:says?|said|saying|that|if|when|until|till|unless|once|after|before|called|named|about|and|or|while|who|which))[\\s,.;]+(?:(?:be)?cause\\s+|since\\s+)?it(?:['\\u2019]?s|\\s+is)\\s+(?:(?:a|the|our|going\\s+to|gonna|supposed\\s+to)\\s+)?(?:(?:federal|school|bank|national|public|long|spring|winter|fall|christmas|thanksgiving)\\s+)?(?:holiday(?:\\s+weekend)?|vacation|break|snow\\s+day|day\\s+off|bye\\s+week|weekend|rain(?:ing)?|snow(?:ing)?|storm(?:ing)?|pour(?:ing)?|flooded|freezing|christmas(?:\\s+eve)?|thanksgiving|new\\s+year['\\u2019]?s(?:\\s+(?:eve|day))?|easter|labor\\s+day|memorial\\s+day|mlk(?:\\s+day)?|halloween)(?=\\s*[.!]*$)`);
+const BECAUSE = re(`(?<=\\S\\s+\\S+)(?<!\\b(?:says?|said|saying|that|is|was|only|just|and|or))[\\s,.;]+(?:because|cuz|bc|b/c)\\s+(?:(?!\\s(?:and|so|then|but)\\s)[^,;.]){3,80}(?=\\s*[.!]*$|\\s+and\\s+(?:text|call|email|tell|remind|let|add|move|put|message)\\s+\\S)`);
 /** Only a no: "no it's already done" says what became of the thing, and is no reason for anything. */
 const ONLY_NO = /^(?:(?:no|nope|nah|wait|hold\s+on|actually|ok|okay|oh|stop|please)[\s,.!]*)+$/i;
 /** His line without why. What he wants told to somebody keeps it. */
-export const noReason = (line: string): string => { if (!TAKEN_BACK.test(line) || TO_SOMEBODY.test(line)) return line; const cut = line.replace(HOW_COME, ""); return cut.trim() && !ONLY_NO.test(cut.trim()) ? cut : line; };
+export const noReason = (line: string): string => { if (!TAKEN_BACK.test(line) || TO_SOMEBODY.test(line)) return line; const cut = line.replace(IT_IS_A, "").replace(BECAUSE, "").replace(HOW_COME, ""); return cut.trim() && !ONLY_NO.test(cut.trim()) ? cut : line; };
 /** "... this spring, period.": how sure he is of it. */
 const NO_ARGUING = /(?<=\S\s+\S+\s+\S+)[,\s.;]+(?:period|end\s+of\s+(?:story|discussion)|full\s+stop|final\s+answer|that['\u2019]?s\s+final)(?=\s*(?:[.!,;]|$))/i;
 /** "So me and Tessa talked and we're not doing Sundays": who he settled it with, on the way to what they settled. */
 const TALKED_IT_OVER = /^(?:(?:so|ok|okay|alright|hey|and)[,\s]+)*(?:(?:me|i)\s+and\s+(?:my\s+)?[\w'\u2019-]+|(?:my\s+)?[\w'\u2019-]+\s+and\s+(?:me|i)|we)\s+(?:just\s+)?(?:talked|spoke|discussed\s+it|talked\s+(?:about\s+)?it(?:\s+over)?|sat\s+down|agreed|thought\s+about\s+it)(?:\s+(?:last\s+night|today|yesterday|this\s+morning|and\s+agreed|and\s+decided))?[,\s]+(?:and\s+|so\s+)(?=we(?:['\u2019]?re|\s+are|['\u2019]?ll|\s+decided)\s)/i;
 /** "Okay two things, move Eli to 4:30 and ...": how many there are is no part of the first. */
-const HOW_MANY_THINGS = /^(?:(?:ok|okay|so|alright|hey|yo|oh|and)[,\s]+)*(?:i(?:['\u2019]ve)?\s+(?:have|got)\s+)?(?:just\s+)?(?:a\s+)?(?:couple|few|two|three|four|five|six|[2-9])\s+(?:of\s+)?(?:(?:quick|more|other|small|little)\s+)*(?:things|ones)(?:\s+(?:for\s+(?:you|today|tonight|tomorrow)|to\s+(?:do|add)|real\s+quick|before\s+i\s+(?:forget|go)))?(?:\s*[,:;.-]+\s*|\s+(?=(?:move|add|text|call|email|tell|put|cancel|delete|remind|change|set|mark|log|save|book|push|pay|buy|get|note|make|take|send|order|what|when|where|who|how|is|am|do|did)\b))(?=\S+\s+\S)/i;
+const HOW_MANY_THINGS = /^(?:(?:ok|okay|so|alright|hey|yo|oh|and)[,\s]+)*(?:i(?:['\u2019]ve)?\s+(?:have|got)\s+)?(?:just\s+)?(?:a\s+)?(?:couple|few|two|three|four|five|six|[2-9])\s+(?:of\s+)?(?:(?:quick|more|other|small|little)\s+)*(?:things|ones)(?:\s+(?:for\s+(?:you|(today|tonight|tomorrow|(?:(?:this|next)\s+)?(?:mon|tues|wednes|thurs|fri|satur|sun)day))|to\s+(?:do|add)|real\s+quick|before\s+i\s+(?:forget|go)))?(?:\s*[,:;.-]+\s*|\s+(?=(?:move|add|text|call|email|tell|put|cancel|delete|remind|change|set|mark|log|save|book|push|pay|buy|get|note|make|take|send|order|what|when|where|who|how|is|am|do|did)\b))(?=\S+\s+\S)/i;
 /** "Quick ones, gas was 51 and ...", "couple quick things: ...": how he comes in with them. */
 const QUICK_ONES = /^(?:(?:ok|okay|so|alright|hey|yo|oh|and)[,\s]+)*(?:(?:i(?:['\u2019]ve)?\s+(?:have|got)\s+)?(?:(?:a\s+)?(?:couple|few)|some|two|three|just|really|real|super)\s+(?:of\s+)?)*(?:quick|fast)\s+(?:ones|things|(?:one|thing)(?=\s*[,:;.-]))(?:\s+(?:for\s+you|today|before\s+i\s+(?:forget|go)))?\s*[,:;.-]*\s+(?=\S+\s+\S)/i;
 /** "Just the number, how much is on my list", "short answer, am I free": how he wants it said. */
@@ -145,6 +151,9 @@ const WAS_IT = /\bwhat\s+(?:was|is)\s+(?:it\s+)?(?:that\s+)?i\s+(?:had|have|got)
 /** SAID TO IT ON THE END (28 December 2026): "... Friday ok", "... Friday at 9 pls", "add milk thanks ok". It went into the name of the thing. What is said to
  *  somebody ("text Marco thanks") ends on their words, and "is Friday ok", "make sure the gym is ok" and "send Kim a thank you" end on what they are about. */
 const TAIL = re(`[\\s,.;]+(ok|okay|k|kk|alright|cool|please|pls|plz|thanks(?:\\s+(?:so\\s+much|a\\s+(?:lot|bunch|million)|again|in\\s+advance))?|thank\\s+you(?:\\s+(?:so\\s+much|very\\s+much|again))?|thx|ty|(?:i\\s+)?appreciate\\s+(?:it|you|that)|got\\s+(?:it|that)|you\\s+got\\s+(?:it|that)|if\\s+you\\s+(?:can|could|would|don['\\u2019]?t\\s+mind)|when\\s+you\\s+(?:can|get\\s+(?:a|the)\\s+(?:chance|minute|sec|second))|real\\s+quick|man|bro|dude|buddy|boss|haigen|jarvis|alfred)[.!]*$`);
+/** "My anniversary is June 12 and I better not forget it this year": why he says it, and no part of the thing (2 January 2027: "June 12 and this year" was kept as the fact). Never taken off a
+ *  message or a note: "tell Marco the game is at 5 and I can't miss it" is for Marco, whole. */
+const NOT_FORGET = /(?<=\S)[\s,.;]+(?:(?:and|so|but)\s+)?(?:i|we)(?:['\u2019]d)?\s+(?:(?:really|just|seriously)\s+)*(?:(?:had\s+)?better\s+not|can(?:['\u2019]?t|not|\s+not)|must\s+not|should(?:n['\u2019]?t|\s+not)|(?:don['\u2019]?t|do\s+not)\s+(?:wanna|want\s+to))\s+(?:forget|miss)\s+(?:it|this|that|this\s+one|that\s+one)(?:\s+(?:this\s+(?:year|time|week|month)|again|for\s+anything))*(?=\s*[.!]*$)/gi;
 const TO_SOMEBODY = /^(?:(?:please|can\s+you|could\s+you|i\s+need\s+to|need\s+to|remind\s+me\s+to|hey|hi|yo|oh|ok|okay|so|and|also|um+|uh+|alright|then|now|just|go\s+ahead\s+and)[,\s]+)*(?:text|tell|email|message|let|ask|reply|say|dm|ping|write|draft|call|send|give)\b/i;
 /** "Text Marco thanks", "tell my mom thank you": it is all there is to say. "Reply to Kim and say yes thanks", "text Marco: running late thanks": he gave the words. */
 const ALL_TO_SAY = /^\S+\s+(?:to\s+)?(?:(?:the|my|our)\s+)?\S+(?:\s+[A-Z]\S*)?$|\b(?:say|says|saying)\b|:/;
@@ -192,6 +201,8 @@ export function toThePoint(line: string, today: string): string {
   const own = line.trim();
   // "I told you this already" and "that's not right" are about what was just said, and are read as they stand.
   if (!own || own.length > 600 || /\n/.test(own) || toldAlready(own) || WRONG.test(own)) return line;
+  const right = onlyRight(own);
+  if (right !== own) return toThePoint(right, today);
   // Talk and nothing else is read as it stands, and so is "oh also are you there".
   const more = own.replace(/^(?:(?:oh|and|so|but|hey|also|ok|okay|alright|well|yeah|um+|uh+)[,\s]+)+/i, ""), bare = more === own ? null : readChatter(more), talk = readChatter(own);
   if (more !== own && WRONG.test(more)) return more;
@@ -214,12 +225,13 @@ export function toThePoint(line: string, today: string): string {
   if (twice) t = LEANS.test(twice[2]!) || (A_DAY.test(twice[1]!) && !A_DAY.test(twice[2]!)) ? twice[1]! : twice[2]!;
   if (words(t.replace(ALL_THAT, "")) > 3) t = t.replace(ALL_THAT, "");
   for (const [is, to] of MIDDLE) { const next = t.replace(is, to); if (words(next) > 1) t = next; }
+  if (!hisOwnWords(t) && !TO_SOMEBODY.test(t)) { const next = t.replace(NOT_FORGET, ""); if (words(next) > 1) t = next; }
   t = t.replace(/\s{2,}/g, " ").replace(/\s+([,.;!?])/g, "$1").trim();
   const off = (is: RegExp) => { const next = t.replace(is, "").trim(); if (words(next) > 1) t = next; };
   const said = SAID_ON.exec(t);
   if (said && TALKS.test(said[2]!) && !/\d|\b(?:needs?|have\s+to|has\s+to|got\s+to|gotta|should|must|supposed|wants?|brings?)\b/i.test(said[2]!) && !A_DAY.test(said[2]!) && !wantsDone(said[2]!)) t = said[1]!.trim();
   off(THERE); off(LETS); off(WHY_AFTER); off(WHY_FIRST); off(NEVER_KNOW);
-  t = noReason(t).replace(HOW_MANY_THINGS, "").replace(QUICK_ONES, "").replace(TALKED_IT_OVER, "");
+  t = noReason(t).replace(HOW_MANY_THINGS, (_all: string, day?: string) => (day ? `${day}: ` : "")).replace(QUICK_ONES, "").replace(TALKED_IT_OVER, "");
   t = t.replace(NO_ARGUING, "").replace(HOW_TO_SAY, "").replace(SAME_DEAL, "$1");
   // "Call the plumber should say get a new plumber, the old one's useless" names a thing of his, and is said to nobody.
   const worn = hisOwnWords(t) || (TO_SOMEBODY.test(t) && !/^(?:call|send|give|write|draft|reply|ask)\s+\S.{0,60}?\s(?:should|needs?\s+to|has\s+to)\s+(?:just\s+)?(?:say|read)\s/i.test(t)) ? null : WORN_OUT.exec(t);

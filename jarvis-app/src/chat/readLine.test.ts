@@ -22,8 +22,16 @@ describe("what kind of line it is", () => {
     expect(readDelete("delete all my Elite Squad tasks")).toEqual({ kind: "all", which: "all", area: "Elite Squad" });
     expect(readDelete("delete everything")).toMatchObject({ kind: "other" });
     expect(readDelete("delete all my tasks and notes")).toMatchObject({ kind: "other" });
-    expect(readDelete("delete the task call the plumber")).toEqual({ kind: "one", query: "call the plumber" });
+    expect(readDelete("delete the task call the plumber")).toEqual({ kind: "one", query: "call the plumber", of: "task" });
     expect(readDelete("delete dentist")).toEqual({ kind: "one", query: "dentist" });
+  });
+  it("the kind he says it is stays with the name", () => {
+    expect(readDelete("delete the contact Kim Lee")).toMatchObject({ kind: "one", query: "Kim Lee", of: "person" });
+    expect(readDelete("remove the contact called Kim")).toMatchObject({ query: "Kim", of: "person" });
+    expect(readDelete("delete the camp ideas note")).toMatchObject({ query: "camp ideas", of: "note" });
+    // The kind may be part of the name, so his own words are kept beside it.
+    expect(readDelete("delete the project files")).toMatchObject({ query: "files", of: "project", whole: "project files" });
+    for (const s of ["remove the staples from the wall", "get rid of the goal posts", "clear the project room", "remove the bill collector"]) expect(readDelete(s), s).toBeNull();
   });
   it("nonsense is asked about, a name never is", () => {
     for (const s of ["xzqj kwzv blorp fnoodle", "asdfgh", "qwrtp zxcvb", "sdkjfh skdjfh", "???"]) expect(readNonsense(s), s).toBe(true);

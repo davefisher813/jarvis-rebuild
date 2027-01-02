@@ -202,7 +202,9 @@ note ; jot down that Kim prefers mornings ; nowrite || note || task|Jot Down Tha
 note ; idea: canoe day for camp ; nowrite || note || task|Idea: Canoe Day for Camp
 note ; remember that Marco is allergic to shellfish ; nowrite || note || fact || task|That Marco Is Allergic to Shellfish
 note ; what's the gate code ; nowrite
-note ; add to camp ideas: archery ; nowrite
+note ; add to camp ideas: archery ; intonote|Camp ideas|archery
+note ; add canoe day to camp ideas ; intonote|Camp ideas|canoe day
+note ; add to camp supplies: archery ; nowrite || task|Add to Camp Supplies: Archery
 note ; remind me to call mom tomorrow morning ; remind|Call Mom|morning
 note ; remind me to call the vet at 3 ; remind|Call the Vet|15:00
 note ; remind me friday to send the invoice ; nowrite || task|Send the Invoice|fri || remind|Send the Invoice|any

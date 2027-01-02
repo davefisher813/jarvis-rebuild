@@ -71,7 +71,8 @@ export function roundIt(line: string, today: string): string {
     const bare = (s: string) => !/\d/.test(s) && !daysIn(s.toLowerCase(), today).length && !onlyWhen(s.toLowerCase(), today);
     const first = THEN_MINE.exec(t), last = first ? null : THEN_THEIRS.exec(t);
     if (first && bare(first[1]!)) t = t.slice(first[0].length).replace(/^i['\u2019]ll\s+|^i\s+will\s+/i, "I need to ");
-    else if (last && bare(last[2]!)) t = last[1]!;
+    // "School pickup at 3, Kim's doing it": that one is this very thing, and who does it is part of what he said.
+    else if (last && bare(last[2]!) && !/\s(?:it|that|this|them|those|these)(?:\s+one)?$/i.test(last[2]!.trim())) t = last[1]!;
   }
   if (!readQuestion(t) && !MESSAGE.test(t)) {
     for (let i = 0; i < 4 && RUN_ON.test(t); i++) t = t.replace(RUN_ON, "$1, ");

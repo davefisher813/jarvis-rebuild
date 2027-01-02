@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useStore, useOptionalGym, useOptionalMetrics, useOptionalRoutine, useOptionalLedger, useOptionalTracker, useOptionalTasks, useOptionalDecisions, useTasks, useSchedule, useNotes, usePeople, useProjects, useMoney, useGoals, useCategories, useDecisions, useChat, useUserId, useOptionalStrands, useOptionalBrainMemory, useOptionalTrash } from "../../data/NotesProvider";
+import { useStore, useOptionalGym, useOptionalMetrics, useOptionalRoutine, useOptionalLedger, useOptionalTracker, useOptionalTasks, useOptionalDecisions, useTasks, useSchedule, useNotes, usePeople, useProjects, useMoney, useGoals, useCategories, useDecisions, useChat, useUserId, useOptionalStrands, useOptionalBrainMemory, useOptionalRules, useOptionalTrash } from "../../data/NotesProvider";
+import { areaRule } from "../../paste/smartPaste";
+import { grantServer } from "../../grants/ownerGrants";
+import { supabase } from "../../auth/supabaseClient";
+import type { RpcClient } from "../../substrate/agentClient";
 import { useOptionalGoogle } from "../../connections/google/GoogleSession";
 import { useEverything } from "../../search/everything";
 import { morningTime } from "../../tasks/quickReminder";
@@ -85,7 +89,7 @@ export interface TurnOpts {
 export function useWrites(ai: AIService) {
   const tasks = useTasks(), schedule = useSchedule(), notes = useNotes(), people = usePeople(), projects = useProjects(), money = useMoney(), goals = useGoals(), categories = useCategories(), decisions = useDecisions();
   const strands = useOptionalStrands(), brainMemory = useOptionalBrainMemory(), ledger = useOptionalLedger(), tracker = useOptionalTracker(), gym = useOptionalGym(), metrics = useOptionalMetrics(), routine = useOptionalRoutine();
-  const userId = useUserId(), store0 = useStore(), gather = useAIContext(), trash = useOptionalTrash();
+  const userId = useUserId(), store0 = useStore(), gather = useAIContext(), trash = useOptionalTrash(), rules = useOptionalRules();
   const writes = useMemo(() => makeWriteDeps({ tasks, decisions, own: {
     schedule, today: todayISO,
     async paste() {
@@ -93,15 +97,15 @@ export function useWrites(ai: AIService) {
       const [cats, who, plans] = await Promise.all([categories.list().catch(none), whole ? people.list().catch(none) : [], whole ? projects.list().catch(none) : []]);
       return {
         ai, gather, tasks, schedule, notes, categories: cats, today: todayISO(), peopleSvc: people, decisions,
-        ...(strands ? { strands } : {}), ...(ledger ? { ledger } : {}), ...(tracker ? { tracker } : {}),
+        ...(strands ? { strands } : {}), ...(ledger ? { ledger } : {}), ...(tracker ? { tracker } : {}), ...(rules ? { rules } : {}),
         ...(whole ? { people: who.map((p) => ({ id: p.id, name: p.data.name })), projects: plans.map((p) => ({ id: p.id, title: p.data.title })) } : {}),
       };
     },
-    gym: () => gym,
+    gym: () => gym, rules: () => rules,
     kept: { notes, projects, goals, people, areas: categories, accounts: money, ...(ledger ? { ledger } : {}), ...(tracker ? { tracker } : {}), ...(strands ? { strands } : {}), ...(brainMemory ? { memory: brainMemory } : {}), ...(metrics ? { metrics } : {}), ...(routine ? { routine } : {}) },
     waiting: () => (store0 && userId ? new WaitingService(store0, userId) : null),
     trash: () => trash,
-  } }), [tasks, decisions, schedule, notes, categories, people, projects, goals, money, metrics, routine, strands, brainMemory, ledger, tracker, gym, store0, userId, ai, gather, trash]);
+  } }), [tasks, decisions, schedule, notes, categories, people, projects, goals, money, metrics, routine, strands, brainMemory, ledger, tracker, gym, store0, userId, ai, gather, trash, rules]);
   const playBack = useCallback(async (kept: string): Promise<{ left: string[] }> => {
     const u = readLineUndo(kept);
     if (!u) throw new Error("no way back");
@@ -117,7 +121,7 @@ export function useChatTools(ai: AIService) {
   const chat = useChat();
   const google = useOptionalGoogle();
   const userId = useUserId();
-  const tracker = useOptionalTracker();
+  const tracker = useOptionalTracker(), rules = useOptionalRules(), categories = useCategories();
   const { writes, playBack } = useWrites(ai);
 
   const [working, setWorking] = useState<string | null>(null);
@@ -131,6 +135,8 @@ export function useChatTools(ai: AIService) {
     const sync = () => store.invalidate();
     return watchLimits(sync);
   }, [store]);
+  // The free inbox grant is the account's where the server keeps it (limits.ts): read once, when the conversation opens.
+  useEffect(() => { void store.limits.join(userId && supabase ? grantServer(supabase as unknown as RpcClient) : null).then((changed) => { if (changed) store.invalidate(); }, () => {}); }, [store, userId]);
   const impls = useMemo(() => {
     // Everything said, in every conversation: the line being answered is not something he said before.
     const heard = async () => (await chat.list()).filter((m) => m.id !== line.current?.id && !m.data.receipt);
@@ -164,7 +170,12 @@ export function useChatTools(ai: AIService) {
     today: () => todayISO(),
     desk: () => { if (!line.current) throw new Error("no line"); return deskForAI(line.current.desk); },
     morning: morningTime,
-  }), [tasks, people]);
+    async filedBy(words) {
+      const rule = rules ? await areaRule(words, rules) : null, area = rule ? (await categories.list().catch(() => [])).find((c) => c.id === rule.data.to) : undefined;
+      // A rule that points at an area he no longer has files nothing.
+      return rule && area ? { id: area.id, name: area.data.name, by: rule.data.from } : null;
+    },
+  }), [tasks, people, rules, categories]);
 
   const run = useCallback(async (history: AIMessage[], system: AISystem, { recordRead, place, soon, line: his, talk, signal, asOf, writing }: TurnOpts): Promise<TurnResult> => {
     ctx.current.now = new Date();

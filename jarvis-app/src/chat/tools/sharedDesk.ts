@@ -9,6 +9,7 @@ import { dedupeEvents } from "../../schedule/eventTwins";
 import { EMPTY_TRACKER } from "../../money/tracker";
 import type { Sources } from "../../search/find";
 import type { Desk } from "../desk";
+import { anyPrivateArea } from "../../categories/privateAreas";
 import type { Elsewhere } from "../records/world";
 
 const may = (k: SeeKey) => mayRead(getAIReads(), k);
@@ -30,6 +31,15 @@ export function deskForAI(d: Desk): Desk {
     money: shut("money", "money", d.money, EMPTY_TRACKER),
     accounts: shut("money", "accounts", d.accounts, []),
   };
+}
+
+/** Which of his records sit in an area he keeps private, for what the app itself has said about them (ai/whatItSees.ts, notFromPrivate). With no private area nothing is read. */
+export async function privateOn(d: Desk): Promise<(r: { id: string }) => boolean> {
+  if (!anyPrivateArea()) return () => false;
+  const lists = { tasks: await d.tasks(), events: await d.events(), notes: await d.notes(), people: await d.people(), projects: await d.projects(), goals: await d.goals(), decisions: await d.decisions(), categories: await d.areas() };
+  const open = forAI(lists), kept = new Set(Object.values(lists).flatMap((l) => l.map((x) => x.id)));
+  for (const l of Object.values(open)) for (const x of l as readonly { id: string }[]) kept.delete(x.id);
+  return (r) => kept.has(r.id);
 }
 
 /** The lists the one finder reads, the same way. */

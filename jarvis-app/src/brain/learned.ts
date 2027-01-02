@@ -5,6 +5,7 @@ import type { BrainMemoryService } from "../ai/brainMemoryService";
 import { filedFromLabel, type BrainMemoryRow } from "../ai/brainMemory";
 import type { BrainDocService } from "./docs/BrainDocService";
 import { needsReview, scopeWords } from "../rules/scope";
+import { SPELLING_SCOPE } from "../rules/spelling";
 import { tuningLine } from "../rules/tuning";
 import { shortDate } from "../shared/dateFormat";
 import { lineCase, titleCase } from "../shared/casing";
@@ -21,7 +22,7 @@ export type LearnedThing =
   | { kind: "habit"; id: string; text: string; from: string; at: string; due: false; row: string };
 
 export interface LearnedStores {
-  rules: Pick<LearnedRulesService, "list" | "delete" | "restore" | "clearPending">;
+  rules: Pick<LearnedRulesService, "list" | "delete" | "restore" | "clearPending" | "change">;
   strands: Pick<StrandsService, "list" | "edit" | "remove" | "letGo" | "putBack"> | null;
   memory: Pick<BrainMemoryService, "list" | "update" | "unfile" | "file"> | null;
   docs: Pick<BrainDocService, "get" | "save"> | null;
@@ -38,12 +39,15 @@ const STRAND_FROM: Record<StrandSource, (at: string) => string> = {
 /** A habit line is "2026-12-03: finishes most before noon" (today/patterns.appendHabit); one he typed on the page has no date. */
 const HABIT = /^(\d{4}-\d{2}-\d{2}):\s*(.+)$/;
 
+/** A name he put right, and how he spells it (rules/spelling.ts). */
+const isSpelling = (r: LearnedRule) => r.data.scope === SPELLING_SCOPE;
+
 /** `areaName` turns the area ids a rule is keyed on back into names; anything else is said as recorded. */
 export async function readLearned(s: LearnedStores, areaName: (v: string) => string): Promise<LearnedThing[]> {
   const [rules, strands, memory, habits] = await Promise.all([s.rules.list(), s.strands?.list() ?? [], s.memory?.list() ?? [], s.docs?.get(HABITS) ?? ""]);
   const all: LearnedThing[] = [
     ...rules.map((r): LearnedThing => ({ kind: "rule", id: r.id, at: r.data.createdAt, due: needsReview(r.data), row: r,
-      text: tuningLine(r) ?? titleCase(`${areaName(r.data.from)} means ${areaName(r.data.to)}`), from: `Your Corrections${on(r.data.createdAt)}, ${scopeWords(r.data.scope)}` })),
+      text: tuningLine(r) ?? (isSpelling(r) ? `${r.data.to}, Not ${r.data.from}` : titleCase(`${areaName(r.data.from)} means ${areaName(r.data.to)}`)), from: `Your Corrections${on(r.data.createdAt)}, ${scopeWords(r.data.scope)}` })),
     ...strands.map((x): LearnedThing => ({ kind: "strand", id: x.id, at: x.data.createdAt, due: false, row: x, text: lineCase(x.data.text), from: STRAND_FROM[x.data.source](x.data.createdAt) })),
     ...memory.map((m): LearnedThing => ({ kind: "memory", id: m.id, at: m.data.date ?? m.created_at, due: false, row: m, text: lineCase(m.data.text), from: `From ${filedFromLabel(m.data.source)}${on(m.data.date ?? m.created_at)}` })),
     ...habits.split("\n").map((l) => l.trim()).filter(Boolean).map((l): LearnedThing => {
@@ -54,8 +58,10 @@ export async function readLearned(s: LearnedStores, areaName: (v: string) => str
   return all.sort((a, b) => b.at.localeCompare(a.at));
 }
 
-/** The words that may be fixed, as he would edit them; null for a rule, whose two sides are the app's own keys (forget it and correct again). */
+/** The words that may be fixed, as he would edit them: for a name he put right, how it is spelled. Null for any other rule, whose two sides are the app's own keys (forget it and
+ *  correct again). */
 export function wordsOf(t: LearnedThing): string | null {
+  if (t.kind === "rule" && isSpelling(t.row)) return t.row.data.to;
   if (t.kind === "strand") return t.row.data.text;
   if (t.kind === "memory") return t.row.data.text;
   if (t.kind === "habit") return HABIT.exec(t.row)?.[2] ?? t.row;
@@ -74,7 +80,8 @@ const habitsBack = (s: LearnedStores, lines: string[]) => withHabits(s, (l) => [
 export async function fixLearned(s: LearnedStores, t: LearnedThing, words: string, today: string): Promise<void> {
   const text = words.trim();
   if (!text) return;
-  if (t.kind === "strand") await s.strands?.edit(t.row, text, today);
+  if (t.kind === "rule") { if (isSpelling(t.row)) await s.rules.change(t.row, text); }
+  else if (t.kind === "strand") await s.strands?.edit(t.row, text, today);
   else if (t.kind === "memory") { if (!(await s.memory?.update(t.id, { text }))) throw new Error("not written"); }
   else if (t.kind === "habit") await withHabits(s, (l) => l.map((x) => (x.trim() === t.row ? (HABIT.exec(t.row) ? `${HABIT.exec(t.row)![1]}: ${text}` : text) : x)));
 }

@@ -3,6 +3,7 @@ import { Mic, X as XClose } from "../shared/icons";
 import OptionsSheet from "../shared/OptionsSheet";
 import { endCapture, noteCapture } from "./capturing";
 import { joinSpoken, spokenInto, useDictation } from "../shared/useDictation";
+import { useSpellings } from "../rules/useSpellings";
 import { useOptionalSession } from "../auth/AuthProvider";
 import { offerMicReady } from "../speech/micOffer";
 import { overTryAgain } from "../substrate/commands/errors";
@@ -22,7 +23,8 @@ import { BoxStorageError, dropFile, hearBox, keepBox, keepFile, lateWords, readB
 //  - Everything in it is on the phone as it is typed (box/keep.ts).
 
 export interface Sent { text: string; files: BoxFile[]; /** The pasted (or kept) words among them, if any. */ pasted: string | null;
-  /** It is a send that came back, sent again exactly as it was. */ again?: CameBack | null }
+  /** It is a send that came back, sent again exactly as it was. */ again?: CameBack | null;
+  /** The words as his phone wrote them down, when he talked: a name he put right since is how he spells it (chat/lesson.ts). */ heard?: string | null }
 export interface ChatBoxHandle {
   /** Everything in it. */
   draft: () => BoxDraft;
@@ -92,7 +94,7 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
   const base = useRef<string | null>(null);
   const keep = (next: BoxDraft) => keepBox(boxKey, { ...next, text: base.current ?? next.text, to });
   const change = (next: BoxDraft) => { now.current = next; setDraft(next); keep(next); };
-  const words = (text: string) => change({ ...now.current, text, pasted: now.current.pasted && text.includes(now.current.pasted) ? now.current.pasted : null });
+  const words = (text: string) => { if (!text.trim()) landed.current = null; change({ ...now.current, text, pasted: now.current.pasted && text.includes(now.current.pasted) ? now.current.pasted : null }); };
   useEffect(() => { keep(now.current); }, [boxKey, to?.id, to?.seat]);
 
   // WORDS BEING HEARD ARE SHOWN, NOT YET HIS DRAFT (26 December 2026). While he talks the words come into the box as a preview and are replaced
@@ -113,14 +115,23 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
     return true;
   };
   const micOwner = useOptionalSession()?.user?.id ?? null;
+  // Names he has put right before land the way he spells them (rules/useSpellings.ts). `landed`: everything as it was heard, until it is sent.
+  const spellings = useSpellings(), landed = useRef<string | null>(null);
+  /** Words that are in for good: his the moment they are here, and kept beside the box as they were heard. */
+  const land = (heard: string) => {
+    const said = spellings.heard(heard), text = spokenInto(base, now.current.text, said, true);
+    if (said) landed.current = landed.current === null ? text : joinSpoken(landed.current, said);
+    words(text);
+  };
   const [seen, setSeen] = useState(false);
   const dictation = useDictation({
-    onText: (said, final) => {
-      hearingNow.current = final ? "" : said;
-      const text = spokenInto(base, now.current.text, said, final);
-      if (final) words(text); else show(text);
+    onText: (heard, final) => {
+      if (final) { hearingNow.current = ""; land(heard); return; }
+      const said = spellings.heard(heard);
+      hearingNow.current = said;
+      show(spokenInto(base, now.current.text, said, false));
     },
-    onLate: (said) => lateWords(boxKey, said), patience: VOICE_PATIENCE_MS, live: true, keep: boxKey, warm: seen,
+    onLate: (heard) => lateWords(boxKey, spellings.heard(heard)), patience: VOICE_PATIENCE_MS, live: true, keep: boxKey, warm: seen,
     onClipped: () => { clipped.current = true; },
   });
   // THE SWITCH IS OFFERED WHERE IT IS NEEDED, ONCE (speech/micReady.ts). A recording that began with a voice already there lost the start of a
@@ -140,7 +151,7 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
     io.observe(el);
     return () => io.disconnect();
   }, []);
-  useEffect(() => (boxKey ? hearBox(boxKey, (said) => words(spokenInto(base, now.current.text, said, true))) : undefined), [boxKey]);
+  useEffect(() => (boxKey ? hearBox(boxKey, (said) => land(said)) : undefined), [boxKey]);
   const hearing = dictation.status === "listening" || dictation.status === "transcribing";
   const filled = (hearingNow.current && base.current !== null ? base.current : draft.text).trim() !== "" || draft.files.length > 0;
   const tell = useRef(onFilled); tell.current = onFilled;
@@ -167,6 +178,7 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
       if (!force && d.was && !keepBox(boxKey, { text: d.text ?? "", files: d.files ?? [], ...d, to: d.to ?? to })) return false;
       base.current = null;
       hearingNow.current = "";
+      landed.current = null;
       change(next);
       return true;
     },
@@ -206,7 +218,7 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
     if (hearing) { setSendAfter(true); if (dictation.status === "listening") dictation.stop(); return; }
     if (!text && d.files.length === 0) return;
     try {
-      if (onSend({ text, files: d.files, pasted: d.pasted && text.includes(d.pasted) ? d.pasted : null, again: sameAgain(d.was, text, d.files) }) === false) return;
+      if (onSend({ text, files: d.files, pasted: d.pasted && text.includes(d.pasted) ? d.pasted : null, again: sameAgain(d.was, text, d.files), ...(landed.current !== null && landed.current.trim() !== text ? { heard: landed.current } : {}) }) === false) return;
     } catch (e) {
       if (!(e instanceof BoxStorageError)) throw e;
       setWhy("Not Sent · Free Up Storage and Tap Send Again");
@@ -214,6 +226,7 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
     }
     base.current = null;
     hearingNow.current = "";
+    landed.current = null;
     setWhy(null);
     change({ text: "", files: [] });
     sentAt.current = Date.now();
@@ -226,7 +239,7 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
     if (dictation.status === "idle") sendNow.current();
   }, [sendAfter, dictation.status]);
 
-  const speak = () => { stopSpeaking(); dictation.start(); };
+  const speak = () => { stopSpeaking(); spellings.look(); dictation.start(); };
   const own: Note | null = why ? { id: "file", text: why, onAway: () => setWhy(null) }
     : dictation.status === "error" && dictation.error ? { id: "voice", text: dictation.canRetry ? overTryAgain(dictation.error) : dictation.error, onAway: dictation.aside,
       ...(dictation.canRetry ? { act: { label: "Try Again", onClick: dictation.retry } } : {}) } : null;

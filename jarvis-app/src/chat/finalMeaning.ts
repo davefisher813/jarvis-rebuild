@@ -66,6 +66,15 @@ function person(before: string, after: string, names: readonly string[]): string
   return out && [out, after.slice(now.length).replace(/^\s*,\s*/, " ")].join("").replace(/\s{2,}/g, " ");
 }
 
+/** One thing for another, said with the same small word before it: "call the plumber, I mean the electrician Tuesday" (2 January 2027). */
+const LAST_THING = /\b(?:the|my|our|an?)\s+[a-z][\w'\u2019-]*(?:\s+(?!(?:on|at|by|for|to|from|about|with|in|and|or)\b)[a-z][\w'\u2019-]*)?$/i, NEW_THING = /^(?:the|my|our|an?)\s+(?!(?:next|other|same|first|last|one|day|week|month|morning|afternoon|evening|night|end|whole|rest)\b)[a-z][\w'\u2019-]*/i;
+function thing(before: string, after: string, mark: string): string | null {
+  const was = /^(?:i\s+mean|i\s+meant|or\s+rather|correction|no[,\s]+wait|wait[,\s]+no|no[,\s]+actually|no[,\s]+sorry|sorry[,\s]+no)/i.test(mark) && NEW_THING.test(after) ? LAST_THING.exec(before) : null;
+  return was && was.index > 0 ? before.slice(0, was.index) + after : null;
+}
+/** "Buy two no three cases", "get 2, wait, 3 bags": how many, put right in the same breath. */
+const COUNT_WORD = "(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a\\s+couple|a\\s+few|\\d{1,3})", TURNED = "(?:no|wait|i\\s+mean|i\\s+meant|make\\s+(?:that|it)|actually|sorry)";
+const COUNT_AGAIN = new RegExp(`(?<![\\w:$.]|\\b(?:at|to|from|by|until|till|around)\\s)${COUNT_WORD}[,\\s]+${TURNED}(?:[,\\s]+${TURNED})*[,\\s]+(?=${COUNT_WORD}\\s+(?!(?:am|pm|a\\.m|p\\.m|o'?clock|today|tonight|tomorrow|on|at|this|next|(?:sun|mon|tue|wed|thu|fri|sat)[a-z]*)\\b)[a-z])`, "i");
 /** What he means by the end of the line. The line itself when he never changed his mind. */
 const PLAINER: [RegExp, string][] = [
   // "Remind me who Kim is", "remind me what my balance is": he wants to be told now. With an hour on it, it is something to be told then.
@@ -271,8 +280,8 @@ export function plainly(line: string): string {
 
 const HOUR_BEFORE = /\b(?:at|to|from|by|around|until|till)\s+\d{1,2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?$/i, HOUR_AFTER = /^(?:at\s+)?\d{1,2}(?::\d{2})?(?:\s*[ap]\.?m\b\.?)?(?=$|[,.;!?]|\s+(?:on|with|in\s+the|today|tonight|tomorrow|this|next|(?:sun|mon|tue|wed|thu|fri|sat)[a-z]*)\b)/i;
 export function finalMeaning(line: string, today: string, names: readonly string[] = []): string {
-  let t = line;
-  if (t.length > 600) return t;
+  if (line.length > 600) return line;
+  let t = line.replace(COUNT_AGAIN, "");
   for (let i = 0; i < 4; i++) {
     // "No, actually 5:30": nothing stands before it in this line to change. It is about the last thing, which is read elsewhere.
     const all = [...t.matchAll(MARK)].filter((m) => m.index! > 0 && !/^(?:(?:no|nope|oh|ok|okay|yes|yeah|yep|hey|hmm+|um+|uh+|wait|sorry|actually|well|so|and|but)\b[,.\s]*)*$/i.test(t.slice(0, m.index)));
@@ -280,6 +289,8 @@ export function finalMeaning(line: string, today: string, names: readonly string
     for (const m of all) {
       const before = t.slice(0, m.index).trimEnd(), after = t.slice(m.index! + m[0].length).trim(), mark = m[1]!, pause = /[,;.\u2013-\u2015\u2026-]/.test(m[0].slice(0, m[0].toLowerCase().indexOf(mark.toLowerCase())));
       if (!after) continue;
+      // "I better not forget it this year", "don't forget it": nothing is taken back.
+      if (/^(?:forget|never)/i.test(mark) && /(?:\b(?:not|never|to|always|gonna|will|might|would|could|cannot|you)|n['\u2019]?t|['\u2019]ll)$/i.test(before)) continue;
       if (DROPS.test(mark)) {
         // "Milk and bread, scratch that, milk and eggs": the one thing before it goes, not the whole line.
         const keep = /^(.*(?:,|;|\.|\band\b)\s*)\S.*$/is.exec(before)?.[1] ?? "";
@@ -292,7 +303,7 @@ export function finalMeaning(line: string, today: string, names: readonly string
       if (/^(?:no|sorry|wait|make (?:it|that))$/i.test(mark) && !pause && !(HOUR_BEFORE.test(before) && HOUR_AFTER.test(after))) continue;
       next = SPENT.test(before) && SUM.test(before) && new RegExp(`^${SUM.source}(?![\\d:]|\\s*(?:am|pm)\\b)`, "i").test(after) && !/^\d{1,2}(?::\d{2})?\s*(?:am|pm|o'?clock)/i.test(after)
         ? (() => { const amount = new RegExp(`^${SUM.source}`).exec(after)![0], was = [...before.matchAll(new RegExp(SUM.source, "g"))].at(-1)!; return before.slice(0, was.index) + (was[0].startsWith(" ") ? " " : "") + amount.trim() + before.slice(was.index! + was[0].length) + after.slice(amount.length).replace(/^\s*,\s*/, " "); })()
-        : when(before, after, today) ?? person(before, after, names);
+        : when(before, after, today) ?? person(before, after, names) ?? thing(before, after, mark);
       // A whole new instruction, said over the old one: "remind me to call Kim, no wait, email Kim".
       if (!next && SURE.test(mark) && VERB.test(after)) {
         const words = [...before.matchAll(/\S+/g)].filter((w) => VERB.test(before.slice(w.index)) && (w.index === 0 || /(?:^|\s)$/.test(before.slice(0, w.index)))), last = words.at(-1);

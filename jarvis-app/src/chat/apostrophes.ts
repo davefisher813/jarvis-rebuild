@@ -34,7 +34,7 @@ const SWAPS: readonly Swap[] = ([
 /** The ones that need to know what stands in front, and keep it. */
 const AFTER: readonly Swap[] = ([
   // "We're" has no other subject. "Were you", "were there" and "were the boys" ask.
-  [`(${START}|\\b(?:${SAYS}|${DAY}|${PART})\\s+)were(?=\\s+(?:(?:not|all|still|just|now|also|only|really|probably|both)\\s+)*(?:\\w{2,}ing\\b|gonna\\b|going\\b|about\\s+to\\b|supposed\\s+to\\b|out\\s+of\\b|low\\s+on\\b|short\\s+on\\b|good\\b|set\\b|done\\b|off\\b|at\\s+\\d|free\\b|busy\\b|late\\b|down\\s+to\\b))`, "we're"],
+  [`(${START}|\\b(?:${SAYS}|${DAY}|${PART})\\s+)were(?=\\s+(?:(?:not|all|still|just|now|also|only|really|probably|both|almost|nearly|basically)\\s+)*(?:\\w{2,}ing\\b|gonna\\b|going\\b|about\\s+to\\b|supposed\\s+to\\b|out\\s+of\\b|low\\s+on\\b|short\\s+on\\b|good\\b|set\\b|done\\b|off\\b|at\\s+\\d|free\\b|busy\\b|late\\b|down\\s+to\\b))`, "we're"],
   [`(${START}|\\bso\\s+)were(?=\\s+(?:(?:not|all|still|just|now|also|only|really|probably|both)\\s+)*(?:in|on|at|back|home|away|here|with|from|up|over|closed|open|ready|full|booked|short|married)\\b)`, "we're"],
   [`(${START})lets(?=\\s+(?!(?:me|him|her|us|them|you|it|the|my)\\b)[a-z])`, "let's"],
   // "Kim said shed send it". "Paint the shed" is a shed.
@@ -66,7 +66,7 @@ export function marked(line: string): string {
 
 const WHOSE = "(?:(?:new|current|correct|right|work|home|cell|phone|e-?mail)\\s+)*(?:phone\\s+number|number|phone|cell|e-?mail(?:\\s+address)?|address|birthday|contact|card)";
 /** Not somebody's name, though it stands where one would. */
-const NO_NAME = "(?:my|the|our|his|her|their|your|an?|this|that|these|those|all|any|some|me|him|them|us|it|its|everyone|everybody|someone|somebody|anyone|people|new|old|back|out|up|off|down|to|for|about|at|on|in|if|when|what|who|where|how|why|and|or|not|no|is|was|please|mom|dad|coach|what['\\u2019]?s|whats|hey|yo|ok|okay|so|oh|um|alright|yeah|also|then|now|just|can|could|you|i|we|get|save|add|put|text|call|email|tell|ask|change|update|set)";
+const NO_NAME = "(?:my|the|our|his|her|their|your|an?|this|that|these|those|all|any|some|me|him|them|us|it|its|everyone|everybody|someone|somebody|anyone|people|new|old|back|out|up|off|down|to|for|about|at|on|in|if|when|what|who|where|how|why|and|or|not|no|is|was|please|mom|dad|coach|what['\\u2019]?s|whats|hey|yo|ok|okay|so|oh|um|alright|yeah|also|then|now|just|can|could|you|i|we|get|save|add|put|text|call|email|tell|ask|change|update|set|see|say|saying|check|find|make|know|think|bring|need|want|today|tonight|tomorrow|later|again|asap|really|maybe|still)";
 /** Words that end in an "s" of their own. */
 const OWN_S = /^(?:his|hers|its|this|yes|is|was|as|us|has|does|always|ours|yours|theirs|whats|whos|address|contacts|phones|numbers|emails|business|boss|class|james|chris|jess|thomas|lucas|marcus|nicholas|carlos|jesus|alexis|dennis|travis|curtis|lewis|davis|harris|morris|ellis|willis|jones|williams|evans|adams|brooks|hughes|rogers|phillips|collins|stevens|edwards|roberts|parents|coaches|kids|guys|clients|players|teams|texas|kansas|dallas|across|unless|less|plus|minus|bus)$/i;
 const POSSESSED = re(`${B}([a-z]{2,}[a-rt-z])s(?=\\s+${WHOSE}\\b(?:\\s+(?:is|to|now|as)\\b|\\s*[:(+\\d=]|\\s+\\S+@|\\s*[?.!]*$|\\s+[a-z]+day\\b))`);

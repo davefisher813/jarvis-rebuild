@@ -10,6 +10,7 @@
 // When the AI is back, each one is put to him once, read against the day he said it. A day that has passed is never acted on: he is
 // shown the day it meant and the words go back in the box for him to say again. Picking one up, or dropping it, is written down
 // before anything is done, so it cannot be offered, or done, twice.
+import type { AboutRecord } from "./aboutRecord";
 import { classifyLine } from "../paste/deterministic";
 import { saidThen } from "./chatPrompt";
 import type { ChatMessage } from "./ChatService";
@@ -21,7 +22,7 @@ export interface Later {
   /** His local day and clock then: what "tomorrow" and "at 9" are read from. */
   day: string;
   clock: string;
-  about?: { kind: string; id: string; label: string };
+  about?: AboutRecord;
   /** Kept because the card it was waiting on was set aside by his next line (26 December 2026), not because the AI was off. It is
    *  offered again when he has stopped, with the AI on or off, and it asks again before anything is saved. */
   aside?: true;

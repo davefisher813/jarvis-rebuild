@@ -58,6 +58,9 @@ const LINES: [string, string][] = [
   ["add sunscreen to the packing list", "note | packing list | sunscreen"], ["add archery to the camp ideas note", "note | camp ideas | archery"],
   // the area
   ["put the report under Elite Squad", "area | the report | Elite Squad"], ["move the plumber to House", "area | the plumber | House"],
+  // not done after all, said with the same words that tick it off
+  ["i never bought the milk", "reopen | buy the milk"], ["wait, I didn't call the plumber yet", "reopen | call the plumber"], ["I still haven't ordered the jerseys", "reopen | order the jerseys"], ["turns out i didn't pay the electric", "reopen | pay the electric"],
+  ["i never said that", "-"], ["i didn't sleep well", "-"], ["i didn't mean that", "-"], ["i haven't heard from Marco", "-"], ["we never win", "-"],
   // changes nothing he has
   ["Milk", "-"], ["buy milk", "-"], ["call the plumber", "-"], ["Marco 5pm", "-"], ["what's done", "-"], ["is the report done?", "-"], ["I need to call the bank", "-"], ["remind me to call the bank at 9", "-"],
   ["add buy stamps to my to-do list", "-"], ["lunch with Kim tomorrow", "-"], ["I paid 42", "-"], ["if the report is done, tell Josh", "-"], ["I'm done", "-"], ["we're done", "-"],

@@ -132,6 +132,11 @@ function slips(line: string): string {
     });
 }
 
+/** "Remind me to check the oven in 20", "ping me in 15", "timer 20": minutes, and nothing else (2 January 2027). It was a reminder called Check the Oven in 20, with no hour. */
+const MINUTES = "(5|10|12|15|18|20|25|30|35|40|45|50|55|60|75|90)", IN_SO_MANY = new RegExp(`(\\b(?:remind|ping|nudge|buzz|alert|wake|tell|text|call)\\s+me\\b(?:\\s+(?:(?!in\\s+\\d)\\S+\\s+){0,10}?|\\s+)in\\s+)${MINUTES}(?=\\s*(?:[.!]*$|,?\\s*(?:to|that|about)\\s+[a-z]))`, "i");
+const TIMER = new RegExp(`^(\\s*(?:(?:please|can\\s+you|could\\s+you)\\s+)?(?:set\\s+|start\\s+)?(?:me\\s+)?(?:an?\\s+)?timer\\s+(?:for\\s+)?)${MINUTES}(?=\\s*(?:[.!?]*$|for\\s+(?:the\\s+)?[a-z]))`, "i");
+const inMinutes = (line: string): string => line.replace(IN_SO_MANY, "$1$2 minutes").replace(TIMER, (_all, lead: string, n: string) => `${/\bfor\s+$/i.test(lead) ? lead : `${lead}for `}${n} minutes`);
+
 /** His line, spelled out. A line with nothing to spell comes back as it was. */
 export function spelled(line: string): string {
   if (line.length > 4000) return line;
@@ -139,7 +144,7 @@ export function spelled(line: string): string {
   if (!t.trim()) return line;
   // "Jot this down.. summer camp": a pause, typed.
   t = t.replace(/(?<=[\w'\u2019])\s*(?:\.{2,}|\u2026)\s*(?=[A-Za-z$\d])/g, ", ");
-  t = slips(t);
+  t = inMinutes(slips(t));
   // "Mon", "fri.", "sat at 9": the day, where it is one (roughTime.ts).
   t = shortDays(t);
   for (const [re, to] of WORDS) t = t.replace(re, (was: string) => cased(was, to));

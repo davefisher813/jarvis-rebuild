@@ -60,11 +60,11 @@ Amended by Dave's redesign order, 23 December 2026: F1 A (the day as the first m
 - fine:37: done 29 December 2026. The event sheet has a Time Zone row under Place (`schedule/zonePick.ts`), saved from every screen that
   opens the sheet.
 - fine:88: a saving goal's bar is not drawn while amounts are hidden (29 December 2026). A bill found in mail keeps its amount (he has to
-  see what he approves).
-- fine:96: an AI action he taps on one private item still sends that item.
-- fine:92: a receipt written before this has no id, so it does not open its record.
+  see what he approves). The conversation's own answers and receipts hide it too since 2 January 2027 (`CHAT-STICKS-2027-01-02.md`); an amount inside the AI's own sentence is not covered.
+- fine:96: an AI action he taps on one private item still sends that item. Since 2 January 2027 that is that item, that once, in the conversation too, and an answer read out of a private area does not go back to the AI with it.
+- fine:92: a receipt written before this has no id, so it does not open its record. In the conversation every receipt since 26 December 2026 has one.
 - M090: Missed is known only for a one week plan pinned to days.
-- M050: Restore brings a record back under its own id; links removed when it was deleted stay removed.
+- M050: Restore brings a record back under its own id. Its links come back with it since 2 January 2027, and the page and the conversation both say how many.
 - detail B: done 29 December 2026. A contact, on Contacts and on an area's page, opens the one reading sheet first; Edit goes on to the
   contact's own page.
 - W3, R4, C3 are working since 27 December 2026: a line that holds several jobs is a plan with a row, a receipt and an Undo for each, one Undo for all,
@@ -74,7 +74,7 @@ Amended by Dave's redesign order, 23 December 2026: F1 A (the day as the first m
 ## Not finishable from the app alone
 - [~] K1 to K5 the 07:00 digest, alert digest: a server clock and a migration (Alfred applies), push to reach a closed app
 - [~] Coach and client live sharing, floor A across devices, fine:75, fine:95, M081 with a real other person: server and migration
-- [~] G2, W1 and mail receipts across devices; M5 and R2 timed purge: server. (The conversation's own receipts are the same on every device since
+- [~] G2, W1 and mail receipts across devices; M5 and R2 timed purge: server. G2 in the app is done (2 January 2027, `chat/tools/limits.ts`) and counts on the account once 0116 is run. (The conversation's own receipts are the same on every device since
   27 December 2026; which of them he has marked reviewed is still kept on the phone.)
 - [~] fine:49 passkeys: auth configuration. fine:81 guest reschedule and policy: server route
 - [~] fine:4 device text size, fine:51 Face ID: the native build

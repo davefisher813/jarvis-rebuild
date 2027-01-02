@@ -30,7 +30,7 @@ describe("with an AI to ask", () => {
   it("what he said plainly never waits on it", async () => {
     const d = await his();
     expect(kinds(await read("Tomorrow I have an elite squad workout from 10:30 to 12:30 and then a lesson with Ryan Lem from 12:30 to 1:30.", d, true))).toEqual(["do", "do"]);
-    for (const line of ["dentist Friday at 2", "remind me tomorrow at 9 am to call mom", "remind me in 20 minutes to switch the laundry", "move dinner to 8", "cancel dinner with Marco", "buy milk, eggs and bread", "add call the vet to my list", "45 on pizza", "gas was 52.10",
+    for (const line of ["call the dentist again on Friday", "get 2 or 3 cones", "map out the spring season", "circle back with the sponsor", "I haven't called the plumber yet", "if I charge 60 a lesson and do 12 lessons how much is that", "how long is it from 3:15 to 5:40", "dentist Friday at 2", "remind me tomorrow at 9 am to call mom", "remind me in 20 minutes to switch the laundry", "move dinner to 8", "cancel dinner with Marco", "buy milk, eggs and bread", "add call the vet to my list", "45 on pizza", "gas was 52.10",
       "monthly report is done", "pay the ref $40", "text Kim practice is at 5", "remember the gate code is 4471", "what's due tomorrow?", "do I have anything Saturday?", "thanks", "get new tires for the van", "plan the week Sunday at 7 pm", "pick up 3 dozen balls tomorrow", "remind me tomorrow at 9 to find out who fixes the scoreboard"])
       expect(kinds(await read(line, d, true)).filter((k) => k.startsWith("unsure") || k.startsWith("asked")), line).toEqual([]);
   });
@@ -43,7 +43,7 @@ describe("with an AI to ask", () => {
   });
   it("what is not plain is the AI's to read, and the app's own reading is what stands if it cannot be reached", async () => {
     const d = await his();
-    for (const line of ["dentist but only this week Friday at 2", "get a notary that comes to you by Friday", "practice is gonna be weird this month so plan on it"])
+    for (const line of ["buy cones again", "if Kim cancels remind me to call Jesse", "dentist but only this week Friday at 2", "get a notary that comes to you by Friday", "practice is gonna be weird this month so plan on it"])
       expect(kinds(await read(line, d, true)).some((k) => k === "asked, and stands" || k === "unsure"), line).toBe(true);
   });
   it("news, or a thing he wants to know, is not taken for something to do", () => {

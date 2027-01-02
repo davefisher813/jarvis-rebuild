@@ -1,3 +1,4 @@
+import { NO_LINKS, type LinksBack } from "../shared/linksBack";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ItemData, Store } from "@core";
 import { ENTITY_TASK } from "../notes/types";
@@ -48,19 +49,7 @@ export interface ClearedLink {
   /** A ledger record keeps its own history: the words of the line it gets when the link comes back. */
   log?: string;
 }
-/** What a restore did with the links: put back, left alone because the field holds something newer, and those whose record is gone. */
-export interface LinksBack { back: number; changed: number; gone: number; /** A write that did not go through: said as it is, never as "changed". */ failed?: number }
-export const NO_LINKS: LinksBack = { back: 0, changed: 0, gone: 0 };
-
-/** "2 Links Restored · 1 Was Changed Since". Empty when the record had no links to bring back, so a plain restore says what it always said. */
-export function linksBackWords(r: LinksBack): string {
-  const out: string[] = [], n = (k: number) => `${k} Link${k === 1 ? "" : "s"}`, lead = (k: number) => (out.length ? String(k) : n(k));
-  if (r.back) out.push(`${n(r.back)} Restored`);
-  if (r.changed) out.push(`${lead(r.changed)} ${r.changed === 1 ? "Was" : "Were"} Changed Since`);
-  if (r.gone) out.push(`${lead(r.gone)} ${r.gone === 1 ? "Was" : "Were"} Deleted Since`);
-  if (r.failed) out.push(`${lead(r.failed)} Could Not Be Saved`);
-  return out.join(" \u00b7 ");
-}
+export { linksBackWords, NO_LINKS, type LinksBack } from "../shared/linksBack";
 
 // Said a moment before the delete itself, by whoever clears the link; picked up by the delete (withTrash). Held in memory only, and not
 // for long: an unfiling whose delete then failed must not be credited to a later delete of the same record.

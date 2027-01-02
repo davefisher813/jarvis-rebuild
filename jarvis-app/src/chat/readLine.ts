@@ -22,7 +22,10 @@ export type DeleteAsk =
   | { kind: "all"; which: "all" | "done" | "open" | "late" | "today"; area?: string }
   /** A sweep of something that is not tasks. */
   | { kind: "other"; what: string }
-  | { kind: "one"; query: string };
+  /** `of` is the kind he said it is ("the contact Kim", "the camp ideas note"), and `whole` his words with the kind still in them, where the kind may be part of the name. */
+  | { kind: "one"; query: string; of?: SaidKind; whole?: string };
+export type SaidKind = "task" | "event" | "note" | "person" | "bill" | "goal" | "project";
+const KIND_SAID: Record<string, SaidKind> = { task: "task", reminder: "task", "to-do": "task", event: "event", note: "note", contact: "person", bill: "bill", goal: "goal", project: "project" };
 
 const VERB = "(?:delete|remove|erase|trash|wipe(?:\\s+out)?|get\\s+rid\\s+of|clear(?:\\s+out)?|empty)";
 const ALL = "(?:all(?:\\s+of)?|every(?:\\s+(?:single|last))?(?:\\s+one\\s+of)?|everything(?:\\s+(?:in|on|from))?|each(?:\\s+of)?|the\\s+rest\\s+of|(?:(?:the|my)\\s+)?(?:whole|entire))";
@@ -56,12 +59,18 @@ export function readDelete(raw: string): DeleteAsk | null {
     return { kind: "other", what: rest };
   }
   // "Remove the old deck boards", "clear the garage" and "empty the dishwasher" are chores. Only these verbs are said to an app about one thing.
-  if (!/^(?:delete|erase|trash)$/.test(verb) && !/^(?:the\s+|my\s+)?(?:task|event|note|reminder)\b|\s(?:task|to-?do|event|note|reminder)$/i.test(rest)) return null;
+  if (!/^(?:delete|erase|trash)$/.test(verb) && !/^(?:the\s+|my\s+)?(?:task|event|note|reminder|contact)\b|\s(?:task|to-?do|event|note|reminder|contact)$/i.test(rest)) return null;
   // "Delete the reminder" is the one just said or shown.
   if (/^(?:the|my|this|that)\s+(?:task|event|note|reminder|one)$/i.test(rest)) return { kind: "one", query: "that one" };
   // "the task X" and "the X task" both name X.
-  const query = rest.replace(/^(?:the\s+|my\s+|this\s+)?(?:(?:task|event|note|reminder)\s+(?:called\s+|named\s+)?)?/i, "").replace(/\s+(?:task|event|note|reminder)$/i, "").replace(/^["“]|["”]$/g, "").trim();
-  return query ? { kind: "one", query } : { kind: "other", what: "that" };
+  const bare = (s: string) => s.replace(/^["“]|["”]$/g, "").trim();
+  const query = bare(rest.replace(/^(?:the\s+|my\s+|this\s+)?(?:(?:task|event|note|reminder)\s+(?:called\s+|named\s+)?)?/i, "").replace(/\s+(?:task|event|note|reminder)$/i, ""));
+  if (!query) return { kind: "other", what: "that" };
+  const word = (/^(?:the\s+|my\s+|this\s+)?(task|event|note|reminder|contact|bill|goal|project)\s+(?=\S)/i.exec(rest) ?? /\s(task|to-?do|event|note|reminder|contact|bill|goal|project)$/i.exec(rest))?.[1]?.toLowerCase().replace(/^todo$/, "to-do"), of = word ? KIND_SAID[word] : undefined;
+  if (!of) return { kind: "one", query };
+  // "The bill Netflix" is Netflix, and "the project files" may be just that.
+  const called = bare(query.replace(new RegExp(`^${word}\\s+(?:called\\s+|named\\s+|for\\s+)?|\\s+${word}$`, "i"), ""));
+  return { kind: "one", query: called || query, of, ...(called && called !== query ? { whole: query } : {}) };
 }
 
 type Row = { id: string; data: Pick<TaskData, "text" | "done" | "due" | "bill" | "reminder" | "category"> };

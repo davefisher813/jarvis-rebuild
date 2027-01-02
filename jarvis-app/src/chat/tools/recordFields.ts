@@ -29,7 +29,7 @@ const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const full = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== "" && v !== false && !(Array.isArray(v) && !v.length)));
 const plain = (s: string | undefined, n = 300) => (s ? untrustedText(s).replace(/\s+/g, " ").trim().slice(0, n) : undefined);
 /** A note as he reads it, its lists line by line with what is checked off. A template page is its own records, one to a line. */
-const noteText = (d: NoteData) => (d.page ? noteBlockText(d).split(" \u241f ").map((x) => x.trim()).filter(Boolean).join("\n") : docToPlainText(d.doc ?? blocksToDoc(d.blocks ?? [])));
+export const noteText = (d: NoteData) => (d.page ? noteBlockText(d).split(" \u241f ").map((x) => x.trim()).filter(Boolean).join("\n") : docToPlainText(d.doc ?? blocksToDoc(d.blocks ?? [])));
 /** How an event repeats: "every week on Tuesday, Thursday, until 2026-06-01". */
 export const repeatsOf = (e: EventData): string | undefined => { const how = cadenceOf(e); return how ? `${how[0]!.toLowerCase()}${how.slice(1)}${e.until ? `, until ${e.until}` : ""}` : undefined; };
 

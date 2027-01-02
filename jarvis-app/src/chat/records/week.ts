@@ -23,7 +23,7 @@ export async function theWeek(w: World): Promise<Read | null> {
   refs.push(...did.slice(0, 5).map((t) => ({ kind: "task", id: t.id, label: t.data.text })));
   if (desk.has.tracker) {
     const out = (await desk.money()).txs.filter((x) => x.data.amountCents > 0 && x.data.date >= s.from && x.data.date <= to), sum = out.reduce((n, x) => n + x.data.amountCents, 0);
-    if (out.length) lines.push(`Spent ${formatMoney(sum / 100, { always: true })} · ${several(out.length, "Purchase")}`);
+    if (out.length) lines.push(`Spent ${formatMoney(sum / 100)} · ${several(out.length, "Purchase")}`);
   }
   const trained = (await w.workouts?.().catch(() => null))?.filter((x) => x.date >= s.from && x.date <= to);
   if (trained?.length) lines.push(`Trained ${trained.length === 1 ? "Once" : `${trained.length} Times`} · ${trained.slice(0, 3).map((x) => x.title).join(", ")}`);

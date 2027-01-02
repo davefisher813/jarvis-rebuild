@@ -31,12 +31,21 @@ the ones a future session would otherwise get wrong.
   after the change. With nobody to ask, the app's own reading passes the same check (`stands`): news that settles or changes a thing of his is held, never "Got it", and talk about a thing is only talk. A new reader does not get round this: loosen it only with the lines it caught in front of you (`accounted.test.ts`, `pieces.test.ts`, `properName.test.ts`).
 - **The app settles a line by itself only when all of it is plain** (28 December 2026; `chat/certain.ts`, asked last in `wholeLine.ts` when there is an AI to ask): every number, day and length he said is in what comes of it, a name is a name, and no
   word that turns a meaning round is let go of. Otherwise the AI reads it. On a hundred lines nobody had seen, the build before settled 48 alone with 19 wrong; this one 29 with 3. The list is of what is RIGHT with a reading: do not turn it into a list
-  of faults. Loosen or tighten it only against the starred conversations (429), which must still ask the AI nothing.
+  of faults. Loosen or tighten it only against the starred conversations (429), which must still ask the AI nothing. A word that IS in what comes of a line is never a reason to hand it on (2 January 2027: with
+  the AI on, "1 and 3 are done" was read right and then sent to the AI over the word "numbers"), so every line of the stress bench runs with the AI on and silent too; one that is the AI's to read says so with its own `ways`.
 - **A scrap of a sentence is never a name** (`chat/alsoHeard.ts` `aScrap`): where one would be, code saves nothing from that line and the whole of it goes on. An answer never says a scrap back either (`records/question.ts` `aTopic`).
 - **"Got it · Nothing was saved" is only for a line that asks for nothing** (`chat/alsoHeard.ts` `wantsDone`): an order, a question or money he paid anywhere in it, and it is held or read by the AI instead.
 - **The box does what Muse's does** (2 January 2027; record `docs/catalog/CHAT-PARITY-2027-01-02.md`): a line he sends again takes the place of the first (`chat/inPlaceOf.ts`): what it did is taken back by its own Undo, the two lines are never
   up together, and Keep Both is over the box. Try Again leaves one answer. What the first hands on goes with the send itself (`takesOn`), or an app closed the instant after Send keeps both. A change to sending, the box or the thread runs
   `tools/speech/parity.mjs` (30 checks at 430).
+- **What was shown or done just before is what "it", "1 and 3", "same thing" and "not yet" are about** (2 January 2027; record `docs/catalog/CHAT-STICKS-2027-01-02.md`; `chat/onceMore.ts`, `pointing.ts` `placesSaid`, `itThat.ts`
+  `doesToWhat`, `justDone.ts`): worked out from it, or asked about, never the name of a thing. What a thing waits on, said first, is turned round (`otherWay.ts` `ifFirst`). One day said once is the day of every amount in the line, and what is
+  PAID was paid on a day gone by (`paste/parts.ts`, `deterministic.ts`). A new reader is replayed over the kept conversations BEFORE it is called done: this round's first cut read "pull up Marco's contact" as a delete, and only that replay showed it.
+  "This Friday" is a day and never a pointing word. Walk: `tools/speech/sticks.mjs` (22 checks at 430), whose lines follow one another as his do: it found two faults every bench had passed.
+- **What he already did is never on his calendar, and what he arranged is called by the thing** (2 January 2027; same record, 12 to 24). "Called the plumber at 4 Friday" is heard; "booked dinner with Kim Friday at 7" is Dinner with Kim. Each
+  day with its own hour is its own (`paste/parts.ts` `ownHours`), and the same thing again on a named day comes after the one before it. A note is all of what he said until he orders something. The hours a place keeps are a fact. Money in, or
+  a thing still to do, is never "Got it". "Later" and "when I leave work" are asked for an hour, and no hour that has gone by is offered. What he tells somebody is never trimmed: a rule that takes words off his own line leaves a message and a
+  note whole (`toThePoint.ts` `hisOwnWords`, `TO_SOMEBODY`).
 - **What he pasted is looked at whole before it is a list** (`paste/block.ts`): an invite, a bill, a card, a roster or a text thread is about one thing. A list is `paste/listRows.ts`, and what he says about one on the screen is
   `chat/listTake.ts`, never a task's name. A month said once goes for every day after it, "Tues" is one day, and no due line on a card says a year.
 - **The stress bench is the floor** (`chat/stress/`, graded on the records saved, never the words): a class that was fixed gets its lines there, with lines it must leave alone. `open.test.kit.ts` is empty and a line that was right is never put in it.
@@ -86,9 +95,9 @@ the ones a future session would otherwise get wrong.
 - **A fix he makes by hand sticks from the first time** (W8: "YES, corrections stick. A fix Dave makes to a translation, a label, or a name's spelling is remembered as his
   standing rule, shown and editable, never silently generalised beyond its scope."). `LearnedRulesService.recordCorrection(..., { sticks: true })` makes the rule at once, as his
   own (one line of evidence, so it never lapses), and a later different fix replaces it. The caller says so where he made it, with Undo: Quick Capture's receipt does
-  (`data-kept-rule`), never a toast, because a toast under a sheet is painted behind it. **He cannot reach that receipt yet**: the capture box hands every line to the
-  conversation, and the conversation's capture reads no learned rule. Both ends are the chat seat's (two lines, in the record). Do not report W8 as in his hands until they are in. It is listed under What It Remembers, where Change Where It Goes edits it. Built for a
-  LABEL (the area a capture goes to). A name's spelling and a transcription are fixed in the conversation, which is the chat seat's: the hook there calls the same method.
+  (`data-kept-rule`), never a toast, because a toast under a sheet is painted behind it. **It is in the conversation since 2 January 2027** (`chat/lesson.ts`, `rules/lesson.ts`,
+  `rules/spelling.ts`; record `docs/catalog/CHAT-STICKS-2027-01-02.md`), where his captures really go: an area he puts right, a name he spells out, and a name his phone wrote wrong that he mends before he
+  sends. The receipt says "Remembered ...", and its one Undo takes the rule back with the change. Listed under What It Remembers, where it is edited. A spelling is read into every line of his and never into what he pasted.
   What is only noticed (a plan's minutes, an edited draft) still waits for a second sighting in another conversation (M1, `rules/saidIn.ts`).
 - **What counts toward the allowance is what Activity holds** (Conflict 1, repair (i): "counts diary-filed acts only (AI Actions plus Copied briefs), and the card says so, so he
   can recount it from his own record"). `ai/acts.ts` counts the Hub's own feed, and Your Subscription draws the number only when the record was read to the start of the period.
@@ -193,7 +202,7 @@ it's not disturbing everything and it doesn't cause an issue like this." The ord
   above: facts, decisions, spending, waiting and changes to a task he names included). What the AI reads out of his own line is his when the thing, its day, its time and its amount are in his line in any form
   he could say them (`tools/own.ts`, `hisWords.ts`, `saidSo.ts`, `telling.ts`); what it added is taken off, and it is told; then it goes by his rule and spends none of the inbox grant. `execute.ts` is still imported by `approval.ts` alone.
 - **Still a card, his words or not:** the list in `chat/ownRule.ts` (above), an event under Ask Me, and everything pasted.
-  The 18 December inbox grant is what an ASSISTANT may do without asking; do not widen it, and do not read this note as widening it.
+  The 18 December inbox grant is what an ASSISTANT may do without asking; do not widen it, and do not read this note as widening it. It is the ACCOUNT'S where 0116 is run (G2; `chat/tools/limits.ts` `confirm`, `grants/ownerGrants.ts`): one count of five across his phones. Where it is not, each phone counts its own.
 - **No card and no question is drawn while he is talking or typing** (`box/capturing.ts`: the mic open, or words in the box and a key in the last 12 s). A card his next line talks past folds to one
   row and waits; it is never turned down by it. A "no" only answers a card that was open when he began the line (`chat/saidToCard.ts`).
 - **A request that dies on the way is asked again before he is told** (`ai/again.ts`, three more tries over about eleven seconds; one step at a time, so nothing saved is repeated), and an

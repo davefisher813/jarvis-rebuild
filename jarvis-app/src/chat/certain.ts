@@ -18,9 +18,10 @@ import { PLACE } from "./pointing";
 import type { Part } from "./wholeLine";
 import type { Read } from "./oneThing";
 import type { ProposalContent } from "./tools/proposals";
+import { orderByShape } from "../paste/deterministic";
 import { normalizeSpoken } from "../paste/spoken";
 import { hourSkipped } from "../paste/when";
-import { lookedFor, NO_MATTER, says, TO_DO, wrongTopic } from "./accounted";
+import { howMany, lookedFor, NO_MATTER, PLACES, says, TO_DO, wrongTopic } from "./accounted";
 import { actOf } from "./ask";
 import { hisOwnWords } from "./phoneMarks";
 import { toldAlready } from "./records/sameAsk";
@@ -95,12 +96,18 @@ const WHOLE_WAYS: readonly [RegExp, string, readonly Kind[]][] = [
   [/^((?:\S+\s+){2,}?(?:and|then)\s+[a-z]+\s+)(?:it|them|him|her)\b/, "$1stuff", ["task", "ring"]],
   [/^([a-z]+(?:\s+(?:up|out|off|down|in|back|on|over))?)\s+that\s+(?=[a-z])/, "$1 the ", ["task", "ring"]],
   [/\b(?:he|she|they)\s+owes?\s+(?:me|us)$/, "", ["task", "ring"]],
+  // "Get 2 or 3 cones": how many, and he says himself that either will do.
+  [/\b(\d+)\s+or\s+\d+\s+(?=[a-z])/g, "$1 ", ["task", "ring", "note", "thing"]],
+  // "Call the dentist again", "Try Kim again": once more is what there is to do. "Buy cones again" is the one he had.
+  [/^((?:call|text|e-?mail|message|phone|ring|try|ask|check|remind|contact|see|visit|meet|write|talk|speak)\s.*\S)\s+again$/, "$1", ["task", "ring"]],
   // "Kim needs the roster": what somebody wants of him is his to do.
   [/^([a-z'-]+(?:\s+[a-z'-]+)?)\s+(?:needs|wants)\s+(?=(?:the|a|an|his|her|their|my|our|some|more|new)\s)/, "$1 ", ["task", "ring"]],
   // By when, and before what: a list has no hour of its own, so it stands in the name.
   [new RegExp(`\\s(?:by|before|at)\\s+(?:noon|midnight|${CLOCK})$`), "", ["task", "ring"]],
   [/\s(?:before|after|during)\s+(?=\S)/, " ", ["task", "ring"]],
-  [new RegExp(`\\b(for|about)\\s+((?:the\\s+|this\\s+|next\\s+)?(?:\\S+\\s+){0,2})(?:${DAY}|weekend|tonight|tomorrow|week|month|season)$`), "$1 $2day", ["task", "ring"]],
+  // "Email Josh about this Friday", "text Kim re Friday night", "call Kim about that Monday's practice": a day it is about.
+  [new RegExp(`\\b(for|about|re|regarding)\\s+(?:this|that|next|last)\\s+(?=(?:${DAY}|weekend|week|month|season)(?:'s)?\\b)`, "g"), "$1 ", ["task", "ring", "event", "note"]],
+  [new RegExp(`\\b(for|about|re|regarding)\\s+((?:the\\s+)?(?:\\S+\\s+){0,2})(?:${DAY}|weekend|tonight|tomorrow|week|month|season)(?:\\s+(?:morning|afternoon|evening|night))?$`), "$1 $2day", ["task", "ring", "event"]],
 ];
 /** A sentence, told to him later: "The Roster Is Due Monday", "I Owe Kim 40". */
 const TOLD_LATER = /\b(?:is|are|was|were|has|have|said|says|got|gets|needs?|wants?|owes?|leaves|closes|opens|ends|starts|goes|comes|works)\b/;
@@ -208,7 +215,7 @@ const SAID_ROUND = list(`not isn't isnt aren't arent wasn't weren't don't dont d
 const ROUND_ASKED = list(`not isn't isnt aren't arent wasn't weren't don't dont doesn't doesnt didn't didnt won't wont wouldn't can't cant couldn't shouldn't haven't havent hasn't hasnt hadn't never no nobody nothing none without except but only just instead
   unless if or either neither maybe might same other others another else both still yet until till since before after between besides total average most least last usually normally already first second supposed more less than why
   altogether combined compared versus vs`);
-const turned = (text: string, words: ReadonlySet<string>, kept: string): string | null => { const has = new Set(wordsIn(kept)); return wordsIn(text.replace(NO_MATTER, " ").replace(/\bhalf\s+(?:an?\s+)?(?:hour|hr|day|dozen)\b/g, " ")).find((w) => words.has(w) && !has.has(w)) ?? null; };
+const turned = (text: string, words: ReadonlySet<string>, kept: string): string | null => { const has = new Set(wordsIn(kept)); return wordsIn(text.replace(NO_MATTER, " ").replace(/\bhalf\s+(?:an?\s+)?(?:hour|hr|day|dozen)\b|\b(?:hours?|hrs?)\s+and\s+a\s+half\b/g, " ")).find((w) => words.has(w) && !has.has(w)) ?? null; };
 
 // ---- WHAT IS THERE IN ANOTHER FORM ----
 
@@ -232,7 +239,7 @@ function inAnotherForm(line: string, jobs: readonly ProposalContent[], his: His,
   const at = his.at ?? (() => undefined), is = (...kinds: ProposalContent["kind"][]) => jobs.some((c) => kinds.includes(c.kind)), acts = new Set(jobs.flatMap((c) => (c.kind === "edit" ? [c.set.act as string] : [])));
   // What it comes to, without what it was: "at 5 instead of 4" is right when no four is left in it.
   const comes = jobs.map((c) => (c.kind === "move_event" ? c.to : c.kind === "cancel_events" ? { days: (c as { days?: unknown }).days } : c)), now = numbersIn(comes), { dates, days, all } = daysOf(comes, today), again = /"(?:recurrence|repeat|again|nth|interval)":/.test(all);
-  const change = is("move_event", "edit", "correct", "cancel_events", "delete_tasks", "delete_record", "remember", "capture_decision", "set_budget", "amend_set"), gone = is("delete_tasks", "cancel_events", "delete_record"), ends = /"(?:until|end)":/.test(all) || acts.has("until") || acts.has("due") || acts.has("remind") || /"due":"/.test(all) || gone;
+  const change = is("move_event", "edit", "correct", "cancel_events", "delete_tasks", "delete_record", "remember", "capture_decision", "set_budget", "amend_set"), gone = is("delete_tasks", "cancel_events", "delete_record"), ends = /"(?:until|end)":/.test(all) || acts.has("until") || acts.has("due") || acts.has("remind") || /"due":"/.test(all) || /\bends at \d/i.test(all) || gone;
   let t = line;
   const off = (re: RegExp, when: boolean | ((...m: string[]) => boolean) = true, to = " ") => { if (when) t = t.replace(re, (...m: string[]) => (when === true || (when as (...m: string[]) => boolean)(...m) ? to.replace(/\$1/g, m[1] ?? "") : m[0]!)).trimStart(); };
   // How he comes to it, and what goes for nothing on the way.
@@ -245,6 +252,8 @@ function inAnotherForm(line: string, jobs: readonly ProposalContent[], his: His,
   // How often, from when and until when.
   off(/\b(?:until|till|through)\s+.*$/g, gone);
   off(/\bevery\s+other\b/g, /"interval":2|"n":(?:2|14)\b/.test(all), "every"); off(/\b(?:first|second|third|fourth|last|1st|2nd|3rd|4th)\s+(?=(?:mon|tues|wednes|thurs|fri|satur|sun)day\b)/g, /"nth":\[/.test(all));
+  // "The first Tuesday of February", said once: the day it comes to is that one.
+  off(new RegExp(`\\b(first|second|third|fourth|last|1st|2nd|3rd|4th)\\s+(?=(${DAY})\\s+(?:of|in)\\b)`, "g"), (_m, n, d) => dates.some((x) => WEEK[on(x).getDay()]!.startsWith(d!.slice(0, 3)) && (/^l/.test(n!) ? +later(x, 7).slice(5, 7) !== +x.slice(5, 7) : Math.ceil(+x.slice(8) / 7) === ({ f: /^fo/.test(n!) ? 4 : 1, s: 2, t: 3 }[n![0]!] ?? +n![0]!))));
   off(/\b(?:first|1st)\s+(?:day\s+)?of\s+(?:every|each|the)\s+month\b/g, dates.some((d) => d.endsWith("-01"))); off(/\bfirst\s+week\s+of\b/g, dates.some((d) => d.endsWith("-01") || +d.slice(8) <= 7));
   off(new RegExp(`\\b(?:starting|beginning)\\s+(?=(?:on\\s+|in\\s+|the\\s+)?(?:today|tonight|tomorrow|next|this|${DAY}|${MONTH}|\\d))`, "g"), dates.length > 0);
   off(new RegExp(`\\bonly\\s+(?=(?:until|till|on|for|through)\\b)|\\b(weekdays|weekends)\\s+only\\b`, "g"), acts.has("repeat") || acts.has("until") || ends, "$1"); off(/\bonly\b/g, acts.has("length")); off(/\b(?:this|next)\s+week\s+only\b/g, dates.length > 0 && !again); off(/\bjust\s+(?:this|the)\s+(?:once|one\s+time)\b/g, gone && !again);
@@ -265,14 +274,22 @@ function inAnotherForm(line: string, jobs: readonly ProposalContent[], his: His,
   off(/(\$?\d[\d:.]*)[,\s]+(?:no|nah|wait|no[,\s]+wait|sorry|i\s+mean|make\s+that)[,\s]+(?=\$?\d)/g, (_m, x) => nowhere(x!.replace("$", ""))); off(/\binstead\b(?!\s+of\b)/g, is("move_event", "edit", "correct", "draft_message"));
   // "I didn't finish it", "the report isn't done yet", "I never meant to delete it": what is open again, or back, is exactly what is not.
   off(/\b(?:(?:did|do|have|has|is|are|was)(?:n't|\s+not)|not|never)\b|\b(?:yet|again|already|still|actually)\b/g, jobs.every((c) => c.kind === "restore" || (c.kind === "edit" && c.set.act === "reopen")));
+  // "It doesn't have a due date", and now it has none.
+  off(/\b(?:doesn't|don't|does\s+not|do\s+not)\s+(?=(?:have|need|get)\s+(?:a|any)\b)/g, jobs.some((c) => c.kind === "edit" && c.set.act === "due" && !c.set.due));
   // Off his list or his calendar, done with, or given up on.
-  off(/^(?:don't|do\s+not|no\s+need\s+to|never\s?mind|scratch(?!\s+that\b))\s+/g, gone); off(/\bstarting\s+over\b/g, gone); off(/\b(?:already|whole|all\s+of|anymore)\b/g, gone || acts.has("done")); off(/\bdon't\s+cancel\b/g, !gone);
+  off(/^(?:don't|do\s+not|no\s+need\s+to|never\s?mind|scratch(?!\s+that\b))[,\s]+/g, gone);
+  // "Not next Tuesday though", "except weekends", said of one that comes back: the days that are gone are the ones he says.
+  off(/^(?:but\s+)?(?:not|except(?:\s+for)?|minus|besides|excluding)\s+/g, gone || acts.has("repeat") || acts.has("skip")); off(/\bstarting\s+over\b/g, gone); off(/\b(?:already|whole|all\s+of|anymore)\b/g, gone || acts.has("done")); off(/\bdon't\s+cancel\b/g, !gone);
   off(/\b(?:can't|cannot|won't|couldn't)\s+(?:make|be|do|come)\b/g, is("move_event", "cancel_events")); off(/\bdoesn't\s+(?:repeat|happen|meet|go)\b(?:.*\banymore\b)?|\bno(?:\s+more)?\b|\b(?:drop|except|minus|besides|excluding)(?:\s+for)?\b/g, acts.has("repeat") || acts.has("skip"));
   // "No more Wednesdays": the day that is gone is one it had.
   if (acts.has("repeat") || acts.has("alert") || acts.has("place") || acts.has("length") || acts.has("rename")) off(new RegExp(`\\b${DAY}\\b`, "g"), (m) => { const was = daysOf(jobs.flatMap((c) => (c.kind === "edit" ? c.items.map((x) => at(x.id)) : [])), today); return was.days.has(WEEK.findIndex((d) => m!.startsWith(d))); });
   // Which ones, of a list he was just shown.
-  const many = jobs.reduce((n, c) => n + (c.kind === "edit" ? c.items.length : c.kind === "delete_tasks" ? c.tasks.length : c.kind === "cancel_events" ? c.events.length : 1), 0), COUNT: Record<string, number> = { one: 1, item: 1, thing: 1, task: 1, reminder: 1, two: 2, couple: 2, three: 3, four: 4, five: 5 };
-  off(/\b(?:the\s+)?(?:first|second|third|fourth|fifth|last|top|next|1st|2nd|3rd)\s+(one|item|thing|task|reminder|two|couple|three|four|five|\d)\b/g, (_m, n) => is("edit", "delete_tasks", "cancel_events", "delete_record", "move_event") && (COUNT[n!] ?? +n!) === many);
+  const many = howMany(jobs), which = is("edit", "delete_tasks", "cancel_events", "delete_record", "move_event"), COUNT: Record<string, number> = { one: 1, item: 1, thing: 1, task: 1, reminder: 1, two: 2, couple: 2, three: 3, four: 4, five: 5 };
+  off(/\b(?:the\s+)?(?:first|second|third|fourth|fifth|last|top|next|1st|2nd|3rd)\s+(one|item|thing|task|reminder|two|couple|three|four|five|\d)\b/g, (_m, n) => which && (COUNT[n!] ?? +n!) === many);
+  // "Number 2", "numbers 1 and 4": places in it, and as many things changed.
+  off(PLACES, (m) => which && m!.match(/\d+/g)!.length === many);
+  // "Put both under Work", "move both of them to Tuesday": two of them, and two things changed.
+  off(/\bboth(?:\s+of\s+(?:them|those|these))?\b/g, which && many === 2);
   off(/\b(?:the|my)\s+last\s+(?=\S)/g, acts.has("until"), "the "); off(/\bsame\s+time\b/g, jobs.some((c) => (c.kind === "move_event" && c.was.start === c.to.start) || (c.kind === "edit" && c.set.act === "remind" && (at(c.items[0]?.id ?? "") as { reminder?: { time?: string } } | undefined)?.reminder?.time === c.set.time))); off(/\bsame\s+(?:place|spot)\b/g, is("move_event"));
   // There is none, so he gets some.
   off(/\b(?:there's|there\s+is|we've\s+got|i've\s+got|we\s+have|i\s+have|got)\s+no\b|\bdon't\s+have\s+any\b|\bno\s+more\b/g, jobs.some((c) => c.kind === "save" && c.plan.some((p) => p.kind === "task" && /^(?:get|buy)\b/i.test(p.title))));
@@ -334,7 +351,7 @@ const AN_ORDER = /^\S+(?:\s+\S+)?\s+(?:needs|wants)\s|^(?!(?:the|my|our|his|her|
  *  something he wants to know. "Milk" is milk. */
 function nothingToDo(c: ProposalContent, said: string, his: His): boolean {
   const somebody = new Set(his.people.flatMap((p) => flat(p).split(/\s+/)));
-  const is = (title: string, dated: boolean) => { const t = flat(title), w = t.split(/\s+/); return !dated && !TO_DO.test(t) && !AN_ORDER.test(t) && !FOR_HIS_LIST.test(said) && (NEWS.test(t) || ALLERGIC.test(t) || LOOKED_UP.test(t) || w.length > 3 || (w.length === 1 && (somebody.has(w[0]!) || his.names?.some((n) => flat(n).split(/\s+/).includes(w[0]!)) === true))); };
+  const is = (title: string, dated: boolean) => { const t = flat(title), w = t.split(/\s+/); return !dated && !TO_DO.test(t) && !AN_ORDER.test(t) && !orderByShape(t) && !FOR_HIS_LIST.test(said) && (NEWS.test(t) || ALLERGIC.test(t) || LOOKED_UP.test(t) || w.length > 3 || (w.length === 1 && (somebody.has(w[0]!) || his.names?.some((n) => flat(n).split(/\s+/).includes(w[0]!)) === true))); };
   return c.kind === "create_task" ? is(c.text, !!c.due) : c.kind === "save" && c.plan.some((p) => p.kind === "task" && !p.result?.expense && is(p.title, !!(p.result?.date || p.result?.reminder)));
 }
 /** What is kept in his own words, or says itself back to him whole: what is in it is not lost. */
@@ -391,7 +408,7 @@ function answering(r: Extract<Read, { kind: "answer" }>, text: string, told: str
   // He has said it before, and it was not found: whoever reads the whole conversation may. With nothing said before there is nothing to find, unless what he says
   // is that it came out wrong.
   if (toldAlready(text)) return !r.talk && /^i can.t find (?:it|that)\b/.test(answer) && (!first || /\b(?:wrong|listen(?:ing)?)\b/.test(told)) ? "he told it already" : null;
-  if (r.talk) return null;
+  if (r.talk || r.worked) return null;
   // There is none of it at all, whatever else he said about it.
   if (/^no\s+purchases\s+in\s+your\s+finances\s+yet\b/.test(answer)) return null;
   if (/^(?:please\s+)?remind\s+me\b(?!\s+(?:what|who|whose|when|where|why|how|which)\b)/.test(text) && !/remind/.test(answer)) return "he wanted to be reminded";
@@ -412,6 +429,10 @@ function answering(r: Extract<Read, { kind: "answer" }>, text: string, told: str
   const off = (re: RegExp, when = true) => { if (when) asked = asked.replace(re, " "); };
   // "Who still owes me money", "when did Dom last write": what is open is still open, and the newest is the last one.
   off(/\bstill\s+(?=(?:owes?|waiting|need|needs|open|left|due|to\s+do|on\s+my\s+(?:list|plate))\b)|\bstill\s+(?=(?:on|happening|good|a\s+go|going)\b)/g);
+  // "What's on between Sunday and Monday", and both of them are in it.
+  off(/\bbetween\b/g, named.length > 1);
+  // "I haven't called the plumber yet", and he is told it is still on his list.
+  off(/\b(?:(?:did|do|have|has|is|are|was)(?:n't|nt|\s+not)|never|not|yet|still)\b/g, /\b(?:is|are)\s+still\s+on\s+your\s+list\b/.test(answer));
   asked = asked.replace(/^(?:(?:so|and|hey|ok|okay)[,\s]+)*when\b.*$/, (q) => q.replace(/\blast\b/g, " "));
   // How far off something is, what is left of a day, and what comes first: said in the answer in its own way.
   off(/\b(?:till|until|before)\b/g, /\bin\s+\d+\s*(?:hr|min|days?|weeks?)\b|\bthat\s+out\s+yet\b/.test(answer) && /\b(?:how\s+long|time|how\s+many|left)\b/.test(text)); off(/\belse\b|\bbefore\s+i\s+call\s+it\s+a\s+(?:day|night)\b|\b(?:or\s+)?am\s+i\s+done\b/g, /\brest\s+of\b/.test(answer));

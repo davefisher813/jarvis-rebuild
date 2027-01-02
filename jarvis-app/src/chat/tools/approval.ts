@@ -44,7 +44,7 @@ export async function approveAndRun(store: ProposalStore, id: string, shownHash:
     store.finish(id, false);
     return { ok: false, reason: "changed", message: REFUSED_WORDS.changed };
   }
-  if (freeVersion !== undefined && !store.limits.reserve(freeVersion)) {
+  if (freeVersion !== undefined && (!store.limits.reserve(freeVersion) || !await store.limits.confirm(freeVersion))) {
     store.finish(id, false);
     return { ok: false, reason: "changed", message: REFUSED_WORDS.changed };
   }

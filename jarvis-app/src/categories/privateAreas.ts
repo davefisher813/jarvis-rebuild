@@ -40,6 +40,8 @@ export function closedKindAreas(shut: { money: boolean; health: boolean }, cats?
   return new Set([...(shut.money ? a.money ?? [] : []), ...(shut.health ? a.health ?? [] : [])]);
 }
 
+/** Whether he has any private area at all. With none, nothing is looked up to keep one out. */
+export const anyPrivateArea = (): boolean => known().size > 0;
 /** Whether a record sits in a private area by its own link: a category, a contact's areas, or the areas a goal watches. */
 export function inPrivateArea(data: object): boolean {
   return inAreas(data, known());

@@ -31,6 +31,7 @@ import { plain } from "./plain";
 import { EDIT_NOUN, saysOf, type EditOf, type RecordSet } from "./edits";
 import { isOther, OTHER_KINDS, otherFace, otherLeft, otherSlot, otherSubject, type OtherChange } from "./otherChanges";
 import type { StrandCategory, StrandType } from "../../brain/strands/types";
+import type { Lesson } from "../../rules/lesson";
 
 /** What a card shows of an event. */
 export interface EventFacts { title: string; date: string; start: string; end?: string; repeats?: true }
@@ -40,7 +41,7 @@ export interface TaskFacts { text: string; due: string | null; done: boolean; ri
 export type AppChange =
   | OtherChange
   /** What was read from his words, exactly as it will be written (paste/smartPaste.ts). `names`: its areas and people, by id, for the card. */
-  | { kind: "save"; plan: PlannedSave[]; names?: Record<string, string>; list?: true; remaining?: string }
+  | { kind: "save"; plan: PlannedSave[]; names?: Record<string, string>; list?: true; remaining?: string; /** A name he put right in the line it came from (chat/lesson.ts). */ learn?: Lesson }
   | { kind: "delete_tasks"; tasks: { id: string; was: TaskFacts }[]; /** Bills and reminders were asked for too, and stay. */ stay?: true; /** One task: its area's name. */ area?: string }
   /** `on`: the day of a repeat this is about, and `copyId` the id that one day will have on its own. `instead`: the one repair after a move
    *  ran into something. */
@@ -51,7 +52,8 @@ export type AppChange =
   | { kind: "revoke_decision"; id: string; decision: string; says: string }
   /** The same change to one record he has, or to several (edits.ts). `on`: only that day of an event that repeats, which becomes an event of its
    *  own with the change in it, under `copyId`; the rest stay as they were. */
-  | { kind: "edit"; of: EditOf; items: { id: string; title: string }[]; set: RecordSet; on?: string; copyId?: string; /** They are reminders, every one, and are called that. */ reminders?: true }
+  | { kind: "edit"; of: EditOf; items: { id: string; title: string }[]; set: RecordSet; on?: string; copyId?: string; /** They are reminders, every one, and are called that. */ reminders?: true;
+      /** What this fix of his teaches, kept once the change stands and taken back with it (chat/lesson.ts). */ learn?: Lesson }
   /** Lines put on the end of a note, as the next items when it ends in a list. `make`: there is no such note yet, so it starts here. */
   | { kind: "add_to_note"; id?: string; title: string; lines: string[]; make?: true }
   /** One thing of his by its name. Always a card. */
@@ -65,7 +67,7 @@ export type AppChange =
   | { kind: "log_set"; set: SpokenSet; why: string }
   | { kind: "amend_set"; from: SpokenSet; to: SpokenSet; name: string; where: "session" | "quick"; at: { idx?: number; workoutId?: string; ids: string[] }; why: string }
   /** A correction of the thing just saved (paste/correction.ts). */
-  | { kind: "correct"; id: string; of: "task" | "event"; title: string; personId?: string; fix: Exclude<Correction, { kind: "unresolved" }>; said: string }
+  | { kind: "correct"; id: string; of: "task" | "event"; title: string; personId?: string; fix: Exclude<Correction, { kind: "unresolved" }>; said: string; learn?: Lesson }
   /** A message about a change, left in the composer. Nothing here sends. `about`: the event it is about, as the message says it stands. */
   | { kind: "draft_message"; personId: string; name: string; email: string; subject: string; body: string; about?: { id: string; now: EventFacts | null }; /** Said over it in place of "Draft for X". */ note?: string;
       /** He asked for this message itself, so its words are on the card first. A text opens in Messages, an email in the composer. */

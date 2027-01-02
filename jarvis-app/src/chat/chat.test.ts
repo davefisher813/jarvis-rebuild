@@ -214,7 +214,7 @@ describe("law: chat pipeline is deterministic before AI", () => {
     const fs = await import("node:fs");
     const src = fs.readFileSync(new URL("./ChatFlow.tsx", import.meta.url), "utf8");
     const send = src.slice(src.indexOf("const send = async ("));
-    const code = send.indexOf("await wholeLine(text, l.desk, l.c, l.asked);\n"), done = send.indexOf("await carry(l, parts)"), rest = send.indexOf("await theRest(l, left,");
+    const code = send.indexOf("await wholeLine(l.text, l.desk, l.c, l.asked);\n"), done = send.indexOf("await carry(l, parts)"), rest = send.indexOf("await theRest(l, left,");
     expect(code).toBeGreaterThan(-1);
     expect(done).toBeGreaterThan(code);
     expect(rest).toBeGreaterThan(done);

@@ -117,7 +117,10 @@ export function whatWas(history: readonly ChatMessage[], people: readonly Person
 /** Said, and it stands for nothing. */
 const IDIOM = /\b(?:take\s+it\s+(?:easy|slow|back|up|off)|call\s+it\s+(?:a\s+)?(?:day|night|quits)|make\s+it\s+(?:to|out|home|happen|work|right|rain|count|up)|get\s+it\s+(?:together|over\s+with|right)|give\s+it\s+(?:a|some)\s|(?:wing|crush|kill|nail|hit|beat)\s+it|it(?:['\u2019](?:s|ll|d)|\s+(?:is|was|will|would|rains?|snows?))|worth\s+it|that\s+said)\b/i;
 const PART = "up|off|in|out|back|on|away|over|down|around|through";
-const IT = new RegExp(`\\b(?:(it|them)|(that|this|those|these)(?=\\s*$|\\s*[.,;!?]|\\s+(?:${PART}|to|by|at|for|from|with|before|after|when|if|and|or|too|also|again|please|first|instead|today|tonight|tomorrow|next|this|every|(?:${DAYS})day)\\b))\\b`, "i");
+/** "This Friday" is a day wherever it stands, and so is "that Friday" after one of these: "email Kim about this Friday", said right after "print the roster", was saved as
+ *  Email Kim About the Roster. "Send that Friday" is a thing, and when. */
+const OF_IT = "about|on|for|by|of|from|until|till|since|before|after";
+const IT = new RegExp(`\\b(?:(it|them)|(that|this|those|these)(?=\\s*$|\\s*[.,;!?]|\\s+(?:${PART}|to|under|into|onto|inside|about|by|at|for|from|with|before|after|when|if|and|or|too|also|again|please|first|instead|done|ready|fixed|sorted|signed|printed|cleaned|today|tonight|tomorrow|next|this|every)\\b)|(?<!\\b(?:${OF_IT})\\s+)(that|those|these)(?=\\s+(?:${DAYS})day\\b))\\b`, "i");
 const WHICH = /\b(?:the\s+)?(?:(?:very\s+)?(?:first|second|third|fourth|fifth|sixth|last|top|bottom)\s+(?:ones?|two|three|four|couple|tasks?|events?|items?|things?|reminders?)|\d(?:st|nd|rd|th)\s+(?:ones?|tasks?|events?|items?))\b|\b(?:this|that)\s+one\b|^both(?:\s+of\s+(?:them|those))?$/i;
 /** "The electric one": one of what was shown, by a word of its name. */
 const BY_WORD = /\bthe\s+((?!(?:first|second|third|last|next|other|same|new|old|big|small|only|right|wrong|red|blue|black|white|green|good|bad)\b)[\w'\u2019-]+(?:\s+[\w'\u2019-]+)?)\s+ones?\b/i;
@@ -136,12 +139,27 @@ export function gapped(text: string): string | null {
   const m = WHICH.exec(text) ?? BY_WORD.exec(text);
   return m ? `${text.slice(0, m.index)}\u2026${text.slice(m.index + m[0].length)}` : null;
 }
-/** A thing to do, and nothing in it that says to what: "Print It", "Hang Them Up", "Get It Done". What to ask, and the word to put the answer in place of. Null: it
- *  says what itself, or it is only a way of talking. With nothing before it that it could mean, it was kept under that name (27 December 2026). */
-const DOES_TO = new RegExp(`^(?:(?:just|also|now)\\s+)*([a-z][\\w'\\u2019-]*(?:\\s+(?:${PART}))?)\\s+(it|that|this|them|those|these)((?:\\s+(?:${PART}|done|ready))?)(?:\\s+(?:there|here|too|also|again|now|first|later|asap|for\\s+me))*[.!]*$`, "i"), TO_SOMEBODY = /^(?:call|text|e-?mail|tell|ask|meet|invite|thank|visit|message|remind)\b/i;
+/** A thing to do, and nothing in it that says to what, or to whom: "Print It", "Get It Done", "Give It to Kim", "Text Him the Address", "Put That Under Work". What to ask, in
+ *  his own words with the gap said, and the word to put the answer in place of. Null: it says what itself, or it is only a way of talking. With nothing before it that it
+ *  could mean, it was kept under that name (27 December 2026 for the short ones, 2 January 2027 for one with anything after it). */
+const TO_SOMEBODY = /^(?:call|text|e-?mail|tell|ask|meet|invite|thank|visit|message|remind|pay|help|teach|follow\s+up\s+with|check\s+(?:on|in\s+with|with)|reach\s+out\s+to|talk\s+to|speak\s+(?:to|with)|write\s+to)\b/i, WHOM = /^(?:him|her|he|she|them|those|these)$/i;
+const NO_ORDER = /^(?:i|we|he|she|they|you|who|what|when|where|why|how|if|hope|hopefully|maybe|guess|think|seems?|looks\s+like|sounds\s+like|good\s+thing|too\s+bad|glad|thank\s+god|wish)\b|\b(?:it|that|this|they|those|these)(?:['\u2019]s|\s+(?:does|did|is|was|were|are|will|would|can|could|should|has|had|have|might|may|(?:is|does|did|was|were|are|wo|would|ca|could|should|has|had|have)n['\u2019]?t))\b/i;
+const ONLY_SAID = /\s+(?:there|here|too|also|again|now|first|later|asap|for\s+me)(?=\s*$)/i, HERS = /^\s+(?!(?:back|up|down|in|out|off|on|over|to|about|by|at|if|when|how|what|where|why|for|with|and|or|before|after|again|know|the|an?|my|our|some|that|this|these|those)\b)[a-z]/i;
+/** "Email Josh about this Friday", "text Kim about that Monday's practice": it is the day, and nothing that was said before. "Send that Friday" is a thing, and when. */
+const ITS_DAY = new RegExp(`^(?:this|that)\\s+(?:${DAYS})day(?:['\\u2019]s)?(?=\\s|$)`, "i"), OF_A_DAY = new RegExp(`\\b(?:${OF_IT})\\s*$`, "i");
+/** "Send this Friday": nothing stands between what he does and "this", so it is what he sends, and Friday is when. */
+const THIS_THEN = new RegExp(`^((?:(?:please|just|also|and|ok|okay|so)[,\\s]+)*(?:send|print|mail|ship|sign|fix|return|submit|file|post|order|deliver|(?:hand|turn)\\s+in|drop\\s+off|pick\\s+up)\\s+this)\\s+(?=(?:${DAYS})day\\s*[.!]*$)`, "i");
+export const thisThen = (text: string): string => text.replace(THIS_THEN, "$1, ");
 export function doesToWhat(title: string): { ask: string; word: string } | null {
-  const m = IDIOM.test(title) ? null : DOES_TO.exec(title.trim());
-  return m ? { ask: `${m[1]} ${TO_SOMEBODY.test(m[1]!) && !/^(?:it|this|that)$/i.test(m[2]!) ? "Who" : "What"}${m[3]!}?`, word: m[2]!.toLowerCase() } : null;
+  let t = title.trim().replace(/^(?:(?:just|also|now)\s+)+/i, "").replace(/[.!]+$/, "");
+  while (ONLY_SAID.test(t)) t = t.replace(ONLY_SAID, "");
+  // "I hope it doesn't rain", "maybe that was Kim": it is what the line is about, and nothing is to be done to it.
+  if (IDIOM.test(t) || t.split(/\s+/).length > 9 || NO_ORDER.test(t)) return null;
+  const m = /^((?:[a-z][\w'\u2019-]*\s+){1,4}?)(it|that|this|them|those|these|him|her)(?=\s|$)(.*)$/i.exec(t);
+  // "Email her mom": the word after is hers, and it is the mom he is to write to. "That report" names it.
+  if (!m || (/^her$/i.test(m[2]!) && HERS.test(m[3]!)) || (/^(?:that|this|those|these)$/i.test(m[2]!) && m[3] && !IT.test(`${m[2]}${m[3]}`))) return null;
+  if (ITS_DAY.test(`${m[2]}${m[3]}`) && (/^this$/i.test(m[2]!) || OF_A_DAY.test(m[1]!))) return null;
+  return { ask: `${m[1]!.trim()} ${WHOM.test(m[2]!) && (/^(?:him|her)$/i.test(m[2]!) || TO_SOMEBODY.test(m[1]!)) ? "Who" : "What"}${m[3]!}?`, word: m[2]!.toLowerCase() };
 }
 /** Nothing in it but the word that points: "It", "That", "Do the First One", "Save That". It is never the name of anything. */
 export const onlyPoints = (title: string): boolean => /^(?:just\s+|only\s+)?(?:every|each|this|that)\s+(?:one|time)$/i.test(title.trim()) || /^(?:(?:do|get|save|note|add|keep|put|log|make|remember|handle|finish)\s+)?(?:about\s+)?(?:it|that|this|(?:them|those|these|that|it|this)\s+(?:all|both)|them|those|these|both|(?:all|both)\s+of\s+(?:it|them|those|these|that|this)|(?:this|that)\s+one|(?:the\s+)?(?:first|second|third|fourth|fifth|last|top|other|next)(?:\s+(?:one|ones|two|three|couple|thing|task|item))?)(?:\s+(?:down|too|also))?[.!]*$/i.test(title.trim());

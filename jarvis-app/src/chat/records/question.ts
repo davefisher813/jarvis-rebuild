@@ -51,7 +51,9 @@ const GET_DONE = /^have (?:the|my|our) (?:\S+ ){1,3}?(?:washed|cleaned|fixed|rep
 export const NAMED = new RegExp(`^${THEIR}(?:${THINGS} (?:about|from|regarding|mentioning|related to|due|since|between|with|(?:i|we) (?:made|have|took|wrote|saved|added|got|made)\\b|(?:for |on |in )?(?:today|tomorrow|tonight|yesterday|this|next|last|(?:sun|mon|tues|wednes|thurs|fri|satur)day|january|february|march|april|june|july|august|september|october|november|december)\\b)|(?:tasks|to dos|reminders|events|bills|emails|mail|decisions|goals|projects) (?:for|on|in|under) \\S|notes on \\S)(?!.*\\b(?:to|and) (?:print|send|bring|make|do|get|write|finish|sort|clean)\\b)`);
 export const ALL_OF = /^(?:everything|all|anything|whatever|what|stuff|all the (?:info|information|details))(?: (?:i|we|you) (?:have|know|got|saved|said))? (?:about|on|regarding|from|with) (?!the way\b|my way\b)\S/;
 
-export const namesHisOwn = (raw: string): boolean => { const t = raw.toLowerCase().replace(/\u2019/g, "'").replace(/\be-mails?\b/g, "email").replace(/\bto-?dos?\b/g, "to dos").replace(/[?!.]+\s*$/, "").trim(); return NAMED.test(t) || ALL_OF.test(t); };
+/** "Games Friday at 6 at Eastside": a day's thing with an hour of its own is being told, and nothing in it asks for a list (2 January 2027: "No Events About Eastside"). */
+export const TOLD_WHEN = /^(?:(?:the|our|my|two|three|both)\s+)*(?:practices|games|meetings|lessons|sessions|classes|workouts|scrimmages)\s+(?!(?:about|from|regarding|mentioning|with|for)\b)[^?]*\b(?:at|from)\s+\d{1,2}(?::\d\d)?\b[^?]*$/i;
+export const namesHisOwn = (raw: string): boolean => { const t = raw.toLowerCase().replace(/\u2019/g, "'").replace(/\be-mails?\b/g, "email").replace(/\bto-?dos?\b/g, "to dos").replace(/[?!.]+\s*$/, "").trim(); return (NAMED.test(t) && !(TOLD_WHEN.test(t) && !/\?\s*$/.test(raw))) || ALL_OF.test(t); };
 
 export function readQuestion(raw: string): Question {
   let q = normalizeSpoken(raw).toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d"]/g, "").replace(/\s+/g, " ").trim();

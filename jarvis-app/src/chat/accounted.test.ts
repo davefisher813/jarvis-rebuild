@@ -29,6 +29,17 @@ describe("what he said that nothing holds", () => {
     expect(leftOver(part("order the trophies", task("Order the Trophies")))).toEqual([]);
     expect(leftOver(part("I bought the milk", task("Buy Milk")))).toEqual([]);
   });
+  it("a number off the list he was shown is there when as many things are changed (2 January 2027)", () => {
+    const ticks = (...names: string[]): Read => ({ kind: "do", jobs: [{ content: { kind: "edit", of: "task", items: names.map((title, i) => ({ id: `t${i}`, title })), set: { act: "done" } } as never, own: true }] });
+    expect(leftOver(part("numbers 1 and 3 are done", ticks("Buy milk", "Call the plumber")))).toEqual([]);
+    expect(leftOver(part("cross off number 2", ticks("Buy milk")))).toEqual([]);
+    expect(leftOver(part("numbers 1 and 3 are done", ticks("Buy milk")))).toEqual(["numbers"]);
+  });
+  it("what is open again is exactly what was not done", () => {
+    const open: Read = { kind: "do", jobs: [{ content: { kind: "edit", of: "task", items: [{ id: "t", title: "Buy milk" }], set: { act: "reopen" } } as never, own: true }] };
+    expect(leftOver(part("I never bought the milk", open))).toEqual([]);
+    expect(leftOver(part("I haven't bought the milk for the parents", open))).toEqual(["parents"]);
+  });
 });
 
 describe("a line, and what came of it", () => {

@@ -25,3 +25,9 @@ describe("readPrefix (C-49)", () => {
     expect(readPrefix("")).toBeNull();
   });
 });
+
+// "Thinking about practice at 6 instead of 5" was kept as a decision (2 January 2027). Nothing is settled by it.
+describe("a thought is not a decision", () => {
+  it.each(["thinking about practice at 6 instead of 5 monday", "we might do red instead of blue", "maybe red instead of blue", "I'm leaning red instead of blue", "not sure, red instead of blue"])("%s", (l) => { expect(readPrefix(l)).toBeNull(); });
+  it.each(["red instead of blue", "going with red instead of blue", "practice at 6 instead of 5 from now on", "May 5 instead of April 30"])("still one: %s", (l) => { expect(readPrefix(l)?.kind).toBe("decision"); });
+});

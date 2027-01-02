@@ -2,7 +2,7 @@
 // thing is taken off. The second is lines with the same words in them that say something: taken off there, he would have lost what he meant.
 import { describe, expect, it } from "vitest";
 import { spelled } from "./spelled";
-import { toThePoint } from "./toThePoint";
+import { toThePoint, noReason } from "./toThePoint";
 
 const TODAY = "2026-12-26";
 const SAID: readonly (readonly [string, string])[] = [
@@ -40,6 +40,11 @@ const AS_IT_WAS: readonly string[] = [
   "remind me after lunch to call Kim", "meet Kim after practice Friday", "that's not what I wanted, move it to 6", "what's after lunch", "talked to Coach yesterday", "gonna be late tomorrow", "Practice at 5, that's not right",
 ];
 
+describe("why, on the end of an order", () => {
+  it.each([["no practice monday, it's a holiday", "no practice monday"], ["no practice monday it's a holiday", "no practice monday"], ["cancel practice monday because the gym is flooded", "cancel practice monday"], ["move practice to tuesday, it's raining", "move practice to tuesday"],
+    ["skip practice friday because of the snow.", "skip practice friday."], ["cancel practice monday because Kim is out and text Marco", "cancel practice monday and text Marco"], ["cancel dinner Sunday, Tessa's sick", "cancel dinner Sunday"]])("%s", (said, means) => { expect(noReason(said)).toBe(means); });
+  it.each(["text Kim no practice monday because it's a holiday", "add a note that practice is off because of rain", "cancel practice monday", "call Kim because I can't find the form", "delete the one that says it's a holiday", "move it to the holiday weekend"])("leaves alone: %s", (line) => { expect(noReason(line)).toBe(line); });
+});
 describe("what he says on the way to it", () => {
   it.each(SAID)("%s", (said, means) => { expect(toThePoint(spelled(said), TODAY)).toBe(means); });
   it.each(AS_IT_WAS)("leaves alone: %s", (line) => { expect(toThePoint(line, TODAY)).toBe(line); });

@@ -1,11 +1,13 @@
 import type { LearnedRuleData } from "./types";
 import { DRAFT_EDIT_SCOPE } from "../brain/writingProposals";
 import { TUNING_SCOPE_PREFIX } from "./tuning";
+import { SPELLING_SCOPE } from "./spelling";
 
 // WHERE A RULE APPLIES, IN WORDS (M2 "Show scope before acceptance"; Dave, 22 December 2026: where a pick and the current app disagree, the
 // pick wins). A rule has always been kept to its scope; nothing said which one.
 export function scopeWords(scope: string): string {
   if (scope === "capture.category") return "When You Capture";
+  if (scope === SPELLING_SCOPE) return "When You Say a Name";
   if (scope.startsWith("plan.")) return "When You Plan";
   if (scope === DRAFT_EDIT_SCOPE || scope.startsWith("voice.")) return "When You Write Email";
   if (scope.startsWith(TUNING_SCOPE_PREFIX)) return "On the Cards HAiGEN Shows";

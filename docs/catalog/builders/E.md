@@ -105,6 +105,8 @@ None.
 
 ## Handed to the chat brain seat
 
+Done on 2 January 2027 (`docs/catalog/CHAT-STICKS-2027-01-02.md`); kept here as it was handed over.
+
 1. G2, the grant on the server. Move `docs/catalog/builders/handed/ownerGrants.ts` and `ownerGrants.test.ts` to `jarvis-app/src/grants/` (they are kept outside the app because a module nothing imports fails `laws/laws.test.ts`; the test passed, 7 cases, while it stood there). Then in `jarvis-app/src/chat/tools/limits.ts` and `useChatTools.ts`:
    - `grantInbox(true)` also calls `giveGrant(client)`; `grantInbox(false)` also calls `endGrant(client)`.
    - `reserve(version)` asks `useGrant(client, useId)` with a fresh uuid per change and goes on only when `allowed(answer)`; an answer of null (no 0116, no signal) falls back to the phone's own count as today, which can only say no more often than the server would.

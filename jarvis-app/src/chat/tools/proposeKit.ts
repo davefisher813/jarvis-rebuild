@@ -22,6 +22,8 @@ export interface ProposeDeps {
   desk?(): Desk;
   /** The time "remind me" means when no time was said: his morning (tasks/quickReminder.ts). */
   morning?(): string;
+  /** The area a fix of his sends these words to (W8; rules/), when the model named none, and the name in them it goes by. */
+  filedBy?(text: string): Promise<{ id: string; name: string; by: string } | null>;
 }
 
 /** Something that is his to settle first: which one, or whether just this once. Each option is a whole change, or a line in his own voice. */

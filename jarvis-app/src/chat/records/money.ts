@@ -51,7 +51,7 @@ function covers(words: string): (t: TrackerTx) => boolean {
 }
 
 const SPEND = /\b(?:spen[dt]|spending|spendings|cost(?:ing)? me|paid (?:for|on|to|at)|did i pay|have i paid|bought|buy|purchase[sd]?|expenses?|charges?|charged|going out|transactions?|shell(?:ed)? out|drop(?:ped)? on|blow(?:n)? on|blew on)\b|\bmoney (?:go(?:ne|ing)?|went)\b/;
-const EARN = /\b(?:(?:did|have) i (?:make|made|earn(?:ed)?|bring in|brought in|get paid|gotten paid)|income|came in|coming in|deposit(?:s|ed)?|i (?:make|made|earn(?:ed)?))\b/;
+const EARN = /\b(?:(?:did|have) i (?:make|made|earn(?:ed)?|bring in|brought in|get paid|gotten paid)|income|came in|coming in|deposit(?:s|ed)?|(?<!\b(?:should|could|can|must|shall) )i (?:make|made|earn(?:ed)?))\b/;
 const BALANCE = /\b(?:balances?|in (?:my |the )?(?:[a-z]+ )?(?:accounts?|checking|savings|bank)|(?:checking|savings|bank) (?:account|balance)|how much (?:money |cash )?do i have(?: (?:in|on)\b| right| total|$)|net worth|how much money)\b/;
 const LEFT = /\b(?:left to spend|safe to spend|can i (?:afford|spend)|afford|(?:money|cash) (?:do i have )?left|how much (?:do i have|have i got|is) left|(?:till|until|before) payday)\b/;
 const BUDGET = /\bbudget(?:s|ed)?\b/, SUBS = /\b(?:subscriptions?|subs|recurring charges?|memberships?)\b/, BILL = /\b(?:bills?|autopay|payments? (?:due|coming|coming up)|owe on)\b/;

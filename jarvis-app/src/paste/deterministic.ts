@@ -370,8 +370,9 @@ const WHEN_I = /[\s,]*\b(?:when|before|once|after|as soon as|as)\s+i(?:'?m| am| 
 const THEY_SAID = /^(?:(?:so|and|hey|oh|fyi|btw)[,\s]+)*(?!(?:i|we|you)\s)(?:my |the |our )?[a-z][\w'\u2019.-]*(?:\s+[A-Z][\w'\u2019-]*)?\s+(?:said|says|told (?:me|us)|mentioned|let (?:me|us) know|confirmed)\s+(?:that\s+)?(?!to\b|yes\b|no\b|ok(?:ay)?\b|hi\b|hello\b|thanks?\b|so\b)(?:\S+\s+){2,}\S/i;
 /** The first words of something longer, never ending on one that only leads to the next ("The Party Is Saturday At"). */
 const headline = (s: string, n: number): string => {
-  const words = s.trim().split(/\s+/), cut = words.length <= n ? words : words.slice(0, n);
-  while (words.length > n && cut.length > 2 && /^(?:at|on|in|of|to|for|from|with|by|the|an?|my|our|his|her|and|or|but|is|are|was|that|this|around|about)$/i.test(cut[cut.length - 1]!)) cut.pop();
+  // One word more is kept: "Field Lights Are Out on Court" with the 2 left off is another court, or none.
+  const words = s.trim().split(/\s+/), cut = words.length <= n + 1 ? words : words.slice(0, n);
+  while (words.length > n + 1 && cut.length > 2 && /^(?:at|on|in|of|to|for|from|with|by|the|an?|my|our|his|her|and|or|but|so|is|are|was|that|this|around|about|i|we|he|she|they|you)$/i.test(cut[cut.length - 1]!)) cut.pop();
   return cut.join(" ").replace(/[.,;:]+$/, "");
 };
 /** "Mike said he'd check in with the league": what somebody will do may be more than a note, so the model may still read it. */
@@ -437,7 +438,34 @@ const ASKED_OF_THE_APP = /^\S+\s+me\b/i;
 export const sureTask = (t: string) => sureOpener(plainWords(t)) || SAID_TODO.test(t.trim());
 /** "I need to meet with all the trainers": he said it is something he has to do, whatever the verb. Not "I need to know", which asks. */
 const SAID_TODO = /^(?:(?:ok(?:ay)?|so|and|also|oh)[,\s]+)*(?:(?:(?:i|we)(?:['’]ve)?\s+)?(?:(?:really|still|also|just)\s+)*(?:need\s+to|have\s+to|got\s+to|gotta|must)|(?:please\s+)?(?:don['’]?t\s+(?:let\s+me\s+)?forget|remember|make\s+sure)\s+(?:to|i|we)|make\s+sure|be\s+sure\s+to|to-?do\s*:)\s+(?!(?:know|say|admit|be|think|sleep|rest|relax|breathe|vent|cry|believe|feel|understand|hear|see|stop|talk to you|ask you|tell you|show you|do (?:it|that|this|better|more|something))\b)[a-z]+\s+(?!(?:it|that|this|them)\s*[.!]*$)\S/i;
-const sureOpener = (t: string) => (TASK_OPENERS.test(t) || (MORE_OPENERS.test(t) && !startsOne(t))) && !NO_OBJECT.test(t.trim()) && !ASKED_OF_THE_APP.test(t.trim()) && !DID_IT.test(t.trim());
+/** AN ORDER BY ITS SHAPE (2 January 2027). A bare word, then a thing with "the", "my" or "a" in front of it: "restock the first aid kit", "lease the cage for winter",
+ *  "circle back with the sponsor". No list of verbs is ever whole, and one that was not on it was held with the AI off, or waved off with "Got it". What opens a line that
+ *  way and is no order is a short list: the small words, what is said to the app, how he feels, and what has been done already. */
+const SHAPED = new RegExp("^(?:(?:double|triple|hand|deep|spot|power|pressure|quickly|finally)[\\s-]+)?([a-z]{2,}(?:-[a-z]+)?)(?:\\s+(?:up|out|off|down|over|away|back|through|around|together|apart))?"
+  + "\\s+(?:the|my|our|an?|some|all\\s+(?:the|my|our)|those|these|his|her|their)\\s+(?!(?:at|on|in|for|to|by|with|from|and|or|of|lot|bit|little|while|minute|moment|sec|second|break|\\d+(?:st|nd|rd|th))\\b)[a-z\\d'\\u2019][^?]*$", "i");
+/** The few that take a small word first, and are said whole: "circle back with the sponsor", "volunteer at the food bank". */
+const SHAPED_WITH = /^(?:circle\s+back|touch\s+base|check\s+in|reach\s+out|follow\s+up|catch\s+up|volunteer|sign\s+up|swing|drop|stop|apply|register|shop|vote|advertise|campaign|sub\s+in|fill\s+in)\s+(?:with|to|at|for|by|on)\s+(?:the|my|our|an?|some)\s+(?!(?:bit|while|minute|moment|sec|second|break)\b)[a-z][^?]*$/i;
+const NO_ORDER = new Set((
+  "i we you he she it they me us him them who what when where why how which whose that this those these there here one someone somebody anyone anybody everyone everybody nobody nothing something anything everything "
+  + "the a an my our your his her their its of at in on for with from to by about after before during into onto like near off out over past since through under until till up via without within between behind beside above below across against along among around inside outside toward towards per "
+  + "and or but so because cause if while once as than though although unless whether plus except minus versus vs not just only even maybe perhaps also then now still again all both half quite such rather twice many much most least same too very really almost about already never always sometimes usually today tonight tomorrow yesterday "
+  + "is are was were am be been being has have had having do does did done can could will would should shall may might must ain isn aren wasn weren don doesn didn won wouldn can't don't doesn't didn't isn't aren't wasn't weren't won't wouldn't couldn't shouldn't gonna gotta wanna let lets let's "
+  + "fyi btw ps task reminder event memo subject re no yes yeah yep yup nope nah ok okay hey hi hello thanks sorry please good great nice bad cool wow damn dang shit crap man dude bro oh ah ugh well right wrong true false sure fine best worst worth enough "
+  + "got made took gave found lost left sent paid bought sold won broke saw met ran went came told said kept held built taught caught fought thought brought spent slept ate drank drove rode wrote heard felt knew began fell flew grew hid hurt led lent meant stole stood stuck struck swore threw understood woke wore "
+  + "show tell give open hide delete remove cancel search list summarize summarise explain describe translate calculate convert define suggest recommend help generate create add schedule make mark rename call name title move push bump change switch reschedule play sing write draft compose read say ask answer stop start pause resume skip snooze undo redo repeat put set turn mute unmute enable disable pull bring look check find get see view log record track note save file remember remind forget keep "
+  // What is done to one he has: each of those has a reader of its own, and is never a new thing (chat/oneThing.ts).
+  + "clear empty wipe restore reopen undelete un-delete uncheck unflag flag dismiss archive unarchive revoke reject approve accept decline ignore scrap scratch nix axe kill lose drop ditch slide nudge kick scoot shift cross tick pin unpin star correct recover protect block separate prioritize prioritise expense hold wait rest sit go meet leave invite attach edit total quote clock "
+  + "need want love hate like enjoy hope wish guess think know believe bet hear feel miss appreciate prefer mean wonder doubt agree swear promise suppose expect figure seem seems looks sounds feels owe owes cost costs screw fuck "
+  + "lunch dinner breakfast brunch supper coffee drinks practice game games match meeting session class lesson lessons training workout camp clinic tryouts tournament party birthday appointment dentist doctor haircut flight trip vacation church school gym rent gas milk eggs bread monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december"
+).split(" "));
+/** "Finished the report", "missing the bus" and "needs a ride": done, going on, or somebody's. "Feed", "bring", "press" and "apply" are not those. */
+const NOT_BARE = /(?:[^e]ed|(?:^|[^aeiou])[^aeiou]?eed(?<!feed|weed|seed|speed|bleed)|[aeiouy].*ing|[^s]s|[^p]ly)$/i, AFTER_IT = /\s(?:is|are|was|were|isn['\u2019]t|aren['\u2019]t|wasn['\u2019]t|has|had|needs|wants|said|says|did|didn['\u2019]t|does|doesn['\u2019]t|will|won['\u2019]t|would|can['\u2019]t|cannot|went|came|got)\s/i;
+export function orderByShape(line: string): boolean {
+  const t = line.trim().replace(/[.!]+$/, ""), m = SHAPED.exec(t), w = m?.[1]?.toLowerCase();
+  if (SHAPED_WITH.test(t) && t.split(/\s+/).length <= 12 && !AFTER_IT.test(t)) return true;
+  return !!w && (!NO_ORDER.has(w) || /^(?:(?:double|triple)[\s-]+check|track\s+down)\s/i.test(t)) && (!NOT_BARE.test(w) || /^(?:shred|embed|shed)$/.test(w)) && t.split(/\s+/).length <= 12 && !AFTER_IT.test(t) && !/[;\n]|,\s*(?:and\s+)?(?:i|we|he|she|they|it|that)\b/i.test(t);
+}
+const sureOpener = (t: string) => (TASK_OPENERS.test(t) || (MORE_OPENERS.test(t) && !startsOne(t)) || orderByShape(t)) && !NO_OBJECT.test(t.trim()) && !ASKED_OF_THE_APP.test(t.trim()) && !DID_IT.test(t.trim());
 // Phase 0.5: "Need to follow up with Mike" puts the to-do mid line. Only these
 // four phrases (follow up spelt open, hyphenated or closed), and only with
 // "with" after them, so the line names someone.
@@ -487,7 +515,7 @@ const LASTS = /\b(?:vacation|trip|camp|holidays?|retreat|(?:spring|winter|summer
 // One line, one verdict.
 /** "Remind me at 9pm to call mom about Friday's practice": the hour is tonight's, and the day is which practice. It was set for 9 PM on Friday.
  *  "Email Josh about Friday's game" has no day at all: it was due that Friday, and was named Email Josh About Game (1 January 2027). */
-const WHOSE_DAY = /(?<=\b(?:about|regarding|re:?)\s+(?:(?:this|next|last)\s+)?)(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)['\u2019]s(?=\s+[a-z])/g;
+const WHOSE_DAY = /(?<=\b(?:about|regarding|re:?)\s+(?:(?:this|that|next|last)\s+)?)(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)['\u2019]s(?=\s+[a-z])/g;
 /** "Friday's report": a day of the week that says which one it is. In the small hours that day is read as today (when.ts, sameNight). Not global: asked with `test` too. */
 const WHICH_DAYS = /\b(?:sun|mon|tues|wednes|thurs|fri|satur)day['\u2019]s(?=\s+[a-z])/;
 const WHICH_DAYS_NIGHT = /\b(?:today|(?:sun|mon|tues|wednes|thurs|fri|satur)day)['\u2019]s(?=\s+[a-z])/;
@@ -532,7 +560,7 @@ function lineAsRead(line: string, today: string, ctx: CaptureContext): ParsedEnt
   const rule = repeat && !repeat.odd ? repeat : null;
   const anyDay = when.day && !when.day.past ? when.day : null;
   // A reminder needs a clock, and "remind me tomorrow morning" names one: the part of the day, read only on this lane.
-  const aboutAt = anyDay ? asks.search(new RegExp(`\\b(?:about|regarding|re:?)\\s+(?:this\\s+|next\\s+)?${anyDay.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[.!?]*$`)) : -1;
+  const aboutAt = anyDay ? asks.search(new RegExp(`\\b(?:about|regarding|re:?)\\s+(?:(?:this|that|next|last)\\s+)?${anyDay.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[.!?]*$`)) : -1;
   const soon = when.time || (anyDay && anyDay.iso !== today && aboutAt < 0) ? null : matchSoon(lower, today, ctx.now);
   const heard: TimeHit | null = when.time ?? soon ?? (remindLead ? partOfDayTime(lower, ctx.morning) : null);
   // "EMAIL JOSH ABOUT FRIDAY" IS ABOUT FRIDAY (10/10 item 07): a day that is what the thing is about is not when it is due. It was
@@ -663,11 +691,14 @@ function lineAsRead(line: string, today: string, ctx: CaptureContext): ParsedEnt
   const saidYesterday = /\byesterday\b/i.test(t);
   if (spent) {
     const merchant = titleCase(spent.merchant);
+    // What he paid on Friday was paid on the Friday that has been: it was filed on the one to come.
+    const on = dayHit?.text ?? "", ahead = !!date && date > today, monthBack = (iso: string) => { const d = new Date(iso + "T12:00:00"), day = d.getDate(); d.setMonth(d.getMonth() - 1); return d.getDate() === day ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}` : iso; };
+    const paidOn = ahead && /\b(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?\b/i.test(on) && !/\bnext\b|\d/i.test(on) ? addDays(date!, -7) : ahead && /^(?:on\s+)?the\s+\d{1,2}(?:st|nd|rd|th)$/i.test(on.trim()) ? monthBack(date!) : date;
     return {
       kind: "task",
       title: merchant,
       expense: { amountCents: spent.amountCents, merchant, ...(spent.what ? { what: titleCase(spent.what) } : {}) },
-      date: gone?.iso ?? date ?? (saidYesterday ? addDays(today, -1) : today),
+      date: gone?.iso ?? paidOn ?? (saidYesterday ? addDays(today, -1) : today),
       confident: true,
       raw: orig,
       ...who,

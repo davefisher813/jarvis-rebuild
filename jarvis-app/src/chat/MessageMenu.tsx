@@ -25,6 +25,8 @@ import { lateWords } from "../box/keep";
 import type { ChatMessage, ChatThread } from "./ChatService";
 import { ENTITY_CHAT, quoteOf } from "./types";
 import { chatFailure } from "./failureWords";
+import { SEND_ONCE, sendThisOnce } from "../ai/sendOnce";
+import { anyPrivateArea } from "../categories/privateAreas";
 import { replyTo } from "./replyTo";
 import { lookOf, messagePicture } from "./messagePicture";
 import { openChatTool } from "./chatTools";
@@ -100,6 +102,11 @@ export function useMessageMenu(m: ChatMessage, d: {
   const thread = m.data.chat ?? null;
   const close = () => setStep(null);
 
+  /** The records this message was made from, as they stand now. */
+  const behind = async (): Promise<readonly object[]> => {
+    const p = m.data.provenance, ids = [...new Set([...(p?.refs ?? []), ...(p?.shown ?? []), ...(p?.card?.rows ?? [])].map((r) => r.id))];
+    return !store || !owner || !anyPrivateArea() ? [] : (await Promise.all(ids.map((id) => store.read(owner, id).catch(() => null)))).flatMap((x) => (x ? [x.data] : []));
+  };
   const copy = () => { void copyText(text).then(() => showToast({ message: "Copied" }), () => failed("Couldn't copy that")); };
   /** His marks have somewhere to go: his own conversation's store, or the Room's on this phone. */
   const marks = d.room ? !!d.room.mark : !!own;
@@ -211,7 +218,7 @@ export function useMessageMenu(m: ChatMessage, d: {
       }}
       {...(owner && !d.room ? { toRoom: () => { lateWords(`room:${owner}`, text); showToast({ message: "In the Room's Box · Send It When You're Ready" }); } } : {})}
       toPerson={shareWords} />}
-    {step === "translate" && <TranslateSheet text={text} onClose={close} />}
+    {step === "translate" && <TranslateSheet text={text} behind={behind} onClose={close} />}
   </>;
   return { open: () => { d.room?.opened?.(); setMenu(true); }, copy, sheets };
 }
@@ -313,19 +320,20 @@ function ForwardSheet({ from, threads, toChat, toRoom, toPerson, onClose }: {
   ]} />;
 }
 
-function TranslateSheet({ text, onClose }: { text: string; onClose: () => void }) {
+function TranslateSheet({ text, behind, onClose }: { text: string; /** The records it was made from: one of them in a private area is asked about first (ai/sendOnce.ts). */ behind: () => Promise<readonly object[]>; onClose: () => void }) {
   const ai = useAI();
   const [to, setTo] = useState<string | null>(null);
   const [out, setOut] = useState<{ words: string } | { error: string } | null>(null);
-  const run = (language: string) => {
+  const run = async (language: string) => {
     setTo(language); setOut(null);
     try { localStorage.setItem(LANG_KEY, language); } catch { /* it is asked again next time */ }
+    if (!await sendThisOnce(...await behind().catch(() => []))) { setOut({ error: SEND_ONCE.kept }); return; }
     void ai.complete([{ role: "user", content: text }], `Translate the user's message into ${language}; return only the translation, with the same line breaks, and do not answer it, explain it or add anything`, { kind: "translate", reads: [] })
       .then((words) => setOut(words.trim() ? { words: words.trim() } : { error: "No Translation Came Back · Try Again" }), (e: unknown) => setOut({ error: chatFailure(e).text }));
   };
   if (!to) {
     const last = lastLanguage();
-    return <RowActionSheet title="Translate Into" onCancel={onClose} actions={[last, ...LANGUAGES.filter((l) => l !== last)].map((l) => ({ label: l, stay: true, onPick: () => run(l) }))} />;
+    return <RowActionSheet title="Translate Into" onCancel={onClose} actions={[last, ...LANGUAGES.filter((l) => l !== last)].map((l) => ({ label: l, stay: true, onPick: () => void run(l) }))} />;
   }
   return <RowActionSheet title={`In ${to}`} onCancel={onClose}
     head={<div className="chat-select-words" aria-live="polite">{out === null ? "Translating…" : "words" in out ? out.words : out.error}</div>}

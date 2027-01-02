@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { numberSaid, spelled } from "./spelled";
 
 const SPELLED: readonly (readonly [string, string])[] = [
+  ["remind me to check the oven in 20", "remind me to check the oven in 20 minutes"], ["remind me in 20 to check the oven", "remind me in 20 minutes to check the oven"], ["ping me in 15", "ping me in 15 minutes"], ["wake me up in 30.", "wake me up in 30 minutes."], ["set a timer for 10", "set a timer for 10 minutes"],
+  ["timer 20", "timer for 20 minutes"], ["timer for 15 for the pasta", "timer for 15 minutes for the pasta"],
   // Days, however short, and the apostrophe a thumb leaves out.
   ["whats tmrw look like", "what's tomorrow look like"], ["tomorrows sched pls", "tomorrow's schedule please"], ["pay electric bill fri", "pay electric bill Friday"], ["dentist thurs at 9", "dentist Thursday at 9"],
   ["dont let me forget the gym bag 2nite", "don't let me forget the gym bag tonight"], ["whats on sat", "what's on Saturday"], ["pay rent mon", "pay rent Monday"], ["is there practice this wed", "is there practice this Wednesday"], ["sat morning run", "Saturday morning run"],
@@ -28,6 +30,7 @@ const SPELLED: readonly (readonly [string, string])[] = [
   ["practice at 5p", "practice at 5pm"], ["game at 9a", "game at 9am"], ["call kim fri pm", "call kim Friday afternoon"], ["spent forty two bucks on gas", "spent $42 on gas"], ["paid a hundred and fifty dollars for cleats", "paid $150 for cleats"], ["1st thing tmrw", "first thing tomorrow"],
 ];
 const AS_IT_WAS: readonly string[] = [
+  "remind me in 20 minutes", "remind me in 2 days", "remind me to park in 20A", "I parked in 45", "score 20 in the first half", "remind me in 2027", "remind me to come in 10 people deep", "set a timer for 10 seconds", "timer 20 seconds",
   "Call Marco tomorrow", "the kids sat down", "my son is ill", "we were moving the couch", "its color is red", "the sun is out", "wed the couple in June", "email u@x.example", "see https://x.example/tmrw", "@fri is his handle", "the U of M game", "bring 2 lets of paper", "w/ Kim at 5", "R and D meeting Friday",
   "look at one of them", "switch to one of the others", "change the lineup to three guards", "Mo is coming", "at one point I was going to quit", "dinner at Five Guys",
   "Calder is coming", "my Calendar app", "w is the letter", "the em dash", "remainder of the roster", "an important man", "an RN is coming at 9", "I like, need three", "you know the one", "vitamin a at 9", "9a is the gate", "id 4471", "Sat, Dec 26", "ID like that is fake",

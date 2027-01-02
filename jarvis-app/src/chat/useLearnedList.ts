@@ -1,6 +1,6 @@
 // What the app has learned, for READING ONLY (10/10 item 16: "Explain Why did you do that?"). The chat lists the rules so it can name one
-// his words matched; it never applies one, so it holds no rules service of its own. Applying a rule belongs to the capture lane, which
-// announces a rule the first time it uses it.
+// his words matched. Applying one is the capture lane's, for a line in the conversation as well (paste/smartPaste.ts, which tells a rule the
+// first time something is saved by it), and a fix of his that makes one is on the change it came with (lesson.ts).
 import { useCallback } from "react";
 import { useOptionalRules } from "../data/NotesProvider";
 import type { LearnedRule } from "../rules/LearnedRulesService";

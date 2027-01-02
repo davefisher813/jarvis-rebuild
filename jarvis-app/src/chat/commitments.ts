@@ -139,7 +139,21 @@ export interface Suggested { side: "owed" | "owe"; who: string; what: string; re
 const NAME = "([A-Z][\\p{L}'’-]+(?: [A-Z][\\p{L}'’-]+)?|(?:[Tt]he|[Mm]y|[Oo]ur) [\\p{L}'’-]+(?: [\\p{L}'’-]+)??)";
 const PRONOUN = /^(?:He|She|They|It|We|You|I|Who|That|This|There)$/;
 /** "I told Kim I'd call her": what he said he would do is call Kim. */
+const inWords = (s: Suggested | null): Suggested | null => { const as = s && OWES_A.find(([r]) => r.test(s.what))?.[1](s.who); return s && as ? { ...s, what: as, rest: as } : s; };
 const facing = (s: Suggested | null): Suggested | null => { if (!s) return null; const what = s.what.replace(/^(call|text|email|phone|ring|see|meet|pay|visit|help|send|give|bring|get|show|tell|ask|let|take|buy|make|drive|pick) (?:her|him|them)\b/i, (_m, v: string) => `${v} ${s.who}`); return { ...s, what, rest: what }; };
+// WHO HAS WHAT (2 January 2027). "Marco has my clippers" and "I borrowed Kim's drill" were heard and let go, and "Jesse borrowed my projector" was a task with that for a name.
+// A thing of his that somebody has is one he is waiting to get back, and a thing of theirs is one he owes. What nobody hands back is not one: "Kim has my number", "Marco has my back".
+const THING = "([\\p{L}][\\p{L}\\p{N}'-]*(?: (?!(?:to|for|at|on|and|or|but|in|if|when|so|that|this|who|from|until|till|by|with|because|tomorrow|today|tonight|next|last)\\b)[\\p{L}\\p{N}'-]+){0,3})";
+const NO_THING = /^(?:(?:phone |cell )?number|back|heart|vote|word|permission|attention|email|e-?mail|address|info(?:rmation)?|contact(?: info)?|schedule|respect|support|trust|sympathy|blessing|love|thanks|apolog\w+|answer|reply|okay|ok|go-?ahead|name|birthday|full|undivided|eye|ear|best|money|share|side|game|practice|session|lesson|appointment|meeting|class|turn|spot|slot|time|day|kids?|son|daughter|boys?|girls?|wife|husband|family|dog|cat)\b/i;
+function whoHas(t: string): Suggested | null {
+  const theirs = new RegExp(`^(?:(?:ok|okay|so|oh|and|btw|hey|fyi|also)[, ]+)*${NAME} (?:(?:still|already|just) )?(?:has|have|'s got|has got|borrowed|is borrowing|took|kept|walked off with|never (?:returned|gave back|brought back))(?: back)? (my|our) ${THING}(?: back)?(?: (?:still|now|again))?$`, "u").exec(t);
+  if (theirs && !PRONOUN.test(theirs[1]!) && !NO_THING.test(theirs[3]!)) return { side: "owed", who: theirs[1]!, what: `${theirs[2]} ${theirs[3]}`, rest: `${theirs[2]} ${theirs[3]}` };
+  const his = new RegExp(`^(?:(?:ok|okay|so|oh|and|btw|hey|fyi|also)[, ]+)*(?:[Ii]|[Ww]e) (?:(?:still|just) )?(?:borrowed|have to (?:return|give back)|need to give back|'ve still got|still (?:have|got)) ${NAME.replace("(", "(?<who>")}'s ${THING}(?: back)?$`, "u").exec(t), who = his?.groups?.who, thing = his?.at(-1);
+  return who && thing && !PRONOUN.test(who) && !NO_THING.test(thing) ? { side: "owe", who, what: `return ${who}'s ${thing}`, rest: `return ${who}'s ${thing}` } : null;
+}
+/** "I owe Kim a call" is to call Kim. It went on his list as "A Call". */
+const OWES_A: readonly [RegExp, (who: string) => string][] = [[/^a (?:phone )?call(?: back)?$/i, (w) => `call ${w}`], [/^a (?:text|message|text back)$/i, (w) => `text ${w}`], [/^an? e-?mail(?: back)?$/i, (w) => `email ${w}`], [/^an? (?:reply|response|answer)$/i, (w) => `reply to ${w}`],
+  [/^a visit$/i, (w) => `visit ${w}`], [/^an apology$/i, (w) => `apologize to ${w}`], [/^a (?:big )?thank[- ]you(?: (?:note|card|letter))?$/i, (w) => `thank ${w}`]];
 /** "Kim said she'd send the contract by Friday", "waiting on Kim for the contract", "I told Kim I'd send the roster Friday",
  *  "I owe Kim the roster by Friday", "I promised Kim I would call her Monday". The person is the name as written, never looked up here. */
 export function readCommitment(raw: string): Suggested | null {
@@ -155,5 +169,6 @@ export function readCommitment(raw: string): Suggested | null {
     ?? hit(/^NAME (?:still )?owes me (.+)$/, "owed")
     ?? hit(/^[Ii] (?:just |already )?(?:lent|loaned|spotted|fronted|let) NAME (?:borrow )?(.+)$/, "owed")
     ?? facing(hit(/^[Ii] (?:told|promised) NAME (?:(?:that )?[Ii](?:'d|'ll| would| will)|to) (.+)$/, "owe"))
-    ?? hit(/^[Ii] owe NAME (.+)$/, "owe");
+    ?? whoHas(t)
+    ?? inWords(hit(/^[Ii] owe NAME (.+)$/, "owe"));
 }

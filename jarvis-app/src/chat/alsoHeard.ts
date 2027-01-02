@@ -66,7 +66,7 @@ export async function cantCome(t: string, desk: Desk): Promise<Read | null> {
 
 // ---- SOMETHING RAN OUT ----
 
-const OUT_OF = "(?:i|we)(?:['\u2019](?:m|re)|\\s+(?:am|are))(?:\\s+(?:all|almost|about|nearly|completely|totally))*\\s+(?:out\\s+of|running\\s+(?:low|out)\\s+(?:on|of)|low\\s+on)|(?:i|we)(?:['\u2019]ve|\\s+have)?\\s+r[au]n\\s+out\\s+of|running\\s+(?:low|out)\\s+(?:on|of)|out\\s+of";
+const OUT_OF = "(?:i|we)(?:['\u2019](?:m|re)|\\s+(?:am|are))(?:\\s+(?:all|almost|about|nearly|completely|totally))*\\s+(?:out\\s+of|running\\s+(?:low|out)\\s+(?:on|of)|low\\s+on)|(?:i|we)(?:['\u2019]ve|\\s+have)?\\s+r[au]n\\s+out\\s+of|running\\s+(?:low|out)\\s+(?:on|of)|(?:(?:all|almost|about|nearly|completely|totally|just)\\s+)*out\\s+of|(?:(?:getting|pretty|really|a\\s+little)\\s+)*low\\s+on";
 const NEED = new RegExp(`^(?:(?:i|we)(?:\\s+(?:really|still|also|do|just|definitely))*\\s+need|${OUT_OF})\\s+(.+)$`, "i");
 /** What is needed and cannot be bought, or is somebody. "I need to call Kim" is read as the call it is. */
 const NOT_A_BUY = /^(?:(?:town|office|state|country|school|work|here|shape|breath|commission|action|control|touch|order|service|season)\b|to\b|you\b|your\b|help\b|him\b|her\b|them\b|it\b|that\b|this\b|these\b|those\b|everyone\b|somebody\b|someone\b|advice\b|(?:an?\s+)?(?:answer|idea|break|nap|vacation|hug|favor|minute|moment|second|reminder|plan|summary|list|haircut|ride|job|lawyer|doctor|sub|coach)\b|(?:more\s+)?(?:time|space|room|money|cash|energy|sleep|luck|patience|ideas?|breath|options|motivation|rest|help|practice|steam|juice|gas in)\b|my\b|the\b)/i;
@@ -185,7 +185,10 @@ const ASKS_IN = /\b(?:(?:what|how|who|when|where)['\u2019]?s|what\s+(?:do|did|am
 const HOW_MANY = /^(?:(?:make|turn|keep|as|into|them|those|these|it|that|all|just|my)\s+)*(?:(?:\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+)?(?:(?:separate|different|individual|single|distinct)(?:\s+(?:tasks?|items?|things?|ones?|lists?|reminders?|events?|notes?))?|(?:tasks?|items?))$|^(?:all|the other|the last|the first)\s+(?:\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)(?:\s+of\s+(?:them|those|these))?$|^(?:one|a single|a|another)\s+(?:single\s+)?task$/i;
 /** An order to read back what was said here: "Go Through Everything We Said About Opening Day". */
 const READ_BACK = /^(?:go|look|read|scroll|search|check|think)\s+(?:(?:back|through|over|at|up|for|on)\s+)+(?:(?:everything|all|all\s+of\s+it|what(?:ever)?|the\s+(?:things?|stuff))\s+(?:that\s+)?(?:i|we|you)\b|(?:the|our|this|my)\s+(?:whole\s+|entire\s+)?(?:chat|conversation|thread|convo)\b)/i;
+/** "Same as Last Week", "Same Thing Again": the same as what was said of something else, and what that is is not in it. "Same Day Delivery" is a thing. */
+const SAME_AS = /^(?:(?:the|exact)\s+)*same\s+(?:as\b.*|(?:exact\s+)?(?:thing|time|one|deal|way|here|again|old|story|place|spot)(?:\s+(?:again|as|with|for|too|next|this|every|on|at)\b.*)?)$/i;
 export function aScrap(title: string, kind: "event" | "task" | "money"): boolean {
+  if (SAME_AS.test(title.trim())) return true;
   if (HOW_MANY.test(title.trim()) || READ_BACK.test(title.trim()) || ONLY_JOINS.test(title.trim())) return true;
   const t = title.trim().replace(/\bto-dos?\b/gi, "list"), n = t.split(/\s+/).length, verb = DOES.test(t) || HOLDS.test(t);
   if (HANGS.test(t) || SAID_ONLY.test(t) || TO_APP.test(t) || (WAITS.test(t) && !/^(?:vitamin|plan|team|group|section|class|unit|size|grade|type|what)\b/i.test(t))) return true;
@@ -247,6 +250,8 @@ const EXCLAIMS = /\bwhat\s+can\s+(?:you|i|we)\s+(?:do|say)\b|\bwhat\s+do\s+you\s
 const SUBJECT = "(?:i|we|you|it|they|he|she|that|this|there|the|my|our|those|these|anybody|anyone|somebody|someone|everybody|everyone)";
 const QUESTION_IN = new RegExp(`${TAKES_IT}\\b(?:what|who|when|where|how|which|why)(?:\\s+(?!${SUBJECT}\\b)[\\w'-]+){0,3}?(?:'s|'d|'ve|'re|\\s+(?:is|are|am|was|were|do|does|did|have|has|can|could|should|will|would))\\s+${SUBJECT}\\b|(?<!\\b(?:i|we|you|they|he|she|it|to|who|that|so|neither|nor|as|than|glad|not|don't|didn't|can't|won't|what|when|where|how|why|which)\\s+)\\b(?:did|do|does|has|have|am|is|are|was|were|can|could|will|would|should)\\s+(?:i|we|anybody|anyone|somebody|someone)\\b`, "i");
 const PAID_IN = /\b(?:paid|pay|paying|spent|spending|cost|bought|gave|owe|owes|forked|dropped|blew|shelled|coughed)\b|\b(?:it|that)(?:'s|\s+was|\s+came\s+to|\s+ran\s+me)\s+(?:about\s+|like\s+)?\$\s?\d/i, A_SUM = /\$\s?\d|\b\d[\d,.]*\s*(?:dollars|bucks|even)\b/i;
+/** "Paid Marco 40": what he paid, with no sign and no word for money. "Spent 2 hours on it", "paid 3 bills" and "paid for 2 of them" count something else. */
+const PAID_SUM = /\b(?:paid|spent|venmoed|zelled|tipped|cashapped|paypaled)\s+(?:(?!(?:for|on|off|until|till|from)\b)[a-z][\w'\u2019-]*\s+){0,3}\$?\d[\d,]*(?:\.\d{1,2})?\b(?!\s*(?:[:%]|(?:am|pm|a\.m|p\.m|o'clock|st|nd|rd|th|x|hour|hr|minute|min|day|week|month|year|time|people|of|and\s+an?\s+(?:half|quarter))\b))(?!\s+(?!(?:bucks|dollars|this|plus|as|was|is|for|on)\b)[a-z]+s\b)/i;
 /** "Add milk and lunch was 12": what something he bought came to. */
 const CAME_TO_IT = new RegExp(`\\b${BOUGHT}\\s+(?:was|were|ran(?:\\s+me)?|cost(?:\\s+me)?|came\\s+(?:out\\s+)?to)\\s+(?:about\\s+|like\\s+)?\\$?\\d[\\d,.]*(?!\\s*(?:am|pm|minutes?|mins?|hours?|people|o'clock|:))`, "i");
 /** "Cut it to forty five minutes", "keep track of that", "got the gear ordered", "he gave me the one fifty cash": something to do or to mark, with no list named. */
@@ -255,7 +260,13 @@ const TO_MARK = /\b(?:that|it|this|everything)(?:'s|\s+is)\s+(?:all\s+)?(?:handl
 const REALLY_WAS = /\b(?:it|that)(?:'s|\s+is|\s+was|\s+should(?:'ve|\s+have)?\s+be(?:en)?)\s+(?:really|actually|supposed\s+to\s+be)\s+(?:like\s+|about\s+)?(?:\$?\d|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|a\s+hundred|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen)\b)/i;
 /** "You've got Theo as a four on that list, and the kid's a fourteen": what it holds is wrong, and he is saying so. */
 const YOU_HAVE = /^(?:(?:hey|wait|no|so|and|oh|also|ok|okay)[,\s]+)*(?:you|it|the\s+app|haigen)(?:'ve|'s|\s+have|\s+has)?\s+(?:got|have|has|put|wrote|listed|marked|saved|spelled)\b.*\b(?:as|down|wrong)\b/i;
-export const wantsDone = (line: string): boolean => { const t = line.trim().replace(/[\u2018\u2019]/g, "'").replace(EXCLAIMS, ""); return ORDER_IN.test(t) || ORDER_ANY.test(t) || QUESTION_IN.test(t) || ASKED_OUT.test(t) || (PAID_IN.test(t) && A_SUM.test(t)) || CAME_TO_IT.test(t) || REALLY_WAS.test(t) || YOU_HAVE.test(t) || TO_MARK.test(t); };
+/** "The Riverside check came in, 1500", "Tony's paying me back half", "gotta order more", "we're skipping it", "I never got back to her": each of them is something to keep or to do, and the
+ *  answer was "Got it · Nothing was saved" (2 January 2027). */
+const CAME_IN = /\b(?:check|cheque|payment|deposit|refund|retainer|money|invoice)\b.*\b(?:came\s+(?:in|through)|went\s+through|cleared|hit|landed|posted|showed\s+up)\b/i;
+const STILL_TO = /\bpaying\s+(?:me|us)\s+(?:back|for)\b|(?:^|(?<!\b(?:i|we|you|he|she|they|it|who|that|'s|'ve))[\s,;.])gotta\s+(?!(?:say|admit|love|be|go|run|get\s+going|laugh|hand\s+it|give\s+it)\b)[a-z]{2,}|\b(?:we|i)(?:'re|'m|\s+are|\s+am|re)?\s+(?:skipping|passing\s+on|not\s+doing)\s+(?:it|that|this)\b|\bwere\s+(?:skipping|passing\s+on|not\s+doing)\s+(?:it|that|this)\b|\bi\s+(?:(?:still|just|totally)\s+)*(?:never|haven't|didn't)\s+(?:ever\s+)?(?:got|gotten|get)\s+back\s+to\s+(?!(?:it|sleep|work|normal|that|this)\b)\S/i;
+/** "When it rains cancel practice", "if he calls text me": what it hangs on comes first, and the order after it is an order. */
+const WHEN_THEN = /(?:^|[.!;]\s+)(?:when(?:ever)?|if|once|unless|as\s+soon\s+as)\s+(?:(?!\bto\b)[^.?!;\s]+\s+){1,10}?(?<!\b(?:i|we|you|they|he|she|to|a|the|his|her|my|our|your)\s)(?:cancel|call|text|remind|tell|email|message|move|push|add|delete|book|order|send|let|buy|get)\s+(?!(?:is|was|were|it\s+a)\b)\S/i;
+export const wantsDone = (line: string): boolean => { const t = line.trim().replace(/[\u2018\u2019]/g, "'").replace(EXCLAIMS, ""); return ORDER_IN.test(t) || ORDER_ANY.test(t) || QUESTION_IN.test(t) || ASKED_OUT.test(t) || (PAID_IN.test(t) && A_SUM.test(t)) || PAID_SUM.test(t) || CAME_TO_IT.test(t) || REALLY_WAS.test(t) || YOU_HAVE.test(t) || TO_MARK.test(t) || (CAME_IN.test(t) && /\d/.test(t)) || STILL_TO.test(t) || WHEN_THEN.test(t); };
 export function justTold(line: string, today: string): boolean {
   const t = line.trim().replace(/[\u2018\u2019]/g, "'").replace(/[.!\s]+$/, "");
   if (!t || t.length > 160 || /[?\n]/.test(line.trim()) || WANTS_IT.test(t) || COUNTS.test(t) || ASKS_TOO.test(t)) return false;

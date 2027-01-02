@@ -6,6 +6,7 @@
 // record as it was at that moment. A change of several parts does what it can and says what it could not; `rest` is that remainder, exactly,
 // so trying again never does a finished part twice.
 
+import { linksBackWords, type LinksBack } from "../../shared/linksBack";
 import type { NoteData, TaskData } from "../../notes/types";
 import { linesIn } from "../../notes/docModel";
 import type { EventData } from "../../schedule/types";
@@ -26,6 +27,7 @@ import { EDIT_NOUN, editReceipt, fieldsOf, saysOf, type EditOf, type RecordSet }
 import { isOther, otherSays, otherSubject, type OtherChange } from "./otherChanges";
 import { writtenLine, type Written } from "./written";
 import { fingerprint, playSteps, type StepKind, type UndoStep } from "./undoSteps";
+import type { Kept, Lesson } from "../../rules/lesson";
 
 type Logged = Pick<SetLogged, "where" | "name" | "at">;
 
@@ -57,7 +59,8 @@ export interface OwnWrites {
   remove(of: DeletedOf, id: string): Promise<{ data: Record<string, unknown>; links: string[] } | null>;
   restore(of: DeletedOf, id: string, data: Record<string, unknown>, links: string[]): Promise<boolean>;
   /** One thing he deleted, out of the Trash (a note: out of its own Recently Deleted) and back where it was, under its own id. False: it is not there. */
-  unTrash(of: RestoredOf, id: string): Promise<boolean>;
+  /** False: it is not in the Trash. Otherwise how many of its links came back with it, where that is known (data/trash.ts). */
+  unTrash(of: RestoredOf, id: string): Promise<boolean | LinksBack>;
   /** The same thing deleted again, as its own page would delete it, so it is back in the Trash. */
   reTrash(of: RestoredOf, id: string): Promise<boolean>;
   moveEvent(id: string, was: Slot, to: Slot): Promise<boolean>;
@@ -85,6 +88,9 @@ export interface OwnWrites {
   removeSet(l: Logged): Promise<boolean>;
   /** The composer holds this now. Nothing is sent. */
   draft(d: { to: string; subject: string; body: string }): boolean;
+  /** What a fix of his teaches, kept (rules/lesson.ts). Null: nothing was added. And taken back. */
+  learn?(l: Lesson): Promise<Kept | null>;
+  unlearn?(k: Kept, to: string): Promise<true | "changed">;
 }
 
 const failed = (message: string): Executed => ({ ok: false, message });
@@ -112,6 +118,22 @@ const done = (own: OwnWrites, d: Done): Executed => ({
 });
 
 export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> {
+  const r = await make(c, own);
+  return r.ok && (c.kind === "save" || c.kind === "edit" || c.kind === "correct") && c.learn ? taught(c.learn, r, own) : r;
+}
+
+/** A FIX OF HIS STICKS (W8, 1 January 2027): once the change stands, what it teaches is his rule, said on the same receipt and taken back by the same Undo. A rule that could
+ *  not be kept says nothing, and the change stands as it was made. */
+export async function taught(learn: Lesson, r: Extract<Executed, { ok: true }>, own: OwnWrites): Promise<Executed> {
+  const kept = await own.learn?.(learn).catch(() => null);
+  if (!kept) return r;
+  // A task the AI made keeps its own short way back; beside another step it is one of the steps.
+  const was: UndoStep[] = r.kept?.kind === "steps" ? r.kept.steps : r.kept?.kind === "delete_task" ? [{ act: "drop", of: "task", id: r.kept.id, name: r.refs[0]?.label ?? "" }] : [];
+  const steps: UndoStep[] = [...was, { act: "unlearn", name: learn.says, to: learn.to, kept }];
+  return { ...r, receipt: `${r.receipt}\n${learn.says}`, undo: async () => { await playSteps(steps, own); }, kept: { kind: "steps", steps } };
+}
+
+async function make(c: AppChange, own: OwnWrites): Promise<Executed> {
   if (isOther(c)) return other(c, own);
   switch (c.kind) {
     case "save": return save(c, own);
@@ -291,7 +313,8 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
       const back = here && !here.deletedAt ? true : await own.unTrash(c.of, c.id).catch(() => undefined);
       if (back === undefined) return failed(NOT_REACHED);
       if (!back) return failed(`That ${RESTORED_WORD[c.of]} Is Not in the Trash Now · Nothing Was Changed`);
-      return done(own, { receipt: `Put Back: ${c.title}`, toast: `Put Back: ${c.title}`, refs: [rings(ref(kind, c.id, c.title), c.of === "reminder")],
+      const links = typeof back === "object" ? linksBackWords(back) : "";
+      return done(own, { receipt: `Put Back: ${c.title}${links ? `\n${links}` : ""}`, toast: `Put Back: ${c.title}`, refs: [rings(ref(kind, c.id, c.title), c.of === "reminder")],
         steps: [{ act: "trash", of: c.of, id: c.id, name: c.title }], back: `Undone · ${c.title} Is Deleted Again` });
     }
 

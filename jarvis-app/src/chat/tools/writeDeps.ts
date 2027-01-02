@@ -38,6 +38,7 @@ import { METRIC_PRESETS, newMetricDefData } from "../../gym/metrics";
 import { shortDate } from "../../shared/dateFormat";
 import { refileProject, unfileProject } from "../../projects/unfile";
 import { refileGoal, unfileGoal } from "../../life/unfileGoal";
+import { refilePerson, unfilePerson } from "../../people/unfile";
 import { morningTime } from "../../tasks/quickReminder";
 import { taskFields } from "../again";
 import type { OwnWrites } from "./carryOut";
@@ -45,6 +46,10 @@ import type { DeletedOf } from "./changes";
 import type { TrashService } from "../../data/trash";
 import type { OtherChange } from "./otherChanges";
 import type { WriteDeps } from "./execute";
+import { dropLesson, keepLesson, type Learns } from "../../rules/lesson";
+
+/** A decision that named a contact he deleted, among the links kept for the way back. Every other one is a task. */
+const DECIDED = "decision:";
 
 /** What `own` is made from: the services a capture already writes to, his training, and what he is waiting on. */
 export interface OwnServices {
@@ -53,6 +58,8 @@ export interface OwnServices {
   paste: () => Promise<PasteDeps>;
   today: () => string;
   gym: () => GymService | null;
+  /** What it learned from his fixes (rules/). Absent where nothing is learned (a test with no provider). */
+  rules?: () => Learns | null;
   waiting: () => WaitingService | null;
   /** What he deleted and can still take back. Absent where nothing keeps a copy (a test with no provider): a restore then says it is not there. */
   trash?: () => Pick<TrashService, "list" | "restore"> | null;
@@ -131,6 +138,8 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
       return { saved: r === "saved" ? saved : [], ...(full ? { full: true as const } : {}), ...(note ? { note } : {}) };
     },
     unsave: async (e) => undoSaved(e, await s.paste()),
+    learn: async (l) => { const rules = s.rules?.(); return rules ? keepLesson(rules, l) : null; },
+    unlearn: async (k, to) => { const rules = s.rules?.(); return rules ? dropLesson(rules, k, to) : true; },
     drop: async (of, id) => {
       const k = s.kept;
       switch (of) {
@@ -314,7 +323,14 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
           await k.goals.remove(id);
           return whole(g.data, under.projects.map((p) => p.id));
         }
-        case "person": { const p = await k.people?.get(id); if (!p || !k.people) return null; await k.people.remove(id); return whole(p.data); }
+        case "person": {
+          const p = await k.people?.get(id);
+          if (!p || !k.people) return null;
+          // Off every task and decision that names them first, as their own page does it, so nothing is left pointing at nobody.
+          const under = await unfilePerson(id, tasks, decisions);
+          await k.people.remove(id);
+          return whole(p.data, [...under.tasks.map((t) => t.id), ...under.decisions.map((d) => DECIDED + d.id)]);
+        }
         case "bill": { const b = await k.ledger?.removeBill(id); return whole(b?.data); }
         case "expense": { const x = await expense(id); if (!x || !k.tracker) return null; await k.tracker.removeTx(id); return whole(x); }
         case "waiting": { const w = await s.waiting()?.remove(id); return whole(w?.data); }
@@ -329,7 +345,12 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
           case "note": return await k.notes.untrashNote(id);
           case "project": if (!k.projects) return false; await k.projects.create(data as never, id); await refileProject(id, { tasks: refs }, tasks); return true;
           case "goal": if (!k.goals) return false; await k.goals.create(data as never, id); if (k.projects) await refileGoal(id, { projects: refs }, k.projects); return true;
-          case "person": if (!k.people) return false; await k.people.create(data as never, id); return true;
+          case "person": {
+            if (!k.people) return false;
+            await k.people.create(data as never, id);
+            await refilePerson(id, { tasks: refs.filter((r) => !r.id.startsWith(DECIDED)), decisions: refs.filter((r) => r.id.startsWith(DECIDED)).map((r) => ({ id: r.id.slice(DECIDED.length), label: String(data.name ?? "") })) }, tasks, decisions);
+            return true;
+          }
           case "bill": if (!k.ledger) return false; await k.ledger.restoreBill({ id, data: data as never }); return true;
           case "expense": if (!k.tracker) return false; await k.tracker.restoreTx({ id, data: data as never }); return true;
           case "waiting": { const svc = s.waiting(); if (!svc) return false; await svc.create(data as never, id); return true; }
@@ -345,8 +366,7 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
       const trash = s.trash?.(), e = trash ? (await trash.list()).find((x) => x.id === id) : undefined;
       if (!trash || !e) return false;
       // Back already, on another try or another device.
-      try { await trash.restore(e); } catch (err) { if (!isDuplicateKey(err)) throw err; }
-      return true;
+      try { return await trash.restore(e); } catch (err) { if (!isDuplicateKey(err)) throw err; return true; }
     },
     // Deleted the way its own page deletes it, so the one store keeps the copy again (data/trash.ts, withTrash).
     reTrash: async (of, id) => {

@@ -23,6 +23,7 @@ import { hashPayload } from "../../substrate/canonical";
 import type { Json } from "../../substrate/contracts";
 import { weekdayShortDate } from "../../shared/dateFormat";
 import { titleCase } from "../../shared/casing";
+import type { Lesson } from "../../rules/lesson";
 import { rowText, type CardRow } from "../capturePlan";
 import { editChange, faceOf, isAppChange, slotOfChange, subjectOfChange, withChangeIds, type AppChange } from "./changes";
 import { plain } from "./plain";
@@ -44,6 +45,8 @@ export type ProposalContent =
       id?: string;
       /** An outside agent's request this card came from (the agent layer, Phase 3): the new task carries it as its source. Never on a chat card. */
       origin?: { agentRequest: string };
+      /** A name he put right in the line it came from (chat/lesson.ts). */
+      learn?: Lesson;
     }
   | {
       kind: "update_task";

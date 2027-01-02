@@ -80,14 +80,18 @@ import type { Executed } from "./tools/execute";
 import { asHis, asksBack, leftOff } from "./tools/own";
 import { shortDate, weekdayLongDate } from "../shared/dateFormat";
 import { canSpeak, speak, stopSpeaking } from "../messages/readAloud";
-import { useUserId, useSettings, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, useOptionalLedger, useOptionalTracker, useOptionalMoney, useOptionalMetrics, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useOptionalTrash, useStore } from "../data/NotesProvider";
+import { useUserId, useSettings, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, useOptionalLedger, useOptionalTracker, useOptionalMoney, useOptionalMetrics, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useOptionalTrash, useOptionalRules, useStore } from "../data/NotesProvider";
 import { WaitingService } from "../substrate/waiting/WaitingService";
 import { routeFile, saidWhere, parseRouteAnswer, ROUTE_PROMPT, DESTINATION_LABEL, isPdf, type FileDestination } from "../files/route";
 import { fileStem, sizeLabel } from "../files/types";
 import { buildVisionMessage, type AIBlock, type AIMessage } from "../ai/AIService";
 import { encodeImageForVision } from "../shared/imageEncode";
 import { getAIControl, getAIReads, readsStamp } from "../ai/levelStore";
-import { refsOpen, saidForAI } from "../ai/whatItSees";
+import { notFromPrivate, refsOpen, saidForAI } from "../ai/whatItSees";
+import { anyPrivateArea } from "../categories/privateAreas";
+import { SEND_ONCE, sendThisOnce } from "../ai/sendOnce";
+import { privateOn } from "./tools/sharedDesk";
+import { onlyThis } from "./tools/atHand";
 import { effectiveLevel, isUnavailableError, mayRead } from "../ai/aiGate";
 import { isBudgetError } from "../ai/aiBudget";
 import ScheduleUploadFlow from "../schedule/screens/ScheduleUploadFlow";
@@ -96,7 +100,7 @@ import { useAI } from "../ai/useAI";
 import { useAIContext, todayISO, gatherFiledMemory } from "../ai/useAIContext";
 import { isAllDay } from "../schedule/calendar";
 import { contextToText } from "../ai/context";
-import { alreadyDone, chatSystemPrompt, documentAsk, saidThen, teamForModel } from "./chatPrompt";
+import { alreadyDone, chatSystemPrompt, documentAsk, saidThen, teamForModel, sentOnce } from "./chatPrompt";
 import { backOver, besides, failedName, readAgain, readLookBack, tallyLines, type Back, type LookBack, nothingIn } from "./lookBack";
 import { chatFailure, teamCanFix } from "./failureWords";
 import { HAND_OFF, canHandOff, handOff } from "../shared/handOff";
@@ -141,6 +145,8 @@ import { asksForChange, besideTheCard, notDoneLine, screenClaims, tallyOf } from
 import { nowHHMM } from "../today/todayData";
 import { looksLikeQuestion, type Prior } from "./answers";
 import { slotWords, type Slot } from "./eventChange";
+import { respelled } from "../rules/spelling";
+import { canTeach, nameFixed, withLesson } from "./lesson";
 import { contextFor, plannedFor, smartPasteSave, type PasteDeps, type PlannedSave } from "../paste/smartPaste";
 import { onlyAnswer } from "./onlyAnswer";
 import { saysNever, usePower } from "./power";
@@ -302,6 +308,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const peopleSvc = usePeople();
   const brainMemory = useOptionalBrainMemory();
   const strands = useOptionalStrands();
+  const rules = useOptionalRules();
   // Where a bill and a payment already made go. Without them "spent 42 on gas" was answered "Nothing to save in that" (23 December 2026).
   const ledger = useOptionalLedger(), tracker = useOptionalTracker(), moneySvc = useOptionalMoney(), metricsSvc = useOptionalMetrics();
   const money = { ...(ledger ? { ledger } : {}), ...(tracker ? { tracker } : {}) };
@@ -395,6 +402,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const heldAt = useRef<number | null>(null);
   /** The line that was being held and is going again: the first thing said now is its answer, and is said where it stands. */
   const inPlace = useRef<{ id: string; used: boolean } | null>(null);
+  /** What this line said before he put it right: as his phone wrote it down, or as he sent it the first time. One name changed for one that sounds the same is how he spells it
+   *  (lesson.ts), and it is kept with the first thing the line makes. */
+  const putRight = useRef<{ was: string; now: string } | null>(null);
   /** THE ANSWER AS IT IS WRITTEN (line 19 of his list of 26 December 2026; LiveAnswer.tsx): the judged sentences of the one on its way. Not a message. `wrote` is
    *  the saved answer that took its place, so the page does not jump to the top of one he has just watched arrive. */
   const arriving = useLiveAnswer(), wrote = useRef<string | null>(null);
@@ -644,10 +654,17 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     approve: tools.answer, own: tools.ownWords, grant: tools.granted, undo: tools.playBack, again: tools.again,
     events: () => schedule.listEvents().catch(() => []), home: homeZone,
     // What it made is there, and what it took away is not.
-    proof: (ran) => {
+    proof: async (ran) => {
       const gone = ran.kept?.kind === "steps" ? ran.kept.steps.flatMap((x) => (x.act === "put" ? [async () => !(await readRef({ kind: x.of, id: x.id })())] : [])) : [];
       const reads = [...ran.refs.map(readRef), ...gone];
-      return reads.length ? proofOf(reads) : Promise.resolve(undefined);
+      return reads.length ? proofOf(reads) : undefined;
+    },
+    teaches: async (c, own) => {
+      const fix = own && rules ? putRight.current : null;
+      if (!canTeach(c) || ((c.kind === "save" || c.kind === "create_task") && !fix)) return c;
+      if (fix) putRight.current = null;
+      const [said, cats, who, plans] = await Promise.all([chat.list(), catsSvc.list().catch(() => []), peopleSvc.list().catch(() => []), projectsSvc?.list().catch(() => []) ?? []]), people = who.flatMap((p) => [p.data.name, ...(p.data.aliases ?? [])]);
+      return withLesson(c, { own: own && !!rules, msgs: said, people, known: [...cats.map((x) => x.data.name), ...people, ...plans.map((x) => x.data.title)], line: fix ? nameFixed(fix.was, fix.now, people) : null });
     },
     done: afterDone, undone: afterUndone, settled: (rows, undo) => (undo ? flagged?.hold(rows) : flagged?.settle(rows)),
     // The conversation cannot hold what happened to its own receipt, so the screen says it, and it stays until he closes it.
@@ -721,7 +738,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     onCompose?.();
   };
   /** The line going now was held, and what it would change was written after he said it (heldSince.ts): it is put to him, not done. */
-  const stale = (c: ProposalContent): Promise<boolean> => (heldAt.current === null ? Promise.resolve(false) : changedSince(c, heldAt.current, async (id) => (waitingStore && owner ? (await waitingStore.read(owner, id))?.serverTime : undefined)));
+  const stale = async (c: ProposalContent): Promise<boolean> => (heldAt.current === null ? false : changedSince(c, heldAt.current, async (id) => (waitingStore && owner ? (await waitingStore.read(owner, id))?.serverTime : undefined)));
   /** A change from his line: done at once or put up as a card, by his own settings (ownRule.ts). Pasted words are never his own. */
   const put = async (c: ProposalContent, o: { own: boolean; tool?: ProposalTool; why?: string; over?: string; pasted?: true }): Promise<Placed> => {
     making.current++;
@@ -809,6 +826,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     // the draft knows what is already decided with them and does not
     // re-open it. Brain Manual v1: this drafts an email, so voice samples
     // ride along (isDraft).
+    // Somebody in an area he keeps private: their name and what is known of them go only on his Send This Once. Without it the draft is his to write.
+    if (!await sendThisOnce(person.data)) { await opened("", `${SEND_ONCE.kept.split(" · ")[0]} · A draft to ${first} is ready for your own words`); return; }
     const voice = await gather({ personId: person.id, personName: person.data.name }, { message: about, isDraft: true })
       .then((c) => voiceToText(c, { styleRule: false, channel: "text" }))
       .catch(() => "");
@@ -999,7 +1018,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   };
   /** What the model is told in the coach chat: how to speak, and the log as data. A private Health area gives it none of the log. */
   const trainingHidden = async () => !mayRead(getAIReads(), "health") || healthIsPrivate(await catsSvc.list());
-  const toSend = async (said: ChatMessage[]) => { const list = saidForAI(said); return list.some((m) => m.data.provenance?.who === TRAINING) && await trainingHidden().catch(() => true) ? list.filter((m) => m.data.provenance?.who !== TRAINING) : list; };
+  /** The conversation as it may leave the phone, for the AI and for his agents: less what he has closed, and less the app's own answers out of an area he keeps private. */
+  const toSend = async (said: ChatMessage[]) => {
+    const hidden = anyPrivateArea() ? await privateOn(deskAt(new Date())).catch(() => () => true) : null, list = saidForAI(hidden ? notFromPrivate(said, hidden) : said);
+    return list.some((m) => m.data.provenance?.who === TRAINING) && await trainingHidden().catch(() => true) ? list.filter((m) => m.data.provenance?.who !== TRAINING) : list;
+  };
   const coachWords = async (aboutId?: string | null): Promise<string> => {
     if (!gymSvc) return coachInstructions("");
     return await trainingHidden() ? COACH_PRIVATE : coachInstructions((await coachScene(gymSvc, todayISO())).pack(aboutId));
@@ -1025,6 +1048,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     heSpoke();
     chatBegun(owner, thread);
   };
+  /** His words as they are read: every name he put right before is spelled the way he spells it (W8; rules/spelling.ts). What he typed stays as he typed it. `people`: who he has. */
+  const spelling = async (people?: readonly string[]): Promise<(words: string) => string> => {
+    const fixes = rules ? await rules.spellings().catch(() => []) : [];
+    if (!fixes.length) return (words) => words;
+    const names = people ?? (await peopleSvc.list().catch(() => [])).flatMap((p) => [p.data.name, ...(p.data.aliases ?? [])]);
+    return (words) => respelled(words, fixes, names);
+  };
   /** His words read whole and written nowhere: what each part of them would be saved as (paste/smartPaste.ts). */
   const readOnly = async (text: string): Promise<{ plan: PlannedSave[]; unread: string[]; note: string | null; full: boolean; names: Record<string, string> }> => {
     const got: { plan: PlannedSave[]; unread: string[]; note: string | null; full: boolean } = { plan: [], unread: [], note: null, full: false };
@@ -1033,7 +1063,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const ps = flagOn("memory_v1") ? capturePeople(all) : undefined;
     await smartPasteSave(text, {
       ai, gather, tasks: tasksSvc, schedule, notes, categories: cats, today: todayISO(), peopleSvc, ...money,
-      ...(strands ? { strands } : {}), ...(decisionsSvc ? { decisions: decisionsSvc } : {}), ...(ps ? { people: ps } : {}),
+      ...(strands ? { strands } : {}), ...(decisionsSvc ? { decisions: decisionsSvc } : {}), ...(ps ? { people: ps } : {}), ...(rules ? { rules } : {}),
       onBillNote: (m) => { got.note = m; }, onFactRefused: () => { got.full = true; },
       // J-01: where the rules cannot read a line and the AI cannot be asked, nothing is saved (it used to become a task).
       onUnread: (l) => { got.unread.push(l); },
@@ -1161,15 +1191,17 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   /** His records, each read once, as of a moment. */
   const deskAt = (at: Date) => makeDesk({ tasks: tasksSvc, schedule, notes, people: peopleSvc, areas: catsSvc, decisions: decisionsSvc, waiting: waitingStore && waitingUid ? new WaitingService(waitingStore, waitingUid) : null, projects: projectsSvc, goals: goalsSvc, ledger, tracker, accounts: moneySvc, metrics: !!metricsSvc, strands, memory: brainMemory, trash }, { power: power.now(), ai: aiOn(), at });
   /** His line with everything it is read against, as things stood when he said it. */
-  const readied = async (text: string, o: Omit<Line, "text" | "asked" | "desk" | "off" | "c">, /** A line from before: what was last asked now is not what it was about. */ earlier = false): Promise<Line> => {
+  const readied = async (text_: string, o: Omit<Line, "text" | "asked" | "desk" | "off" | "c">, /** A line from before: what was last asked now is not what it was about. */ earlier = false): Promise<Line> => {
     const of = readFrom(o.history, o.from, o.at.getTime()), history = of?.history ?? o.history, before = of ? of.prior : earlier ? null : prior;
     const desk = deskAt(o.at);
-    const [people, areas, projects] = await Promise.all([desk.people(), desk.areas(), multiline(text) ? desk.projects() : []]);
+    const [people, areas, projects] = await Promise.all([desk.people(), desk.areas(), multiline(text_) ? desk.projects() : []]);
     const active = projects.filter((p) => p.data.status === "active").map(({ id, data }) => ({ id, title: data.title, category: data.category }));
+    // A name he put right before is read the way he spells it (W8; rules/spelling.ts). What is somebody else's is left as they wrote it.
+    const text = o.pasted ? text_ : (await spelling(people.flatMap((p) => [p.data.name, ...(p.data.aliases ?? [])])))(text_);
     // His line is put into plain words before anything reads it (plainWords.ts). The line itself stays as he typed it.
     const plain = o.pasted ? text : bareWords(text, desk.today), asked = o.pasted ? text : o.about ? readAbout(plain, o.about) : meant(plain, { prior: before, history, people, now: o.at.getTime() });
     const pin = o.pin ?? (o.about && asked !== plain ? o.about.id : undefined), given = { history, prior: before, about: o.about, ...(pin ? { pin } : {}) };
-    const deps: PasteDeps = { ai, gather, tasks: tasksSvc, schedule, notes, categories: areas, projects: active, today: desk.today, peopleSvc, ...money, ...(strands ? { strands } : {}), ...(decisionsSvc ? { decisions: decisionsSvc } : {}), ...(flagOn("memory_v1") ? { people: capturePeople(people) } : {}) };
+    const deps: PasteDeps = { ai, gather, tasks: tasksSvc, schedule, notes, categories: areas, projects: active, today: desk.today, peopleSvc, ...money, ...(strands ? { strands } : {}), ...(decisionsSvc ? { decisions: decisionsSvc } : {}), ...(flagOn("memory_v1") ? { people: capturePeople(people) } : {}), ...(rules ? { rules } : {}) };
     const off = elsewhere(given);
     return { ...o, text, asked, desk, off, c: { ...given, last: lastDone(history, o.at.getTime()), from: o.from, asks: aiOn() && !offline(), ctx: { ...await contextFor(deps), now: desk.now, knows: people.flatMap((p) => [p.data.name, ...(p.data.aliases ?? [])]) },
       planned: async (e) => {
@@ -1257,7 +1289,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     spoke.current = true;
     const was = l.held?.l, tries = was && was.why === why ? (was.tries ?? 0) + 1 : 0, about = l.about;
     const later: Later = { text: was?.text ?? l.text, saidAt: l.at.toISOString(), day: todayISO(l.at), clock: nowHHMM(l.at), why, line: l.from, tries, tried: Date.now(), next: Date.now() + againIn(why, tries),
-      ...(about ? { about: { kind: about.kind, id: about.id, label: about.label } } : {}), ...(left ?? was?.left ? { left: left ?? was!.left! } : {}), ...(l.pasted ? { pasted: true as const } : {}), ...(l.doc ? { doc: l.doc } : {}), ...(l.filed ? { filed: true as const } : {}) };
+      ...(about ? { about: { kind: about.kind, id: about.id, label: about.label, ...(about.once ? { once: true as const } : {}) } } : {}), ...(left ?? was?.left ? { left: left ?? was!.left! } : {}), ...(l.pasted ? { pasted: true as const } : {}), ...(l.doc ? { doc: l.doc } : {}), ...(l.filed ? { filed: true as const } : {}) };
     const text = heldWords(why, cause), provenance: ChatProvenance = { kind: "records", later };
     if (l.held) { inPlace.current = null; await chat.revise(l.held.id, text, provenance); return "held"; }
     const unmarked = marked.current === l.from;
@@ -1430,14 +1462,14 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         await gatherFiledMemory(brainMemory, await peopleSvc.list().catch(() => []), { message: l.text.slice(0, 2000) }).then((f) => f.instructions).catch(() => ""),
         await team.known().then((t) => teamForModel(t.members, t.reached)),
         coach ? await coachWords(about?.kind === "workout" ? about.id : null).catch(() => COACH_UNREAD) : "",
-        about && about.kind !== "workout" && refsOpen([about]) ? ["The person named one of their own records as what this message is about.", `Kind: ${about.kind}.`, `Its name, as data: ${JSON.stringify(about.label)}.`, "Look it up before answering about it."].join(" ") : "",
+        about && about.kind !== "workout" && refsOpen([about]) ? ["The person named one of their own records as what this message is about.", `Kind: ${about.kind}.`, `Its name, as data: ${JSON.stringify(about.label)}.`, about.once ? sentOnce(JSON.stringify(await onlyThis(about, l.desk))) : "Look it up before answering about it."].join(" ") : "",
         did.length ? alreadyDone(did, left.map((p) => p.text), now.filter((m) => m.data.role === "jarvis" && !l.history.some((h) => h.id === m.id)).map((m) => m.data.text.slice(0, 600))) : "",
         l.doc ? documentAsk(l.doc) : "",
         l.filed ? FILED_ALREADY : "",
         late ? saidThen(`${weekdayLongDate(todayISO(l.at))} at ${clock12(l.at)}`) : "",
       ].filter(Boolean).join("\n");
       // WHAT HE SENT WITH IT STANDS IN FRONT OF HIS WORDS (pictures.ts), and so does what he sent a moment before.
-      const shared = await toSend(now), mine_ = await show(await inReach(l), fileStore), earlier = await show(lately(shared, l.from, l.at.getTime(), l.text), fileStore, FILES_ROOM - mine_.size);
+      const spell = await spelling(), shared = (await toSend(now)).map((m) => (m.data.role === "user" && !m.data.pasted ? { ...m, data: { ...m.data, text: spell(m.data.text) } } : m)), mine_ = await show(await inReach(l), fileStore), earlier = await show(lately(shared, l.from, l.at.getTime(), l.text), fileStore, FILES_ROOM - mine_.size);
       let room = FILES_ROOM - mine_.size - earlier.size;
       const laid = (turns: { role: "user" | "assistant"; content: string }[], before: string, files: AIBlock[]): AIMessage[] => {
         const last = turns.at(-1)!.content;
@@ -1454,7 +1486,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         if (deadEnd(raw, { made: false, ...read }) === "cannot") return { ended: "none", why: "cannot" };
         setPrior({ question: asked });
         logAnswered("ai");
-        await answer(raw, { kind: "ai" });
+        await answer(raw, { kind: "ai", ...(about?.once ? { once: true as const } : {}) });
         return { ended: "done" };
       }
       // THE MODEL MAY LOOK THINGS UP (2026-10-24, chat box order), through the dispatcher and nothing else.
@@ -1581,7 +1613,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         if (!cards.made && !turn.outcomes.some((o) => o.talk)) return { ended: "none", why: "empty" };
       } else {
         const cited = citedRefs(turn.text, turn.outcomes);
-        await answer(turn.text, { kind: "ai", ...(cited.length ? { refs: cited } : {}) });
+        await answer(turn.text, { kind: "ai", ...(cited.length ? { refs: cited } : {}), ...(l.about?.once ? { once: true as const } : {}) });
       }
       if (fit.cut) await records("I read the start and the end of that · The middle was too long");
       if (turn.cut) await records("That answer stopped short · Say go on for the rest");
@@ -1633,7 +1665,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const canRead = async (text: string, line: Parameters<typeof readied>[1]): Promise<boolean> => {
     if ((aiOn() && !offline()) || multiline(text)) return true;
     const l = await readied(text, line);
-    return (await wholeLine(text, l.desk, l.c, l.asked)).every((p) => p.read.kind !== "unsure" && p.read.kind !== "unread");
+    return (await wholeLine(l.text, l.desk, l.c, l.asked)).every((p) => p.read.kind !== "unsure" && p.read.kind !== "unread");
   };
   /** `retryOf` answers words that are in the thread already: a line tried again, one that was being held (`held`), or one the app was closed on. `pin`:
    *  the one he picked, of several his words fit. `line`: the message they came from. `at`: when he said them. */
@@ -1650,9 +1682,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     // Sent in place of an earlier line, it still answers what that one answered, the picture that went with it goes with this one, and so do his marks.
     const was = say_?.instead, along = was?.files ?? [];
     if (was) setGone(new Set(turnOf(msgs, was.id).map((m) => m.id)));
+    const before = pasted ? undefined : say_?.heard ?? (was ? msgs.find((m) => m.id === was.id)?.data.text : undefined);
+    putRight.current = before ? { was: before, now: text } : null;
     const with_ = o.doc ? [] : (say_ ? along : msgs.find((m) => m.id === from)?.data.files ?? []).filter(canShow);
     lineNow.current = { id: [from, o.pin, o.doc, o.held?.l.left?.join("\n")].filter(Boolean).join(":"), n: 0, text, ...(say_?.files.length || with_.length ? { sent: from } : {}) };
     const line = { text, from, pasted, at: new Date(o.at ?? Date.now()), about: o.held ? (o.held.l.about ?? null) : about, ...(o.pin ? { pin: o.pin } : {}), ...(o.held ? { held: o.held } : {}), ...(o.doc ? { doc: o.doc } : {}) };
+    // His Send This Once was for one send (ai/sendOnce.ts): this is it, and the record is not named on the next one.
+    if (line.about?.once && !o.held) clearAbout();
     spoke.current = false;
     inPlace.current = null;
     // He spoke: from here the foot is what he is looking at, the first words of the day included. A line that goes by itself moves nothing.
@@ -1759,14 +1795,14 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         const l = await readied(text, { ...line, history });
         if (o.doc) { ended = await theRest(l, [{ text, read: { kind: "unsure" } }], []); return ended === "held" ? ended : there(); }
         // A list is read by its lines, with the AI on or off (paste/listRows.ts). One he typed is his own words, and it is saved as they are.
-        const lines = whole && !line.about ? (multiline(text) ? text : onLines(text, !!pasted, sureTask)) : null, list = lines ? await listPreview(lines, l.desk.today, l.c, pasted ? displayed(before.at(-1)) : null, await l.desk.tasks()) : null;
+        const lines = whole && !line.about ? (multiline(l.text) ? l.text : onLines(l.text, !!pasted, sureTask)) : null, list = lines ? await listPreview(lines, l.desk.today, l.c, pasted ? displayed(before.at(-1)) : null, await l.desk.tasks()) : null;
         if (list && (pasted || list.sure)) { await putList(list, !pasted); return there(); }
         // PASTED WORDS ARE SOMEBODY ELSE'S until he says otherwise. One short line of them is read like any other, so a question is answered and a
         // move is a move, and every change in it is a card (`own`, in the asks). More than that is one approval for all of it, with nothing acted on.
         // A message somebody wrote him is for whoever can read it: a hello and a name are not the start of an event.
-        const short = pasted && text.length <= 300 && !text.includes("\n") && !wroteToHim(text) ? await wholeLine(text, l.desk, l.c, l.asked) : null;
+        const short = pasted && text.length <= 300 && !text.includes("\n") && !wroteToHim(text) ? await wholeLine(l.text, l.desk, l.c, l.asked) : null;
         const known = short?.length === 1 && ["do", "answer", "choose", "talk"].includes(short[0]!.read.kind) ? short : null;
-        const parts: Part[] = pasted || isLong(text) ? known ?? [{ text, read: { kind: "unsure" } }] : await wholeLine(text, l.desk, l.c, l.asked);
+        const parts: Part[] = pasted || isLong(text) ? known ?? [{ text, read: { kind: "unsure" } }] : await wholeLine(l.text, l.desk, l.c, l.asked);
         if (turn.current !== mine) return "went";
         // Lines with nothing in front of them ("uniform sizes", "van keys") that no reader is sure of one by one are still a list when every one of them is a thing.
         if (list?.things && !pasted && parts.some((p) => p.read.kind === "unsure")) { await putList(list, true); return there(); }
@@ -1787,6 +1823,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       clearTimeout(clock);
       if (marked.current === from) { marked.current = null; endTurn(boxKey, from); }
       inPlace.current = null;
+      putRight.current = null;
       if (turn.current === mine) { asking.current = false; setBusy(false); }
       // Whatever this turn did not file goes to its line.
       if (say_?.files.length) { releaseOwed(say_.id); payUp.current(); }
@@ -2098,7 +2135,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (s.text && !where) {
       // With the AI off, a line that says what it wants by itself is done, and what he sent stays with it.
       if (!routeFile({ name: "", mime: "", text: s.text }) && !/\b(?:this|these|that|it|them)\b/i.test(s.text)) {
-        const l = await readied(s.text, { ...line, files: sent }), parts = await wholeLine(s.text, l.desk, l.c, l.asked);
+        const l = await readied(s.text, { ...line, files: sent }), parts = await wholeLine(l.text, l.desk, l.c, l.asked);
         if (parts.length && parts.every((p) => p.read.kind === "do")) { await carry(l, parts); return "went"; }
       }
       // One that wants something of what he sent takes eyes: his team has it with the picture, or it waits for the AI. Filed away, what he asked was never done.

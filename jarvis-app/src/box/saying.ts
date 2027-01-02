@@ -12,6 +12,8 @@ export interface Saying {
   reply?: ChatQuote;
   /** The earlier line of his it is sent in place of, and what it takes on from it. */
   instead?: TakesOn;
+  /** What his phone wrote down, where he has put it right since (ChatBox's `heard`). */
+  heard?: string;
   /** next: waiting its turn. saving: said, and the save has not answered. again: the app closed on that save. failed: his to send again. */
   state: "next" | "saving" | "again" | "failed";
 }
@@ -40,9 +42,9 @@ const put = (key: string, list: Saying[], required = false) => {
   lists.set(key, list);
   ears.forEach((f) => f());
 };
-export function sayNext(key: string, m: { text: string; files?: BoxFile[]; pasted?: string | null; reply?: ChatQuote | null; instead?: TakesOn | null }, again?: string, required = false): Saying {
+export function sayNext(key: string, m: { text: string; files?: BoxFile[]; pasted?: string | null; reply?: ChatQuote | null; instead?: TakesOn | null; heard?: string | null }, again?: string, required = false): Saying {
   // `again`: a line that came back and is sent again as it was. Its save may have landed after all, so it goes under the same id and is never there twice.
-  const s: Saying = { id: again && !saying(key).some((x) => x.id === again) ? again : newId(), text: m.text, files: m.files ?? [], pasted: m.pasted ?? null, at: Date.now(), state: "next", ...(m.reply ? { reply: m.reply } : {}), ...(m.instead ? { instead: m.instead } : {}) };
+  const s: Saying = { id: again && !saying(key).some((x) => x.id === again) ? again : newId(), text: m.text, files: m.files ?? [], pasted: m.pasted ?? null, at: Date.now(), state: "next", ...(m.reply ? { reply: m.reply } : {}), ...(m.heard ? { heard: m.heard } : {}), ...(m.instead ? { instead: m.instead } : {}) };
   // Its trail (box/trace.ts): times and codes under this id, never a word of it.
   mark(s.id, "tap", { kind: "chat" });
   put(key, [...saying(key), s], required);

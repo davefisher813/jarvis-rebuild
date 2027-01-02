@@ -4,6 +4,8 @@ const none = { seed: "none" as const, ways: ["off" as const, "unreachable" as co
 const TOM = "2026-12-27", MON = "2026-12-28", TUE = "2026-12-29", THU = "2026-12-31", FRI = "2027-01-01";
 const task = (name: RegExp, f: Record<string, unknown> = {}): Exp => ["task", name, { done: false, ...f }];
 const ev = (name: RegExp, date: string, start: string, f: Record<string, unknown> = {}): Exp => ["event", name, { date, start, ...f }];
+/** A spelling he put right is kept as his own rule with the fix (W8, 2 January 2027; rules/spelling.ts). */
+const spelled = (from: string, to: string): Exp => ["learned_rule", /^$/, { scope: "name.spelling", from, to }];
 const G = { undo: "Take one back by name", name: "A name put right", kind: "The other kind", redo: "Put it back", other: "The other one", more: "Where, and once more", never: "Not about it" };
 const PAIR = "dentist tuesday at 3pm and haircut thursday at 11am", THREE = "add buy cones, call the printer and order jerseys";
 const DEN = ev(/^dentist$/i, TUE, "15:00"), HAIR = ev(/^haircut$/i, THU, "11:00"), CONES = task(/^buy cones$/i), PRINT = task(/^call the printer$/i), JERS = task(/^order jerseys$/i);
@@ -17,8 +19,8 @@ export const TAKEN: Scn[] = [
 ];
 export const NAMES: Scn[] = [
   ...many("CE", G.name, ["lunch with Kim tuesday at noon"], ["I meant Marco", "no, I meant Marco", "it's Marco, not Kim", "Marco not Kim", "not Kim, Marco", "with Marco, not Kim", "sorry, I meant with Marco", "it should be Marco", "change Kim to Marco", "that's Marco, not Kim"], { add: [ev(/^lunch with marco$/i, TUE, "12:00")] }),
-  ...many("CF", G.name, ["lunch with Kym tuesday at noon"], ["it's spelled Kim", "spelled Kim", "Kim not Kym", "that's spelled Kim", "it's Kim, not Kym"], { add: [ev(/^lunch with kim$/i, TUE, "12:00")] }),
-  ...many("CG", G.name, ["call Marko about the bus"], ["it's spelled Marco", "Marco, not Marko"], { add: [task(/^call marco about the bus$/i)] }),
+  ...many("CF", G.name, ["lunch with Kym tuesday at noon"], ["it's spelled Kim", "spelled Kim", "Kim not Kym", "that's spelled Kim", "it's Kim, not Kym"], { add: [ev(/^lunch with kim$/i, TUE, "12:00"), spelled("Kym", "Kim")] }),
+  ...many("CG", G.name, ["call Marko about the bus"], ["it's spelled Marco", "Marco, not Marko"], { add: [task(/^call marco about the bus$/i), spelled("Marko", "Marco")] }),
   ...many("CH", G.name, ["add buy cones"], ["it's cups, not cones", "cups not cones", "change cones to cups"], { add: [task(/^buy cups$/i)] }),
   ...many("CI", G.name, ["dentist tuesday at 3pm", "haircut thursday at 11am"], ["orthodontist, not dentist"], { add: [ev(/^orthodontist$/i, TUE, "15:00"), HAIR] }),
 ];
@@ -47,7 +49,7 @@ export const APART: Scn[] = many("CW", G.never, ["add buy cones"], ["undo the la
 export const SECOND: Scn[] = [
   ...many("CX", G.undo, [THREE], ["forget the printer one", "I don't need the printer one", "never mind the printer", "skip the printer one", "not the printer one", "leave out the printer", "kill the printer one", "everything but the printer", "get the printer off there", "undo just the printer"], { add: [CONES, JERS], ask: true }),
   ...many("CY", G.name, ["lunch with Kim tuesday at noon"], ["oops, Marco", "Marco I mean", "wrong person, it's Marco", "it's with Marco", "Marco, sorry", "no not Kim, Marco", "should say Marco", "swap Kim for Marco", "make it Marco", "replace Kim with Marco"], { add: [ev(/^lunch with marco$/i, TUE, "12:00")] }),
-  ...many("CZ", G.name, ["call Marko about the bus"], ["Marco with a c", "M-A-R-C-O", "that's Marco with a c", "fix the spelling, Marco", "typo, Marco"], { add: [task(/^call marco about the bus$/i)] }),
+  ...many("CZ", G.name, ["call Marko about the bus"], ["Marco with a c", "M-A-R-C-O", "that's Marco with a c", "fix the spelling, Marco", "typo, Marco"], { add: [task(/^call marco about the bus$/i), spelled("Marko", "Marco")] }),
   ...many("DA", G.kind, ["note: call the printer"], ["put that on my list", "I need to do that", "make it a to do", "convert that to a task", "no that's a task", "that's something I need to do"], { add: [PRINT], ask: true }),
   ...many("DB", G.redo, ["add buy cones", "undo that"], ["wait put it back", "no I want that", "oops, undo that undo", "actually keep it", "never mind, keep it", "add that again"], { add: [CONES], ask: true }),
   ...many("DC", G.other, [PAIR, "move the dentist to noon"], ["sorry, the haircut", "I meant the haircut", "no, the haircut", "not the dentist, the haircut", "oops I meant the haircut", "haircut, not dentist"], { add: [DEN, ev(/^haircut$/i, THU, "12:00")], ask: true }),

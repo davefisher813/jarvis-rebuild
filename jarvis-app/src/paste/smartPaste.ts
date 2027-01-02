@@ -27,7 +27,7 @@ import type { DecisionService } from "../decisions/DecisionService";
 import type { PeopleService } from "../people/PeopleService";
 import type { PersonData } from "../people/types";
 import { markPasteSeen, recordCapture } from "./captureLog";
-import { aliasTrigger } from "../rules/triggers";
+import { aliasTrigger, noNameIn } from "../rules/triggers";
 import type { LearnedRule, LearnedRulesService } from "../rules/LearnedRulesService";
 import type { StrandsService } from "../brain/strands/StrandsService";
 import type { StrandCategory } from "../brain/strands/types";
@@ -115,6 +115,8 @@ export interface PlannedSave {
   unsure?: boolean;
   /** AM or PM nobody said: the other half, whole. The likelier one is what `result` holds; the surface offers this one tap away. */
   alt?: ClockPick;
+  /** The name whose rule chose its area (rules/). A line is read before anything is saved, so the rule is told at the save, when it is used. */
+  by?: string;
   write?: PlannedWrite;
 }
 
@@ -160,7 +162,7 @@ export interface PasteDeps {
   // Learned rules, optional. Absent means no capture is ever categorised by
   // a rule, which is what every existing caller and every test gets by
   // default: this can only ever change behaviour where it is passed in.
-  rules?: Pick<LearnedRulesService, "resolve" | "announceIfFirstUse">;
+  rules?: Pick<LearnedRulesService, "resolve" | "announceIfFirstUse"> & Partial<Pick<LearnedRulesService, "resolveIn">>;
   // The genome, optional (Quick Add, handoff 5.0). Absent means the fact
   // lane is closed and a self-fact lands the way it does today, as a task:
   // degrading to the old behaviour, never dropping the capture on the floor.
@@ -209,21 +211,23 @@ export interface PasteDeps {
 // without a tap." The first time a rule silently changes something is the
 // moment it has to say so, and laws.test.ts fails if this file resolves
 // without announcing.
-async function categoryFromRule(result: CaptureResult, raw: string, deps: PasteDeps): Promise<CaptureResult> {
-  if (!deps.rules) return result;
+/** The rule of his that says where these words go. Null: none of them is about this, or they cannot be read, which teaches nothing this time. */
+export async function areaRule(raw: string, rules: NonNullable<PasteDeps["rules"]>): Promise<LearnedRule | null> {
   const trigger = aliasTrigger(raw);
-  if (!trigger) return result;
-  let rule: LearnedRule | null = null;
   try {
-    rule = await deps.rules.resolve("capture.category", trigger);
-  } catch {
-    return result; // a store that cannot be read teaches nothing this time
-  }
-  if (!rule) return result;
-  if (rule.data.to === result.category) return result;
-  if (!deps.categories.some((c) => c.id === rule!.data.to)) return result;
-  await deps.rules.announceIfFirstUse(rule);
-  return { ...result, category: rule.data.to };
+    const rule = trigger ? await rules.resolve("capture.category", trigger) : null;
+    // "elite squad practice": the same name, typed small. Only where nothing in the line stands out as a name (W8, 1 January 2027).
+    return rule ?? (noNameIn(raw, trigger) ? (rules.resolveIn ? await rules.resolveIn("capture.category", raw) : null) : null);
+  } catch { return null; }
+}
+async function categoryFromRule(result: CaptureResult, raw: string, deps: PasteDeps, later = false): Promise<{ result: CaptureResult; by?: string }> {
+  if (!deps.rules) return { result };
+  const rule = await areaRule(raw, deps.rules);
+  if (!rule) return { result };
+  if (rule.data.to === result.category) return { result };
+  if (!deps.categories.some((c) => c.id === rule.data.to)) return { result };
+  if (!later) await deps.rules.announceIfFirstUse(rule);
+  return { result: { ...result, category: rule.data.to }, by: rule.data.from };
 }
 
 // Facts never reach here: smartPasteSave branches on them first. The kind is
@@ -365,10 +369,10 @@ export async function smartPasteSave(text: string, deps: PasteDeps, saved: Saved
   }
 }
 
-interface Reading { result: CaptureResult; ruleRead: boolean; kept: string[]; unsure?: boolean; alt?: ClockPick }
+interface Reading { result: CaptureResult; ruleRead: boolean; kept: string[]; unsure?: boolean; alt?: ClockPick; by?: string }
 
 /** What one line reads as. null: nothing is to be saved for it (it was handed back unread, or he backed out of the question). */
-async function readEntity(e: ParsedEntity, deps: PasteDeps, loop: boolean): Promise<Reading | null> {
+async function readEntity(e: ParsedEntity, deps: PasteDeps, loop: boolean, /** It is only being read: nothing is saved yet. */ planning = false): Promise<Reading | null> {
   let result: CaptureResult;
   // Whether the reading that lands is the deterministic layer's own, so
   // its inferred fields are facts about the row (pasteStamp above).
@@ -462,8 +466,8 @@ async function readEntity(e: ParsedEntity, deps: PasteDeps, loop: boolean): Prom
   // An area he TYPED (#Work) is stated, so it stands over a learned rule
   // and over whatever the model answered (rule 3, 2026-10-17).
   if (e.category) result = { ...result, category: e.category };
-  else result = await categoryFromRule(result, e.raw, deps);
-  return { result, ruleRead, kept, unsure, ...(alt ? { alt } : {}) };
+  const filed = e.category ? { result } : await categoryFromRule(result, e.raw, deps, planning);
+  return { ...filed, ruleRead, kept, unsure, ...(alt ? { alt } : {}) };
 }
 
 const cardsNamed = async (name: string, people: Pick<PeopleService, "list">) => (await people.list().catch(() => []))
@@ -512,7 +516,7 @@ function statedPlan(text: string, deps: PasteDeps): PlannedSave | null {
 function asPlanned(e: ParsedEntity, reading: Reading, unsure = reading.unsure): PlannedSave {
   const r = reading.result, inferred = reading.ruleRead ? e.inferred : reading.kept;
   return {
-    kind: r.bill ? "bill" : r.expense ? "expense" : r.kind, title: r.title, result: r, ...(unsure ? { unsure: true } : {}), ...(reading.alt ? { alt: reading.alt } : {}),
+    kind: r.bill ? "bill" : r.expense ? "expense" : r.kind, title: r.title, result: r, ...(unsure ? { unsure: true } : {}), ...(reading.alt ? { alt: reading.alt } : {}), ...(reading.by ? { by: reading.by } : {}),
     write: { raw: e.raw, ...(e.heading ? { details: e.heading } : {}), ...(inferred.length ? { inferred: [...inferred] } : {}), ...(e.personChoices ? { personChoices: e.personChoices } : {}) },
   };
 }
@@ -595,6 +599,8 @@ export async function writePlanned(p: PlannedSave, deps: PasteDeps, saved: Saved
   const { id } = applied;
   if (applied.note) deps.onBillNote?.(applied.note);
   if (!id) return "refused";
+  // The rule that chose where it went is told now that something is saved by it, once ever (rules/types.ts).
+  if (p.by && deps.rules) try { const rule = await deps.rules.resolve("capture.category", p.by); if (rule) await deps.rules.announceIfFirstUse(rule); } catch { /* it is listed under What It Remembers either way */ }
   const isBill = applied.kind === "bill";
   return done({
     id,
@@ -651,7 +657,7 @@ export async function plannedFor(e_: ParsedEntity, deps: PasteDeps): Promise<Pla
   const e = onTheClock(e_);
   const stated = statedPlan(e.raw, deps), lane = stated ?? await laneOf(e, deps);
   if (lane) return lane;
-  const reading = await readEntity({ ...e, confident: true }, deps, flagOn("memory_v1"));
+  const reading = await readEntity({ ...e, confident: true }, deps, flagOn("memory_v1"), true);
   if (!reading) return null;
   reading.result = await settled(reading.result, deps);
   return pastMidnight(e, asPlanned(e, reading, reading.result.kind === "event" && !(e.date && (e.start || e.allDay))), deps.today ?? e.date ?? "");
@@ -680,7 +686,7 @@ async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[])
     for (const e of entities) {
       const lane = await laneOf(e, deps);
       if (lane) { plan.push(lane); continue; }
-      const reading = await readEntity(e, deps, loop);
+      const reading = await readEntity(e, deps, loop, true);
       if (!reading) continue;
       const unsure = reading.unsure || (reading.result.kind === "event" && !(reading.result.date && reading.result.start));
       reading.result = await settled(reading.result, deps);

@@ -226,3 +226,16 @@ describe("all of them only read", () => {
     expect(deps.task.mock.calls.length + deps.person.mock.calls.length).toBe(2);
   });
 });
+
+// WHERE HE PUT THE LAST ONE (W8, 1 January 2027). The rule is read for a task, an event, a reminder and a note the model named no area for, and is named on it.
+describe("an area he put right before, on what the model makes", () => {
+  const filedBy = async (words: string) => (/elite squad/i.test(words) ? { id: "a-work", name: "Work", by: "Elite Squad" } : null);
+  const ruled = { task: async () => null, person: async () => null, today: () => TODAY, filedBy } satisfies ProposeDeps;
+  it("a task", async () => {
+    expect(await makeProposers(ruled).create_task({ text: "Order tape for Elite Squad" })).toMatchObject({ kind: "save", names: { "a-work": "Work" }, plan: [{ kind: "task", title: "Order tape for Elite Squad", by: "Elite Squad", result: { category: "a-work" } }] });
+    expect(await makeProposers(ruled).create_task({ text: "Order tape" })).toEqual({ kind: "create_task", text: "Order tape" });
+  });
+  it("a reminder", async () => {
+    expect(await makeProposers(ruled).create_reminder({ text: "Text the Elite Squad parents", date: "2026-10-28", time: "09:00" })).toMatchObject({ plan: [{ by: "Elite Squad", result: { category: "a-work" } }] });
+  });
+});

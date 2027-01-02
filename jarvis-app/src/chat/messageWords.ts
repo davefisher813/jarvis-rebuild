@@ -119,10 +119,18 @@ export function toEach(line: string, people: readonly Person[]): string[] | null
   return lines.every((l) => !!readMessage(l, people)?.body) ? lines : null;
 }
 
+/** What goes with "you" is not what goes with "he": "what he wants to eat" is "what you want to eat", "where he is" is "where you are", and "if it works for him" is
+ *  for the one it is said to (2 January 2027: "Can you let me know what you wants to eat?" was put in front of him to send). */
+const MID = "(?:(?:still|really|actually|even|ever|always|usually|normally|also|just|only|already|never|probably)\\s+)*", HE_DOES = new RegExp(`\\b(?:he|she)\\s+(${MID})([a-z]+(?:['\u2019]t)?)\\b`, "gi"), HE_IS = /\b(?:he|she|they)(?:\s+(?:is|are)|['\u2019](?:s|re))(?=\s*$)/gi;
+const WITH_YOU: Record<string, string> = { has: "have", does: "do", was: "were", goes: "go", hasnt: "haven't", doesnt: "don't", wasnt: "weren't", isnt: "aren't" };
+const withYou = (verb: string): string => WITH_YOU[verb.toLowerCase().replace(/['\u2019]/, "")] ?? (/^(?:is|his|this|us|as|yes|always|perhaps|sometimes|plus)$/i.test(verb) || /ss$/i.test(verb) || !/s$/i.test(verb) ? verb : /(?:ss|sh|ch|x|zz|o)es$/i.test(verb) ? verb.slice(0, -2) : /[^aeiou]ies$/i.test(verb) ? `${verb.slice(0, -3)}y` : verb.slice(0, -1));
+const toTheirFace = (s: string, all_: string): string => s.replace(HE_IS, "you are").replace(HE_DOES, (all, mid: string, verb: string) => (/^is$/i.test(verb) ? all : `you ${mid}${withYou(verb)}`))
+  .replace(new RegExp(`\\b(for|with|by)\\s+(?:${/\bhe\b/i.test(all_) ? "him" : /\bshe\b/i.test(all_) ? "her" : "him|her|them"})(?=\\s*$|[,.?!])`, "gi"), "$1 you");
+
 /** "If she can do 6 instead", turned to face them: "Can you do 6 instead?". What cannot be turned cleanly keeps its own words behind "Can you let me
  *  know". "About the trip" is something to bring up, not words to send, so it is not claimed. */
 export function askedOf(rest: string): string | null {
-  const t = rest.trim().replace(/[.!?]+$/, ""), you = (s: string) => s.replace(/\b(?:he|she|they)(?:'s|\u2019s| is| are|'re|\u2019re)\b/gi, "you're").replace(/\b(?:he|she|they)\b/gi, "you").replace(/\b(?:his|their|her(?=\s+[a-z]))\b/gi, "your");
+  const t = rest.trim().replace(/[.!?]+$/, ""), you = (s: string) => toTheirFace(s, t).replace(/\b(?:he|she|they)(?:'s|\u2019s| is| are|'re|\u2019re)\b/gi, "you're").replace(/\b(?:he|she|they)\b/gi, "you").replace(/\b(?:his|their|her(?=\s+[a-z]))\b/gi, "your");
   const to = /^to\s+(?!me\b)(.+)$/i.exec(t);
   if (to) return asSent(`can you ${you(to[1]!)}`);
   const m = /^(?:if|whether)\s+(?:or not\s+)?(.+)$/i.exec(t);
@@ -146,6 +154,11 @@ const INVITE = /^(?:please\s+|can you\s+|could you\s+)*invite\s+(.+?)\s+(?:to|ov
 const invited = (raw: string): string => { const m = INVITE.exec(raw.trim()); return m && !/\b(?:event|calendar|practice group)\b/i.test(m[2]!) ? `text ${m[1]} do you want to come to ${m[2]}?` : raw; };
 /** "Email Greg when is the bracket coming out. keep it short", "text Kim I'm late, make it nice": how it is to be said, and no part of what is said. */
 const HOW_SAID = /(?<=\S)\s*(?:[,.;!?]+|\s(?:and|but|just))\s*(?:(?:and|but|just|please|try\s+to)\s+)*(?:(?:keep|make|have)\s+(?:it|that|this)(?:\s+(?:all|sound|sounding|super|really|very|pretty|real|a\s+(?:little|bit)(?:\s+bit)?|kind\s+of|kinda))*\s+(?:short|quick|brief|simple|nice|friendly|polite|professional|formal|casual|light|warm|sweet|firm|funny|direct|to\s+the\s+point|upbeat|positive|respectful|low\s+key)(?:(?:\s+and\s+|\s*,\s*)(?:short|quick|brief|simple|sweet|nice|friendly|polite|professional|casual|light|warm|firm|direct|to\s+the\s+point))*|(?:be|sound)\s+(?:nice|friendly|polite|professional|brief|quick|firm|casual)(?:\s+about\s+it)?|short\s+and\s+sweet|nothing\s+(?:long|fancy|crazy)|(?:one|a|two)\s+(?:line|sentence|sentences|lines)(?:\s+is\s+fine)?)\s*[.!]*$/i;
+/** "Tell Kim if I'm late", "text Kim when I get there": the same. "When I'm free" is a thing to tell her, and his calendar has it. */
+const WHEN_I = /^(?:if|once|when|whenever|unless|as\s+soon\s+as)\s+(?:i|we)(?:['\u2019](?:m|re)|\s+(?:am|are|get|leave|finish|see|hear|know|go|don['\u2019]?t|can['\u2019]?t|have\s+to|need\s+to|land|arrive))\b(?!.*\b(?:free|available|open|around)\b)[^,;.?!]*[.!]*$/i;
+/** "If she can come Saturday", said of a text to her, is what to ask her. */
+const IF_THEY = /^(?:if|whether)\s+(?:he|she|they)(?:\s+(?:can|could|will|would|wants?|needs?|likes?)|(?:['\u2019](?:s|re)|\s+is|\s+are)\s+(?:still\s+)?(?:coming|free|available|around|good|ok(?:ay)?|able|up\s+for|down))\b/i;
+const ONLY_WHEN = /^(?:if|once|when|whenever|unless|as\s+soon\s+as)\s+(?!(?:he|she|they|you|we|i)\b|(?:he|she|they|you|we|i)['\u2019])(?:(?:the|my|our|a|an|his|her|their)\s+)?[\w'\u2019-]+(?:\s+[\w'\u2019-]+)*?\s+(?:is|are|gets?|goes|comes?|cancels?|calls?|says?|falls?|shows?|ends?|starts?|runs?|needs?|wants?|does(?:\s+not|n['\u2019]?t)?|do(?:\s+not|n['\u2019]?t)|is(?:\s+not|n['\u2019]?t)|has(?:\s+not|n['\u2019]?t)?|have)\b[^,;.?!]*[.!]*$/i;
 export function readMessage(raw_: string, people: readonly Person[], o: { changed?: boolean } = {}): MessageAsk | null {
   const raw = invited(/^\s*(?:(?:please|can\s+you|could\s+you)\s+)*(?:text|email|message|tell|send|write|draft|shoot|reply|let)\b/i.test(raw_) ? raw_.replace(HOW_SAID, "") : raw_);
   const t_ = raw.trim().replace(/\s+/g, " ").replace(POLITE, ""), nudge = REMIND_THEM.exec(t_), called = nudge ? nudge[1]!.replace(/^(?:the|my|our)\s+/i, "") : "";
@@ -168,10 +181,15 @@ export function readMessage(raw_: string, people: readonly Person[], o: { change
     if (two && NO_NAME.test(two[2]!)) { to = two[1]!; rest = `${two[2]!} ${cut[2]!}`; } else { to = cut[1]!; rest = cut[2]!; }
   }
   rest = rest.trim().replace(/^[,:]\s*/, "").replace(reply ? /^by\s+(?:text|e-?mail)\s*/i : /$^/, "");
+  // "Text Marco if practice gets cancelled" says when, and not one word of what to say: it is a thing to do then, and not a text that reads "If practice gets cancelled".
+  // "Text Kim if she can come" is what to ask her.
+  if (kind && kind !== "let" && !write && (ONLY_WHEN.test(rest) || WHEN_I.test(rest))) return null;
   // A reply goes the way they can be reached: by email where there is an address, unless he says text.
   const medium: MessageAsk["medium"] = kind === "email" || (reply && !/\btext\b/i.test(t) && (who?.people ?? []).some((p) => p.data.email)) ? "email" : "text";
   // "The parents" stands in the middle of what is said about it: Text the Parents.
   const name = group ? titleCase(`to ${to.trim()}`).replace(/^To\s+/, "") : titleCase(to);
+  const whether = kind && kind !== "let" && !write && IF_THEY.test(rest) ? askedOf(rest) : null;
+  if (whether) return { medium, people: who?.people ?? [], to: name, body: whether };
   if (asks) { const q = askedOf(rest); return q ? { medium: (who?.people ?? []).some((p) => p.data.phone) || !(who?.people ?? []).some((p) => p.data.email) ? "text" : "email", people: who?.people ?? [], to: name, body: q } : null; }
   if (reply && !rest) return who ? { medium, people: who.people, to: titleCase(to), write: true } : null;
   // "Text Marco to bring the cones" is said to Marco. "Text Marco to confirm" is what the text is for, and that is his to do.

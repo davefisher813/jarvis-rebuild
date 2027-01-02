@@ -99,8 +99,36 @@ function arithmetic(q: string, dollars: boolean): string[] | null {
   return v === null ? null : [put(v), `${lineCase(words.replace(/\s*\*\s*/g, " × ").replace(/\s*\/\s*/g, " ÷ ").replace(/\s{2,}/g, " "))}`];
 }
 
+// ---- SAID AS PEOPLE SAY IT (2 January 2027) ----
+//
+// "The hotel was 640, split it 4 ways" was "Got it", and "how much is that each for 4 of us", said after it, was answered with his bills. "60 a lesson and I do 12 lessons, how
+// much is that", and how long it is from one clock to another, were past it too.
+const COUNT = "(\\d{1,3}|two|three|four|five|six|seven|eight|ten)", SAY_EACH = "(?:how much (?:is|would) (?:that|it)(?: be)?|what is (?:that|it)|that is how much|how much)";
+const BILL_SPLIT = [new RegExp(`^(?:the |my |our |a )?[a-z][a-z' -]{1,30}? (?:was|is|came to|comes to|cost|costs) ${N}(?: dollars?| bucks?)?[,;. ]+(?:so |and )?(?:split (?:it|that) |divide (?:it|that) )(?:(?:up )?(?:between|among|by) )?${COUNT}(?: ways| people| of us)?$`),
+  new RegExp(`^(?:split|divide) (?:the |my |our |a )?[a-z][a-z' -]{1,30}? (?:(?:between|among|by) )?${COUNT}(?: ways| people| of us)?[,;. ]+(?:it|that) (?:was|is|came to|comes to|cost|costs) ${N}(?: dollars?| bucks?)?$`),
+  new RegExp(`^(?:the |my |our |a )?[a-z][a-z' -]{1,30}? (?:was|is|came to|comes to|cost|costs) ${N}(?: dollars?| bucks?)?[,;. ]+(?:so |and )?${SAY_EACH} each (?:for|with|between|among|if (?:there are|it is)) ${COUNT}(?: of us| people| ways)?$`)];
+const EACH_OF = new RegExp(`^(?:(?:if |so |say )?(?:i |we )?(?:charge|get|make|pay|am paid|got|earn|sell(?: them)? (?:for|at)) )?${N}(?: dollars?| bucks?)? (?:a|an|per|each|for each|every) ([a-z]+)[,;. ]+(?:and |times |for |with |at |if )?(?:(?:i |we )?(?:do|did|teach|taught|sell|sold|have|had|work|worked|run|ran|book|booked|give|gave) )?${COUNT} (?:of them|[a-z]+)(?:[,;. ]+(?:so )?(?:${SAY_EACH}|what does that (?:come|add up) to|total)(?: total| altogether| in all)?)?$`);
+const AT_EACH = new RegExp(`^(?:what is |how much is |how much are |how much would )?${COUNT} [a-z]+ (?:at|for|times) ${N}(?: dollars?| bucks?)? (?:each|apiece|a piece|per [a-z]+|an? [a-z]+)(?: be)?$`);
+const SPAN = /^(?:how (?:long|many hours|much time) (?:is (?:it|that|there)|are there) (?:from|between)|what is the time between) (\d{1,2})(?::(\d{2}))? ?(am|pm)? (?:to|until|till|and) (\d{1,2})(?::(\d{2}))? ?(am|pm)?$/;
+const many = (w: string) => Number(w) || PEOPLE[w]!;
+function plainly(q: string): string[] | null {
+  for (const [i, re] of BILL_SPLIT.entries()) {
+    const m = re.exec(q), total = m && (i === 1 ? num(m[2]!, m[3]) : num(m[1]!, m[2])), ways = m ? many(i === 1 ? m[1]! : m[3]!) : 0;
+    if (total && ways > 1) return [`${cash(total / ways)} Each`, `${cash(total)} Split ${ways} Ways`];
+  }
+  const e = EACH_OF.exec(q), a = e ? null : AT_EACH.exec(q), one = e ? num(e[1]!, e[2]) : a ? num(a[2]!, a[3]) : 0, n = e ? many(e[4]!) : a ? many(a[1]!) : 0;
+  if (one && n) return [cash(one * n), `${n} \u00d7 ${cash(one)}`];
+  const s = SPAN.exec(q);
+  if (!s) return null;
+  // With no morning or evening said, the second is the next time that clock comes round after the first.
+  const at = (h: string, m: string | undefined, half: string | undefined) => (Number(h) % 12 + (half === "pm" ? 12 : 0)) * 60 + Number(m ?? 0), from = at(s[1]!, s[2], s[3] ?? s[6]), to = at(s[4]!, s[5], s[6] ?? s[3]), day = s[3] || s[6] ? 1440 : 720;
+  if (Number(s[1]) > 23 || Number(s[4]) > 23) return null;
+  const mins = (((to - from) % day) + day) % day, h = Math.floor(mins / 60), left = mins % 60;
+  return mins ? [[h ? `${h} ${h === 1 ? "Hour" : "Hours"}` : "", left ? `${left} ${left === 1 ? "Minute" : "Minutes"}` : ""].filter(Boolean).join(" ")] : null;
+}
+
 /** What a sum comes to, in the app's own words. Null: it is not one, or not one that reads whole. */
 export function sum(question: string): string[] | null {
   const q = question.replace(/^(?:hey |ok |so )*/, "").replace(/\s+/g, " ").trim(), dollars = /\$|\bdollars?\b|\bbucks\b/.test(q);
-  return /\d|\b(?:half|third|quarter|a|an|one)\b/.test(q) ? convert(q) ?? shares(q, dollars) ?? arithmetic(q, dollars) : null;
+  return /\d|\b(?:half|third|quarter|a|an|one)\b/.test(q) ? convert(q) ?? shares(q, dollars) ?? plainly(q) ?? arithmetic(q, dollars) : null;
 }

@@ -69,6 +69,8 @@ const ON_MY_LIST = /\s(?:to|on|onto|in|into)\s+(?:my|the)\s+(?:list|to-?do(?:s|\
 /** Said OF the thing: "Get a Haircut's Gotta Be", "The Insurance One's Gotta Be Top Priority". */
 const SAID_OF_IT = /(?:'s|\sis|\sare|\swas|\swere|\sneeds?\s+to|\shas\s+to|\shave\s+to)\s+(?:gotta|gonna|going\s+to|got\s+to|supposed|the\s+same|top|due|done|over|off|on\s+(?:the|my)|now|not|at|in|like|been|a|an|perfect|great|fine|good)(?=\s|$)|'s\s+gotta(?=\s|$)/;
 const DAY_LEFT = /(?:^|\s)(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|today|tonight|tomorrow|tmrw|(?:on|by|starting|until|till|this|next|every)\s+(?:the\s+)?(?:\d+(?:st|nd|rd|th)|first|second|third|week|month|morning|afternoon|evening|night|day)|\d+(?::\d\d)?\s?(?:am|pm)|noon)(?=\s|$)/;
+/** "Call Kim About Friday", at 3: the day is what it is about. */
+const ABOUT_A_DAY = /(?<=\S)\s+(?:about|re|regarding)\s+(?:(?:this|that|next|last)\s+)?(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|tonight)(?:\s+(?:morning|afternoon|evening|night))?$/;
 /** An order about something he has is what to do with it, and never what something new is called: "Slide the Lesson with Owen to Same Time". */
 const IS_AN_ORDER = /^(?:scrap|cancel|delete|remove|erase|slide|move|push|bump|shift|reschedule|switch|change|swap|kill|undo|rename|mark|forget|skip|snooze|pause|silence|mute)\s+(?:the|my|our|that|this|it|those|these|all|both|every)(?=\s|$)/;
 /** What it was, or what it cost, said inside the name: "Gas Was Fifty One". */
@@ -83,7 +85,7 @@ export function odd(name: string, kind: Kind, own: readonly string[] | null = []
   // What a note is called is only its label: every word of it is inside.
   if (kind === "note") return null;
   if ((kind === "event" || kind === "task") && aScrap(name, kind)) return "half";
-  if (ENDS_OPEN.test(t) && !(verb && ASKS_WHAT.test(t)) && !/\b(?:check|sign|log|drop|move|turn|set|try|follow|put)(?:\s\S+)?\s(?:in|on|up|out|off)$/.test(t)) return "half";
+  if (ENDS_OPEN.test(t) && !(verb && ASKS_WHAT.test(t)) && !/\s(?:see|saw|meet|call|text|ask|tell|thank|help|remind|email|hear\s+from|talk\s+to|speak\s+to)\s+her$/.test(t) && !/\b(?:check|sign|log|drop|move|turn|set|try|follow|put)(?:\s\S+)?\s(?:in|on|up|out|off)$/.test(t)) return "half";
   if (TO_APP.test(t.replace(/^\S+/, "x")) || ON_MY_LIST.test(t)) return "half";
   const not = kind === "event" || kind === "task" || kind === "ring" ? doubtName(name, kind, { own, verb }) : null;
   if (not === "half") return not;
@@ -92,7 +94,7 @@ export function odd(name: string, kind: Kind, own: readonly string[] | null = []
   if (TALK_IN.test(t) || (BECAUSE.test(t) && !(act && n <= 10))) return "half";
   if (SPEAKS.test(t) && !act) return "half";
   if ((kind === "event" || kind === "thing" || kind === "place" || kind === "who") && (n > 8 || /,\s*\S+\s/.test(t))) return "some";
-  if ((kind === "event" || kind === "thing") && (DAY_LEFT.test(t) || IS_AN_ORDER.test(t))) return "some";
+  if ((kind === "event" || kind === "thing") && (DAY_LEFT.test(t.replace(ABOUT_A_DAY, "")) || IS_AN_ORDER.test(t))) return "some";
   if (kind === "task" && /^(?:skip|snooze|pause|silence|mute)\s+(?:the|my|our)\s/.test(t)) return "half";
   if (kind === "place" && n > 5) return "half";
   return not;
@@ -131,6 +133,9 @@ function named(r: Read, own: readonly string[] | null): Doubt | null {
  *  remember is his, whatever is in it. */
 const HAS_A_DAY = /\b(?:mon|tues?|wed(?:nes)?|thur?s?|fri|sat(?:ur)?|sun)(?:day)?s?\b|\b(?:today|tonight|tomorrow)\b/, HAS_AN_HOUR = /\b\d{1,2}(?::\d\d)?\s*(?:am|pm)\b|\b\d{1,2}(?::\d\d)?\s*(?:-|to)\s*\d{1,2}(?::\d\d)?\b|\bat\s+\d/, HE_HAS_TO = /,\s*(?:(?:and|but|so|then)\s+)?(?:i|we)(?:'ve)?\s+(?:still\s+)?(?:gotta|have\s+to|got\s+to|need\s+to|should|must|better)\s+\S/, KNOW_IT = /\b(?:remember|fyi|know|note|keep|always|every|usually)\b/;
 const moreThanAFact = (p: Part): boolean => { const t = flat(p.text); return p.read.kind === "do" && p.read.jobs.length === 1 && p.read.jobs[0]!.content.kind === "remember" && ((/,\s*\S/.test(t) && HAS_A_DAY.test(t) && HAS_AN_HOUR.test(t)) || HE_HAS_TO.test(t) || ordersToo(p.text)) && !KNOW_IT.test(t); };
+/** "No calls before 10 tomorrow", "nothing after 3 Friday": an hour it is NOT to be at, and it was put on his calendar at that hour, called No Calls (2 January 2027). */
+const NOT_AT_ALL = /^(?:(?:and|so|but|please|ok|okay)[,\s]+)*(?:no|nothing|don't|do\s+not|not|never)\b[^,;.]*?\b(?:before|after|until|till|til|past|(?:earlier|later)\s+than)\s+(?:noon|midnight|\d)/;
+const ruledOut = (p: Part): boolean => p.read.kind === "do" && p.read.jobs.some((j) => j.content.kind === "save" && j.content.plan.some((x) => x.kind === "event")) && NOT_AT_ALL.test(flat(p.text));
 /** "Kim likes oat milk. Buy cones": one thing to know and one thing to do, with a full stop between them. */
 function ordersToo(text: string): boolean { const s = text.split(/(?<=[.!?])(?<!\b(?:dr|mr|mrs|ms|st|vs|no)\.)\s+/i).filter((x) => /[a-z]/i.test(x)); return s.length > 1 && s.some((x) => asksOf(x) && !/\b(?:if|when|unless|in\s+case)\b/i.test(x)); }
 
@@ -140,20 +145,30 @@ function ordersToo(text: string): boolean { const s = text.split(/(?<=[.!?])(?<!
 const DID: Record<string, string> = { bought: "buy", paid: "pay", sent: "send", took: "take", got: "get", made: "make", went: "go", did: "do", wrote: "write", brought: "bring", left: "leave", found: "find", gave: "give", told: "tell", met: "meet", ran: "run", saw: "see", spoke: "speak", sold: "sell", built: "build", threw: "throw", kept: "keep", held: "hold", lost: "lose", won: "win", drove: "drive", ate: "eat", hung: "hang", swept: "sweep", fed: "feed", grabbed: "get", picked: "get", mailed: "send", handed: "give", hung_up: "hang", dropped: "drop" };
 const base = (w: string): string => stem(DID[w] ?? w);
 /** Who told him, and how he comes to be saying it: "Kim called and said", "note to self", "on second thought". */
-const ON_THE_WAY = /\bsame\s+(?:time|place|spot|hour|slot|everything)(?:[,\s]+(?:and\s+)?(?:the\s+)?(?:same\s+)?(?:time|place|spot))?\b|\b(?:note\s+to\s+self|on\s+second\s+thought|for\s+(?:the\s+)?record|heads\s+up|good\s+news|bad\s+news|change\s+of\s+plans?|new\s+plan|for\s+good|from\s+now\s+on|going\s+forward|permanently|(?:keep|make)\s+(?:it|that|this)\s+(?:short|brief|quick|simple))\b/g;
+const ON_THE_WAY = /\bsame\s+(?:time|place|spot|hour|slot|everything)(?:[,\s]+(?:and\s+)?(?:the\s+)?(?:same\s+)?(?:time|place|spot))?\b|\b(?:note\s+to\s+self|on\s+second\s+thought|for\s+(?:the\s+)?record|heads\s+up|good\s+news|bad\s+news|change\s+of\s+plans?|new\s+plan|for\s+good|from\s+now\s+on|going\s+forward|permanently|(?:keep|make)\s+(?:it|that|this)\s+(?:short|brief|quick|simple)|(?:(?:that|which)\s+)?(?:they|he|she)\s+gave\s+(?:me|us)|works?\s+(?:for\s+(?:me|us)|better|best|fine)|though)\b/g;
 const WHO_SAID = /^(?:(?:so|and|ok|okay|oh|hey|also|just|apparently)[,\s]+)*(?:(?:the|my|our)\s+)?[\w'-]+(?:\s+[\w'-]+)?\s+(?:(?:just|finally|already|also)\s+)*(?:said|says|told\s+(?:me|us)|called|texted|emailed|messaged|wrote|sent|moved|changed|switched|pushed|bumped|cancel+ed|postponed|rescheduled|booked|scheduled|wants|needs|asked|confirmed|is|are|has|got)\b/;
 /** Told from another thing, which gives the hour and is no part of this one: "after practice", "the night before the tournament". */
 const ANCHOR = /\b(?:before|after|until|till|by|during|when|once|while)\s+(?:(?:the|my|our|i|we|he|she|they|kim's)\s+)*([\w'-]+(?:\s+[\w'-]+){0,2})/g;
 
 /** How he asks for a thing he deleted or finished to be as it was. It is all in the thing being there again. */
 const WANTED_BACK = /\b(?:un-?(?:delete|trash|erase|finish|check|tick|complete|mark)(?:e?d)?|re-?open|restore|recover|retrieve|(?:from|out\s+of|in)\s+(?:the\s+|my\s+)?(?:trash|bin|recently\s+deleted)|(?:delet|trash|eras|remov)ed)\b/g;
+/** What is open again is exactly what was not done: "I never bought the milk", "turns out I haven't finished it". */
+const NOT_DONE = /\b(?:(?:did|do|have|has|is|are|was)(?:n't|nt|\s+not)|never|not|yet)\b/g;
+/** "Never mind the second one", "don't call the plumber": it is off his list, and that is what he said. */
+const LEFT_OFF = /^(?:(?:and|so|oh|ok|okay|actually)[,\s]+)*(?:never\s?mind(?:\s+about)?|don't|do\s+not|no\s+need\s+to|forget(?:\s+about)?|scratch|skip|(?:but\s+)?(?:not|except(?:\s+for)?|minus|besides|excluding))[,\s]+/;
+const isGone = (r: Read): boolean => r.kind === "do" && r.jobs.length > 0 && r.jobs.every(({ content: c }) => c.kind === "delete_tasks" || c.kind === "cancel_events" || c.kind === "delete_record");
 const isBack = (r: Read): boolean => r.kind === "do" && r.jobs.length > 0 && r.jobs.every(({ content: c }) => c.kind === "restore" || (c.kind === "edit" && c.set.act === "reopen"));
 /** Every date in what came of a line. */
 const datesIn = (r: Read): string[] => (r.kind === "do" ? [...JSON.stringify(r.jobs).matchAll(/\b20\d\d-\d\d-\d\d\b/g)].map((m) => m[0]) : []);
+/** How many of his things a change is made to. */
+export const howMany = (jobs: readonly ProposalContent[]): number => jobs.reduce((n, c) => n + (c.kind === "edit" ? c.items.length : c.kind === "delete_tasks" ? c.tasks.length : c.kind === "cancel_events" ? c.events.length : 1), 0);
+/** "Numbers 1 and 3": places in the list he was just shown (pointing.ts). They are in it when as many things are changed. */
+export const PLACES = /\bnumbers?\s+\d{1,2}(?:\s+and\s+\d{1,2})*\b/g;
+const asPlaces = (text: string, r: Read): string => { const n = r.kind === "do" ? howMany(r.jobs.map((j) => j.content)) : 0; return n ? text.replace(PLACES, (m) => (m.match(/\d+/g)!.length === n ? " " : m)) : text; };
 /** What he said in this piece of his line that nothing coming of it holds. `own`: what his own things and people are called. */
 export function leftOver(p: Part, own: readonly string[] = []): string[] {
   // A day he named is there as its date: "on Mother's Day" is May 9.
-  const text = withoutNamedDays((isBack(p.read) ? flat(p.text).replace(WANTED_BACK, " ") : flat(p.text)).replace(ON_THE_WAY, " "), datesIn(p.read)), has = [...new Set(wordsIn(says(p.read)).flatMap((w) => (w.includes("-") ? [w, ...w.split("-").filter(Boolean)] : [w])).map(base))];
+  const text = withoutNamedDays(asPlaces(isBack(p.read) ? flat(p.text).replace(WANTED_BACK, " ").replace(NOT_DONE, " ") : isGone(p.read) ? flat(p.text).replace(LEFT_OFF, "") : flat(p.text), p.read).replace(ON_THE_WAY, " "), datesIn(p.read)), has = [...new Set(wordsIn(says(p.read)).flatMap((w) => (w.includes("-") ? [w, ...w.split("-").filter(Boolean)] : [w])).map(base))];
   const who = WHO_SAID.exec(text)?.[0] ?? "", let_go = new Set(wordsIn(who).map(base)), his = own.map((n) => wordsIn(n).map(base));
   for (const m of text.matchAll(ANCHOR)) for (const w of wordsIn(m[1]!)) if (his.some((n) => n.includes(base(w)))) let_go.add(base(w));
   return [...new Set(loaded(text).filter((w) => { const b = base(w); return !let_go.has(b) && !SMALL.has(b) && !has.some((h) => alike(h, b)); }))];
@@ -249,7 +264,7 @@ export function short(line: string, parts: readonly Part[], own: readonly string
   if (wantsFound(parts)) return { half: true, one: true, some, never, lost: [], why: ["he wants it looked up"] };
   for (const [i, p] of parts.entries()) {
     if (!is(p) || p.chain) continue;
-    const d = putAway(p) || priced(p, line) || moreThanAFact(p) ? "half" : named(p.read, own), left = !d && p.read.kind === "do" && !p.read.whole ? leftOver(p, own ?? []) : [];
+    const d = putAway(p) || priced(p, line) || moreThanAFact(p) || ruledOut(p) ? "half" : named(p.read, own), left = !d && p.read.kind === "do" && !p.read.whole ? leftOver(p, own ?? []) : [];
     if (d === "half") return { half: true, some, never, lost: [], why: [`the name of it: ${p.text}`] };
     if (d && own && p.read.kind === "do" && p.read.jobs.some((j) => j.content.kind === "save" && j.content.plan.some((x) => x.kind === "task" && doneToHis(x.title, own)))) never.add(i);
     const not = d ? null : p.read.kind === "answer" ? (notFound(p) ? "not found" : null) : unmet(p, line);

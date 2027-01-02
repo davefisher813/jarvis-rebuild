@@ -6,16 +6,19 @@ import { asked, at, brief, buttons, diff, drawn, nameOf, open, paste, record, re
 import { expect, it } from "vitest";
 import { OPEN } from "./open.test.kit";
 import { OUT } from "./bench.test.kit";
+import { lateWords } from "../../box/keep";
 export type Exp = [type: string, name: RegExp, fields?: Record<string, unknown>];
 export type Turn = string | { paste: string; typed?: string } | { tap: RegExp } | { twice: RegExp } | { when: string } | { ai: boolean } | { reopen: true } | { double: string }
   | { model: ReturnType<typeof answers>[] } | { do: (x: typeof s) => Promise<unknown>; why: string } | { maybe: RegExp } | { killed: true } | { wait: number }
   /** Edit and Resend from the message's own menu: the newest line of his that has `of` in it, changed to `resend` and sent. `keep`: he taps Keep Both first. */
-  | { resend: string; of: RegExp; keep?: true };
+  | { resend: string; of: RegExp; keep?: true }
+  /** He talks: these are the words as his phone wrote them down, and `send` is what he makes of them in the box before he taps Send. */
+  | { heard: string; send?: string };
 export interface Scn { id: string; g: string; t: string; ways?: Way[]; when?: string; seed?: "plain" | "none" | ((x: typeof s) => Promise<unknown>); turns: Turn[];
   add?: Exp[]; change?: Exp[]; remove?: RegExp[]; /** Asking, or handing it on, with nothing saved is also right. */ ask?: true; /** What else the line saves is not what is graded here. */ anyNew?: true; says?: RegExp; never?: RegExp; mk?: () => Store }
 export { answers, calls };
 /** What an ordinary person has: four tasks, three events, four people, a note. */
-async function plain(x: typeof s) {
+export async function PLAIN(x: typeof s) {
   for (const t of ["Finish the monthly report", "Call the plumber", "Email Jesse about Friday", "Buy milk"]) await x.tasks.createTask(t);
   await x.schedule.createEvent("Dinner with Marco", { date: "2026-12-27", start: "19:00" }); await x.schedule.createEvent("Team Practice", { date: "2026-12-28", start: "17:00" }); await x.schedule.createEvent("Session with Kim", { date: "2026-12-27", start: "10:00" });
   for (const p of [{ name: "Jesse Reed" }, { name: "Jesse Miller" }, { name: "Marco Diaz", phone: "555-201-3344" }, { name: "Kim Lee", email: "kim@example.com" }]) await x.people.create(p as never);
@@ -58,7 +61,7 @@ export function grade(c: Scn, a: Rec[], b: Rec[], reads: string[], quiet = false
 const rx = (r: RegExp) => screen.queryAllByRole("button", { name: r }).filter((b) => !(b as HTMLButtonElement).disabled);
 export async function play(c: Scn, way: Way) {
   await open(way, { ...(c.when ? { when: c.when } : {}), seed: false, ...(c.mk ? { store: c.mk() } : {}) });
-  if (!c.seed || c.seed === "plain") await act(async () => { await plain(s); });
+  if (!c.seed || c.seed === "plain") await act(async () => { await PLAIN(s); });
   if (typeof c.seed === "function") await act(async () => { await (c.seed as (x: typeof s) => Promise<unknown>)(s); });
   const a = await snap(), reads: string[] = [], steps: object[] = []; let prev = a;
   for (const t of c.turns) {
@@ -89,6 +92,13 @@ export async function play(c: Scn, way: Way) {
         got = drawn().slice(-2).map(words).join(" | ");
       }
     }
+    else if ("heard" in t) {
+      said = `[talks] ${t.heard}${t.send ? ` [in the box, he makes it] ${t.send}` : ""}`;
+      const box = await screen.findByRole<HTMLTextAreaElement>("textbox");
+      await act(async () => { lateWords(`chat:${me()}`, t.heard); });
+      const landed = box.value;
+      got = `[in the box: ${landed}] ${await say(t.send ?? landed)}`;
+    }
     else if ("model" in t) { said = "[stand-in model is told what to answer next]"; script(...t.model); }
     else { said = `[${t.why}]`; await act(async () => { await t.do(s); }); await wait(60); }
     reads.push(got);
@@ -99,12 +109,13 @@ export async function play(c: Scn, way: Way) {
   const b = await snap(), st = steps as any[], lastSaid = st.filter((x) => !/^\[(?!paste)/.test(x.said)).at(-1), talk = st.filter((x) => !/^\[(?!paste)/.test(x.said)).length;
   return { ...grade(c, a, b, reads, talk > 1 && !!lastSaid && !lastSaid.added && !lastSaid.changed && !lastSaid.removed), steps, asked: asked() };
 }
-/** Every line once, with the AI off unless it says otherwise. STRESS_ALL=1: every way it lists. STRESS_ONLY: a pattern on the ids.
+/** Every line once, with the AI off unless it says otherwise. STRESS_ALL=1: every way it lists, which is off, unreachable, and on with an AI that says nothing: what the
+ *  app is sure of it does by itself, and never waits to be told (2 January 2027). One that is the AI's to read says so with its own `ways`. STRESS_ONLY: a pattern on the ids.
  *  One in OPEN (open.test.kit.ts) is known to be wrong and is run and recorded, not failed. STRESS_STRICT=1 also fails one in OPEN that is right now, so it is taken out. */
 export function runAll(list: Scn[], part = Number(process.env.PART ?? 0), of = Number(process.env.OF ?? 1)) {
   const only = process.env.STRESS_ONLY ? new RegExp(process.env.STRESS_ONLY) : null, all = !!process.env.STRESS_ALL, strict = !!process.env.STRESS_STRICT;
   list.filter((c) => !only || only.test(c.id)).forEach((c, i) => { if (i % of !== part) return;
-    const ways = c.ways ?? (["off", "unreachable"] as Way[]);
+    const ways = c.ways ?? (["off", "unreachable", "on"] as Way[]);
     for (const way of all ? ways : ways.slice(0, 1)) it(`${c.id} · ${c.t} (${way})`, { timeout: 60_000, retry: OUT ? 0 : 2 }, async () => {
       const got = await play(c, way), right = got.verdict.startsWith("PASS"), known = OPEN.has(`${c.id} ${way}`);
       record({ id: c.id, g: c.g, t: c.t, way, ...got });

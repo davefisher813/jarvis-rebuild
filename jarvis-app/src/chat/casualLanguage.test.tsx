@@ -84,6 +84,8 @@ function said(w: W): string | null {
     if (d.done === true) return `done|${name}`;
     return "due" in d ? `due|${name}|${d.due ?? ""}` : null;
   }
+  // Words added to a note he has: which note, and what it holds now.
+  if (w.type === "note" && w.op !== "create" && !("deletedAt" in d && d.deletedAt) && ("doc" in d || "blocks" in d)) return `intonote|${name}|${JSON.stringify(d.doc ?? d.blocks).replace(/\|/g, " ")}`;
   // A note put in the Trash keeps its record and gets a date on it (his 30 days).
   if (w.type === "note") return w.op === "create" ? "note" : "deletedAt" in d && d.deletedAt ? `delnote|${name}` : `note-${w.op}`;
   if (w.type === "money_tx") return w.op === "create" ? `expense|${d.merchant ?? d.name}` : `money-${w.op}`;
@@ -114,6 +116,7 @@ function fits(alt: string, wrote: string[], answered: boolean, asked: boolean): 
   if (k === "event") return wx === labelDay(x) && wy === y;
   if (k === "task") return (!x || wx === labelDay(x)) && (!y || wy === y);
   if (k === "due") return wx === labelDay(x);
+  if (k === "intonote") return wx.toLowerCase().includes(x.toLowerCase());
   if (k === "remind") return x === "any" ? true : x === "morning" ? wx >= "05:00" && wx <= "11:00" : wx === x;
   if (k === "move") return wx === x;
   return true;

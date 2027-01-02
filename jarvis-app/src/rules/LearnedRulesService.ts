@@ -7,6 +7,12 @@ import { inferred, needsReview, scopeWords } from "./scope";
 import { getKeepLearning } from "../ai/levelStore";
 import { showToast } from "../shared/toast";
 import { saidIn } from "./saidIn";
+import { namedSmall } from "./triggers";
+import { SPELLING_SCOPE, type Spelling } from "./spelling";
+
+/** A rule was made, changed or taken away on this phone. Whoever holds some of them in hand (useSpellings.ts) reads them again: the next name he says is spelled the new way. */
+const hearing = new Set<() => void>(), written = () => hearing.forEach((f) => f());
+export const onRulesWritten = (f: () => void): (() => void) => { hearing.add(f); return () => { hearing.delete(f); }; };
 
 export interface LearnedRule {
   id: string;
@@ -115,6 +121,18 @@ export class LearnedRulesService {
     return rule && !needsReview(rule.data) ? rule : null;
   }
 
+  /** The same name typed small is the same name ("elite squad practice"): the rule whose own trigger is in the line, whole, the longest first. For a line with no name in
+   *  capitals to key on (triggers.ts, noNameIn). */
+  async resolveIn(scope: string, text: string): Promise<LearnedRule | null> {
+    const live = (await this.list()).filter((r) => r.data.scope === scope && !needsReview(r.data)), name = namedSmall(text, live.map((r) => r.data.from));
+    return name === null ? null : live.find((r) => r.data.from === name) ?? null;
+  }
+
+  /** The names he put right, as he spells them (spelling.ts). */
+  async spellings(): Promise<Spelling[]> {
+    return (await this.list()).flatMap((r) => (r.data.scope === SPELLING_SCOPE ? [{ from: r.data.from, to: r.data.to }] : []));
+  }
+
   private async find(scope: string, from: string): Promise<LearnedRule | null> {
     return (await this.list()).find((r) => r.data.scope === scope && r.data.from === from) ?? null;
   }
@@ -147,6 +165,7 @@ export class LearnedRulesService {
       delete data.renewedAt;
       await this.store.delete(this.ownerId, existing.id);
       const id = await this.store.create(this.ownerId, ENTITY_LEARNED_RULE, data as unknown as ItemData);
+      written();
       return { id, data };
     }
     if (existing) {
@@ -176,6 +195,7 @@ export class LearnedRulesService {
       if (waiting[key]) { delete waiting[key]; await this.writePending(waiting); }
       const data: LearnedRuleData = { kind, scope, from, to, evidence: [evidenceLine], createdAt: new Date(now).toISOString(), announced: true };
       const id = await this.store.create(this.ownerId, ENTITY_LEARNED_RULE, data as unknown as ItemData);
+      written();
       return { id, data };
     }
     const pending = await this.readPending();
@@ -198,6 +218,7 @@ export class LearnedRulesService {
         createdAt: new Date(now).toISOString(),
       };
       const id = await this.store.create(this.ownerId, ENTITY_LEARNED_RULE, data as unknown as ItemData);
+      written();
       return { id, data };
     }
     pending[key] = { to, evidence: [evidenceLine], at: new Date(now).toISOString(), in: here };
@@ -225,6 +246,7 @@ export class LearnedRulesService {
     if (existing) return existing;
     const data: LearnedRuleData = { kind, scope, from, to, evidence: [evidenceLine], createdAt: new Date().toISOString(), announced: true };
     const id = await this.store.create(this.ownerId, ENTITY_LEARNED_RULE, data as unknown as ItemData);
+    written();
     return { id, data };
   }
 
@@ -283,6 +305,7 @@ export class LearnedRulesService {
   // something you never said out loud.
   async contradict(rule: LearnedRule): Promise<void> {
     await this.store.delete(this.ownerId, rule.id);
+    written();
     if (rule.data.announced) {
       const { from, to } = await this.spoken(rule);
       showToast({ message: `Forgot the rule: ${from} means ${to}.` });
@@ -292,6 +315,7 @@ export class LearnedRulesService {
   /** His own edit of what a rule answers (W8: "shown and editable"). The trigger and the scope never move: only the answer does. */
   async change(rule: LearnedRule, to: string): Promise<void> {
     await this.store.update(this.ownerId, rule.id, { to } as unknown as ItemData);
+    written();
   }
 
   // The real Delete in What JARVIS Learned. Deleting the row IS the revert:
@@ -299,6 +323,7 @@ export class LearnedRulesService {
   // afterward except back to asking.
   async delete(id: string): Promise<void> {
     await this.store.delete(this.ownerId, id);
+    written();
   }
 
   // B10 (2026-08-24): the way back for a deleted rule. The comment above is
@@ -307,6 +332,8 @@ export class LearnedRulesService {
   // Undo re-creates the record verbatim instead of asking the user to
   // correct JARVIS twice again.
   async restore(data: LearnedRuleData): Promise<string> {
-    return this.store.create(this.ownerId, ENTITY_LEARNED_RULE, data as unknown as ItemData);
+    const id = await this.store.create(this.ownerId, ENTITY_LEARNED_RULE, data as unknown as ItemData);
+    written();
+    return id;
   }
 }

@@ -114,6 +114,8 @@ describe("why did you do that, from the thread", () => {
     expect(whyAnswer(thread, rule(["first", "second"]), () => "Elite Squad").text).toContain("Worked Out from Your Corrections: “practice” Means Elite Squad");
     // A rule made after the thing was done had no part in it.
     expect(whyAnswer(thread, [{ id: "r2", data: { ...rule(["x"])[0]!.data, createdAt: "2026-03-12T10:00:00Z" } }], () => "Elite Squad").text).not.toContain("Means");
+    // A name he put right is said as he put it right, never as an area it goes to.
+    expect(whyAnswer(thread, [{ id: "r3", data: { ...rule(["one"])[0]!.data, scope: "name.spelling", from: "Practice", to: "Praktice" } }], () => null).text).toContain("Your Rule: Praktice, Not Practice");
   });
   it("a card he approved says so, and nothing done says nothing was", () => {
     const thread = [msg("1", "user", "add milk to my list"), msg("2", "jarvis", "Saved", { provenance: { kind: "action", operation: { id: "o", tool: "create_task", state: "saved" } } })];

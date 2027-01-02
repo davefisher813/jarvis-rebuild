@@ -27,7 +27,7 @@ export function InboxGrantSheet({ store, onClose, onDone }: { store: ProposalSto
     onDone();
   };
   return <OptionsSheet title="My Task Inbox" onClose={onClose} rows={[
-    { key: "scope", icon: "task", label: "HAiGEN on this browser · Add, move or complete my own inbox tasks" },
+    { key: "scope", icon: "task", label: store.limits.everywhere ? "HAiGEN on all your devices · Add, move or complete my own inbox tasks" : "HAiGEN on this browser · Add, move or complete my own inbox tasks" },
     { key: "others", icon: "hand", label: "Everything else still needs approval" },
     { key: "time", icon: "clock", label: "Up to five changes in 30 days · Review again to renew" },
     { key: "allow", icon: "check", label: "You’re Free", onClick: () => grant(true) },

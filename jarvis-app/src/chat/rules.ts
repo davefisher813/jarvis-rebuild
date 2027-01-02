@@ -10,6 +10,7 @@ import { SOURCE_LABEL } from "../decisions/types";
 import { governing, effectiveDay, placeNames, topicWords, type Where } from "../decisions/scope";
 import type { LearnedRule } from "../rules/LearnedRulesService";
 import { inferred } from "../rules/scope";
+import { SPELLING_SCOPE } from "../rules/spelling";
 import type { ChatMessage } from "./ChatService";
 import type { AnswerCard } from "./types";
 import { namePatterns } from "../people/mentions";
@@ -130,7 +131,7 @@ export function whyAnswer(messages: readonly ChatMessage[], rules: readonly Lear
   const short = words.length > 80 ? words.slice(0, 79).trimEnd() + "…" : words;
   const when = said ? new Date(said.data.ts).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
   const used = words ? rules.filter((x) => x.data.kind === "alias" && Date.parse(x.data.createdAt) <= Date.parse(done.ts) && new RegExp(`\\b${x.data.from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(words)) : [];
-  const ruleLines = used.slice(0, 2).map((x) => `${inferred(x.data) ? "Worked Out from Your Corrections" : "Your Rule"}: “${x.data.from}” Means ${titleCase(areaName(x.data.to) ?? x.data.to)}`);
+  const ruleLines = used.slice(0, 2).map((x) => `${inferred(x.data) ? "Worked Out from Your Corrections" : "Your Rule"}: ${x.data.scope === SPELLING_SCOPE ? `${x.data.to}, Not ${x.data.from}` : `“${x.data.from}” Means ${titleCase(areaName(x.data.to) ?? x.data.to)}`}`);
   const how = done.provenance?.operation || (done.provenance?.ask && !done.provenance.free) ? "You Approved the Card" : done.provenance?.free ? "Your Own Words, So It Was Done at Once" : "";
   return {
     text: [words ? `You Said “${short}”` : "It Was Done from This Chat", when ? `At ${when}` : "", how, ...ruleLines].filter(Boolean).join(" · "),

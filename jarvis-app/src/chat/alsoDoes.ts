@@ -40,6 +40,7 @@ import { eventFacts } from "./tools/changes";
 import { aheadOf, doBefore } from "./remindBefore";
 import { thatDay } from "./itThat";
 import { couldCost } from "./tools/saidSo";
+import { amountsHidden, HIDDEN_AMOUNT } from "../money/amountView";
 
 const doing = (content: ProposalContent): Read => ({ kind: "do", jobs: [{ content, own: true }] });
 const tell = (text: string, refs?: Refs): Read => ({ kind: "answer", text, ...(refs?.length ? { refs } : {}) });
@@ -47,6 +48,8 @@ const ask = (title: string, fill: string, lines = ["Nothing saved yet"]): Read =
 const strip = (s: string) => s.trim().replace(/[.!]+$/, "").replace(/^["“]|["”]$/g, "").trim();
 const bare = (s: string) => strip(s).replace(/^(?:my|the|our|a|an)\s+/i, "");
 const dollars = (cents: number) => (cents % 100 ? `$${(cents / 100).toFixed(2)}` : `$${(cents / 100).toLocaleString("en-US")}`);
+/** An amount out of his records, on a line he picks from (fine:88, money/amountView.ts): hidden while he has amounts hidden. What he typed is always said. */
+const recorded = (cents: number) => (amountsHidden() ? HIDDEN_AMOUNT : dollars(cents));
 const lower = (s: string) => normalizeSpoken(s).toLowerCase().trim();
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -229,20 +232,25 @@ function putOn(t: string, text: string, desk: Desk, morning: string): Read | nul
   return doing({ kind: "save", plan: [{ kind: "event", title, result: { kind: "event", title, date, start }, write: { raw: text } }] });
 }
 const PLACE_WHEN = /\b(?:when|once|as soon as|after|before)\s+(?:i|we)(?:['\u2019]?m|\s+am|\s+are|\s+get|\s+leave|\s+arrive|\s+walk|\s+go|\s+start|\s+finish|\s+see|\s+wake)?\b.*?(?=\s+to\s+[a-z]|$)|\b(?:before|at)\s+bed(?:time)?\b|\b(?:before|after)\s+(?:work|school|church)\b/i;
+/** "Remind me later to check on Dad" says no hour, and it was kept with none, called Later to Check on Dad: it would never have rung (2 January 2027). */
+const LATER = /(?<=^remind\s+me\s)(?:again\s+)?(?:later(?:\s+on)?(?:\s+today)?|(?:at\s+)?some\s?time|at\s+some\s+point|in\s+a\s+(?:bit|while|little(?:\s+(?:bit|while))?))\b(?=\s+(?:to|about|that)\b)|(?<=\S\s)(?:later(?:\s+on)?(?:\s+today)?|at\s+some\s+point(?:\s+today)?|in\s+a\s+(?:bit|while|little(?:\s+(?:bit|while))?))(?=\s*[.!]*$)/i;
 /** "Remind me when I get home to take out the trash". The app is not told where he is, so it says so and asks for an hour, a few of them to tap. */
 function whenThere(t: string, text: string, desk: Desk, morning: string): Read | null {
   if (!/^remind\s+me\b/i.test(t)) return null;
-  const m = PLACE_WHEN.exec(t);
+  const m = PLACE_WHEN.exec(t) ?? LATER.exec(t);
   if (!m || readWhen(lower(t.replace(m[0], " ")), desk.today).time) return null;
   const w = readWhen(lower(t), desk.today).day, day = w && !w.past ? w.iso : null, rest = t.replace(m[0], " "), at = w ? rest.toLowerCase().indexOf(w.text) : -1;
-  const what = strip((at >= 0 ? rest.slice(0, at) + " " + rest.slice(at + w!.text.length) : rest).replace(/^remind\s+me\s+(?:to\s+)?/i, "").replace(/\s{2,}/g, " ").trim().replace(/^to\s+/i, ""));
-  if (!what) return null;
-  const said = m[0].toLowerCase(), title = titleCase(what);
-  const hours = /\bwake\b/.test(said) ? [morning] : /\bbed/.test(said) ? ["21:00", "22:00"] : /\b(?:before work|before school|before church)\b/.test(said) ? ["07:00", "08:00"] : /\b(?:after work|after school)\b/.test(said) ? ["15:30", "17:30", "18:30"] : ["17:30", "19:00", "20:30"];
-  const save = (time: string): ProposalContent => { const on = day ?? (time > desk.now ? desk.today : addDays(desk.today, 1)); return { kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, date: on, reminder: { time, repeat: { kind: "once" }, startDate: on } }, write: { raw: text } }] }; };
-  if (hours.length === 1) return doing(save(hours[0]!));
+  const what = strip((at >= 0 ? rest.slice(0, at) + " " + rest.slice(at + w!.text.length) : rest).replace(/^remind\s+me\s+(?:to\s+)?/i, "").replace(/\s{2,}/g, " ").trim().replace(/^to\s+/i, "")), says = /^(that|about|of)\s+/i.exec(what)?.[1]?.toLowerCase() ?? "to", it = says === "to" ? what : what.slice(says.length).trim();
+  // "Remind me to do it later": what "it" is was not said, and a thing called Do It is nobody's.
+  if (!it || /^(?:\S+\s+){0,2}(?:it|that|this|them|those|these|him|her)(?:\s+(?:back|again|up|off|out|in|over|done))*$/i.test(it)) return null;
+  const said = m[0].toLowerCase(), title = titleCase(says === "about" || says === "of" ? it.replace(/^(?:the|my|our|an?)\s+(?=\S)/i, "") : it);
+  const hours = /\bwake\b/.test(said) ? [morning] : /\bbed/.test(said) ? ["21:00", "22:00"] : /\b(?:before work|before school|before church)\b/.test(said) ? ["07:00", "08:00"] : /\b(?:after work|after school)\b/.test(said) ? ["15:30", "17:30", "18:30"] : LATER.test(t) && !PLACE_WHEN.test(t) ? ["12:00", "17:00", "20:00"] : ["17:30", "19:00", "20:30"];
+  // Said of today: the hours that are left of it, and the next two where the usual ones have gone by. Past eleven at night it is tomorrow's.
+  const soon = [1, 2].map((n) => Number(desk.now.slice(0, 2)) + n).filter((h) => h < 24).map((h) => `${String(h).padStart(2, "0")}:00`), left = day === desk.today && hours.length > 1 ? hours.filter((h) => h > desk.now) : hours, all = left.length > 1 || hours.length === 1 ? left : [...new Set([...soon, ...left])], put = all.length ? all : hours;
+  const save = (time: string): ProposalContent => { const on = day && !(day === desk.today && time <= desk.now) ? day : time > desk.now ? desk.today : addDays(desk.today, 1); return { kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title, date: on, reminder: { time, repeat: { kind: "once" }, startDate: on } }, write: { raw: text } }] }; };
+  if (put.length === 1) return doing(save(put[0]!));
   const seen = /\b(?:get|leave|arrive|home|there|store|gym|office|walk)\b/.test(said) ? "HAiGEN can’t tell where you are, so give it an hour" : "Which hour is that?";
-  return { kind: "choose", title: "What Time?", lines: [title, seen, "Nothing saved yet"], fill: `remind me to ${what} at `, options: hours.map((h) => { const c = save(h) as Extract<ProposalContent, { kind: "save" }>; return { on: c.plan[0]!.result!.reminder!.startDate! + h, key: h, label: slotWords({ date: c.plan[0]!.result!.reminder!.startDate!, start: h }), act: keepAct(c) }; }).sort((a, b) => a.on.localeCompare(b.on)).map(({ on, ...o }): AskOption => o) };
+  return { kind: "choose", title: "What Time?", lines: [title, seen, "Nothing saved yet"], fill: `remind me ${says} ${it} at `, options: put.map((h) => { const c = save(h) as Extract<ProposalContent, { kind: "save" }>; return { on: c.plan[0]!.result!.reminder!.startDate! + h, key: h, label: slotWords({ date: c.plan[0]!.result!.reminder!.startDate!, start: h }), act: keepAct(c) }; }).sort((a, b) => a.on.localeCompare(b.on)).map(({ on, ...o }): AskOption => o) };
 }
 
 // ---- TIME KEPT FREE ----
@@ -463,7 +471,7 @@ async function savedUp(t: string, desk: Desk): Promise<Read | null> {
   const done = !!m[1] || /ed$|^put$/i.test(m[2]!) && !!m[1];
   return { kind: "choose", title: lineCase(`Put ${dollars(cents)} in ${titleCase(to)}?`), lines: [NOTHING], options: [
     ...all.slice(0, 3).map((g): AskOption => ({ key: g.id, label: `Toward ${g.data.title}`, act: keepAct(put(g)) })),
-    ...accounts.slice(0, 1).map((a): AskOption => ({ key: a.id, label: `${a.name} Is Now ${dollars(a.cents + cents)}`, sub: "The Balance, With This in It", act: keepAct({ kind: "set_balance", where: a.where, id: a.id, name: a.name, cents: a.cents + cents, on: desk.today }) })),
+    ...accounts.slice(0, 1).map((a): AskOption => ({ key: a.id, ...(amountsHidden() ? { label: `${a.name} Goes Up ${dollars(cents)}` } : { label: `${a.name} Is Now ${dollars(a.cents + cents)}`, sub: "The Balance, With This in It" }), act: keepAct({ kind: "set_balance", where: a.where, id: a.id, name: a.name, cents: a.cents + cents, on: desk.today }) })),
     ...(done ? [] : [{ key: "task", label: "Add to My Tasks", act: keepAct({ kind: "create_task", text: titleCase(t) }) } as AskOption]),
     ...(done && !all.length && !accounts.length ? [{ key: "note", label: "Keep It as a Note", act: keepAct(filedAs("note", t)) } as AskOption] : []) ] };
 }
@@ -678,7 +686,7 @@ export async function spentRight(t: string, text: string, desk: Desk, c: LineCon
   const late = last || c.part || c.last.saved || c.last.moved ? null : RIGHT.exec(t), sum = late ? money(late, 1) : 0;
   if (late && sum >= 100) {
     const near = (await desk.money()).txs.filter((x) => x.data.date >= addDays(desk.today, -3) && x.data.amountCents > 0).sort((a, b) => b.data.date.localeCompare(a.data.date)).slice(0, 4);
-    if (near.length) return { kind: "choose", title: lineCase(`What Was ${dollars(sum)}?`), lines: [NOTHING], options: near.map((x): AskOption => ({ key: x.id, label: x.data.merchant, sub: `${dollars(x.data.amountCents)} · ${shortDate(x.data.date)}`, act: keepAct({ kind: "edit", of: "expense", items: [{ id: x.id, title: x.data.merchant }], set: { act: "amount", cents: sum } }) })) };
+    if (near.length) return { kind: "choose", title: lineCase(`What Was ${dollars(sum)}?`), lines: [NOTHING], options: near.map((x): AskOption => ({ key: x.id, label: x.data.merchant, sub: `${recorded(x.data.amountCents)} · ${shortDate(x.data.date)}`, act: keepAct({ kind: "edit", of: "expense", items: [{ id: x.id, title: x.data.merchant }], set: { act: "amount", cents: sum } }) })) };
   }
   const del = /^(?:delete|remove|erase|undo|take (?:off|out))\s+(.+)$/i.exec(t);
   if (!del || !THE_SPEND.test(del[1]!)) return null;
@@ -688,7 +696,7 @@ export async function spentRight(t: string, text: string, desk: Desk, c: LineCon
   const gone = (x: (typeof rows)[number]): ProposalContent => ({ kind: "delete_record", of: "expense", id: x.id, title: x.data.merchant });
   if (!fits.length) return tell("Which one? · Say where it was · Nothing was deleted");
   if (fits.length === 1) return doing(gone(fits[0]!));
-  return { kind: "choose", title: "Which One?", lines: ["Nothing is deleted yet"], options: fits.slice(0, 4).map((x): AskOption => ({ key: x.id, label: x.data.merchant, sub: `$${(Math.abs(x.data.amountCents) / 100).toFixed(2)} · ${shortDate(x.data.date)}`, act: keepAct(gone(x)) })) };
+  return { kind: "choose", title: "Which One?", lines: ["Nothing is deleted yet"], options: fits.slice(0, 4).map((x): AskOption => ({ key: x.id, label: x.data.merchant, sub: `${amountsHidden() ? HIDDEN_AMOUNT : `$${(Math.abs(x.data.amountCents) / 100).toFixed(2)}`} · ${shortDate(x.data.date)}`, act: keepAct(gone(x)) })) };
 }
 
 // ---- WHEN COULD IT BE ----
@@ -821,6 +829,6 @@ export async function alsoDoes(text: string, asked: string, desk: Desk, c: LineC
   if (!t || /^(?:if|unless|when|maybe)\b/i.test(t)) return null;
   const bill = desk.has.ledger ? billIt(t, c) : null, his = bill ? (await billChange(bill.t, text, desk, c, bill.id)) ?? (await billPaid(bill.t, desk, bill.id)) : null;
   if (his) return his;
-  return newCard(t, desk, c) ?? (await beforeIt(t, text, desk, c, c.ctx.morning ?? "08:00")) ?? (await remindThat(t, text, desk, c, c.ctx.morning ?? "08:00")) ?? rings(t, text, desk) ?? putOn(t, text, desk, c.ctx.morning ?? "08:00") ?? whenThere(t, text, desk, c.ctx.morning ?? "08:00") ?? hisHours(t, desk) ?? keptFree(t, text, desk) ?? (await newList(t, desk)) ?? (await starts(t, desk)) ?? (await came(text, desk, c)) ?? (await onCard(t, text, desk, c))
+  return newCard(t, desk, c) ?? (await beforeIt(t, text, desk, c, c.ctx.morning ?? "08:00")) ?? (/^remind\s+me\s+(?:about|of)\s+(?:it|that|this|them|those|these)\b/i.test(t) ? null : whenThere(t, text, desk, c.ctx.morning ?? "08:00")) ?? (await remindThat(t, text, desk, c, c.ctx.morning ?? "08:00")) ?? rings(t, text, desk) ?? putOn(t, text, desk, c.ctx.morning ?? "08:00") ?? whenThere(t, text, desk, c.ctx.morning ?? "08:00") ?? hisHours(t, desk) ?? keptFree(t, text, desk) ?? (await newList(t, desk)) ?? (await starts(t, desk)) ?? (await came(text, desk, c)) ?? (await onCard(t, text, desk, c))
     ?? (await billChange(t, text, desk, c)) ?? (await billPaid(t, desk)) ?? (await savedUp(t, desk)) ?? (await budgetBy(t, desk)) ?? (await budget(t, desk)) ?? (await balance(t, desk)) ?? subscription(t, desk) ?? body(t, desk) ?? (await ranked(t, desk, c)) ?? (await steps(t, desk, c)) ?? (await joins(t, desk));
 }

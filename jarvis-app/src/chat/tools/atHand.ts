@@ -12,6 +12,7 @@ import { untrustedText } from "../../messages/untrusted";
 import type { Desk } from "../desk";
 import { briefOf, dayIs, nextDay } from "./brief";
 import { kindsOf } from "./proposeNew";
+import { noteText } from "./recordFields";
 import { AT_HAND } from "./toolPrompt";
 
 const SHOWN = { events: 24, tasks: 30, reminders: 14, waiting: 12, bills: 8, near: 14, named: 40 };
@@ -36,6 +37,15 @@ export function nearest(said: string, docs: readonly Doc[], most: number): Doc[]
     for (const h of hits) { const k = `${h.kind}:${h.id}`, d = whole.get(k)!, had = by.get(k), n = h.score / Math.sqrt(hits.length); if (had) had.n += n; else by.set(k, { d, n }); }
   }
   return [...by.values()].sort((a, b) => b.n - a.n || a.d.label.localeCompare(b.d.label)).slice(0, most).map((x) => x.d);
+}
+
+/** What the app knows of ONE record, for the one he sent the AI by itself out of an area he keeps private (ai/sendOnce.ts): its facts, and no other record of his. */
+export async function onlyThis(r: { kind: string; id: string }, desk: Desk): Promise<string> {
+  const lists = { tasks: await desk.tasks(), events: await desk.events(), people: await desk.people(), waiting: await desk.waiting(), projects: await desk.projects(), goals: await desk.goals(), bills: await desk.bills(), notes: await desk.notes(), categories: [], accounts: [], decisions: await desk.decisions() };
+  // A person it is about, and the steps of a project, are records of their own, and only this one was sent.
+  const src = { ...lists, people: r.kind === "person" ? lists.people : [], tasks: r.kind === "task" ? lists.tasks : [] } as unknown as Sources;
+  const note = r.kind === "note" ? lists.notes.find((n) => n.id === r.id) : undefined;
+  return note ? untrustedText(noteText(note.data)).slice(0, 2000) : briefOf(r.kind, r.id, { src, today: desk.today, now: desk.now });
 }
 
 export async function atHand(desk: Desk, said: string, o: { mail: boolean; /** His own morning (Settings), "HH:MM". */ morning: string }): Promise<Hand> {

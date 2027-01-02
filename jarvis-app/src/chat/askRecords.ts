@@ -65,7 +65,7 @@ export async function fromRecords(asked_: string, desk: Desk, elsewhere: Elsewhe
   if (/^what (?:do|does|would|did) (?:you|we|they|people|coaches|one|everybody) call\b|^what is (?:it|that|this) called when\b|^what is the (?:word|name|term) (?:for|of) (?:when|a|an|it)\b/.test(q)) return null;
   if (HELP.test(q)) return answered(CAN);
   if (WHO.test(q)) return answered(["I’m HAiGEN · Your days, your lists and everything you tell me, in one conversation", ...CAN]);
-  const sums = sum(q); if (sums) return answered(sums);
+  const sums = sum(q); if (sums) return { kind: "answer", text: sums.join("\n"), worked: true };
   const there = clocks(q, desk.at); if (there) return answered(there);
   const clock = theClock(w); if (clock) return clock;
   const last = await aboutTheLast(w); if (last) return last;

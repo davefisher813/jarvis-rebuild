@@ -72,3 +72,17 @@ describe("cut in the wrong place", () => {
     expect([s.half, s.some.size, s.lost.length]).toEqual([false, 0, 0]);
   });
 });
+
+// HE DID IT (2 January 2027). "Called the plumber at 4 Friday" was on his calendar for the Friday to come, called Called the Plumber, with the AI on and with it off.
+describe("what he did is no name of an event", () => {
+  const as = (name: string) => doubtName(name, "event", { own: OWN, verb: false });
+  it.each(["Called the Plumber", "Met Kim", "Took the Van In", "Saw Marco", "Coached", "Left the Keys with Kim", "Dropped the Kids Off", "Paid the Ump", "Picked Up Jerseys", "Made Dinner", "Worked Out", "Got Tape", "Talked to Jesse", "Just Sent the Roster"])("%s", (n) => { expect(as(n)).toBe("half"); });
+  it.each(["Left Field Practice", "Sold Out Show", "Made in Italy Dinner", "Met Gala", "Saw Mill Lunch", "Fixed Gear Ride", "Built to Last Workshop", "Finished Basement Walkthrough", "Signed Copies Pickup", "Paid Time Off Review", "Put the Kids to Bed"])("%s is one", (n) => { expect(as(n)).toBeNull(); });
+});
+
+// WHERE HE WILL BE, AND TIME WITH NOTHING IN IT (2 January 2027).
+describe("what he will be doing is not a thing to tick off", () => {
+  const as = (name: string, verb = false) => doubtName(name, "task", { own: OWN, verb });
+  it.each(["Working from Home", "Flying to Boston", "Staying with My Brother", "Set Aside an Hour for Kim", "Carve Out an Hour for Lunch", "Do the Report First"])("asks about %s", (n) => { expect(as(n)).not.toBeNull(); });
+  it.each(["Bring the Bats", "Ring the Office", "Training with Kim", "Painting the Fence", "Cleaning the Garage", "Packing for Tampa", "Set the Table"])("leaves alone %s", (n) => { expect(as(n, /^(?:Bring|Ring|Set)/.test(n))).toBeNull(); });
+});

@@ -18,6 +18,7 @@ import type { OwnWrites } from "./carryOut";
 import type { DeletedOf, RestoredOf } from "./changes";
 import type { EditOf } from "./edits";
 import type { OtherChange } from "./otherChanges";
+import type { Kept } from "../../rules/lesson";
 
 /** Which records a step may name. Everything else his words can save goes back through its own saved entry. */
 export type StepKind = EditOf | "area";
@@ -41,6 +42,8 @@ export type UndoStep =
   | { act: "other"; change: OtherChange; id: string; name: string; was: Record<string, unknown> | null }
   /** A line of a note said another way, said as it was; one taken out, back under the line it stood under. */
   | { act: "reword"; id: string; name: string; line: string; to: string; after?: string }
+  /** What a fix of his taught, forgotten again, with the rule it took the place of back. `to`: what it left there. */
+  | { act: "unlearn"; name: string; to: string; kept: Kept }
   /** A line of a note ticked off, back on. */
   | { act: "tick"; id: string; name: string; line: string; done: boolean }
   | { act: "set"; where: SetLogged["where"]; name: string; at: SetLogged["at"]; /** The weight and reps it had; absent takes the set off. */ back?: { w?: number; r?: number } };
@@ -88,6 +91,7 @@ export async function playSteps(steps: readonly UndoStep[], own: OwnWrites): Pro
         case "other": { const r = await own.putOther(s.change, s.id, s.was); if (r === "changed") left.push(s.name); else if (!r) missed = true; break; }
         case "reword": if (!await own.reword(s.id, s.line, s.to, s.after)) left.push(s.name); break;
         case "tick": if (!await own.tick(s.id, s.line, s.done)) left.push(s.name); break;
+        case "unlearn": if (await own.unlearn?.(s.kept, s.to) === "changed") left.push(s.name); break;
         case "set": {
           const at = { where: s.where, name: s.name, at: s.at };
           if (!await (s.back ? own.amendSet(at, s.back) : own.removeSet(at))) missed = true;

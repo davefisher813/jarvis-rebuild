@@ -5,7 +5,7 @@ import { lineMark, type LineIcon } from "../shared/lineIcons";
 import { KindGlyph, kindMark } from "../shared/anatomy";
 import { useUserId } from "../data/NotesProvider";
 import { askAbout } from "../chat/aboutRecord";
-import { sendThisOnce } from "../ai/sendOnce";
+import { keptFromAI, sendThisOnce } from "../ai/sendOnce";
 import { noteOpened } from "../search/opened";
 import DateChips from "../shared/DateChips";
 
@@ -144,7 +144,7 @@ export default function RecordSheet({ open, resolve, onClose }: {
           {inOrder(view.actions ?? []).filter((a) => !isFinish(a)).map((a) => <CoreLine key={a.label} mark={lineMark(a.icon)} title={a.label} onOpen={() => run(a)} />)}
           {/* T1, T3: the record on screen is named above the conversation's box, and "it" means this one. A record in a private area asks
               first, and is named only on his Send This Once (fine:96; ai/sendOnce.ts). */}
-          {owner && <CoreLine mark={lineMark("ai")} title="Ask HAiGEN About This" onOpen={() => void sendThisOnce(view.of).then((yes) => { if (!yes) return; onClose(); askAbout(owner, { kind: view.kind, id: view.id, label: view.title }); })} />}
+          {owner && <CoreLine mark={lineMark("ai")} title="Ask HAiGEN About This" onOpen={() => void sendThisOnce(view.of).then((yes) => { if (!yes) return; onClose(); askAbout(owner, { kind: view.kind, id: view.id, label: view.title, ...(keptFromAI(view.of) ? { once: true as const } : {}) }); })} />}
         </CoreSection>
       )}
       </div>

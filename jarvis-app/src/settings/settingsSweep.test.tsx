@@ -280,7 +280,7 @@ describe("Empty states are crafted (D9): a glyph in its type's colour, a title, 
     await waitFor(() => expect(container.querySelector(".empty-state")).not.toBeNull());
     glyphed(container.querySelector(".empty-state"));
     expect(norm(container.querySelector(".empty-title"))).toBe("Nothing Learned Yet");
-    expect(norm(container.querySelector(".empty-sub"))).toBe("It Learns When You Correct It Twice or Tell It Something");
+    expect(norm(container.querySelector(".empty-sub"))).toBe("It Learns When You Correct It or Tell It Something");
   });
 
   it("What JARVIS Learned: the long page name breaks evenly when it wraps", () => {

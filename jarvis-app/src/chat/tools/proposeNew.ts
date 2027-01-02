@@ -45,7 +45,9 @@ const thing = (kind: PlannedSave["kind"], title: string, result: Omit<CaptureRes
   ({ kind, title, result: { kind: kind === "event" || kind === "note" ? kind : "task", title, ...result }, write: { raw, ...(details ? { details } : {}) } });
 
 export function makeNew(deps: ProposeDeps): Record<NewName, Proposer> {
-  const today = () => deps.today();
+  const today = () => deps.today(), byRule = async (words: string) => await deps.filedBy?.(words) ?? null;
+  /** The rule that filed it is named on it, so it is told the first time it is used (rules/types.ts). */
+  const by = (r: { by: string } | null, p: PlannedSave): PlannedSave => (r ? { ...p, by: r.by } : p);
 
   const create_task: Proposer = async (input) => {
     const text = clean(input.text);
@@ -61,10 +63,12 @@ export function makeNew(deps: ProposeDeps): Record<NewName, Proposer> {
       personName = p.name;
     }
     const note = cleanLines(input.note), repeat = input.repeat as CaptureResult["recurrence"] | undefined;
-    if (input.area === undefined && !note && !repeat) return { kind: "create_task", text, ...(due ? { due } : {}), ...(priority ? { priority } : {}), ...(personId ? { personId, personName } : {}) };
+    // Where he put the last thing with that name in it is where this one goes (W8), whoever reads the line.
+    const ruled = input.area === undefined ? await byRule(text) : null;
+    if (input.area === undefined && !ruled && !note && !repeat) return { kind: "create_task", text, ...(due ? { due } : {}), ...(priority ? { priority } : {}), ...(personId ? { personId, personName } : {}) };
     // An area, a repeat or a note makes it more than a line for his inbox: it is saved the way a line that says all that is.
-    const area = await areaNamed(input.area, deskOf(deps));
-    return save([thing("task", text, { ...(due ? { date: due } : {}), ...(repeat ? { recurrence: repeat } : {}), ...(priority ? { priority } : {}), ...(personId ? { personId } : {}), ...(area ? { category: area.id } : {}) }, text, note)],
+    const area = ruled ?? await areaNamed(input.area, deskOf(deps));
+    return save([by(ruled, thing("task", text, { ...(due ? { date: due } : {}), ...(repeat ? { recurrence: repeat } : {}), ...(priority ? { priority } : {}), ...(personId ? { personId } : {}), ...(area ? { category: area.id } : {}) }, text, note))],
       { ...(area ? { [area.id]: area.name } : {}), ...(personId && personName ? { [personId]: personName } : {}) });
   };
 
@@ -83,8 +87,8 @@ export function makeNew(deps: ProposeDeps): Record<NewName, Proposer> {
       : rule.interval || rule.recurrence === "monthly" ? { time, repeat: reminderRule(rule), startDate: from, ...last }
         : days ? { time, days, ...starts, ...last }
           : { time, ...(on || until ? { repeat: { kind: "daily" as const } } : {}), ...starts, ...last };
-    const who = input.person_ref === undefined ? null : await contact(input.person_ref, deskOf(deps));
-    return save([thing("task", text, { reminder, ...(who ? { personId: who.id } : {}) }, text)], who ? { [who.id]: who.data.name } : {});
+    const who = input.person_ref === undefined ? null : await contact(input.person_ref, deskOf(deps)), ruled = await byRule(text);
+    return save([by(ruled, thing("task", text, { reminder, ...(who ? { personId: who.id } : {}), ...(ruled ? { category: ruled.id } : {}) }, text))], { ...(who ? { [who.id]: who.data.name } : {}), ...(ruled ? { [ruled.id]: ruled.name } : {}) });
   };
 
   const create_event: Proposer = async (input) => {
@@ -109,10 +113,10 @@ export function makeNew(deps: ProposeDeps): Record<NewName, Proposer> {
     // An event's own alert reaches back a day at most. Further back, or on something that lasts the whole day, it is a reminder beside it (alertFor.ts).
     const alert = mins === undefined ? null : alertFor({ id: "new", data: { title, date, start: at, category: "", ...(end ? { end } : {}), ...again } }, date, mins, { today: t, now: desk.now, morning: deps.morning?.() ?? "08:00" });
     if (alert && "past" in alert) throw new ToolFailure("past_alert", `${alert.past}, so that alert can never go off. Add the event without alert_minutes and say so, or ask when they want to hear.`);
-    const beside = alert && alert.change.kind !== "edit" ? alert.change : null, made = save([thing("event", title, {
+    const ruled = await byRule(title), beside = alert && alert.change.kind !== "edit" ? alert.change : null, made = save([by(ruled, thing("event", title, {
       date, start: at, ...(end ? { end } : {}), ...again, ...(rule && until ? { until } : {}),
-      ...(place ? { place } : {}), ...(alert && !beside ? { alertMin: mins } : {}), ...(who ? { personId: who.id } : {}),
-    }, title, note)], who ? { [who.id]: who.data.name } : {});
+      ...(place ? { place } : {}), ...(alert && !beside ? { alertMin: mins } : {}), ...(who ? { personId: who.id } : {}), ...(ruled ? { category: ruled.id } : {}),
+    }, title, note))], { ...(who ? { [who.id]: who.data.name } : {}), ...(ruled ? { [ruled.id]: ruled.name } : {}) });
     return beside ? [made, beside] : made;
   };
 
@@ -122,8 +126,8 @@ export function makeNew(deps: ProposeDeps): Record<NewName, Proposer> {
     const had = (await desk.notes()).find((n) => !n.data.deletedAt && same(n.data.title || "", title));
     if (had && items.length) throw new ToolFailure("already_there", `They have a note called ${had.data.title} already. Add to that one with add_to_note.`, [{ kind: "note", id: had.id, label: had.data.title }]);
     if (items.length) return { kind: "add_to_note", title, lines: [...(text ? [text] : []), ...items], make: true };
-    const area = await areaNamed(input.area, desk);
-    return save([thing("note", title, { ...(text && !same(text, title) ? { notes: text } : {}), ...(area ? { category: area.id } : {}) }, text || title)], area ? { [area.id]: area.name } : {});
+    const ruled = input.area === undefined ? await byRule(title) : null, area = ruled ?? await areaNamed(input.area, desk);
+    return save([by(ruled, thing("note", title, { ...(text && !same(text, title) ? { notes: text } : {}), ...(area ? { category: area.id } : {}) }, text || title))], area ? { [area.id]: area.name } : {});
   };
 
   const remember: Proposer = async (input) => {

@@ -39,6 +39,9 @@ function namesSomeone(text: string): boolean {
   return words.some((w, i) => /^[A-Z][a-z]+$/.test(w) && !NOT_NAMES.test(w) && (i > 0 || !STARTERS.test(w)));
 }
 
+/** "Thinking about practice at 6 instead of 5" settles nothing (2 January 2027: it was kept as a decision). */
+const A_THOUGHT = /^(?:(?:and|so|but|well|hmm+|um+|ok|okay)[,\s]+)*(?:(?:i(?:['\u2019]m|\s+am|\s+was)?|we(?:['\u2019]re|\s+are|\s+were)?)\s+)?(?:(?:still|just|kinda|also|really|sort\s+of|kind\s+of)\s+)*(?:think(?:ing)?\s+(?:about|of|maybe)|considering|wondering|debating|leaning|tempted|torn|not\s+sure|unsure|might|may(?!\s+\d)|could|maybe|perhaps|possibly|what\s+if|how\s+about|if)\b/i;
+
 export function readPrefix(line: string): Prefix | null {
   const t = (line ?? "").trim();
   if (!t || t.length > 200 || /\n/.test(t)) return null;
@@ -66,7 +69,7 @@ export function readPrefix(line: string): Prefix | null {
     return d ? { kind: "decision", decision: d.decision } : null;
   }
   const instead = t.match(/^(.+?)\s+instead of\s+(.+?)[.!]?$/i);
-  if (instead && !/\?\s*$/.test(t)) {
+  if (instead && !/\?\s*$/.test(t) && !A_THOUGHT.test(t)) {
     return { kind: "decision", decision: t.replace(/[.!]+$/, ""), ruledOut: [instead[2]!.trim()] };
   }
   return null;

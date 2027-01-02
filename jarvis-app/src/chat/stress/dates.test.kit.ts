@@ -96,7 +96,7 @@ export const HELD_REST: Scn[] = [
   plainDay("M04", "he is told, not changed", "I can't do anything tomorrow, I'm away till Friday"),
   plainDay("M05", "a different new task with a day", "pay the ref Friday, not tomorrow", { add: [cones(TOM), task(/pay the ref/i, { due: FRI })] }),
   plainDay("M06", "practice is Friday not tomorrow, with no practice there", "practice is Friday, not tomorrow"),
-  plainDay("M07", "somebody else's day", "Kim's birthday is January 5, not January 6", { add: [cones(TOM), ["brain_memory", /birthday/i]] }),
+  plainDay("M07", "somebody else's day", "Kim's birthday is January 5, not January 6", { ways: ["off", "unreachable"], add: [cones(TOM), ["brain_memory", /birthday/i]] }),
   plainDay("M08", "today's own name", "today is Saturday, not Friday"),
   plainDay("M09", "a question with not in it", "why isn't it due Friday"),
   plainDay("M10", "leave it", "leave the due date as tomorrow"),

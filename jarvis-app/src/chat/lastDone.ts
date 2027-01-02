@@ -21,7 +21,8 @@ export interface LastDone {
 
 export const LAST_FOR_MS = 10 * 60_000;
 
-const plainName = (s: string) => s.trim().toLowerCase().replace(/^(?:the|a|an|my)\s+/, "").replace(/[.!]+$/, "");
+/** "Buy the milk" and "buy milk" are one errand. */
+const plainName = (s: string) => s.trim().toLowerCase().replace(/\u2019/g, "'").replace(/\b(?:the|a|an|my|our|some)\s+(?=\S)/g, "").replace(/\s{2,}/g, " ").replace(/^(?:buy|grab|pick up)\s+(?=\S)/, "get ").replace(/[.!]+$/, "");
 /** A thing he says again is on his list once: the open task of that very name, on that day, or any day when he gave none. */
 export function onList<T extends { data: { text: string; due?: string | null; done?: boolean; reminder?: unknown } }>(title: string, due: string | null | undefined, tasks: readonly T[]): T | null {
   return tasks.find((t) => !t.data.done && !t.data.reminder && plainName(t.data.text) === plainName(title) && (!due || (t.data.due ?? null) === due)) ?? null;

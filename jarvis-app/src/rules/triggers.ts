@@ -48,6 +48,7 @@ export function aliasTrigger(text: string): string | null {
   const words = text.trim().split(/\s+/);
   let best: string[] = [];
   let run: string[] = [];
+  let bestAt = -1;
   for (let i = 0; i < words.length; i++) {
     // Trailing punctuation comes off BEFORE the test, not after: "Fields:"
     // is a capitalised word wearing a colon, and testing it with the colon
@@ -61,10 +62,27 @@ export function aliasTrigger(text: string): string | null {
     const ok = isCapped(w) && !NOT_A_NAME.has(bare(w)) && bare(w).length > 1;
     if (ok) {
       run.push(w);
-      if (run.length > best.length) best = [...run];
+      // "Dinner with Marco" is about Marco: its first word has its capital for being first, and gives way to a name as long that earned one.
+      if (run.length > best.length || (run.length === best.length && best.length === 1 && bestAt === 0)) { best = [...run]; bestAt = i - run.length + 1; }
     } else {
       run = [];
     }
   }
   return best.length ? best.join(" ") : null;
+}
+
+/** One of `names` in his words however he typed it ("elite squad practice"): the longest, as it is kept. */
+export function namedSmall(text: string, names: readonly string[]): string | null {
+  const said = ` ${text.toLowerCase().replace(/\u2019/g, "'").replace(/'s\b/g, "").replace(/[^\p{L}\p{N}'-]+/gu, " ").trim()} `;
+  return names.filter((n) => n.trim().length > 2 && said.includes(` ${n.trim().toLowerCase().replace(/\u2019/g, "'")} `)).sort((a, b) => b.length - a.length)[0] ?? null;
+}
+
+/** Nothing in the line stands out as a name but, at most, its own first word, which has a capital whatever it is. */
+export const noNameIn = (text: string, trigger: string | null): boolean =>
+  !trigger || (!/\s/.test(trigger) && text.replace(/^[^\p{L}]+/u, "").startsWith(trigger));
+
+/** What a rule about this line is keyed on. He types names small, and his phone writes a capital only on the first word: one of his own names (`known`) goes before a word like that. */
+export function triggerOf(text: string, known: readonly string[]): string | null {
+  const t = aliasTrigger(text);
+  return noNameIn(text, t) ? namedSmall(text, known) ?? t : t;
 }

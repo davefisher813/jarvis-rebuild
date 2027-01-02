@@ -24,6 +24,8 @@ export interface ChatProvenance {
   /** Done at once on his own words because he set that to You're Free (chat/power.ts): no card was shown. What HAiGEN May Do counts these. */
   free?: true;
   who?: string;
+  /** It answers about one private item he sent one time (ai/sendOnce.ts), so it is never sent back with the conversation. */
+  once?: true;
   /** His words went to his agents and an answer is owed here (chat/team.ts). `id` is the Room message. `has`: it is confirmed. */
   asked?: { id: string; at: string; to: string | null; name: string | null; has?: boolean; also?: string[] };
   /** A job of his that his agents have, or are to have (chat/hand.ts). `asked` is added once it is in the Room. */

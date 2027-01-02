@@ -60,6 +60,8 @@ const DID: Record<string, string> = {
   "looked into": "look into", researched: "research", thanked: "thank", "spoke to": "talk to", "spoke with": "talk to",
 };
 const DID_WORD = Object.keys(DID).sort((a, b) => b.length - a.length).join("|").replace(/ /g, "\\s+");
+/** The same things not yet done: "I didn't CALL the plumber". */
+const DO_WORD = [...new Set(Object.values(DID))].sort((a, b) => b.length - a.length).join("|").replace(/ /g, "\\s+");
 const HAVE = "(?:(?:i|we)(?:['\\u2019]ve|\\s+have)?\\s+)?(?:(?:just|already|finally|actually|also)\\s+)*";
 const LIST = "(?:my\\s+|the\\s+)?(?:(?:to-?do|task|tasks|todo|reminders?)\\s+)?list";
 const DONE = "(?:all\\s+)?(?:done|finished|completed?|taken care of|handled|sorted|crossed off|checked off)";
@@ -98,9 +100,9 @@ type Rule = [RegExp, (m: RegExpExecArray) => Built | null];
 const SHOWN = "(?:it|that|them|those|these|both|all|all of (?:them|those|these)|them all)(?: (?:one|ones|reminders?))?|the (?:first|second|third|fourth|fifth|last)(?: (?:one|two|three|reminders?))?";
 const said = { stated: true as const };
 
-/** A place as his calendar keeps it: "the church from now on" is Church. "From now on" says which of them, and never where. */
+/** A place as his calendar keeps it: "the church from now on" is Church. "From now on" says which of them, and never where; "the field house this week" is Field House. */
 export const placeName = (said: string): string =>
-  said.trim().replace(/\s*,?\s+(?:from\s+(?:now|here|then)\s+on(?:ward)?s?|going\s+forward|permanently|for\s+good|now|instead)$/i, "").replace(/^the\s+(?=\S)/, "");
+  said.trim().replace(/\s*,?\s+(?:from\s+(?:now|here|then)\s+on(?:ward)?s?|going\s+forward|permanently|for\s+good|for\s+now|now|instead|this\s+(?:week|weekend|time|once)|just\s+(?:this\s+(?:week|time|once)|for\s+(?:now|this\s+week))|today|tonight)$/i, "").replace(/^the\s+(?=\S)/, "");
 
 // ---- WHAT RINGS, TURNED OFF AND ON (27 December 2026) ----
 // "Turn the reminder off for call mom", "take the alert off practice", "no reminder on that", "don't remind me about dinner with Marco". The thing stays as it is
@@ -155,6 +157,10 @@ const RULES: Rule[] = [
   [/^(?:mark|set)\s+(.+?)\s+(?:as\s+|to\s+)?(?:not\s+(?:done|finished|complete)|undone|incomplete|unfinished|open)$/i, (m) => ({ act: "reopen", query: m[1]! })],
   [new RegExp(`^(.+?)(?:\\s+(?:is|are|was)\\s*(?:not|n['\\u2019]t)|\\s+(?:is|are|was)n['\\u2019]?t)\\s+(?:actually\\s+)?${DONE}(?:\\s+(?:yet|after all))?$`, "i"), (m) => ({ act: "reopen", query: m[1]!, ...said })],
   [new RegExp(`^(?:i|we)\\s+(?:did\\s*n['\\u2019]?t|did not|have\\s*n['\\u2019]?t|have not|never)\\s+(?:actually\\s+|really\\s+)?(?:finish(?:ed)?|do|did|done|get to|gotten to|got to|complete[d]?)\\s+(.+?)(?:\\s+(?:yet|after all|though))?$`, "i"), (m) => ({ act: "reopen", query: m[1]!, ...said })],
+
+  // "I never bought the milk", "wait, I didn't call the plumber", "I still haven't ordered the jerseys" (2 January 2027): with the same words that tick it off.
+  [new RegExp(`^${FIRST}(?:turns\\s+out\\s+)?(?:i|we)\\s+(?:still\\s+)?(?:have\\s*n['\\u2019]?t|have\\s+not|had\\s*n['\\u2019]?t|never|did\\s*n['\\u2019]?t|did\\s+not)\\s+(?:(?:actually|really|even|ever|quite|yet)\\s+)*(${DID_WORD}|${DO_WORD})\\s+(.+?)(?:\\s+(?:yet|after all|though|actually|today))*$`, "i"),
+    (m) => { const v = m[1]!.toLowerCase().replace(/\s+/g, " "); return /^(?:mean|mention|say|said|ask|know)$/.test(v) ? null : { act: "reopen", query: `${DID[v] ?? v} ${m[2]!}`, ...said }; }],
 
   // ---- finished ----
   [/^(?:mark|check|tick|cross|set)\s+(.+?)\s+(?:as\s+|to\s+)?(?:done|complete|completed|finished|off)(?:\s+(?:my|the)\s+list)?$/i, (m) => ({ act: "done", query: m[1]! })],

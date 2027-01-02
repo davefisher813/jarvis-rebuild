@@ -23,7 +23,7 @@ import type { TaskData } from "../../notes/types";
 import { titleCase } from "../../shared/casing";
 import { weekdayShortDate } from "../../shared/dateFormat";
 import type { RecordRef } from "./dispatcher";
-import { carryOut, type OwnWrites } from "./carryOut";
+import { carryOut, taught, type OwnWrites } from "./carryOut";
 import { isAppChange, type AppChange } from "./changes";
 import { LINE_UNDO_ROOM, undoSpec, type JobUndo } from "./jobUndo";
 import { fingerprint } from "./undoSteps";
@@ -99,7 +99,7 @@ export async function executeProposal(c: ProposalContent, deps: WriteDeps, free?
         const id = await once(c.id, () => deps.createTask(c.text, { ...(c.due ? { due: c.due } : {}), ...(c.priority ? { priority: c.priority } : {}), ...(c.personId ? { personId: c.personId } : {}), ...(c.origin ? { agentRequest: c.origin.agentRequest } : {}), ...(c.id ? { id: c.id } : {}) }));
         if (!id) return failed("That task could not be saved · Nothing was added");
         const saved = await deps.task(id).catch(() => null), title = plain(saved?.text ?? c.text);
-        return {
+        const made: Extract<Executed, { ok: true }> = {
           ok: true, ...(!saved ? { unverified: true as const } : {}),
           // What was put on it stands on its receipt, as it does on every other one, from the record as it was saved: a day nobody was shown is a day nobody can put right.
           receipt: [`Added: ${title}`, ...onIt(saved ?? { due: c.due, priority: c.priority }), ...(c.personName && (!saved || saved.personId === c.personId) ? [`About ${plain(c.personName)}`] : [])].join("\n"),
@@ -109,6 +109,7 @@ export async function executeProposal(c: ProposalContent, deps: WriteDeps, free?
           kept: { kind: "delete_task", id },
           back: `Undone · Added: ${title}`,
         };
+        return c.learn && deps.own ? await taught(c.learn, made, deps.own) : made;
       }
 
       case "update_task": {
