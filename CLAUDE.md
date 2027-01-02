@@ -104,6 +104,7 @@ the ones a future session would otherwise get wrong.
   (fine:49, `auth/passkeys.ts`) are drawn only on the sign-in server's own yes; the dashboard switch is NOT made: do not report passkeys as in his hands until it is and one has signed in on
   his phone. **Live coach sharing is parked, not built** (`jarvis-core/supabase/parked/`): it is account sync, which M085 to M089 rule out. Do not number or run it without his word.
   Walks: `tools/speech/buildersG.mjs` (56), `pingForAll.mjs` (14; a stand-in `hub_overview` connection needs a real `mode`, or the Hub throws).
+- **A time zone put to a person is its plain name** (Round 4; `booking/zoneWords.ts` `zoneSays`: "Eastern Time", never "America/New_York"). The id is what is sent and stored; it is never drawn on a guest's page.
 - 0109 (`jarvis_hub_waiting` hands the newest 50 unseen Room messages and `room_more`) is NOT applied live by the session that wrote it. Proof: `tests/hubwaitinglimit.sh` (15).
 
 ## A door per named agent (Dave through Alfred, 27 December 2026). Record: `docs/catalog/NAMED-DOORS-2026-12-27.md`
