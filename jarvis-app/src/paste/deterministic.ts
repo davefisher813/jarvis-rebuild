@@ -252,9 +252,9 @@ const A_PLACE = "(?!(?:home|work|night|noon|least|once|first|last|all)\\b)[\\p{L
 const WHERE_FIRST = new RegExp(`^\\s*(?:at|from|to)\\s+${THE}(${A_PLACE})\\s+(on|for|getting|buying|to\\s+(?:get|buy))\\s+(\\S.*?)[\\s.!]*$`, "iu"), WHAT_FIRST = new RegExp(`^\\s*(?:on|for)\\s+(\\S.*?)\\s+(?:at|from)\\s+${THE}(${A_PLACE})[\\s.!]*$`, "iu");
 const NO_WHAT = /^(?:(?:the\s+)?(?:way|road|corner|phone|web|internet|weekend)|sale|credit|time|purpose|amex|visa|(?:my|the|a|our)\s+(?:\S+\s+)?(?:card|account)|now|free|real|good|sure|me|us|nothing|\d.*|.*\b(?:street|st|avenue|ave|road|rd|blvd|drive|lane|main|route|rt|highway|hwy))$/i;
 /** "Paid Marco 60 for the jerseys": who it went to stands before the sum. */
-const WHO_FIRST = new RegExp(`\\bpaid\\s+${THE}(${A_PLACE})\\s+\\$?\\s?\\d[\\d,]*(?:\\.\\d{1,2})?(?:\\s*(?:dollars|bucks))?\\s+(for)\\s+(\\S.*?)[\\s.!]*$`, "iu");
-const whereAndWhat = (s: string, said: string): { at: string; what?: string } | null => {
-  const a = WHERE_FIRST.exec(s) ?? WHO_FIRST.exec(said), b = a ? null : WHAT_FIRST.exec(s), what = (a?.[3] ?? b?.[1])?.trim().replace(/^(?:an?|some)\s+/i, "");
+const WHO_FIRST = new RegExp(`^(?:(?:i|we)\\s+)?(?:just\\s+|already\\s+)?paid\\s+${THE}(${A_PLACE})\\s+\\$?\\s?(\\d[\\d,]*(?:\\.\\d{1,2})?)(?:\\s*(?:dollars|bucks))?\\s+for\\s+(\\S.*?)[\\s.!]*$`, "iu");
+const whereAndWhat = (s: string): { at: string; what?: string } | null => {
+  const a = WHERE_FIRST.exec(s), b = a ? null : WHAT_FIRST.exec(s), what = (a?.[3] ?? b?.[1])?.trim().replace(/^(?:an?|some)\s+/i, "");
   // "On my card at Target", "on sale at Target": how, and not what. The place is the place all the same.
   return !what || (a && NO_WHAT.test(what)) ? null : { at: (a?.[1] ?? b![2])!.trim(), ...(NO_WHAT.test(what) ? {} : { what }) };
 };
@@ -282,6 +282,8 @@ export function readExpense(raw: string, spans: string[]): { amountCents: number
   if (!PAID_WORD.test(t)) return null;
   const n = PAID_NAME.exec(said);
   if (n && of(n[2]!) && !/\b(?:for|on|to|at)\s*$/i.test(n[1]!)) return { amountCents: of(n[2]!), merchant: payee(n[1]) };
+  const who = WHO_FIRST.exec(said);
+  if (who && of(who[2]!) && !NO_WHAT.test(who[3]!)) return { amountCents: of(who[2]!), merchant: who[1]!.trim(), what: who[3]! };
   const dollar = DOLLAR_AMOUNT.exec(t);
   const bare = dollar ? null : BARE_AMOUNT.exec(t);
   const m = dollar ?? bare;
@@ -295,7 +297,7 @@ export function readExpense(raw: string, spans: string[]): { amountCents: number
     .replace(/\b(?:i|we|i've|we've|already|just|have|had)\b/gi, " ")
     .replace(/\b(?:paid|spent)\b/gi, " ")
     .replace(/[.\u2026]{2,}/g, " ");
-  const two = whereAndWhat(rest, said);
+  const two = whereAndWhat(rest);
   if (two) return { amountCents: Math.round(amount * 100), merchant: two.at, ...(two.what ? { what: two.what } : {}) };
   // Glue words at either end are not the payee.
   for (let i = 0; i < 6; i++) {

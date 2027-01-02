@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { holidaysIn, nthWeekday } from "./holidays";
+import { holidaysIn, nthWeekday, withoutNamedDays } from "./holidays";
 
 const on = (words: string, today = "2026-12-26") => holidaysIn(words, today).map((h) => h.iso);
 
@@ -17,4 +17,9 @@ describe("the days that go by a name", () => {
   });
   it("is not found inside another word", () => { for (const w of ["eastern time", "christmastime", "a new year of practice", "laborday"]) expect(on(w), w).toEqual([]); });
   it("counts weekdays of a month", () => { expect(nthWeekday(2027, 1, 1, 1)).toBe("2027-02-01"); expect(nthWeekday(2027, 1, 5, -1)).toBe("2027-02-26"); expect(nthWeekday(2027, 1, 1, 5)).toBeNull(); });
+  // What it is filed on accounts for its name, and only for its own.
+  it("leaves the line once it is the day it was filed on", () => {
+    expect(withoutNamedDays("order flowers on valentine's day", ["2027-02-14"]).replace(/\s+/g, " ").trim()).toBe("order flowers on");
+    expect(withoutNamedDays("order flowers on valentine's day", ["2027-02-15"])).toContain("valentine's day");
+  });
 });

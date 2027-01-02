@@ -144,7 +144,7 @@ function flight(lines: readonly string[], d: BlockDeps): ParsedEntity[] | null {
 }
 
 /** A message somebody wrote to him, on one line: it opens on a hello or closes on thanks and a name. It was "Event: Dave, Can We Move Tuesday's Practice" (2 January 2027). */
-const SIGNED = /(?:^|[.!?\n,]\s*)(?:many\s+)?(?:thanks|thank\s+you|thx|best|regards|cheers|sincerely|talk\s+soon|see\s+you(?:\s+(?:then|soon))?)[,!.\s-]+\p{Lu}[\p{L}'\u2019-]+(?:\s+\p{Lu}[\p{L}'\u2019.-]*)?[.!\s]*$/u, GREETS = /^(?:hi|hey|hello|dear|good\s+(?:morning|afternoon|evening)|greetings|yo)\s+(?:\p{Lu}[\p{L}'\u2019-]+|coach|all|everyone|everybody|team|guys|folks|there|parents|families)\b(?:\s+\p{Lu}[\p{L}'\u2019-]+)?\s*[,!.\u2013\u2014-]\s*\S/iu;
+const SIGNED = /(?:^|[.!?\n,]\s*)(?:[Mm]any\s+)?(?:[Tt]hanks|[Tt]hank\s+you|[Tt]hx|[Bb]est|[Rr]egards|[Cc]heers|[Ss]incerely|[Tt]alk\s+soon|[Ss]ee\s+you(?:\s+(?:then|soon))?)[,!.\s-]+\p{Lu}[\p{L}'\u2019-]+(?:\s+\p{Lu}[\p{L}'\u2019.-]*)?[.!\s]*$/u, GREETS = /^(?:hi|hey|hello|dear|good\s+(?:morning|afternoon|evening)|greetings|yo)\s+(?:\p{Lu}[\p{L}'\u2019-]+|coach|all|everyone|everybody|team|guys|folks|there|parents|families)\b(?:\s+\p{Lu}[\p{L}'\u2019-]+)?\s*[,!.\u2013\u2014-]\s*\S/iu;
 export const wroteToHim = (text: string): boolean => { const t = text.trim(); return t.length > 24 && (GREETS.test(t) || SIGNED.test(t)); };
 
 /** What several lines are, where they are about one thing. "talk": they are no list, and nobody without the AI can say what is in them. Null: nothing here knows them. */

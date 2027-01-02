@@ -64,8 +64,9 @@ export function readAgain(line: string): Said | null {
 
   // ---- one day left out ----
   // "Not next Tuesday though", "except the 12th", "but not this week", under something that comes back: that day of it. "Not on weekends" is every one of them (2 January 2027).
+  // "Not tomorrow. Friday" leaves no day out: it says which day is wrong and which is right (putRight.ts).
   const but = EXCEPT_ON.exec(t)?.[1]?.trim();
-  if (but) {
+  if (but && !/[,.;]\s*(?!\d{4}\b)(?:but\s+)?\S|\sbut\s/i.test(but)) {
     const many = /^weekends?$/i.test(but) ? ["saturdays", "sundays"] : ALL_OF_DAY.test(but) ? but.toLowerCase().match(/(?:mon|tues|wednes|thurs|fri|satur|sun)days/g)! : null;
     if (many) return { act: "repeat", how: `on ${many.join(" and ")}`, days: "less", query: "it", stated: true };
     return /^(?:this|next)\s+week$/i.test(but) || onlyWhen(but.toLowerCase(), ANY) ? { act: "skip", when: but.toLowerCase(), query: "it", stated: true } : null;

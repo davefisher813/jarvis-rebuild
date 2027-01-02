@@ -76,6 +76,7 @@ export function onLines(text: string, others: boolean, action: (s: string) => bo
   return null;
 }
 
+const REACHES = /^(?:(?:phone|cell|tel|call|email|link|at)\s*[:.]?\s*)?(?:\+?1?[\s.-]*\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}(?:\s*(?:x|ext\.?)\s*\d+)?|[^\s@]+@[^\s@]+\.[a-z]{2,}|(?:https?:\/\/|www\.)\S+)$/i;
 function header(words: string, beforeBullets: boolean, today: string, ctx: CaptureContext, action: (s: string) => boolean): Omit<ListRow, "words"> | null {
   if (words.length > 100 || /[?!]/.test(words) || /^(?:note|task|event|reminder|decision)\s*:\s*\S/i.test(words)) return null;
   const title = ends(words.replace(/^#{1,6}\s+/, "").replace(/\*\*/g, ""));
@@ -140,7 +141,9 @@ export function listRows(text: string, today: string, ctx: CaptureContext, actio
     if (!words || /^(?:if|unless|maybe|either|do not|don['’]t|ignore|summari[sz]e|explain|what|when|which|why|how|did you|show me)\b/i.test(words) || /[?]$/.test(words)) return null;
     if (marked) structured = true;
     // Further in than the line above it: part of that one. Under something to do it is a detail of it, and under a plain name it is one of the things that name is over.
-    const under = at >= 0 && at === i - 1 - (rows.at(-1)?.details?.length ?? 0) && deep[i]! > deep[at]! + 1 ? rows.at(-1)! : null;
+    const near = at >= 0 && at === i - 1 - (rows.at(-1)?.details?.length ?? 0) ? rows.at(-1)! : null, under = near && deep[i]! > deep[at]! + 1 ? near : null;
+    // A number, an address on the web or an email by itself is how to do the one above it, however far in it stands. It was a task called 555-201-9999.
+    if (near && REACHES.test(words) && action(near.words)) { (near.details ??= []).push(words); continue; }
     if (under && action(under.words) && !action(words)) { (under.details ??= []).push(words); continue; }
     if (under && !action(under.words) && !under.details) { rows.pop(); nest ??= { deep: deep[at]!, group }; group = { ...group, heading: under.words }; }
     rows.push({ words, ...group });

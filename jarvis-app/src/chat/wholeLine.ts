@@ -38,6 +38,7 @@ import { finalMeaning, plainly } from "./finalMeaning";
 import { paused } from "./pauses";
 import { rather, otherWay } from "./otherWay";
 import { bareWords, meantWords, plainWords, spokenWords } from "./plainWords";
+import { roundIt } from "./roundIt";
 import { noReason, toThePoint } from "./toThePoint";
 import { short, stands, type Owned } from "./accounted";
 import { doubt, idsOf, misread } from "./certain";
@@ -251,7 +252,8 @@ const WANTED = /^(?:(?:and|also|then|so|oh)\s+)*(?:(?:i|we)(?:['\u2019]m|['\u201
  *  A piece that is only a time, or that points at nothing, says the line was cut in the wrong place, and then none of this stands. */
 async function inPieces(line: string, desk: Desk, c: LineContext, own: readonly string[], names: string[]): Promise<Part[] | null> {
   if (/^\s*(?:text|email|message|tell|let|write|note|jot|journal)\b/i.test(line)) return null;
-  const pieces = line.split(STOPS).map((s) => toThePoint(s.replace(JOINER, "").replace(/[,\s]+$/, ""), desk.today)).filter(Boolean), leans = (s: string) => LEANS.test(s) || ONLY_WHEN_OF_IT.test(s);
+  // "Dentist Wednesday at 9am, the day before confirm the appointment": which day that is is in the piece before it, so it is worked out before the line is cut.
+  const pieces = roundIt(line, desk.today).split(STOPS).map((s) => toThePoint(s.replace(JOINER, "").replace(/[,\s]+$/, ""), desk.today)).filter(Boolean), leans = (s: string) => LEANS.test(s) || ONLY_WHEN_OF_IT.test(s);
   if (pieces.length < 2 || pieces.length > 12) return null;
   const today = desk.today, last = c.history.at(-1), after = (was: string): LineContext => { const s = was.replace(/,\s*[a-z]+(?:\s+[a-z]+)?\s+(?:it|them|that|this)\b[^,]*$/i, "").replace(/^(?=[a-z][\w'\u2019-]*(?:\s+[\w'\u2019-]+){0,3}\s+(?:is|are|was|were)\s)(?!(?:the|my|our|his|her|their|an?|i|we|he|she|it|they|this|that|there)\s)/, "the "); return last ? { ...c, history: [...c.history.slice(0, -1), { ...last, id: `${last.id}:p`, data: { ...last.data, text: s } }, last] } : c; };
   // "Period", "vets field", "two": a name and no more is a thing to do only on a list that has begun ("need bases, chalk, a rake").
