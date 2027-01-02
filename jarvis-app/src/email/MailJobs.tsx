@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useOptionalSession } from "../auth/AuthProvider";
 import { supabase } from "../auth/supabaseClient";
 import { labelMessage, readMessage, type RpcClient, type MessageDetail } from "./emailClient";
+import { oweMailJobs, syncMailJobs } from "./mailJobsSync";
 
 // Keep only the ids of confirmed provider moves in this tab, grouped by the original command.
 // Message text is fetched through the signed-in mailbox when its group opens.
@@ -19,8 +20,24 @@ export function mailJobs(owner:string):Job[] {
 export function updateJobs(owner:string, ids:string[], op?:Move) {
   if(!ids.length) return;
   const jobs=mailJobs(owner).map(j=>({...j,ids:j.ids.filter(id=>!ids.includes(id))})).filter(j=>j.ids.length);
-  if(op) jobs.unshift({op,ids:[...new Set(ids)],at:Date.now()});
+  const at=Date.now();
+  if(op) jobs.unshift({op,ids:[...new Set(ids)],at});
   try { sessionStorage.setItem(key(owner),JSON.stringify(jobs)); } catch { /* The original receipt still works. */ }
+  // The same change, owed to the account, so his other phone has the way back too (0116; mailJobsSync.ts). Sent now when it can be.
+  oweMailJobs(owner,ids,op,at);
+  if(supabase) void syncMailJobs(supabase as unknown as RpcClient,owner,()=>mailJobs(owner));
+}
+/** The account's moves, made the tab's own list. False: nothing was read, and the tab's list stands as it is. */
+export async function pullJobs(owner:string):Promise<boolean> {
+  if(!supabase || !owner || owner==="local") return false;
+  // A tab that held moves from before it could send them (a build before 0116, reloaded): each is owed once, so the first read does not drop it.
+  try {
+    if(!sessionStorage.getItem(key(owner)+":sent")) { for(const j of mailJobs(owner)) oweMailJobs(owner,[],j.op,j.at,j.ids); sessionStorage.setItem(key(owner)+":sent","1"); }
+  } catch { /* the read below is still right for every move made since */ }
+  const jobs=await syncMailJobs(supabase as unknown as RpcClient,owner,()=>mailJobs(owner));
+  if(!jobs) return false;
+  try { sessionStorage.setItem(key(owner),JSON.stringify(jobs)); } catch { return false; }
+  return true;
 }
 export function matchesMove(op:Move, labels:string[]) {
   return !labels.includes("INBOX") && labels.includes("TRASH")===(op==="trash");
@@ -68,5 +85,13 @@ function JobLine({job,owner,refresh}:{job:Job;owner:string;refresh:()=>void}) {
 
 export default function MailJobs({owner}:{owner:string}) {
   const [jobs,set]=useState(()=>mailJobs(owner));
+  // The moves made on his other phone, or in a tab since closed: read when this opens and when the app comes back to the front.
+  useEffect(()=>{
+    let on=true;
+    const pull=()=>{ if(!document.hidden) void pullJobs(owner).then(got=>{ if(on && got) set(mailJobs(owner)); }); };
+    pull();
+    document.addEventListener("visibilitychange",pull);
+    return ()=>{ on=false; document.removeEventListener("visibilitychange",pull); };
+  },[owner]);
   return <>{jobs.map(job=><JobLine job={job} key={job.at+job.ids[0]!} owner={owner} refresh={()=>set(mailJobs(owner))}/>)}</>;
 }

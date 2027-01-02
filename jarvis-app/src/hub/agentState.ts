@@ -46,6 +46,8 @@ export interface FlagLine {
   id: string; lines: [string, string]; at: string;
   /** settle: only his word can close it. ack: he has seen it. none: nothing to tap. */
   act: "settle" | "ack" | "none";
+  /** 0114: this line is his morning report waiting. Its tap opens the report (today/MorningReport.tsx), which is the acknowledgment. */
+  report?: true;
 }
 
 const DID: Record<string, string> = {
@@ -65,6 +67,8 @@ function titleOf(f: AgentFlag): string {
     // 0111: the server's own nightly question to each door, timed to the answer. The flag's subject is the connection and the name the
     // door answers to, so a connection two agents share says which of them it was.
     case "wake_proof_missed": return `${f.subject.split(":").slice(1).join(":").trim() || who} Missed the Nightly Wake Check`;
+    // 0114 (his picks K4 and K5): the daily report stood unread for twelve hours, or could not be made or sent. New work waits on him.
+    case "digest_unread": return "Your Morning Report Is Waiting";
     case "stalled": return `${who} Stopped Making Progress`;
     case "unacknowledged": return `${who} Has Not Confirmed a Message`;
     default: return "";
@@ -78,10 +82,11 @@ export function flagLines(state: RoomState | null, now: Date = new Date()): Flag
   if (!state) return [];
   const out: FlagLine[] = state.flags.filter((f) => f.kind !== "unacknowledged" && !isSendFlag(f.kind)).map((f) => {
     const [day, clock] = momentFacts(f.raised_at, now);
-    const about = f.kind === "knock_no_answer" ? "A Message Is Waiting" : f.kind === "knock_held_back" ? "Assistants Get It at Check-In" : f.kind === "wake_proof_missed" ? "No Answer Inside a Minute" : [f.work_title ? titleCase(f.work_title) : "", f.kind === "uncertain_effect" && f.target ? `To ${f.target}` : ""].filter(Boolean).join(", ");
+    const about = f.kind === "knock_no_answer" ? "A Message Is Waiting" : f.kind === "knock_held_back" ? "Assistants Get It at Check-In" : f.kind === "wake_proof_missed" ? "No Answer Inside a Minute" : f.kind === "digest_unread" ? "New Work Is Paused Until You Open It" : [f.work_title ? titleCase(f.work_title) : "", f.kind === "uncertain_effect" && f.target ? `To ${f.target}` : ""].filter(Boolean).join(", ");
     return {
       id: f.id, lines: [titleOf(f), about], at: day === "Today" ? clock ?? "" : day ?? "",
       act: f.kind === "uncertain_effect" ? "settle" : f.acknowledged_at ? "none" : "ack",
+      ...(f.kind === "digest_unread" ? { report: true as const } : {}),
     };
   });
   if (state.watchdog?.overdue) out.unshift({ id: "watchdog", lines: [STATE_WORDS.stopped, STATE_WORDS.stoppedSub], at: "", act: "none" });

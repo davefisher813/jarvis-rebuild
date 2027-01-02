@@ -46,6 +46,7 @@ import { PING_WORDS } from "../push/pingTarget";
 import { lineBy, showFound } from "../chat/foundLine";
 import GymSwipeRow from "../gym/GymSwipeRow";
 import { markHandled } from "../tasks/waitingHandled";
+import { hearOpened, openReport } from "./digest";
 
 export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[], today:string) {
   const due=mergedBills(ledger,tasks,today).filter(b=>{
@@ -136,6 +137,8 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,finish,owner,
   // Settled on its card in the conversation (chat/raised.ts), or cleared on another copy of this list: it is gone from this one now, not when the page opens again.
   const [,drawAgain]=useReducer((n:number)=>n+1,0);
   useEffect(()=>hearGone(drawAgain),[]);
+  // His morning report, opened (today/MorningReport.tsx): the line that said it was waiting leaves now, as the server has already closed it (0114).
+  useEffect(()=>hearOpened(()=>setState(s=>s && {...s,flags:s.flags.filter(f=>f.kind!=="digest_unread")})),[]);
   const [asking,ask]=useState<WorkQuestion|null>(null);
   const [busy,wait]=useState(false);
   const [error,fail]=useState("");
@@ -244,7 +247,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,finish,owner,
   // An action nobody can check holds its job until he says which way it went; the watchdog stopping is trouble that must show.
   for(const d of doorsOff) lines.push({key:"door:"+d.key,about:"door:"+d.key,cls:"blocker",kind:"assistant",title:d.title,why:d.why,list:"look",open:()=>{fail("");setDoorOpen(d);}});
   for(const l of looks) lines.push({key:"flag:"+l.id,about:"flag:"+l.id,cls:l.act==="settle" ? "decision" : "blocker",kind:"assistant",title:l.lines[0],...(l.lines[1] ? {why:l.lines[1]} : {}),
-    ...(l.act==="settle" ? {blocks:true} : {}),...(l.id==="watchdog" ? {always:true} : {}),list:"look",open:()=>{fail("");look(l);}});
+    ...(l.act==="settle" ? {blocks:true} : {}),...(l.id==="watchdog" ? {always:true} : {}),list:"look",open:()=>{fail("");if(!(l.report && openReport())) look(l);}});
   for(const q of questions) { const at=q.deadline ? Date.parse(q.deadline) : NaN, held=(q.blocked_work?.length ?? 0)>0;
     const why=!Number.isNaN(at) ? (at<now ? "Answer Was Due " : "Answer by ")+shortDate(new Date(at).toLocaleDateString("en-CA")) : held ? "Work Is Waiting on It" : undefined;
     lines.push({key:"question:"+q.id,about:"question:"+q.id,cls:"decision",kind:"decision",title:q.question,...(why ? {why} : {}),...(!Number.isNaN(at) && at<now ? {tone:"red" as const} : {}),
@@ -350,7 +353,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,finish,owner,
   },[found,state]);
   if(countOnly) return null;
   return <>
-    {shown.map(n=>{ const l=byKey.get(n.key)!; const sw=l.swipe; const at={...(l.follow ? {"data-follow":l.follow} : {}), ...(l.list==="look" ? {"data-about":l.about} : {})};
+    {shown.map(n=>{ const l=byKey.get(n.key)!; const sw=l.swipe; const at={...(l.follow ? {"data-follow":l.follow} : {}), ...(l.list==="look"||l.list==="question" ? {"data-about":l.about} : {})};
       const words=<span className="hg-line-words">{n.title}
       {l.parts ? <span className="detail">{l.parts.map((w,i)=><span className="core-fact" key={i}>{w}</span>)}</span> : n.why && <span className="detail">{n.tone ? <span className={"fact "+n.tone}>{n.why}</span> : n.why}</span>}</span>;
       // A SECOND WAY, NEVER THE ONLY ONE: the tap still opens the line's sheet, which leads with the same finish, and a hold lists both.

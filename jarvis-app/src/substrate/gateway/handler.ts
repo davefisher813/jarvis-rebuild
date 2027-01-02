@@ -24,7 +24,7 @@ import { authorize, type Operation } from "../authz/engine";
 import type { Flag } from "../flagList";
 import type { AgentCapability, AgentMode } from "../contracts";
 import {
-  ACTION_OF, DELETE_OPERATION, GOES_ON_WHEN_STOPPED, INTAKE_SAID, LIMITS, PARAM_SCHEMAS, PROTOCOL_ERRORS, PROTOCOL_VERSION, REQUEST_SCHEMA, isErrorCode, protocolError, requestPairs,
+  ACTION_OF, DELETE_OPERATION, GOES_ON_WHEN_STOPPED, INTAKE_SAID, LIMITS, PARAM_SCHEMAS, PROTOCOL_ERRORS, PROTOCOL_VERSION, REQUEST_SCHEMA, isErrorCode, protocolError, requestPairs, startsARun,
   type AgentMethod, type ErrorCode, type ProtocolError,
 } from "./protocol";
 import { comingIn, connectedAgain, handed, handedAlready, notRead, type Visits } from "./entry";
@@ -193,6 +193,19 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
     if ((t.data as { tier?: unknown } | null)?.tier === "never") {
       await deps.rpc("access_denied_record", { p_owner: agent.owner_id, p_connection: agent.connection_id, p_method: method, p_code: "POLICY_NEVER" }).then(() => undefined, () => undefined);
       return fail("POLICY_NEVER", cid);
+    }
+  }
+
+  // 4d. The digest's pause (migration 0114, his picks K4 and K5): while his daily report stands unread past twelve hours, or could not
+  // be made or sent, a call that STARTS work is refused before any function runs. A database with no 0114 has no such function and
+  // nothing is paused; one that cannot answer refuses, as a tier does: a pause is never assumed lifted.
+  if (startsARun(method, params)) {
+    const held = await deps.rpc("digest_runs_paused", { p_owner: agent.owner_id });
+    if (held.error) {
+      if (!/^(404|PGRST202|42883)$/.test(held.error.code ?? "")) return notNow();
+    } else if (held.data === true) {
+      await deps.rpc("access_denied_record", { p_owner: agent.owner_id, p_connection: agent.connection_id, p_method: method, p_code: "RUNS_PAUSED" }).then(() => undefined, () => undefined);
+      return fail("RUNS_PAUSED", cid);
     }
   }
 

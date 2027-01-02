@@ -195,7 +195,8 @@ function mayNameThings() {
 function plainWords(title, body, tag) {
   const kind = String(tag || "").split(":")[0];
   const open = "Open HAiGEN to See It";
-  if (kind === "trouble" || kind === "test") return { title, body };
+  // 0114: the morning report's alert is fixed words and counts ("3 Changes"), none of his.
+  if (kind === "trouble" || kind === "test" || kind === "digest") return { title, body };
   // A moment (0112) is the same: its title is the kind ("A Question Is Due Soon") and the server holds no word of his to send.
   if (kind === "question" || kind === "request" || kind === "moment") return { title, body: open };
   if (kind === "message") return { title: "New Message", body: open };

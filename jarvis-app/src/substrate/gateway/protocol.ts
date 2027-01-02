@@ -135,6 +135,8 @@ export const ERROR_CODES = [
   "WRITES_STOPPED",
   // 0102: a stage on a track the job did not say it is, and a second, different word about what a job is.
   "TRACK_MISMATCH", "TRACK_SET",
+  // 0114: his daily report stands unread or could not be sent, so no assistant starts NEW work until he opens it (his picks K4 and K5).
+  "RUNS_PAUSED",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -176,6 +178,7 @@ export const PROTOCOL_ERRORS: Record<ErrorCode, { status: number; safe_message: 
   WRITES_STOPPED: { status: 503, safe_message: "Changes are stopped for now. Reading, the Room and questions still work. Start nothing; try again later.", retryable: true },
   TRACK_MISMATCH: { status: 409, safe_message: "This job said it is on another track. A build takes no calendar stage, and the other way round.", retryable: false },
   TRACK_SET: { status: 409, safe_message: "A job says what it is once, before its first stage. Open a new job for other work.", retryable: false },
+  RUNS_PAUSED: { status: 409, safe_message: "New work is paused until the owner opens the daily report. Start nothing new. Reading, the Room, questions, requests and finishing what is in hand still work.", retryable: false },
 };
 
 export function isErrorCode(x: unknown): x is ErrorCode {
@@ -619,6 +622,17 @@ export const GOES_ON_WHEN_STOPPED: readonly AgentMethod[] = [
   "checkin", "room.post", "room.read", "room.wait", "room.ack",
   "claim.start", "effect.settle", "wake.open", "knock.wait", "intake", "intake.answer", "intake.undo", "intake.section",
 ];
+
+// THE DIGEST'S PAUSE (migration 0114; Dave's picks of 18 December 2026, K4: "after 12 elapsed hours without acknowledgment, pause new
+// autonomous runs", and K5: "pause at the due time"). While his daily report stands paused, the door refuses the calls that START work:
+// taking a job, starting it, taking one handed over, an urgent offer, beginning an action in the world, and a checkpoint that opens a
+// NEW job. Everything else goes on, so nothing in hand is stranded: reading, the Room, questions, requests for his OK, a checkpoint on
+// a job that exists, a stage, a release, and settling an action already begun. It lifts the moment he opens the report.
+export const STARTS_A_RUN: readonly AgentMethod[] = ["claim", "claim.start", "handoff.accept", "offer.urgent", "effect.begin"];
+export function startsARun(method: AgentMethod, params: unknown): boolean {
+  if (STARTS_A_RUN.includes(method)) return true;
+  return method === "checkpoint" && (params as { work_id?: unknown } | null)?.work_id === undefined;
+}
 
 export const REQUEST_SCHEMA: Schema = {
   type: "object",
