@@ -10,6 +10,7 @@ import { showToast } from "../shared/toast";
 import RowActionSheet from "../shared/RowActionSheet";
 import { avatarFromFile, announceAvatar } from "../profile/avatarPhoto";
 import ChangePasswordSheet from "./ChangePasswordSheet";
+import PasskeyRows from "./PasskeyRows";
 import { Camera } from "../shared/icons";
 
 // YOU (Dave's W18 ruling, adopted 26 December 2026: "(1) You: his name and a 'Here's what I've noticed about how you work, correct me' door"). It was
@@ -112,6 +113,8 @@ export default function AccountPage({ onBack, onEditProfile, onNoticed, onSignOu
             window.location.reload();
           }} />
       </Card></div>
+      {/* fine:49: how he signs in. Drawn by itself the day the sign-in server has passkeys switched on, and not before. */}
+      {backendConfigured && <PasskeyRows />}
       {onSignOut && (
         <div className="set-gap"><Card>
           <DangerRow icon="signout"

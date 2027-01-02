@@ -51,6 +51,8 @@ the ones a future session would otherwise get wrong.
 - **Nothing real is compiled into the app** (28 December 2026). `money/trackerSeed.ts` held his own September statement, offered to every account and
   served to any visitor. It is made-up sample data now, every row named Sample and marked `sample`, with Remove on the page. A fixture, an example in
   a prompt or a placeholder is invented, never copied from his records. The old data is still in git history: rewriting that is his call.
+  A check that guards against real data never spells that data out (1 January 2027): it says what MAY stand (a name that begins with Sample, the app's
+  own words), in a test and in a walk alike (`money/tracker.test.ts`, `tools/speech/sample.mjs`). A test file is read as easily as the app.
 - **The E-list** (29 December 2026; record `docs/catalog/EASY-LIST-2026-12-29.md`). A record's sheet leads with its finish ("Mark Done"), then the
   day, then the rest, Delete last (`core/RecordSheet.tsx` `isFinish`, `inOrder`); its close word is Close. A page's foot that must stay in sight
   carries `data-page-foot` or Full Day's fold hides it (`today/oneOpen.ts`). How many tasks are open is ONE function for the page and the
@@ -69,6 +71,40 @@ the ones a future session would otherwise get wrong.
 - **An event sheet field is wired at every screen that opens the sheet** (`laws/sheetFields.test.ts`); the Time Zone row (fine:37,
   `schedule/zonePick.ts`) is saved only when it was set or is being taken off.
 - Walk: `tools/speech/easy.mjs` (52 checks, an empty account and a full one), `sample.mjs` (11), `searchEasy.mjs` (27), `selections.mjs` (8). Chromium with a stand-in database, NOT his iPhone.
+
+## The reset-queue rounds (Dave through Alfred, 1 January 2027). Record: `docs/catalog/ROUNDS-2027-01-02.md`
+
+- **A fix he makes by hand sticks from the first time** (W8: "YES, corrections stick. A fix Dave makes to a translation, a label, or a name's spelling is remembered as his
+  standing rule, shown and editable, never silently generalised beyond its scope."). `LearnedRulesService.recordCorrection(..., { sticks: true })` makes the rule at once, as his
+  own (one line of evidence, so it never lapses), and a later different fix replaces it. The caller says so where he made it, with Undo: Quick Capture's receipt does
+  (`data-kept-rule`), never a toast, because a toast under a sheet is painted behind it. **He cannot reach that receipt yet**: the capture box hands every line to the
+  conversation, and the conversation's capture reads no learned rule. Both ends are the chat seat's (two lines, in the record). Do not report W8 as in his hands until they are in. It is listed under What It Remembers, where Change Where It Goes edits it. Built for a
+  LABEL (the area a capture goes to). A name's spelling and a transcription are fixed in the conversation, which is the chat seat's: the hook there calls the same method.
+  What is only noticed (a plan's minutes, an edited draft) still waits for a second sighting in another conversation (M1, `rules/saidIn.ts`).
+- **What counts toward the allowance is what Activity holds** (Conflict 1, repair (i): "counts diary-filed acts only (AI Actions plus Copied briefs), and the card says so, so he
+  can recount it from his own record"). `ai/acts.ts` counts the Hub's own feed, and Your Subscription draws the number only when the record was read to the start of the period.
+  The dollar limit is still what the server holds HAiGEN's own AI to: the app says both, and never says the acts are what pauses it.
+- **Swipes** (Dave, 28 December 2026: "We should have swipe actions in Haigen. On all items that make sense."): the table of every line, its swipe and its reason is
+  `docs/catalog/builders/H.md`. A swipe is the same write, words and Undo as the button in sight (`tasks/waitingHandled.ts`), and Delete Forever never swipes.
+- **One item goes to the AI from a private area only through the one gate** (fine:96; `ai/sendOnce.ts`, `laws/sendOnce.test.ts`): his tap, that item, that once.
+  A restore from the Trash puts links back and says how many (`data/trash.ts` `restore`). A held save says Pending, mail in the queue says Queued (`data/heldEntries.ts`).
+- **Twelve settled laws have a machine check with a planted violation** (`laws/settledLaws.test.ts`; what still has none, and why, is `docs/catalog/builders/L.md`).
+  Nothing opens a microphone but `speech/mic.ts`. The support address is written in its four places and nowhere else; a fixture's address is invented.
+- **An assistant can ask for a delete and never makes one** (Job 5; `hub/deleteRequest.ts`, 0121): one card on the Hub, his tap moves what still matches to the Trash,
+  with a receipt and Undo. `HubFlow` branches on `record.delete` before the chat's executor. Ship the app before 0121 is run.
+- **The nightly proof's knocks count inside the day's 24** (0110, 0111). One the ceiling held reads "No Wakes Left" and is never a miss. Never exempt a class of knocks
+  from the count: that is a raise. 0110 to 0113 and 0121 are NOT applied live, no night has run, and by-name wake for everyone is not proven (`PING-STATE.md`).
+- 0108 (an assistant's alternative on a request) is NOT applied live. Walks: `tools/speech/rounds.mjs` (8), `buildersA.mjs` (19), `buildersB.mjs` (15), `buildersH.mjs` (33).
+- **The morning report is one line at the head of While You Were Away** (Round 2; K1 to K5; `today/MorningReport.tsx`, 0114). Opening it is the acknowledgment; unread 12 hours it pauses
+  NEW runs at the gateway (`startsARun`, `RUNS_PAUSED`) and is ONE Needs You line. Its switch and time are on Needs You, This Page, never in Settings. A field in an `OptionsSheet`
+  is outside `.ruled`: give it the scope or it is the browser's raw field. 0114 to 0116 are NOT applied live; 0115 purges a forget's copies at 7 days, not 12 hours (Dave, 2 January 2027: "Keep my 7 days"; `forget_hours` 168), so a chat forget's Undo lasts R3's 7 days. Walk: `tools/speech/morningReport.mjs` (13).
+- **Round 3** (2 January 2027; `docs/catalog/builders/G.md`). A guest moves their own booking from their link (fine:81): the policy is the owner's setting on the service, one module for the
+  route, the guest's page and the owner's page (`booking/guestPolicy.ts`, `api/_bookMove.ts`); a move is the same booking and the same calendar event, never a second. Track 3's 0008 is NOT
+  applied; without it a move works under "any time, no limit" and the owner's policy lines are not drawn. **The worker never answers `/api/` from a cache** (`public/sw.js` v7). Passkeys
+  (fine:49, `auth/passkeys.ts`) are drawn only on the sign-in server's own yes; the dashboard switch is NOT made: do not report passkeys as in his hands until it is and one has signed in on
+  his phone. **Live coach sharing is parked, not built** (`jarvis-core/supabase/parked/`): it is account sync, which M085 to M089 rule out. Do not number or run it without his word.
+  Walks: `tools/speech/buildersG.mjs` (56), `pingForAll.mjs` (14; a stand-in `hub_overview` connection needs a real `mode`, or the Hub throws).
+- 0109 (`jarvis_hub_waiting` hands the newest 50 unseen Room messages and `room_more`) is NOT applied live by the session that wrote it. Proof: `tests/hubwaitinglimit.sh` (15).
 
 ## A door per named agent (Dave through Alfred, 27 December 2026). Record: `docs/catalog/NAMED-DOORS-2026-12-27.md`
 
@@ -368,6 +404,9 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
   (`--wl-gold`), not the palette's signal, which is brown in light. A page's one Back finds its bar through `shared/backBar.ts`, so leaving a workout never leaves two. Every page behind
   Training opens at its top and gives History its place back (`usePushDepth` in `GymFlow.tsx`): count a new one there.
 - **Start is one tap** (31 December 2026, "Whatever is best", on pictures of both). A Start button on a page opens his first set; the sheet that fits a workout to his time is Short on Time, under it.
+- **The number he is typing is never covered** (1 January 2027, mid-workout on Incline Bench: the keypad filled the screen). The live numbers are read-only fields, so the phone never opens its own
+  keys under the pad; `shared/viewport.ts` does not count a read-only field as typing; the set is scrolled clear again each time the pad changes size (`bringUp` in `gym/LiveParts.tsx`).
+  `gym/numberPad.test.tsx` holds it. His iPhone has not proven it yet.
 
 ## The ping system (Dave, 2026-12-24, through Alfred: "The ping system has to be flawless though. We really, really have to focus on that.")
 

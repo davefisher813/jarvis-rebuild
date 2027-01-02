@@ -275,11 +275,14 @@ export interface WorkQuestion {
 }
 /** An agent's request to change something of his (0076): the exact payload under its hash, kept until his card decides it. */
 export interface WorkRequest {
-  id: string; request_id: string; operation: "task.create" | "task.update" | "decision.capture"; payload: unknown; payload_hash: string;
+  /** The three changes (0076), and since 0121 an ask to delete named records (hub/deleteRequest.ts): always a card, never free. */
+  id: string; request_id: string; operation: "task.create" | "task.update" | "decision.capture" | "record.delete"; payload: unknown; payload_hash: string;
   work_item_id: string | null; work_title: string | null; agent: string; reason: string | null;
   status: "pending" | "approved" | "done" | "failed" | "declined" | "stale" | "cancelled" | "undone";
   stale_reason: "expired" | "revoked" | "ruling" | "held" | "changed" | "never" | null;
   created_at: string; expires_at: string; decided_at: string | null; settled_at: string | null; result: unknown; failure: string | null;
+  /** M076 (0108): what the assistant would do instead if he says no. Words for him only; absent on a server without 0108. */
+  alternative?: string | null;
 }
 /** One stage of a piece of work (0077), the newest record of it. */
 export interface StageRecord { stage: StageName; outcome: "reached" | "failed"; evidence: string; evidence_ref: string | null; by: string; at: string }
@@ -337,7 +340,7 @@ export function decideRequest(client: RpcClient, id: string, decision: "approve"
 }
 
 /** What the app's write did with an approved request: done (with the receipt), failed, or changed (the record moved first). */
-export function settleRequest(client: RpcClient, id: string, outcome: "done" | "failed" | "changed", result?: { receipt: string; undo?: unknown }, error?: string): Promise<CommandResult<WorkRequest & { replay?: boolean }>> {
+export function settleRequest(client: RpcClient, id: string, outcome: "done" | "failed" | "changed", result?: { receipt: string; undo?: unknown; skipped?: unknown }, error?: string): Promise<CommandResult<WorkRequest & { replay?: boolean }>> {
   return callCommand(client, "request_settle", { p_request: id, p_outcome: outcome, p_result: result ?? null, p_error: error ?? null });
 }
 
@@ -409,8 +412,29 @@ export interface AgentWaiting {
 }
 export interface CheckinState { connection_id: string; rhythm: Rhythm; timezone: string; policy: Record<HubAction, HubTier>; last_checkin_at: string | null; next_due_at: string | null; late: boolean }
 
-export function agentHub(client: RpcClient): Promise<CommandResult<AgentHub>> {
-  return callCommand<AgentHub>(client, "agent_hub_overview", {});
+/** THE NIGHTLY PROOF IS NOT A MESSAGE TO HIM (0111). Once a night the server asks each door one timed question, written by this name and by
+ *  no assistant. The question, and a reply made to it, are the proof's own traffic: the Room, its unread count and the chat's team never
+ *  draw them. What it found is one line per assistant on the Hub. An assistant's message that is not a reply to one is untouched. */
+export const WAKE_PROOF_AUTHOR = "HAiGEN Wake Proof";
+export function withoutProof<T extends Pick<RoomMessage, "id" | "from" | "from_kind" | "from_connection" | "reply_to">>(room: readonly T[]): T[] {
+  const proof = new Set(room.filter((m) => m.from_kind === "agent" && m.from_connection === null && m.from === WAKE_PROOF_AUTHOR).map((m) => m.id));
+  return proof.size === 0 ? [...room] : room.filter((m) => !proof.has(m.id) && !(m.reply_to && proof.has(m.reply_to)));
+}
+export async function agentHub(client: RpcClient): Promise<CommandResult<AgentHub>> {
+  const r = await callCommand<AgentHub>(client, "agent_hub_overview", {});
+  return r.ok && Array.isArray(r.value?.room) ? { ...r, value: { ...r.value, room: withoutProof(r.value.room) } } : r;
+}
+/** LAST NIGHT'S PROOF, one line a name (0111, wake_proof_board). no_door is an assistant nothing can wake: it is never a pass.
+ *  held is a night its knock was not sent, the day's 24 being spent: never a pass, never a miss. */
+export type WakeProofResult = "waiting" | "pass" | "slow" | "no_answer" | "no_door" | "held";
+export interface WakeProofLine { connection_id: string; name: string; night: string; result: WakeProofResult; /** with `held`: the day's 24 were spent, or the one rule held the knock another way */ held_by?: "day" | "rule" | null; seconds: number | null; ack_seconds?: number | null; landed_at?: string | null; answered_at?: string | null; nights?: number }
+export interface WakeProofBoard { at: string; pass_seconds: number; names: WakeProofLine[] }
+/** Null on a database without 0111, or when it could not be read: the Hub then draws nothing about it, never a pass and never a fail. */
+export async function wakeProofBoard(client: RpcClient): Promise<WakeProofBoard | null> {
+  try {
+    const r = await callCommand<WakeProofBoard>(client, "wake_proof_board", {});
+    return r.ok && Array.isArray(r.value?.names) ? r.value : null;
+  } catch { return null; }
 }
 export function roomPost(client: RpcClient, body: string, to: string | null): Promise<CommandResult<RoomMessage>> {
   return callCommand<RoomMessage>(client, "room_post", { p_body: body.trim(), p_to: to });
@@ -474,7 +498,7 @@ export function agentWaiting(client: RpcClient, connectionId: string): Promise<C
 // all read this and nothing else. A database without it answers an error and each surface draws as it did before.
 export type SeatState = "holding" | "scheduled" | "away" | "gone_quiet" | "unreachable";
 export interface SeatLine { connection_id: string; name: string; seat: string; state: SeatState; occupied: boolean; available: boolean; unacknowledged?: number; next_due_at?: string | null; last_wait_at?: string | null }
-export type FlagKind = "unacknowledged" | "stalled" | "urgent_start_missed" | "uncertain_effect" | "urgent_unclaimed" | "knock_no_answer" | "knock_held_back" | SendFlagKind;
+export type FlagKind = "unacknowledged" | "stalled" | "urgent_start_missed" | "uncertain_effect" | "urgent_unclaimed" | "knock_no_answer" | "knock_held_back" | "wake_proof_missed" | "digest_unread" | SendFlagKind;
 /** 0091: the send trace's own flags. They are for whoever keeps the app running, and no screen draws them (agentState.ts). */
 export type SendFlagKind = "send_stuck" | "send_failing" | "send_probe_failed" | "send_watch_overdue";
 export const isSendFlag = (kind: string): kind is SendFlagKind => kind.startsWith("send_");

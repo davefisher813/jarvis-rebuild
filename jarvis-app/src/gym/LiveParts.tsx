@@ -46,18 +46,32 @@ export function SetLine({ name, onOpen, openLabel, value, note, best, onUndo, li
   );
 }
 
+/** Scrolls the set he is on clear of the buttons. Where the whole of it does not fit between the top bar and the buttons, the numbers do. */
+export function bringUp(el: HTMLElement): void {
+  const scroller = el.closest<HTMLElement>(".app-scroll"), dock = document.querySelector(".wl-page .logbar");
+  if (!scroller || !dock) return;
+  const floor = dock.getBoundingClientRect().top;
+  const roof = Math.max(document.querySelector(".wl-page .nav-bar")?.getBoundingClientRect().bottom ?? 0, window.visualViewport?.offsetTop ?? 0);
+  const all = el.getBoundingClientRect(), num = (el.querySelector(".wl-big") ?? el).getBoundingClientRect();
+  const under = all.bottom + 12 - floor;
+  if (under > 0) scroller.scrollTop += Math.max(Math.min(under, all.top - roof - 8), num.bottom + 8 - floor);
+}
+
 /** The set he is on. */
 export function Field({ title, state, calm, children, action }: { title: string; state?: string; calm?: boolean; children: ReactNode; action?: ReactNode }) {
   const box = useRef<HTMLElement>(null);
-  // The set he is on is never under the buttons, however many sets are above it.
+  // The set he is on is never under the buttons, however many sets are above it. Looked at again whenever the buttons change size: the number pad is
+  // twice as tall as what it replaces, and the room under the page is measured a moment after it opens (1 January 2027, the pad hid his number).
   useEffect(() => {
-    const t = setTimeout(() => {
-      const el = box.current, scroller = el?.closest<HTMLElement>(".app-scroll"), dock = document.querySelector(".wl-page .logbar");
-      if (!el || !scroller || !dock) return;
-      const under = el.getBoundingClientRect().bottom + 12 - dock.getBoundingClientRect().top;
-      if (under > 0) scroller.scrollTop += Math.min(under, el.getBoundingClientRect().top - 110);
-    }, 0);
-    return () => clearTimeout(t);
+    const place = () => { if (box.current) bringUp(box.current); };
+    const t = setTimeout(place, 0);
+    const vv = window.visualViewport;
+    let f = 0;
+    const later = () => { cancelAnimationFrame(f); f = requestAnimationFrame(() => { f = requestAnimationFrame(place); }); };
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    for (const el of document.querySelectorAll(".wl-page .logbar, .wl-page .wl-foot")) ro?.observe(el);
+    vv?.addEventListener("resize", later);
+    return () => { clearTimeout(t); cancelAnimationFrame(f); ro?.disconnect(); vv?.removeEventListener("resize", later); };
   }, [title, state]);
   return (
     <section className={"wl-field" + (calm ? " calm" : "")} ref={box}>
@@ -71,12 +85,15 @@ export type NumKey = "w" | "r" | "v" | "t";
 export interface NumPart { key: NumKey; /** For a screen reader: "Set 1 Weight". */ label: string; unit?: string }
 
 /** The numbers, large enough to read from the floor. Each is a real field: a tap puts the page's own number pad up, never the
- *  phone's keyboard (inputmode none), and a keyboard that is plugged in still types into it. */
-export function BigNumbers({ parts, values, guess, small, on, onOpen, onChange, onEnter, onLeave }: {
+ *  phone's keyboard, and a keyboard that is plugged in still types into it.
+ *  READ ONLY, SO THE PHONE HAS NOTHING TO TYPE INTO (1 January 2027: in his gym the keys filled the screen and hid the number). inputmode none only
+ *  asks for no keyboard. With both up, the pad stood on top of the phone's keys and over the number. A read-only field is never given one, and
+ *  shared/viewport.ts does not take it for typing, so a keyboard that left without saying so cannot lift the pad either. */
+export function BigNumbers({ parts, values, guess, small, on, onOpen, onChange, onKey, onEnter, onLeave }: {
   parts: NumPart[]; values: SetDraft;
   /** The app's guess, not his yet: drawn lighter. */
   guess?: boolean; small?: boolean; on?: NumKey | null;
-  onOpen: (k: NumKey) => void; onChange: (k: NumKey, v: string) => void; onEnter: () => void; onLeave: () => void;
+  onOpen: (k: NumKey) => void; onChange: (k: NumKey, v: string) => void; onKey: (k: string) => void; onEnter: () => void; onLeave: () => void;
 }) {
   // Five digits still stand on one line, and six.
   const long = parts.reduce((n, p) => n + (values[p.key] ?? "").replace(".", "").length, 0);
@@ -86,11 +103,17 @@ export function BigNumbers({ parts, values, guess, small, on, onOpen, onChange, 
         <span className="wl-num" key={p.key}>
           {i > 0 && <span className="wl-x" aria-hidden="true">{p.key === "t" ? "in" : "×"}</span>}
           <span className="wl-size" data-v={values[p.key] || "–"}><input
-            className={"wl-in" + (on === p.key ? " on" : "")} inputMode="none" autoComplete="off" enterKeyHint="done" aria-label={p.label}
+            className={"wl-in" + (on === p.key ? " on" : "")} readOnly inputMode="none" autoComplete="off" aria-label={p.label}
             value={values[p.key] ?? ""} placeholder="–" size={1}
             onFocus={(e) => { e.currentTarget.select(); onOpen(p.key); }}
             onChange={(e) => { const v = e.target.value.replace(",", ".").replace(/[^\d.]/g, ""); if (/^\d{0,5}(\.\d{0,2})?$/.test(v)) onChange(p.key, v); }}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onEnter(); } }}
+            onClick={(e) => { e.currentTarget.focus(); onOpen(p.key); }}
+            onKeyDown={(e) => {
+              if (e.metaKey || e.ctrlKey || e.altKey) return;
+              if (e.key === "Enter") { e.preventDefault(); onEnter(); return; }
+              const k = e.key === "Backspace" || e.key === "Delete" ? "del" : e.key === "," ? "." : /^[\d.]$/.test(e.key) ? e.key : null;
+              if (k) { e.preventDefault(); onKey(k); }
+            }}
             onBlur={(e) => { if (!(e.relatedTarget as HTMLElement | null)?.classList.contains("wl-in")) onLeave(); }}
           /></span>
           {p.unit && <span className="wl-lb">{p.unit}</span>}

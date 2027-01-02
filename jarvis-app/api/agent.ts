@@ -23,7 +23,7 @@ import { handleMcpRequest } from "../src/substrate/gateway/mcp";
 import { authorizationServerMetadata, describeRequest, exchange, issueCode, protectedResourceMetadata, register } from "../src/substrate/gateway/oauth";
 
 // THE KNOCK (0087): the scheduled worker behind this route, reached by header, with the clock's own secret and never an assistant's key.
-import { KNOCK_WORKER, knockTokens, runKnocks } from "./_knockWorker";
+import { KNOCK_WORKER, hostLookup, knockTokens, knockUrls, runKnocks } from "./_knockWorker";
 import { PING_WORKER, ledgerSources, runPings, takeReceipt } from "./_pingWorker";
 import { RAISED_DAYS, entryFromRows, intakeDesk, intakeFromRows } from "../src/intake/build";
 import { leftAloneOf, visitsOf } from "./_visits";
@@ -54,7 +54,7 @@ async function sha256Hex(text: string): Promise<string> {
 }
 
 const QUICK_MS = 4_000;
-const QUICK: ReadonlySet<string> = new Set(["agent_resolve_token", "agent_rate_take", "agent_hub_tier", "continuity_room_deliver"]);
+const QUICK: ReadonlySet<string> = new Set(["agent_resolve_token", "agent_rate_take", "agent_hub_tier", "continuity_room_deliver", "digest_runs_paused"]);
 /** His day is one longer read, and a pure one: past this it is said to be unavailable, and the check-in it leads is not lost with it. */
 const DAY_MS = 8_000;
 
@@ -90,7 +90,9 @@ export default async function handler(req: Request): Promise<Response> {
     if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
     const auth = req.headers.get("authorization") ?? "";
     const out = await runKnocks(auth.startsWith("Bearer ") ? auth.slice(7) : "", { rpc, fetch, tokens: { ...knockTokens(process.env), dot: process.env.JARVIS_WAKE_EMAIL_KEY || "" },
-      mail: { from: process.env.JARVIS_WAKE_EMAIL_FROM || "", to: process.env.JARVIS_WAKE_EMAIL_TO || "" } });
+      mail: { from: process.env.JARVIS_WAKE_EMAIL_FROM || "", to: process.env.JARVIS_WAKE_EMAIL_TO || "" },
+      // 0110: a webhook door's address is a setting (JARVIS_KNOCK_<NAME>_URL), and the name it answers with is looked up before anything is sent.
+      urls: knockUrls(process.env), lookup: hostLookup(fetch) });
     console.log("[knock]", out.status, JSON.stringify(out.body));
     return json(out.body, out.status);
   }

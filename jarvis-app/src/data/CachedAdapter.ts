@@ -18,6 +18,7 @@ import { isNetworkError, mergePatch, type DataAdapter, type Item, type ItemData,
 import { listSignature, readPreload, writePreload } from "./preloadCache";
 import { refreshStarted } from "./refreshing";
 import { ALL_ENTITY_TYPES } from "../backup/entityRegistry";
+import { FORGET_KINDS, FRESH_FIRST_MS } from "./forgotten";
 
 export type FreshListener = (entityType: string) => void;
 
@@ -142,7 +143,8 @@ export class CachedAdapter implements DataAdapter {
       // when the network is down.
       const sentAt = this.writes;
       const checked = refreshStarted(entityType); // the page may say so (M055)
-      void this.inner
+      const landed: { fresh: Item[] | null } = { fresh: null };
+      const refresh = this.inner
         .listForUser(ownerId, entityType)
         .then((fresh) => {
           // A write landed while this was in flight. The fresh list predates
@@ -151,9 +153,17 @@ export class CachedAdapter implements DataAdapter {
           const changed = listSignature(fresh) !== listSignature(cached);
           writePreload(ownerId, entityType, fresh);
           if (changed) this.onFresh?.(entityType);
+          landed.fresh = fresh;
         })
         .catch(() => { /* stale stands until the network returns */ })
         .finally(checked);
+      // WHAT HE FORGOT IS NOT HANDED BACK FROM AN OLD COPY (his pick M5, "Block retrieval immediately"; data/forgotten.ts). A list of what
+      // HAiGEN remembers is the server's when the server answers inside a moment: his other phone forgot it, and this copy does not know.
+      // Past the moment, or with no signal, the copy answers as every other list does, and the refresh goes on behind it.
+      if (FORGET_KINDS.includes(entityType)) {
+        await Promise.race([refresh, new Promise<void>((r) => setTimeout(r, FRESH_FIRST_MS))]);
+        return landed.fresh ?? readPreload(ownerId, entityType) ?? cached;
+      }
       return cached;
     }
 

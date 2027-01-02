@@ -12,8 +12,8 @@ import type { HubConnection } from "./hubClient";
 import HubFacts from "./HubFacts";
 import { whenFacts } from "./format";
 import WorkSection from "./WorkSection";
-import type { AgentHub, ContinuityOverview, RoomState, TrackState, WorkItem, WorkQuestion, WorkRequest } from "./hubClient";
-import { lookFact } from "./agentState";
+import type { AgentHub, ContinuityOverview, RoomState, TrackState, WakeProofBoard, WorkItem, WorkQuestion, WorkRequest } from "./hubClient";
+import { lookFact, proofLines, PROOF_WORDS } from "./agentState";
 import { CHECKIN_WORDS, ROOM_WORDS, lastWords, momentFacts } from "./hubWords";
 
 // 2026-10-05 (catalog gate, R1 and R3): an assistant's row is its name, ONE
@@ -28,7 +28,7 @@ const STATUS_TONE: Record<string, string> = { connected: " fg-good", expired: " 
 
 const Chev = () => <div className="chev" />;
 
-export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onToggleAI, onOpenAgent, onAdd, onSweep, sweeping, work = null, onOpenQuestion, onOpenRequest, onOpenWork, hub = null, state = null, onOpenRoom }: {
+export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onToggleAI, onOpenAgent, onAdd, onSweep, sweeping, work = null, onOpenQuestion, onOpenRequest, onOpenWork, hub = null, state = null, onOpenRoom, proof = null }: {
   connections: HubConnection[];
   aiOn: boolean;
   adminOff: boolean;
@@ -51,6 +51,8 @@ export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onTo
   /** The one state (0084, 0085): the Room's row says when something in it needs a look. */
   state?: RoomState | null;
   onOpenRoom?: () => void;
+  /** Last night's wake check (0111). Null, on a server without it or when it could not be read, draws nothing. */
+  proof?: WakeProofBoard | null;
 }) {
   // Permissions by freedom: the assistant that may do the most leads.
   const live = connections.filter((c) => c.status !== "revoked").sort((a, b) => MODES.indexOf(b.mode) - MODES.indexOf(a.mode));
@@ -61,6 +63,7 @@ export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onTo
   const roomFacts = look ? [look] : !hub ? [{ text: ROOM_WORDS.closed }] : last
     ? [{ text: lastWords(last) }, { text: momentFacts(last.at).join(" "), tone: "date" as const }] : [];
   const agentOf = (id: string) => hub?.agents.find((a) => a.connection_id === id) ?? null;
+  const checked = proofLines(proof).filter((l) => live.some((c) => c.id === l.id));
   return (
     <>
       {/* THE HUB'S ORDER (hub A, "Show the last three verified jobs first, then Waiting For, Room and permissions by freedom"; Dave, 22 December
@@ -112,6 +115,27 @@ export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onTo
                   <HubFacts facts={[{ text: MODE_LABEL[c.mode] }, agentOf(c.id)?.late && { text: CHECKIN_WORDS.late, tone: "warn" }]} />
                 </div>
                 {STATUS_TONE[c.status] && <span className={"row-status" + STATUS_TONE[c.status]}>{STATUS_WORD[c.status] ?? c.status}</span>}
+                <Chev />
+              </div>
+            ))}
+          </div></div>
+        </>
+      )}
+
+      {/* THE NIGHTLY WAKE CHECK (0111; Dave, 27 December 2026: "Response time has got to be under a minute in here for all"). Once a night
+          the server asks each assistant's door one question and times the answer. One line a name: the seconds, or that it took over a
+          minute, or that nothing can wake it yet. A miss is also a line in Needs a Look. */}
+      {checked.length > 0 && (
+        <>
+          <div className="sh2 sh2-quiet"><span className="t">{PROOF_WORDS.head}</span></div>
+          <div className="pad-x"><div className="card list-card-ruled" data-wake-proof>
+            {checked.map((l) => (
+              <div {...pressable(() => onOpenAgent(l.id))} className="row" key={l.key}>
+                <KindGlyph kind="assistant" />
+                <div className="row-grow">
+                  <div className="conn-name">{l.name}</div>
+                  <HubFacts facts={[l.fact]} />
+                </div>
                 <Chev />
               </div>
             ))}

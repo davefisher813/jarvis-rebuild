@@ -1,4 +1,5 @@
 import { recordReads } from "../ai/whatItSees";
+import { keptFromAI } from "../ai/sendOnce";
 import type { AIService } from "../ai/AIService";
 import type { NoteData, FoundCandidate } from "./types";
 import { noteBlockText } from "../search/search";
@@ -90,6 +91,8 @@ export async function findInNote(
   projects: { id: string; title: string }[],
 ): Promise<FoundCandidate[]> {
   if (!ai.available) return [];
+  // Nobody tapped this: it runs behind the editor. A note in a private area is not read by it at all (fine:96; ai/sendOnce.ts).
+  if (keptFromAI(note)) return [];
   const text = [note.title, noteBlockText(note)].filter(Boolean).join("\n").trim();
   if (text.length < PASS_DELTA) return [];
   const raw = await ai.complete(

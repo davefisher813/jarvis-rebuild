@@ -76,6 +76,34 @@ describe("an agent's request waits on his card", () => {
     expect(screen.getByRole("button", { name: "Decline" })).toBeInTheDocument();
   });
 
+  it("M076: the alternative is one plain line under the why, only when the request carries one, and Approve never runs it", async () => {
+    const { client, calls } = rig({ items: [], holds: [], rulings: [], requests: [request({ alternative: "I will ask again next week" })] });
+    mount(client);
+    fireEvent.click(await screen.findByText("Book the Hotel"));
+    await waitFor(() => expect(sheetSave().textContent).toBe("Add Task"));
+    const sheet = document.querySelector(".form-sheet")!, text = sheet.textContent ?? "";
+    expect(text).toContain("Otherwise: I Will Ask Again Next Week");
+    expect(text.indexOf("Why: The Rate Goes Up Friday")).toBeLessThan(text.indexOf("Otherwise: "));
+    // Words only: nothing in the sheet acts on them.
+    expect(Array.from(sheet.querySelectorAll("button")).some((b) => /otherwise|ask again/i.test(b.textContent ?? ""))).toBe(false);
+    fireEvent.click(sheetSave());
+    await waitFor(() => expect(fns(calls)).toContain("request_settle"));
+    expect(calls.find((c) => c.fn === "request_decide")!.args).toEqual({ p_request: "rq1", p_decision: "approve", p_shown_hash: "h".repeat(64) });
+    // The payload's one task is made, and nothing was made of the alternative's words.
+    expect((await tasksRef!.listTasks()).map((t) => t.data.text)).toEqual(["Book the hotel"]);
+  });
+
+  it("M076: a request with no alternative, or from a server without 0108, draws no such line", async () => {
+    for (const over of [{}, { alternative: null }, { alternative: "   " }] as Partial<WorkRequest>[]) {
+      const { client } = rig({ items: [], holds: [], rulings: [], requests: [request(over)] });
+      mount(client);
+      fireEvent.click(await screen.findByText("Book the Hotel"));
+      await waitFor(() => expect(sheetSave().textContent).toBe("Add Task"));
+      expect(document.querySelector(".form-sheet")!.textContent).not.toContain("Otherwise");
+      cleanup();
+    }
+  });
+
   it("Approve asks the server with the hash the card drew, then makes the task with its source, reports done, and Undo reports back", async () => {
     const { client, calls } = rig({ items: [], holds: [], rulings: [], requests: [request()] });
     mount(client);

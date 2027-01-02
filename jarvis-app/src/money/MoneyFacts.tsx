@@ -38,7 +38,7 @@ export function LinkedFacts({ name, sameAs, cents, day }: { name?: string; sameA
 
 /** What a fee was charged FOR, the way the bank statement labels it (Dave,
  *  via Alfred, 2026-10-17: four $35 overdraft fees on one day, each for its
- *  own purchase, drawn identically). Two facts: "For MTA $19.00", the words the
+ *  own purchase, drawn identically). Two facts: "For Transit Pass $20.00", the words the
  *  row's one grey and the amount a white number inside it (§AM F1), then the
  *  day the purchase posted as a small-caps date (F5). On an Activity row this
  *  stands where the category fact stood: the dot at the row's head already

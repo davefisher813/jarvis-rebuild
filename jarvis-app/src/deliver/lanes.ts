@@ -17,9 +17,9 @@
 // out of view and nothing else. A due record is never hidden by anything here.
 //
 // NOT HERE, AND SAID SO: "irreversible loss" has no caller. Nothing the app holds today marks a thing as lost for good if missed (a
-// bill's late fee and a booking's cut-off are not records it keeps), so the only door to the interrupt lane is a clock time. And an
-// interrupt is in the app only: reaching him with the app shut is the server's ping (0092), which is owed for a message, a question,
-// a request or a flag as it lands, not for a deadline as it nears.
+// bill's late fee and a booking's cut-off are not records it keeps), so the only door to the interrupt lane is a clock time. With the
+// app shut the same lane is the server's ping (0092), at a moment this phone left it (0112, deliver/moments.ts): the server still does
+// not compute his day. On a server without 0112 an interrupt is in the app only, as it was.
 import type { Need } from "../today/needsQueue";
 
 export type Lane = "receipt" | "needs" | "handover" | "interrupt";

@@ -16,6 +16,7 @@ import { SCHED_ACT_W } from "./schedRail";
 import { useRowMenu } from "../../shared/useRowMenu";
 import { RowMenuDoor } from "../../shared/RowMenuButton";
 import { useLongPress } from "../../shared/useLongPress";
+import PendingMark from "../../shared/PendingMark";
 
 // THE PROPOSED BLOCK (blend, 2026-08-22).
 //
@@ -162,6 +163,9 @@ export default function ProposedRow({
             {plain && <AreaAbove category={block.category} />}
             <div className="sched-title"><span className="sched-t">{title}</span></div>
             {plain && <WholeDayWords category={block.category} words={chipWords} />}
+            {/* STILL ON THE PHONE (M096, fine:48; Dave, 28 December 2026): the task this row is, while its change has not reached the server.
+                A line under the title, so the title keeps its room. */}
+            <PendingMark id={block.taskId} what={title} />
             {!plain && (
               <div className="sched-cat">
                 <span className="sched-fact"><span className="prop-tag fact st gray">Proposed</span></span>
@@ -252,6 +256,9 @@ export function HeldProposalRow({ block, onOpen, onAccept, onDrop, onComplete, p
       <div className="block-held-col">
       <span className="block-held-t">{title}</span>
       {plain && <WholeDayChip category={block.category} words={heldWords} />}
+      {/* STILL ON THE PHONE (M096, fine:48). Inside the title's column: a child of the row's own two-column grid with no column named for it
+          is what squeezed every held title to one letter on 18 October 2026 (laws/wholeDayRender.test.ts). */}
+      <PendingMark id={block.taskId} what={title} />
       {!plain && <span className="facts block-held-facts">
         <span className="fact date">{fmtTime(block.start).time} {fmtTime(block.start).ap}</span>
         <span className="fact st gray">Proposed</span>

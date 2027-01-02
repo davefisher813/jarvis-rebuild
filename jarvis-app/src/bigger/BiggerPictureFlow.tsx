@@ -1,5 +1,6 @@
 import { useRecentlyDeleted } from "../shared/RecentlyDeleted";
 import { recordReads } from "../ai/whatItSees";
+import { sendThisOnce } from "../ai/sendOnce";
 import { useSaysSpot } from "../shell/lastPlace";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -27,6 +28,7 @@ import { loadLinks, linkedThreadsFor } from "../messages/threadLink";
 import { attemptWrite } from "../shared/guard";
 import { unfileProject, refileProject, type UnfiledFromProject } from "../projects/unfile";
 import { unfileGoal, refileGoal, type UnfiledFromGoal } from "../life/unfileGoal";
+import { linksBackWords } from "../data/trash";
 import GoalSheet from "../life/GoalSheet";
 import { rankProjects } from "./progress";
 import { reachOf, type GoalReach, fileableGoals, sheetGoals } from "./reach";
@@ -288,6 +290,8 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
   );
   const projStepAsk = async () => {
     if (!stalled || projStepBusy) return;
+    // A project in a private area, or under a goal that watches one, asks first, each time (fine:96; ai/sendOnce.ts).
+    if (!(await sendThisOnce(stalled.data, goals.find((g) => g.id === stalled.data.goalId)?.data))) return;
     setProjStepBusy(true);
     try {
       // Same shared prompt as the task-level First Step in TasksFlow: one
@@ -335,6 +339,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
   const [openStepBusy, setOpenStepBusy] = useState(false);
   const openStepAsk = async (proj: Project) => {
     if (openStepBusy) return;
+    if (!(await sendThisOnce(proj.data, goals.find((g) => g.id === proj.data.goalId)?.data))) return;
     setOpenStepBusy(true);
     try {
       const identity = await gatherContext().then(identityToText).catch(() => "");
@@ -507,8 +512,11 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
       actionLabel: "Undo",
       onAction: () => void (async () => {
         await attemptWrite(() => svc.create(kept as never, id));
-        if (kind === "project") await attemptWrite(() => refileProject(id, unfiledTasks, tasksSvc));
-        else await attemptWrite(() => refileGoal(id, unfiledProjects, projectsSvc));
+        // The links go back by the Trash's own rule, and what came back is said (M050; data/trash.ts).
+        let links = "";
+        if (kind === "project") await attemptWrite(async () => { links = linksBackWords(await refileProject(id, unfiledTasks, tasksSvc)); });
+        else await attemptWrite(async () => { links = linksBackWords(await refileGoal(id, unfiledProjects, projectsSvc)); });
+        if (links) showToast({ message: `${kind === "project" ? "Project" : "Goal"} Restored \u00b7 ${links}` });
         await reload();
       })(),
     });

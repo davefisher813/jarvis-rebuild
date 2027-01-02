@@ -15,11 +15,11 @@ import { rowDoor } from "../shared/rowDoor";
 import SwipeDelete from "../shared/SwipeDelete";
 import { showToast } from "../shared/toast";
 import { lineFor, type CommandFailure, type RpcClient } from "../substrate/commands/errors";
-import { ACCOUNTS_TITLE, DRAFTS_TITLE, DRAFT_DISCARDED, DRAFT_KEPT, EMPTY_DRAFTS, FAILED_BADGE, NO_SUBJECT, UNDO, RETRY, SENDING_BADGE, SENT_BADGE, SENT_FOLDER, THIS_DEVICE, UNKNOWN_BADGE } from "./copy";
+import { ACCOUNTS_TITLE, DRAFTS_TITLE, DRAFT_DISCARDED, DRAFT_KEPT, EMPTY_DRAFTS, FAILED_BADGE, NO_SUBJECT, QUEUED_BADGE, UNDO, RETRY, SENDING_BADGE, SENT_BADGE, SENT_FOLDER, THIS_DEVICE, UNKNOWN_BADGE } from "./copy";
 import EmailFacts from "./EmailFacts";
 import { whenFacts, type EmailFact } from "./format";
 import EmptyState from "./EmptyState";
-import { deviceOnly, discardDraft, fieldsOf, listDrafts, outcomeOf, saveDraft, unsavedLocal, type DraftRow, type LocalDraft } from "./drafts";
+import { deviceOnly, discardDraft, fieldsOf, isQueued, listDrafts, outcomeOf, saveDraft, unsavedLocal, type DraftRow, type LocalDraft } from "./drafts";
 
 export default function DraftsScreen({ client, userId, offline, onBack, onCompose, onOpenDraft, onOpenLocal, onOpenSent, reloadKey = 0 }: {
   client: RpcClient;
@@ -67,9 +67,11 @@ export default function DraftsScreen({ client, userId, offline, onBack, onCompos
   // middle dot baked into its string, and "(No Recipient)" and a bare "Draft" saying nothing the section head does not.
   // Sent is green (done); Not Sent and Unknown are amber (they need you); Sending is amber too (not done yet). A draft
   // in the Drafts section needs no state word: the head says it.
+  // QUEUED IS NOT SENDING (fine:85; Dave, 28 December 2026: "Queued on mail"): a message still in the send queue says Queued, and Sending
+  // only once a worker has taken it. Both from the server's own outbox state, on the row as the list gave it.
   const stateFact = (d: DraftRow): EmailFact | null => {
     const o = outcomeOf(d);
-    return o === "sent" ? { text: SENT_BADGE, tone: "good" } : o === "unknown" ? { text: UNKNOWN_BADGE, tone: "warn" } : o === "failed" ? { text: FAILED_BADGE, tone: "warn" } : o === "sending" ? { text: SENDING_BADGE, tone: "warn" } : null;
+    return o === "sent" ? { text: SENT_BADGE, tone: "good" } : o === "unknown" ? { text: UNKNOWN_BADGE, tone: "warn" } : o === "failed" ? { text: FAILED_BADGE, tone: "warn" } : o === "sending" ? { text: isQueued(d) ? QUEUED_BADGE : SENDING_BADGE, tone: "warn" } : null;
   };
   const whoFact = (to: readonly string[]): EmailFact[] => (to.length === 0 ? [] : [{ text: to.length === 1 ? to[0]! : `${to[0]} and ${to.length - 1} More` }]);
   const lineOf = (state: EmailFact | null, iso: string, to: readonly string[]): EmailFact[] => [...(state ? [state] : []), ...whenFacts(iso), ...whoFact(to)];

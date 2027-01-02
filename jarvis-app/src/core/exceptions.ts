@@ -68,6 +68,8 @@ export const NOT_A_THING: Record<string, Partial<Record<keyof typeof NOT_A_THING
   "messages/MailSwipe.tsx": { part: ["{typeof children === \"function\" ? children(rowMenu.open) : children}"] },
   "money/MoneyRow.tsx": { part: ["{children}{id && <PendingMark id={id} what={name} />}{menu.length > 0 "] },
   "shared/RuledSwipe.tsx": { part: ["{children}"] },
+  // The swipe's own shell around a Trash line (28 December 2026). The line inside it is the kit's Row, which carries the kind's icon and is read by its own rule.
+  "settings/TrashPage.tsx": { part: ["<Row icon={kindOf(e).icon} label={lineCase(nameOf(e))} meta={kindOf(e)"] },
   "today/RemindersStrip.tsx": { part: ["{children}"] },
   "notes/screens/NotesList.tsx": { message: ["No notes match &ldquo;{q.trim()}&rdquo;"] },
   "schedule/screens/SkippedBlocks.tsx": { settled: ["{titleCase(b.label)}<span className=\"sched-sep\">&middot;</span><span c"] },

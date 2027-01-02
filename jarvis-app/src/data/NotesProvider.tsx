@@ -36,6 +36,8 @@ import KeptVersions from "./KeptVersions";
 import { wireResumeRefresh } from "./resumeRefresh";
 import { useZoneWatch } from "../travel/useZoneWatch";
 import { wireRealtime } from "./realtimeSync";
+import { watchForgotten } from "./forgotten";
+import type { RpcClient } from "../substrate/agentClient";
 import { SettingsService } from "./SettingsService";
 import { TRASH_TIDY_MS, withTrash, type TrashService } from "./trash";
 import { emit } from "../events";
@@ -140,6 +142,8 @@ export function NotesProvider({
     // the message is gone from the Trash for good, and never while he can still take it back.
     const trash = withTrash(store, accessToken ? supabase : null, userId);
     trash.dropsFiles((id) => fileStore.clear(id));
+    // A restore that puts a link back on another record (M050) says which, so a page showing that record draws it again.
+    trash.tells((entityType, entityId) => emit({ type: "entity.updated", entityType, entityId }));
     return {
       store,
       trash,
@@ -199,6 +203,8 @@ export function NotesProvider({
   const storeNow = useRef(store);
   storeNow.current = store;
   useEffect(() => wireRealtime(supabase, userId, tellFresh(() => storeNow.current)), [userId]);
+  // What he forgot on another phone is dropped from this one's own copy when the app opens or comes back (his pick M5; data/forgotten.ts, 0115).
+  useEffect(() => watchForgotten(supabase as unknown as RpcClient | null, userId, tellFresh(() => storeNow.current)), [userId]);
   return (
     <UserIdContext.Provider value={userId}>
     <TokenContext.Provider value={accessToken}>

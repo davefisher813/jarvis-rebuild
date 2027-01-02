@@ -1,5 +1,6 @@
 import { supabase } from "../auth/supabaseClient";
 import type { BookingSettings } from "./settings";
+import type { GuestPolicy } from "./guestPolicy";
 
 // THE LINK, FROM THE APP'S SIDE (Track 3, 2026-09-19). One place that knows
 // how to ask the server about the caller's booking link, so the settings
@@ -9,7 +10,9 @@ import type { BookingSettings } from "./settings";
 // you are against that project and then writes Track 3 on your behalf, which
 // is what lets booking work before Clerk is wired. See api/booking-link.ts.
 
-export interface LinkFace { slug: string; visibility: string; days: number }
+/** `policy` is what a guest may change by themselves (fine:81), as the booking server holds it. Absent or null: that server has nowhere
+ *  to keep one yet (track3 0008 not run), and the owner's page does not offer what it could not keep. */
+export interface LinkFace { slug: string; visibility: string; days: number; policy?: GuestPolicy | null }
 
 async function token(): Promise<string | null> {
   try {

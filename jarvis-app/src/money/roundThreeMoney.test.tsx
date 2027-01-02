@@ -281,7 +281,7 @@ describe("the Tracker's top merchants wrap to a second line before they truncate
     const [ready, setReady] = useState(false);
     useEffect(() => {
       void (async () => {
-        await tracker.saveTx(null, mtx({ merchant: "E. Gaynor Brennan Municipal Golf Course", name: "E GAYNOR BRENNAN MUNI", amountCents: 13399 }));
+        await tracker.saveTx(null, mtx({ merchant: "Sample Meadows Municipal Golf Course", name: "SAMPLE MEADOWS MUNI", amountCents: 12500 }));
         setReady(true);
       })();
     }, [tracker]);
@@ -290,16 +290,16 @@ describe("the Tracker's top merchants wrap to a second line before they truncate
 
   it("a merchant name wears the wrapping name class, so no nowrap ellipsis cuts it", async () => {
     render(<NotesProvider userId="r3-merch"><TrackerHarness /></NotesProvider>);
-    const name = await screen.findByText("E. Gaynor Brennan Municipal Golf Course", { selector: ".conn-name" });
+    const name = await screen.findByText("Sample Meadows Municipal Golf Course", { selector: ".conn-name" });
     expect(name).toHaveClass("truncate");
-    expect(name.textContent).toBe("E. Gaynor Brennan Municipal Golf Course");
+    expect(name.textContent).toBe("Sample Meadows Municipal Golf Course");
   });
 
   it("Net is white with a true minus when more went out, never red", async () => {
     render(<NotesProvider userId="r3-net"><TrackerHarness /></NotesProvider>);
     await screen.findByText("Net");
     const net = screen.getByText("Net").nextElementSibling as HTMLElement;
-    await waitFor(() => expect(net).toHaveTextContent("−$133.99"));
+    await waitFor(() => expect(net).toHaveTextContent("−$125.00"));
     expect(net).not.toHaveClass("red");
     expect(net).not.toHaveClass("fact");
   });

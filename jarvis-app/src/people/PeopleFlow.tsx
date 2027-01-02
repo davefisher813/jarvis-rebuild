@@ -15,6 +15,7 @@ import { openWith as openWithPerson, reminderAtLabel, type MentionItem } from ".
 import { todayISO } from "../tasks/grouping";
 import { ENTITY_PERSON, type Person } from "./types";
 import { unfilePerson, refilePerson, type UnfiledFromPerson } from "./unfile";
+import { linksBackWords } from "../data/trash";
 import { useFreshLists } from "../data/useFreshLists";
 import { needsAdversarialReview, extractEmailFromNotes } from "./views";
 import type { SheetCategoryOpt } from "./screens/PersonSheet";
@@ -34,6 +35,7 @@ import HeadMenu from "../shared/HeadMenu";
 
 import { repairCandidates, applyFindings, cleanupCandidates, type NoteFinding } from "./repairNotes";
 import { showToast } from "../shared/toast";
+import { sendThisOnce } from "../ai/sendOnce";
 import { attemptWrite } from "../shared/guard";
 import { createPortal } from "react-dom";
 // S6-Q40 (2026-09-05): "a person's card cannot reach their email." Last
@@ -315,6 +317,8 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
     try {
       let body = "";
       if (ai.available) {
+        // A contact in a private area asks first, each time; his Cancel opens nothing (fine:96; ai/sendOnce.ts).
+        if (!(await sendThisOnce(current!.data))) return;
         const voice = await gatherCtx().then((c) => (c ? voiceToText(c, { channel: "email" }) : "")).catch(() => "");
         const prompt = checkinPrompt(current!.data.name, lastMs != null && mayRead(getAIReads(), "email") ? agoLabel(lastMs, Date.now()) : "a while ago", voice);
         body = noDashes((await ai.complete([{ role: "user", content: prompt.user }], prompt.system, { tier: "write", reads: [] })).trim());
@@ -416,7 +420,10 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
       // to them showing no attachment, because both link by person id.
       onAction: () => void (async () => {
         await attemptWrite(() => people.create(kept, keptId));
-        await attemptWrite(() => refilePerson(keptId, unfiled, tasksSvc, decisionsSvc));
+        // The links go back by the Trash's own rule, and what came back is said (M050; data/trash.ts).
+        let links = "";
+        await attemptWrite(async () => { links = linksBackWords(await refilePerson(keptId, unfiled, tasksSvc, decisionsSvc)); });
+        if (links) showToast({ message: `Contact Restored \u00b7 ${links}` });
         await reload();
       })(),
     });

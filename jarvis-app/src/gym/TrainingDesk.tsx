@@ -11,13 +11,14 @@ import { monthDay } from "../money/bills";
 import { todayISO } from "../tasks/grouping";
 import { MUSCLE_GROUPS,MUSCLE_LABEL } from "./muscles";
 import { COMPOUND_VERSION,JOINTS,JOINT_LABEL } from "./compound";
-import { classify,definition,doneAt,FIELD,library,parsePlan,publicCopy,readPackage,ready,replacePlan,same,shown,unitWord,stamp,standing,trend,type Lift,type Plan,type Session } from "./coaching";
+import { classify,definition,doneAt,FIELD,library,parsePlan,publicCopy,readPackage,ready,replacePlan,same,sentLine,shown,stopReceipt,unitWord,stamp,standing,trend,type Lift,type Plan,type Sent,type Session } from "./coaching";
 
 type Book={source?:string;held?:Session[];plans:Plan[];logs:Session[];live?:Session;coaching?:boolean;draft?:Plan;copies:ReturnType<typeof publicCopy>[];count:number;undoBatch?:number;rest?:number;
   /** Prior plans, dated (fine:63). */ past?:Plan[];
   /** Lb or Kg for each client (fine:65). */ units?:Record<string,string>;
   /** What each client agreed to share with each coach, once (signup B, M089, fine:74). */ consent?:Record<string,{at:string;shares:boolean}>;
-  /** A stall already answered with Repeat: the log it was answered on. */ answered?:Record<string,string>};
+  /** A stall already answered with Repeat: the log it was answered on. */ answered?:Record<string,string>;
+  /** Each signed session he handed over, by session: who for and when (fine:95). Kept on this phone. */ sent?:Record<string,Sent[]>};
 const pair=(p:Plan)=>JSON.stringify([p.client,p.coach]);
 /** fine:74, "Name coach and list each shared field". */
 const SHARED=["Your Name and Your Coach's","The Plan, Its Date and Its Cues","Every Set, Its Weight and Reps","Who Logged Each Set","The Day and Time You Signed"];
@@ -152,9 +153,14 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
     if(!offer)return;
     const file=new File([JSON.stringify({version:definition,...offer})],"HAiGEN-training.json",{type:"application/json"});
     try{
-      if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});tell("Handed to your share sheet · Delivery isn’t verified.")}
+      let how:Sent["how"]="file";
+      if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});how="shared";tell("Handed to your share sheet · Delivery isn’t verified.")}
       else{const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);tell("File prepared · Send it only to the named recipient.")}
       ask(undefined);
+      // WHO HOLDS THIS RECORD (fine:95). A signed session of his own that left for his coach is written down where it left from: who the
+      // file was made for, when, and how. Only after the share sheet took it or the file was made; a share he backed out of throws above.
+      const signed=offer.session?.signed?offer.session:undefined;
+      if(signed&&!book.coaching)update({sent:{...book.sent,[signed.id]:[...(book.sent?.[signed.id]??[]),{to:offer.plan.coach,at:new Date().toISOString(),how}]}});
       if(offer.session&&!offer.session.signed&&book.coaching&&live?.id===offer.session.id){
         if(update({held:[offer.session,...(book.held??[]).filter(h=>h.id!==offer.session?.id)],live:undefined,rest:0,coaching:false}))go("coach");
       }
@@ -263,6 +269,9 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
         ?<section>Sharing With {p.coach} · Since {stamp(book.consent[pair(p)]!.at)}
           <button className="btn btn-secondary" onClick={()=>{if(update({consent:{...book.consent,[pair(p)]:{at:new Date().toISOString(),shares:false}}}))tell("Sharing Stopped · Sessions Already Sent Stay With "+p.coach)}}>Stop Sharing With {p.coach}</button></section>
         :<section>Not Sharing With {p.coach} · Since {stamp(book.consent[pair(p)]!.at)}
+          {/* THE RECEIPT (fine:75, "Revoke future access and show receipt"): what stopped and what stays where it already went, counted
+              from this phone's own record of what it handed over. It stands here for as long as sharing is stopped. */}
+          <p data-stop-receipt>{stopReceipt(book.sent,book.logs,p)}</p>
           <button className="btn btn-secondary" onClick={()=>go("consent")}>See What {p.coach} Would See</button></section>)}
       {p&&<>
         <section id="desk-client"><h2 className="core-h2">{p.client} · {current}</h2><p>{monthDay(p.date)} · {activeDay[0]?.equipment||"Equipment unspecified"} · {activeDay[0]?.name}</p>
@@ -306,7 +315,9 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
             return <div key={i}>{best??"–"}<progress className="training-asked" aria-label={"Week "+(i+1)+" asked"} value={asked??0} max={max}/><progress aria-label={"Week "+(i+1)+" done"} value={best??0} max={max}/></div>
           })}</div>Last 8 Weeks
           <details><summary>All History · {points.length} Sets</summary>{points.map((q,i)=><p key={i}>{stamp(doneAt(q.l))} · Asked {shown(askedOf(q.l,q.a.index),unit!,want(p.client))} · Done {shown(q.a.load,unit!,want(p.client))}</p>)}</details></section>}
-        <details><summary>History · {logs.length}</summary>{logs.map(s=><details key={s.id}><summary>{s.signed} · {stamp(s.time)} · {s.day}{s.amends?" · Amended Version":logs.some(m=>m.amends===s.id)?" · Original":""}</summary><Strip s={s} want={want(s.plan.client)}/>
+        <details><summary>History · {logs.length}</summary>{logs.map(s=><details key={s.id}><summary>{s.signed} · {stamp(s.time)} · {s.day}{s.amends?" · Amended Version":logs.some(m=>m.amends===s.id)?" · Original":""}</summary>
+          {/* WHO HOLDS IT (fine:95): on his own records, the first line of each. A coach's copy of a client's log came from the client. */}
+          {!coach&&<p data-seen-by>{sentLine(book.sent?.[s.id])}</p>}<Strip s={s} want={want(s.plan.client)}/>
           {!coach&&<><button className="chip" onClick={()=>share(s)}>Share with {s.plan.coach}</button>{kept.includes(s)&&<button className="chip" onClick={()=>amend(s)}>Amend</button>}</>}</details>)}</details>
         <details><summary>Private Template</summary>{publicCopy(p).map((x,i)=><p key={i}>Day {x.day} · {x.exercise} · {x.sets} × {x.low}–{x.high} · {x.load} {unitWord(x.unit)}</p>)}
           <button className="chip" onClick={()=>update({copies:[publicCopy(p),...book.copies]})}>Save Private Copy</button></details>

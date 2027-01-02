@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useSchedule } from "../data/NotesProvider";
 import { importBookings } from "./importBookings";
 import { pushCommitted } from "./pushCommitted";
-import { cancelledToast } from "./bookedEvents";
+import { cancelledToast, movedToast } from "./bookedEvents";
 import { showToast } from "../shared/toast";
 
 // BOOKINGS INTO THE SCHEDULE (Track 3, 2026-09-19). Renders nothing.
@@ -39,9 +39,11 @@ export default function BookingImportPump() {
     if (done.current) return;
     done.current = true;
     void importBookings(schedule)
-      .then(({ removed }) => {
+      .then(({ removed, moved }) => {
         const message = cancelledToast(removed);
         if (message) showToast({ message });
+        const movedMessage = movedToast(moved ?? 0);
+        if (movedMessage) showToast({ message: movedMessage });
         // After the import, so a booking that just arrived is already an event
         // and is not pushed back as an hour of his own.
         return pushCommitted(schedule);

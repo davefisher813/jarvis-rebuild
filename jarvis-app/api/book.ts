@@ -1,6 +1,8 @@
 import { openSlots, parseRange, busyFromOverrides, type Busy, type Override, type Rule } from "../src/booking/slots";
 import { cancelUrl } from "../src/booking/publicRoute";
-import { sendBookingReceipt } from "./_receipt";
+import { sendBookingReceipt, sendBookingMoved } from "./_receipt";
+import { standingOf, moveBooking, cancelBooking } from "./_bookMove";
+import { faceOf } from "../src/booking/guestPolicy";
 
 // PUBLIC BOOKING (Track 3, 2026-09-19).
 //
@@ -10,6 +12,9 @@ import { sendBookingReceipt } from "./_receipt";
 //   POST   /api/book {slug, startMs, name, email, timezone}
 //                                         takes one of them.
 //   DELETE /api/book {cancel: <id>}       gives one back.
+//   GET    /api/book?cancel=<id>&times=1  the same booking, and the times it could move to (fine:81).
+//   PATCH  /api/book {move: <id>, startMs, timezone}
+//                                         moves it to one of them. The same booking, by id: see api/_bookMove.ts.
 //
 // THE CANCEL ID IS THE AUTHORIZATION, and it is enough. A booking id is a
 // random v4 uuid, 122 bits nobody walks, disclosed to exactly two people: the
@@ -103,7 +108,7 @@ interface LinkRow {
 /** The link, its type, the owner's rules and what is already booked: one
  *  shape both the GET and the POST decide from, so they cannot disagree
  *  about what is open. */
-async function grid(c: Ctx, slug: string, nowMs: number) {
+async function grid(c: Ctx, slug: string, nowMs: number, except?: string) {
   const links = await rows<LinkRow>(
     c,
     `booking_links?slug=eq.${encodeURIComponent(slug)}&select=id,org_id,owner_id,visibility,bookable_type_id,bookable_types(id,name,duration_min,buffer_before_min,buffer_after_min,min_notice_hours,max_per_day)`,
@@ -119,8 +124,8 @@ async function grid(c: Ctx, slug: string, nowMs: number) {
       c, `availability_rules?owner_id=eq.${link.owner_id}&select=weekday,start_time,end_time,timezone`),
     rows<{ the_date: string; is_blocked: boolean; override_start: string | null; override_end: string | null }>(
       c, `availability_overrides?owner_id=eq.${link.owner_id}&select=the_date,is_blocked,override_start,override_end`),
-    rows<{ time_range: string }>(
-      c, `bookings?owner_id=eq.${link.owner_id}&status=eq.confirmed&select=time_range`),
+    rows<{ id: string; time_range: string }>(
+      c, `bookings?owner_id=eq.${link.owner_id}&status=eq.confirmed&select=id,time_range`),
   ]);
 
   const rules: Rule[] = ruleRows.map((r) => ({
@@ -132,7 +137,10 @@ async function grid(c: Ctx, slug: string, nowMs: number) {
     ...(o.override_start ? { startTime: o.override_start.slice(0, 5) } : {}),
     ...(o.override_end ? { endTime: o.override_end.slice(0, 5) } : {}),
   }));
+  // A BOOKING BEING MOVED DOES NOT STAND IN ITS OWN WAY (fine:81). The guest's own hour is not counted as taken, nor against the day's
+  // limit, when the grid is drawn for moving that one booking: the row that holds it is the row that moves.
   const busy: Busy[] = busyRows
+    .filter((b) => b.id !== except)
     .map((b) => parseRange(b.time_range))
     .filter((b) => Number.isFinite(b.startMs) && Number.isFinite(b.endMs));
 
@@ -160,6 +168,7 @@ async function grid(c: Ctx, slug: string, nowMs: number) {
 
 interface OwnBooking {
   id: string; status: string; time_range: string; owner_id: string;
+  requester_name: string | null; requester_email: string | null;
   booking_links: { slug: string } | null;
   bookable_types: { name: string } | null;
 }
@@ -172,7 +181,7 @@ async function ownBooking(c: Ctx, id: string): Promise<OwnBooking | null> {
   const found = await rows<OwnBooking>(
     c,
     `bookings?id=eq.${encodeURIComponent(id)}` +
-    `&select=id,status,time_range,owner_id,booking_links(slug),bookable_types(name)&limit=1`,
+    `&select=id,status,time_range,owner_id,requester_name,requester_email,booking_links(slug),bookable_types(name)&limit=1`,
   );
   return found[0] ?? null;
 }
@@ -205,7 +214,19 @@ export default async function handler(req: Request): Promise<Response> {
       if (wants) {
         const b = await ownBooking(c, wants);
         if (!b) return json({ error: "No such booking" }, 404);
-        return json({ booking: visitorFace(b) });
+        // THE POLICY RIDES WITH THE BOOKING (fine:81, "Show policy then confirm"): what the guest may still do is said before they try.
+        const face = visitorFace(b);
+        const standing = await standingOf(c, b.id);
+        const policy = faceOf(standing.policy, { status: b.status, startMs: face.startMs as number | null, moves: standing.moves }, nowMs);
+        if (u.searchParams.get("times") !== "1" || !policy.canMove) return json({ booking: face, policy });
+        const g = b.booking_links?.slug ? await grid(c, b.booking_links.slug, nowMs, b.id) : null;
+        // A link taken down since: the booking stands, and there is nowhere to move it to. An empty grid says so.
+        return json({
+          booking: face, policy,
+          timezone: g?.zone ?? "UTC",
+          durationMin: g?.type.duration_min ?? null,
+          slots: (g?.slots ?? []).filter((s) => s.startMs !== face.startMs).map((s) => ({ startMs: s.startMs, endMs: s.endMs, date: s.date })),
+        });
       }
       const slug = u.searchParams.get("slug") || "";
       if (!slug) return json({ error: "No link" }, 400);
@@ -299,17 +320,59 @@ export default async function handler(req: Request): Promise<Response> {
       // link in an old email should be told the meeting is off, which it is.
       if (b.status !== "confirmed") return json({ cancelled: true, already: true });
 
-      const res = await fetch(`${c.url}/rest/v1/bookings?id=eq.${encodeURIComponent(id)}&status=eq.confirmed`, {
-        method: "PATCH",
-        headers: { ...headers(c), Prefer: "return=representation" },
-        body: JSON.stringify({ status: "cancelled" }),
-      });
-      if (!res.ok) return json({ error: "Could not cancel that" }, 502);
+      // THE OWNER'S POLICY BOUNDS A CANCEL TOO (fine:81). With no notice set, which is every service until its owner sets one, this is
+      // the same single change it has always been.
+      const done = await cancelBooking(c, { bookingId: b.id, status: b.status, startMs: visitorFace(b).startMs as number | null, nowMs }, await standingOf(c, b.id));
+      if (!done.ok) return json({ error: "Too late to cancel that here", code: done.code }, 409);
       // The hour is free the moment the row changes, because every grid here
       // counts confirmed bookings only. The host learns about it when the app
       // next brings bookings in, which is the same way a meeting cancelled in
       // Google leaves their schedule.
-      return json({ cancelled: true, already: false });
+      return json({ cancelled: true, already: done.already });
+    }
+
+    if (req.method === "PATCH") {
+      const body = (await req.json().catch(() => null)) as { move?: string; startMs?: number; timezone?: string } | null;
+      const id = (body?.move || "").trim();
+      const startMs = Number(body?.startMs);
+      const guestZone = (body?.timezone || "").trim().slice(0, 60);
+      if (!id || !Number.isFinite(startMs)) return json({ error: "Pick a time" }, 400);
+      const b = await ownBooking(c, id);
+      if (!b) return json({ error: "No such booking" }, 404);
+      const was = visitorFace(b);
+      const standing = await standingOf(c, b.id);
+      const policy = faceOf(standing.policy, { status: b.status, startMs: was.startMs as number | null, moves: standing.moves }, nowMs);
+      if (!policy.canMove) return json({ error: "That booking cannot be moved here", code: policy.moveWhy }, 409);
+      const g = b.booking_links?.slug ? await grid(c, b.booking_links.slug, nowMs, b.id) : null;
+      // THE CLIENT'S START IS A REQUEST, NOT A FACT, exactly as it is for a new booking: it has to be a start the server itself just
+      // computed for this owner, with their gaps, their own hours and everyone else's bookings in it.
+      const slot = g?.slots.find((s) => s.startMs === startMs);
+      if (!g || !slot) return json({ error: "That time is no longer open", code: "NOT_OPEN" }, 409);
+
+      const moved = await moveBooking(c, { bookingId: b.id, status: b.status, wasStartMs: was.startMs as number | null, startMs: slot.startMs, endMs: slot.endMs, nowMs }, standing);
+      if (!moved.ok) return json({ error: moved.code === "TAKEN" ? "Someone just took that time" : "That booking cannot be moved here", code: moved.code }, moved.code === "NOT_FOUND" ? 404 : 409);
+
+      // THE RECEIPT, AFTER THE FACT, as for a new booking: the move has happened, and the answer says whether the guest was told.
+      let confirmationSent = false;
+      if (!moved.same && b.requester_email) {
+        const origin = u.origin || "";
+        confirmationSent = await sendBookingMoved({
+          ownerId: b.owner_id,
+          bookingId: b.id,
+          typeName: g.type.name,
+          startMs: slot.startMs,
+          endMs: slot.endMs,
+          guestName: b.requester_name || "there",
+          guestEmail: b.requester_email,
+          ...(guestZone ? { guestZone } : {}),
+          hostZone: g.zone,
+          sequence: moved.moves,
+          ...(Number.isFinite(was.startMs as number) ? { wasStartMs: was.startMs as number } : {}),
+          ...(origin && b.booking_links?.slug ? { cancelUrl: cancelUrl(origin, b.booking_links.slug, b.id) } : {}),
+        }).catch(() => false);
+      }
+      const left = standing.policy.maxMoves === null ? null : Math.max(0, standing.policy.maxMoves - moved.moves);
+      return json({ moved: !moved.same, startMs: slot.startMs, endMs: slot.endMs, timezone: g.zone, name: g.type.name, confirmationSent, movesLeft: left });
     }
 
     return json({ error: "Method not allowed" }, 405);

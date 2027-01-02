@@ -76,6 +76,7 @@ const SAY: Partial<Record<AgentMethod, string>> = {
   "room.wait": "Wait up to 20 seconds for the next Room message for you, from Dave or another assistant, never your own; answers rang:true with the messages, or rang:false; pass the returned cursor back as `since`, and the ids you were handed as `ack` (or call room_ack), or they are handed to you again in 30 seconds.",
   "room.ack": "Acknowledge the Room messages you were handed, by id; a message you were handed and did not acknowledge is handed to you again in 30 seconds.",
   "wake.open": "Spend the one-use ID a wake email carried in its subject, before anything else; opened:true names the message to read with room_read, opened:false means stop and do nothing.",
+  "knock.wait": "For an assistant on its own machine with a poll door: ask whether a knock is waiting for you, held open up to wait_seconds; waiting:true names the message to read with room_read, and is written down as picked up; it confirms nothing, so acknowledge the message yourself.",
   "claim.start": "Say you have started an urgent claim; an urgent claim not started inside 30 seconds is ended and Dave is told.",
   "offer.urgent": "Offer urgent work once; one assistant holding a live wait is handed it, then the next, and Dave is told if nobody takes it in 60 seconds.",
   "effect.begin": "Before you act in the world under a claim, write the action with a permanent key; the same key again tells you whether it already happened, so it never runs twice blindly.",
@@ -96,8 +97,8 @@ const SAY: Partial<Record<AgentMethod, string>> = {
   ask: "Ask one decision maker a question, with the alternatives, your recommendation and what waiting costs.",
   answer: "Answer a question put to you.",
   "question.applied": "Say an answer you were given has been applied.",
-  preflight: "Before asking for a change: is this operation open to you now, and what would it need?",
-  request: "Ask for one change to Dave's things (a task to add or update, a decision to capture); it waits on his phone as a card; nothing changes until he approves.",
+  preflight: "Before asking for a change: is this operation open to you now, and what would it need? (task.create, task.update, decision.capture, record.delete)",
+  request: "Ask for one change to Dave's things (a task to add or update, a decision to capture, or record.delete: up to 20 tasks, reminders or notes to delete, each named by id, kind and the title you saw, with the reason); it waits on his phone as a card; nothing changes until he approves; a delete is never yours to make: his approval moves the named records to his Trash, a record whose title changed or that is already gone is skipped, and request_status says what happened; say why in `reason`, and in `alternative` what you will do instead if he says no (words for him, never run).",
   "request.status": "Where a request you made stands: waiting, approved and done, declined, or stale.",
   "request.withdraw": "Withdraw a request you made that is still waiting.",
   stage: "Record a stage of a piece of work with its evidence, in order; approval is Dave's; nobody verifies their own work.",
@@ -122,6 +123,7 @@ const TITLES: Partial<Record<AgentMethod, string>> = {
   "room.wait": "Wait for a Room Message",
   "room.ack": "Acknowledge Room Messages",
   "wake.open": "Open a Wake",
+  "knock.wait": "Wait for a Knock",
   "claim.start": "Start an Urgent Claim",
   "offer.urgent": "Offer Urgent Work",
   "effect.begin": "Begin an Action",
@@ -158,7 +160,8 @@ const TITLES: Partial<Record<AgentMethod, string>> = {
 /** The tools that change nothing, read from each method's own dispatch in handler.ts. Everything else records,
  *  spends, posts, claims or asks, so it is not read-only. room.wait can acknowledge when `ack` is passed, so it is
  *  a write; room.read acknowledges nothing (0083), so it is a read. No tool deletes or destroys Dave's records,
- *  a change to his things is a `request` he approves, so no tool is destructive, and every tool works inside
+ *  a change to his things is a `request` he approves (a delete too, since 0121: the tool files the ask and his
+ *  tap moves the records to his Trash), so no tool is destructive, and every tool works inside
  *  HAiGEN alone, so none is open-world. ChatGPT's scan asks for these hints on every tool; they are hints only,
  *  and the gateway's own authority check is unchanged by them. */
 const READ_ONLY: readonly AgentMethod[] = [

@@ -184,6 +184,19 @@ describe("the agent gateway handler", () => {
       expect(body.room.at(-1)).toEqual(all.at(-1));
       expect(wire(body.room)).toBeLessThanOrEqual(ROOM_PAGE_BYTES);
     });
+    it("with 0109 the database has already left older ones out: the one number is everything not handed over, and a page that fits keeps the database's own count", async () => {
+      const all = fat(30, 2000);
+      const cut = rig({ ...tierFree, continuity_checkin: () => ({ data: { agent: "Claude", room: all, room_more: 250, inbox: null }, error: null }) });
+      const r = await handleAgentRequest(post({ protocol_version: 1, method: "checkin" }), cut.deps);
+      const body = r.body as { room: typeof all; room_more?: number };
+      expect(body.room.length).toBeLessThan(30);
+      expect(body.room.length + (body.room_more ?? 0)).toBe(30 + 250);
+      const small = fat(3, 200);
+      const fits = rig({ ...tierFree, continuity_checkin: () => ({ data: { agent: "Claude", room: small, room_more: 250, inbox: null }, error: null }) });
+      const w = await handleAgentRequest(post({ protocol_version: 1, method: "checkin" }), fits.deps);
+      expect((w.body as { room: unknown[]; room_more?: number }).room).toEqual(small);
+      expect((w.body as { room_more?: number }).room_more).toBe(250);
+    });
     // THE PERMANENCE GUARD (Dave, 30 December 2026: the fix is not done unless the build itself stops it coming back). However
     // big the Room grows, a read's answer stays within the byte budget: the same wire size at 30 waiting messages as at 300,
     // with everything not handed over counted. If a read ever goes back to answering the whole history, this fails.

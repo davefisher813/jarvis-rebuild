@@ -1543,7 +1543,7 @@ export default function SessionScreen({
                 <BigNumbers
                   parts={shownSaid && !typed ? saidParts : parts} values={typed ? fields : field?.kind === "failed" ? fieldsOf({ ...showing!, id: "" }) : shownSaid ?? fields}
                   guess={!field && untouched && !typed} small={both} on={typing?.key ?? null}
-                  onOpen={openPad} onChange={(k, v) => { putDraft({ ...fields, [k]: v, warm }); setTyping({ key: k, fresh: false }); }} onEnter={() => log()}
+                  onOpen={openPad} onChange={(k, v) => { putDraft({ ...fields, [k]: v, warm }); setTyping({ key: k, fresh: false }); }} onKey={typeKey} onEnter={() => log()}
                   onLeave={() => setTyping((t) => (t && typeable.includes(t.key) ? null : t))}
                 />
                 {both && !field && !typed && (

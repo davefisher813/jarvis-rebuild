@@ -7,7 +7,7 @@
 // writes and keeps everything readable.
 
 import { KindGlyph } from "../shared/anatomy";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { activityFeed, type FeedRow } from "../substrate/commands/receipts";
 
 function RecentWork({client,refresh,open}:{client:RpcClient;refresh:number;open:(id:string)=>void}){
@@ -39,7 +39,7 @@ import { usePushDepth } from "../shared/pushNav";
 import { showToast } from "../shared/toast";
 import { attemptWrite } from "../shared/guard";
 import { supabase } from "../auth/supabaseClient";
-import { useAccessToken, useOptionalProfile, useOptionalTasks, useUserId } from "../data/NotesProvider";
+import { useAccessToken, useOptionalNotes, useOptionalProfile, useOptionalTasks, useOptionalTrash, useUserId } from "../data/NotesProvider";
 import { getAIControl, setAIControl } from "../ai/levelStore";
 import { useAdminAiBlocked } from "../ai/useAdminAiGate";
 import { DEFAULT_AI_LEVEL, type AIControlState } from "../ai/aiGate";
@@ -57,15 +57,17 @@ import ReceiptDetail from "./ReceiptDetail";
 import { AddAssistantSheet } from "./sheets";
 import QuestionSheet from "./QuestionSheet";
 import RequestSheet from "./RequestSheet";
+import DeleteRequestSheet from "./DeleteRequestSheet";
+import { DELETE_WORDS, checkDelete, isDeleteRequest, playDeleteUndo, readDeleteCard, readDeletePayload, runDelete, type DeleteDeps, type DeleteLine, type DeleteUndo } from "./deleteRequest";
 import StageSheet from "./StageSheet";
 import { isYours } from "./WorkSection";
 import RoomScreen from "./RoomScreen";
 import { useRoomRefresh, type RoomFreshness } from "./useRoomRefresh";
-import { ackFlag, agentHub, cancelWork, roomJobs, roomState, settleFlag, type AgentHub, type RoomJobs, type RoomState } from "./hubClient";
+import { ackFlag, agentHub, cancelWork, roomJobs, roomState, settleFlag, wakeProofBoard, type AgentHub, type RoomJobs, type RoomState, type WakeProofBoard } from "./hubClient";
 import type { JobUndo } from "../chat/tools/jobUndo";
 import { ROOM_WORDS } from "./hubWords";
 import { useAgentRequests } from "../chat/tools/useChatTools";
-import type { AgentCard } from "../chat/tools/agentRequests";
+import type { AgentCard, AgentOperation } from "../chat/tools/agentRequests";
 import type { ProposalContent } from "../chat/tools/proposals";
 import type { CommandErrorCode } from "../substrate/commands/errors";
 import { shownOverview } from "./format";
@@ -128,6 +130,8 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   const [jobs, setJobs] = useState<RoomJobs | null>(null);
   // The one state (0084, 0085): who is here and what needs a look. Without it the Room and the Hub draw as they did before.
   const [state, setState] = useState<RoomState | null>(null);
+  // Last night's wake check (0111). Read beside the rest and waited on by nothing; a server without it, or a read that fails, draws nothing.
+  const [wakeProof, setWakeProof] = useState<WakeProofBoard | null>(null);
   const [fresh, setFresh] = useState<RoomFreshness | null>(null);
   const [adding, setAdding] = useState(false);
   const [asking, setAsking] = useState<WorkQuestion | null>(null);
@@ -163,6 +167,8 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
     // simply not drawn, and nothing else on the Hub depends on it.
     // The hub (0078): the room, each assistant's check-in and tiers. Without it the Room says it opens once assistants are connected.
     const [r, w] = await Promise.all([hubOverview(client), continuityOverview(client), room, cards, who]);
+    // Last night's wake check (0111), asked after the page's own reads and waited on by nothing.
+    void wakeProofBoard(client).then((b) => { if (b) setWakeProof(b); }, () => {});
     setWork(w.ok ? w.value : null);
     // An answer with nothing in it is no overview: reading it threw, and the page stayed on its bars for good.
     if (r.ok && r.value) {
@@ -248,10 +254,21 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   // hash, seven days, one use, the switch, the connection, a hold, a newer ruling) and only its yes makes the change, by the chat's own
   // executor, with the record and Undo. What the write did goes back to the server, so the agent hears done or not done, never nothing.
   const agentReqs = useAgentRequests();
+  // A DELETE REQUEST (0121, 2 January 2027) has its own card and its own hands (hub/deleteRequest.ts): the pages' own delete, into the
+  // Trash, and only from that card's button. The three older operations go on through the chat's executor below, untouched.
+  const delTasks = useOptionalTasks(), delNotes = useOptionalNotes(), delTrash = useOptionalTrash();
+  const delDeps = useMemo<DeleteDeps | null>(() => (delTasks && delNotes ? { tasks: delTasks, notes: delNotes, trash: delTrash } : null), [delTasks, delNotes, delTrash]);
+  const [delLines, setDelLines] = useState<DeleteLine[] | null>(null);
   const openRequest = (r: WorkRequest) => {
-    setReqError(null); setReqCard(null); setReq(r);
+    setReqError(null); setReqCard(null); setDelLines(null); setReq(r);
+    if (isDeleteRequest(r)) {
+      const asked = readDeletePayload(r.payload);
+      if (asked && delDeps) void readDeleteCard(asked, delDeps).then(setDelLines, () => setReqError(DELETE_WORDS.unreached));
+      else if (asked) setReqError(DELETE_WORDS.unreached);
+      return;
+    }
     const target = r.operation === "task.update" ? (r.payload as { task_id?: string })?.task_id ?? null : null;
-    void agentReqs.card(r.operation, r.payload, r.id, target).then(setReqCard, () => setReqCard({ ok: false, why: "gone" }));
+    void agentReqs.card(changeOf(r), r.payload, r.id, target).then(setReqCard, () => setReqCard({ ok: false, why: "gone" }));
   };
   const approveRequest = async (content: ProposalContent, given?: WorkRequest) => {
     const r = given ?? req;
@@ -281,6 +298,31 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
     })() });
     await load();
   };
+  // HIS TAP ON A DELETE CARD. The server's yes first (the payload's hash, seven days, one use, his tier, a hold, a newer ruling); only then
+  // is each record that is still there under its name moved to the Trash, and what happened is settled on the request: done with the
+  // receipt and what Undo needs, or nothing deleted and why. The sheet closes before the toast, which a sheet would cover.
+  const approveDelete = async () => {
+    const r = req;
+    if (!client || !r || !isDeleteRequest(r)) return;
+    const asked = readDeletePayload(r.payload);
+    if (!asked || !delDeps) { setReqError(asked ? DELETE_WORDS.unreached : DELETE_WORDS.bad); return; }
+    setBusy("request");
+    const d = await decideRequest(client, r.id, "approve", r.payload_hash);
+    if (!d.ok) { setBusy(null); setReqError(requestRefusal(d.code)); return; }
+    const done = await runDelete(asked, delDeps);
+    if (done.outcome === "done") await settleRequest(client, r.id, "done", done.result);
+    else await settleRequest(client, r.id, done.outcome, undefined, done.receipt);
+    setBusy(null);
+    setReq(null);
+    if (done.outcome !== "done") showToast({ error: true, message: done.receipt });
+    else showToast({ message: done.receipt, actionLabel: "Undo", onAction: () => void (async () => {
+      const back = await done.undo();
+      if (back.left === 0) { await undoRequest(client, r.id); showToast({ message: DELETE_WORDS.undone(back.back) }); }
+      else showToast({ error: true, message: DELETE_WORDS.notUndone(back.back, back.left) });
+      await load();
+    })() });
+    await load();
+  };
   const declineRequest = async (given?: WorkRequest) => {
     const r = given ?? req;
     if (!client || !r) return;
@@ -296,15 +338,22 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   // can no longer be approved (the task changed, is gone or done) opens the full card instead, which says why. Undo on a done card plays
   // back what the record kept, then marks the request undone; a step that could not be put back leaves it done and the toast says so.
   const roomApprove = async (r: WorkRequest) => {
+    // A delete is approved only on its own card, where every record is named.
+    if (isDeleteRequest(r)) { openRequest(r); return; }
     const target = r.operation === "task.update" ? (r.payload as { task_id?: string })?.task_id ?? null : null;
-    const card = await agentReqs.card(r.operation, r.payload, r.id, target).catch(() => null);
+    const card = await agentReqs.card(changeOf(r), r.payload, r.id, target).catch(() => null);
     if (!card || !card.ok) { openRequest(r); return; }
     await approveRequest(card.content, r);
   };
-  const roomUndo = async (r: WorkRequest, u: JobUndo) => {
+  const roomUndo = async (r: WorkRequest, u: JobUndo | DeleteUndo) => {
     if (!client) return;
     setBusy("undo");
-    if (await attemptWrite(() => agentReqs.undo(u))) { await undoRequest(client, r.id); showToast({ message: "Undone" }); }
+    if (u.kind === "undelete") {
+      // What a delete request deleted comes back under its own ids; one that cannot leaves the job done and the toast says how many.
+      const back = delDeps ? await playDeleteUndo(u, delDeps) : null;
+      if (back && back.left === 0) { await undoRequest(client, r.id); showToast({ message: DELETE_WORDS.undone(back.back) }); }
+      else showToast({ error: true, message: back ? DELETE_WORDS.notUndone(back.back, back.left) : DELETE_WORDS.unreached });
+    } else if (await attemptWrite(() => agentReqs.undo(u))) { await undoRequest(client, r.id); showToast({ message: "Undone" }); }
     setBusy(null);
     await load();
   };
@@ -315,14 +364,25 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
     if (!client || !agentReqs.ready) return;
     for (const r of work?.unsettled ?? []) {
       if (checked.current.has(r.id)) continue;
+      if (isDeleteRequest(r)) {
+        // A delete approved and never settled: the records say what went. Unreadable, it is looked at again on a later read.
+        const asked = readDeletePayload(r.payload);
+        if (!asked || !delDeps) continue;
+        checked.current.add(r.id);
+        void checkDelete(asked, delDeps).then((seen) => {
+          if (!seen) { checked.current.delete(r.id); return; }
+          return seen.outcome === "done" ? settleRequest(client, r.id, "done", seen.result) : settleRequest(client, r.id, "failed", undefined, seen.error);
+        }, () => { checked.current.delete(r.id); });
+        continue;
+      }
       checked.current.add(r.id);
-      void agentReqs.check(r.operation, r.payload, r.id).then((seen) => {
+      void agentReqs.check(changeOf(r), r.payload, r.id).then((seen) => {
         if (seen === "yes") return settleRequest(client, r.id, "done", { receipt: "Made before the page closed" });
         if (seen === "no") return settleRequest(client, r.id, "failed", undefined, "Not made: the page closed first");
         if (seen === "changed") return settleRequest(client, r.id, "changed", undefined, "The record changed first");
       });
     }
-  }, [client, work, agentReqs]);
+  }, [client, work, agentReqs, delDeps]);
 
   // A PIECE OF WORK'S PROOF (Phase 4). He gives the stages that are his: his approval, or his own check that it works.
   const openWork = (work: WorkItem, tracks: TrackState[]) => { setProofError(null); setProof({ work, tracks }); };
@@ -397,7 +457,7 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   const doors = useRef({ openQuestion, openRequest });
   doors.current = { openQuestion, openRequest };
   useEffect(() => {
-    if (!owed || !client || owed.kind === "trouble") return;
+    if (!owed || !client || owed.kind === "trouble" || owed.kind === "digest") return;
     const missed = (t: Owed) => { takeThing(t); showToast({ error: true, message: PING_WORDS.unread[t.kind], actionLabel: PING_WORDS.again, onAction: () => oweThing(t) }); };
     const still = (t: Owed) => here.current && owedThing() === t;
     if (owed.kind === "message") {
@@ -431,6 +491,13 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
     }, () => { if (still(owed)) missed(owed); });
   }, [owed, hub, screen.kind, client, !!front, nextRead]);
 
+  // One request's card at a time: the delete card for a delete request, the change card for the other three.
+  const reqSheet = !req ? null : isDeleteRequest(req)
+    ? <DeleteRequestSheet request={req} lines={delLines} busy={busy === "request"} error={reqError}
+        onApprove={() => void approveDelete()} onDecline={() => void declineRequest()} onCancel={() => setReq(null)} />
+    : <RequestSheet request={req} card={reqCard} busy={busy === "request"} error={reqError}
+        onApprove={(c) => void approveRequest(c)} onDecline={() => void declineRequest()} onCancel={() => setReq(null)} />;
+
   if (client && overview && screen.kind === "agent") {
     const c = connectionOf(screen.id);
     if (c) return <div className={pushCls}><AgentDetail client={client} connection={c} projects={overview.projects} aiAllowed={aiOn} adminOff={adminOff} offline={offline}
@@ -453,8 +520,7 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
       state={state} fresh={fresh} onFlag={(id, act) => void flagAct(id, act)}
       jobs={{ waiting: jobs?.waiting ?? work?.requests ?? [], settled: jobs?.settled ?? [], busy,
         onApprove: (r) => void roomApprove(r), onDecline: (r) => void declineRequest(r), onOpen: openRequest, onUndo: (r, u) => void roomUndo(r, u) }} />
-      {req && <RequestSheet request={req} card={reqCard} busy={busy === "request"} error={reqError}
-        onApprove={(c) => void approveRequest(c)} onDecline={() => void declineRequest()} onCancel={() => setReq(null)} />}</div>;
+      {reqSheet}</div>;
   }
   if (client && screen.kind === "receipt") {
     return <div className={pushCls}><ReceiptDetail client={client} actionId={screen.actionId} offline={offline} back={HUB_TITLE} onBack={() => setScreen({ kind: "root" })} onChanged={changed} onOpenItem={openItem} /></div>;
@@ -499,7 +565,7 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
         <><RecentWork client={client} refresh={refreshKey} open={actionId=>setScreen({kind:"receipt",actionId})}/>
         <AgentsTab connections={overview.connections} aiOn={aiOn} adminOff={adminOff} canToggle={!!profile} onToggleAI={() => void toggleAI()}
           onOpenAgent={(id) => setScreen({ kind: "agent", id })} onAdd={() => setAdding(true)} onSweep={() => void sweep()} sweeping={sweeping} work={work} onOpenQuestion={openQuestion} onOpenRequest={openRequest} onOpenWork={openWork}
-          hub={hub} state={state} onOpenRoom={() => { if (hub) setScreen({ kind: "room" }); else showToast({ message: ROOM_WORDS.closed }); }} /></>
+          hub={hub} state={state} proof={wakeProof} onOpenRoom={() => { if (hub) setScreen({ kind: "room" }); else showToast({ message: ROOM_WORDS.closed }); }} /></>
       )}
       {overview && client && tab === "review" && (
         <ReviewTab client={client} overview={overview} projectId={projectId} onPickProject={setProjectId} segment={segment} onSegment={setSegment} offline={offline} taskOptions={taskOptions}
@@ -521,8 +587,7 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
       )}
       <div className="screen-foot" />
       {asking && <QuestionSheet question={asking} busy={busy === "answer"} error={askError} onAnswer={(k, w) => void answer(k, w)} onCancel={() => setAsking(null)} />}
-      {req && <RequestSheet request={req} card={reqCard} busy={busy === "request"} error={reqError}
-        onApprove={(c) => void approveRequest(c)} onDecline={() => void declineRequest()} onCancel={() => setReq(null)} />}
+      {reqSheet}
       {proof && <StageSheet work={proof.work} tracks={proof.tracks} busy={busy === "stage" || busy === "stop"} error={proofError} onStop={() => void stopWork()}
         startsHere={work != null && work.tracks === undefined && isYours(proof.work)}
         onGive={(t, st, w) => void giveStage(t, st, w)} onCancel={() => setProof(null)} />}
@@ -537,6 +602,10 @@ export function answeredLine(woke: number): string {
 }
 
 /** Why the server would not take his Approve, said for a card (the command lines name these for other surfaces). */
+/** The operation of a request that is one of the three changes (0076). A delete request never reaches the chat's executor: every
+ *  caller has branched on `isDeleteRequest` first. */
+const changeOf = (r: WorkRequest): AgentOperation => r.operation as AgentOperation;
+
 export function requestRefusal(code: CommandErrorCode): string {
   switch (code) {
     case "REVIEW_CHANGED": return "The Ask Changed · Nothing Was Changed";

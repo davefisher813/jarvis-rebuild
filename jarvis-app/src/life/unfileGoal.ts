@@ -1,4 +1,5 @@
 import type { ProjectsService } from "../projects/ProjectsService";
+import { cleared, NO_LINKS, type LinksBack } from "../data/trash";
 
 // WHAT DELETING A GOAL DOES TO ITS PROJECTS (2026-09-22).
 //
@@ -21,11 +22,22 @@ export async function unfileGoal(goalId: string, projects: ProjectsService): Pro
     if (p.data.goalId !== goalId) continue;
     out.projects.push({ id: p.id });
     await projects.update(p.id, { goalId: undefined });
+    // The copy in the Trash keeps what was cleared, so a Restore can put it back (M050; data/trash.ts).
+    cleared(goalId, { on: p.id, field: "goalId", was: goalId });
   }
   return out;
 }
 
-/** Put back what unfileGoal took off, for Undo. */
-export async function refileGoal(goalId: string, prior: UnfiledFromGoal, projects: ProjectsService): Promise<void> {
-  for (const p of prior.projects) await projects.update(p.id, { goalId });
+/** Put back what unfileGoal took off, for Undo, by the Trash's own rule (M050, 29 December 2026): only onto a project that is still there
+ *  and has no goal now. One he has since put under another goal is left where he put it, and counted. */
+export async function refileGoal(goalId: string, prior: UnfiledFromGoal, projects: ProjectsService): Promise<LinksBack> {
+  const r = { ...NO_LINKS };
+  for (const p of prior.projects) {
+    const now = await projects.get(p.id);
+    if (!now) { r.gone++; continue; }
+    if (now.data.goalId === goalId) continue;
+    if (now.data.goalId) { r.changed++; continue; }
+    if (await projects.update(p.id, { goalId })) r.back++; else r.gone++;
+  }
+  return r;
 }

@@ -4,7 +4,7 @@
 // Screen readers hear the start, the cancel and the outcome, never the seconds ticking.
 
 import PageHeader from "../shared/PageHeader";
-import { EMAIL_TITLE, HELD_TITLE, NOT_SENT_YET, NO_SUBJECT, PREPARING_LINE, RECIPIENTS_LABEL, SENDING_LINE, SENT_FROM, UNDO_SEND, UNDO_TOO_LATE } from "./copy";
+import { EMAIL_TITLE, HELD_TITLE, NOT_SENT_YET, NO_SUBJECT, PREPARING_LINE, QUEUED_BADGE, RECIPIENTS_LABEL, SENDING_LINE, SENT_FROM, UNDO_SEND, UNDO_TOO_LATE } from "./copy";
 import EmailFacts from "./EmailFacts";
 import type { HeldState } from "./useHeldSend";
 
@@ -19,9 +19,12 @@ export default function HeldSendScreen({ held, subject, from, recipients, onUndo
   const sending = held.phase === "sending";
   const label = sending ? SENDING_LINE : held.phase === "preparing" ? PREPARING_LINE : null;
   // "Not Sent Yet" while it is true; the countdown is one more fact. Sending is a different fact: it has left our hands.
+  // QUEUED LEADS (fine:85 "Queued, sent, failed with retry"; Dave, 28 December 2026: "Queued on mail"). Until a worker takes it the message is in
+  // the send queue, and the receipt says so in the row's one amber. "Not Sent Yet" is the one grey after it, and where the hold stands (the
+  // seconds, then Preparing to Send) is the white fact.
   const facts = sending
     ? [{ text: SENDING_LINE, tone: "warn" as const }]
-    : [{ text: NOT_SENT_YET, tone: "warn" as const }, ...(held.phase === "held" ? [{ text: `${held.seconds}s`, strong: true }] : label ? [{ text: label }] : [])];
+    : [{ text: QUEUED_BADGE, tone: "warn" as const }, { text: NOT_SENT_YET }, ...(held.phase === "held" ? [{ text: `${held.seconds}s`, strong: true }] : label ? [{ text: label, strong: true }] : [])];
   return (
     <div className="screen ruled email-outcome">
       <PageHeader title={HELD_TITLE} lead="There is still time to change your mind." back={EMAIL_TITLE} onBack={onBack} />
