@@ -65,7 +65,7 @@ export function readPart(q: string): DayPart | null {
 /** The days the words name, or null when they name none. `early`: it is before five in the morning, when "tomorrow" may well mean the day that
  *  has already begun, so tomorrow says which day it is. */
 export function readSpan(q: string, today: string, o: { past?: boolean; early?: boolean } = {}): AskSpan | null {
-  const said = days(q, today, !!o.past), s = said && !o.past ? upTo(q, said, today) : said;
+  const said = days(q, today, !!o.past), s = said && !o.past && !STRETCH.test(q) ? upTo(q, said, today) : said;
   if (!s) return null;
   if (o.early && s.label === "Tomorrow") s.label = `Tomorrow, ${dayLabel(s.from, s.from === today ? "" : addDays(today, -9))}`;
   const part = s.from === s.to ? readPart(q) : null;
@@ -76,6 +76,8 @@ export function readSpan(q: string, today: string, o: { past?: boolean; early?: 
  *  Monday and Tuesday were not in it. "How long until Friday" asks for a number, and "before practice Friday" is about the practice. */
 const A_DAY = `(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day|mon|tue|wed|thu|fri|sat|sun|week(?:end)?|month|year|(?:${MONTHS.map((x) => `${x}|${x.slice(0, 3)}`).join("|")})\\b|\\d{1,2}(?:st|nd|rd|th)\\b|\\d{1,2}\\/\\d{1,2})`;
 const UP_TO = new RegExp(`(?<!\\b(?:run|walk|talk|take|go|going|step|look|looking|read|get|lead|guide)\\s+(?:(?:me|us|you)\\s+)?)\\b(by|before|until|till|til|through|thru|between now and|from now (?:to|until|till|through|thru)|from today (?:to|until|till|through|thru))\\s+((?:the\\s+)?(?:very\\s+)?end\\s+of\\s+)?(?:(?:the|this|my|next|coming|day\\s+after)\\s+)*${A_DAY}`);
+/** "Monday through Wednesday": from the one to the other, and not everything up to the last. */
+const STRETCH = new RegExp(`\\b(?!(?:today|tonight)\\b)${A_DAY}(?:\\s+\\d{1,2}(?:st|nd|rd|th)?)?\\s+(?:through|thru|till|until|til|to|-)\\s+(?:the\\s+)?${A_DAY}`, "i");
 function upTo(q: string, s: AskSpan, today: string): AskSpan {
   const m = UP_TO.exec(q);
   if (!m || /\bhow (?:long|many|much|soon)\b/.test(q)) return s;
@@ -145,7 +147,7 @@ function days(q: string, today: string, past: boolean): AskSpan | null {
   const dated = new RegExp(`${MONTHS.map((x) => x.slice(0, 3)).join("|")}|\\/|20\\d\\d`).test(h.text);
   const iso = past && h.iso > today ? (() => { const d = at(h.iso), b = dated ? new Date(d.getFullYear() - 1, d.getMonth(), d.getDate(), 12) : new Date(d.getFullYear(), d.getMonth() - 1, d.getDate(), 12); return `${b.getFullYear()}-${pad(b.getMonth() + 1)}-${pad(b.getDate())}`; })() : h.iso;
   if (since) return { from: iso, to: today, label: `Since ${shortDate(iso)}` };
-  const second = hits[1], range = second && /^\s*(?:and|to|through|thru|until|-)\s*(?:the\s+)?$/.test(q.slice(h.end, second.at)) && /\b(?:between|from)\s+(?:the\s+)?$/.test(q.slice(0, h.at)) ? second.iso : h.through;
+  const second = hits[1], range = second && /^\s*(?:and|to|through|thru|until|-)\s*(?:the\s+)?$/.test(q.slice(h.end, second.at)) && /\b(?:between|from)\s+(?:the\s+)?$/.test(q.slice(0, h.at)) ? second.iso : h.through ?? (h.more?.length === 1 && /\bbetween\s+(?:the\s+)?$/.test(q.slice(0, h.at)) ? h.more[0] : undefined);
   return range && range > iso ? { from: iso, to: range, label: `${shortDate(iso)} to ${shortDate(range)}` } : one(iso);
 }
 

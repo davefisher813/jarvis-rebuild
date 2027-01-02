@@ -30,6 +30,8 @@ const WEEKDAY = "(?:(?:on|the)\\s+)*(?:mon|tues|wednes|thurs|fri|satur|sun)day",
 const PLUS = new RegExp(`^(?:(?:and|also|plus)\\s+)*(?:(?:add|include|do|put\\s+in)\\s+)?${LISTED}(?:\\s+(?:to|for)\\s+(.+?))?(?:\\s+(?:too|also|as\\s+well))$|^(?:(?:and|also)\\s+)*(?:add|include)\\s+${LISTED}\\s+(?:to|for)\\s+(.+)$`, "i");
 /** "Drop Wednesdays", "no more Wednesday practices": every one of that day, from here on. "The Wednesday practice" is one of them. */
 const LESS = new RegExp(`^(?:(?:and|also)\\s+)*(?:drop|lose|remove|cut(?:\\s+out)?|take\\s+(?:off|out|away)|get\\s+rid\\s+of|no\\s+more|stop\\s+(?:doing\\s+)?|no)\\s+((?:(?:on|the)\\s+)*(?:mon|tues|wednes|thurs|fri|satur|sun)days(?:\\s*(?:,|and|&|or)\\s*(?:and\\s+)?(?:mon|tues|wednes|thurs|fri|satur|sun)days)*)(?:\\s+(?:from|for|of|at)\\s+(.+?))?(?:\\s+any\\s?more)?$`, "i");
+const EXCEPT_ON = /^(?:(?:but|just|only|and|oh|also|actually|well|ok|okay|no|wait)[,\s]+)*(?:not|except(?:\s+for)?|excluding|besides|minus|no(?=\s+(?:more\s+)?(?:on\s+)?(?:every\s+)?weekends?\b))\s+(?:more\s+(?=weekend|every\s+weekend))?(?:(?:on|for)\s+)?(?:every\s+(?=week))?(\S.*?)(?:[,\s]+(?:though|tho|however|please|this\s+time))*$/i;
+const ALL_OF_DAY = /^(?:(?:on|the)\s+)*(?:mon|tues|wednes|thurs|fri|satur|sun)days(?:\s*(?:,|and|&|or)\s*(?:and\s+|on\s+)?(?:mon|tues|wednes|thurs|fri|satur|sun)days)*$/i;
 /** "Make dinner every night" is something to do. */
 const MADE = /^(?:an?\s+|some\s+|the\s+|my\s+|our\s+)?(?:dinner|lunch|breakfast|supper|brunch|coffee|tea|food|snacks?|bed|beds|payments?|calls?|cookies|cakes?|copies|lists?|time|room|sure|sense|money|progress|notes?)\b/i;
 
@@ -61,6 +63,13 @@ export function readAgain(line: string): Said | null {
   if (last && !matchRepeat(last.query.toLowerCase())) return last;
 
   // ---- one day left out ----
+  // "Not next Tuesday though", "except the 12th", "but not this week", under something that comes back: that day of it. "Not on weekends" is every one of them (2 January 2027).
+  const but = EXCEPT_ON.exec(t)?.[1]?.trim();
+  if (but) {
+    const many = /^weekends?$/i.test(but) ? ["saturdays", "sundays"] : ALL_OF_DAY.test(but) ? but.toLowerCase().match(/(?:mon|tues|wednes|thurs|fri|satur|sun)days/g)! : null;
+    if (many) return { act: "repeat", how: `on ${many.join(" and ")}`, days: "less", query: "it", stated: true };
+    return /^(?:this|next)\s+week$/i.test(but) || onlyWhen(but.toLowerCase(), ANY) ? { act: "skip", when: but.toLowerCase(), query: "it", stated: true } : null;
+  }
   const skip = /^skip\s+(?:doing\s+)?(.+)$/i.exec(t);
   if (skip) {
     const week = /\s+(?:for\s+)?((?:this|next)\s+week)$/i.exec(skip[1]!), said = week ? skip[1]!.slice(0, week.index) : skip[1]!.replace(/\s+(?:(?:just\s+)?(?:this\s+)?(?:once|time)|this\s+one)$/i, "");
@@ -181,6 +190,8 @@ export function taskRepeat(t: TaskData, r: RepeatHit | null, m: Moment, says: { 
 }
 
 /** The days it has with these on, or with these off. Null: it is not on days of the week, or none would be left. */
+/** Every day is all seven of them: "not on weekends" leaves five. */
+const WHOLE_WEEK: readonly number[] = [0, 1, 2, 3, 4, 5, 6];
 function otherDays(had: readonly number[] | null, r: RepeatHit, way: "plus" | "less", interval?: number): RepeatHit | null {
   if (!had || !r.days?.length) return null;
   const days = way === "plus" ? [...new Set([...had, ...r.days])].sort((a, b) => a - b) : had.filter((d) => !r.days!.includes(d));
@@ -202,7 +213,7 @@ export function eventAgain(ev: EventData, e: RecordEdit, m: Moment): RecordSet |
   }
   if (e.act !== "repeat" || (e.already && !comesBack(ev))) return null;
   if (e.how === null) return eventRepeat(ev, null, m);
-  const found = e.ask ? null : matchRepeat(e.how), r = found && e.days ? otherDays(ev.recurrence === "weekly" ? ev.days?.length ? ev.days : [weekdayOf(ev.date)] : null, found, e.days, ev.interval) : found, w = beside(e.how, r, m.today), to = w.time ? landing(ev, w.time.text, m.today) : null;
+  const found = e.ask ? null : matchRepeat(e.how), r = found && e.days ? otherDays(ev.recurrence === "weekly" ? ev.days?.length ? ev.days : [weekdayOf(ev.date)] : ev.recurrence === "daily" && !((ev.interval ?? 1) > 1) ? WHOLE_WEEK : null, found, e.days, ev.interval) : found, w = beside(e.how, r, m.today), to = w.time ? landing(ev, w.time.text, m.today) : null;
   return r ? eventRepeat(ev, r, m, { ...(w.from ? { from: w.from } : {}), ...(to ? { start: to.start, ...(to.end ? { end: to.end } : {}) } : {}), ...(w.until ? { until: w.until.iso } : {}) }) : null;
 }
 /** One day of something on his list left out. Null: it does not come back, or not on that day. */
@@ -233,7 +244,7 @@ export function taskAgain(t: TaskData, e: RecordEdit, m: Moment): RecordSet | nu
   }
   if (e.act !== "repeat" || (e.already && !back)) return null;
   if (e.how === null) return taskRepeat(t, null, m);
-  const found = e.ask ? null : matchRepeat(e.how), rule = rem ? repeatRuleOf(rem) : null, had = rule ? (rule.kind === "weekdays" ? rule.days : null) : t.recurrence === "weekdays" ? [1, 2, 3, 4, 5] : t.recurrence === "weekly" ? [weekdayOf(t.due ?? m.today)] : null;
+  const found = e.ask ? null : matchRepeat(e.how), rule = rem ? repeatRuleOf(rem) : null, had = rule ? (rule.kind === "weekdays" ? rule.days : rule.kind === "daily" ? WHOLE_WEEK : null) : t.recurrence === "daily" ? WHOLE_WEEK : t.recurrence === "weekdays" ? [1, 2, 3, 4, 5] : t.recurrence === "weekly" ? [weekdayOf(t.due ?? m.today)] : null;
   const r = found && e.days ? otherDays(had, found, e.days) : found, w = beside(e.how, r, m.today);
   return r ? taskRepeat(t, r, m, { ...(w.from ? { from: w.from } : {}), ...(w.time ? { start: w.time.hhmm } : {}), ...(w.until ? { until: w.until.iso } : {}) }) : null;
 }

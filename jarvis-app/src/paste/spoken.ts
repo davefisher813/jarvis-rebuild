@@ -71,7 +71,8 @@ export function clocksSaid(line: string): string {
   // "At 6, no wait, seven": the hour he changed it to is as much an hour as the one he said first.
   t = t.replace(new RegExp(`(\\b\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)?[,.\\s]+(?:(?:oh|no|nah|wait|actually|sorry|make\\s+(?:it|that)|i\\s+mean|i\\s+meant|scratch\\s+that|my\\s+bad|or\\s+rather)\\b[,.\\s]*)+(?:at\\s+)?)(${WORD})\\b${AFTER_HOUR}`, "gi"), (_m, lead: string, h: string) => `${lead}${hourOf(h)}`);
   // The two ends of a stretch: "ten to 11am", "ten to eleven", "5 to seven". "One to one" is a meeting, not an hour.
-  t = t.replace(new RegExp(`\\b(${WORD})(\\s*(?:-|to|till|until)\\s*)(?=\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)\\b|(?:\\d{1,2}(?!\\d)|(?:${WORD})\\b)${NOT_COUNTED})`, "gi"), (all, h: string, to: string, at: number, whole: string) => {
+  // "Move the second one to 3": one of what he was shown, and no hour.
+  t = t.replace(new RegExp(`(?<!\\b(?:first|second|third|fourth|fifth|last|next|that|this|other|which|early|earlier|late|later|same)\\s+(?=one\\b))(?<!\\b(?:move|push|bump|shift|change|switch|make|set|put|reschedule)\\s[^,.;?\\d]{1,50}\\s(?=one\\b))\\b(${WORD})(\\s*(?:-|to|till|until)\\s*)(?=\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)\\b|(?:\\d{1,2}(?!\\d)|(?:${WORD})\\b)${NOT_COUNTED})`, "gi"), (all, h: string, to: string, at: number, whole: string) => {
     const next = new RegExp(`^(\\d{1,2}(?!\\d)|(?:${WORD})\\b)`, "i").exec(whole.slice(at + all.length))?.[1];
     return next && hourOf(next) !== hourOf(h) && isHour(hourOf(next)) ? `${hourOf(h)}${to}` : all;
   });
@@ -151,7 +152,8 @@ export function normalizeSpoken(line: string): string {
     return minutes === "00" ? `${hour}${ap.toLowerCase()}` : `${hour}:${minutes}${ap.toLowerCase()}`;
   });
   // "7 30 pm" (a transcript that dropped the colon) -> "7:30 pm".
-  t = t.replace(/\b(\d{1,2})\s(\d{2})\s*(am|pm)\b/gi, (_m, h: string, mm: string, ap: string) => (Number(mm) < 60 ? `${h}:${mm} ${ap.toLowerCase()}` : _m));
+  // "Saturday Jan 9 10am scrimmage" is the ninth at ten, never ten past nine (2 January 2027).
+  t = t.replace(/(?<!\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s(?:the\s)?)(?<![\d/.:-])\b(\d{1,2})\s(\d{2})\s*(am|pm)\b/gi, (_m, h: string, mm: string, ap: string) => (Number(mm) < 60 ? `${h}:${mm} ${ap.toLowerCase()}` : _m));
   // "42 dollars", "42 bucks", "42.50 dollars" -> "$42". Money said aloud.
   t = t.replace(/\b(\d+(?:\.\d{1,2})?)\s*(?:dollars?|bucks)\b/gi, (_m, n: string) => `$${n}`);
   return daysSaid(lengthsSaid(clocksSaid(t)));

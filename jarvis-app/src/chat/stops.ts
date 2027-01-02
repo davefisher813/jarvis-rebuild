@@ -42,6 +42,19 @@ const OFTEN = /\b(?:every|each)\s+(?:other\s+|single\s+|\d+\s+)?(?:week|month|ye
 /** "Remind me tomorrow at 9, to call the vet": what it is for, after the time. */
 const RING_WHEN = /^(?:(?:can|could|will|would)\s+you\s+|please\s+|and\s+|also\s+|then\s+)*(?:remind|ping|nudge|wake)\s+me\s+(\S.*)$/i;
 
+// A NEW LINE IS A STOP (2 January 2027). "Move dinner with Marco to 8pm", return, "buy cones" was read as one sentence, and a new event called "Move Dinner with
+// Marco to Buy Cones" went on his calendar. Where he began a new line he stopped, and it is read as the period he did not type. Where the line he began only
+// goes on with the one above it ("Send the jerseys to", return, "12 Main Street") it is the space it would have been. What he wants kept or said to somebody,
+// and a heading with its lines under it, stay in their lines: those are read by their lines.
+const HANGS = /(?:[,;&+\u2013\u2014-]|\b(?:and|or|but|to|at|on|in|for|with|from|by|of|the|an?|my|our|his|her|their|is|are|was|were|i|we|that|about|until|till|then))$/i;
+const GOES = /^(?:and|or|but|at|on|in|for|with|from|to|by|of|until|till|because|cause|cuz|so|then|also|plus|which|who|that)\b/i, MARK = /^(?:[-*\u2022\u25CF\u25AA\u2023\u2013]|\(?\d{1,2}[.)])\s+/;
+export function stopsAtLines(line: string): string {
+  if (!/[\r\n]/.test(line) || line.length > 1500 || hisOwnWords(line)) return line;
+  const lines = line.split(/[ \t]*[\r\n]+[ \t]*/).map((l) => l.replace(MARK, "").trim()).filter(Boolean);
+  if (lines.length < 2 || lines.length > 20 || lines.slice(0, -1).some((l) => /:$/.test(l))) return line;
+  return lines.reduce((a, b) => `${a}${HANGS.test(a) || GOES.test(b) || /[.!?\u2026]$/.test(a) ? " " : ". "}${b}`);
+}
+
 /** His line with those stops taken out. A line with none of them comes back as it was. */
 export function noStops(line: string): string {
   if (line.length > 4000 || /["\u201c\u201d\n]/.test(line) || hisOwnWords(line) || listed(line)) return line;

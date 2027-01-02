@@ -14,6 +14,7 @@
 // (paste/deterministic.ts classifyLine, handed in), one part at a time, so a
 // part reads exactly as it would said alone.
 
+import { personLine } from "./personLine";
 import type { CaptureContext, ParsedEntity } from "./deterministic";
 import { EVENT_WORD, daysIn, matchRepeat, onlyWhen, readWhen, type WhenRead } from "./when";
 import { normalizeSpoken } from "./spoken";
@@ -143,6 +144,8 @@ function stands(raw: string, today: string, before: string | undefined, seam = "
   if (onlyWhen(lower, today)) return before !== undefined;
   const w = readWhen(lower, today), lead = lower.replace(DAY_FIRST, "").replace(WANTS, "").replace(/^(pick|drop|turn|send|give|take|bring|hand)\s+(it|them|him|her|that|those|these)\s+(up|off|in|back|out|over)\b/, "$1 $3 $2");
   if (REMIND.test(text) || LET_KNOW.test(text) || SETTLED.test(text)) return true;
+  // "Kim's number is 555-201-9999": a detail for somebody's card is a whole thing said.
+  if (personLine(raw.trim())) return true;
   const does = (TO_DO.test(lead) || CHANGES.test(lead)) && /^\S+(?:\s+(?:up|off|out|by|to))?\s+\S/.test(lead) && !/^\S+\s+(?:it|that|this|them)$/.test(lead);
   if (before !== undefined && does && ((!w.time && LEANS.test(lead)) || LEANS_ON.test(lead))) return false;
   if (w.time || does || (IS_MOVED.test(text) && !/^(?:i|we|he|she|they|it|that|this)\b/i.test(text))) return true;

@@ -4,6 +4,7 @@
 //
 // Every topic reads the same question (records/question.ts) and answers only what it is sure is its own; the rest goes on. What no topic knows
 // comes back null, or "unsure" with what can honestly be said if the AI cannot be asked. Nothing here writes.
+import { asOne, eachDay } from "./records/severalDays";
 import { sameNight } from "../paste/when";
 import type { Read } from "./oneThing";
 import type { Desk } from "./desk";
@@ -49,6 +50,9 @@ const CAN = ["Tell me and it is done · Events, tasks, reminders, notes, what yo
 export const theirSide = (text: string, desk: Desk, elsewhere: Elsewhere): Promise<Read | null> => aboutTheirs({ ...elsewhere, desk, ask: readQuestion(text) }, elsewhere.history);
 
 export async function fromRecords(asked_: string, desk: Desk, elsewhere: Elsewhere): Promise<Read | null> {
+  // Two days in one question are two questions (records/severalDays.ts).
+  const days = eachDay(asked_);
+  if (days) { const got: (Read | null)[] = []; for (const q of days.asks) got.push(await fromRecords(q, desk, elsewhere)); const all = asOne(got, days.or); if (all) return all; }
   // "Who still hasn't gotten back to me" is "who am I waiting on": the other ways of asking come here first (records/sameAsk.ts).
   const put = readQuestion(sameNight(asked_, desk.today, desk.now)), same = sameAsk(put.q), asked = same ?? asked_;
   const w: World = { ...elsewhere, desk, ask: same ? { ...readQuestion(sameNight(same, desk.today, desk.now)), asks: true } : put };

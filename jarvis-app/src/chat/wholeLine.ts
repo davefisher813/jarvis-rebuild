@@ -304,6 +304,10 @@ async function owned(desk: Desk): Promise<Owned> {
 /** AND ASKED ONCE, AT THE END, WHETHER ALL OF IT WAS READ (accounted.ts, 28 December 2026), WHETHER ALL OF IT IS PLAIN (certain.ts: a part that is not is the
  *  AI's to read), and whether what is left to do with nobody to ask is any better. */
 export async function wholeLine(said: string, desk: Desk, c: LineContext, asked: string = said): Promise<Part[]> {
+  // What he has already is told beside what is done, as a line of its own.
+  return (await gated(said, desk, c, asked)).flatMap((p): Part[] => { const told = p.read.kind === "do" ? p.read.told : undefined; return told ? [p, { text: p.text, read: { kind: "answer", ...told }, chain: true }] : [p]; });
+}
+async function gated(said: string, desk: Desk, c: LineContext, asked: string): Promise<Part[]> {
   const read = atHisPlace(await accountedFor(said, desk, c, asked), (await desk.events()).map((e) => e.data.location ?? ""));
   if (c.pin) return read;
   const people = (await desk.people()).map((p) => p.data.name), alone = read.length === 1, all = alone ? bareWords(said, desk.today, people) : null, why = await doubts(read, said, people, desk, c), open = stillAsked(c.history);

@@ -6,6 +6,12 @@ import { readJustDone } from "./justDone";
 import { fitForAI, FIT_PLAIN, FIT_STEPS, FIT_TOOLS, readNeverMind, readOffIt, readTakeBack, readUndo } from "./readLine";
 import { weekdayShortDate } from "../shared/dateFormat";
 import { displayed, listPreview, listTarget, multiline } from "./listFollow";
+import { takeFromList, type ListRead } from "./listTake";
+import { onLines } from "../paste/listRows";
+import { wroteToHim } from "../paste/block";
+import { ruleFor } from "./ownRule";
+import { lineCase } from "../shared/casing";
+import type { TaskItem } from "../tasks/TasksService";
 import { wholeLine, jobsIn, type Part } from "./wholeLine";
 import { otherWay } from "./otherWay";
 import { loaded } from "./accounted";
@@ -162,7 +168,7 @@ import ChatMessageRow from "./ChatMessageRow";
 import { LISTED } from "./oneDoor";
 import { haptics } from "../shared/haptics";
 import { readChatter } from "./chatter";
-import { titleCase } from "../paste/deterministic";
+import { sureTask, titleCase } from "../paste/deterministic";
 import FilingSheet from "../ai/FilingSheet";
 import { chatFilingText } from "./filingText";
 import { flagOn } from "../substrate/flags";
@@ -1037,9 +1043,29 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const aiOn = () => ai.available && effectiveLevel(getAIControl()) !== "off";
   const records = (words: string, refs?: Refs) => say("jarvis", words, { kind: "records", ...(refs?.length ? { refs } : {}) });
 
+  /** A LIST, READ WHOLE. In his own words it is saved at once, with one Undo for all of it, and only what his settings ask about is on a card (ownRule.ts). One he pasted
+   *  is one card. What he has already is said, and is not put there again. True: everything of it that could be saved at once is saved. */
+  const putList = async (list: ListRead, own: boolean): Promise<boolean> => {
+    const { had, save: { plan, names } } = list, more = had.length - 5, due = (t: TaskItem) => (t.data.due ? `Due ${weekdayShortDate(t.data.due)}` : "No Date");
+    if (had.length) await records([...had.slice(0, 5).map((t) => lineCase(`${t.data.text} Is on Your List Already · ${due(t)}`)), ...(more > 0 ? [`And ${more} More of These`] : [])].join("\n"), had.map((t) => ({ kind: "task", id: t.id, label: t.data.text })));
+    if (!plan.length) { if (!had.length) await records("All Items Checked Off · Nothing Added"); return true; }
+    if (!own) { await put(list.save, { own: false, pasted: true, over: list.over }); return false; }
+    const free = plan.filter((p) => ruleFor({ kind: "save", plan: [p] }, power.now(), true).rule === "free"), rest = plan.filter((p) => !free.includes(p));
+    const some = (of: PlannedSave[]): ProposalContent => ({ kind: "save", plan: of, ...(names ? { names } : {}), ...(of.every((p) => p.kind === "task" && p.result && !p.result.reminder) ? { list: true as const } : {}) });
+    const done = free.length ? (await put(some(free), { own: true })).state === "done" : true;
+    if (rest.length) await put(some(rest), { own: true });
+    return done;
+  };
+
   // A status check is read-only. Its reply points back to the displayed ids, so a later
   // instruction can use exactly those rows and that day without parsing the answer as a title.
-  const followList = async (text: string, before: ChatMessage[], of: Quoted | null): Promise<boolean> => {
+  const followList = async (text: string, before: ChatMessage[], of: Quoted | null, ready: () => Promise<Line>): Promise<boolean> => {
+    const said = of?.turn ?? before.slice(before.map((m) => m.data.role).lastIndexOf("user") + 1);
+    if (await takeFromList(text, todayISO(), before, said, Date.now(), {
+      ready: async () => { const l = await ready(); return { today: l.desk.today, c: l.c, tasks: await l.desk.tasks() }; },
+      save: (list) => putList(list, true), one: async (title, due) => (await put({ kind: "create_task", text: title, ...(due ? { due } : {}) }, { own: true })).state === "done",
+      undo: (id) => asks.undo(id).then(() => undefined), filed: (id) => chat.revise(id, "Filed by Hand", { kind: "records" }).then(() => undefined), say: records,
+    })) return true;
     const target = listTarget(text, todayISO(), before, of?.turn);
     if (!target) return false;
     const { shown, message, request, indices, selected, ids, day, hasRows } = target;
@@ -1660,7 +1686,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           ended = await theRest(await readied(text, { ...line, history, files: with_, ...(o.held?.l.filed ? { filed: true as const } : {}) }), (o.held?.l.left ?? [text]).map((t) => ({ text: t, read: { kind: "unsure" as const } })), []);
           return ended === "held" ? ended : there();
         }
-        if (!pasted && whole && !line.about && await followList(heard, before, of)) return there();
+        if (!pasted && whole && !line.about && await followList(heard, before, of, () => readied(text, { ...line, history }))) return there();
         if (!pasted && !line.about && await sayASet(heard)) return there();
         const settled = !pasted && whole ? await settle(heard, history, of) : false;
         if (settled === true) return there();
@@ -1679,20 +1705,18 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         if (long) { await asks.choose(long.title, long.options, { seed: seed(), lines: long.lines }); return "went"; }
         const l = await readied(text, { ...line, history });
         if (o.doc) { ended = await theRest(l, [{ text, read: { kind: "unsure" } }], []); return ended === "held" ? ended : there(); }
-        if (whole && !line.about && multiline(text)) {
-          const list = await listPreview(text, l.desk.today, l.c, displayed(before.at(-1)));
-          if (list) {
-            if (list.save.plan.length) await put(list.save, { own: false, pasted: true, over: list.over });
-            else await records("All Items Checked Off · Nothing Added");
-            return there();
-          }
-        }
+        // A list is read by its lines, with the AI on or off (paste/listRows.ts). One he typed is his own words, and it is saved as they are.
+        const lines = whole && !line.about ? (multiline(text) ? text : onLines(text, !!pasted, sureTask)) : null, list = lines ? await listPreview(lines, l.desk.today, l.c, pasted ? displayed(before.at(-1)) : null, await l.desk.tasks()) : null;
+        if (list && (pasted || list.sure)) { await putList(list, !pasted); return there(); }
         // PASTED WORDS ARE SOMEBODY ELSE'S until he says otherwise. One short line of them is read like any other, so a question is answered and a
         // move is a move, and every change in it is a card (`own`, in the asks). More than that is one approval for all of it, with nothing acted on.
-        const short = pasted && text.length <= 300 && !text.includes("\n") ? await wholeLine(text, l.desk, l.c, l.asked) : null;
+        // A message somebody wrote him is for whoever can read it: a hello and a name are not the start of an event.
+        const short = pasted && text.length <= 300 && !text.includes("\n") && !wroteToHim(text) ? await wholeLine(text, l.desk, l.c, l.asked) : null;
         const known = short?.length === 1 && ["do", "answer", "choose", "talk"].includes(short[0]!.read.kind) ? short : null;
         const parts: Part[] = pasted || isLong(text) ? known ?? [{ text, read: { kind: "unsure" } }] : await wholeLine(text, l.desk, l.c, l.asked);
         if (turn.current !== mine) return "went";
+        // Lines with nothing in front of them ("uniform sizes", "van keys") that no reader is sure of one by one are still a list when every one of them is a thing.
+        if (list?.things && !pasted && parts.some((p) => p.read.kind === "unsure")) { await putList(list, true); return there(); }
         const left = await carry(l, parts);
         if (left.length) ended = await theRest(l, left, parts.filter((p) => !left.includes(p) && p.read.kind !== "talk").map((p) => p.text));
       } catch {

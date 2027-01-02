@@ -1,6 +1,9 @@
 // THE STRESS BENCH (31 December 2026). It drives the app's real conversation over a store in memory and compares the RECORDS that are saved, before and after, with
 // what each line should have saved. What the chat says back is never enough: "Saved" over a wrong day is a wrong write. Every name and number in it is made up.
 import { newSitting } from "../turnMark";
+// A closed app keeps nothing it only had in its head: the list of what he is sending is read from the phone again, and no card is half answered.
+import { forgetSaying } from "../../box/saying";
+import { forgetCards } from "../tools/useChatTools";
 import { appendFileSync } from "node:fs";
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { drawn, open, s, me, say, tap, thumb, wait, words, asked, at, reopen, aiIs, script, type Way } from "../battery.test.kit";
@@ -74,7 +77,7 @@ export function phone(): Store { let st: Store | null = null; st = new Store(new
 export function flaky(): Store { Object.assign(net, { mode: "ok", after: Infinity, made: 0, only: /./ }); queue = []; net.base = new Flaky(); return phone(); }
 /** The app is killed and opened again: the same account and server, what the phone kept, a new Store, nothing in flight. */
 export async function restart(way: Way): Promise<void> { net.mode = "ok"; net.after = Infinity; const keep = new Date(Date.now()); const pad = (n: number) => String(n).padStart(2, "0");
-  cleanup(); newSitting(); await open(way, { store: phone(), keep: true, seed: false, user: me(), when: `${keep.getFullYear()}-${pad(keep.getMonth() + 1)}-${pad(keep.getDate())}T${pad(keep.getHours())}:${pad(keep.getMinutes())}:${pad(keep.getSeconds())}` });
+  cleanup(); newSitting(); forgetSaying(); forgetCards(); await open(way, { store: phone(), keep: true, seed: false, user: me(), when: `${keep.getFullYear()}-${pad(keep.getMonth() + 1)}-${pad(keep.getDate())}T${pad(keep.getHours())}:${pad(keep.getMinutes())}:${pad(keep.getSeconds())}` });
   await act(async () => { await s.store!.reconnect(); window.dispatchEvent(new Event("online")); }); await wait(1500); }
 export const up = async () => { net.mode = "ok"; net.after = Infinity; await s.store!.reconnect(); s.store!.invalidateAll(); window.dispatchEvent(new Event("online")); };
 /** The signal is back and the phone never said it had gone: no "online" event. */

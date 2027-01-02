@@ -14,6 +14,7 @@
 // All of it, or the AI reads that part. It is asked last of all (wholeLine.ts), after the readers and after accounted.ts, and it changes nothing by itself: with
 // no AI to ask, the app's own reading is what there is, and `misread` says which of those are no reading at all. A line sent on that need not have been costs
 // him a second or two, so what is there in another form is looked for first (`inAnotherForm`): the kept conversations say which those are. Pure.
+import { PLACE } from "./pointing";
 import type { Part } from "./wholeLine";
 import type { Read } from "./oneThing";
 import type { ProposalContent } from "./tools/proposals";
@@ -264,7 +265,7 @@ function inAnotherForm(line: string, jobs: readonly ProposalContent[], his: His,
   off(/(\$?\d[\d:.]*)[,\s]+(?:no|nah|wait|no[,\s]+wait|sorry|i\s+mean|make\s+that)[,\s]+(?=\$?\d)/g, (_m, x) => nowhere(x!.replace("$", ""))); off(/\binstead\b(?!\s+of\b)/g, is("move_event", "edit", "correct", "draft_message"));
   // Off his list or his calendar, done with, or given up on.
   off(/^(?:don't|do\s+not|no\s+need\s+to|never\s?mind|scratch(?!\s+that\b))\s+/g, gone); off(/\bstarting\s+over\b/g, gone); off(/\b(?:already|whole|all\s+of|anymore)\b/g, gone || acts.has("done")); off(/\bdon't\s+cancel\b/g, !gone);
-  off(/\b(?:can't|cannot|won't|couldn't)\s+(?:make|be|do|come)\b/g, is("move_event", "cancel_events")); off(/\bdoesn't\s+(?:repeat|happen|meet|go)\b(?:.*\banymore\b)?|\bno\s+more\b|\bdrop\b/g, acts.has("repeat"));
+  off(/\b(?:can't|cannot|won't|couldn't)\s+(?:make|be|do|come)\b/g, is("move_event", "cancel_events")); off(/\bdoesn't\s+(?:repeat|happen|meet|go)\b(?:.*\banymore\b)?|\bno(?:\s+more)?\b|\b(?:drop|except|minus|besides|excluding)(?:\s+for)?\b/g, acts.has("repeat") || acts.has("skip"));
   // "No more Wednesdays": the day that is gone is one it had.
   if (acts.has("repeat") || acts.has("alert") || acts.has("place") || acts.has("length") || acts.has("rename")) off(new RegExp(`\\b${DAY}\\b`, "g"), (m) => { const was = daysOf(jobs.flatMap((c) => (c.kind === "edit" ? c.items.map((x) => at(x.id)) : [])), today); return was.days.has(WEEK.findIndex((d) => m!.startsWith(d))); });
   // Which ones, of a list he was just shown.
@@ -383,7 +384,7 @@ function asking(r: Extract<Read, { kind: "choose" | "question" }>, text: string,
   return null;
 }
 /** Does an answer cover what he asked? */
-function answering(r: Extract<Read, { kind: "answer" }>, text: string, told: string, first: boolean): string | null {
+function answering(r: Extract<Read, { kind: "answer" }>, text: string, told: string, first: boolean, today: string): string | null {
   const answer = flat(r.text);
   // He has said it before, and it was not found: whoever reads the whole conversation may. With nothing said before there is nothing to find, unless what he says
   // is that it came out wrong.
@@ -393,6 +394,12 @@ function answering(r: Extract<Read, { kind: "answer" }>, text: string, told: str
   if (/^no\s+purchases\s+in\s+your\s+finances\s+yet\b/.test(answer)) return null;
   if (/^(?:please\s+)?remind\s+me\b(?!\s+(?:what|who|whose|when|where|why|how|which)\b)/.test(text) && !/remind/.test(answer)) return "he wanted to be reminded";
   // "I can't find Practice Call": two words of his that are no name of anything.
+  const named = [...text.matchAll(A_DAY)].map((m) => m[1]!);
+  // Two days asked about, and only one of them in the answer.
+  if (new Set(named).size > 1 && !/\bor\b/.test(text)) {
+    const close = (d: string) => (/\btoday\b/.test(answer) && WEEK[new Date(`${today}T12:00:00`).getDay()]!.startsWith(d.slice(0, 3))), out = named.find((d) => !new RegExp(`\\b${d.slice(0, 3)}`).test(answer) && !close(d));
+    if (out) return `a day left: ${out}`;
+  }
   const topic = lookedFor(r.text);
   if (topic) { const said = wordsIn(text).map(stem); if (wrongTopic(r.text, text) || wordsIn(topic).some((w) => POINTS.has(w) || SPEAKS.has(w) || TURNS.has(w) || !said.some((s) => alike(s, stem(w))))) return "it looked for what nothing is called"; }
   if (/\bfrom\s+your\s+finances\b/.test(answer) && /\bwhen\b/.test(text) && !/\b(?:paid|pay|spent|spend|bought|buy|bill|due|charged?)\b/.test(text)) return "he asked when";
@@ -412,6 +419,8 @@ function answering(r: Extract<Read, { kind: "answer" }>, text: string, told: str
   off(/\bif\s+(?:it's|its)\b|\bif\s+i\s+(?:stick|put|add|book|schedule|squeeze|move|do)\b/g, /^(?:yes|no|\d)/.test(answer)); off(/\b(?:still\s+)?(?:hasn't|haven't|hasnt|havent)\s+(?:gotten?\s+back|heard|replied|answered|responded|written)\b/g, /^(?:nothing\s+owed|waiting\s+on|\d+\s+(?:waiting|owed\s+to\s+you))/.test(answer));
   off(/\byet\b/g, /^(?:nothing\s+owed|\d+\s+owed)/.test(answer)); off(/\bwhy\b/g, /\bbecause\b|\bwhy\b|\bflagged\b[^]*\u201c/.test(answer)); off(/\bdid\s+i\s+never\s+(?:do|finish|get\s+to)\b|\bi\s+never\s+(?:did|finished|got\s+to)\b/g, /\bold\s+reminders?\b/.test(answer));
   asked = asked.replace(/\b(?:with,?\s+no|without(?:\s+an?)?)\s+(\w+)\b/g, (m, x: string) => (answer.includes(x) ? x : m)); off(/\btotal\b/g, /\$/.test(answer)); asked = asked.replace(/\b(\w+)\s+or\s+(\w+)\b/g, (m, a: string, b: string) => (new RegExp(`\\b(?:${a}|${b})\\b`).test(answer) ? `${a} ${b}` : m));
+  // "What was the second one", answered with the one that stands there.
+  off(new RegExp(`\\b${PLACE}(?![\\w'])`, "g"), !!r.refs?.length && r.refs.every((x) => answer.includes(flat(x.label))));
   off(/^(?:ok\s+)?one\s+last\s+(?:thing|question)\b/); off(/\bhow\s+(?:do|can)\s+you\s+not\s+know\b/); off(/#1\b|\bnumber\s+(?:one|1)\b/g);
   const all = flat(`${r.text} ${(r.refs ?? []).map((x) => [x.label, x.sub, x.when].filter(Boolean).join(" ")).join(" ")} ${JSON.stringify(r.card ?? "")}`), w = turned(asked, ROUND_ASKED, all);
   if (w) return `asked with: ${w}`;
@@ -425,7 +434,7 @@ function answering(r: Extract<Read, { kind: "answer" }>, text: string, told: str
 export function doubt(p: Part, said: string, alone: boolean, his: His, today: string): string | null {
   const r = p.read, whole = flat(said), text = alone ? whole : flat(p.text);
   if (r.kind === "do") return doing(r, text, whole, his, today);
-  if (r.kind === "answer") return answering(r, text, alone ? flat(his.line ?? said) : text, !!his.first);
+  if (r.kind === "answer") return answering(r, text, alone ? flat(his.line ?? said) : text, !!his.first, today);
   if (r.kind === "choose" || r.kind === "question") return asking(r, text, his, today);
   return r.kind === "talk" && !alone && moreThanTalk(text) ? "there is more in it than talk" : null;
 }

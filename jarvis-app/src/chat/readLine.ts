@@ -1,4 +1,6 @@
 import { dayPlus, isoOf, mondayOf } from "../ai/clock";
+import { ALL_OF_IT, ON_THE_WAY } from "./smallTalk";
+import { PLACE } from "./pointing";
 import { readWhen } from "../messages/meetingRead";
 import { shortDate } from "../shared/dateFormat";
 import { lineCase, titleCase } from "../shared/casing";
@@ -278,8 +280,11 @@ export const readUndo = (raw: string): boolean => UNDO_TOO.test(tidy(raw)) || /^
 /** "Take it off", "get that off my list": the one just said or shown, taken away. The word that points at it, or null. "Take that down" is a note to write and
  *  "take it off the wall" a chore. It was kept as a task called Take It Off (27 December 2026). */
 export const readOffIt = (raw: string): string | null => /^(?:(?:no|ok|okay|and|just|please|actually|wait|oops|can you|could you|you can)[,\s]+)*(?:take|get|pull)\s+(it|that|this|them|those|these|both|that one|this one)\s+(?:back\s+)?(?:off(?:\s+(?:of\s+)?(?:there|here|(?:my|the)\s+(?:(?:to-?\s?do|task|reminders?)\s+)?(?:lists?|calendar|schedule|tasks?|to-?\s?dos?|reminders?|plate|agenda)))?|out\s+of\s+(?:there|here|(?:my|the)\s+(?:(?:to-?\s?do|task)\s+)?(?:lists?|calendar|schedule|tasks?|reminders?)))$/i.exec(tidy(raw))?.[1]?.toLowerCase() ?? null;
+/** "TAKE THE SECOND ONE OFF", "remove the last two", "drop all of those", "never mind the first one": some of what he was just shown, by where they stand. His words for which. */
+const AWAY = new RegExp(`^(?:(?:no|ok|okay|and|just|please|actually|wait|oops|but|so|also|then|can you|could you|you can)[,\\s]+)*(?:(?:take|get|pull|knock|strike)\\s+(${PLACE})\\s+(?:back\\s+)?(?:off|out|away|down)|(?:remove|delete|drop|scratch|scrap|ditch|lose|kill|erase|nix|trash|forget(?:\\s+about)?|never\\s*mind(?:\\s+about)?,?|get\\s+rid\\s+of|(?:i\\s+)?(?:don['\u2019]?t|do\\s+not)\\s+(?:need|want|add|do|bother\\s+with))\\s+(${PLACE}))(?:\\s+(?:off|from|out\\s+of|on)\\s+(?:of\\s+)?(?:(?:my|the|that|this)\\s+)?(?:(?:to-?\\s?do|task)\\s+)?(?:lists?|tasks?|to-?\\s?dos?|there|here))?(?:\\s+(?:please|anymore|any\\s+more|after\\s+all|now|then|too|thanks))*[.!]*$`, "i");
+export const readAway = (raw: string): string | null => { const m = AWAY.exec(raw.trim()); return m?.[1] ?? m?.[2] ?? null; };
 /** "Cancel that", said right under what was just done, is about that. Anywhere else it is about whatever was being talked about. */
-export const readTakeBack = (raw: string): boolean => !!readOffIt(raw) || /^(?:(?:no|wait|oops|actually),?\s+)*(?:cancel (?:that|it)|never\s?mind (?:that|it)|forget (?:that|it)(?: one)?|remove (?:that|it)|delete (?:that|it)|erase (?:that|it))$/i.test(tidy(raw));
+export const readTakeBack = (raw: string): boolean => !!readOffIt(raw) || new RegExp(`^${ON_THE_WAY}(?:never ?mind|forget) ${ALL_OF_IT}$`, "i").test(tidy(raw)) || /^(?:(?:no|wait|oops|actually),?\s+)*(?:cancel (?:that|it)|forget that one|remove (?:that|it)|delete (?:that|it)|erase (?:that|it)|(?:please )?stop (?:that|it|this)|(?:i )?(?:don['\u2019]?t|do not) (?:do|want|need|add|save) (?:that|it|this)(?: any ?more)?|i did(?:n['\u2019]?t| not) (?:want|need|ask for|mean|say) (?:that|it|this))$/i.test(tidy(raw));
 
 /** Does this line belong in the conversation and never in a filing lane, whichever box it was typed in? */
 export const neverFiled = (raw: string, names: readonly string[] = []): boolean =>
@@ -287,6 +292,7 @@ export const neverFiled = (raw: string, names: readonly string[] = []): boolean 
 
 /** "Never mind", "no", "cancel that": said over a card, it is his no. */
 export const readNeverMind = (raw: string): boolean =>
+  new RegExp(`^${ON_THE_WAY}(?:never ?mind|forget) ${ALL_OF_IT}$`, "i").test(tidy(raw)) ||
   /^(?:(?:actually|oh|wait|ok|no|nah|nope|eh|hmm+|ugh|just|well),?\s+)*(?:never\s?mind|nvm|no|nope|cancel(?: that| it)?|stop|don't|dont|forget it|forget that|leave it|not now|scratch that|(?:please\s+)?(?:don['\u2019]?t|do not)\s+(?:add|save|keep|log|put|file|do|make|create|schedule|track|record|send|change|move|delete|remove|cancel|erase|touch)\s+(?:it|that|this|those|these|them|any(?:thing)?(?: of (?:it|that|those|this|them))?)(?:\s+(?:to|on|in)\s+(?:my|the)\s+(?:calendar|list|notes))?(?:\s+(?:yet|now|right now|please|down))*)$/i.test(tidy(raw));
 
 // ---- A VERY LONG LINE ----

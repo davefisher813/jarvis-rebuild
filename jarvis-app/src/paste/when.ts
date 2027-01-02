@@ -250,6 +250,21 @@ const LISTED = /^\s*(?:,\s*(?:and\s+)?|and\s+|&\s*|\/\s*|or\s+)(?:on\s+|the\s+)?
 const REST_OF_RANGE = /^\s*(?:-|\u2013|to|through|thru|until)\s*(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\b(?!\s*(?::|\/|am\b|pm\b|\d))/;
 const REST_OF_LIST = /^\s*(?:,\s*(?:and\s+)?|and\s+|&\s*)(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)\b/;
 
+/** "January 5, 7 and 9", "Jan 5th, 7th, 9th": the rest of the days, the month said once. A number with a clock's word behind it is an hour. */
+const DAYS_OF_IT = /^(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*)(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?)+\b(?!\s*(?::|\/|am\b|pm\b|\d|o['\u2019]?clock))/;
+/** What the first of them looks like, and what says the last of them is a day and no hour: a clock further on, the end of the line, or a word that goes with a day. */
+const A_DATE = new RegExp(`\\b(?:${MONTH})\\b|\\d(?:st|nd|rd|th)$`), DAYS_DONE = new RegExp(`\\b(?:at|from)\\s+\\d|@\\s*\\d|\\d\\s*(?:am|pm)\\b|\\bnoon\\b|^\\s*(?:$|[.!?]|(?:off|free|open|closed|out|away)\\b)`);
+const NEXT_MONTH = new RegExp(`^\\s*(?:,\\s*(?:and\\s+)?|and\\s+|&\\s*)(?:${MONTH})\\b`);
+/** The days that follow the one he named: every one of them later in the same month. Null: what follows is an hour, a count or nothing. */
+function restOfIt(first: string, text: string, after: string): { isos: string[]; end: number } | null {
+  const m = A_DATE.test(text) ? DAYS_OF_IT.exec(after) : null, each = m ? [...m[0].matchAll(/\d{1,2}/g)].map((x) => Number(x[0])) : [];
+  if (!m || !each.every((x, i) => x > (i ? each[i - 1]! : Number(first.slice(8))))) return null;
+  const rest = after.slice(m[0].length), ordinal = (m[0].match(/\d(?:st|nd|rd|th)\b/g) ?? []).length === each.length;
+  if (!(ordinal || NEXT_MONTH.test(rest) || (new RegExp(`\\b(?:${MONTH})\\b`).test(text) && (each.length > 1 ? /\band\b|&/.test(m[0]) || DAYS_DONE.test(rest) : /\band\b|&/.test(m[0]) && DAYS_DONE.test(rest))))) return null;
+  const isos = each.map((x) => dateOf(Number(first.slice(0, 4)), Number(first.slice(5, 7)) - 1, x));
+  return isos.every((x): x is string => !!x) ? { isos, end: m[0].length } : null;
+}
+
 /** Every day the line names, in the order he said them. `hasTime` licenses the three-letter names. */
 export function daysIn(lower: string, today: string, hasTime = false): DayHit[] {
   const out: (DayHit & { wd?: number; how?: string; or?: string; kind: Raw["kind"] })[] = [];
@@ -276,6 +291,9 @@ export function daysIn(lower: string, today: string, hasTime = false): DayHit[] 
     // "January 3rd to 5th", "Dec 28-30", "the 3rd and 4th": the month said once.
     const last = out[out.length - 1]!;
     if (h.kind !== "date" || last.through) continue;
+    // "January 5, 7 and 9": three days of one month. "January 5, 7pm" is a day and a clock, and "January 9, 10 and 2" is no list of days.
+    const also = restOfIt(last.iso, last.text, lower.slice(last.end));
+    if (also) { (last.more ??= []).push(...also.isos); last.end += also.end; last.text = lower.slice(last.at, last.end); continue; }
     const rest = lower.slice(last.end), r = REST_OF_RANGE.exec(rest), l = r ? null : REST_OF_LIST.exec(rest);
     const n = Number((r ?? l)?.[1] ?? 0);
     if (n <= Number(last.iso.slice(8))) continue;
@@ -327,12 +345,14 @@ type DayPartWord = "morning" | "afternoon" | "evening" | "night";
 
 // Each way between two days is written once: with two ways to read ", " a long list of days took twice as long for every day in it.
 const JOIN = "(?:\\s*,\\s*(?:and\\s+)?|\\s*and\\s+|\\s*&\\s*|\\s*\\/\\s*|\\s+)";
-const PLURAL = `(?:${FULL})s|(?:mon|tue|tues|wed|thu|thurs|fri|sat|sun)s`;
+// "Tues", "weds" and "thurs" are the short way to write one day, never more than one of it ("Tues 1/5 6pm practice", 2 January 2027).
+const PLURAL = `(?:${FULL})s|(?:mon|fri|sat|sun)s`;
 const TAIL = "(?:\\s+(?:morning|afternoon|evening|night)s?\\b)?";
 const EVERY_LIST = new RegExp(`\\b(?:(?:on|every|each)\\s+)?(?:every|each)\\s+((?:${SHORT})(?:s)?(?:${JOIN}(?:every\\s+)?(?:${SHORT})s?)*)\\b${TAIL}`);
-const PLURAL_LIST = new RegExp(`\\b(?:on\\s+)?((?:${PLURAL})(?:${JOIN}(?:${PLURAL}))*)\\b${TAIL}`);
+// Beside one that is ("mons and weds"), the short ones are every one of them too.
+const PLURAL_LIST = new RegExp(`\\b(?:on\\s+)?((?:${PLURAL})(?:${JOIN}(?:${PLURAL}|tues|weds|thurs))*)\\b${TAIL}`);
 // "Yoga Monday mornings", "Sunday nights": it is the part of the day that says there is more than one.
-const PART_PLURAL = new RegExp(`\\b(?:on\\s+)?((?:${FULL})(?:${JOIN}(?:${FULL}))*)\\s+(?:mornings|afternoons|evenings|nights)\\b`);
+const PART_PLURAL = new RegExp(`\\b(?:on\\s+)?((?:${SHORT})(?:${JOIN}(?:${SHORT}))*)\\s+(?:mornings|afternoons|evenings|nights)\\b`);
 // "Payroll on the 1st and 15th" is twice a month, every month, to anybody who has been paid that way. Two dates with a month beside them, or
 // something people come to, are those two days.
 const PAY_DATES = new RegExp(`(?<!\\b(?:${MONTH})\\.?\\s)\\b(?:on\\s+)?(?:the\\s+)?(?:(?:1st|first)\\s*(?:and|&)\\s*(?:the\\s+)?(?:15th|fifteenth)|(?:15th|fifteenth)\\s*(?:and|&)\\s*(?:the\\s+)?(?:30th|31st|last(?:\\s+day)?))\\b(?:\\s+(?:of\\s+)?(?:the|each|every)\\s+month\\b|(?!\\s+(?:of|day)\\b))`);
@@ -569,8 +589,11 @@ function rangeHit(m: RegExpMatchArray, lower: string): TimeHit | null {
 }
 
 /** "6-8pm", "4:30-6", "from 9 to 11am": a start and an end. One side says AM, PM or a colon, or, with `loose`, a day or an event stands beside it. */
+/** "January 8 - 7:00 PM": a day, a dash and a clock, and no stretch from eight. */
+const MONTH_BEFORE = new RegExp(`\\b(?:${MONTH})\\.?\\s+(?:the\\s+)?$`);
 function matchRange(lower: string, loose: boolean): TimeHit | null {
   for (const m of lower.matchAll(RANGE)) {
+    if (!m[2] && !m[3] && MONTH_BEFORE.test(lower.slice(0, m.index))) continue;
     const said = m.slice(1).some((g, i) => g !== undefined && i % 3 !== 0);
     if (!said) {
       const before = lower.slice(0, m.index), after = lower.slice(m.index! + m[0].length);
@@ -595,7 +618,8 @@ const SAID_AFTER = /^\s+(?:in the (?:morning|afternoon|evening)|at night|sharp)\
 // "TAKE MY MEDS AT 8AM AND 8PM" is two clocks of one thing (26 December 2026: it was saved as a reminder called "Remind Me at 8am" and another).
 // A half nobody said is the first one after the clock before it, so "at 8 and 8" is morning and night.
 const ONE_CLOCK = "(?:noon|midnight|\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)?)";
-const CLOCKS = new RegExp(`(?:\\b(at)\\s+|@\\s*)?(?<![\\d/$.:-])\\b(${ONE_CLOCK}(?:\\s*(?:,\\s*(?:and\\s+)?|and\\s+|&\\s*)(?:at\\s+)?${ONE_CLOCK})+)(?=\\s*(?:$|[.,;!?]|(?:to|on|for|with|every|each|daily|today|tonight|tomorrow|this|next|and|then|so|${FULL}|${MONTH})\\b))`, "g");
+// The day of a month is no clock: "dentist January 5, 2:15 PM" was two of them, one at five (2 January 2027).
+const CLOCKS = new RegExp(`(?:\\b(at)\\s+|@\\s*)?(?<![\\d/$.:-])(?<!\\b(?:${MONTH})\\.?\\s+(?:the\\s+)?)\\b(${ONE_CLOCK}(?:\\s*(?:,\\s*(?:and\\s+)?|and\\s+|&\\s*)(?:at\\s+)?${ONE_CLOCK})+)(?=\\s*(?:$|[.,;!?]|(?:to|on|for|with|every|each|daily|today|tonight|tomorrow|this|next|and|then|so|${FULL}|${MONTH})\\b))`, "g");
 function matchClocks(lower: string): TimeHit | null {
   for (const m of lower.matchAll(CLOCKS)) {
     if ((!m[1] && !/am|pm|:|noon|midnight/.test(m[2]!)) || COUNT_BEFORE.test(lower.slice(0, m.index))) continue;

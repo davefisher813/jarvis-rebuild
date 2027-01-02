@@ -55,6 +55,8 @@ export const chatToolsOn = (): boolean => flagOn("chat_tools_v1");
 
 // One store per signed-in user, for as long as the page lives.
 const stores = new Map<string, ProposalStore>();
+/** For tests: as if the app had been closed. */
+export const forgetCards = (): void => { stores.clear(); };
 export function storeFor(userId: string): ProposalStore {
   let s = stores.get(userId);
   if (!s) { s = new ProposalStore(undefined, undefined, new ToolLimits("haigen.tools." + encodeURIComponent(userId) + ".v1")); stores.set(userId, s); }

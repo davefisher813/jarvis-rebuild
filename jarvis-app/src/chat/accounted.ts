@@ -130,7 +130,9 @@ function named(r: Read, own: readonly string[] | null): Doubt | null {
 /** A day, an hour and something else, kept whole as one thing to know: "new kid Mateo Saturday 9-10, shirt size med, mom's name is Gloria". What he tells it to
  *  remember is his, whatever is in it. */
 const HAS_A_DAY = /\b(?:mon|tues?|wed(?:nes)?|thur?s?|fri|sat(?:ur)?|sun)(?:day)?s?\b|\b(?:today|tonight|tomorrow)\b/, HAS_AN_HOUR = /\b\d{1,2}(?::\d\d)?\s*(?:am|pm)\b|\b\d{1,2}(?::\d\d)?\s*(?:-|to)\s*\d{1,2}(?::\d\d)?\b|\bat\s+\d/, HE_HAS_TO = /,\s*(?:(?:and|but|so|then)\s+)?(?:i|we)(?:'ve)?\s+(?:still\s+)?(?:gotta|have\s+to|got\s+to|need\s+to|should|must|better)\s+\S/, KNOW_IT = /\b(?:remember|fyi|know|note|keep|always|every|usually)\b/;
-const moreThanAFact = (p: Part): boolean => { const t = flat(p.text); return p.read.kind === "do" && p.read.jobs.length === 1 && p.read.jobs[0]!.content.kind === "remember" && ((/,\s*\S/.test(t) && HAS_A_DAY.test(t) && HAS_AN_HOUR.test(t)) || HE_HAS_TO.test(t)) && !KNOW_IT.test(t); };
+const moreThanAFact = (p: Part): boolean => { const t = flat(p.text); return p.read.kind === "do" && p.read.jobs.length === 1 && p.read.jobs[0]!.content.kind === "remember" && ((/,\s*\S/.test(t) && HAS_A_DAY.test(t) && HAS_AN_HOUR.test(t)) || HE_HAS_TO.test(t) || ordersToo(p.text)) && !KNOW_IT.test(t); };
+/** "Kim likes oat milk. Buy cones": one thing to know and one thing to do, with a full stop between them. */
+function ordersToo(text: string): boolean { const s = text.split(/(?<=[.!?])(?<!\b(?:dr|mr|mrs|ms|st|vs|no)\.)\s+/i).filter((x) => /[a-z]/i.test(x)); return s.length > 1 && s.some((x) => asksOf(x) && !/\b(?:if|when|unless|in\s+case)\b/i.test(x)); }
 
 // ---- IS ANYTHING LEFT OVER ----
 
@@ -179,7 +181,7 @@ function whensIn(v: unknown, key = "", out: { hours: Set<string>; days: Set<numb
 }
 const A_CLOCK = /(?<![\d$/:.-])(\d{1,2})(?::([0-5]\d))?\s*(?:am|pm)\b|\b(?:at|@)\s+(?:like\s+|about\s+|around\s+)?(\d{1,2})(?::([0-5]\d))?(?![\d/:%.]|\s*(?:am|pm|percent|bucks|dollars|people|kids|miles|percent|each|a\s))/g, WEEK = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 /** Said against, and not for: "move it from Tuesday", "not Friday", "the day before Friday". */
-const NOT_THAT_DAY = /\b(?:from|before|after|not|no\s+more|drop|dropping|cut|cutting|lose|losing|skip|skipping|take|taking|without|instead\s+of|than|until|til|till|through|thru|since|except|last|every\s+other)\s+(?:(?:the|on|this|next|like)\s+)*$/;
+const NOT_THAT_DAY = /\b(?:from|before|after|not|no|no\s+more|minus|besides|excluding|drop|dropping|cut|cutting|lose|losing|skip|skipping|take|taking|without|instead\s+of|than|until|til|till|through|thru|since|except|last|every\s+other)\s+(?:(?:the|on|this|next|like)\s+)*$/;
 const NEVER = /\b(?:not|never|without|don't|doesn't|won't|can't|isn't|aren't|wasn't|weren't|shouldn't|nothing|nobody|none|no)\b/;
 export const NO_MATTER = /\b(?:don't\s+(?:let\s+me\s+)?(?:forget|miss|worry|care)|not\s+sure|can't\s+wait|no\s+(?:rush|problem|worries|big\s+deal|need|idea|wait|hurry|more|make\s+(?:it|that))|why\s+(?:don't|not)|if\s+not|or\s+not|(?:i|we)\s+(?:don't|can't)\s+(?:know|remember|think)|not\s+(?:yet|now|bad|too)|no$|^no[,\s]|(?:no|without(?:\s+(?:an?|any))?|don't\s+(?:need|want|set|put|give\s+me)(?:\s+(?:an?|any))?)\s+(?:reminders?|alerts?|alarms?|notifications?|pings?|buzz(?:es)?)|don't\s+(?:remind|alert|ping|buzz|notify|bug)\s+me(?:\s+(?:about|of|for)\s+(?:it|that|this))?|(?<=(?:day|today|tomorrow|tonight|am|pm|noon|\d)[,\s]+)not\s+(?:at\s+|on\s+)?(?:\d[\d:]*(?:\s*[ap]m)?|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b)/g;
 /** Told, and he never asked for a note of it: "Hector told me he'd have the counts to me by Saturday so hold him to that" was put away as one. */

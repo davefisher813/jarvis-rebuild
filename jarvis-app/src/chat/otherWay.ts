@@ -8,9 +8,13 @@
 import { sureTask } from "../paste/deterministic";
 import { isWhenOnly } from "../paste/remindWords";
 import { normalizeSpoken } from "../paste/spoken";
+import { PLACE as IN_LIST } from "./pointing";
 import { BOUGHT } from "./spelled";
 
 type Way = (t: string) => string | null;
+/** "The first two are for Monday", "the second one is at 3 tomorrow": moved there. */
+const PLACED = new RegExp(`^(?:(?:and|ok|okay|so|oh|also|then|actually|but)[,\\s]+)*(?:both\\s+of\\s+(?=the\\s))?(${IN_LIST})(?:['\u2019]s|['\u2019]re|\\s+(?:is|are|was|were|should\\s+be|needs?\\s+to\\s+be|ha(?:s|ve)\\s+to\\s+be|can\\s+be|goes?|go))(?:\\s+(?:all|both|actually|really|just|supposed\\s+to\\s+be))*(?:\\s+due)?(?:\\s+(?:for|on|by|at))?\\s+(\\S.*?)[.!]*$`, "i");
+const placed: Way = (t) => { const m = PLACED.exec(t); return m && isWhenOnly(m[2]!) ? `move ${m[1]} to ${m[2]}` : null; };
 const re = (...p: string[]) => new RegExp(p.join(""), "i");
 
 /** What stands between two halves of a sentence, with or without a breath. */
@@ -508,6 +512,8 @@ const newTime: Way = (t) => {
   if (!m || !when || (!m[1]!.trim() && !(m[4] && m[2]!.trim()) && !m[4])) return null;
   // "Do it Friday instead" says what: "it" is worked out where it always was (itThat.ts). It came out of here as a new thing to do, called Actually.
   if (!m[1]!.trim() && /\b(?:it|that)\b/i.test(m[2]!)) return null;
+  // "No, Wednesdays" is another day for it. "No Wednesdays", with no stop after the no, is that day off it (again.ts): it came out as the very day he was taking off.
+  if (/^(?:(?:and|but|ok|okay|oh|so|actually|wait)[,\s]+)*no\s+(?:on\s+)?(?:(?:sun|mon|tues|wednes|thurs|fri|satur)days|week\s?(?:ends|days|nights))\b/i.test(t)) return null;
   if (HOW_OFTEN.test(when) && isWhenOnly(when)) return `make it ${when}`;
   const put = normalizeSpoken(when), one = /^\d{1,2}(?::\d{2})?$/.test(put) ? `at ${put}` : put;
   return isWhenOnly(one) && !/^\d{3,}$/.test(put) && (m[2]!.trim() || m[4] || put !== clean(m[3]!)) ? `actually ${put}` : null;
@@ -862,7 +868,7 @@ const NOT_MEANT_GONE = re(`^${SORRY}${DIDNT}(?:delete|remove|erase|trash|get\\s+
 const BACK_IT = re(`^${SORRY}${SO}(?:un-?delete|restore|recover|un-?trash)\\s+(${IT})${END}`);
 const notGone: Way = (t) => { const it = BACK_IT.exec(t); if (it) return `put ${it[1]!.toLowerCase()} back`; const m = NOT_MEANT_GONE.exec(t); return m ? (re(`^${IT}$`).test(clean(m[1]!)) ? `put ${clean(m[1]!).toLowerCase()} back` : `undelete ${clean(m[1]!)}`) : null; };
 
-const WAYS: readonly Way[] = [achieved, unfinished, notGone, signedUp, weekLast, backTo, rankAfter, sameTime, goesFirst, hourFirst, newNote, howIAm, wasntThere, soMany, gotDone, decidedIt, theySaidBy, notThenThen, onlyLong, inTotal, paidAt, sentMe, anythingThen, stuff, spentShort, gaveTime, heldAt, endsNow, goesLonger, comesFor, alarmLine, reminderLine, lastAsked, onlyOn, itWasDone, holdTo, toSay, flips, notBut, theyCalled, toldFirst, shoved, itIs, runsMe, knowThat, listed, sentFor, manners, pinged, leaving, last, newTime, sayTo, onto, getOn, topDone, bought, goesTo, gottaBe, thingThen, allOff, doneThen, keepIt, wantDo, moveIt, thingAsk, bareTop, moveBare, kindOfDay, saidBy, noteIt, money, howMany, reminded, bareRemind, namedReminder, breath, inner, dayThen, putDown, phone, phoned, outThere];
+const WAYS: readonly Way[] = [placed, achieved, unfinished, notGone, signedUp, weekLast, backTo, rankAfter, sameTime, goesFirst, hourFirst, newNote, howIAm, wasntThere, soMany, gotDone, decidedIt, theySaidBy, notThenThen, onlyLong, inTotal, paidAt, sentMe, anythingThen, stuff, spentShort, gaveTime, heldAt, endsNow, goesLonger, comesFor, alarmLine, reminderLine, lastAsked, onlyOn, itWasDone, holdTo, toSay, flips, notBut, theyCalled, toldFirst, shoved, itIs, runsMe, knowThat, listed, sentFor, manners, pinged, leaving, last, newTime, sayTo, onto, getOn, topDone, bought, goesTo, gottaBe, thingThen, allOff, doneThen, keepIt, wantDo, moveIt, thingAsk, bareTop, moveBare, kindOfDay, saidBy, noteIt, money, howMany, reminded, bareRemind, namedReminder, breath, inner, dayThen, putDown, phone, phoned, outThere];
 /** His line in the order the readers know. The same line when it already is. */
 export function otherWay(line: string): string {
   let t = line.trim();

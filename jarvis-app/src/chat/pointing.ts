@@ -34,11 +34,17 @@ const nth = (w: string): number => {
 const O = `(?:${ORD.join("|")}|\\d{1,2}(?:st|nd|rd|th))`, C = `(?:${CARD.join("|")}|\\d{1,2})`;
 const THING = "(?:\\s+(?:ones?|tasks?|events?|reminders?|notes?|items?|things?|bills?|decisions?|people|of (?:them|those|these)|on the list))*";
 
+/** A PLACE IN A LIST, in any of his words for one: "the second one", "the last two", "number 3", "all of those", "both". For a reader that has to find it inside a line;
+ *  what it comes to is `pointsAt`'s. */
+export const PLACE = `(?:(?:(?:the|my)\\s+)?(?:very\\s+)?(?:${ORD.join("|")}|last|top|bottom|\\d{1,2}(?:st|nd|rd|th))\\s+(?:(?:couple(?:\\s+of)?|${C})(?:\\s+(?:of\\s+(?:them|those|these)|ones|tasks|things|items|events|reminders))?|ones?|tasks?|things?|items?|events?|reminders?)|(?:number\\s+|#)${C}|(?:both|all(?:\\s+${C})?)\\s+(?:of\\s+)?(?:them|those|these)|(?:them|those|these)\\s+(?:all|both)|both)`;
+
 /** Which of `n` things the words point at, counted from 0. null: they point at nothing, so they are a name. []: they point past what is there. */
 export function pointsAt(words: string, n: number): number[] | null {
   const t = words.trim().toLowerCase().replace(/[.!?]+$/, "").replace(/^(?:just|only|to)\s+/, "")
     .replace(/^(?:that|this) (first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|\d{1,2}(?:st|nd|rd|th))\b/, "the $1")
-    .replace(/^(?:the )?one (?:at )?(?:number |#)(\d{1,2})$/, "number $1");
+    .replace(/^(?:the )?one (?:at )?(?:number |#)(\d{1,2})$/, "number $1")
+    // "Them all", "those both" and "all six of them" are "all of them" the other way round.
+    .replace(/^(?:them|those|these|they) (all|both)$/, "$1").replace(/^(?:them|those|these) (all (?:\w+))$/, "$1");
   if (t === "the other one" || t === "the other") return [];
   const inside = (list: number[]) => [...new Set(list)].filter((i) => i >= 0 && i < n);
   if (/^(?:it|that|this)(?:\s+(?:one|task|event|reminder|note|thing|bill|decision))?$|^the\s+(?:one|task|event|reminder|note|thing)$/.test(t)) return n === 1 ? [0] : [];

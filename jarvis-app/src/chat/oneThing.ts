@@ -57,14 +57,15 @@ import { describeRepeat, effectiveTime, movedFrom, nextOccurrence as nextRing, r
 import { alsoDoes, spentRight } from "./alsoDoes";
 import { listLines } from "../notes/docModel";
 import { nextFor } from "./records/days";
-import { lastShown, lastTurn, pointed, type Shown } from "./pointing";
+import { PLACE, lastShown, lastTurn, pointed, type Shown } from "./pointing";
 import { factsNamed, meets, newWords, numberPutRight, putRight, readFact, readForget, type Kept } from "./memory";
 import { personLine } from "../paste/personLine";
 import { readPrefix } from "../paste/prefixes";
 import { meaning, namedBy, whichNamed, type Named } from "./matching";
 import { decisionLine } from "../paste/decisionLine";
 import { readMessage } from "./messageWords";
-import { readDelete, readErrand, readNonsense, readOffIt, tasksToDelete } from "./readLine";
+import { readSpendFix } from "./spendFix";
+import { readAway, readDelete, readErrand, readNonsense, readOffIt, tasksToDelete } from "./readLine";
 import { clearing } from "./reminderPile";
 import { decisionWords, inboxTitle } from "./handled";
 import { onlyDay } from "./carriedOn";
@@ -75,7 +76,7 @@ import { readPutRight } from "./putRight";
 import { putName, readJustDone } from "./justDone";
 import { askTime, cancelOf, filedAs, keepAs, moveOf, repeatMove, ringTask, trackOf } from "./build";
 import { alertFor } from "./alertFor";
-import { doesToWhat, gapped, onlyPoints, restored, thatDay, vague } from "./itThat";
+import { doesToWhat, gapped, onlyPoints, pointsBack, restored, thatDay, vague } from "./itThat";
 import { canRing, hisAlarm, keepThat, remindNamed } from "./keepThat";
 import { saysOf } from "./tools/edits";
 import { readCommitment } from "./commitments";
@@ -90,7 +91,7 @@ export type Read =
   /** Sure. Each job goes by his settings, with its own receipt. */
   /** `undo`: lines of this conversation it takes the place of, taken back by their own way back once it is done. With no jobs, that is all of it.
    *  `whole`: every word of it was in the shape it was read by ("mark my old reminders done", "delete what Dot flagged"), so nothing of it is left over (accounted.ts). */
-  | { kind: "do"; jobs: PlanJob[]; refs?: Refs; undo?: string[]; whole?: true }
+  | { kind: "do"; jobs: PlanJob[]; refs?: Refs; undo?: string[]; whole?: true; /** What of it he has already, said beside what is done (wholeLine.ts). */ told?: { text: string; refs: Refs } }
   /** From his records, or a plain word from the app. `records`: false for talk, which is not an answer to a question. */
   | { kind: "answer"; text: string; card?: AnswerCard; refs?: Refs; /** Everything it showed, in order, when that is more than it draws. */ shown?: Refs; talk?: true; who?: string;
       /** He said to open it, so it opens (chat/doors.ts). */ open?: { kind: string; id: string }; /** What his assistants flagged, when the answer is those: "clear them" is about these, each as it stood when it was shown. */ flags?: readonly RaisedRef[] }
@@ -393,8 +394,16 @@ async function spentAgain(text: string, desk: Desk, c: LineContext): Promise<Rea
   return !had || two ? { kind: "do", jobs: [mine(act)] } : { kind: "choose", title: "Already Saved a Moment Ago", lines: [`${got.plan.title} · Nothing Saved Twice`], options: [{ key: "again", label: "Save Another", act: keepAct(act) }] };
 }
 
+/** "That was for the team", "it was at Home Depot, not Lowes", "that was yesterday": about the one purchase he just said (spendFix.ts). */
+function aboutSpend(text: string, desk: Desk, c: LineContext): Read | null {
+  const fix = c.part ? null : readSpendFix(text, desk.today), its = fix ? lastTurn(c.history).flatMap((m) => (askOf(m)?.state === "undone" ? [] : m.data.provenance?.refs ?? [])) : [], x = its.length === 1 && its[0]!.kind === "expense" ? its[0]! : null;
+  if (!fix || !x || ("not" in fix && fix.not && !namedBy(fix.not, x.label))) return null;
+  const set: RecordSet = "for" in fix ? { act: "note", add: titleCase(fix.for) } : "at" in fix ? { act: "rename", to: titleCase(fix.at) } : "on" in fix ? { act: "due", due: fix.on } : { act: "amount", cents: fix.cents };
+  return doing({ kind: "edit", of: "expense", items: [{ id: x.id, title: x.label }], set });
+}
+
 export async function aboutJustDone(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
-  const more = c.pin || c.about ? null : (await moreForNote(text, desk, c)) ?? (await spentAgain(text, desk, c));
+  const more = c.pin || c.about ? null : (await moreForNote(text, desk, c)) ?? (await spentAgain(text, desk, c)) ?? aboutSpend(text, desk, c);
   if (more) return more;
   const r = c.pin || c.about ? null : readJustDone(text);
   if (!r || (r.do !== "undo" && readComesBack(text))) return null;
@@ -508,7 +517,7 @@ async function quieting(asked: string, text: string, desk: Desk, c: LineContext)
 
 /** Always a card, and never a task (his tiers; 22 December 2026, "Delete all my tasks." was saved as one). */
 async function deleting(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
-  const off = c.pin ? null : readOffIt(text), del = off ? { kind: "one" as const, query: off } : readDelete(text), today = desk.today;
+  const off = c.pin ? null : readOffIt(text) ?? readAway(text), del = off ? { kind: "one" as const, query: off } : readDelete(text), today = desk.today;
   if (!del) return null;
   if (del.kind === "other") {
     const day = readCancelDay(text.replace(/^\s*(?:please\s+)?(?:delete|remove|erase|clear(?:\s+out)?|wipe(?:\s+out)?)\b/i, "cancel"), today);
@@ -823,7 +832,14 @@ async function editing(e: RecordEdit, text: string, desk: Desk, c: LineContext):
     const notes = (await desk.notes()).filter((n) => !n.data.deletedAt), hits = c.pin ? notes.filter((n) => n.id === c.pin) : whichNamed(e.query, notes, (n) => n.data.title || "").map((h) => h.row);
     if (e.list && !hits.length && MINE.test(e.list)) {
       const buys = notes.filter((n) => /\b(?:shopping|groceries|grocery|store)\b/i.test(n.data.title ?? "")), items = e.add.split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map((l) => l.trim()).filter(Boolean);
-      return buys.length === 1 && items.every((i) => !sureTask(i)) ? doing({ kind: "add_to_note", id: buys[0]!.id, title: buys[0]!.data.title, lines: items.map(capital) }) : doing(filedAs("task", items.length === 1 ? items[0]! : items));
+      // "Put the jobs on my list": which of what was said, and the AI has all of it in front of it. Without it, he says which.
+      if (items.some(pointsBack)) return WHICH_OF_IT;
+      if (buys.length === 1 && items.every((i) => !sureTask(i))) return doing({ kind: "add_to_note", id: buys[0]!.id, title: buys[0]!.data.title, lines: items.map(capital) });
+      // One that is there already is there once, and he is told so.
+      const there = items.map((i) => onList(i, null, tasks)), had = there.flatMap((t) => (t ? [t] : [])), rest = items.filter((_i, n) => !there[n]);
+      const told = { text: had.map((t) => lineCase(`${t.data.text} Is on Your List Already \u00b7 ${t.data.due ? `Due ${weekdayShortDate(t.data.due)}` : "No Date"}`)).join("\n"), refs: had.map((t) => ({ kind: "task", id: t.id, label: t.data.text })) };
+      if (!rest.length) return tell(told.text, told.refs);
+      return { kind: "do", jobs: [mine(filedAs("task", rest.length === 1 ? rest[0]! : rest))], ...(had.length ? { told, whole: true as const } : {}) };
     }
     const lines = (e.list ? e.add.split(/\s*,\s*(?:and\s+)?|\s+and\s+/i) : [e.add]).map((l) => capital(l.trim())).filter(Boolean);
     if (hits.length > 1) return { kind: "choose", title: "Which Note?", options: hits.slice(0, CHOOSE).map((n) => ({ key: n.id, label: n.data.title || "Untitled", act: keepAct({ kind: "add_to_note", id: n.id, title: n.data.title || "Untitled", lines }) })) };
@@ -1124,7 +1140,10 @@ async function changing(asked: string, text: string, desk: Desk, c: LineContext)
   if (day) return cancelDay(day, desk);
   const all = sweep(tidyAsk(asked));
   if (all) { const r = await editing(all, text, desk, c); if (r) return r; }
-  const back = readComesBack(asked), put = back && (await onRecord(back, text, desk, c, (row) => setOf(back, row, desk)));
+  const back = readComesBack(asked), left = back?.act === "skip" && back.when && !c.pin ? pointed(back.query, c.history, ["event", "task"]) : null, of_ = left?.length === 1 && left[0]!.kind === "event" ? (await desk.events()).find((x) => x.id === left[0]!.id) : undefined;
+  // "Not next Tuesday though", "except the 12th", of something on his calendar that comes back: that day of it is called off, as "cancel practice next Tuesday" is.
+  if (of_ && back?.act === "skip") return repeats(of_) ? oneThing(`cancel ${of_.data.title} ${back.when}`, desk, { ...c, asSaid: true }, `cancel ${of_.data.title} ${back.when}`) : null;
+  const put = back && (await onRecord(back, text, desk, c, (row) => setOf(back, row, desk)));
   if (put) return put;
   // "Coach says practice is at 6 now": somebody else said it, so nothing of his changes on their word (the team's rule of 22 December 2026). It is put
   // to him, and the tap is his.
@@ -1372,6 +1391,7 @@ async function asUsual(e: ParsedEntity, desk: Desk): Promise<ParsedEntity> {
   const as = his.length ? (his.length === 1 && often ? his[0]! : null) : known && kinds.length === 1 && met.length > 1 ? `${met[0]!.what} with ${title}` : null;
   return as ? { ...e, title: as } : e;
 }
+const WHICH_OF_IT: Read = { kind: "unsure", otherwise: { kind: "question", title: "Put What on Your List?", fill: "add ", lines: ["Nothing saved yet"] } };
 async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
   const e = c.entity ?? classifyLine(text, desk.today, c.ctx), people = await desk.people(), today = desk.today;
   // A DAY HE NAMED THAT NO DATE CAN BE PUT TO is asked for, and nothing is saved until he has said (30 December 2026; paste/noDay.ts).
@@ -1404,6 +1424,7 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
   const keep = async (x: ParsedEntity): Promise<Read | null> => {
     const called = x.kind === "note" ? noteNamed(x.body ?? x.title) : null;
     if (called) x = { ...x, title: titleCase(called) };
+    if (x.kind === "task" && !x.reminder && !x.expense && !c.asSaid && pointsBack(x.title.replace(/^(?:save|add|put|keep|log|track)\s+/i, ""))) return c.part ? { kind: "unsure", scrap: true } : WHICH_OF_IT;
     if (x.kind === "event" || x.kind === "task" ? aScrap(x.expense ? x.expense.merchant : x.title, x.expense ? "money" : x.kind) : x.expense && aScrap(x.expense.merchant, "money")) return { kind: "unsure", scrap: true };
     // "Get new batteries before the clinic": it is due the day before that, which is on his calendar. One of them, or it says nothing of which.
     if (x.kind === "task" && !x.date && !x.reminder && !x.recurrence && !x.bill && !x.expense) {
@@ -1603,6 +1624,9 @@ const BOOKED_FOR_HIM = /\b(?:flights?|hotels?|rooms?|tickets?|tables?|reservatio
 /** The last thing said to him was the AI's own, and it ended on a question. */
 const askedInWords = (history: LineContext["history"]): boolean => { const m = lastTurn(history).at(-1); return m?.data.role === "jarvis" && m.data.provenance?.kind === "ai" && /\?["\u201d)\s]*$/.test(m.data.text); };
 
+/** "Skip it", "let's pass on that", said to what the AI offered him. Said to nothing, it is asked about. */
+const PASSES = /^(?:(?:no|nah|nope|ok|okay|actually|just|well|let['\u2019]?s|i['\u2019]?ll|we['\u2019]?ll|i\s+think|maybe)[,\s]+)*(?:skip|pass|pass\s+on|drop|scrap|hold\s+off(?:\s+on)?|leave\s+out)(?:\s+(?:it|that|this|them|those|these|all\s+(?:of\s+)?(?:it|that|them|those)))?(?:\s+(?:for\s+now|today|this\s+time|then|please))*[.!]*$/i;
+
 const SWAP = /^(?:(?:oh|ok|okay|no|wait|um+|hmm+)[,.\s]+)*(?:actually|on\s+second\s+thoughts?)[,.\s]+(?:(?:just|make\s+(?:it|that)|let['\u2019]?s\s+(?:do|get|make\s+it))\s+)?(.+?)(?:\s+instead)?$/i;
 /** A change of mind, and then a whole order. */
 const ON_SECOND = /^(?:(?:actually|wait|hold\s+on|hang\s+on|on\s+second\s+thoughts?|you\s+know\s+what|oh|ok|okay|no|hmm+|um+)[,.\s]+)*(?:actually|wait|hold\s+on|hang\s+on|on\s+second\s+thoughts?|you\s+know\s+what)[,.\s]+((?:(?:please|can\s+you|could\s+you|just|let['\u2019]?s)\s+)*(?:add|put|create|delete|remove|erase|cancel|clear|move|push|reschedule|change|rename|mark|make|check|cross|tick|turn|switch|mute|stop|remind\s+me|set|schedule|book|log|note|remember|save|snooze|skip|finish|reopen|show|tell\s+me|take|call\s+off|start|pin|unpin)\s+\S.*)$/i;
@@ -1620,6 +1644,15 @@ async function calledRight(r: Read, desk: Desk): Promise<Read> {
   if (r.kind !== "answer" || !r.refs?.some((x) => x.kind === "task" && !x.as)) return r;
   const rings = new Set((await desk.tasks()).filter((t) => !!t.data.reminder).map((t) => t.id)), name = (x: Refs[number]): Refs[number] => (x.kind === "task" && !x.as && rings.has(x.id) ? { ...x, as: "reminder" } : x);
   return r.refs.some((x) => name(x) !== x) ? { ...r, refs: r.refs.map(name), ...(r.shown ? { shown: r.shown.map(name) } : {}) } : r;
+}
+/** "What was the second one": one of what he was just shown, by where it stands, as it is now. */
+const WHICH_WAS = new RegExp(`^(?:(?:and|so|ok|okay|wait|sorry|hey|um+)[,\\s]+)*(?:what(?:['\u2019]?s|\\s+is|\\s+was|\\s+were|\\s+are)|which\\s+(?:one\\s+)?(?:is|was)|(?:can\\s+you\\s+)?(?:read|tell)\\s+me|remind\\s+me\\s+what)\\s+(${PLACE})(?:\\s+(?:is|was|were|again|say|said))*[?.!]*$`, "i");
+async function placeAsked(asked: string, desk: Desk, c: LineContext): Promise<Read | null> {
+  const words = WHICH_WAS.exec(asked.trim())?.[1], those = words && !c.part ? pointed(words, c.history, ["task", "event", "note", "bill", "project", "goal", "person", "expense"]) : null;
+  if (!those?.length) return null;
+  const tasks = await desk.tasks(), events = await desk.events();
+  const line = (s: Shown): string => { const t = s.kind === "task" ? tasks.find((x) => x.id === s.id)?.data : undefined, e = s.kind === "event" ? events.find((x) => x.id === s.id)?.data : undefined; return t ? `${t.text} \u00b7 ${t.done ? "Done" : t.due ? `Due ${weekdayShortDate(t.due)}` : "No Date"}` : e ? `${e.title} \u00b7 ${slotWords(e)}` : s.label; };
+  return tell(those.map(line).join("\n"), those);
 }
 async function reading(text: string, desk: Desk, c: LineContext, asked: string): Promise<Read> {
   // "Put it on my list", "remind me about that tomorrow", "save that": the thing is what was just said or shown (keepThat.ts).
@@ -1646,7 +1679,7 @@ async function reading(text: string, desk: Desk, c: LineContext, asked: string):
   // How he feels, or what he thinks of the day, is nothing to look for and nothing to keep. With the AI on he is answered; without it he is heard.
   const heard: Read = { kind: "unsure", otherwise: { kind: "answer", text: hi?.reply ?? HEARD, talk: true } };
   // "Yes", "the early one works", right under something the AI asked him in its own words, is the answer to it, and only the AI knows what it asked.
-  if (hi && hi.kind !== "thanks" && hi.kind !== "request" && askedInWords(c.history)) return heard;
+  if (((hi && hi.kind !== "thanks" && hi.kind !== "request") || (!c.part && PASSES.test(text.trim()))) && askedInWords(c.history)) return heard;
   if (hi?.reply) return { kind: "answer", text: hi.reply, talk: true };
   if (hi?.kind === "mood" || (!c.part && PASSED.test(text.trim()))) return heard;
   const isnt = c.part ? null : NOT_THEN.exec(oneShot(text));
@@ -1665,6 +1698,8 @@ async function reading(text: string, desk: Desk, c: LineContext, asked: string):
   // "Find me a cheaper phone plan" is not in his records, and is not looked for there.
   const out = /\bfind (?:me|us)\b/i.test(text) ? readErrand(text) : null;
   if (out) return { kind: "errand", job: out.task, text };
+  const placed = await placeAsked(asked, desk, c);
+  if (placed) return placed;
   // "Look up receipts from Target" looks in his own, and says so when there are none.
   const q = await c.answer(asked), there_ = OUT_THERE.test(text.trim()) && !namesHisOwn(text.trim().replace(/^(?:please\s+)?(?:look\s+up|look\s+for|find)\s+/i, "")), away = there_ && !c.part;
   // "Find a babysitter" is not in his records, and "I can't find that in your records" is no answer to it.
