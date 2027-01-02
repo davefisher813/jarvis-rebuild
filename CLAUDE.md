@@ -364,6 +364,9 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
   (`--wl-gold`), not the palette's signal, which is brown in light. A page's one Back finds its bar through `shared/backBar.ts`, so leaving a workout never leaves two. Every page behind
   Training opens at its top and gives History its place back (`usePushDepth` in `GymFlow.tsx`): count a new one there.
 - **Start is one tap** (31 December 2026, "Whatever is best", on pictures of both). A Start button on a page opens his first set; the sheet that fits a workout to his time is Short on Time, under it.
+- **The number he is typing is never covered** (1 January 2027, mid-workout on Incline Bench: the keypad filled the screen). The live numbers are read-only fields, so the phone never opens its own
+  keys under the pad; `shared/viewport.ts` does not count a read-only field as typing; the set is scrolled clear again each time the pad changes size (`bringUp` in `gym/LiveParts.tsx`).
+  `gym/numberPad.test.tsx` holds it. His iPhone has not proven it yet.
 
 ## The ping system (Dave, 2026-12-24, through Alfred: "The ping system has to be flawless though. We really, really have to focus on that.")
 

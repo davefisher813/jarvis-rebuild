@@ -130,6 +130,9 @@ html[data-theme] .screen.wl-page .wl-body .btn.btn-secondary:not(.btn-sm)::after
 .wl-keys button { min-height: 52px; border: 0; border-radius: var(--r-card); background: var(--hg-quiet); color: var(--hg-ink); font: inherit; font-size: 24px; font-weight: var(--w-medium); cursor: pointer; touch-action: manipulation; }
 .wl-keys button:active { background: var(--hg-border); }
 .wl-pad .wl-btn { min-height: 56px; border-radius: var(--r-card); }
+/* With the phone's own keys up as well there is half the room: the pad gives way, never the number. */
+html.kb-up .wl-keys { gap: var(--s-1h); margin-bottom: var(--s-2); }
+html.kb-up .wl-keys button, html.kb-up .wl-pad .wl-btn { min-height: 44px; }
 
 /* The whole workout. */
 .wl-list { display: flex; flex-direction: column; margin-top: var(--s-2); }
